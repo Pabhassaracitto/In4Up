@@ -69,6 +69,8 @@ dependencies:
   rxdart: ^0.28.0  # Stream utilities
   equatable: ^2.0.5
 
+  flutter_svg: ^2.0.10+1  # ICONIZE-001d: render Twemoji SVG từ icons_bundle.bin
+
   # NEW
   hive: ^2.2.3                    # Local database
   hive_flutter: ^1.1.0            # Hive cho Flutter

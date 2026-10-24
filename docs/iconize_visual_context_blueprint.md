@@ -6,7 +6,7 @@ Hệ thống học từ vựng qua Ngữ cảnh Thị giác — "Direct Visual A
   đối chiếu repo** bởi agent ngày 2026-10-07 → chờ owner duyệt ADR.
 - **Hội đồng:** MAX (điều phối) · Claude (Kiến trúc) · ChatGPT (Học thuật) ·
   Gemini (Dữ liệu) · Grok (Phản biện đỏ).
-- **ADR đi kèm:** `docs/adr/0014-iconize-visual-context.md` (Proposed).
+- **ADR đi kèm:** `docs/adr/0101-iconize-visual-context.md` (Proposed).
 - **Card KANBAN:** `ICONIZE-001` (📋 proposed, 9 lane: a–h + d2 (Tab Đọc v1 trước, Tab Hiểu v1.1)).
 - **Prompt gốc của hội đồng:** `PROMPT_HOIDONG_ICONIZE_VISUAL_CONTEXT.md` (gốc repo).
 
@@ -438,7 +438,7 @@ Attribution bắt buộc vào `AboutScreen` cho cả 4 nguồn được chọn.
 // Key bắt buộc có prefix: "icon_override_<documentHash>"
 // (documentHash tái dùng giá trị hash đã có của cơ chế reopen anchor —
 //  PDF: PdfFileIdentity md5(size|mtime) — nhưng KHÔNG tái dùng chung box/key,
-//  tránh xung đột keyspace. Luật prefix ghi trong ADR-0014.)
+//  tránh xung đột keyspace. Luật prefix ghi trong ADR-0101.)
 class DocumentIconOverride {
   final String documentHash;
   final Map<String, bool> lemmaPosOverrides; // "bank|NOUN" → false
@@ -512,7 +512,7 @@ class DocumentIconOverride {
 
 ## 11. ADR đi kèm
 
-Xem `docs/adr/0014-iconize-visual-context.md` (Status: Proposed — chờ owner
+Xem `docs/adr/0101-iconize-visual-context.md` (Status: Proposed — chờ owner
 duyệt). Số 027 trong bản hội đồng là sai; đã sửa theo chuỗi ADR thật của repo.
 
 ## 12. Breakdown KANBAN (9 lane trong card ICONIZE-001 — a–h + d2, mỗi PR ≤ 500 dòng)
@@ -534,4 +534,4 @@ duyệt). Số 027 trong bản hội đồng là sai; đã sửa theo chuỗi AD
 *Nguồn: hội đồng đa AI 5 vòng (94.2/100) theo prompt
 `PROMPT_HOIDONG_ICONIZE_VISUAL_CONTEXT.md`; hiệu đính repo-audit 2026-10-07.
 Theo AGENTS.md quy tắc vàng #4: văn bản này là blueprint đề xuất; hiệu lực
-kiến trúc chỉ phát sinh khi owner duyệt ADR-0014.*
+kiến trúc chỉ phát sinh khi owner duyệt ADR-0101.*

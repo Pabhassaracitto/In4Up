@@ -1,4 +1,4 @@
-# ADR-0014 — Iconize Visual Context: tầng render ephemeral cho học từ vựng qua ngữ cảnh thị giác
+# ADR-0101 — Iconize Visual Context: tầng render ephemeral cho học từ vựng qua ngữ cảnh thị giác
 
 - **Status:** Accepted (owner duyệt 2026-10-08 — "Được hãy bắt đầu")
 - **Date:** 2026-10-07

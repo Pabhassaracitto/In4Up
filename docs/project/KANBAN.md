@@ -410,7 +410,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | READ-630-02 | Tap sheet: hiện đủ IPA + loại + topic + language, thêm/bớt không mất dữ liệu | ✅ done | VocabEntryEditSheet (chờ nghiệm thu build) |
 | READ-630-03 | Marker "từ đã lưu": tắt mặc định, bật khi cần + legend | ✅ done | toggle toolbar PDF+Web (chờ nghiệm thu build) |
 | READ-630-04 | Lưu hàng loạt thông minh (từ/cụm/câu → topic + language) PDF + Web | ✅ done | extractor dùng chung + language (chờ nghiệm thu) |
-| DICT-CLEAN-001 | Từ điển: nội dung trích xuất dư thừa (HTML/CSS/script/entity, nghĩa lặp giữa nhiều bộ) — cô đọng khi dùng nhúng, đầy đủ/đẹp khi tra riêng | 🔨 doing (code + test + CI 🟢 run 40123407509; chờ nghiệm thu máy) | `dict_text_cleaner.dart` (plain/parse/merge) + `DictDefinitionView` (compact/full) + `DictEntryDetailSheet` + `DictResultSheet` viết lại; `DictEntry.plainDefinition`/`compactDefinition`; ADR-0014 |
+| DICT-CLEAN-001 | Từ điển: nội dung trích xuất dư thừa (HTML/CSS/script/entity, nghĩa lặp giữa nhiều bộ) — cô đọng khi dùng nhúng, đầy đủ/đẹp khi tra riêng | 🔨 doing (code + test + CI 🟢 run 40123407509; chờ nghiệm thu máy) | `dict_text_cleaner.dart` (plain/parse/merge) + `DictDefinitionView` (compact/full) + `DictEntryDetailSheet` + `DictResultSheet` viết lại; `DictEntry.plainDefinition`/`compactDefinition`; ADR-0101 |
 | WORD-INSIGHT-001 | PDF Reader: chạm từ phải thấy NGAY nghĩa + IPA (ưu tiên mạng → từ điển MDX → offline) thay vì bắt người dùng tự điền | 🔨 doing (code + test + CI 🟢 run 40123407509; chờ nghiệm thu máy) | `word_insight_service.dart` (waterfall + cache + seam) + `online_dictionary_source.dart` (dictionaryapi.dev) + `PdfWordTapSheet` stateful (skeleton, chip nguồn, mở trang từ điển) + truyền nghĩa/IPA vào lưu (`phoneticSource='online'`) |
 | WEB-LOAD-001 | Web Reader: spinner/load "kẹt" — trang đã load xong mà vẫn xoay + load (kể cả khi bấm icon "eye" đánh dấu từ đã lưu) | 🔄 doing (code xong, chờ CI + nghiệm thu máy) | WEB-LOAD-001 watchdog: `onPageFinished` vắng mặt >10s ⇒ tự `state→ready` (ẩn spinner); sửa `web_reader_controller.dart` — owner báo 2026-10-06 (build cũ) |
 | WEB-TTS-PAUSE-001 | Web Reader: bấm nút Pause bài đọc vẫn tiếp tục đọc (icon đã đổi sang ▶ tam giác) | ✅ done + CI xanh (trong tip) — chờ owner build lại + nghiệm thu máy | fix PAUSE F3 đã ở tip `72b1e85` (2026-10-01): `pause()` dừng CẢ AudioPlayer + giọng máy + `speakLines` ĐỨNG YÊN khi pause (không auto-skip câu kế); build cũ `1d58b78` (09-15) KHÔNG có fix này → "bấm Pause xong vẫn nghe" |
@@ -493,7 +493,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | READ-LINEEDIT-001 | (IN4-36) Tab Đọc: chạm giữ sửa dòng ít hữu ích + nút Xóa sát nút X (đóng) dễ XÓA NHẦM dòng | 🔄 doing (code + test pin + CI 🟢 `38970096071`, chờ máy) | chạm giữ → `LineActionsSheet` (hữu ích, như chạm 2 lần); "Sửa dòng…" vào TỪ TRONG sheet (chủ động); bảng sửa: Xóa xuống **góc trái** hàng nút dưới (thoát header), dialog xác nhận "không thể hoàn tác" + nút "Giữ lại" mặc định; 5 chuỗi i18n rule #5; test source-scan `test/read_mode/line_edit_gesture_test.dart` vào read-act-tests |
 | READ-HAPTIC-CRASH-001 | Windows `.exe`: giữ chữ trong tab Đọc làm crash | 🔨 doing (haptics desktop-safe + tests; chưa tái hiện/log Windows) | 63 direct haptics calls đã đi qua `SafeHaptics`; Windows/Linux/macOS/web skip, mobile plugin failure is non-fatal; `test/safe_haptics_test.dart` được nối read-action batch |
 | VOCAB-MEDIA-003 | Worklist: 1 hoặc 2 ảnh mỗi từ + duyệt/xem trước thư viện animation | 🔨 doing (code + test thuần + CI 🟢 `37667414865`; chờ nghiệm thu máy) | audit mục 2 (phần còn lại) — ADR-0013: `imageUrl2` additive (không migration) + `mediaPaths`/`setMediaSlot` promote + `swapMediaSlots`; sheet thêm nguồn thứ 4 "Hoạt ảnh" (endpoint cấu hình được + fallback Wikimedia Commons, chỉ ô đang hiện mới chạy); ô 2 khung trong sửa từ/chi tiết. Prompt: `PROMPT_AGENT_VOCAB_TWO_IMAGES.md` |
-| ICONIZE-001 | Iconize Visual Context: học từ vựng qua câu ví dụ/bản dịch chèn icon (Direct Visual Anchoring Loop) — engine render ephemeral + toggle "Icon hóa" panel dịch + câu ví dụ thị giác + Smart Cloze scaffolding, 9 lane a–h + d2 (rollout: Tab Đọc v1 → toolbar chung + Tab Hiểu v1.1) | 🔨 doing (ADR-0014 Accepted 2026-10-08; lane 001a đang chạy) | agent arena/3ad55219-in4up 2026-10-07 — `docs/iconize_visual_context_blueprint.md` + `docs/adr/0014-iconize-visual-context.md` (Proposed) + prompt gốc `PROMPT_HOIDONG_ICONIZE_VISUAL_CONTEXT.md` |
+| ICONIZE-001 | Iconize Visual Context: học từ vựng qua câu ví dụ/bản dịch chèn icon (Direct Visual Anchoring Loop) — engine render ephemeral + toggle "Icon hóa" panel dịch + câu ví dụ thị giác + Smart Cloze scaffolding, 9 lane a–h + d2 (rollout: Tab Đọc v1 → toolbar chung + Tab Hiểu v1.1) | 🔨 doing (ADR-0101 Accepted 2026-10-08; lane 001a đang chạy) | agent arena/3ad55219-in4up 2026-10-07 — `docs/iconize_visual_context_blueprint.md` + `docs/adr/0101-iconize-visual-context.md` (Proposed) + prompt gốc `PROMPT_HOIDONG_ICONIZE_VISUAL_CONTEXT.md` |
 | HYMT-001 | Hy-MT "native không load được" dù đã có model — handshake dối + file cắt + lỗi chung chung | ✅ done + CI xanh | 1677da3; _LoadResult sau create thật + minPlausible 481MB + modelIssue cụ thể + _headIsGguf bằng openRead (CI xanh 33697490397, chờ nghiệm thu máy) |
 | AI-CHAT-02 | Chat "cứ xoay vòng" — engine queue đúng (đợi request cũ ≤90s) thay vì "not ready" ngay + state không kẹt processing | ✅ done + CI xanh | 5134f06; _inFlight counter + bỏ busy-wait facade (CI xanh 33697490397, chờ nghiệm thu máy) |
 | YT-LR-001 | YouTube học ngôn ngữ kiểu Language Reactor (nối nốt, local-first; không server yt-dlp) | ✅ done | thâu hoạch 01a01580 19f6c3a → a8d6170 + fix a3c8a1a (thiếu _fetchTimedtextTranslated — bug nhánh nguồn); CI xanh 33355331358 (chờ nghiệm thu thiết bị) |
@@ -8636,7 +8636,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   MDX/CMU; (c) không có MDX → offline; (d) mở "Xem từ điển đầy đủ" → trang từ
   điển có loại từ/nghĩa đánh số/ví dụ/nguồn, không còn CSS/script.
 - **Lịch sử:**
-  - 2026-10-24 | proposed→doing | agent arena/65ccbb37-in4up | kế hoạch + ADR-0014
+  - 2026-10-24 | proposed→doing | agent arena/65ccbb37-in4up | kế hoạch + ADR-0101
     + code + test.
   - 2026-10-24 | doing | CI 🟢 run 40123407509 (`ad4b29d`..`1000bc8`) —
     `app_analyze` xanh (analyzer 0 error) + step mới
@@ -12257,8 +12257,8 @@ rename class công khai vì private identifier là library-scoped:
   - **Đề xuất cải cổng (chưa làm):** thêm kiểm "mã không được xuất hiện >1 lần trong bảng Tổng quan" vào `kanban_index.py` để lần sau máy bắt, không phải người.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | tra 9 mã → thấy XLAT-SCR-003 trùng → quét cả bảng → 7 dòng trùng/6 mã → xoá dòng cũ → cập nhật README → 3 cổng xanh
 
-### ICONIZE-001 — Iconize Visual Context: học từ vựng qua ngữ cảnh thị giác (ADR-0014 Accepted)
-- **Trạng thái:** 🔨 doing — ADR-0014 được owner duyệt 2026-10-08 ("Được hãy
+### ICONIZE-001 — Iconize Visual Context: học từ vựng qua ngữ cảnh thị giác (ADR-0101 Accepted)
+- **Trạng thái:** 🔨 doing — ADR-0101 được owner duyệt 2026-10-08 ("Được hãy
   bắt đầu"); lane 001a (build tool + asset) đang chạy trên arena/3ad55219-in4up.
 - **Nguồn:** owner 2026-10-07 — ý tưởng "Visual Context / câu ví dụ Iconized"
   (trao đổi với Gemini) + yêu cầu nút "Icon hóa" trong panel dịch; prompt hội
@@ -12286,10 +12286,10 @@ rename class công khai vì private identifier là library-scoped:
     (agent arena/3ad55219-in4up). Chưa có lane nào được code.
   - 2026-10-07 (b): owner chốt rollout "Tab Đọc trước, Tab Hiểu sau" — tách
     lane 001d thành 001d (Tab Đọc, v1) + 001d2 (toolbar chung + Tab Hiểu,
-    v1.1, chờ nghiệm thu v1); blueprint mục 4.0 + ADR-0014 quyết định #11.
+    v1.1, chờ nghiệm thu v1); blueprint mục 4.0 + ADR-0101 quyết định #11.
     Rebase lên 251e tip `9700212`; đổi số ADR 0012→0013 vì 0012 đã bị chiếm
     2 lần trên 251e (dictionary-SAF, ocr-crash).
-  - 2026-10-08: owner duyệt ADR-0014 → Accepted; **lane 001a XONG** (agent
+  - 2026-10-08: owner duyệt ADR-0101 → Accepted; **lane 001a XONG** (agent
     arena/3ad55219-in4up): `tool/iconize/build_icon_assets.py` (Python —
     sandbox không có Dart; output tất định, tự verify) + core asset
     `assets/iconize/` đã commit. **Số thật vs ước tính blueprint:** index
@@ -12365,3 +12365,49 @@ rename class công khai vì private identifier là library-scoped:
     full app + 6 file test ICONIZE + rule 5 locale đều pass). CÒN:
     nghiệm thu máy thật (toggle, mật độ, ảnh user, badge lỗi, a11y
     TalkBack) — đây là lane ĐẦU TIÊN có UI nên cần build APK thử.
+  - 2026-10-25: **rebase lên 251e tip `3f8197a`** (105 commit mới) + gộp
+    12 commit lane thành 5 commit chính + commit owner (file_selector)
+    — lịch sử tuyến tính, tiện rebase & merge về sau. **ĐỔI SỐ ADR
+    0013→0014** (`docs/adr/0101-iconize-visual-context.md`): số 0013 đã
+    bị VOCAB-MEDIA-003 chiếm trên 251e (lần đụng số thứ 2 sau vụ 0012)
+    — đổi đồng bộ blueprint/KANBAN/code comment. Xung đột đã xử: KANBAN
+    (2 card cùng append), priority_ui_overrides + legacy json (cùng
+    append — giữ cả hai phía), app_analyze.yml, pubspec (mlkit
+    segmentation giữ ^0.1.0 theo 251e). CI XANH sau rebase: run
+    40123472813 (3m42s — analyze full app trên nền 251e mới + 6 file
+    test ICONIZE + rule 5 locale đều pass).
+  - 2026-10-28: **rebase #2 lên 251e tip `81ac646`** (81 commit mới:
+    i18n wave 8–9 + release 1.18.0 + loạt fix YT/dictionary). Giữ
+    nguyên 7 commit tuyến tính; xung đột lặp mẫu cũ (KANBAN 2 card
+    cùng append; priority_ui_overrides + legacy json cùng append —
+    ghép bằng stage :2/:3, brace-check depth 0, json 3866 key parse
+    OK); pubspec/lock auto-merge (version 1.18.0+18 theo 251e, lock đã
+    có flutter_svg 2.3.0 do owner chạy pub get). Diff đối chứng tập
+    file ICONIZE vs tip cũ: RỖNG — zero trôi nội dung. CI XANH sau
+    rebase: run 40585380308 (5m4s — lâu hơn thường lệ vì wave 9 thêm
+    ~34k dòng catalog generated vào analyze). Workflow mới của 251e
+    "Deploy Flutter web to GitHub Pages" bị cancelled trên nhánh arena
+    do concurrency github-pages — noise đã biết, không phải lỗi.
+  - 2026-10-07: **rebase #3 lên 251e tip `a16685d`** (134 commit mới:
+    theme token AppColors/AppSurfaceTone, GLIB/AROUND-ME/mascot, release
+    1.40.0+45, ADR upstream chạy tới 0100). Giữ nguyên 7 commit tuyến
+    tính. **ĐỔI SỐ ADR 0014→0101** (lần đụng số thứ 3): 0014 đã bị
+    word-insight chiếm trên 251e — đổi đồng bộ blueprint/KANBAN/code
+    comment. Xung đột đã xử: KANBAN (2 card cùng append, resolver
+    structural); app_analyze.yml (keep-both: PLAN-039/AVTOOL của 251e +
+    step ICONIZE); priority_ui_overrides splice 9 khóa (brace depth 0);
+    legacy json chỉ thêm đúng 9 khóa ICONIZE — KHÔNG hồi sinh 9 khóa
+    upstream đã xóa (Lexa/học thuộc); pubspec: cupertino_icons theo
+    upstream (đã bỏ), giữ flutter_svg; lock vá thủ công flutter_shaders
+    0.1.5 + entry flutter_svg 2.3.0. pdf_page_translate_panel auto-merge
+    ôm cả theme token mới + Iconize. Diff đối chứng tập file ICONIZE vs
+    tip cũ `a4e8537`: RỖNG — zero trôi nội dung (trừ 1 sửa chủ đích:
+    density sheet fontSize 10.5→11 ×2 — 251e mới thêm sàn typography
+    ≥11sp repo-wide trong read_listen_understand_owner_requests_test;
+    bắt bởi oracle run 48781799706 đỏ đúng luật). README không tự sửa
+    (file nam châm — cổng tự ghi đo trên cây hợp): giữ commit bot
+    `docs(readme): cổng cập nhật số liệu` trên ngọn. Design guard cổng 4
+    ĐỎ SẴN trên 251e nguyên bản (kiểm chứng worktree a16685d: badge
+    version còn 1.39.0+44, thiếu `1.40.0+45`) + readme_stats_fix.py chưa
+    phủ 2 mẫu câu (badge version, "cards in flight") — nợ upstream, không
+    phải lỗi nhánh này. CI XANH sau rebase: run 48784568428 (oracle 10m50s; Listen queue + Read translation + cổng tự ghi cùng xanh).

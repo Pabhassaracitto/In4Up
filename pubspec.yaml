@@ -203,6 +203,7 @@ flutter:
     - assets/tts/vieneu/
     - assets/dictionary/ 
     - assets/icons/   
+    - assets/iconize/
     - assets/whisper_models/
     - assets/glossary/
     # PLAN-041 LOTTIE-LIB-001 — curated concept animation pack (original CC0 assets).

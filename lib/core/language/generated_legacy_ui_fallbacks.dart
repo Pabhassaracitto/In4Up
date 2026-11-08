@@ -2566,4 +2566,12 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Tiểu đồng sen hồng': 'Rosy Lotus Kid',
   'Sen hồng ấm': 'Warm Lotus',
   'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen': 'Rosy-cheeked kid · pink-white lotus petals & golden seed pod crown',
+  'Hiệu năng & bộ nhớ': 'Performance & memory',
+  'Nhả model khi rảnh (tiết kiệm RAM)': 'Free models when idle (saves RAM)',
+  'Tự giải phóng model AI/dịch/TTS sau 5 phút không dùng. Lần dùng sau sẽ nạp lại (chậm hơn lần đầu).': 'Releases AI/translation/TTS models after 5 minutes of no use. The next use reloads them (slower than the first time).',
+  'Chẩn đoán bộ nhớ': 'Memory diagnostics',
+  'Bộ nhớ ảnh (ImageCache)': 'Image memory (ImageCache)',
+  'Số ảnh đang giữ': 'Images held in cache',
+  'RAM tiến trình': 'Process RAM (RSS)',
+  'Số lần cache bị trim': 'Cache evictions',
 };

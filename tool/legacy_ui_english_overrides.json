@@ -4467,5 +4467,13 @@
   "Học đoạn này": "Study this passage",
   "Bản nháp từ đoạn chọn. Tự đối chiếu; không chấm điểm SRS.": "Drafts from the selection. Check for yourself; no SRS grading.",
   "Chưa tạo được bản nháp từ đoạn này.": "No drafts could be made from this passage.",
-  "Kiểm tra tôi": "Test me"
+  "Kiểm tra tôi": "Test me",
+  "Hiệu năng & bộ nhớ": "Performance & memory",
+  "Nhả model khi rảnh (tiết kiệm RAM)": "Free models when idle (saves RAM)",
+  "Tự giải phóng model AI/dịch/TTS sau 5 phút không dùng. Lần dùng sau sẽ nạp lại (chậm hơn lần đầu).": "Releases AI/translation/TTS models after 5 minutes of no use. The next use reloads them (slower than the first time).",
+  "Chẩn đoán bộ nhớ": "Memory diagnostics",
+  "Bộ nhớ ảnh (ImageCache)": "Image memory (ImageCache)",
+  "Số ảnh đang giữ": "Images held in cache",
+  "RAM tiến trình": "Process RAM (RSS)",
+  "Số lần cache bị trim": "Cache evictions"
 }

@@ -13,6 +13,7 @@ import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:in4up/services/image_cache_policy.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:path_provider/path_provider.dart';
@@ -1350,6 +1351,9 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     if (server != null) {
       unawaited(server.stop());
     }
+    // PERF-001-A: rời màn đọc web — nhả ảnh nếu ImageCache đang vượt hạn mức
+    // (xem ImageCachePolicy.trimAfterHeavyScreenExit).
+    ImageCachePolicy.trimAfterHeavyScreenExit();
     super.dispose();
   }
 

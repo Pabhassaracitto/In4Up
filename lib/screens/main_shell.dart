@@ -13,10 +13,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 
 import '../core/files/incoming_file_classifier.dart';
 import '../core/files/incoming_file_router.dart';
-import '../features/home_widgets/models/widget_action_link.dart';
-import '../features/home_widgets/screens/home_widgets_settings_screen.dart';
-import '../features/home_widgets/services/home_widget_sync_coordinator.dart';
-import '../features/home_widgets/services/widget_action_router.dart';
+import '../core/theme/app_colors.dart';
 import '../features/learn_by_heart/screens/learn_by_heart_hub_screen.dart';
 import '../features/ocr/ocr_flow.dart';
 import '../features/screen_translate/screen_translate_channel.dart';
@@ -1780,7 +1777,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       // Keep the physical drawer side paired with the content-tab side. The
       // same preference also controls the bottom navigation order.
       drawer: _listenFirst
@@ -1943,7 +1940,7 @@ class _MainShellState extends State<MainShell> {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(
             color: _isHome
@@ -2270,7 +2267,7 @@ class _MainShellState extends State<MainShell> {
                 tooltip: context.uiText(_listenToolsExpanded ? 'Thu gọn công cụ' : 'Mở công cụ'),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () {
                   final next = !_listenToolsExpanded;
                   setState(() => _listenToolsExpanded = next);
@@ -2586,7 +2583,7 @@ class _MainShellState extends State<MainShell> {
               icon: const Icon(Icons.close, size: 18, color: Colors.white54),
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             ),
         ],
       ),
@@ -2913,9 +2910,9 @@ class _ToolPage extends StatelessWidget {
     return Theme(
       data: Theme.of(context).copyWith(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF080B1A),
+        scaffoldBackgroundColor: AppColors.bgBase,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF1A1A2E),
+          backgroundColor: AppColors.surfaceElevated,
           elevation: 0,
         ),
       ),

@@ -4265,5 +4265,14 @@
   "Cấp quyền hiển thị trên ứng dụng khác": "Allow display over other apps",
   "Mở cài đặt rồi cho phép In4Up hiển thị trên ứng dụng khác.": "Open settings and allow In4Up to display over other apps.",
   "Một số ứng dụng có thể chặn thu âm. Khi đọc bản dịch, nhận diện và ghi âm nguồn tạm dừng.": "Some apps may block capture. Source recognition and recording pause while the translation is spoken.",
-  "Phát âm thanh trên thiết bị để bắt đầu dịch...": "Play audio on this device to start translating..."
+  "Phát âm thanh trên thiết bị để bắt đầu dịch...": "Play audio on this device to start translating...",
+  "Mở nhanh": "Quick open",
+  "Tìm chức năng, tệp hoặc lệnh…": "Search features, files, or commands…",
+  "Không có kết quả khớp": "No matching results",
+  "Chức năng": "Features",
+  "Đi đến": "Go to",
+  "Tệp & âm thanh": "Files & audio",
+  "Không tìm thấy tệp trong danh sách gần đây": "File not found in the recent list",
+  "Không tìm thấy bài trong thư viện âm thanh": "Track not found in the audio library",
+  "Không mở được tệp": "Could not open the file"
 }

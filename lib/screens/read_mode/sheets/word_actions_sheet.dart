@@ -12,6 +12,10 @@ import '../../../features/dictionary/widgets/dict_entry_detail_sheet.dart';
 import '../../../features/dictionary/widgets/dict_lookup_notice.dart';
 import '../../../features/dictionary/widgets/dictionary_screen.dart';
 import '../../../features/word_lookup/services/word_insight_service.dart';
+import '../../../features/mascot/mascot_controller.dart';
+import '../../../features/mascot/mascot_tutor.dart';
+import '../../../features/mascot/widgets/mascot_chat_sheet.dart';
+import '../../../screens/ai_chat/ai_chat_screen.dart';
 import '../../../features/grammar/services/grammar_analysis_service.dart';
 import '../../../features/grammar/widgets/structure_section.dart';
 import '../../../features/word_lookup/widgets/word_pronunciation_row.dart';
@@ -500,8 +504,55 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
           ],
+
+          // ===== MASCOT-007 — Gia sư: giải thích từ ĐANG MỞ qua Sara =====
+          // (PLAN-053 §6.2): khối trích nguồn (từ + nghĩa gợi ý + câu chứa +
+          // tiêu đề tài liệu) xếp hàng vào controller — lượt đầu tiên đi kèm;
+          // giải thích trích đúng nguồn đang mở, hỏi ngược không làm hộ.
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                final word = widget.word.word;
+                context.read<MascotController>().queueTutorBlock(
+                      buildMascotTutorExplainBlock(
+                        word: word,
+                        meaningHint: bestMeaning,
+                        sentence: lineText,
+                        sourceTitle: tp.currentDocument?.title,
+                      ),
+                    );
+                Navigator.pop(context);
+                showMascotChatSheet(
+                  context,
+                  onOpenPalette: () {},
+                  onOpenFullChat: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AiChatScreen()),
+                    );
+                  },
+                  onHideBubble: () {},
+                  initialQuestion:
+                      context.uiText('Giải thích từ «{w}» giúp mình')
+                          .replaceAll('{w}', word),
+                );
+              },
+              icon: const Icon(Icons.eco_outlined, size: 18),
+              label: Text(context.uiText('Hỏi Sara giải thích từ này')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF53D6BD),
+                side: BorderSide(
+                  color: const Color(0xFF53D6BD).withValues(alpha: 0.35),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
 
           // ===== DIFFICULTY MARKING =====
           const Align(

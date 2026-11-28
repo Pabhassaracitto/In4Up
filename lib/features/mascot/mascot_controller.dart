@@ -18,9 +18,11 @@ import 'package:in4up_ai/in4up_ai.dart';
 
 import '../../services/storage_service.dart';
 import 'mascot_context_builder.dart';
+import 'mascot_help_index.dart';
 import 'mascot_intent_registry.dart';
 import 'mascot_prompts.dart';
 import 'mascot_reply_parser.dart';
+import 'mascot_tutor.dart';
 import 'mascot_voice_loop.dart';
 import 'shell_action_hub.dart';
 
@@ -63,6 +65,33 @@ class MascotController extends ChangeNotifier {
     _voiceLoop = null;
   }
 
+  /// MASCOT-008: câu trả lời FAQ offline gần nhất (null = lượt hiện tại đi
+  /// qua LLM như thường). Sheet hiện card riêng — KHÔNG đưa vào lịch sử
+  /// facade (hợp đồng «một bộ não» không đổi).
+  MascotHelpAnswer? get lastHelpAnswer => _lastHelpAnswer;
+  MascotHelpAnswer? _lastHelpAnswer;
+
+  void dismissHelpAnswer() {
+    if (_lastHelpAnswer == null) return;
+    _lastHelpAnswer = null;
+    notifyListeners();
+  }
+
+  /// MASCOT-007: khối gia sư chờ đính kèm lượt gửi kế tiếp (nối từ
+  /// WordActionsSheet — trích nguồn đang mở). send() tiêu thụ rồi xoá.
+  String? _pendingTutorBlock;
+
+  void queueTutorBlock(String block) {
+    _pendingTutorBlock = block.trim().isEmpty ? null : block.trim();
+  }
+
+  String? takePendingTutorBlock() {
+    final block = _pendingTutorBlock;
+    _pendingTutorBlock = null;
+    return block;
+  }
+
+
   /// Bắt đầu/mở lại phiên với ngữ cảnh tab hiện tại — main_shell gọi trước
   /// khi mở sheet (thu thập từ provider THẬT, không hardcode).
   void beginSession(MascotContextData data) {
@@ -78,15 +107,36 @@ class MascotController extends ChangeNotifier {
 
     _lastExecutedAction = null;
     _lastExecutionError = null;
+    _lastHelpAnswer = null; // MASCOT-008: reset mỗi lượt — không stale
     notifyListeners();
 
+    // MASCOT-008 — FAQ «cách làm X» khớp OFFLINE TRƯỚC (PLAN-053 §6.3):
+    // khớp index nội bộ ⇒ trả lời liền, KHÔNG tốn lượt LLM. Không khớp mới
+    // rơi xuống LLM như thường (câu này không vào lịch sử facade).
+    final help = matchMascotHelp(text);
+    if (help != null) {
+      _lastParsedReply = null; // vòng giọng đọc [lastHelpAnswer], không stale
+      _lastHelpAnswer = help;
+      notifyListeners();
+      return;
+    }
+
     final context = _sessionContext;
+    final tutorBlock = takePendingTutorBlock();
     final oneShot = context == null
         ? null
-        : buildMascotOneShotContext(
-            context,
-            systemPrompt: buildMascotDefaultSystemPrompt(),
-          );
+        : tutorBlock == null
+            ? buildMascotOneShotContext(
+                context,
+                systemPrompt: buildMascotDefaultSystemPrompt(),
+              )
+            // MASCOT-007 — lượt gia sư: khối trích nguồn đang mở ưu tiên
+            // trước ngữ cảnh app chung.
+            : buildMascotTutorOneShotContext(
+                context,
+                systemPrompt: buildMascotDefaultSystemPrompt(),
+                tutorBlock: tutorBlock,
+              );
 
     // await = đợi LƯỢT NÀY xử lý xong (facade `sendMessage` hoàn tất cùng
     // `item.done.future` — hàng đợi tuần tự, không cần listener dò streaming).
@@ -143,6 +193,7 @@ class MascotController extends ChangeNotifier {
     _lastParsedReply = null;
     _lastExecutedAction = null;
     _lastExecutionError = null;
+    _lastHelpAnswer = null;
     notifyListeners();
   }
 }

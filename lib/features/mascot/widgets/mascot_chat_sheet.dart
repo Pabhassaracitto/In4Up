@@ -22,11 +22,15 @@ import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../providers/player_provider.dart';
+import '../../../../providers/vocabulary_provider.dart';
 
 import '../../../core/language/localized_material.dart';
 import '../../../services/storage_service.dart';
+import '../mascot_help_index.dart';
 import '../mascot_intent_registry.dart';
 import '../mascot_controller.dart';
+import '../mascot_tour_registry.dart';
+import '../mascot_tutor.dart';
 import '../mascot_voice_loop.dart';
 import '../mascot_voice_wiring.dart';
 import '../shell_action_hub.dart';
@@ -39,12 +43,19 @@ const Color _kJade = Color(0xFF53D6BD);
 const Color _kGold = Color(0xFFF4C95D);
 
 /// Mở sheet hội thoại Sara. Callbacks do main_shell cung cấp (mở palette,
-/// đẩy màn AI Chat đầy đủ, ẩn bong bóng).
+/// đẩy màn AI Chat đầy đủ, ẩn bong bóng, chạy tour).
+///
+/// MASCOT-007: [initialTutorBlock] + [initialQuestion] — lượt gia sư «giải
+/// thích từ đang mở» (nối từ WordActionsSheet): khối trích nguồn đính kèm
+/// lượt gửi đầu tiên. MASCOT-008: [onStartTour] — card FAQ mở tour liên quan.
 Future<void> showMascotChatSheet(
   BuildContext context, {
   required VoidCallback onOpenPalette,
   required VoidCallback onOpenFullChat,
   required VoidCallback onHideBubble,
+  void Function(String tourId)? onStartTour,
+  String? initialQuestion,
+  String? initialTutorBlock,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -56,6 +67,9 @@ Future<void> showMascotChatSheet(
         onOpenPalette: onOpenPalette,
         onOpenFullChat: onOpenFullChat,
         onHideBubble: onHideBubble,
+        onStartTour: onStartTour,
+        initialQuestion: initialQuestion,
+        initialTutorBlock: initialTutorBlock,
       );
     },
   );
@@ -65,11 +79,17 @@ class _MascotChatSheet extends StatefulWidget {
   final VoidCallback onOpenPalette;
   final VoidCallback onOpenFullChat;
   final VoidCallback onHideBubble;
+  final void Function(String tourId)? onStartTour;
+  final String? initialQuestion;
+  final String? initialTutorBlock;
 
   const _MascotChatSheet({
     required this.onOpenPalette,
     required this.onOpenFullChat,
     required this.onHideBubble,
+    this.onStartTour,
+    this.initialQuestion,
+    this.initialTutorBlock,
   });
 
   @override
@@ -85,6 +105,9 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   /// root nên context.read trong initState an toàn).
   MascotVoiceWiring? _voiceWiring;
 
+  /// MASCOT-007: quiz từ đến hạn đang mở trong sheet.
+  bool _quizOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +116,18 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
       player: context.read<PlayerProvider>(),
     );
     _voiceWiring!.controller.attachVoiceLoop(_voiceWiring!.loop);
+    // MASCOT-007: lượt gia sư gửi sẵn khi mở sheet (khối trích nguồn đã được
+    // main_shell/word sheet xếp hàng trước khi mở).
+    if (widget.initialTutorBlock != null) {
+      _voiceWiring!.controller.queueTutorBlock(widget.initialTutorBlock!);
+    }
+    if (widget.initialQuestion != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+            _voiceWiring!.controller.send(widget.initialQuestion!.trim()));
+      });
+    }
   }
 
   @override
@@ -292,35 +327,117 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   }
 
   Widget _buildQuickChips() {
+    // MASCOT-007: chip Quiz chỉ khi có từ đến hạn (dữ liệu thật).
+    final dueCount = context.watch<VocabularyProvider>().dueCount;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      child: Row(
-        children: [
-          _chip(
-            icon: Icons.auto_stories_rounded,
-            label: context.uiText('Ôn từ đến hạn'),
-            onTap: () {
-              Navigator.of(context).pop();
-              final def = MascotIntentRegistry.byId('review');
-              if (def != null) {
-                ShellActionHub.instance.execute(def).then((_) {
-                  StorageService().recordQuickActionUsage(def.id);
-                });
-              }
-            },
-          ),
-          const SizedBox(width: 8),
-          _chip(
-            icon: Icons.chat_bubble_outline_rounded,
-            label: context.uiText('Mở AI Chat'),
-            onTap: () {
-              Navigator.of(context).pop();
-              widget.onOpenFullChat();
-            },
-          ),
-        ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _chip(
+              icon: Icons.auto_stories_rounded,
+              label: context.uiText('Ôn từ đến hạn'),
+              onTap: () {
+                Navigator.of(context).pop();
+                final def = MascotIntentRegistry.byId('review');
+                if (def != null) {
+                  ShellActionHub.instance.execute(def).then((_) {
+                    StorageService().recordQuickActionUsage(def.id);
+                  });
+                }
+              },
+            ),
+            const SizedBox(width: 8),
+            if (dueCount > 0)
+              _chip(
+                icon: Icons.quiz_outlined,
+                label: context.uiText('Quiz từ đến hạn'),
+                onTap: () => setState(() => _quizOpen = !_quizOpen),
+              ),
+            if (dueCount > 0) const SizedBox(width: 8),
+            _chip(
+              icon: Icons.route_outlined,
+              label: context.uiText('Hướng dẫn dùng app'),
+              onTap: () => _openTourPicker(),
+            ),
+            const SizedBox(width: 8),
+            _chip(
+              icon: Icons.chat_bubble_outline_rounded,
+              label: context.uiText('Mở AI Chat'),
+              onTap: () {
+                Navigator.of(context).pop();
+                widget.onOpenFullChat();
+              },
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  /// MASCOT-008: chọn lộ trình tour — ≥3 lộ trình + onboarding (chạy lại được).
+  Future<void> _openTourPicker() async {
+    final tours = kMascotTours;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF0B1B2B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    sheetContext.uiText('Hướng dẫn dùng app'),
+                    style: const TextStyle(
+                      color: _kGold,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ),
+              ...tours.map(
+                (tour) => ListTile(
+                  leading: const Icon(Icons.map_outlined,
+                      color: _kJade, size: 20),
+                  title: Text(
+                    sheetContext.uiText(tour.title),
+                    style: const TextStyle(
+                        color: _kIvory, fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    sheetContext
+                        .uiText('{n} bước — bỏ qua được')
+                        .replaceAll('{n}', '${tour.steps.length}'),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  onTap: () => Navigator.of(sheetContext).pop(tour.id),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    if (widget.onStartTour != null) {
+      // Đóng sheet chat trước khi chạy overlay (overlay là root overlay —
+      // nhưng giữ thứ tự gọn: sheet lên trước).
+      Navigator.of(context).pop();
+      widget.onStartTour!(picked);
+    }
   }
 
   Widget _chip({
@@ -359,19 +476,59 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   Widget _buildMessages() {
     return Consumer2<MascotController, AiServiceFacade>(
       builder: (context, mascot, facade, _) {
-        final messages = facade.chatMessages;
-        if (messages.isEmpty) {
-          return _buildEmpty();
-        }
-        return ListView.builder(
-          controller: _listScroll,
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-          itemCount: messages.length,
-          itemBuilder: (context, index) {
-            final message = messages[index];
-            return _MessageBubble(message: message);
-          },
+        final help = mascot.lastHelpAnswer;
+        final quizWords = _quizOpen ? _pickQuizWords() : const <MascotTutorWord>[];
+        return Column(
+          children: [
+            // MASCOT-008 — card FAQ offline: trả lời «cách làm X» KHÔNG qua
+            // LLM; có tour liên quan thì mở thẳng.
+            if (help != null)
+              _MascotHelpCard(
+                answer: help,
+                onDismiss: () => mascot.dismissHelpAnswer(),
+                onStartTour: widget.onStartTour,
+              ),
+            // MASCOT-007 — quiz từ đến hạn: chấm SM-2 quality qua
+            // VocabularyProvider.reviewWord đúng một lần/từ.
+            if (quizWords.isNotEmpty)
+              _MascotQuizCard(
+                words: quizWords,
+                onGraded: (word, grade) {
+                  context
+                      .read<VocabularyProvider>()
+                      .reviewWord(word.id, grade.quality);
+                },
+                onClose: () => setState(() => _quizOpen = false),
+              ),
+            Expanded(child: _buildChatList(facade)),
+          ],
         );
+      },
+    );
+  }
+
+  /// Bốc từ đến hạn thật cho quiz (mỗi lần mở quiz một bộ cố định).
+  List<MascotTutorWord> _pickQuizWords() {
+    final due = context.read<VocabularyProvider>().dueWords;
+    final words = due
+        .where((w) => w.word.trim().isNotEmpty && w.meaning.trim().isNotEmpty)
+        .map((w) => MascotTutorWord(id: w.id, word: w.word, meaning: w.meaning))
+        .toList(growable: false);
+    return pickMascotQuizWords(words, 5);
+  }
+
+  Widget _buildChatList(AiServiceFacade facade) {
+    final messages = facade.chatMessages;
+    if (messages.isEmpty) {
+      return _buildEmpty();
+    }
+    return ListView.builder(
+      controller: _listScroll,
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+      itemCount: messages.length,
+      itemBuilder: (context, index) {
+        final message = messages[index];
+        return _MessageBubble(message: message);
       },
     );
   }
@@ -706,6 +863,333 @@ class _PulsingDotState extends State<_PulsingDot>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// MASCOT-008 — Card FAQ «cách làm X» khớp offline: hiển thị câu trả lời từ
+/// index nội bộ + nút mở tour liên quan (nếu có). KHÔNG nằm trong lịch sử
+/// facade — gạt đi là quay về hội thoại LLM bình thường.
+class _MascotHelpCard extends StatelessWidget {
+  final MascotHelpAnswer answer;
+  final VoidCallback onDismiss;
+  final void Function(String tourId)? onStartTour;
+
+  const _MascotHelpCard({
+    required this.answer,
+    required this.onDismiss,
+    this.onStartTour,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('mascot-help-card'),
+      margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF53D6BD).withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFF53D6BD).withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.tips_and_updates_outlined,
+                  size: 15, color: _kGold),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  context.uiText(answer.question),
+                  style: const TextStyle(
+                    color: _kGold,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: onDismiss,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(Icons.close_rounded,
+                      size: 14, color: Colors.white.withValues(alpha: 0.55)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Text(
+              context.uiText(answer.answer),
+              style: TextStyle(
+                color: _kIvory.withValues(alpha: 0.92),
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+          ),
+          if (answer.tour != null && onStartTour != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onStartTour!(answer.tour!.id);
+                },
+                icon: const Icon(Icons.route_outlined, size: 15),
+                label: Text(
+                  context.uiText('Xem hướng dẫn'),
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// MASCOT-007 — Quiz từ đến hạn: hỏi–đáp chữ DETERMINISTIC (offline, không
+/// LLM). Chấm qua `gradeMascotQuizAnswer` (SM-2 quality 0–5) và callback ghi
+/// `VocabularyProvider.reviewWord` ĐÚNG MỘT LẦN/từ — không gộp SM-2.
+class _MascotQuizCard extends StatefulWidget {
+  final List<MascotTutorWord> words;
+  final void Function(MascotTutorWord word, MascotQuizGrade grade) onGraded;
+  final VoidCallback onClose;
+
+  const _MascotQuizCard({
+    required this.words,
+    required this.onGraded,
+    required this.onClose,
+  });
+
+  @override
+  State<_MascotQuizCard> createState() => _MascotQuizCardState();
+}
+
+class _MascotQuizCardState extends State<_MascotQuizCard> {
+  int _index = 0;
+  String _answer = '';
+  MascotQuizGrade? _grade;
+
+  MascotTutorWord get _current => widget.words[_index];
+
+  bool get _finished => _index >= widget.words.length;
+
+  void _submit() {
+    if (_grade != null || _answer.trim().isEmpty) return;
+    final grade = gradeMascotQuizAnswer(_current.meaning, _answer);
+    setState(() => _grade = grade);
+    // Chấm xong ghi SM-2 NGAY cho từ này (đúng một lần — nghiệm thu card).
+    widget.onGraded(_current, grade);
+  }
+
+  void _next() {
+    setState(() {
+      _index++;
+      _answer = '';
+      _grade = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('mascot-quiz-card'),
+      margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFB74D).withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFFFB74D).withValues(alpha: 0.35),
+        ),
+      ),
+      child: _finished ? _buildSummary(context) : _buildQuestion(context),
+    );
+  }
+
+  Widget _buildSummary(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.emoji_events_outlined,
+                size: 16, color: _kGold),
+            const SizedBox(width: 6),
+            Text(
+              context.uiText('Hoàn thành quiz'),
+              style: const TextStyle(
+                color: _kGold,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+            const Spacer(),
+            _CloseIcon(onClose: widget.onClose),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          context.uiText('Kết quả đã ghi vào nhịp ôn SM-2 của từng từ.'),
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.7),
+            fontSize: 12.5,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuestion(BuildContext context) {
+    final grade = _grade;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.quiz_outlined, size: 16, color: Color(0xFFFFB74D)),
+            const SizedBox(width: 6),
+            Text(
+              context.uiText('Từ này nghĩa là gì?'),
+              style: const TextStyle(
+                color: Color(0xFFFFB74D),
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '${_index + 1}/${widget.words.length}',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.55),
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(width: 6),
+            _CloseIcon(onClose: widget.onClose),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _current.word,
+          style: const TextStyle(
+            color: _kIvory,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (grade == null) ...[
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  autofocus: false,
+                  onChanged: (v) => _answer = v,
+                  onSubmitted: (_) => _submit(),
+                  style: const TextStyle(color: _kIvory, fontSize: 14),
+                  cursorColor: _kJade,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: context.uiText('Gõ nghĩa của từ…'),
+                    hintStyle: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.35),
+                    ),
+                    filled: true,
+                    fillColor: Colors.white.withValues(alpha: 0.06),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF53D6BD),
+                  foregroundColor: const Color(0xFF06121E),
+                ),
+                onPressed: _submit,
+                child: Text(context.uiText('Chấm'),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ] else ...[
+          Row(
+            children: [
+              Icon(
+                grade.correct ? Icons.check_circle_outline : Icons.cancel_outlined,
+                size: 16,
+                color: grade.correct
+                    ? const Color(0xFF4CAF50)
+                    : const Color(0xFFEF5350),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  grade.correct
+                      ? context.uiText('Chính xác! (SM-2 quality {q})')
+                          .replaceAll('{q}', '${grade.quality}')
+                      : context.uiText('Chưa đúng — đáp án: «{m}»')
+                          .replaceAll('{m}', _current.meaning),
+                  style: TextStyle(
+                    color: grade.correct
+                        ? const Color(0xFF4CAF50)
+                        : const Color(0xFFEF5350),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF53D6BD),
+                  foregroundColor: const Color(0xFF06121E),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                ),
+                onPressed: _next,
+                child: Text(context.uiText('Từ tiếp'),
+                    style: const TextStyle(fontSize: 12.5)),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CloseIcon extends StatelessWidget {
+  final VoidCallback onClose;
+
+  const _CloseIcon({required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onClose,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Icon(Icons.close_rounded,
+            size: 15, color: Colors.white.withValues(alpha: 0.6)),
       ),
     );
   }

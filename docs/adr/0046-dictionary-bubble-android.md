@@ -12,7 +12,9 @@ Engine phụ chỉ chạy entrypoint lookup theo ADR-0045; không khởi singlet
 manifest. Mỗi lần tra đọc manifest, dùng SQLite đọc-only và resolver hiện có;
 không ghi lịch sử trong bubble. Từ được lưu lịch sử nếu user mở trang đầy đủ.
 Đóng popup/gõ từ khác làm vô hiệu kết quả cũ; timeout UI 15 giây cho retry,
-không thể hủy truy vấn native bị treo. Dừng service gỡ view và destroy engine.
+không thể hủy truy vấn native bị treo. Chỉ cho một yêu cầu đang chạy; nếu I/O
+treo phải tắt rồi bật lại bubble, không xếp hàng vô hạn. Trên Android 7 dùng loại overlay cũ TYPE_PHONE. Dừng service gỡ view
+và destroy engine (không bảo đảm hủy I/O native).
 `specialUse` foreground service Android 14+ cần khai báo Play Console/review;
 permission notification bị từ chối hoặc quyền overlay bị thu hồi có thể làm
 trải nghiệm khác nhau giữa phiên bản/ROM. Trả về full app qua PendingIntent có

@@ -61,6 +61,9 @@ class DictionaryBubbleService : Service() {
     private var engine: FlutterEngine? = null
     private var worker: MethodChannel? = null
     private var ready = false
+    // The timeout hides stale UI, but does not cancel SQLite I/O. Do not queue
+    // additional work while an earlier request is still outstanding.
+    private var lookupInFlight = false
     private var bubble: TextView? = null
     private var panel: View? = null
     private var input: EditText? = null
@@ -71,6 +74,9 @@ class DictionaryBubbleService : Service() {
     private val windows get() = getSystemService(WINDOW_SERVICE) as WindowManager
     private fun dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
     private fun text(id: Int): String = (localized ?: this).getString(id)
+    @Suppress("DEPRECATION")
+    private fun overlayType() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -124,7 +130,7 @@ class DictionaryBubbleService : Service() {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xff1769aa.toInt()) }
         }
         val params = WindowManager.LayoutParams(dp(56), dp(56),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = dp(8); y = dp(140) }
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragged = false
@@ -194,7 +200,7 @@ class DictionaryBubbleService : Service() {
         val params = WindowManager.LayoutParams(
             min(resources.displayMetrics.widthPixels - dp(24), dp(420)),
             min(resources.displayMetrics.heightPixels - dp(80), dp(420)),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply {
                 gravity = Gravity.CENTER
@@ -227,7 +233,8 @@ class DictionaryBubbleService : Service() {
         if (trimmed.isEmpty() || trimmed.codePointCount(0, trimmed.length) > 64) {
             resultView.text = text(R.string.dict_bubble_invalid); return
         }
-        if (!ready || worker == null) { resultView.text = text(R.string.dict_bubble_wait); return }
+        if (!ready || worker == null || lookupInFlight) { resultView.text = text(R.string.dict_bubble_wait); return }
+        lookupInFlight = true
         resultView.text = text(R.string.dict_bubble_loading)
         handler.postDelayed({
             if (seq == generation && panel != null) {
@@ -236,6 +243,7 @@ class DictionaryBubbleService : Service() {
         }, 15000)
         worker?.invokeMethod("lookup", trimmed, object : MethodChannel.Result {
             override fun success(value: Any?) {
+                lookupInFlight = false
                 if (seq != generation || panel == null) return
                 val map = value as? Map<*, *> ?: run { resultView.text = text(R.string.dict_bubble_retry); return }
                 val lines = (map["lines"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
@@ -252,6 +260,7 @@ class DictionaryBubbleService : Service() {
                 generation++ // prevent timeout changing a completed result
             }
             override fun error(code: String, message: String?, details: Any?) {
+                lookupInFlight = false
                 if (seq == generation && panel != null) { generation++; resultView.text = text(R.string.dict_bubble_retry) }
             }
             override fun notImplemented() { error("unavailable", null, null) }

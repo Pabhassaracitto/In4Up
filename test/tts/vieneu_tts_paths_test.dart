@@ -7,6 +7,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
 
 void main() {
+  group('VieNeu visible voice matches playback', () {
+    const defaultId = 'minh_quan_pro';
+    test('fresh import without bundled default uses the first real voice', () {
+      expect(resolveVieneuVoiceId(['An', 'Binh'], defaultId: defaultId), 'An');
+    });
+    test('persisted and per-reader voice take precedence when present', () {
+      expect(resolveVieneuVoiceId(['An', defaultId, 'clone'],
+          preferred: 'clone', defaultId: defaultId), 'clone');
+    });
+    test('removed voice falls back to a real default, not a phantom ID', () {
+      expect(resolveVieneuVoiceId(['An', defaultId],
+          preferred: 'deleted', defaultId: defaultId), defaultId);
+      expect(resolveVieneuVoiceId(['An'],
+          preferred: 'deleted', defaultId: defaultId), 'An');
+    });
+    test('model-only import retains the model default', () {
+      expect(resolveVieneuVoiceId([], defaultId: defaultId), defaultId);
+    });
+  });
+
   group('mẫu WAV và dữ liệu giọng', () {
     test('chỉ WAV là mẫu native đọc được (PSRC-184/185)', () {
       expect(isVieneuVoiceSampleFile('sample.wav'), isTrue);

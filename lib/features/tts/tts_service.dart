@@ -874,10 +874,10 @@ class TtsService extends ChangeNotifier {
       // PSRC-218 — giọng đã chọn (kể cả giọng vừa clone) phải sống qua lần
       // mở app sau: `_selectedVoiceId` chỉ ở RAM, nên đọc thêm prefs.
       final persistedVoiceId = await getSelectedVieneuVoiceId();
-      final activeVoiceId = readerVoice ?? persistedVoiceId ?? VieneuTtsCore.defaultVoiceId;
+      final activeVoiceId = await vieneu.resolveVoiceId(readerVoice ?? persistedVoiceId);
       _lastVieneuFallbackReason = null;
       await vieneu.init(modelVariant: selectedVariant, voiceId: activeVoiceId);
-      if (!await vieneu.isAvailable()) {
+      if (!vieneu.isInitialized) {
         _lastVieneuFallbackReason = vieneu.lastInitError ??
             vieneu.blockingReason ??
             'VieNeu-TTS chưa sẵn sàng';
@@ -922,6 +922,7 @@ class TtsService extends ChangeNotifier {
           );
           final audio = result.audioData;
           if (!result.isSuccess || audio == null || audio.isEmpty) {
+            _lastVieneuFallbackReason = result.error;
             debugPrint(
                 'ℹ️ VieNeu-TTS không khả dụng cho $lang (${result.error}), fallback sang engine tiếp theo');
             return null;
@@ -941,6 +942,7 @@ class TtsService extends ChangeNotifier {
         },
       );
     } catch (e) {
+      _lastVieneuFallbackReason = e.toString();
       debugPrint('⚠️ VieNeu-TTS error: $e, fallback tiếp');
       _isLoading = false;
       _safeNotify();
@@ -1531,6 +1533,71 @@ class TtsService extends ChangeNotifier {
     await prefs.setString(_vieneuVoicePrefsKey, trimmed);
   }
 
+  /// Direct, uncached VieNeu preview. Never route through another engine:
+  /// hearing a fallback here would falsely suggest the imported model works.
+  Future<void> previewVieneuVoice(String voiceId) async {
+    // Reserve the epoch before any await: Stop/closing settings must also
+    // cancel previews still waiting for preferences or native model loading.
+    final epoch = ++_playbackEpoch;
+    _stopRequested = false;
+    _paused = false;
+    _isSpeaking = false;
+    _usingOfflineEngine = false;
+    _isLoading = true;
+    _error = null;
+    _safeNotify();
+    File? preview;
+    try {
+      await _silenceCurrentAudio();
+      if (isStaleEpoch(epoch)) return;
+      await settingsReady;
+      if (isStaleEpoch(epoch)) return;
+      final engine = VieneuTtsEngine.instance;
+      final variant = await getSelectedVieneuModelVariant();
+      final probe = await engine.probe(modelVariant: variant);
+      if (isStaleEpoch(epoch)) return;
+      if (!probe.ready) throw StateError(probe.message);
+      final resolved = await engine.resolveVoiceId(voiceId);
+      await engine.init(modelVariant: variant, voiceId: resolved);
+      if (isStaleEpoch(epoch)) return;
+      if (!engine.isInitialized) {
+        throw StateError(engine.lastInitError ?? engine.blockingReason ??
+            'VieNeu-TTS engine initialization failed');
+      }
+      final result = await engine.synthesize(
+        text: 'Xin chào, đây là giọng đọc tiếng Việt của VieNeu.',
+        language: 'vi-VN',
+        voiceId: resolved,
+        speed: 1.0,
+        pitch: 1.0,
+      );
+      if (isStaleEpoch(epoch)) return;
+      final audio = result.audioData;
+      if (!result.isSuccess || audio == null || audio.isEmpty) {
+        throw StateError(result.error ?? 'VieNeu-TTS returned no audio');
+      }
+      final dir = await getTemporaryDirectory();
+      preview = File(p.join(dir.path, 'vieneu_preview_$epoch.wav'));
+      await preview.writeAsBytes(audio, flush: true);
+      if (isStaleEpoch(epoch)) return;
+      _isLoading = false;
+      _safeNotify();
+      if (!await _playFile(preview.path, epoch, 'VieNeu-TTS · $resolved',
+          playbackSpeed: 1.0) && !isStaleEpoch(epoch)) {
+        throw StateError(_error ?? 'VieNeu-TTS audio playback failed');
+      }
+    } finally {
+      if (!isStaleEpoch(epoch)) {
+        _isLoading = false;
+        _isSpeaking = false;
+        _safeNotify();
+      }
+      try {
+        if (preview != null && await preview.exists()) await preview.delete();
+      } catch (_) {}
+    }
+  }
+
   /// Thử phát bằng Offline TTS (giọng máy thiết bị qua flutter_tts)
   Future<bool> _trySpeakOffline(String text, String lang, {String? voice, String? voiceLocale}) async {
     _error = null;
@@ -2105,8 +2172,8 @@ class TtsService extends ChangeNotifier {
         switch (candidate.id) {
           case 'vieneu_tts':
             final vieneu = VieneuTtsEngine.instance;
-            voice ??= await getSelectedVieneuVoiceId() ??
-                VieneuTtsCore.defaultVoiceId;
+            voice = await vieneu.resolveVoiceId(
+                voice ?? await getSelectedVieneuVoiceId());
             await vieneu.init(
                 modelVariant: await getSelectedVieneuModelVariant(),
                 voiceId: voice);

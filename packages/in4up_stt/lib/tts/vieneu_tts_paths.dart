@@ -22,6 +22,19 @@ import 'dart:convert';
 
 import 'package:path/path.dart' as p;
 
+/// Shared by the picker and playback: never display one voice but request
+/// a missing hard-coded default. The caller supplies a stable disk ordering.
+String resolveVieneuVoiceId(
+  Iterable<String> available, {
+  String? preferred,
+  required String defaultId,
+}) {
+  final ids = available.toList(growable: false);
+  if (preferred != null && ids.contains(preferred)) return preferred;
+  if (ids.contains(defaultId)) return defaultId;
+  return ids.isEmpty ? defaultId : ids.first;
+}
+
 /// Đuôi file mẫu mà native `vieneu_tts_clone_voice` thực sự đọc được.
 ///
 /// Bản cũ cho import `.mp3/.m4a/.flac/.ogg` rồi native trả lỗi

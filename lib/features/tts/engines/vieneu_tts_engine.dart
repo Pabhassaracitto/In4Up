@@ -400,7 +400,8 @@ class VieneuTtsEngine implements TtsEngine {
       ..sort((a, b) {
         final aDefault = a.id == VieneuTtsCore.defaultVoiceId ? 0 : 1;
         final bDefault = b.id == VieneuTtsCore.defaultVoiceId ? 0 : 1;
-        return aDefault.compareTo(bDefault);
+        final rank = aDefault.compareTo(bDefault);
+        return rank != 0 ? rank : a.id.compareTo(b.id);
       });
     return sorted
         .map((v) => TtsVoice(
@@ -413,6 +414,16 @@ class VieneuTtsEngine implements TtsEngine {
               origin: v.origin,
             ))
         .toList();
+  }
+
+  /// Resolve against files on disk without loading the native worker.
+  Future<String> resolveVoiceId(String? preferred) async {
+    final voices = await getAvailableVoices('vi-VN');
+    return resolveVieneuVoiceId(
+      voices.map((voice) => voice.id),
+      preferred: preferred,
+      defaultId: VieneuTtsCore.defaultVoiceId,
+    );
   }
 
   /// Ảnh chụp đĩa để trả lời "tôi đã import giọng mà sao không thấy".
@@ -560,7 +571,7 @@ class VieneuTtsEngine implements TtsEngine {
 
     // Bản đồ giọng phải được quét TRƯỚC khi init để worker nhận đúng
     // ref_codes/speaker.emb của giọng mẫu hoặc giọng clone.
-    await getAvailableVoices('vi-VN');
+    voiceId = await resolveVoiceId(voiceId);
     final files = _voiceIndex[voiceId];
 
     try {
@@ -636,9 +647,10 @@ class VieneuTtsEngine implements TtsEngine {
       debugPrint('✅ VieNeu: đã mã hoá mẫu của giọng "${files.id}" → $out');
       return _voiceIndex[files.id] ?? files.withRefCodes(out);
     } catch (e) {
-      // Không chặn giọng khác: giọng này sẽ báo lỗi đúng lúc đọc.
+      // Do not silently select the model's voice when sample encoding fails.
+      _workerVoiceId = null;
       debugPrint('⚠️ VieNeu: không mã hoá được mẫu của giọng "${files.id}": $e');
-      return files;
+      rethrow;
     } finally {
       try {
         if (await tempDir.exists()) await tempDir.delete(recursive: true);
@@ -703,7 +715,7 @@ class VieneuTtsEngine implements TtsEngine {
 
     try {
       final desiredVoice =
-          voiceId ?? _selectedVoiceId ?? VieneuTtsCore.defaultVoiceId;
+          _selectedVoiceId ?? VieneuTtsCore.defaultVoiceId;
       if (desiredVoice != _workerVoiceId) {
         await selectVoice(desiredVoice);
       }

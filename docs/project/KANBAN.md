@@ -10741,3 +10741,29 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   web-build); Read translation 🟢 ×2, Listen queue 🟢 ×2, Cabin Android
   native 🟢, deploy-web 🟢, VieNeu build skip (theo điều kiện workflow).
   P3+P4 đủ điều kiện nghiệm thu máy thật.
+
+### REL-1.31.0 — (2026-11-28) Release 1.31.0 đủ 4 nền tảng (stable đầu tiên sau 1.29.2)
+- **Trạng thái:** ✅ done (build 4/4 🟢) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-11-28 — *"Hãy tạo bản release với version phù hợp."*
+- **Tag/commit:** `1.31.0` → **`53827b91`** (bump `1.31.0+34`).
+- **Vì sao MINOR (không phải PATCH):** 185 commit kể từ bản stable `1.29.2` (`b360f699`) có **29 `feat`** (không chỉ sửa lỗi) → tăng minor đúng ngữ nghĩa. Đây cũng là **bản stable đầu tiên sau 1.29.2** — hai bản trước (`1.30.0-Beta`, `1.30.1-Beta`) đều là beta.
+- **`versionCode 33 → 34`** ⇒ Android cài đè được 1.30.1-Beta (33), dữ liệu giữ nguyên.
+- **Nội dung chính:**
+  * **Apple HIG Design System** thành chuẩn bắt buộc (PR #223; `59b6e40a` là Design Lead): `lib/core/theme/` 5 file + Sprint 1–4 và 5A/5B (Tools, PDF Reader, AI Chat, Listen, Server & API Bento, Liquid Glass).
+  * **PLAN-049 Thư Viện Chung** (GLIB-004/005b/006/008): browse/search/lọc/sắp xếp, chi tiết pack, tải có progress, nhập lại pack đã cài.
+  * **PLAN-050/053 Home Screen Widgets + linh vật AI Sara** (MASCOT-001…008): registry hành động, palette mở nhanh, persona/context, bong bóng nổi, hội thoại giọng nói, quản gia chủ động, gia sư ngữ cảnh, tour + FAQ offline.
+  * **CABIN-SYS-001** Live Cabin system audio + smart text routing + AI Chat P1.
+  * **Dictionary**: độ tin cậy, kết quả có biên, bubble tra từ Android opt-in.
+  * **PSRC-275** "Lặp câu tiếp" canh đúng mốc câu / đúng độ dài A–B.
+  * PSRC-260/262/263/264/266 · bộ chạy Whisper desktop · i18n 8 locale.
+- **Cổng HIG kiểm trước khi bump (toàn `lib/`):** `fontSize<11` = **0** · `BoxConstraints<40` = **0** · `tooltip/labelText/hintText` tiếng Việt chưa bọc `context.uiText` = **0**.
+- **CI trên `53827b91`:** `App Analyze + Locale` **46193838182** 🟢 · `Read translation regression` **46193838085** 🟢 · `Listen queue` **46193838039** 🟢 · `Deploy web` **46193838062** 🟢.
+- **Bằng chứng build:** `build_final_complete.yml` run **46194564862** — **4/4 job success** (iOS ✅ · Windows ✅ · Android ✅ · Linux ✅). https://github.com/Pabhassaracitto/In4Up/releases/tag/1.31.0
+  - `in4up-Android-arm64-v8a-1.31.0-53827.apk` — 205.337.122 B
+  - `in4up-iOS-1.31.0.ipa` — 95.861.545 B
+  - `in4up-Linux-1.31.0.tar.gz` — 52.121.024 B
+  - `in4up-Windows-1.31.0.zip` — 54.760.215 B
+  - ⚠️ APK 204,7 MB → **205,3 MB** (+0,67 MB) so với 1.29.2; IPA 95,0 → 95,9 MB (+0,88 MB) — do mascot + GLIB + widget.
+- **Chưa kiểm (máy thật):** cài đè 1.29.2/1.30.1-Beta → 1.31.0 · toàn bộ Apple HIG Sprint 1–5B (màu/chữ/vùng chạm/SafeArea) · Thư Viện Chung import pack · Home Screen Widget Android + iOS WidgetKit · linh vật Sara (chat, giọng nói, tour, FAQ offline) · Live Cabin system audio · dictionary bubble · PSRC-275 lặp câu tiếp.
+- **Lịch sử:**
+  - 2026-11-28 | created→done | agent `arena/01a0251e-in4up` | tip `226c4e5f` (338 commit từ beta cuối, 185 từ stable 1.29.2, **0 merge**) → bump `1.31.0+34` (`53827b91`) → CI 🟢 4 workflow → tag `1.31.0` → build **46194564862** 🟢 4/4

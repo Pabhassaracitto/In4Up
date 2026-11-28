@@ -21,6 +21,7 @@ import 'mascot_context_builder.dart';
 import 'mascot_intent_registry.dart';
 import 'mascot_prompts.dart';
 import 'mascot_reply_parser.dart';
+import 'mascot_voice_loop.dart';
 import 'shell_action_hub.dart';
 
 /// Controller phiên chat Sara — ChangeNotifier cho sheet lắng nghe.
@@ -46,6 +47,21 @@ class MascotController extends ChangeNotifier {
 
   String? _lastExecutionError;
   String? get lastExecutionError => _lastExecutionError;
+
+  /// MASCOT-005: vòng hội thoại âm thanh đang gắn vào phiên này (wiring tạo
+  /// khi mở sheet, gỡ khi đóng — xem `mascot_voice_wiring.dart`). Không
+  /// notifyListeners: getter này chưa bị widget nào nghe — tránh
+  /// markNeedsBuild giữa frame build/unmount của sheet.
+  MascotVoiceLoop? _voiceLoop;
+  MascotVoiceLoop? get voiceLoop => _voiceLoop;
+
+  void attachVoiceLoop(MascotVoiceLoop loop) {
+    _voiceLoop = loop;
+  }
+
+  void detachVoiceLoop() {
+    _voiceLoop = null;
+  }
 
   /// Bắt đầu/mở lại phiên với ngữ cảnh tab hiện tại — main_shell gọi trước
   /// khi mở sheet (thu thập từ provider THẬT, không hardcode).

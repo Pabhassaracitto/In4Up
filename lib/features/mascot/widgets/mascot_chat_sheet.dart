@@ -4,8 +4,9 @@
 //
 // Lối vào NHANH của cùng bộ não `AiServiceFacade` — hội thoại thấy được ở đây
 // và màn AI Chat đầy đủ (nút "Mở AI Chat" đẩy AiChatScreen cũ, KHÔNG thay thế).
-// P1: chat chữ + hành động tự thực thi; mic/giọng nói là P2 (MASCOT-005) —
-// KHÔNG đặt nút mic giả.
+// P1: chat chữ + hành động tự thực thi. P2 (MASCOT-005): hội thoại giọng nói —
+// nút mic + banner trạng thái, vòng FSM ở `mascot_voice_loop.dart`, nối IO ở
+// `mascot_voice_wiring.dart` (STT/TTS/duck playback — sống theo sheet).
 //
 // File UI: chỉ import `localized_material.dart` (shim Text — rule #5 AGENTS.md).
 // 13 chuỗi chrome mới đã đăng ký đủ en/hi/zh/zh_TW/si trong cùng đợt
@@ -15,13 +16,19 @@
 // + shim dịch chrome — rule #5 AGENTS.md; import thêm material.dart ⇒ Text
 // ambiguous, lỗi compile đã gặp ở P0).
 
+import 'dart:async';
+
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
+
+import '../../../../providers/player_provider.dart';
 
 import '../../../core/language/localized_material.dart';
 import '../../../services/storage_service.dart';
 import '../mascot_intent_registry.dart';
 import '../mascot_controller.dart';
+import '../mascot_voice_loop.dart';
+import '../mascot_voice_wiring.dart';
 import '../shell_action_hub.dart';
 import 'mascot_bubble.dart';
 
@@ -73,8 +80,25 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _listScroll = ScrollController();
 
+  /// MASCOT-005: vòng hội thoại âm thanh — sống theo sheet (tạo lúc mở,
+  /// dọn sạch khi đóng; TtsService/PlayerProvider là singleton/provider ở
+  /// root nên context.read trong initState an toàn).
+  MascotVoiceWiring? _voiceWiring;
+
+  @override
+  void initState() {
+    super.initState();
+    _voiceWiring = MascotVoiceWiring(
+      controller: context.read<MascotController>(),
+      player: context.read<PlayerProvider>(),
+    );
+    _voiceWiring!.controller.attachVoiceLoop(_voiceWiring!.loop);
+  }
+
   @override
   void dispose() {
+    unawaited(_voiceWiring?.dispose());
+    _voiceWiring = null;
     _input.dispose();
     _listScroll.dispose();
     super.dispose();
@@ -152,6 +176,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                 color: Colors.white.withValues(alpha: 0.07)),
             _buildQuickChips(),
             Expanded(child: _buildMessages()),
+            _buildVoiceBanner(),
             _buildInput(),
           ],
         ),
@@ -398,6 +423,135 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     );
   }
 
+  /// MASCOT-005: banner trạng thái hội thoại âm thanh — chỉ hiện khi phiên
+  /// đang chạy (listening/thinking/speaking) hoặc unavailable có lý do.
+  Widget _buildVoiceBanner() {
+    final wiring = _voiceWiring;
+    if (wiring == null) return const SizedBox.shrink();
+    final loop = wiring.loop;
+    return AnimatedBuilder(
+      animation: loop,
+      builder: (context, _) {
+        final phase = loop.phase;
+        final bannerText = switch (phase) {
+          MascotVoicePhase.listening => context.uiText('Đang nghe — nói tự nhiên, dừng ~2 giây là Sara trả lời'),
+          MascotVoicePhase.thinking => context.uiText('Sara đang suy nghĩ…'),
+          MascotVoicePhase.speaking => context.uiText('Sara đang nói — nhấn mic để nói đè'),
+          MascotVoicePhase.unavailable =>
+              context.uiText('Không mở được mic trên máy này'),
+          MascotVoicePhase.idle => '',
+        };
+        final visible =
+            phase != MascotVoicePhase.idle && bannerText.isNotEmpty;
+        if (!visible) return const SizedBox.shrink();
+        final accent = switch (phase) {
+          MascotVoicePhase.listening => _kJade,
+          MascotVoicePhase.thinking => const Color(0xFFFFB74D),
+          MascotVoicePhase.speaking => const Color(0xFF64B5F6),
+          MascotVoicePhase.unavailable => const Color(0xFFEF5350),
+        };
+        return Container(
+          key: ValueKey('mascot-voice-banner-$phase'),
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: accent.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              if (phase == MascotVoicePhase.listening)
+                _PulsingDot(color: accent)
+              else ...[
+                Icon(
+                  switch (phase) {
+                    MascotVoicePhase.thinking => Icons.hourglass_top_rounded,
+                    MascotVoicePhase.speaking => Icons.volume_up_rounded,
+                    _ => Icons.mic_off_rounded,
+                  },
+                  size: 16,
+                  color: accent,
+                ),
+              ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  bannerText,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _toggleVoiceSession() async {
+    final wiring = _voiceWiring;
+    if (wiring == null) return;
+    final loop = wiring.loop;
+    if (loop.phase == MascotVoicePhase.speaking) {
+      // Nói đè: dừng TTS ngay + mở lại mic (MASCOT-005 barge-in).
+      await loop.interrupt();
+    } else if (loop.isSessionActive) {
+      // Đang nghe/thinking → tắt phiên (mic button = công tắc phiên).
+      await loop.stopSession();
+    } else {
+      await loop.startSession();
+    }
+    if (mounted && loop.phase == MascotVoicePhase.listening) {
+      FocusScope.of(context).unfocus();
+    }
+  }
+
+  Widget _buildMicButton() {
+    final loop = _voiceWiring?.loop;
+    return AnimatedBuilder(
+      animation: loop!,
+      builder: (context, _) {
+        final phase = loop.phase;
+        final accent = switch (phase) {
+          MascotVoicePhase.thinking => const Color(0xFFFFB74D),
+          MascotVoicePhase.speaking => const Color(0xFF64B5F6),
+          MascotVoicePhase.unavailable => const Color(0xFFEF5350),
+          _ => Colors.white.withValues(alpha: 0.7),
+        };
+        final tooltip = switch (phase) {
+          MascotVoicePhase.speaking =>
+            context.uiText('Sara đang nói — nhấn mic để nói đè'),
+          MascotVoicePhase.listening ||
+          MascotVoicePhase.thinking =>
+            context.uiText('Dừng hội thoại giọng nói'),
+          _ => context.uiText('Nói chuyện với Sara'),
+        };
+        return IconButton(
+          tooltip: tooltip,
+          onPressed: _toggleVoiceSession,
+          icon: phase == MascotVoicePhase.listening
+              ? _PulsingDot(color: _kJade, size: 24)
+              : Icon(
+                  switch (phase) {
+                    MascotVoicePhase.thinking =>
+                      Icons.hourglass_top_rounded,
+                    MascotVoicePhase.unavailable => Icons.mic_off_rounded,
+                    _ => Icons.mic_rounded,
+                  },
+                  color: accent,
+                  size: 24,
+                ),
+        );
+      },
+    );
+  }
+
   Widget _buildInput() {
     return Consumer<AiServiceFacade>(
       builder: (context, facade, _) {
@@ -437,7 +591,8 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
+              _buildMicButton(),
               if (busy)
                 IconButton(
                   tooltip: context.uiText('Dừng'),
@@ -462,7 +617,6 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
 
 class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
-
   const _MessageBubble({required this.message});
 
   @override
@@ -500,6 +654,54 @@ class _MessageBubble extends StatelessWidget {
             fontSize: 14,
             height: 1.35,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// MASCOT-005: chấm nhấp nháy — dùng cho trạng thái đang nghe (banner + nút
+/// mic). Animation tự lặp, không tốn tài nguyên khi pha khác.
+class _PulsingDot extends StatefulWidget {
+  final Color color;
+  final double size;
+
+  const _PulsingDot({required this.color, this.size = 12});
+
+  @override
+  State<_PulsingDot> createState() => _PulsingDotState();
+}
+
+class _PulsingDotState extends State<_PulsingDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.35, end: 1.0).animate(_controller),
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        decoration: BoxDecoration(
+          color: widget.color,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: widget.color.withValues(alpha: 0.4),
+              blurRadius: 6,
+              spreadRadius: 1,
+            ),
+          ],
         ),
       ),
     );

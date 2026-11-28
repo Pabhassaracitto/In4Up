@@ -10514,7 +10514,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 | MASCOT-002 | Mở nhanh: `MascotSearchIndex` hợp nhất (tools ~28 id + tab/mode + RecentFiles + TextLibrary + Audio/Video library + Tipiṭaka + dict packs + WordList, fuzzy không dấu + boost usage/ngữ cảnh) + palette UI | 🔨 doing (P0 code + test: tools/tab/mode + RecentFiles local + audio library; chờ CI + nghiệm thu máy) | PLAN-053 §7/§9 P0; palette mở ≤2 thao tác từ mọi tab (tool id `mascot_palette` trong quick actions); mở file qua TextProvider/PdfReaderScreen + PlayerProvider.loadSong (định danh nguồn thật — quy tắc vàng 3); TextLibrary/Tipiṭaka/WordList nối cùng khớp loại ở P1 (MASCOT-003) |
 | MASCOT-003 | Não linh vật: `MascotController` + persona prompts (quản gia/gia sư/hướng dẫn) + `MascotContextBuilder` theo tab (trần ~1.2k ký tự, khuôn UnderstandAiContext) + protocol JSON `{"say","action"}` fallback chỉ-nói | 📋 proposed | PLAN-053 §5/§8/§9 P1; TÁI DÙNG AiServiceFacade (Gemma ⇄ OpenRouter) qua `oneShotContext` — không dựng não thứ hai (ADR-0041 D1/D4); JSON hỏng ⇒ không thực thi |
 | MASCOT-004 | UI linh vật nổi trong MainShell: bong bóng Lottie 4 trạng thái (idle/listening/thinking/speaking) theo brand Hidden Gift 04A (Midnight/Jade→Gold/Ivory), kéo/autohide/ẩn hẳn + chat sheet streaming | 📋 proposed | PLAN-053 §10/§9 P1; overlay trong Stack (không màn push — ADR-0041 D1); chrome i18n en/hi/zh/zh_TW/si trong CÙNG PR (bài học REL-1.29.2); QA Android + Windows |
-| MASCOT-005 | Hội thoại âm thanh: máy trạng thái thuần `MascotVoiceLoop` (STT→LLM→TTS, barge-in dừng TTS bằng epoch guard) + chính sách duck/restore qua PlayerProvider, không tự TTS khi audio đang phát | 📋 proposed | PLAN-053 §8/§9 P2; SttServiceFacade + TtsService có sẵn, KHÔNG engine mới, KHÔNG đụng FFI (ADR-0041 D5); nghiệm thu máy thật: barge-in <300 ms, ≥5 lượt không treo |
+| MASCOT-005 | Hội thoại âm thanh: máy trạng thái thuần `MascotVoiceLoop` (STT→LLM→TTS, barge-in dừng TTS bằng epoch guard) + chính sách duck/restore qua PlayerProvider, không tự TTS khi audio đang phát | 🔨 doing (loop + wiring + nút mic/banner trong sheet + test seam giả; chờ CI + nghiệm thu máy thật) | PLAN-053 §8/§9 P2; SttServiceFacade + TtsService có sẵn, KHÔNG engine mới, KHÔNG đụng FFI (ADR-0041 D5); nghiệm thu máy thật: barge-in <300 ms, ≥5 lượt không treo |
 | MASCOT-006 | Quản gia chủ động: `MascotProactiveRules` (thuần) gợi ý từ dữ liệu THẬT — bài dở (Player/Text), dueCount (Vocabulary), streak/snapshot (LearningActivityService); chip gợi ý + tổng kết ngày; cooldown, tắt được trong Cài đặt | 📋 proposed | PLAN-053 §6.1/§9 P3; không hardcode dữ liệu, không gợi ý khi đang phát/focus mode; test rules với snapshot giả |
 | MASCOT-007 | Gia sư theo ngữ cảnh: giải thích từ/câu đang mở (nối WordInsight/selection), quiz từ đến hạn chấm qua `reviewWord` (KHÔNG gộp SM-2), coach shadowing nối Understand AI Coach | 📋 proposed | PLAN-053 §6.2/§9 P3; system prompt gia sư hỏi ngược/chia bước, không làm hộ; giải thích phải trích đúng nguồn đang mở |
 | MASCOT-008 | Hướng dẫn dùng app: tour registry thuần + overlay highlight ≥3 lộ trình (Vòng học 5 tab · Đọc & tạo lời · Ôn từ & Vườn nhớ) + FAQ "cách làm X" khớp offline trước khi rớt LLM + onboarding 1 lần | 📋 proposed | PLAN-053 §6.3/§9 P4; tour chạy trên widget thật (key), mỗi bước bỏ qua được; prefs `mascot_onboarding_done_v1` |
@@ -10615,3 +10615,26 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   deploy-web 🟢. P1 đủ điều kiện nghiệm thu máy: bong bóng nổi mọi tab, sheet
   chat hỏi "mở pdf" ⇒ tự mở PDF Reader, chip Ôn từ đến hạn, Ẩn linh vật,
   Dừng khi streaming; hội thoại dài mở màn AI Chat (cùng lịch sử).
+- 2026-11-28 | MASCOT-005 | proposed→doing | agent `arena/4ad3035e-in4up` |
+  thi công P2 (nhánh rebase tuyến tính lên 251e — PR #225): máy trạng thái
+  thuần `mascot_voice_loop.dart` (MascotVoicePhase idle/listening/thinking/
+  speaking/unavailable; seams {startListening, stopListening, generateReply,
+  speak, stopSpeaking}; `finalizeTurn` có canFinalize gate; barge-in
+  `interrupt()` dừng TTS + mở lại mic NGAY, tăng `_turnSeq` bỏ continuation
+  stale; `_restartListening` unavailable ⇒ pha unavailable với lý do), tầng
+  nối `mascot_voice_wiring.dart` (STT `SttServiceFacade.startConversation`
+  dictation vi-VN pauseFor mặc định + `liveResultStream` → `onPartial`;
+  timer im lặng 2,2 s + trần lượt 25 s nằm Ở TẦNG NÀY — loop thuần không
+  biết Timer; TTS `TtsService().speak/stop` epoch-safe; duck/restore
+  PlayerProvider quanh speak — không tự TTS đè audio học; một phiên mic một
+  lúc: `isLiveListening` ⇒ không cướp), `mascot_controller.dart` thêm
+  attach/detach voiceLoop (không notify — không widget nào nghe getter),
+  `mascot_chat_sheet.dart` thêm nút mic theo pha (chấm nháy khi listening,
+  hourglass thinking, mic speaking — bấm = nói đè, mic_off unavailable) +
+  banner trạng thái + `_PulsingDot`; i18n 7 chuỗi chrome mới ĐỦ 8 locale
+  (priority_ui_overrides + legacy fallbacks + legacy json); test thuần
+  `test/mascot/mascot_voice_loop_test.dart` 13 case (seams giả: mở phiên,
+  partial guard, finalize có/không lời/null reply, barge-in speaking/no-op,
+  stale async, unavailable, stopSession mọi pha, ≥5 lượt không treo).
+  **Chờ CI + nghiệm thu máy thật** (barge-in <300 ms, ≥5 lượt không treo,
+  duck/restore khi đang phát bài học).

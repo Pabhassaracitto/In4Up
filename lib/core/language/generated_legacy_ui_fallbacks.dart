@@ -2448,4 +2448,12 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Không tìm thấy tệp trong danh sách gần đây': 'File not found in the recent list',
   'Không tìm thấy bài trong thư viện âm thanh': 'Track not found in the audio library',
   'Không mở được tệp': 'Could not open the file',
+  // MASCOT-005 — Hội thoại giọng nói (PLAN-053 §7)
+  'Đang nghe — nói tự nhiên, dừng ~2 giây là Sara trả lời': 'Listening — speak naturally, pause ~2 s and Sara replies',
+  'Sara đang suy nghĩ…': 'Sara is thinking…',
+  'Sara đang nói — nhấn mic để nói đè': 'Sara is speaking — tap the mic to cut in',
+  'Không mở được mic trên máy này': 'Microphone is not available on this device',
+  'Không mở được phiên hội thoại giọng nói': 'Could not start the voice conversation',
+  'Dừng hội thoại giọng nói': 'Stop voice conversation',
+  'Nói chuyện với Sara': 'Talk to Sara',
 };

@@ -4284,5 +4284,12 @@
   "Xoá hội thoại": "Clear conversation",
   "Đã mở": "Opened",
   "Ẩn linh vật": "Hide mascot",
-  "Không chạy được hành động": "Could not run the action"
+  "Không chạy được hành động": "Could not run the action",
+  "Đang nghe — nói tự nhiên, dừng ~2 giây là Sara trả lời": "Listening — speak naturally, pause ~2 s and Sara replies",
+  "Sara đang suy nghĩ…": "Sara is thinking…",
+  "Sara đang nói — nhấn mic để nói đè": "Sara is speaking — tap the mic to cut in",
+  "Không mở được mic trên máy này": "Microphone is not available on this device",
+  "Không mở được phiên hội thoại giọng nói": "Could not start the voice conversation",
+  "Dừng hội thoại giọng nói": "Stop voice conversation",
+  "Nói chuyện với Sara": "Talk to Sara"
 }

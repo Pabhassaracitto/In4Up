@@ -582,7 +582,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
                             '#${slotIndex + 1}',
                             style: const TextStyle(
                               color: Colors.black,
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

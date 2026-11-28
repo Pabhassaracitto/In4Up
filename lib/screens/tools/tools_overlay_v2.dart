@@ -316,8 +316,65 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
         return _ToolCard(
           tool: tool,
           onTap: tool.isAvailable ? () => _dismiss(tool.id) : null,
+          onLongPress: tool.isAvailable &&
+                  HomeWidgetBridge.instance.isAndroidHost &&
+                  HomeWidgetBridge.shortcutSpecForToolId(tool.id) != null
+              ? () => _showPinToolSheet(tool)
+              : null,
         );
       },
+    );
+  }
+
+  Future<void> _showPinToolSheet(ToolItem tool) async {
+    HapticFeedback.mediumImpact();
+    final shouldPin = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: const Color(0xFF141D2E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: ListTile(
+            leading: Icon(Icons.add_to_home_screen_rounded, color: tool.color),
+            title: const Text(
+              'Đưa ra màn hình chính',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              tool.title,
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+            onTap: () => Navigator.of(sheetCtx).pop(true),
+          ),
+        ),
+      ),
+    );
+    if (shouldPin != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final localizedTitle = context.uiText(tool.title);
+    final okMsg = context.uiText(
+      'Hãy xác nhận hộp thoại để thêm lối tắt 1 chạm ra màn hình chính',
+    );
+    final failMsg = context.uiText(
+      'Trình khởi chạy hiện tại không hỗ trợ ghim lối tắt trực tiếp',
+    );
+    final ok = await HomeWidgetBridge.instance.pinToolShortcut(
+      toolId: tool.id,
+      localizedLabel: localizedTitle,
+    );
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(ok ? okMsg : failMsg),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 }

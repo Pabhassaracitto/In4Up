@@ -2427,7 +2427,7 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Đặt 3 ví dụ với từ mới': 'Give 3 examples with a new word',
   'Tóm tắt giúp mình một đoạn văn': 'Summarize a paragraph for me',
   'Sửa lỗi câu tiếng Anh của mình': 'Fix mistakes in my English sentence',
-  // MASCOT-001/002 — Palette «Mở nhanh» của linh vật Sara (PLAN-050)
+  // MASCOT-001/002 — Palette «Mở nhanh» của linh vật Sara (PLAN-053)
   // MASCOT-003/004 — Linh vật Sara: bong bóng nổi + sheet hội thoại
   'Hỏi Sara': 'Ask Sara',
   'Quản gia · Gia sư · Hướng dẫn': 'Butler · Tutor · Guide',

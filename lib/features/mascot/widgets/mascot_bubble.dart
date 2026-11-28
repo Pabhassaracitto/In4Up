@@ -1,7 +1,7 @@
 // lib/features/mascot/widgets/mascot_bubble.dart
 //
-// MASCOT-004 — Bong bóng nổi của linh vật Sara trong MainShell (PLAN-050 §10,
-// ADR-0036 D1). Overlay trong Stack của body — KHÔNG phải màn push.
+// MASCOT-004 — Bong bóng nổi của linh vật Sara trong MainShell (PLAN-053 §10,
+// ADR-0041 D1). Overlay trong Stack của body — KHÔNG phải màn push.
 //
 // Hình mẫu (owner chốt 2026-11-25): lá bồ đề — icon lá + tông Bodhi gold,
 // nền Midnight, viền Jade. 2 trạng thái bong bóng: nổi (nhớ tương tác 12 s)

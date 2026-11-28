@@ -1,4 +1,4 @@
-# PLAN-050 — Linh vật AI In4Up (I4U Mascot): quản gia · gia sư · hướng dẫn dùng app
+# PLAN-053 — Linh vật AI In4Up (I4U Mascot): quản gia · gia sư · hướng dẫn dùng app
 
 > **Trạng thái:** 🔨 doing — owner chốt DQ1–DQ5 (2026-11-25): tên **Sara**
 > (hình tượng **lá bồ đề**), giọng **vi+en trước**, não **theo routing hiện có**,
@@ -8,8 +8,13 @@
 > *"tạo Linh vật AI đóng vai trò quản gia, gia sư, hướng dẫn dùng app, có thể chat
 > hay trò chuyện âm thanh, có thể mở nhanh các file, chức năng… Mục đích: giải phóng
 > thời gian, công sức, nâng cao trải nghiệm, hiệu suất trong khi dùng app."*
-> **ADR:** [ADR-0036 — linh vật AI: lớp trợ lý nổi trong shell + registry hành động](../adr/0036-linh-vat-ai-assistant-overlay-intent-registry.md) (proposed).
+> **ADR:** [ADR-0041 — linh vật AI: lớp trợ lý nổi trong shell + registry hành động](../adr/0041-linh-vat-ai-assistant-overlay-intent-registry.md) (proposed).
 > **Card:** `MASCOT-001..008` trong `docs/project/KANBAN.md`.
+> **Định danh (2026-11-25):** bản thảo ban đầu mang số PLAN-053/ADR-0041;
+> khi rebase tip 251e (2026-11-28) số đó ĐÃ bị chiếm (PLAN-053 = Home
+> widgets; ADR-0041 = Thư viện chung / dictionary paged) ⇒ đổi thành
+> **PLAN-053 / ADR-0041** — chỉ đổi số, không đổi nội dung (tiền lệ
+> PLAN-044/PLAN-045).
 > **Phiên bản nền:** `1.29.2+31` (tip `74242d42`, nhánh `arena/4ad3035e-in4up`).
 
 ## 1. Mục tiêu
@@ -57,7 +62,7 @@ người dùng không cần "mò" app. Mỗi card nghiệm thu phải chỉ ra *
 | Thương hiệu & hoạt ảnh | `brand/identity/README.md`: Hidden Gift Quiet Reveal **04A**; Midnight `#06121E`, Bodhi gold `#F4C95D`, Jade `#53D6BD`, Ivory `#F8F4EA`; gradient Jade→Gold ("rise"); `assets/animations/` 100 khái niệm Lottie CC0 (`concept_animation_pack.json`) + `lottie: ^3.6.1` đã có (LOTTIE-001) | Dựng linh vật bằng khối hình học In4Up + Lottie nhẹ — **không thêm dependency**, không vật nuôi bản quyền |
 | i18n | 26 ARB; Rule 5 AGENTS.md: chrome ≠ vi phải có dịch; key mới T2 (en/hi/zh/zh_TW/si) đủ ngay trong PR qua `lib/core/language/priority_ui_overrides.dart` + `tool/legacy_ui_english_overrides.json`; **KHÔNG chạy `tool/generate_arbs.py`**; prompt AI là nội dung (không catalog) | Mỗi card MASCOT phải kèm 5 locale trong cùng PR (bài học REL-1.29.2: thiếu nhãn ⇒ CI đỏ sau tag) |
 | CI / môi trường | Oracle `.github/workflows/app_analyze.yml` (flutter 3.44.1, chỉ ERROR fatal; quét Rule 5 + các test thuần); sandbox **không có Flutter SDK** ⇒ chỉ test thuần Dart + CI | Toàn bộ logic mới viết **thuần Dart** (`lib/features/mascot/`) + `test/mascot/` thuần; UI chỉ nghiệm thu máy (G0–G5 kiểu PLAN-047) |
-| Quản trị | KANBAN nguồn sự thật; ADR bắt buộc khi đổi kiến trúc; quy tắc vàng: không đụng FFI, không gộp 3 SM-2, không mất khả năng mở lại đúng vị trí nguồn | Ghi vào §4 + ADR-0036; mascot chỉ **gọi** API mở nguồn hiện có, không tự mở file theo đường dẫn |
+| Quản trị | KANBAN nguồn sự thật; ADR bắt buộc khi đổi kiến trúc; quy tắc vàng: không đụng FFI, không gộp 3 SM-2, không mất khả năng mở lại đúng vị trí nguồn | Ghi vào §4 + ADR-0041; mascot chỉ **gọi** API mở nguồn hiện có, không tự mở file theo đường dẫn |
 
 ## 3. Tham chiếu ngoại bộ
 
@@ -80,7 +85,7 @@ người dùng không cần "mò" app. Mỗi card nghiệm thu phải chỉ ra *
    + khả năng thực thi hành động.
 2. **Một registry hành động.** Mọi điều linh vật làm được (chuyển tab, mở tool, mở file,
    phát/dừng, lưu từ, trả lời) đăng ký trong `MascotIntentRegistry` thuần Dart — palette,
-   lệnh giọng và LLM đều đi qua một cổng này (ADR-0036 D2).
+   lệnh giọng và LLM đều đi qua một cổng này (ADR-0041 D2).
 3. **Offline-first, riêng tư.** Palette + lệnh deterministic + tour chạy khi không mạng;
    hội thoại AI rớt về Gemma local khi offline; routing cloud chỉ theo cấu hình người
    dùng hiện có. Không gửi nội dung user đi đâu nếu người dùng không yêu cầu.
@@ -98,7 +103,7 @@ người dùng không cần "mò" app. Mỗi card nghiệm thu phải chỉ ra *
 ```
 lib/features/mascot/
   mascot_intent_registry.dart     // thuần: IntentDef/ActionDef, ghép lệnh vi/en,
-                                  //  định danh hành động = nguồn sự thật (ADR-0036 D2)
+                                  //  định danh hành động = nguồn sự thật (ADR-0041 D2)
   mascot_action_hub.dart          // cổng thực thi: nhận IntentResult → điều hướng/
                                   //  provider/tool; Thuần phần quyết định, IO qua callback
   mascot_search_index.dart        // thuần: chỉ mục hợp nhất + chấm điểm fuzzy/romanized

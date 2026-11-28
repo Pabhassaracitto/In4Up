@@ -9160,7 +9160,7 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'ja': '現在の位置から音声を抽出',
   },
 
-  // MASCOT-001/002 — Palette «Mở nhanh» của linh vật Sara (PLAN-050).
+  // MASCOT-001/002 — Palette «Mở nhanh» của linh vật Sara (PLAN-053).
   'Mở nhanh': {
     'en': 'Quick open',
     'hi': 'तेज़ी से खोलें',
@@ -9226,7 +9226,7 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
   },
 
   // MASCOT-003/004 — Linh vật Sara: bong bóng nổi + sheet hội thoại
-  // (PLAN-050). «Mở AI Chat» và «Gửi» đã có trong catalog — dùng lại.
+  // (PLAN-053). «Mở AI Chat» và «Gửi» đã có trong catalog — dùng lại.
   'Hỏi Sara': {
     'en': 'Ask Sara',
     'hi': 'Sara से पूछें',

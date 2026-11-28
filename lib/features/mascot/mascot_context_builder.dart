@@ -1,6 +1,6 @@
 // lib/features/mascot/mascot_context_builder.dart
 //
-// MASCOT-003 — Builder ngữ cảnh theo tab cho linh vật Sara (PLAN-050 §5/§8,
+// MASCOT-003 — Builder ngữ cảnh theo tab cho linh vật Sara (PLAN-053 §5/§8,
 // khuôn `UnderstandAiContext`: bó ký tự, cắt ở biên câu).
 //
 // THUẦN DART — `MascotContextData` là dữ liệu phẳng do caller (main_shell) thu
@@ -9,7 +9,7 @@
 // — KHÔNG đưa vào catalog i18n (rule #5 AGENTS.md).
 
 /// Ngân sách ký tự cho KHỐI NGỮ CẢNH APP (không gồm system prompt) — THẤP
-/// hơn coach Hiểu vì mascot hỏi đáp ngắn, không cần cả tài liệu (PLAN-050 §11).
+/// hơn coach Hiểu vì mascot hỏi đáp ngắn, không cần cả tài liệu (PLAN-053 §11).
 const int kMascotContextMaxChars = 1200;
 
 /// Ngân sách riêng cho phần trích tài liệu đang mở.
@@ -22,7 +22,7 @@ const int kMascotExcerptMaxChars = 500;
 const int kMascotOneShotMaxChars = 3600;
 
 /// Dữ liệu ngữ cảnh một phiên chat với Sara — caller thu từ provider thật,
-/// không hardcode (PLAN-050 §6.1).
+/// không hardcode (PLAN-053 §6.1).
 class MascotContextData {
   /// Nhãn bề mặt đang đứng (đÃ dịch ở tầng UI) — vd 'Trang chủ',
   /// 'Nghe · Nói', 'Đọc · Viết'.

@@ -1,7 +1,7 @@
 // lib/features/mascot/shell_action_hub.dart
 //
-// MASCOT-001 — Cầu thực thi giữa registry linh vật và MainShell (PLAN-050 §5,
-// ADR-0036 D3).
+// MASCOT-001 — Cầu thực thi giữa registry linh vật và MainShell (PLAN-053 §5,
+// ADR-0041 D3).
 //
 // MainShell gắn callbacks khi initState và gỡ khi dispose. Palette/linh vật
 // gọi [ShellActionHub.instance.execute] từ bất kỳ đâu (kể cả khi có route
@@ -123,7 +123,7 @@ class ShellActionHub {
         // P0: chỉ đăng ký định danh + từ khoá; nối executor phát lại ở P2
         // (vòng giọng) — không tự chế đường phát thứ hai.
         return MascotActionExecution(action, false,
-            reason: 'Playback chưa nối ở P0 (PLAN-050 §9)');
+            reason: 'Playback chưa nối ở P0 (PLAN-053 §9)');
     }
   }
 }

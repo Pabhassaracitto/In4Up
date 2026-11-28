@@ -1,7 +1,7 @@
 // test/mascot/mascot_reply_parser_test.dart
 //
 // MASCOT-003 — parser câu trả lời "khoan dung": sai format ⇒ CHỈ LỜI NÓI,
-// không thực thi gì (an toàn là mặc định — PLAN-050 §11).
+// không thực thi gì (an toàn là mặc định — PLAN-053 §11).
 
 import 'package:flutter_test/flutter_test.dart';
 

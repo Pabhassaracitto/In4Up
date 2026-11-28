@@ -1602,14 +1602,15 @@ Package: `video_player: ^2.8.0` (Flutter official)
 - Lịch sử:
   - 2026-11-26 | created→doing | agent `arena/395208ef-in4up` | tiếp nhận 4 commit,
     bump `1.30.1+33`, giữ nguyên tag/commit của 1.30.0.
-### PLAN-050 — Linh vật AI In4Up: quản gia · gia sư · hướng dẫn dùng app (chat + giọng nói + mở nhanh)
+
+### PLAN-053 — Linh vật AI In4Up: quản gia · gia sư · hướng dẫn dùng app (chat + giọng nói + mở nhanh)
 - Nguồn: người sở hữu (2026-11-25, qua agent `arena/4ad3035e-in4up`).
 - Trạng thái: doing — owner chốt DQ1–DQ5 (2026-11-25: Sara lá bồ đề · vi+en
   trước · routing hiện có · duyệt P0); P0 (MASCOT-001+002) đang thi công.
 - Milestone đề xuất: M3 — lớp trợ lý AI nền tảng (phạm vi mới ngoài bàn giao M0–M2;
   không đụng danh mục M3 cũ của Knowledge).
-- Chi tiết: [`plans/PLAN-050-linh-vat-ai-i4u.md`](../plans/PLAN-050-linh-vat-ai-i4u.md)
-  + [ADR-0036](../adr/0036-linh-vat-ai-assistant-overlay-intent-registry.md) (proposed)
+- Chi tiết: [`plans/PLAN-053-linh-vat-ai-i4u.md`](../plans/PLAN-053-linh-vat-ai-i4u.md)
+  + [ADR-0041](../adr/0041-linh-vat-ai-assistant-overlay-intent-registry.md) (proposed)
   + card `MASCOT-001..008` trong `KANBAN.md`.
   - 3 vai trò: quản gia (chủ động từ dữ liệu thật — LearningActivityService/providers),
     gia sư (theo ngữ cảnh tab, quiz dueWords, nối coach Hiểu), hướng dẫn dùng app
@@ -1624,7 +1625,7 @@ Package: `video_player: ^2.8.0` (Flutter official)
     gộp SM-2, KHÔNG thêm dependency; i18n chrome T2 trong cùng PR từng card.
 - Lịch sử:
   - 2026-11-25 | created | agent `arena/4ad3035e-in4up` | khảo sát shell/AI/STT/TTS/
-    voice_command/libraries/brand/governance ⇒ PLAN-050 + ADR-0036 + 8 card KANBAN
+    voice_command/libraries/brand/governance ⇒ PLAN-053 + ADR-0041 + 8 card KANBAN
     (proposed); chờ DQ1–DQ5 (tên, ngôn ngữ giọng, não mặc định, vị trí bong bóng,
     duyệt P0).
   - 2026-11-25 | created→doing | agent `arena/4ad3035e-in4up` | owner chốt DQ1–DQ5
@@ -1648,4 +1649,4 @@ Package: `video_player: ^2.8.0` (Flutter official)
     sheet (chip Ôn từ đến hạn/Mở AI Chat, nút Dừng khi streaming) + provider ở
     main.dart sau facade; i18n 10 chuỗi T2 mới («Mở AI Chat»/«Gửi» dùng lại
     catalog có sẵn); test thuần 3 file mới; giao thức chính đổi sang
-    directive-line (ghi nhận ở PLAN-050 §5).
+    directive-line (ghi nhận ở PLAN-053 §5).

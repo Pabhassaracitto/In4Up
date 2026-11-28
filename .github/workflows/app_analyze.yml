@@ -135,7 +135,7 @@ jobs:
         run: flutter test test/wordlist_read_sequence_test.dart test/wordlist_playback_service_test.dart test/lazy_indexed_stack_test.dart
 
       # MASCOT-001/002 — registry hành động + chỉ mục «Mở nhanh» + cầu
-      # ShellActionHub của linh vật Sara (PLAN-050, ADR-0036). Test thuần Dart.
+      # ShellActionHub của linh vật Sara (PLAN-053, ADR-0041). Test thuần Dart.
       # Đỏ ⇒ bơm annotation (kênh duy nhất sandbox đọc được — skill ci-red-debugging).
       - name: "MASCOT-001/002 — intent registry, search index, shell action hub"
         run: |

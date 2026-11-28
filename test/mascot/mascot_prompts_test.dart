@@ -1,6 +1,6 @@
 // test/mascot/mascot_prompts_test.dart
 //
-// MASCOT-003 — test persona + giao thức hành động của Sara (PLAN-050 §6).
+// MASCOT-003 — test persona + giao thức hành động của Sara (PLAN-053 §6).
 // Prompt là NỘI DUNG AI — kiểm nội dung mấu chốt, không kiểm i18n.
 
 import 'package:flutter_test/flutter_test.dart';

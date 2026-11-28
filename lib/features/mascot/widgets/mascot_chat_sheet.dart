@@ -1,6 +1,6 @@
 // lib/features/mascot/widgets/mascot_chat_sheet.dart
 //
-// MASCOT-004 — Sheet hội thoại của linh vật Sara (PLAN-050 §8).
+// MASCOT-004 — Sheet hội thoại của linh vật Sara (PLAN-053 §8).
 //
 // Lối vào NHANH của cùng bộ não `AiServiceFacade` — hội thoại thấy được ở đây
 // và màn AI Chat đầy đủ (nút "Mở AI Chat" đẩy AiChatScreen cũ, KHÔNG thay thế).

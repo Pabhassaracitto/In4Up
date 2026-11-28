@@ -12,7 +12,7 @@ enum ShellNavigationTarget {
   /// *gửi sang Nghe* — mở tab Nghe (chế độ 0) sau khi nạp file âm thanh.
   listen,
 
-  /// MASCOT-001 (PLAN-050/ADR-0036 D3): các đích bổ sung cho palette
+  /// MASCOT-001 (PLAN-053/ADR-0041 D3): các đích bổ sung cho palette
   /// «Mở nhanh» và linh vật Sara — giữ nguyên hợp đồng read/listen cũ.
   home,
   understand,

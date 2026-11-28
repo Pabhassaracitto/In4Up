@@ -500,7 +500,7 @@ class _MyAppState extends State<MyApp> {
             return facade;
           },
         ),
-        // MASCOT-003 (PLAN-050/ADR-0036): bộ não phiên chat của linh vật
+        // MASCOT-003 (PLAN-053/ADR-0041): bộ não phiên chat của linh vật
         // Sara — ĐẶT SAU facade (create đọc facade qua context.read).
         ChangeNotifierProvider<MascotController>(
           create: (context) => MascotController(

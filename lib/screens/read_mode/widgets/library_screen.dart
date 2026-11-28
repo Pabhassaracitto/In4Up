@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -438,11 +439,12 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   void _showFileOptions(RecentFile file) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -567,18 +569,20 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
-          left: 20,
-          right: 20,
-          top: 20,
-        ),
-        child: Column(
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+            left: 20,
+            right: 20,
+            top: 20,
+          ),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Center(
@@ -713,6 +717,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
             ),
             const SizedBox(height: 20),
           ],
+          ),
         ),
       ),
     );
@@ -761,7 +766,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.bgBase,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -813,7 +818,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(
             color: Colors.white.withValues(alpha: 0.07),
@@ -1528,11 +1533,12 @@ class _DeviceTabState extends State<_DeviceTab> {
   void _showFolderOptions() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

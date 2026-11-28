@@ -2456,4 +2456,10 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Không mở được phiên hội thoại giọng nói': 'Could not start the voice conversation',
   'Dừng hội thoại giọng nói': 'Stop voice conversation',
   'Nói chuyện với Sara': 'Talk to Sara',
+  // HIG Sprint 5A — Apple Liquid Glass & AI Providers Bento UI
+  'Hiệu ứng kính mờ Apple (Liquid Glass)': 'Apple Liquid Glass effect',
+  'Phủ lớp gương mờ khúc xạ ánh sáng lên thanh điều hướng và bảng nổi. Không làm tăng dung lượng app; có thể tắt trên máy yếu để tiết kiệm pin.': 'Applies a translucent specular blur to navigation bars and floating cards. Adds zero app size; turn off on older devices to save battery.',
+  'Quyền riêng tư & nguyên tắc BYOK': 'Privacy & BYOK principles',
+  'Nhà cung cấp AI': 'AI Providers',
+  'Model theo năng lực': 'Models by capability',
 };

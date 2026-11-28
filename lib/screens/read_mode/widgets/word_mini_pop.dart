@@ -22,6 +22,7 @@
 // UI i18n: mọi widget chữ phải dùng `Text` của localized_material (KHÔNG
 // import thêm `material.dart` rồi `hide Text`) — xem AGENTS.md.
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
@@ -440,7 +441,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
     showDialog<void>(
       context: dialogCtx,
       builder: (ctx) => Dialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -495,7 +496,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF1A1A2E),
+              color: AppColors.surfaceModal,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
               boxShadow: const [

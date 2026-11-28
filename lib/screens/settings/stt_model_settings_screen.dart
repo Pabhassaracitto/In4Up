@@ -36,6 +36,8 @@ import 'whisper_runtime_card.dart';
 import 'asr_unsupported_layout_text.dart';
 
 import '../../core/language/app_language.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
 
 class SttModelSettingsScreen extends StatelessWidget {
   const SttModelSettingsScreen({super.key});
@@ -86,21 +88,60 @@ class SttModelSettingsScreen extends StatelessWidget {
           // WP0 (API-001): entry tới màn Server & API (cloud / LAN) — tầng
           // API tuỳ chọn BYOK, tắt mặc định, offline-first giữ nguyên.
           Card(
+            color: AppColors.surfaceElevated,
             margin: const EdgeInsets.symmetric(vertical: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.cardBorder,
+              side: BorderSide(
+                color: AppColors.accentPrimary.withValues(alpha: 0.42),
+              ),
+            ),
             child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.dns_outlined,
-                  color: Colors.deepPurpleAccent),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 6,
+              ),
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.accentPrimary.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.dns_rounded,
+                  color: AppColors.accentPrimary,
+                ),
+              ),
               title: Text(
-                  AppLocalizations.of(context).aiProvidersEntryTitle),
-              subtitle: Text(
-                  AppLocalizations.of(context).aiProvidersEntrySubtitle),
-              trailing: const Icon(Icons.chevron_right),
+                AppLocalizations.of(context).aiProvidersEntryTitle,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  AppLocalizations.of(context).aiProvidersEntrySubtitle,
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondary,
+              ),
               onTap: () {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => const AiProvidersScreen()),
+                    builder: (_) => const AiProvidersScreen(),
+                  ),
                 );
               },
             ),

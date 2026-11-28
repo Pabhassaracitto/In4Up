@@ -16,6 +16,7 @@
 // `lib/core/language/priority_ui_overrides.dart`.
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/language/app_language.dart';
@@ -27,7 +28,7 @@ import '../../../features/grammar/widgets/structure_section.dart';
 import '../../../features/translation/engines/translation_engine.dart';
 import '../../../features/translation/translation_service.dart';
 
-const Color _kSheetBackground = Color(0xFF1A1A2E);
+const Color _kSheetBackground = AppColors.surfaceModal;
 
 Widget _sheetFrame({required BuildContext context, required Widget child}) {
   return SafeArea(

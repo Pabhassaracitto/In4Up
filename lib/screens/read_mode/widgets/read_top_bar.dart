@@ -1,6 +1,7 @@
 // lib/screens/read_mode/widgets/read_top_bar.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -162,7 +163,7 @@ class ReadTopBar extends StatelessWidget {
             vertical: isSmallHeight ? 4 : 8,
           ),
           decoration: BoxDecoration(
-            color: const Color(0xFF1A1A2E),
+            color: AppColors.surfaceElevated,
             border: Border(
               bottom: BorderSide(
                 color: Colors.white.withValues(alpha: 0.05),
@@ -215,11 +216,12 @@ class ReadTopBar extends StatelessWidget {
     if (readController != null) listenables.add(readController);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       builder: (sheetContext) => AnimatedBuilder(
         animation: Listenable.merge(listenables),
         builder: (context, _) => SafeArea(
+          top: false,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -468,7 +470,7 @@ class ReadFocusTitleBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-      color: const Color(0xFF0D1520),
+      color: AppColors.surfaceElevated,
       child: Row(
         children: [
           const Icon(Icons.article_outlined, size: 14, color: Colors.white38),

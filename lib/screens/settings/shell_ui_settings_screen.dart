@@ -1,4 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
 import '../../features/youtube/services/yt_dlp_sidecar.dart';
@@ -27,6 +29,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   late ListenContentSource _defaultListenSource;
   late UnderstandWorkspaceMode _defaultUnderstandMode;
   late ReadChromeLayout _readChromeLayout;
+  late bool _liquidGlassEnabled;
 
   @override
   void initState() {
@@ -41,6 +44,13 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
     _defaultUnderstandMode = _storage.getDefaultUnderstandWorkspaceMode();
     ReadChromeLayoutStore.instance.load();
     _readChromeLayout = ReadChromeLayoutStore.instance.layout.value;
+    AppGlassSettings.load();
+    _liquidGlassEnabled = AppGlassSettings.enabled.value;
+  }
+
+  Future<void> _updateLiquidGlass(bool value) async {
+    setState(() => _liquidGlassEnabled = value);
+    await AppGlassSettings.setEnabled(value);
   }
 
   Future<void> _updateReadChrome(ReadChromeLayout value) async {
@@ -101,7 +111,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
         title: const Text(
           'Tùy chỉnh giao diện shell',
@@ -112,11 +122,11 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Card(
-            color: const Color(0xFF141829),
+            color: AppColors.surfaceElevated,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: BorderSide(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.45),
+                color: AppColors.accentPrimary.withValues(alpha: 0.45),
               ),
             ),
             child: ListTile(
@@ -128,12 +138,12 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                  color: AppColors.accentPrimary.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.widgets_rounded,
-                  color: Color(0xFF6C63FF),
+                  color: AppColors.accentPrimary,
                 ),
               ),
               title: const Text(
@@ -155,6 +165,16 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
                 Navigator.of(context).push(HomeWidgetsSettingsScreen.route());
               },
             ),
+          ),
+          const SizedBox(height: 12),
+          _ToggleCard(
+            title: 'Hiệu ứng kính mờ Apple (Liquid Glass)',
+            subtitle:
+                'Phủ lớp gương mờ khúc xạ ánh sáng lên thanh điều hướng và bảng nổi. Không làm tăng dung lượng app; có thể tắt trên máy yếu để tiết kiệm pin.',
+            value: _liquidGlassEnabled,
+            onChanged: _updateLiquidGlass,
+            icon: Icons.blur_on_rounded,
+            color: const Color(0xFF7DD3FC),
           ),
           const SizedBox(height: 12),
           _ContentOrderCard(

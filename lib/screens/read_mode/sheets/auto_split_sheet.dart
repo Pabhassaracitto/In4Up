@@ -15,6 +15,7 @@
 // thứ được tách (và giữ lại) luôn là văn bản gốc.
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../../../features/translation/role_swap_controls.dart';
@@ -29,13 +30,14 @@ void showAutoSplitSheet(BuildContext context) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF1A1A2E),
+    backgroundColor: AppColors.surfaceModal,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (sheetContext) {
       return SafeArea(
+        top: false,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,

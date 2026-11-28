@@ -1,6 +1,7 @@
 // lib/screens/read_mode/widgets/library_add_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 class LibraryAddSheet extends StatelessWidget {
@@ -41,20 +42,23 @@ class LibraryAddSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF141D2E),
+        color: AppColors.surfaceModal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      padding: EdgeInsets.fromLTRB(
-        20,
-        16,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 32,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Handle bar
-          Center(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Handle bar
+              Center(
             child: Container(
               width: 36,
               height: 4,
@@ -136,7 +140,9 @@ class LibraryAddSheet extends StatelessWidget {
           ),
 
           const SizedBox(height: 8),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

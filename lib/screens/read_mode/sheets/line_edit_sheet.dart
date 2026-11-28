@@ -1,6 +1,7 @@
 // lib/screens/read_mode/sheets/line_edit_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -338,7 +339,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         title: const Text('Xoá dòng?',
             style: TextStyle(color: Colors.white, fontSize: 16)),
         content: Column(

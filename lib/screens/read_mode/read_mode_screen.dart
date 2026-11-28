@@ -883,7 +883,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
         return false;
       },
       child: Container(
-        color: const Color(0xFF0D1520),
+        color: AppColors.bgBase,
         child: ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.all(16),
@@ -948,12 +948,19 @@ class _GrammarLegendStrip extends StatelessWidget {
       }
       return PopupMenuButton<String>(
         tooltip: context.uiText('Cài đặt từ loại chuyên sâu'),
-        color: const Color(0xFF151B26),
+        color: AppColors.surfaceModal,
         padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         child: const SizedBox(
-          width: 30,
-          height: 30,
-          child: Icon(Icons.more_horiz_rounded, color: Colors.white70, size: 19),
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Icon(
+              Icons.more_horiz_rounded,
+              color: Colors.white70,
+              size: 19,
+            ),
+          ),
         ),
         onSelected: handleMenuAction,
         itemBuilder: (context) => [
@@ -1082,7 +1089,7 @@ class _StoryWordlistPanel extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                color: const Color(0xFF0D1520),
+                color: AppColors.surfaceElevated,
                 child: Row(
                   children: [
                     const Icon(Icons.library_books,

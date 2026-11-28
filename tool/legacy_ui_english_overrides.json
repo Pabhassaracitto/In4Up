@@ -4296,5 +4296,8 @@
   "Phủ lớp gương mờ khúc xạ ánh sáng lên thanh điều hướng và bảng nổi. Không làm tăng dung lượng app; có thể tắt trên máy yếu để tiết kiệm pin.": "Applies a translucent specular blur to navigation bars and floating cards. Adds zero app size; turn off on older devices to save battery.",
   "Quyền riêng tư & nguyên tắc BYOK": "Privacy & BYOK principles",
   "Nhà cung cấp AI": "AI Providers",
-  "Model theo năng lực": "Models by capability"
+  "Model theo năng lực": "Models by capability",
+  "Nghe thử VieNeu-TTS": "Preview VieNeu-TTS",
+  "Chọn giọng rồi nghe thử trực tiếp bằng VieNeu, không dùng giọng thay thế.": "Choose a voice and preview it directly with VieNeu, without a fallback voice.",
+  "Không phát được VieNeu-TTS. Kiểm tra model, từ điển và mẫu giọng.": "VieNeu-TTS could not play. Check the model, dictionary and voice sample."
 }

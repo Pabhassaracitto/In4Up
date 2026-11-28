@@ -26,6 +26,61 @@ final RegExp _viOnly = RegExp(
 );
 
 void main() {
+  group('VieNeu direct preview regression', () {
+    final service = _codeOnly(_read('lib/features/tts/tts_service.dart'));
+    final settings = _codeOnly(_read('lib/features/tts/widgets/tts_settings_section.dart'));
+    test('preview synthesizes with VieNeu only and bypasses fallback/cache', () {
+      final start = service.indexOf('Future<void> previewVieneuVoice(');
+      final end = service.indexOf('Future<bool> _trySpeakOffline', start);
+      final preview = service.substring(start, end);
+      expect(preview, contains('VieneuTtsEngine.instance'));
+      expect(preview, contains('await engine.synthesize('));
+      expect(preview, contains('await engine.probe('));
+      expect(preview, contains('!engine.isInitialized'));
+      expect(preview, contains("language: 'vi-VN'"));
+      expect(preview, contains('playbackSpeed: 1.0'));
+      expect(preview, isNot(contains('_cache.')));
+      expect(preview, isNot(contains('_trySpeak')));
+      expect(preview, contains('isStaleEpoch(epoch)'));
+      expect(preview.indexOf('++_playbackEpoch'), lessThan(preview.indexOf('await ')));
+      expect(preview, contains('await preview.delete()'));
+    });
+    test('voice picker is discoverable and selection is independent of native readiness', () {
+      expect(settings.indexOf('const _VieneuVoicePicker(),'),
+          lessThan(settings.indexOf('_VieneuModelImportSection(')));
+      final start = settings.indexOf('Future<void> _selectVoice(String voiceId)');
+      final end = settings.indexOf('Future<void> _previewVoice()', start);
+      final selection = settings.substring(start, end);
+      expect(selection, contains('setSelectedVieneuVoiceId(voiceId)'));
+      expect(selection, isNot(contains('engine.selectVoice')));
+      expect(selection, isNot(contains('configure(voiceId:')));
+      expect(settings, contains('previewVieneuVoice(voiceId)'));
+      expect(settings, contains("'Nghe thử VieNeu-TTS'"));
+      expect(settings, contains('if (_actionError != null)'));
+    });
+    test('sample encoding failure is not swallowed as a successful selection', () {
+      final engine = _read('lib/features/tts/engines/vieneu_tts_engine.dart');
+      final start = engine.indexOf('Future<_VoiceFiles?> _materializeSample');
+      final end = engine.indexOf('Future<void> selectVoice(', start);
+      final materialize = engine.substring(start, end);
+      final catchBody = materialize.substring(materialize.indexOf('catch (e)'));
+      expect(catchBody, contains('rethrow;'));
+      expect(catchBody, isNot(contains('return files;')));
+    });
+    test('new preview chrome has eight reviewed locale translations', () {
+      final pack = jsonDecode(_read('tool/priority_native_pack.json')) as Map;
+      for (final key in [
+        'Nghe thử VieNeu-TTS',
+        'Chọn giọng rồi nghe thử trực tiếp bằng VieNeu, không dùng giọng thay thế.',
+        'Không phát được VieNeu-TTS. Kiểm tra model, từ điển và mẫu giọng.',
+      ]) {
+        for (final locale in ['en', 'hi', 'zh', 'zh_TW', 'si', 'my', 'th', 'ja']) {
+          expect((pack[key] as Map)[locale], isNotEmpty);
+        }
+      }
+    });
+  });
+
   // BETA-1.29.0 · lane L6 — PSRC-214…218 (máy bắt của bốn issue còn lại).
   registerVieneuL6Checks();
 

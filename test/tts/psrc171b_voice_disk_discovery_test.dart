@@ -25,6 +25,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up_stt/tts/vieneu_model_files.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:in4up/features/tts/engines/vieneu_tts_engine.dart';
+
+class _VoiceDocuments extends PathProviderPlatform {
+  _VoiceDocuments(this.root);
+  final String root;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root;
+}
 
 String _embedding192() => List<String>.generate(
       192,
@@ -37,6 +46,49 @@ String _refCodes([int frames = 40]) => List<String>.generate(
     ).join('\n');
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  group('real engine disk listing without native model loading', () {
+    late Directory documents;
+    late PathProviderPlatform previousPaths;
+    final engine = VieneuTtsEngine.instance;
+    setUp(() async {
+      documents = await Directory.systemTemp.createTemp('vieneu_picker_');
+      previousPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _VoiceDocuments(documents.path);
+      await engine.invalidate();
+    });
+    tearDown(() async {
+      await engine.invalidate();
+      PathProviderPlatform.instance = previousPaths;
+      await documents.delete(recursive: true);
+    });
+    test('WAV-only and clone voices appear before model import; order is stable', () async {
+      final preset = Directory(p.join(documents.path, 'vieneu_tts', 'voices', 'Binh'));
+      await preset.create(recursive: true);
+      await File(p.join(preset.path, 'sample.wav')).writeAsBytes(List.filled(64, 0));
+      final clone = Directory(p.join(documents.path, 'vieneu_tts', 'cloned_voices', 'An'));
+      await clone.create(recursive: true);
+      await File(p.join(clone.path, 'ref_codes.txt')).writeAsString(_refCodes());
+      final voices = await engine.getAvailableVoices('vi-VN');
+      expect(voices.map((voice) => voice.id).toList(), ['An', 'Binh']);
+      expect(voices.last.origin, 'preset');
+      expect(voices.first.origin, 'cloned');
+      expect(await engine.resolveVoiceId(null), voices.first.id);
+      expect(await engine.resolveVoiceId('Binh'), 'Binh');
+      expect(await engine.resolveVoiceId('removed'), voices.first.id);
+      expect(engine.isInitialized, isFalse);
+      expect(await File(p.join(preset.path, 'ref_codes.txt')).exists(), isFalse,
+          reason: 'Opening/selecting a voice must not encode its WAV');
+    });
+    test('model-only default stays available without spawning a worker', () async {
+      final voices = await engine.getAvailableVoices('vi-VN');
+      expect(voices.single.origin, 'default');
+      expect(await engine.resolveVoiceId(null), voices.single.id);
+      expect(engine.isInitialized, isFalse);
+      expect(await engine.getAvailableVoices('en-US'), isEmpty);
+    });
+  });
+
   group('classifyVieneuVoiceDataText — nhận loại bằng nội dung', () {
     test('192 float có dấu chấm ⇒ speakerEmbedding', () {
       expect(

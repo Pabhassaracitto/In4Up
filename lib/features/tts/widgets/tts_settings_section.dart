@@ -113,16 +113,16 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
             const _PiperVoicePicker(),
             const SizedBox(height: 16),
 
+            // Keep the voice control above the long model setup section.
+            const _VieneuVoicePicker(),
+            const SizedBox(height: 16),
+
             // ── VIENEU MODEL IMPORT (TTS-VIENEU-IMPORT-001) ──
             // PSRC-183: không dùng const — cần rebuild khi TtsService notify sau import
             _VieneuModelImportSection(
               // Khi import xong, picker bên dưới phải reload danh sách giọng.
               onVoicesChanged: () => _ttsService.notifyVoicesChanged(),
             ),
-            const SizedBox(height: 16),
-
-            // ── VIENEU VOICE PICKER (TTS-VIENEU-VOICE-001) ──
-            const _VieneuVoicePicker(),
             const SizedBox(height: 16),
 
             // ── VIENEU VOICE CLONE (TTS-CLONE-001) ──
@@ -2411,6 +2411,11 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
   bool _loading = true;
   bool _modelMissing = false;
   String? _error;
+  String? _actionError;
+  String? _errorDetails;
+  bool _previewing = false;
+  bool _selecting = false;
+  int _previewSeq = 0;
   VieneuModelVariant? _loadedVariant;
   int _loadSeq = 0;
 
@@ -2426,6 +2431,8 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
   @override
   void dispose() {
     TtsService().voicesRevision.removeListener(_onVoicesRevision);
+    _previewSeq++;
+    if (_previewing) TtsService().stop();
     super.dispose();
   }
 
@@ -2443,7 +2450,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
       final engine = VieneuTtsEngine.instance;
       final service = TtsService();
       final variant = await service.getSelectedVieneuModelVariant();
-      final modelPath = await VieneuTtsCore.modelPathFor(variant);
+      final probe = await engine.probe(modelVariant: variant);
       // PSRC-183/186/187: liệt kê giọng CHỈ đọc đĩa. Không gọi
       // `engine.init()` ở đây — nạp 170 MB GGUF chỉ để mở dropdown là nguyên
       // nhân timeout/OOM và cảnh báo "chưa import" bị kẹt lại.
@@ -2456,21 +2463,13 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
         _voices = voices;
         _loading = false;
         _error = null;
-        _modelMissing = modelPath == null;
-        _loadedVariant = variant;
-        final preferred = _selectedVoiceId ?? persistedVoice;
-        if (voices.isNotEmpty &&
-            preferred != null &&
-            voices.any((v) => v.id == preferred)) {
-          _selectedVoiceId = preferred;
-        } else if (voices.isNotEmpty && _selectedVoiceId == null) {
-          _selectedVoiceId = voices.first.id;
-        } else if (voices.isNotEmpty &&
-            _selectedVoiceId != null &&
-            !voices.any((v) => v.id == _selectedVoiceId)) {
-          // Giọng cũ không còn → chọn lại
-          _selectedVoiceId = voices.first.id;
-        }
+        _modelMissing = probe.modelPath == null;
+        _loadedVariant = probe.variant ?? variant;
+        _selectedVoiceId = voices.isEmpty ? null : resolveVieneuVoiceId(
+          voices.map((voice) => voice.id),
+          preferred: persistedVoice ?? _selectedVoiceId,
+          defaultId: VieneuTtsCore.defaultVoiceId,
+        );
       });
     } catch (e) {
       if (!mounted || seq != _loadSeq) return;
@@ -2575,16 +2574,57 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
   }
 
   Future<void> _selectVoice(String voiceId) async {
+    if (_selecting || _previewing) return;
+    setState(() {
+      _selecting = true;
+      _actionError = null;
+      _errorDetails = null;
+    });
     try {
-      await VieneuTtsEngine.instance.selectVoice(voiceId);
-      if (!mounted) return;
-      setState(() => _selectedVoiceId = voiceId);
-      TtsService().configure(voiceId: voiceId);
-      // PSRC-218 — lựa chọn giọng phải sống qua lần mở app sau.
+      // Save without loading/encoding a sample in the picker. Playback will
+      // apply the voice lazily, even if the current worker is unavailable.
       await TtsService().setSelectedVieneuVoiceId(voiceId);
+      if (mounted) setState(() => _selectedVoiceId = voiceId);
     } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = 'Lỗi chọn giọng');
+      if (mounted) setState(() => _actionError = 'Lỗi chọn giọng');
+    } finally {
+      if (mounted) setState(() => _selecting = false);
+    }
+  }
+
+  Future<void> _previewVoice() async {
+    final voiceId = _selectedVoiceId;
+    if (voiceId == null || _selecting) return;
+    final seq = ++_previewSeq;
+    if (_previewing) {
+      setState(() => _previewing = false);
+      await TtsService().stop();
+      return;
+    }
+    setState(() {
+      _previewing = true;
+      _actionError = null;
+      _errorDetails = null;
+    });
+    try {
+      final probe = await VieneuTtsEngine.instance.probe(
+          modelVariant: await TtsService().getSelectedVieneuModelVariant());
+      if (!mounted || seq != _previewSeq) return;
+      if (!probe.ready) {
+        setState(() => _actionError = probe.message);
+        return;
+      }
+      await TtsService().previewVieneuVoice(voiceId);
+    } catch (e) {
+      if (!mounted || seq != _previewSeq) return;
+      setState(() {
+        _actionError = 'Không phát được VieNeu-TTS. Kiểm tra model, từ điển và mẫu giọng.';
+        _errorDetails = e.toString();
+      });
+    } finally {
+      if (mounted && seq == _previewSeq) {
+        setState(() => _previewing = false);
+      }
     }
   }
 
@@ -2643,6 +2683,11 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
                 ),
               ],
             ),
+          ),
+          TextButton.icon(
+            onPressed: _loadVoices,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Tải lại'),
           ),
         ],
       );
@@ -2746,7 +2791,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
         DropdownButton<String>(
           isExpanded: true,
           value: _selectedVoiceId,
-          dropdownColor: const Color(0xFF1A1A2E),
+          dropdownColor: Theme.of(context).colorScheme.surfaceContainerHigh,
           underline: const SizedBox.shrink(),
           style: const TextStyle(fontSize: 11.5, color: Colors.white),
           hint: Text(
@@ -2759,10 +2804,12 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
                 value: v.id,
                 child: Row(
                   children: [
-                    Text(
-                      v.name,
-                      style: const TextStyle(fontSize: 12, color: Colors.white),
-                      overflow: TextOverflow.ellipsis,
+                    Expanded(
+                      child: Text(
+                        v.name,
+                        style: const TextStyle(fontSize: 12, color: Colors.white),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Container(
@@ -2792,10 +2839,37 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
                 ),
               ),
           ],
-          onChanged: (id) {
+          onChanged: _previewing || _selecting ? null : (id) {
             if (id != null) _selectVoice(id);
           },
         ),
+        Text(
+          context.uiText('Chọn giọng rồi nghe thử trực tiếp bằng VieNeu, không dùng giọng thay thế.'),
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: _selecting ? null : _previewVoice,
+          style: FilledButton.styleFrom(minimumSize: const Size(44, 44)),
+          icon: Icon(_previewing ? Icons.stop : Icons.play_arrow),
+          label: Text(context.uiText(_previewing ? 'Dừng' : 'Nghe thử VieNeu-TTS')),
+        ),
+        if (_previewing)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: LinearProgressIndicator(),
+          ),
+        if (_actionError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(context.uiText(_actionError!),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
+          ),
+        if (_errorDetails != null)
+          ExpansionTile(
+            title: Text(context.uiText('Chi tiết')),
+            children: [SelectableText(_errorDetails!)],
+          ),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(

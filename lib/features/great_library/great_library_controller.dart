@@ -166,7 +166,10 @@ class GreatLibraryController extends ChangeNotifier {
       );
       _previews[packId] = preview;
       return preview;
-    } on Object {
+    } on Object catch (e) {
+      // Log mã lỗi (content-not-array, corrupt-zip…) để debug — UI vẫn chỉ
+      // hiện glPreviewUnavailable gọn gàng.
+      debugPrint('GLIB preview parse fail [$packId]: $e');
       return null; // pack hỏi — UI ẩn khu xem trước
     }
   }

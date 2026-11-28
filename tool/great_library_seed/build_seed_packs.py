@@ -38,17 +38,34 @@ def _tone_wav(freq: float, seconds: float = 4.0, rate: int = 8000) -> bytes:
 
 
 SCHEMA_NOTE = (
-    'data/ schema khớp GLIB-005 pack_content.dart v1 — đừng đổi mà không '
-    'bump PackContent.currentDataSchemaVersion.'
+    'data/ schema khớp GLIB-005 pack_content.dart v1: entries.json / '
+    'tracks.json / items.json là JSON ARRAY TRẦN ([...]) — KHÔNG bọc '
+    "object {'schema': ...}. Đổi schema phải sửa pack_content.dart cùng lúc."
 )
 
 
-def build_manifest(spec: PackSpec, item_count: int, byte_size: int) -> dict:
+def payload_sha256(files: dict[str, bytes]) -> str:
+    """Hash payload khớp _hashPayload trong pack_file.dart (GLIB-001).
+
+    sha256 theo thứ tự tên entry đã sort, mỗi entry: f'{name}\\n{len}\\n'
+    (utf-8) + bytes — chỉ tính data/ + media/, KHÔNG gồm manifest.json.
+    Bất biến theo cách nén ZIP → manifest.json nhúng hash này để app verify
+    (PackFile.verify)."""
+    h = hashlib.sha256()
+    for name in sorted(k for k in files if k != 'manifest.json'):
+        blob = files[name]
+        h.update(f'{name}\n{len(blob)}\n'.encode('utf-8'))
+        h.update(blob)
+    return h.hexdigest()
+
+
+def build_manifest(spec: PackSpec, item_count: int, byte_size: int,
+                   payload_sha: str) -> dict:
     """Manifest JSON khớp PackManifest.toJson (pack_manifest.dart GLIB-001).
 
     Key: schemaVersion/id/type/title/description/srcLang/dstLang/tags/level/
-    author{uid,displayName,verified}/license(enum wire)/version/sizeBytes/
-    entryCount/stats/status/storage{backend,path}/createdAt/updatedAt.
+    author{uid,displayName,verified}/license(enum wire)/version/payloadSha256/
+    sizeBytes/entryCount/stats/status/storage{backend,path}/createdAt/updatedAt.
     """
     return {
         'schemaVersion': 1,
@@ -67,6 +84,7 @@ def build_manifest(spec: PackSpec, item_count: int, byte_size: int) -> dict:
         },
         'license': spec.license_name,   # enum PackLicense wire: 'cc0' | 'self-made' | 'permission-granted' | ...
         'version': spec.version,
+        'payloadSha256': payload_sha,   # PackFile.verify bắt buộc (GLIB-001)
         'sizeBytes': byte_size,
         'entryCount': item_count,
         'stats': {'downloads': 0, 'rating': 0, 'ratings': 0},
@@ -140,9 +158,9 @@ def build_vocab_pack(spec: PackSpec, entries: list[dict]) -> dict[str, bytes]:
     WAV placeholder cho mỗi từ (TTS bulk thật chạy lúc soạn trên máy chủ, ghi
     đè cùng tên file)."""
     files: dict[str, bytes] = {}
-    data = {'schema': 'vocab-v1', 'entries': entries}
+    # Contract pack_content.dart v1: entries.json là JSON ARRAY TRẦN.
     files['data/entries.json'] = json.dumps(
-        data, ensure_ascii=False, indent=1
+        entries, ensure_ascii=False, indent=1
     ).encode()
     payload_size = len(files['data/entries.json'])
     for i, e in enumerate(entries):
@@ -152,7 +170,8 @@ def build_vocab_pack(spec: PackSpec, entries: list[dict]) -> dict[str, bytes]:
             files[f'media/{ref}'] = blob
             payload_size += len(blob)
     files['manifest.json'] = json.dumps(
-        build_manifest(spec, len(entries), payload_size), ensure_ascii=False,
+        build_manifest(spec, len(entries), payload_size,
+                       payload_sha256(files)), ensure_ascii=False,
         indent=1,
     ).encode()
     return files
@@ -163,8 +182,7 @@ def build_audio_pack(spec: PackSpec, tracks: list[dict],
                      lrc: dict[str, str]) -> dict[str, bytes]:
     """tracks.json + media/<audio> + data/<lrc>."""
     files: dict[str, bytes] = {'data/tracks.json': json.dumps(
-        {'schema': 'audio-v1', 'tracks': tracks}, ensure_ascii=False,
-        indent=1,
+        tracks, ensure_ascii=False, indent=1,
     ).encode()}
     payload_size = len(files['data/tracks.json'])
     for name, blob in media.items():
@@ -174,7 +192,8 @@ def build_audio_pack(spec: PackSpec, tracks: list[dict],
         files[f'data/{name}'] = text.encode()
         payload_size += len(files[f'data/{name}'])
     files['manifest.json'] = json.dumps(
-        build_manifest(spec, len(tracks), payload_size), ensure_ascii=False,
+        build_manifest(spec, len(tracks), payload_size,
+                       payload_sha256(files)), ensure_ascii=False,
         indent=1,
     ).encode()
     return files
@@ -183,7 +202,7 @@ def build_audio_pack(spec: PackSpec, tracks: list[dict],
 def build_image_pack(spec: PackSpec, items: list[dict]) -> dict[str, bytes]:
     """items.json + media/<ảnh PNG tự sinh>."""
     files: dict[str, bytes] = {'data/items.json': json.dumps(
-        {'schema': 'image-v1', 'items': items}, ensure_ascii=False, indent=1,
+        items, ensure_ascii=False, indent=1,
     ).encode()}
     payload_size = len(files['data/items.json'])
     for i, item in enumerate(items):
@@ -192,7 +211,8 @@ def build_image_pack(spec: PackSpec, items: list[dict]) -> dict[str, bytes]:
         files[f'media/{item["image"]}'] = png
         payload_size += len(png)
     files['manifest.json'] = json.dumps(
-        build_manifest(spec, len(items), payload_size), ensure_ascii=False,
+        build_manifest(spec, len(items), payload_size,
+                       payload_sha256(files)), ensure_ascii=False,
         indent=1,
     ).encode()
     return files
@@ -230,7 +250,6 @@ DATA_FILES = {'vocab': 'data/entries.json', 'audio': 'data/tracks.json',
               'image': 'data/items.json'}
 DATA_REQUIRED = {'vocab': {'word', 'meaning'}, 'audio': {'file'},
                  'image': {'image'}}
-DATA_LIST_KEY = {'vocab': 'entries', 'audio': 'tracks', 'image': 'items'}
 
 
 def validate_pack(path: Path) -> list[str]:
@@ -274,7 +293,13 @@ def validate_pack(path: Path) -> list[str]:
                 errors.append(f'{df} missing')
                 return errors
             data = json.loads(zf.read(df))
-            items = data[DATA_LIST_KEY[ptype]]
+            # Contract pack_content.dart v1: file data/ là JSON ARRAY TRẦN —
+            # _readArray ném content-not-array nếu là object bọc.
+            if not isinstance(data, list):
+                errors.append(f'{df}: phải là JSON array trần, không bọc '
+                              "object {'schema': ...}")
+                return errors
+            items = data
             if len(items) != m['entryCount']:
                 errors.append(f"entryCount {m['entryCount']} != {len(items)}")
             for i, it in enumerate(items):
@@ -289,17 +314,32 @@ def validate_pack(path: Path) -> list[str]:
                     ref = it.get(ref_key)
                     if ref and f'media/{ref}' not in names:
                         errors.append(f'{df}[{i}]: media/{ref} missing')
+                # AudioPack: lrc trỏ file trong data/ (_requireData).
+                if ptype == 'audio':
+                    lrc = it.get('lrc')
+                    if lrc and f'data/{lrc}' not in names:
+                        errors.append(f'{df}[{i}]: data/{lrc} missing')
             # entry vocab không nên bắt đầu bằng cụm thừa "CỘT V1 — " nếu
             # dùng lại bảng bất quy tắc (regex guard).
             if ptype == 'vocab':
                 for it in items:
                     if str(it.get('word', '')).startswith('CỘT V1'):
                         errors.append('word bắt đầu bằng marker bảng bất quy tắc')
-                lrc = it.get('lrc')
-                if lrc and f'data/{lrc}' not in names:
-                    errors.append(f'{df}[{i}]: data/{lrc} missing')
             if m['sizeBytes'] <= 0:
                 errors.append('manifest: sizeBytes <= 0')
+            # PackFile.verify (GLIB-001) bắt buộc payloadSha256 khớp payload —
+            # recompute đúng thuật toán Dart để bắt lệch ngay tại build.
+            sha = m.get('payloadSha256')
+            if not sha:
+                errors.append('manifest: thiếu payloadSha256')
+            else:
+                payload_files = {
+                    n: zf.read(n) for n in names
+                    if n != 'manifest.json'
+                    and (n.startswith('data/') or n.startswith('media/'))
+                }
+                if payload_sha256(payload_files) != sha:
+                    errors.append('payload-mismatch (lệch _hashPayload Dart)')
     except zipfile.BadZipFile:
         return ['không phải zip']
     return errors

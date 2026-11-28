@@ -10517,9 +10517,9 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 | MASCOT-003 | Não linh vật: `MascotController` + persona prompts (quản gia/gia sư/hướng dẫn) + `MascotContextBuilder` theo tab (trần ~1.2k ký tự, khuôn UnderstandAiContext) + protocol JSON `{"say","action"}` fallback chỉ-nói | 📋 proposed | PLAN-053 §5/§8/§9 P1; TÁI DÙNG AiServiceFacade (Gemma ⇄ OpenRouter) qua `oneShotContext` — không dựng não thứ hai (ADR-0041 D1/D4); JSON hỏng ⇒ không thực thi |
 | MASCOT-004 | UI linh vật nổi trong MainShell: bong bóng Lottie 4 trạng thái (idle/listening/thinking/speaking) theo brand Hidden Gift 04A (Midnight/Jade→Gold/Ivory), kéo/autohide/ẩn hẳn + chat sheet streaming | 📋 proposed | PLAN-053 §10/§9 P1; overlay trong Stack (không màn push — ADR-0041 D1); chrome i18n en/hi/zh/zh_TW/si trong CÙNG PR (bài học REL-1.29.2); QA Android + Windows |
 | MASCOT-005 | Hội thoại âm thanh: máy trạng thái thuần `MascotVoiceLoop` (STT→LLM→TTS, barge-in dừng TTS bằng epoch guard) + chính sách duck/restore qua PlayerProvider, không tự TTS khi audio đang phát | 🔨 doing (code + test CI xanh run 46184511037 trên tip `12002b4`; chờ nghiệm thu máy thật) | PLAN-053 §8/§9 P2; SttServiceFacade + TtsService có sẵn, KHÔNG engine mới, KHÔNG đụng FFI (ADR-0041 D5); nghiệm thu máy thật: barge-in <300 ms, ≥5 lượt không treo, duck/restore khi đang phát |
-| MASCOT-006 | Quản gia chủ động: `MascotProactiveRules` (thuần) gợi ý từ dữ liệu THẬT — bài dở (Player/Text), dueCount (Vocabulary), streak/snapshot (LearningActivityService); chip gợi ý + tổng kết ngày; cooldown, tắt được trong Cài đặt | 🔨 doing (rules + service + chip trên bong bóng + toggle Cài đặt + test snapshot giả; chờ CI + nghiệm thu máy) | PLAN-053 §6.1/§9 P3; không hardcode dữ liệu, không gợi ý khi đang phát/focus mode; test rules với snapshot giả |
-| MASCOT-007 | Gia sư theo ngữ cảnh: giải thích từ/câu đang mở (nối WordInsight/selection), quiz từ đến hạn chấm qua `reviewWord` (KHÔNG gộp SM-2), coach shadowing nối Understand AI Coach | 🔨 doing (khối gia sư trích nguồn + nút trong WordActionsSheet + quiz thuần chấm reviewWord; shadowing nối qua persona/coach có sẵn; chờ CI + nghiệm thu) | PLAN-053 §6.2/§9 P3; system prompt gia sư hỏi ngược/chia bước, không làm hộ; giải thích phải trích đúng nguồn đang mở |
-| MASCOT-008 | Hướng dẫn dùng app: tour registry thuần + overlay highlight ≥3 lộ trình (Vòng học 5 tab · Đọc & tạo lời · Ôn từ & Vườn nhớ) + FAQ "cách làm X" khớp offline trước khi rớt LLM + onboarding 1 lần | 🔨 doing (registry + overlay GlobalKey 7 đích + FAQ index + onboarding prefs + picker trong sheet; chờ CI + nghiệm thu máy) | PLAN-053 §6.3/§9 P4; tour chạy trên widget thật (key), mỗi bước bỏ qua được; prefs `mascot_onboarding_done_v1` |
+| MASCOT-006 | Quản gia chủ động: `MascotProactiveRules` (thuần) gợi ý từ dữ liệu THẬT — bài dở (Player/Text), dueCount (Vocabulary), streak/snapshot (LearningActivityService); chip gợi ý + tổng kết ngày; cooldown, tắt được trong Cài đặt | 🔨 doing (CI xanh run 46191279528 tip `cbf443a` — PR #230; chờ nghiệm thu máy) | PLAN-053 §6.1/§9 P3; không hardcode dữ liệu, không gợi ý khi đang phát/focus mode; test rules với snapshot giả |
+| MASCOT-007 | Gia sư theo ngữ cảnh: giải thích từ/câu đang mở (nối WordInsight/selection), quiz từ đến hạn chấm qua `reviewWord` (KHÔNG gộp SM-2), coach shadowing nối Understand AI Coach | 🔨 doing (CI xanh run 46191279528 tip `cbf443a` — PR #230; chờ nghiệm thu máy) | PLAN-053 §6.2/§9 P3; system prompt gia sư hỏi ngược/chia bước, không làm hộ; giải thích phải trích đúng nguồn đang mở |
+| MASCOT-008 | Hướng dẫn dùng app: tour registry thuần + overlay highlight ≥3 lộ trình (Vòng học 5 tab · Đọc & tạo lời · Ôn từ & Vườn nhớ) + FAQ "cách làm X" khớp offline trước khi rớt LLM + onboarding 1 lần | 🔨 doing (CI xanh run 46191279528 tip `cbf443a` — PR #230; chờ nghiệm thu máy) | PLAN-053 §6.3/§9 P4; tour chạy trên widget thật (key), mỗi bước bỏ qua được; prefs `mascot_onboarding_done_v1` |
 
 ### Ghi chú chung MASCOT (đọc trước khi nhận card)
 
@@ -10727,3 +10727,17 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   4332 keys); test thuần thêm 3 file: proactive_rules (18), tutor (16), tour +
   help (9). Chờ CI + nghiệm thu máy: chip không phiền khi phát/focus, tour
   chạy trọn ≥3 lộ trình trên máy thật, FAQ khớp offline, quiz chấm đúng.
+- 2026-11-29 | MASCOT-006/007/008 | doing→doing | agent `arena/1528841c-in4up` |
+  P3+P4 qua CI: vòng 1 đỏ 1 lỗi analyzer quen thuộc — switch `hint.kind`
+  trong chip thiếu case `MascotProactiveKind.dailySummary`
+  (`non_exhaustive_switch_expression`, cùng họ lỗi với case `idle` của P2) —
+  thêm case placeholder; vòng 2: base đã tiến 8 commit (dictionary bubble +
+  HIG-SPRINT-5A/5B + TTS) ⇒ rebase tuyến tính, giải 3 conflict union
+  (KANBAN: giữ cả HIG sprint lẫn MASCOT P3/P4 — không mất mục; legacy
+  fallbacks: +5 entry HIG base; legacy json: merge key-set 4340 keys — nhớ
+  bài học rebase: `:2:` = upstream, `:3:` = commit đang replay). **PR #230
+  mở trên base mới, MERGEABLE.** **app_analyze 🟢 run 46191279528** tip
+  `cbf443a` (analyze + Rule 5 + mascot 11 file test + linux shell +
+  web-build); Read translation 🟢 ×2, Listen queue 🟢 ×2, Cabin Android
+  native 🟢, deploy-web 🟢, VieNeu build skip (theo điều kiện workflow).
+  P3+P4 đủ điều kiện nghiệm thu máy thật.

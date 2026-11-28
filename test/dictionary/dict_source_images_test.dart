@@ -10,6 +10,7 @@ import 'package:in4up/features/dictionary/models/dict_info.dart';
 import 'package:in4up/features/dictionary/services/dict_image_policy.dart';
 import 'package:in4up/features/dictionary/services/dict_mdd_worker.dart';
 import 'package:in4up/features/dictionary/widgets/dict_source_images.dart';
+import 'package:in4up/features/dictionary/widgets/dict_source_entries.dart';
 
 import 'mdx_test_builder.dart';
 
@@ -85,6 +86,33 @@ void main() {
     expect(starts, 1);
     read.completer.complete([png]);
     await tester.pump();
+    expect(find.byType(material.Image), findsOneWidget);
+    revision.value++;
+    await tester.pump();
+    expect(find.byType(material.Image), findsNothing);
+    await tester.pumpWidget(const material.SizedBox.shrink());
+    revision.dispose();
+  });
+
+  testWidgets('content builder places valid images inline without shifting missing keys', (tester) async {
+    final revision = ValueNotifier<int>(0);
+    final read = FakeRead();
+    const html = 'start<img src="missing.png">middle<img src="p.png">end';
+    await tester.pumpWidget(material.MaterialApp(home: material.Scaffold(body:
+      DictSourceImages(dictId: 'd', definition: html, sourceChanges: revision,
+        startRead: (id, keys) async { expect(keys, ['missing.png', 'p.png']); return read; },
+        contentBuilder: (context, images) => material.SelectionArea(
+          child: material.Text.rich(dictionaryTextSpans(html, images: images)),
+        )))));
+    expect(find.byType(material.Image), findsNothing);
+    await tester.tap(find.byType(material.TextButton));
+    await tester.pump();
+    read.completer.complete([null, png]);
+    await tester.pump();
+    final rich = tester.widget<material.Text>(find.byWidgetPredicate(
+      (widget) => widget is material.Text && widget.textSpan != null,
+    ));
+    expect(rich.textSpan!.toPlainText(), 'startmiddle\uFFFCend');
     expect(find.byType(material.Image), findsOneWidget);
     revision.value++;
     await tester.pump();

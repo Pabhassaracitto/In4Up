@@ -6,6 +6,8 @@ import 'package:html/parser.dart' as html;
 import '../models/dict_entry.dart';
 import '../services/dictionary_service.dart';
 import '../services/dict_entry_links.dart';
+import '../services/dict_image_policy.dart';
+import '../services/mdd_reader.dart';
 import 'dict_source_images.dart';
 
 /// Separate source entries, without the lossy sense limits of the quick view.
@@ -59,18 +61,24 @@ class DictSourceEntries extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
             children: <Widget>[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SelectableText.rich(
-                  dictionaryTextSpans(entry.definition),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    height: 1.55,
-                  ),
-                ),
+              DictSourceImages(
+                dictId: entry.dictId,
+                definition: entry.definition,
+                contentBuilder: (context, images) {
+                  final spans = dictionaryTextSpans(entry.definition,
+                    images: images,
+                    imageError: context.uiText('Không thể hiển thị một số ảnh từ điển.'));
+                  const style = TextStyle(color: Colors.white, fontSize: 14, height: 1.55);
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    // SelectableText.rich accepts TextSpan only, not WidgetSpan.
+                    // SelectionArea allows the validated inline image widgets.
+                    child: images.isEmpty
+                        ? SelectableText.rich(spans, style: style)
+                        : material.SelectionArea(child: material.Text.rich(spans, style: style)),
+                  );
+                },
               ),
-              DictSourceImages(dictId: entry.dictId, definition: entry.definition),
               if (onLookupWord != null &&
                   DictEntryLinks.extract(entry.definition).isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),
@@ -102,7 +110,10 @@ class DictSourceEntries extends StatelessWidget {
 /// resource requests and JavaScript are impossible.
 /// Whitespace inside preformatted blocks is retained; normal HTML whitespace
 /// is collapsed. No sense/example truncation or cross-dictionary deduplication.
-TextSpan dictionaryTextSpans(String definition) {
+TextSpan dictionaryTextSpans(String definition, {
+  Map<String, ImageProvider> images = const {},
+  String imageError = '',
+}) {
   // MDX record terminators are not visible content; older SQLite imports may
   // still contain them even after newer parsers are deployed.
   definition = definition.replaceFirst(RegExp(r'\x00+$'), '');
@@ -121,6 +132,7 @@ TextSpan dictionaryTextSpans(String definition) {
   };
   var lastEndsWithNewline = true;
   final listCounters = <int?>[];
+  var inlineImages = 0;
   void lineBreak() {
     if (!lastEndsWithNewline) {
       spans.add(const TextSpan(text: '\n'));
@@ -141,6 +153,23 @@ TextSpan dictionaryTextSpans(String definition) {
     if (node is! dom.Element) return;
     final tag = node.localName?.toLowerCase() ?? '';
     if (blocked.contains(tag)) return;
+    if (tag == 'img') {
+      final key = MddReader.normalizeKey((node.attributes['src'] ?? '').trim());
+      final provider = key == null ? null : images[key];
+      if (provider != null && inlineImages < DictImagePolicy.maxImages) {
+        inlineImages++;
+        spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160, maxHeight: 120),
+            child: Image(image: provider, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => Text(imageError)),
+          ),
+        ));
+        lastEndsWithNewline = false;
+      }
+      return;
+    }
     if (tag == 'br' || tag == 'hr') {
       lineBreak();
       return;

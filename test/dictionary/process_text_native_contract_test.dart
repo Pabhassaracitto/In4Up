@@ -27,6 +27,7 @@ void main() {
     expect(service, contains('START_NOT_STICKY'));
     expect(service, contains('TYPE_APPLICATION_OVERLAY'));
     expect(service, contains('generation++'));
+    expect(service, contains('lookupInFlight'));
     expect(service, contains('engine?.destroy()'));
     expect(service, isNot(contains('MediaProjection')));
     expect(service, isNot(contains('ClipboardManager')));

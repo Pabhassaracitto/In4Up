@@ -10476,3 +10476,18 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-11-24 | doing→doing | agent | App Analyze + Locale [45672107666](https://github.com/Pabhassaracitto/In4Up/actions/runs/45672107666) xanh trên `03f0551` (analyze + Cabin tests), không thay thế nghiệm thu chức năng thật.
   - 2026-11-24 | doing→doing | agent | `bfc8197`–`39ecb41` nối PCM Android/Windows → Sherpa + recorder, overlay 2 nền tảng, source picker/quyền/i18n, TTS gate (âm nguồn/WAV im lặng lúc đọc, UI cảnh báo), start/stop/consent. [App CI 45682675610](https://github.com/Pabhassaracitto/In4Up/actions/runs/45682675610) xanh trên `72ac9b2`; CI mới hơn đang chạy. Chưa được test máy thật hoặc review; Windows resample chưa lọc alias, capture ứng dụng khác phụ thuộc chính sách. QA: `docs/ci/cabin-system-audio-manual-qa.md`.
   - 2026-11-24 | doing→doing | agent | App Analyze + Locale [45683528981](https://github.com/Pabhassaracitto/In4Up/actions/runs/45683528981) xanh trên `39ecb41`, gồm analyzer và `test/cabin/`; không phải build ứng dụng đầy đủ hay nghiệm thu phần cứng. Vẫn cần QA Android/Windows, code review và đánh giá aliasing Windows.
+
+### HIG-DESIGN-CONTRACT — (2026-11-28) Apple HIG Design System trở thành chuẩn bắt buộc
+- **Trạng thái:** ✅ done — hợp đồng đã ghi vào `AGENTS.md`
+- **Nguồn:** owner 2026-11-28 — nhánh `arena/59b6e40a-in4up` (PR #223, cùng #208/#221/#222) đã được rebase-merge tuyến tính; **59b6e40a là Design Lead / Kiến trúc sư UI-UX**, **251e là nhánh tích hợp** và phải tuân thủ nghiêm ngặt.
+- **Đồng bộ:** HEAD khớp `origin/arena/01a0251e-in4up` (`ba965eb1` → sau merge PR #223 = `4ca8fe3e`), lịch sử **0 merge commit** (89 commit rebase).
+- **PR #223 đã merge:** `gh pr merge 223 --rebase` lúc `2026-11-28T13:49:32Z` → mergeCommit `4ca8fe3e`. Diff **thuần bổ sung**: 283 file, +22.631/−2.496, **0 file bị xoá**.
+- **🔴 Lỗi chặn phát hiện và đã sửa:** PR #223 merge xong nhưng `app_analyze` + `read-translation-regressions` đỏ vì commit `a1e6813b` ("sprint 4 repo-wide >=11sp floor") **xoá 4 import** trong `lib/screens/main_shell.dart` trong khi code vẫn dùng:
+  * `HomeWidgetSyncCoordinator` (`:134`) · `WidgetActionRequest` (`:628`) · `WidgetActionKind` (11 chỗ) · `WidgetStudioTarget` (13 chỗ) · `WidgetActionHost` (`:3195`) · `HomeWidgetsSettingsScreen` · `WidgetActionRouter` (`:166`).
+  * Sửa: `804cd45f` khôi phục đúng 4 dòng import `features/home_widgets/**`. Không đổi logic, không đổi UI.
+- **Đã có trên tip:** `lib/core/theme/` (app_colors · app_radius · app_spacing · app_theme · app_typography), version `1.30.1+33`, PLAN-049 Thư Viện Chung, PLAN-050 Home Screen Widgets, CABIN-SYS-001, Apple HIG Sprints 1–4.
+- **Cổng hồi quy đã kiểm bằng mô phỏng trên toàn `lib/` (0 vi phạm):** `fontSize < 11` = **0** · `BoxConstraints < 40` (trừ ô ≤22) = **0** · `tooltip/labelText/hintText` còn tiếng Việt = **0**.
+- **CI trên tip `804cd45f`:** `App Analyze + Locale` **46151847552** 🟢 · `Listen queue` **46151847547** 🟢 · `Deploy web` **46151847535** 🟢 · 23 check success, 1 skipped (web preview).
+- **Ghi nhớ:** hợp đồng bất biến đã chép vào `AGENTS.md` §"Apple HIG Design System — HỢP ĐỒNG BẤT BIẾN" (màu/phân lớp, typography ≥11sp, touch target ≥44pt, SafeArea sheet, Calm Bento, Rule #5 ở 8 locale — lưu ý chuỗi mới nay cần **8 locale** gồm `my, th, ja`, không còn 5).
+- **Lịch sử:**
+  - 2026-11-28 | created→done | agent `arena/01a0251e-in4up` | tip `ba965eb1` → merge PR #223 (`4ca8fe3e`) → phát hiện + sửa lỗi import (`804cd45f`) → CI 🟢 **46151847552** → ghi hợp đồng vào `AGENTS.md` (`fc381f43`)

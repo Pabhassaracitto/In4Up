@@ -51,6 +51,22 @@ void main() {
     expect((span.children!.first as material.TextSpan).style!.fontWeight, material.FontWeight.bold);
   });
 
+  test('validated images occupy source positions with a bounded instance count', () {
+    const provider = material.AssetImage('not-loaded');
+    final spans = dictionaryTextSpans(
+      'before<img src="p.png">middle<img src="missing.png">after'
+      '<script><img src="p.png"></script>'
+      '<img src="p.png"><img src="p.png"><img src="p.png"><img src="p.png">',
+      images: const {'p.png': provider},
+    );
+    final children = spans.children!;
+    expect(children.whereType<material.WidgetSpan>(), hasLength(4));
+    final plain = spans.toPlainText();
+    expect(plain, startsWith('before\uFFFCmiddleafter'));
+    expect(plain, isNot(contains('script')));
+    expect(dictionaryTextSpans('before<img src="p.png">after').toPlainText(), 'beforeafter');
+  });
+
   test('removes MDX terminator from already imported text', () {
     expect(dictionaryTextSpans('nghĩa gốc\u0000').toPlainText(), 'nghĩa gốc');
     expect(dictionaryTextSpans('<p>definition</p>\u0000').toPlainText(),

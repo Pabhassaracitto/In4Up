@@ -9903,6 +9903,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-11-25 | 17:36 UTC | doing→doing | agent arena/1168b461-in4up | giữ manifest khi index SQLite bị mất, test khởi động lại/lưu manifest; thêm tập con kiểu chữ inline an toàn. Chờ CI, QA bộ thật, file CSS/audio/ảnh inline và báo dung lượng bundle.
   - 2026-11-25 | 18:00 UTC | doing→doing | agent arena/1168b461-in4up | copy reimport vào thư mục mới, không xóa bundle cũ khi lỗi; test MDX hỏng/file phụ lỗi/nhập lại thành công, cảnh báo cần thêm chỗ; ADR-0037. Bundle cũ giữ lại, chưa dọn/ACID; chờ CI, QA LAAD3 và thiếu dung lượng thực.
   - 2026-11-25 | 18:55 UTC | doing→doing | agent arena/1168b461-in4up | chờ chung khởi tạo manifest và xếp hàng mutation trong singleton; test khởi tạo, import trùng ID, xóa xen kẽ và lỗi; ADR-0038. Chờ CI/thiết bị; không bảo đảm crash-atomic hay khóa liên tiến trình.
+  - 2026-11-09 | 18:23 UTC | doing→doing | agent arena/9af26b9b-in4up | đồng bộ 251e 3b620da; thử ảnh MDD inline có giới hạn và SelectionArea, test synthetic, ADR-0041; chờ CI và QA LAAD3/SAF, CSS/audio/bong bóng còn tiếp tục.
 
 ### DICT-PACK-002 — Sửa 404 catalog và giữ kết quả pop Đọc khi mở rộng
 

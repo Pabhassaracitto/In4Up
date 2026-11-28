@@ -27,17 +27,19 @@ class _WorkerRead implements DictImageRead {
 typedef DictImageReadStarter = Future<DictImageRead> Function(String dictId, List<String> keys);
 
 /// Optional images are fetched only on user request, never from the network or
-/// the file path in HTML. They appear after the text rather than inline.
+/// an HTML-provided filesystem path. A content builder can place the validated
+/// providers inline; without one, images are shown as a separate gallery.
 class DictSourceImages extends StatefulWidget {
   final String dictId;
   final String definition;
+  final Widget Function(BuildContext context, Map<String, ImageProvider> images)? contentBuilder;
   @visibleForTesting
   final DictImageReadStarter? startRead;
   @visibleForTesting
   final Listenable? sourceChanges;
 
   const DictSourceImages({super.key, required this.dictId, required this.definition,
-    this.startRead, this.sourceChanges});
+    this.contentBuilder, this.startRead, this.sourceChanges});
 
   @override
   State<DictSourceImages> createState() => _DictSourceImagesState();
@@ -51,7 +53,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
   bool _loading = false;
   bool _loaded = false;
   bool _missing = false;
-  List<_ImageItem> _images = const [];
+  Map<String, _ImageItem> _images = const {};
 
   @override
   void initState() {
@@ -77,8 +79,8 @@ class _DictSourceImagesState extends State<DictSourceImages> {
   }
 
   void _evictImages() {
-    for (final item in _images) { unawaited(item.provider.evict()); }
-    _images = const [];
+    for (final item in _images.values) { unawaited(item.provider.evict()); }
+    _images = const {};
   }
 
   void _clear() {
@@ -116,14 +118,15 @@ class _DictSourceImagesState extends State<DictSourceImages> {
       _read = read;
       final data = await result;
       if (!mounted || generation != _generation) return;
-      final images = <_ImageItem>[];
+      final images = <String, _ImageItem>{};
       var missing = data.length != _keys.length;
-      for (final bytes in data) {
+      for (var i = 0; i < data.length && i < _keys.length; i++) {
+        final bytes = data[i];
         final size = bytes == null ? null : DictImagePolicy.inspect(bytes);
         if (bytes == null || size == null) {
           missing = true;
         } else {
-          images.add(_ImageItem(bytes, size.width));
+          images[_keys[i]] = _ImageItem(bytes, size.width);
         }
       }
       setState(() { _images = images; _missing = missing; _loaded = true; _loading = false; _read = null; });
@@ -143,8 +146,14 @@ class _DictSourceImagesState extends State<DictSourceImages> {
   @override
   Widget build(BuildContext context) {
     // Dart isolates for this worker have not been validated on Flutter web.
-    if ((kIsWeb && widget.startRead == null) || _keys.isEmpty) return const SizedBox.shrink();
+    final content = widget.contentBuilder?.call(context, {
+      for (final item in _images.entries) item.key: item.value.provider,
+    });
+    if ((kIsWeb && widget.startRead == null) || _keys.isEmpty) {
+      return content ?? const SizedBox.shrink();
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (content != null) content,
       TextButton.icon(
         onPressed: _loading ? null : _load,
         icon: const Icon(Icons.image_outlined, size: 18),
@@ -153,7 +162,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
       if (_loaded && _missing)
         Text(context.uiText('Không thể hiển thị một số ảnh từ điển.'),
           style: TextStyle(color: Colors.grey[400], fontSize: 12)),
-      for (final image in _images)
+      if (widget.contentBuilder == null) for (final image in _images.values)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: ConstrainedBox(

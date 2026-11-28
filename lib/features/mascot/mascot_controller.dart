@@ -1,7 +1,7 @@
 // lib/features/mascot/mascot_controller.dart
 //
-// MASCOT-003 — Bộ não phiên chat của linh vật Sara (PLAN-050 §5/§8,
-// ADR-0036 D1/D4).
+// MASCOT-003 — Bộ não phiên chat của linh vật Sara (PLAN-053 §5/§8,
+// ADR-0041 D1/D4).
 //
 // NGUYÊN TẮC "MỘT BỘ NÃO": controller KHÔNG nhân bản engine chat — mọi tin
 // nhắn đi qua `AiServiceFacade` (giữ epoch/stop/queue/persist/history như AI

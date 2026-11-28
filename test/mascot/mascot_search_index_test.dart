@@ -1,7 +1,7 @@
 // test/mascot/mascot_search_index_test.dart
 //
 // MASCOT-002 — test thuần Dart cho chỉ mục tìm kiếm hợp nhất của palette
-// «Mở nhanh» (PLAN-050 §7). Không Flutter/plugin — chạy được cả trong sandbox.
+// «Mở nhanh» (PLAN-053 §7). Không Flutter/plugin — chạy được cả trong sandbox.
 
 import 'package:flutter_test/flutter_test.dart';
 

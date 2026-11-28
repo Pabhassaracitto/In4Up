@@ -1,7 +1,7 @@
 // lib/features/mascot/mascot_prompts.dart
 //
-// MASCOT-003 — Persona + giao thức hành động của linh vật Sara (PLAN-050 §6,
-// ADR-0036 D4).
+// MASCOT-003 — Persona + giao thức hành động của linh vật Sara (PLAN-053 §6,
+// ADR-0041 D4).
 //
 // Prompt là NỘI DUNG gửi cho AI (giống prompt review/coach của Write Studio và
 // coach Hiểu) — không phải chrome UI, KHÔNG đưa vào catalog dịch. Người dùng
@@ -56,7 +56,7 @@ String buildMascotSystemPrompt(Iterable<MascotActionDef> actions) {
 
 /// Danh sách hành động ghi vào prompt — CHỈ nhóm mascot thực thi được ở P1
 /// (tab/mode/tool); nhóm playback chưa nối executor nên không quảng cáo với
-/// model (không bịa lời hứa — PLAN-050 §9).
+/// model (không bịa lời hứa — PLAN-053 §9).
 List<MascotActionDef> mascotPromptActions() => MascotIntentRegistry.actions
     .where((a) => a.group != MascotActionGroup.playback)
     .toList(growable: false);

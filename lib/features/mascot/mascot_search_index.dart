@@ -1,7 +1,7 @@
 // lib/features/mascot/mascot_search_index.dart
 //
 // MASCOT-002 — Chỉ mục tìm kiếm hợp nhất cho palette «Mở nhanh» của linh vật
-// Sara (PLAN-050 §7, ADR-0036 D2).
+// Sara (PLAN-053 §7, ADR-0041 D2).
 //
 // Thuần Dart — không Flutter/plugin: chấm điểm, fuzzy KHÔNG DẤU (người Việt
 // gõ «phat am» vẫn ra «Phát âm»), cộng boost do caller tính (usage + ngữ cảnh

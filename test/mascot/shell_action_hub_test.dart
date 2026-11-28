@@ -1,7 +1,7 @@
 // test/mascot/shell_action_hub_test.dart
 //
 // MASCOT-001 — test cầu thực thi ShellActionHub + hợp đồng mở rộng của
-// ShellNavigationRequest (PLAN-050 §5, ADR-0036 D3). Không cần thiết bị.
+// ShellNavigationRequest (PLAN-053 §5, ADR-0041 D3). Không cần thiết bị.
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -152,7 +152,7 @@ void main() {
       expect(result.executed, isFalse);
       expect(result.reason, isNotNull);
       expect(toolCalled, isFalse,
-          reason: 'P0 không tự chế đường phát thứ hai (PLAN-050 §9)');
+          reason: 'P0 không tự chế đường phát thứ hai (PLAN-053 §9)');
 
       ShellActionHub.instance.detach(callbacks);
     });

@@ -1,7 +1,7 @@
 // lib/features/mascot/mascot_reply_parser.dart
 //
-// MASCOT-003 — Parser câu trả lời của model để bóc hành động (PLAN-050 §5,
-// ADR-0036 D2). "Khoan dung": model free (openrouter/free) hay lệch format —
+// MASCOT-003 — Parser câu trả lời của model để bóc hành động (PLAN-053 §5,
+// ADR-0041 D2). "Khoan dung": model free (openrouter/free) hay lệch format —
 // parser chấp nhận 3 dạng, sai hết thì coi như CHỈ LỜI NÓI (không thực thi gì
 // — an toàn là mặc định).
 //

@@ -1,6 +1,6 @@
 // test/mascot/mascot_context_builder_test.dart
 //
-// MASCOT-003 — test thuần cho builder ngữ cảnh theo tab (PLAN-050 §5/§8).
+// MASCOT-003 — test thuần cho builder ngữ cảnh theo tab (PLAN-053 §5/§8).
 
 import 'package:flutter_test/flutter_test.dart';
 

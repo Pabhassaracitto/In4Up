@@ -1,7 +1,7 @@
 // test/mascot/mascot_intent_registry_test.dart
 //
 // MASCOT-001 — test thuần Dart cho registry hành động của linh vật Sara
-// (PLAN-050 §5/§7, ADR-0036 D2). Chạy trong CI: `flutter test test/mascot/`.
+// (PLAN-053 §5/§7, ADR-0041 D2). Chạy trong CI: `flutter test test/mascot/`.
 
 import 'package:flutter_test/flutter_test.dart';
 

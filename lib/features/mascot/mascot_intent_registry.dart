@@ -1,6 +1,6 @@
 // lib/features/mascot/mascot_intent_registry.dart
 //
-// MASCOT-001 — Registry hành động của linh vật Sara (PLAN-050, ADR-0036 D2).
+// MASCOT-001 — Registry hành động của linh vật Sara (PLAN-053, ADR-0041 D2).
 //
 // NGUỒN SỰ THẬT DUY NHẤT cho «linh vật làm được gì»: palette «Mở nhanh»
 // (MASCOT-002), lệnh giọng deterministic (P2) và yêu cầu hành động từ LLM
@@ -93,7 +93,7 @@ String mascotNormalizeCommand(String value) {
       .trim();
 }
 
-/// Registry hành động — nguồn sự thật duy nhất (ADR-0036 D2).
+/// Registry hành động — nguồn sự thật duy nhất (ADR-0041 D2).
 class MascotIntentRegistry {
   MascotIntentRegistry._();
 

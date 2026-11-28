@@ -1,6 +1,6 @@
 // lib/features/mascot/widgets/mascot_palette.dart
 //
-// MASCOT-002 — Palette «Mở nhanh» của linh vật Sara (PLAN-050 §7).
+// MASCOT-002 — Palette «Mở nhanh» của linh vật Sara (PLAN-053 §7).
 //
 // Một overlay tìm kiếm hợp nhất: chức năng (tool) + tab/mode + tệp gần đây +
 // âm thanh — đi qua MascotSearchIndex (thuần) và trả về id hành động cho

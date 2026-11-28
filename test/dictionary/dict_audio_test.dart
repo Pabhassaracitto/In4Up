@@ -64,6 +64,16 @@ class FakeTransport implements DictAudioTransport {
   Future<void> dispose() async { disposed++; }
 }
 
+class SlowTransport extends FakeTransport {
+  final gate = Completer<void>();
+  @override
+  Future<void> prepare(Uint8List bytes, String ext) async {
+    extension = ext;
+    ready.complete();
+    await gate.future;
+  }
+}
+
 void main() {
   test('audio extraction accepts only local keys, skips active content and limits count', () {
     expect(DictAudioPolicy.extract(
@@ -74,6 +84,8 @@ void main() {
       '<source src="outside.mp3"><a href="sound://four.mp3">x</a>'
       '<a href="sound://five.mp3">x</a>'),
       ['foo.mp3', 'bar.wav', 'nested.mp3', 'four.mp3']);
+    expect(DictAudioPolicy.extract('<a href="sound://a.mp3">x</a>', audioPath: 'sound://a.mp3'), ['a.mp3']);
+    expect(DictAudioPolicy.extract('', audioPath: 'https://evil/x.mp3'), isEmpty);
     expect(DictAudioPolicy.key('file:///a.wav'), isNull);
     expect(DictAudioPolicy.key('%2e%2e/a.mp3'), isNull);
   });
@@ -120,6 +132,43 @@ void main() {
     await stopped;
     expect(read.cancelled, 1);
     expect(transports, 0);
+  });
+
+  test('new requests wait for and cancel the previous playback across entries', () async {
+    final firstRead = FakeRead();
+    final firstTransport = FakeTransport();
+    final first = DictAudioPlayback('first', 'a.wav', startRead: (_, __) async => firstRead,
+      transportFactory: () => firstTransport);
+    firstRead.completer.complete(wav());
+    await firstTransport.ready.future;
+    await Future<void>.delayed(Duration.zero);
+    final secondRead = FakeRead();
+    final secondTransport = FakeTransport();
+    final second = DictAudioPlayback('second', 'b.wav', startRead: (_, __) async => secondRead,
+      transportFactory: () => secondTransport);
+    secondRead.completer.complete(wav());
+    await secondTransport.ready.future;
+    await Future<void>.delayed(Duration.zero);
+    expect(firstTransport.stopped, 1);
+    expect(firstTransport.disposed, 1);
+    expect(secondTransport.played, 1);
+    await second.cancel();
+    await first.done;
+    expect(secondTransport.disposed, 1);
+  });
+
+  test('cancel while player prepares never begins playback', () async {
+    final read = FakeRead();
+    final transport = SlowTransport();
+    final session = DictAudioPlayback('d', 'voice.wav', startRead: (_, __) async => read,
+      transportFactory: () => transport);
+    read.completer.complete(wav());
+    await transport.ready.future;
+    final cancellation = session.cancel();
+    transport.gate.complete();
+    await cancellation;
+    expect(transport.played, 0);
+    expect(transport.disposed, 1);
   });
 
   testWidgets('button starts only on tap and cancels on source change', (tester) async {

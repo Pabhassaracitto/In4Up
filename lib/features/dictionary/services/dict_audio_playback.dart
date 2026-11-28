@@ -68,6 +68,8 @@ class DictAudioPlayback {
   DictAudioTransport? _transport;
   bool _cancelled = false;
   bool _playing = false;
+  Future<void>? _cancellation;
+  static DictAudioPlayback? _active;
   late final Future<void> done;
 
   DictAudioPlayback(String id, String key, {
@@ -75,7 +77,18 @@ class DictAudioPlayback {
     DictAudioTransport Function()? transportFactory,
   }) : _startRead = startRead ?? _defaultRead,
        _transportFactory = transportFactory ?? _PlatformAudioTransport.new {
-    done = _run(id, key);
+    final previous = _active;
+    _active = this;
+    done = _runExclusive(id, key, previous);
+  }
+
+  Future<void> _runExclusive(String id, String key, DictAudioPlayback? previous) async {
+    try {
+      if (previous != null) await previous.cancel();
+      if (!_cancelled) await _run(id, key);
+    } finally {
+      if (identical(_active, this)) _active = null;
+    }
   }
 
   static Future<DictAudioRead> _defaultRead(String id, String key) async => _MddAudioRead(
@@ -118,7 +131,9 @@ class DictAudioPlayback {
     }
   }
 
-  Future<void> cancel() async {
+  Future<void> cancel() => _cancellation ??= _cancel();
+
+  Future<void> _cancel() async {
     _cancelled = true;
     final read = _read;
     if (read != null) {

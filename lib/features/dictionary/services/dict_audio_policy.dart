@@ -23,8 +23,10 @@ class DictAudioPolicy {
     return key;
   }
 
-  static List<String> extract(String definition) {
+  static List<String> extract(String definition, {String? audioPath}) {
     final found = <String>{};
+    final explicit = audioPath == null ? null : key(audioPath);
+    if (explicit != null) found.add(explicit);
     const blocked = {'script', 'style', 'head', 'iframe', 'object', 'embed',
       'svg', 'video', 'template', 'form', 'noscript'};
     void visit(dom.Node node, int depth, bool inAudio) {

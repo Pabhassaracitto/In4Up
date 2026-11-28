@@ -11,13 +11,14 @@ import '../services/dictionary_service.dart';
 class DictSourceAudio extends StatefulWidget {
   final String dictId;
   final String definition;
+  final String? audioPath;
   @visibleForTesting
   final DictAudioPlayback Function(String, String)? start;
   @visibleForTesting
   final Listenable? sourceChanges;
 
   const DictSourceAudio({super.key, required this.dictId, required this.definition,
-    this.start, this.sourceChanges});
+    this.audioPath, this.start, this.sourceChanges});
 
   @override
   State<DictSourceAudio> createState() => _DictSourceAudioState();
@@ -36,7 +37,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _keys = DictAudioPolicy.extract(widget.definition);
+    _keys = DictAudioPolicy.extract(widget.definition, audioPath: widget.audioPath);
     _changes = widget.sourceChanges ?? DictionaryService.instance.resourceRevision;
     _changes.addListener(_sourceChanged);
   }
@@ -69,9 +70,9 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
       _changes.addListener(_sourceChanged);
     }
     if (oldWidget.dictId != widget.dictId || oldWidget.definition != widget.definition ||
-        oldWidget.sourceChanges != widget.sourceChanges || oldWidget.start != widget.start) {
+        oldWidget.audioPath != widget.audioPath || oldWidget.sourceChanges != widget.sourceChanges || oldWidget.start != widget.start) {
       _clear();
-      _keys = DictAudioPolicy.extract(widget.definition);
+      _keys = DictAudioPolicy.extract(widget.definition, audioPath: widget.audioPath);
     }
   }
 

@@ -86,7 +86,8 @@ class DictSourceEntries extends StatelessWidget {
                   },
                 ),
               ),
-              DictSourceAudio(dictId: entry.dictId, definition: entry.definition),
+              DictSourceAudio(dictId: entry.dictId, definition: entry.definition,
+                audioPath: entry.audioPath),
               if (onLookupWord != null &&
                   DictEntryLinks.extract(entry.definition).isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),

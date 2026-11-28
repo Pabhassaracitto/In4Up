@@ -2724,7 +2724,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
               ),
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                minimumSize: const Size(0, 28),
+                minimumSize: const Size(44, 44),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
@@ -2882,7 +2882,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
             ),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              minimumSize: const Size(0, 28),
+              minimumSize: const Size(44, 44),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),

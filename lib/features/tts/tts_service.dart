@@ -1541,6 +1541,8 @@ class TtsService extends ChangeNotifier {
     final epoch = ++_playbackEpoch;
     _stopRequested = false;
     _paused = false;
+    _pausedOfflineEngine = false;
+    _offlineResumeFuture = null;
     _isSpeaking = false;
     _usingOfflineEngine = false;
     _isLoading = true;

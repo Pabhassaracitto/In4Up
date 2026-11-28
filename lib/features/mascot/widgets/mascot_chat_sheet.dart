@@ -449,6 +449,9 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
           MascotVoicePhase.thinking => const Color(0xFFFFB74D),
           MascotVoicePhase.speaking => const Color(0xFF64B5F6),
           MascotVoicePhase.unavailable => const Color(0xFFEF5350),
+          // Idle: banner không bao giờ hiện (guard !visible phía trên) —
+          // màu placeholder để switch đầy đủ, analyzer bắt buộc exhaustive.
+          MascotVoicePhase.idle => _kJade,
         };
         return Container(
           key: ValueKey('mascot-voice-banner-$phase'),

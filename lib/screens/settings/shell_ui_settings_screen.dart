@@ -3,6 +3,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
+import '../../features/mascot/mascot_proactive_service.dart';
 import '../../features/youtube/services/yt_dlp_sidecar.dart';
 import '../../models/read_chrome_layout.dart';
 import '../../models/read_content_source.dart';
@@ -24,6 +25,8 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   late bool _autoHideModeSwitch;
   late bool _longPressModeSwitch;
   late bool _rememberLastSubMode;
+  // MASCOT-006: gợi ý chủ động của Sara (bật mặc định).
+  late bool _mascotProactive;
   late ShellContentOrder _contentOrder;
   late ReadContentSource _defaultReadSource;
   late ListenContentSource _defaultListenSource;
@@ -37,6 +40,10 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
     _compactMode = _storage.getShellCompactMode();
     _autoHideModeSwitch = _storage.getShellAutoHideModeSwitch();
     _longPressModeSwitch = _storage.getShellLongPressModeSwitch();
+    _mascotProactive =
+        _storage.getSetting<bool>('mascot_proactive_enabled_v1',
+                defaultValue: true) ??
+            true;
     _rememberLastSubMode = _storage.getShellRememberLastSubMode();
     _contentOrder = _storage.getShellContentOrder();
     _defaultReadSource = _storage.getDefaultReadContentSource();
@@ -71,6 +78,12 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   Future<void> _updateLongPressModeSwitch(bool value) async {
     setState(() => _longPressModeSwitch = value);
     await _storage.saveShellLongPressModeSwitch(value);
+  }
+
+  // MASCOT-006: đồng bộ cả service singleton (chip lắng nghe instance này).
+  Future<void> _updateMascotProactive(bool value) async {
+    setState(() => _mascotProactive = value);
+    await MascotProactiveService.instance.setEnabled(value);
   }
 
   Future<void> _updateRememberLastSubMode(bool value) async {
@@ -240,6 +253,18 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             onChanged: _updateRememberLastSubMode,
             icon: Icons.history_toggle_off,
             color: const Color(0xFF66BB6A),
+          ),
+          const SizedBox(height: 12),
+          // MASCOT-006 (PLAN-053): bật/tắt gợi ý chủ động của linh vật Sara.
+          _ToggleCard(
+            title: context.uiText('Gợi ý chủ động từ Sara'),
+            subtitle: context.uiText(
+                'Chip gợi ý «tiếp tục học/ôn từ» dựa trên dữ liệu thật của bạn. '
+                'Không gợi ý khi đang phát audio hay học tập trung.'),
+            value: _mascotProactive,
+            onChanged: _updateMascotProactive,
+            icon: Icons.eco_outlined,
+            color: const Color(0xFF53D6BD),
           ),
           const SizedBox(height: 16),
           const _YtDlpInfoCard(),

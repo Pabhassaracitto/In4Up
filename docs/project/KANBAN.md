@@ -10517,9 +10517,9 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 | MASCOT-003 | Não linh vật: `MascotController` + persona prompts (quản gia/gia sư/hướng dẫn) + `MascotContextBuilder` theo tab (trần ~1.2k ký tự, khuôn UnderstandAiContext) + protocol JSON `{"say","action"}` fallback chỉ-nói | 📋 proposed | PLAN-053 §5/§8/§9 P1; TÁI DÙNG AiServiceFacade (Gemma ⇄ OpenRouter) qua `oneShotContext` — không dựng não thứ hai (ADR-0041 D1/D4); JSON hỏng ⇒ không thực thi |
 | MASCOT-004 | UI linh vật nổi trong MainShell: bong bóng Lottie 4 trạng thái (idle/listening/thinking/speaking) theo brand Hidden Gift 04A (Midnight/Jade→Gold/Ivory), kéo/autohide/ẩn hẳn + chat sheet streaming | 📋 proposed | PLAN-053 §10/§9 P1; overlay trong Stack (không màn push — ADR-0041 D1); chrome i18n en/hi/zh/zh_TW/si trong CÙNG PR (bài học REL-1.29.2); QA Android + Windows |
 | MASCOT-005 | Hội thoại âm thanh: máy trạng thái thuần `MascotVoiceLoop` (STT→LLM→TTS, barge-in dừng TTS bằng epoch guard) + chính sách duck/restore qua PlayerProvider, không tự TTS khi audio đang phát | 🔨 doing (code + test CI xanh run 46184511037 trên tip `12002b4`; chờ nghiệm thu máy thật) | PLAN-053 §8/§9 P2; SttServiceFacade + TtsService có sẵn, KHÔNG engine mới, KHÔNG đụng FFI (ADR-0041 D5); nghiệm thu máy thật: barge-in <300 ms, ≥5 lượt không treo, duck/restore khi đang phát |
-| MASCOT-006 | Quản gia chủ động: `MascotProactiveRules` (thuần) gợi ý từ dữ liệu THẬT — bài dở (Player/Text), dueCount (Vocabulary), streak/snapshot (LearningActivityService); chip gợi ý + tổng kết ngày; cooldown, tắt được trong Cài đặt | 📋 proposed | PLAN-053 §6.1/§9 P3; không hardcode dữ liệu, không gợi ý khi đang phát/focus mode; test rules với snapshot giả |
-| MASCOT-007 | Gia sư theo ngữ cảnh: giải thích từ/câu đang mở (nối WordInsight/selection), quiz từ đến hạn chấm qua `reviewWord` (KHÔNG gộp SM-2), coach shadowing nối Understand AI Coach | 📋 proposed | PLAN-053 §6.2/§9 P3; system prompt gia sư hỏi ngược/chia bước, không làm hộ; giải thích phải trích đúng nguồn đang mở |
-| MASCOT-008 | Hướng dẫn dùng app: tour registry thuần + overlay highlight ≥3 lộ trình (Vòng học 5 tab · Đọc & tạo lời · Ôn từ & Vườn nhớ) + FAQ "cách làm X" khớp offline trước khi rớt LLM + onboarding 1 lần | 📋 proposed | PLAN-053 §6.3/§9 P4; tour chạy trên widget thật (key), mỗi bước bỏ qua được; prefs `mascot_onboarding_done_v1` |
+| MASCOT-006 | Quản gia chủ động: `MascotProactiveRules` (thuần) gợi ý từ dữ liệu THẬT — bài dở (Player/Text), dueCount (Vocabulary), streak/snapshot (LearningActivityService); chip gợi ý + tổng kết ngày; cooldown, tắt được trong Cài đặt | 🔨 doing (rules + service + chip trên bong bóng + toggle Cài đặt + test snapshot giả; chờ CI + nghiệm thu máy) | PLAN-053 §6.1/§9 P3; không hardcode dữ liệu, không gợi ý khi đang phát/focus mode; test rules với snapshot giả |
+| MASCOT-007 | Gia sư theo ngữ cảnh: giải thích từ/câu đang mở (nối WordInsight/selection), quiz từ đến hạn chấm qua `reviewWord` (KHÔNG gộp SM-2), coach shadowing nối Understand AI Coach | 🔨 doing (khối gia sư trích nguồn + nút trong WordActionsSheet + quiz thuần chấm reviewWord; shadowing nối qua persona/coach có sẵn; chờ CI + nghiệm thu) | PLAN-053 §6.2/§9 P3; system prompt gia sư hỏi ngược/chia bước, không làm hộ; giải thích phải trích đúng nguồn đang mở |
+| MASCOT-008 | Hướng dẫn dùng app: tour registry thuần + overlay highlight ≥3 lộ trình (Vòng học 5 tab · Đọc & tạo lời · Ôn từ & Vườn nhớ) + FAQ "cách làm X" khớp offline trước khi rớt LLM + onboarding 1 lần | 🔨 doing (registry + overlay GlobalKey 7 đích + FAQ index + onboarding prefs + picker trong sheet; chờ CI + nghiệm thu máy) | PLAN-053 §6.3/§9 P4; tour chạy trên widget thật (key), mỗi bước bỏ qua được; prefs `mascot_onboarding_done_v1` |
 
 ### Ghi chú chung MASCOT (đọc trước khi nhận card)
 
@@ -10695,3 +10695,35 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 - **Lịch sử:**
   - 2026-11-24 | created→doing | agent `arena/c2926834-in4up` | hoàn tất HIG-SPRINT-5B trên nền `aa62ef5`
 
+- 2026-11-29 | MASCOT-006/007/008 | proposed→doing | agent `arena/1528841c-in4up` |
+  thi công P3+P4 trên nhánh mới (sau khi PR #225 P0+P1+P2 đã MERGE vào base):
+  **006** — `mascot_proactive_rules.dart` THUẦN (snapshot giả test 18 case:
+  cấm khi isPlaying/focus/tắt; ưu tiên ôn từ > đọc > nghe > giữ chuỗi; cooldown
+  chip 45 phút; tổng kết 1 lần/ngày dayKey yyyy-MM-dd) + tầng nối
+  `mascot_proactive_service.dart` SINGLETON attach 4 provider học tập từ
+  main.dart (chip tự lắng nghe instance qua AnimatedBuilder — KHÔNG Provider,
+  bài học linux_shell_regression) + chip trên bong bóng (1 dòng, chạm hành
+  động thẳng tab Nghe/Đọc/Nhớ, tự ẩn 15 s, nút bỏ qua + bump cooldown) +
+  toggle «Gợi ý chủ động từ Sara» trong ShellUiSettingsScreen (prefs
+  `mascot_proactive_enabled_v1`, đồng bộ service.setEnabled);
+  **007** — `mascot_tutor.dart` THUẦN: khối gia sư trích NGUỒN ĐANG MỞ (từ +
+  nghĩa gợi ý + câu chứa + tiêu đề, ưu tiên trên ngữ cảnh app chung, trần
+  3600 giữ nguyên) + nút «Hỏi Sara giải thích từ này» trong WordActionsSheet
+  (queueTutorBlock → sheet auto-gửi lượt đầu) + quiz từ đến hạn DETERMINISTIC
+  offline trong sheet (bốc ≤5 từ due thật, chấm quality SM-2 0–5: khớp nguyên
+  nghĩa 5 / khớp một phần 4 / sai 1 / bỏ trắng 0, gọi `reviewWord` ĐÚNG MỘT
+  LẦN/từ — không gộp SM-2);
+  **008** — `mascot_tour_registry.dart` THUẦN (kho bước dùng chung 7 đích +
+  4 lộ trình: onboarding 3 bước / Vòng học 5 tab / Đọc & tạo lời / Ôn từ &
+  Vườn nhớ) + `mascot_tour_overlay.dart` (OverlayEntry root — không push màn;
+  tìm rect qua map GlobalKey main_shell: 5 tab nav + nút tia sét + bong bóng;
+  bước không mount tự bỏ qua; Tiếp/Bỏ qua từng bước) + onboarding 1 lần
+  (prefs `mascot_onboarding_done_v1`, post-frame 1,8 s) + picker tour trong
+  sheet chat + FAQ offline `mascot_help_index.dart` (10 mẫu vi/en không dấu,
+  mẫu dài thắng) đính vào controller.send TRƯỚC LLM — card riêng trong sheet,
+  KHÔNG vào lịch sử facade (hợp đồng một bộ não giữ nguyên), vòng giọng đọc
+  đáp án FAQ qua wiring (send reset per-turn — không stale);
+  i18n 40 chuỗi chrome mới ĐỦ 8 locale (pack + legacy fallbacks + legacy json,
+  4332 keys); test thuần thêm 3 file: proactive_rules (18), tutor (16), tour +
+  help (9). Chờ CI + nghiệm thu máy: chip không phiền khi phát/focus, tour
+  chạy trọn ≥3 lộ trình trên máy thật, FAQ khớp offline, quiz chấm đúng.

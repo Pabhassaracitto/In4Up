@@ -39,11 +39,16 @@ import '../core/navigation/shell_navigation_request.dart';
 import '../features/mascot/mascot_context_builder.dart';
 import '../features/mascot/mascot_controller.dart';
 import '../features/mascot/mascot_intent_registry.dart';
+import '../features/mascot/mascot_proactive_rules.dart';
+import '../features/mascot/mascot_proactive_service.dart';
 import '../features/mascot/mascot_search_index.dart';
+import '../features/mascot/mascot_tour_registry.dart';
 import '../features/mascot/shell_action_hub.dart';
 import '../features/mascot/widgets/mascot_bubble.dart';
 import '../features/mascot/widgets/mascot_chat_sheet.dart';
 import '../features/mascot/widgets/mascot_palette.dart';
+import '../features/mascot/widgets/mascot_proactive_chip.dart';
+import '../features/mascot/widgets/mascot_tour_overlay.dart';
 import '../models/audio_library_entry.dart';
 import '../providers/audio_library_provider.dart';
 import '../providers/focus_provider.dart';
@@ -128,6 +133,94 @@ class _MainShellState extends State<MainShell> {
   /// linh vật» — prefs sync `getSetting`, mặc định HIỆN).
   bool _mascotBubbleVisible = true;
 
+  // ===== MASCOT-008 — Tour GlobalKeys: widget thật mà tour tô sáng. =====
+  // Tên key trùng `targetKey` trong mascot_tour_registry.dart.
+  final GlobalKey _tourKeyTabHome = GlobalKey(debugLabel: 'tour-tab-home');
+  final GlobalKey _tourKeyTabListen = GlobalKey(debugLabel: 'tour-tab-listen');
+  final GlobalKey _tourKeyTabRead = GlobalKey(debugLabel: 'tour-tab-read');
+  final GlobalKey _tourKeyTabUnderstand =
+      GlobalKey(debugLabel: 'tour-tab-understand');
+  final GlobalKey _tourKeyTabRemember =
+      GlobalKey(debugLabel: 'tour-tab-remember');
+  final GlobalKey _tourKeyQuickActions =
+      GlobalKey(debugLabel: 'tour-quick-actions');
+  final GlobalKey _tourKeyMascotBubble =
+      GlobalKey(debugLabel: 'tour-mascot-bubble');
+
+  /// Map targetKey → GlobalKey cho overlay tour tìm đích.
+  Map<String, GlobalKey> get _tourTargets => {
+        kTourKeyTabHome: _tourKeyTabHome,
+        kTourKeyTabListen: _tourKeyTabListen,
+        kTourKeyTabRead: _tourKeyTabRead,
+        kTourKeyTabUnderstand: _tourKeyTabUnderstand,
+        kTourKeyTabRemember: _tourKeyTabRemember,
+        kTourKeyQuickActions: _tourKeyQuickActions,
+        kTourKeyMascotBubble: _tourKeyMascotBubble,
+      };
+
+  /// Tìm rect của đích tour — null khi widget chưa mount (bước bị bỏ qua).
+  Rect? _resolveTourTarget(String targetKey) {
+    final context = _tourTargets[targetKey]?.currentContext;
+    if (context == null) return null;
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return null;
+    if (!renderObject.attached) return null;
+    return renderObject.localToGlobal(Offset.zero) & renderObject.size;
+  }
+
+  /// MASCOT-008: chạy tour + đánh dấu onboarding đã chạy (prefs
+  /// `mascot_onboarding_done_v1` — chỉ 1 lần).
+  Future<void> _startMascotTour(String tourId) async {
+    final tour = mascotTourById(tourId);
+    if (tour == null || !mounted) return;
+    await showMascotTour(
+      context,
+      tour: tour,
+      resolveTarget: _resolveTourTarget,
+    );
+  }
+
+  /// Onboarding lần đầu mở app — 3 bước, bỏ qua được, KHÔNG lặp lại.
+  Future<void> _maybeStartOnboardingTour() async {
+    final done = _storage.getSetting<bool>('mascot_onboarding_done_v1',
+        defaultValue: false) ??
+        false;
+    if (done) return;
+    await _storage.saveSetting('mascot_onboarding_done_v1', true);
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    if (!mounted || !_mascotBubbleVisible) return;
+    await _startMascotTour('onboarding');
+  }
+
+  /// MASCOT-006: chạm chip gợi ý — hành động nhanh theo loại gợi ý.
+  void _onMascotHintTap(MascotProactiveHint hint) {
+    switch (hint.kind) {
+      case MascotProactiveKind.reviewDue:
+        _setPrimaryTab(_PrimaryTab.remember);
+        break;
+      case MascotProactiveKind.resumeReading:
+        _setPrimaryTab(_PrimaryTab.read);
+        break;
+      case MascotProactiveKind.resumeListening:
+        _setPrimaryTab(_PrimaryTab.listen);
+        break;
+      case MascotProactiveKind.streakNudge:
+      case MascotProactiveKind.dailySummary:
+        unawaited(_openMascotChatSheet());
+        break;
+    }
+  }
+
+  /// MASCOT-006: chạm chip tổng kết — mở sheet và gửi câu tổng kết ngay.
+  Future<void> _onMascotSummaryTap() async {
+    await _openMascotChatSheet();
+    if (!mounted) return;
+    unawaited(context
+        .read<MascotController>()
+        .send(context.uiText('Tổng kết hôm nay giúp mình với')));
+  }
+
+
   // ===== SHELL-GEAR-001: logging seam (CHỈ debug — không đổi hành vi) =====
   // Owner long-press nút gear → sọc vàng-đen (phải + đáy) + assertion
   // overlay.dart. Chưa tái hiện được ngoài máy owner → seam này để logcat
@@ -186,6 +279,10 @@ class _MainShellState extends State<MainShell> {
       WidgetActionRouter.instance.attachHost(_widgetActionHost);
       _homeWidgetSync.attach(context);
       _scheduleShellHintIfNeeded();
+      // MASCOT-006: kiểm tra «Tổng kết hôm nay» sau frame đầu (một lần/ngày).
+      unawaited(MascotProactiveService.instance.onAppReady());
+      // MASCOT-008: onboarding 3 bước lần đầu mở app (prefs — không lặp).
+      unawaited(_maybeStartOnboardingTour());
       // BATTERY-OPT-001: xin miễn tối ưu pin (models STT/AI chạy ngầm).
       unawaited(BatteryOptimizationService.maybeRequestOnStartup(context));
     });
@@ -2044,6 +2141,8 @@ class _MainShellState extends State<MainShell> {
         );
       },
       onHideBubble: _hideMascotBubble,
+      // MASCOT-008: card FAQ/tour picker mở overlay tour.
+      onStartTour: _startMascotTour,
     );
   }
 
@@ -2265,7 +2364,23 @@ class _MainShellState extends State<MainShell> {
               Positioned(
                 right: 14,
                 bottom: _shouldShowShellMiniPlayer ? 78 : 12,
-                child: MascotBubble(onTap: _openMascotChatSheet),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    // MASCOT-006: chip gợi ý chủ động — 1 dòng, tự biến mất.
+                    MascotProactiveChip(
+                      onHintTap: _onMascotHintTap,
+                      onSummaryTap: () {
+                        unawaited(_onMascotSummaryTap());
+                      },
+                    ),
+                    KeyedSubtree(
+                      key: _tourKeyMascotBubble,
+                      child: MascotBubble(onTap: _openMascotChatSheet),
+                    ),
+                  ],
+                ),
               ),
           ],
         ),
@@ -2423,11 +2538,16 @@ class _MainShellState extends State<MainShell> {
           const SizedBox(width: 8),
           Expanded(child: _buildTitleSection()),
           const SizedBox(width: 8),
-          _ShellActionButton(
-            icon: Icons.bolt_rounded,
-            color: const Color(0xFFB388FF),
-            tooltip: context.uiText('Công cụ nhanh'),
-            onTap: _openQuickActions,
+          // MASCOT-008: KeyedSubtree cho tour overlay (nút tia sét nằm trong
+          // header theo tab — bước tour tự bỏ qua khi không mount).
+          KeyedSubtree(
+            key: _tourKeyQuickActions,
+            child: _ShellActionButton(
+              icon: Icons.bolt_rounded,
+              color: const Color(0xFFB388FF),
+              tooltip: context.uiText('Công cụ nhanh'),
+              onTap: _openQuickActions,
+            ),
           ),
           // AUDIT v1.30.1 (mục 6) — «góc trên phải đang hiện 2 lựa chọn ⇒ nhấn
           // vào mở THẲNG bảng cài đặt».
@@ -2967,6 +3087,7 @@ class _MainShellState extends State<MainShell> {
   Widget _buildListenNavItem(AppLocalizations l10n) {
     return Expanded(
       child: _BottomNavItem(
+        key: _tourKeyTabListen, // MASCOT-008 tour
         label: l10n.listen,
         selected: _currentTab == _PrimaryTab.listen,
         color: _currentTab == _PrimaryTab.listen
@@ -2992,6 +3113,7 @@ class _MainShellState extends State<MainShell> {
   Widget _buildReadNavItem(AppLocalizations l10n) {
     return Expanded(
       child: _BottomNavItem(
+        key: _tourKeyTabRead, // MASCOT-008 tour
         label: l10n.read,
         selected: _currentTab == _PrimaryTab.read,
         color: _currentTab == _PrimaryTab.read
@@ -3044,6 +3166,7 @@ class _MainShellState extends State<MainShell> {
             children: [
               Expanded(
                 child: _BottomNavItem(
+                  key: _tourKeyTabHome, // MASCOT-008 tour
                   label: l10n.home,
                   selected: _currentTab == _PrimaryTab.home,
                   color: Colors.white,
@@ -3058,6 +3181,7 @@ class _MainShellState extends State<MainShell> {
               ...orderedContentTabs,
               Expanded(
                 child: _BottomNavItem(
+                  key: _tourKeyTabUnderstand, // MASCOT-008 tour
                   label: l10n.understand,
                   selected: _currentTab == _PrimaryTab.understand,
                   color: _currentTab == _PrimaryTab.understand
@@ -3074,6 +3198,7 @@ class _MainShellState extends State<MainShell> {
               Expanded(
                 child: Consumer<VocabularyProvider>(
                   builder: (_, vocab, __) => _BottomNavItem(
+                    key: _tourKeyTabRemember, // MASCOT-008 tour
                     label: l10n.remember,
                     selected: _currentTab == _PrimaryTab.remember,
                     color: _currentTab == _PrimaryTab.remember
@@ -3395,6 +3520,7 @@ class _BottomNavItem extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   const _BottomNavItem({
+    super.key, // MASCOT-008: tour overlay khoanh vùng theo key.
     required this.label,
     required this.selected,
     required this.color,

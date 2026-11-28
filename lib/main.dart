@@ -26,6 +26,7 @@ import 'core/responsive/app_responsive.dart';
 import 'core/theme/app_theme.dart';
 import 'features/learn_by_heart/controllers/learn_by_heart_provider.dart';
 import 'features/mascot/mascot_controller.dart';
+import 'features/mascot/mascot_proactive_service.dart';
 import 'features/ocr/ocr_service.dart';
 import 'features/shadowing/providers/shadowing_provider.dart';
 import 'firebase_options.dart';
@@ -435,6 +436,21 @@ class _MyAppState extends State<MyApp> {
         ),
         ChangeNotifierProvider(create: (_) => ShadowingProvider()),
         ChangeNotifierProvider(create: (_) => FocusProvider()),
+        // MASCOT-006 (PLAN-053): quản gia chủ động — singleton attach 4
+        // provider học tập; chip UI tự lắng nghe qua AnimatedBuilder
+        // (không phụ thuộc Provider — linux_shell_regression).
+        ChangeNotifierProvider<MascotProactiveService>(
+          create: (context) {
+            final service = MascotProactiveService.instance;
+            service.attach(
+              text: context.read<TextProvider>(),
+              player: context.read<PlayerProvider>(),
+              vocab: context.read<VocabularyProvider>(),
+              focus: context.read<FocusProvider>(),
+            );
+            return service;
+          },
+        ),
         ChangeNotifierProvider(
             create: (_) => KaraokeSettingsProvider()..load()),
         ChangeNotifierProvider(

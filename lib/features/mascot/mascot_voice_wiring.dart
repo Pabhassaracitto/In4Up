@@ -130,6 +130,12 @@ class MascotVoiceWiring {
   // ── Seam: gửi vào não Sara, trả lời nói để phát ──
   Future<String?> _generateReply(String userText) async {
     await _controller.send(userText);
+    // MASCOT-008: lượt FAQ offline — đọc đáp án từ index nội bộ (send đã
+    // reset per-turn nên không stale).
+    final help = _controller.lastHelpAnswer;
+    if (help != null) {
+      return help.answer.trim();
+    }
     final say = _controller.lastParsedReply?.say.trim() ?? '';
     return say.isEmpty ? null : say;
   }

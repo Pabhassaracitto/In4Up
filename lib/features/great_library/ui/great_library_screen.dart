@@ -12,6 +12,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
+import '../../../providers/audio_library_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../contribution_wiring.dart';
 import '../great_library_controller.dart';
@@ -71,9 +72,13 @@ class _GreatLibraryScreenState extends State<GreatLibraryScreen> {
       _controller!.load();
     } else {
       // Truyền provider app-wide để import vocab ghi vào đúng instance (GLIB-005).
+      // GLIB-005b: import audio xong → reload AudioLibraryProvider để track
+      // hiện ngay trong tab Nghe (provider cache chỉ mục trong RAM).
       createGreatLibraryController(
-              vocabulary: context.read<VocabularyProvider>())
-          .then((controller) {
+        vocabulary: context.read<VocabularyProvider>(),
+        onAudioLibraryChanged: () =>
+            context.read<AudioLibraryProvider>().load(),
+      ).then((controller) {
         if (!mounted) return;
         setState(() => _controller = controller);
         controller.load();

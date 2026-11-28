@@ -167,13 +167,20 @@ class GlAudioPackSink implements PackAudioSink {
     Future<Directory> Function()? documentsDir,
     StorageService? storage,
     SourceArtifactStore? artifacts,
+
+    /// GLIB-005b — gọi sau khi thêm track để AudioLibraryProvider reload
+    /// (provider cache _entries trong RAM; không reload thì tab Nghe không
+    /// thấy track vừa nhập tới khi mở lại app). Wiring truyền từ UI.
+    Future<void> Function()? onLibraryChanged,
   })  : _documentsDir = documentsDir ?? getApplicationDocumentsDirectory,
         _storage = storage ?? StorageService(),
-        _artifacts = artifacts ?? SourceArtifactStore.instance;
+        _artifacts = artifacts ?? SourceArtifactStore.instance,
+        _onLibraryChanged = onLibraryChanged;
 
   final Future<Directory> Function() _documentsDir;
   final StorageService _storage;
   final SourceArtifactStore _artifacts;
+  final Future<void> Function()? _onLibraryChanged;
 
   @override
   Future<PackSinkResult> importAudio(
@@ -225,6 +232,8 @@ class GlAudioPackSink implements PackAudioSink {
       ));
       added++;
     }
+    // Báo provider reload chỉ mục → track hiện ngay trong tab Nghe › Thư viện.
+    if (added > 0) await _onLibraryChanged?.call();
     return PackSinkResult(added: added, skipped: skipped);
   }
 
@@ -234,11 +243,17 @@ class GlAudioPackSink implements PackAudioSink {
 
 /// ImagePack → kho vocabulary_images (dùng chung với flashcard picker) +
 /// index per-pack (caption/word) trong SharedPreferences.
+///
+/// GLIB-005b: nếu item có `word` và word đó ĐÃ có trong Vườn Nhớ mà chưa có
+/// ảnh → gắn luôn làm imageUrl (additive, không ghi đè ảnh user) — nhờ vậy
+/// ảnh pack hiện ngay trong thẻ từ/flashcard thay vì "mất tích" trong kho.
 class GlImagePackSink implements PackImageSink {
-  GlImagePackSink({VocabImageService? images})
-      : _images = images ?? VocabImageService.instance;
+  GlImagePackSink({VocabImageService? images, VocabularyProvider? vocabulary})
+      : _images = images ?? VocabImageService.instance,
+        _vocabulary = vocabulary;
 
   final VocabImageService _images;
+  final VocabularyProvider? _vocabulary;
 
   static String indexKey(String packId) => 'gl_pack_images_$packId';
 
@@ -266,6 +281,7 @@ class GlImagePackSink implements PackImageSink {
     final knownPaths = existing.map((e) => e['path'] as String?).toSet();
 
     var added = 0;
+    var merged = 0;
     var skipped = 0;
     for (final item in plan.items) {
       final bytes = media.bytes(item.imageName);
@@ -274,19 +290,41 @@ class GlImagePackSink implements PackImageSink {
         continue;
       }
       final path = await _images.saveFromBytes(bytes);
-      if (path == null || knownPaths.contains(path)) {
+      if (path == null) {
         skipped++;
         continue;
       }
-      existing.add(<String, dynamic>{
-        'path': path,
-        'caption': item.caption,
-        if (item.word != null) 'word': item.word,
-      });
-      knownPaths.add(path);
-      added++;
+      final isNewToPool = !knownPaths.contains(path);
+      if (isNewToPool) {
+        existing.add(<String, dynamic>{
+          'path': path,
+          'caption': item.caption,
+          if (item.word != null) 'word': item.word,
+        });
+        knownPaths.add(path);
+      }
+      // Gắn ảnh vào từ trùng khớp trong Vườn Nhớ (chỉ khi từ chưa có ảnh).
+      var attached = false;
+      final word = item.word;
+      final vocab = _vocabulary;
+      if (word != null && vocab != null) {
+        final w = vocab.findByWord(word);
+        if (w != null && (w.imageUrl ?? '').trim().isEmpty) {
+          w.imageUrl = path;
+          w.updatedAt = DateTime.now();
+          vocab.updateWord(w.id);
+          attached = true;
+        }
+      }
+      if (isNewToPool) {
+        added++;
+      } else if (attached) {
+        merged++;
+      } else {
+        skipped++;
+      }
     }
     await prefs.setString(key, jsonEncode(existing));
-    return PackSinkResult(added: added, skipped: skipped);
+    return PackSinkResult(added: added, merged: merged, skipped: skipped);
   }
 }

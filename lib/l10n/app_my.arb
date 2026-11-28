@@ -649,5 +649,9 @@
   "glReasonHint": "အကြောင်းရင်း ရိုက်ထည့်ပါ (ပံ့ပိုးသူ မြင်နိုင်သည်)",
   "glModerationDone": "ပြီးပါပြီ",
   "glModerationFailed": "လုပ်ဆောင်ချက် မအောင်မြင်ပါ",
-  "glUploadUnsupported": "တိုက်ရိုက် upload မရပါ (Firebase Blaze မရှိ)။ ပက်ခ်ျ ပြီးပါပြီ — .i4upack ဖိုင်ကို ပိုင်ရှင်ထံ ပေးပို့ပါ။"
+  "glUploadUnsupported": "တိုက်ရိုက် upload မရပါ (Firebase Blaze မရှိ)။ ပက်ခ်ျ ပြီးပါပြီ — .i4upack ဖိုင်ကို ပိုင်ရှင်ထံ ပေးပို့ပါ။",
+  "glImportAlreadyInstalled": "This pack is already imported into Studio.",
+  "glImportWhereVocab": "Find it in Memory Garden.",
+  "glImportWhereAudio": "Find it in Listen tab › Audio Library.",
+  "glImportWhereImage": "Images are in the flashcard image bank and attached to matching words."
 }

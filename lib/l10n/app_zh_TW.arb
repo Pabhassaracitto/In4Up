@@ -697,5 +697,9 @@
   "glModerationDone": "已完成",
   "glModerationFailed": "操作失敗"
 ,
-  "glUploadUnsupported": "無法直接上傳（無 Firebase Blaze）。資源包已構建——請將 .i4upack 檔案傳送給開發者。"
+  "glUploadUnsupported": "無法直接上傳（無 Firebase Blaze）。資源包已構建——請將 .i4upack 檔案傳送給開發者。",
+  "glImportAlreadyInstalled": "此內容包已匯入 Studio。",
+  "glImportWhereVocab": "可在『記憶花園』中查看。",
+  "glImportWhereAudio": "可在『聆聽』分頁 ›『音訊庫』中查看。",
+  "glImportWhereImage": "圖片已存入字卡圖庫，並連結到相符的單字。"
 }

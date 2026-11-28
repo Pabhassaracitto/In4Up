@@ -643,5 +643,9 @@
   "glModerationDone": "完了",
   "glModerationFailed": "操作に失敗しました"
 ,
-  "glUploadUnsupported": "直接アップロードできません（Firebase Blaze なし）。パックは作成済みです — .i4upack ファイルをオーナーに共有してください。"
+  "glUploadUnsupported": "直接アップロードできません（Firebase Blaze なし）。パックは作成済みです — .i4upack ファイルをオーナーに共有してください。",
+  "glImportAlreadyInstalled": "このパックはすでに Studio にインポートされています。",
+  "glImportWhereVocab": "「単語ガーデン」で確認できます。",
+  "glImportWhereAudio": "「リッスン」タブ ›「オーディオライブラリ」で確認できます。",
+  "glImportWhereImage": "画像はフラッシュカード画像バンクに保存され、一致する単語に関連付けられました。"
 }

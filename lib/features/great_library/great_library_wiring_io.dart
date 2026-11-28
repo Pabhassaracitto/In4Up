@@ -23,6 +23,7 @@ import 'services/pack_storage_http.dart';
 
 Future<GreatLibraryController> createGreatLibraryControllerImpl({
   VocabularyProvider? vocabulary,
+  Future<void> Function()? onAudioLibraryChanged,
 }) async {
   final supportDir = await getApplicationSupportDirectory();
   final store =
@@ -49,8 +50,8 @@ Future<GreatLibraryController> createGreatLibraryControllerImpl({
   final installedStore = PrefsInstalledPackStore();
   final importService = PackImportService(
     vocabSink: GlVocabPackSink(vocabulary: vocabulary),
-    audioSink: GlAudioPackSink(),
-    imageSink: GlImagePackSink(),
+    audioSink: GlAudioPackSink(onLibraryChanged: onAudioLibraryChanged),
+    imageSink: GlImagePackSink(vocabulary: vocabulary),
     installedStore: installedStore,
   );
   return GreatLibraryController(

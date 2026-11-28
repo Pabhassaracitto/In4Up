@@ -731,5 +731,9 @@
   "glModerationDone": "Done",
   "glModerationFailed": "Action failed"
 ,
-  "glUploadUnsupported": "Direct upload unavailable (no Firebase Blaze). The pack is built — please share the .i4upack file with the owner."
+  "glUploadUnsupported": "Direct upload unavailable (no Firebase Blaze). The pack is built — please share the .i4upack file with the owner.",
+  "glImportAlreadyInstalled": "This pack is already imported into Studio.",
+  "glImportWhereVocab": "Find it in Memory Garden.",
+  "glImportWhereAudio": "Find it in Listen tab › Audio Library.",
+  "glImportWhereImage": "Images are in the flashcard image bank and attached to matching words."
 }

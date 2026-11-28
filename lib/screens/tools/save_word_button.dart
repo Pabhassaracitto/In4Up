@@ -425,7 +425,10 @@ class _AlreadySavedChip extends StatelessWidget {
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          builder: (_) => _QuickWordInfo(word: entry),
+          builder: (_) => SafeArea(
+            top: false,
+            child: _QuickWordInfo(word: entry),
+          ),
         );
       },
       child: Container(

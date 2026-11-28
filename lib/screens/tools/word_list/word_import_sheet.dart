@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -24,13 +25,16 @@ class WordImportSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: context.read<TextProvider>()),
-          ChangeNotifierProvider.value(
-              value: context.read<VocabularyProvider>()),
-        ],
-        child: const WordImportSheet(),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: context.read<TextProvider>()),
+            ChangeNotifierProvider.value(
+                value: context.read<VocabularyProvider>()),
+          ],
+          child: const WordImportSheet(),
+        ),
       ),
     );
   }
@@ -389,7 +393,7 @@ class _WordImportSheetState extends State<WordImportSheet>
     final selected = await showMenu<int>(
       context: context,
       position: const RelativeRect.fromLTRB(20, 150, 20, 0),
-      color: const Color(0xFF141D2E),
+      color: AppColors.surfaceModal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       items: [
         for (final value in [1, 2, 3, 4, 5, 6, 8])

@@ -5,6 +5,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -60,7 +61,7 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       width: MediaQuery.of(context).size.width * 0.82,
       child: SafeArea(
         child: Column(

@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -61,7 +62,7 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
         return RepaintBoundary(
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF080B1A),
+              color: AppColors.bgBase,
               border: Border(
                 left: BorderSide(
                     color: Colors.white.withValues(alpha: 0.08), width: 1),
@@ -86,10 +87,10 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
 
   Widget _buildHeader(int count) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
-        border: Border(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            border: Border(
           bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),
       ),

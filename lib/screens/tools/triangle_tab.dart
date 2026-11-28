@@ -253,7 +253,10 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
                   context: context,
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,
-                  builder: (_) => WordDetailSheet(word: word),
+                  builder: (_) => SafeArea(
+                    top: false,
+                    child: WordDetailSheet(word: word),
+                  ),
                 ),
                 icon: const Icon(Icons.open_in_new, size: 16),
                 label: const Text('Chi tiết'),

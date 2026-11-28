@@ -22,6 +22,7 @@ class PdfReaderThemeSheet extends StatelessWidget {
     final note = pdfReaderThemeNoteKey(state.theme);
     final percent = (clampPdfPageBrightness(state.brightness) * 100).round();
     return SafeArea(
+      top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
         child: Column(

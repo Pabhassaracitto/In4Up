@@ -11,6 +11,8 @@
 // chỉ là ví dụ phổ thông để người dùng biết cần tìm file ~bao nhiêu MB.
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_radius.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 
 /// Mở bảng tuỳ chọn AI local. Gọi từ nút trên AppBar của AI chat.
@@ -21,7 +23,12 @@ Future<void> showAiModelOptionsSheet(
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _AiModelOptionsSheet(facade: facade),
+    backgroundColor: AppColors.surfaceModal,
+    shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
+    builder: (_) => SafeArea(
+      top: false,
+      child: _AiModelOptionsSheet(facade: facade),
+    ),
   );
 }
 

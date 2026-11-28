@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../../knowledge/integration/vocabulary_mastery_projection.dart';
 import '../../knowledge/visual/collection_scatter_painter.dart';
@@ -92,7 +93,7 @@ class _VocabularySixSkillViewState extends State<VocabularySixSkillView> {
     final id = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF192235),
+      backgroundColor: AppColors.surfaceModal,
       builder: (_) => FractionallySizedBox(
         heightFactor: 0.8,
         child: _MasteryWordPicker(words: List.of(widget.words)),
@@ -123,6 +124,7 @@ class _MasteryWordPickerState extends State<_MasteryWordPicker> {
             word.word.toLowerCase().contains(q) ||
             word.meaning.toLowerCase().contains(q)).toList();
     return SafeArea(
+      top: false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.viewInsetsOf(context).bottom),
         child: Column(

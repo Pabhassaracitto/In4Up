@@ -23,6 +23,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -59,10 +60,13 @@ class YouGlishMiniSheet extends StatefulWidget {
       backgroundColor: Colors.transparent,
       isDismissible: true,
       enableDrag: true,
-      builder: (_) => YouGlishMiniSheet(
-        word: word,
-        language: prefs.language,
-        accent: prefs.accent,
+      builder: (_) => SafeArea(
+        top: false,
+        child: YouGlishMiniSheet(
+          word: word,
+          language: prefs.language,
+          accent: prefs.accent,
+        ),
       ),
     );
   }
@@ -181,7 +185,7 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
       builder: (context, scrollController) {
         return Container(
           decoration: const BoxDecoration(
-            color: Color(0xFF0D1117),
+            color: AppColors.surfaceModal,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
@@ -291,9 +295,9 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
                     word: widget.word,
                     language: _lang,
                     accent: _isEnglish ? _accent : null,
-                    radius: 12,
-                    webBackgroundColor: const Color(0xFF1A1A2E),
-                    indicatorColor: const Color(0xFF00BCD4),
+                        radius: 12,
+                        webBackgroundColor: AppColors.surfaceElevated,
+                        indicatorColor: const Color(0xFF00BCD4),
                     loadingMessage: 'Đang tải YouGlish...',
                     claimGestures: true,
                     reloadToken: _reloadToken,

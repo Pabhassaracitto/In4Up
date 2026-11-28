@@ -20,6 +20,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 
 import '../../ocr/ocr_cancel_token.dart';
@@ -61,15 +62,18 @@ class PdfOcrSheet extends StatefulWidget {
   }) {
     return showModalBottomSheet<PdfOcrRequest>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => PdfOcrSheet(
-        controller: controller,
-        initialScope: initialScope,
+      builder: (_) => SafeArea(
+        top: false,
+        child: PdfOcrSheet(
+          controller: controller,
+          initialScope: initialScope,
+        ),
       ),
     );
   }
@@ -549,10 +553,10 @@ class _BatchProgressDialogState extends State<_BatchProgressDialog> {
     return PopScope(
       // Back Android không pop dialog này — chỉ nút Hủy (qua cancel token)
       // được đóng, nếu không route và trạng thái UI lệch nhau.
-      canPop: false,
-      child: Dialog(
-        backgroundColor: const Color(0xFF0D1520),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          canPop: false,
+          child: Dialog(
+            backgroundColor: AppColors.surfaceModal,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 26),
           child: Column(

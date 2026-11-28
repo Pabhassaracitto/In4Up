@@ -10674,3 +10674,22 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 - **Lịch sử:**
   - 2026-11-24 | created→doing | agent `arena/c2926834-in4up` | hoàn tất HIG-SPRINT-5A trên nền `3b620da5`
 
+### HIG-SPRINT-5B — (2026-11-24) Đồng bộ Apple HIG 4 cụm vệ tinh: Tools, PDF Reader, AI Chat & Listen Widgets
+- **Trạng thái:** 🔨 doing — đã hoàn tất code 47 file (0 vi phạm HIG/i18n), chờ CI 🟢 & nghiệm thu thiết bị.
+- **Nguồn:** owner giao Design Lead (`arena/c2926834-in4up`, nối tiếp `HIG-SPRINT-5A` `aa62ef5` đã pass toàn bộ 4 workflow CI).
+- **Nội dung đã triển khai:**
+  - **1. AI Chat (`lib/screens/ai_chat/{ai_chat_screen,ai_model_options_sheet}.dart`)**:
+    - Tinh chỉnh giao diện theo **Apple Messages / Calm Bento**: khung soạn thảo pill bo `22px` trên `AppColors.surfaceElevated` + `SafeArea(top: false)`, nút gửi/dừng `44×44pt` (`Icons.arrow_upward_rounded` / `AppColors.danger`), chip gợi ý trên `surfaceElevated` + `borderStrong`, bong bóng hội thoại phân lớp rõ ràng và toàn bộ `IconButton` đạt chuẩn chạm `AppSpacing.minTouchTarget` (`44×44pt`).
+    - Bảo toàn 100% hợp đồng kiểm thử `test/ai_chat/{chat_p1_copy_suggest_test,thinking_indicator_test,chat_oneshot_context_test,brand_i4u_test}.dart` và bọc `SafeArea(top: false)` + `AppColors.surfaceModal` cho `showAiModelOptionsSheet`.
+  - **2. Tools & Wordlist / YouGlish / Soundlist (`lib/screens/tools/**` — 20 file)**:
+    - Chuyển toàn bộ mã nền rời rạc (`0xFF080B1A`, `0xFF0D1520`, `0xFF141D2E`, `0xFF1A1A2E`, `0xFF1A2235`, `0xFF0D1117`, `0xFF141824`, `0xFF232841`) sang hệ 3 tầng `AppColors.bgBase` / `surfaceElevated` / `surfaceModal`.
+    - Bọc `SafeArea(top: false)` cho toàn bộ `showModalBottomSheet` trong `vocabulary_map_clusters`, `vocabulary_six_skill_view`, `map_tab`, `triangle_tab`, `venn_tab`, `save_word_button`, `concept_screens`, `knowledge_graph_screen`, `word_import_sheet`, `word_list_screen`, `wordlist_read_settings_sheet`, `youglish_mini_sheet`.
+    - Sửa sàn chữ `clamp(8, 11) → clamp(11, 13)` trong `vocabulary_map_clusters.dart` và vùng chạm xoá bộ lọc `minHeight: 36 → 40` trong `word_list_screen.dart`.
+  - **3. PDF Reader (`lib/features/pdf_reader/**` — 13 file UI)**:
+    - Chuẩn hoá `Scaffold`, thanh công cụ (`PdfToolbar`, `PdfTtsBar`, `PdfSearchPanel`), panel từ vựng/dịch trang và toàn bộ hộp thoại/sheet (`PdfAnnotationSheet`, `PdfOcrSheet`, `PdfTocPanel`, `PdfWordTapSheet`, `PdfReaderThemeSheet`, `PdfExportRow`, `PdfJumpToPageDialog`) về `AppColors` + `SafeArea(top: false)`.
+    - Giữ nguyên bất biến chủ đề trang đọc `PdfReaderTheme.dark => 0xFF1A1A2E` trong `services/pdf_reader_theme.dart` theo `test/pdf_reader/pdf_reader_theme_test.dart`.
+  - **4. Listen Mode Widgets (`lib/screens/listen_mode/widgets/**` — 12 file)**:
+    - Đồng bộ nền `Drawer`, `ListenLibraryScreen`, `AudioLibraryView`, `AudioPlaylistsSheet`, `RecentAudioCard`, `MiniPlayer`, `QuickAudioSheet`, `PlaybackQueueSheet`, `GoogleDriveBrowser`, `SoundlistPanel`, `ListenLiveOfflineMic` sang `AppColors` và chuẩn hoá `SafeArea(top: false)` trên mọi `showModalBottomSheet`.
+- **Lịch sử:**
+  - 2026-11-24 | created→doing | agent `arena/c2926834-in4up` | hoàn tất HIG-SPRINT-5B trên nền `aa62ef5`
+

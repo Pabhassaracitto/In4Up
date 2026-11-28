@@ -177,7 +177,10 @@ class _MapTabState extends State<MapTab> {
                   context: context,
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,
-                  builder: (_) => WordDetailSheet(word: word),
+                  builder: (_) => SafeArea(
+                    top: false,
+                    child: WordDetailSheet(word: word),
+                  ),
                 ),
                 icon: const Icon(Icons.open_in_new, color: Colors.white70, size: 20),
               ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -61,9 +62,9 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
         final visible = ordered.skip(start).take(_pageSize).toList();
         final layout = KnowledgeGraphLayout.build(visible, arrangement: _arrangement);
 
-        return Scaffold(
-          backgroundColor: const Color(0xFF080B1A),
-          body: SafeArea(
+    return Scaffold(
+      backgroundColor: AppColors.bgBase,
+      body: SafeArea(
             child: Column(
               children: [
                 _buildAppBar(),
@@ -83,7 +84,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
   Widget _buildAppBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-      color: const Color(0xFF0D1520),
+      color: AppColors.surfaceElevated,
       child: Row(
         children: [
           IconButton(
@@ -378,22 +379,25 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
   void _showWordDetail(WordEntry word) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => _WordDetailSheet(
-        word: word,
-        provider: _provider,
-        tts: _tts,
-        onNavigateTo: (targetWord) {
-          Navigator.pop(context);
-          setState(() => _selectedWord = targetWord);
-          Future.delayed(const Duration(milliseconds: 300), () {
-            if (mounted) _showWordDetail(targetWord);
-          });
-        },
+      builder: (_) => SafeArea(
+        top: false,
+        child: _WordDetailSheet(
+          word: word,
+          provider: _provider,
+          tts: _tts,
+          onNavigateTo: (targetWord) {
+            Navigator.pop(context);
+            setState(() => _selectedWord = targetWord);
+            Future.delayed(const Duration(milliseconds: 300), () {
+              if (mounted) _showWordDetail(targetWord);
+            });
+          },
+        ),
       ),
     );
   }

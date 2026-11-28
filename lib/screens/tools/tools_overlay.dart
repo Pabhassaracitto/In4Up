@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 // ─── Model ───────────────────────────────────────────────
@@ -177,8 +178,8 @@ class _ToolsOverlayScreenState extends State<_ToolsOverlayScreen>
           AnimatedBuilder(
             animation: _masterCtrl,
             builder: (_, __) => Container(
-              color: const Color(0xFF080B1A)
-                  .withValues(alpha: _backdropValue() * 0.88),
+                  color: AppColors.bgBase
+                      .withValues(alpha: _backdropValue() * 0.88),
             ),
           ),
 

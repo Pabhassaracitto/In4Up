@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../models/recent_audio.dart';
@@ -29,7 +30,7 @@ class RecentAudioCard extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A2235),
+          color: AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _borderColor, width: 1),
           boxShadow: [

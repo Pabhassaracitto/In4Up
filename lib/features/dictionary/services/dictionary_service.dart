@@ -151,18 +151,34 @@ class DictionaryService {
       throw RangeError.range(limitPerSource, 1, maxLookupRecordsPerSource);
     }
     await ensureInitialized();
-    final results = <DictEntry>[];
-    final failed = <String>[];
-    final truncated = <String>[];
     final sources = dictId == null
         ? enabledDictionaries
         : enabledDictionaries.where((d) => d.id == dictId).toList();
-    for (final dict in sources) {
+    return lookupSources(word, sources, limitPerSource: limitPerSource);
+  }
+
+  /// Shared read-only lookup for a stable source snapshot. Does not read or
+  /// write the manifest and can be used by a separate background isolate.
+  static Future<DictLookupReport> lookupSources(String word, List<DictInfo> sources, {
+    int limitPerSource = lookupPageSize,
+    int? maxTotalResults,
+  }) async {
+    if (limitPerSource < 1 || limitPerSource > maxLookupRecordsPerSource) {
+      throw RangeError.range(limitPerSource, 1, maxLookupRecordsPerSource);
+    }
+    if (maxTotalResults != null && (maxTotalResults < 1 || maxTotalResults > 512)) {
+      throw RangeError.range(maxTotalResults, 1, 512);
+    }
+    final results = <DictEntry>[];
+    final failed = <String>[];
+    final truncated = <String>[];
+    for (var sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
+      final dict = sources[sourceIndex];
       try {
         final entries = await DictDbService.lookup(dict.dbPath, word, limit: limitPerSource + 1);
         var sourceTruncated = entries.length > limitPerSource;
         var redirectFailed = false;
-        results.addAll(await DictRedirectResolver.resolve(
+        final resolved = await DictRedirectResolver.resolve(
           entries.take(limitPerSource).toList(),
           (target) async {
             try {
@@ -175,9 +191,16 @@ class DictionaryService {
             }
           },
           onTruncated: () => sourceTruncated = true,
-        ));
+        );
+        final remaining = maxTotalResults == null ? resolved.length : maxTotalResults - results.length;
+        results.addAll(resolved.take(remaining));
+        if (resolved.length > remaining) sourceTruncated = true;
         if (sourceTruncated) truncated.add(dict.name);
         if (redirectFailed) failed.add(dict.name);
+        if (maxTotalResults != null && results.length >= maxTotalResults) {
+          truncated.addAll(sources.skip(sourceIndex + 1).map((d) => d.name));
+          break;
+        }
       } catch (_) {
         failed.add(dict.name);
       }

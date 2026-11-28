@@ -12,6 +12,7 @@ import 'package:in4up/features/dictionary/models/dict_info.dart';
 import 'package:in4up/features/dictionary/services/dictionary_service.dart';
 import 'package:in4up/features/dictionary/services/dict_device_channel.dart';
 import 'package:in4up/features/dictionary/services/dict_db_service.dart';
+import 'package:in4up/features/dictionary/services/dict_bubble_lookup.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'mdx_test_builder.dart';
@@ -511,6 +512,49 @@ void main() {
     await checkFailure;
     await next.timeout(const Duration(seconds: 5));
     expect(calls, 2);
+  });
+
+  test('bubble lookup reads fresh manifest and never mutates it', () async {
+    final first = await writeMdx('bubble.mdx', {'hello': '<b>Hello</b> welcome'});
+    final service = DictionaryService.instance;
+    final installed = await service.importDictionaryBundle(
+      absoluteFilePaths: [first], rootPath: '', mode: DictStorageMode.linked);
+    final dict = installed.imported.single;
+    final manifest = File('${docsDir.path}/dictionaries/manifest.json');
+    final before = await manifest.readAsBytes();
+    var result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.manifestError, isFalse);
+    expect(result.lines.single, contains('welcome'));
+    expect(result.lines.single, isNot(contains('<b>')));
+    expect(await manifest.readAsBytes(), before);
+    expect((await DictBubbleLookup.lookup('x' * 65, documents: docsDir)).invalidQuery, isTrue);
+    await service.toggleDict(dict.id, false);
+    result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.noDictionaries, isTrue);
+    await service.toggleDict(dict.id, true);
+    await DictDbService.deleteDb(dict.dbPath);
+    result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.databaseError, isTrue);
+    expect(result.noDictionaries, isFalse);
+    await manifest.writeAsString('{incomplete');
+    result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.manifestError, isTrue);
+    expect(await manifest.readAsString(), '{incomplete');
+  });
+
+  test('bubble preview marks per-source record limits', () async {
+    final mdx = await writeMdx('bubble-many.mdx', {'hello': 'first'});
+    final service = DictionaryService.instance;
+    final dict = (await service.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    await DictDbService.insertBatch(dict.dbPath, [
+      for (var i = 0; i < 5; i++)
+        {'headword': 'hello', 'definition': 'additional $i', 'dict_id': dict.id},
+    ]);
+    final result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.incomplete, isTrue);
+    expect(result.lines, hasLength(3));
+    expect(result.databaseError, isFalse);
   });
 
 }

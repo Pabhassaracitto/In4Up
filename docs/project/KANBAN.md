@@ -9906,6 +9906,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-11-09 | 18:23 UTC | doing→doing | agent arena/9af26b9b-in4up | đồng bộ 251e 3b620da; thử ảnh MDD inline có giới hạn và SelectionArea, test synthetic, ADR-0041; chờ CI và QA LAAD3/SAF, CSS/audio/bong bóng còn tiếp tục.
   - 2026-11-09 | 18:30 UTC | doing→doing | agent arena/9af26b9b-in4up | CSS thử nghiệm đọc file đã gắn với bộ sau thao tác, chỉ kiểu chữ và selector đơn có giới hạn, ADR-0042; test synthetic chờ CI; chưa hỗ trợ âm thanh, bong bóng và QA thực.
   - 2026-11-09 | 19:18 UTC | doing→doing | agent arena/9af26b9b-in4up | thử phát WAV PCM/MP3 MDD do user chọn, chặn key không an toàn, giới hạn bytes/thời gian và hủy/cleanup; test worker + mock, ADR-0043; chờ CI và QA thật, bong bóng chưa hoàn tất.
+  - 2026-11-09 | 19:30 UTC | doing→doing | agent arena/9af26b9b-in4up | tránh phát chồng giữa entry trong cùng isolate, chấp nhận audioPath chỉ như key MDD an toàn; test hủy khi chuẩn bị, ADR-0044; chờ CI và thiết bị.
 
 ### DICT-PACK-002 — Sửa 404 catalog và giữ kết quả pop Đọc khi mở rộng
 

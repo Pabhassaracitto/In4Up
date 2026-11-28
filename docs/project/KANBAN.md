@@ -10514,7 +10514,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 | MASCOT-002 | Mở nhanh: `MascotSearchIndex` hợp nhất (tools ~28 id + tab/mode + RecentFiles + TextLibrary + Audio/Video library + Tipiṭaka + dict packs + WordList, fuzzy không dấu + boost usage/ngữ cảnh) + palette UI | 🔨 doing (P0 code + test: tools/tab/mode + RecentFiles local + audio library; chờ CI + nghiệm thu máy) | PLAN-053 §7/§9 P0; palette mở ≤2 thao tác từ mọi tab (tool id `mascot_palette` trong quick actions); mở file qua TextProvider/PdfReaderScreen + PlayerProvider.loadSong (định danh nguồn thật — quy tắc vàng 3); TextLibrary/Tipiṭaka/WordList nối cùng khớp loại ở P1 (MASCOT-003) |
 | MASCOT-003 | Não linh vật: `MascotController` + persona prompts (quản gia/gia sư/hướng dẫn) + `MascotContextBuilder` theo tab (trần ~1.2k ký tự, khuôn UnderstandAiContext) + protocol JSON `{"say","action"}` fallback chỉ-nói | 📋 proposed | PLAN-053 §5/§8/§9 P1; TÁI DÙNG AiServiceFacade (Gemma ⇄ OpenRouter) qua `oneShotContext` — không dựng não thứ hai (ADR-0041 D1/D4); JSON hỏng ⇒ không thực thi |
 | MASCOT-004 | UI linh vật nổi trong MainShell: bong bóng Lottie 4 trạng thái (idle/listening/thinking/speaking) theo brand Hidden Gift 04A (Midnight/Jade→Gold/Ivory), kéo/autohide/ẩn hẳn + chat sheet streaming | 📋 proposed | PLAN-053 §10/§9 P1; overlay trong Stack (không màn push — ADR-0041 D1); chrome i18n en/hi/zh/zh_TW/si trong CÙNG PR (bài học REL-1.29.2); QA Android + Windows |
-| MASCOT-005 | Hội thoại âm thanh: máy trạng thái thuần `MascotVoiceLoop` (STT→LLM→TTS, barge-in dừng TTS bằng epoch guard) + chính sách duck/restore qua PlayerProvider, không tự TTS khi audio đang phát | 🔨 doing (loop + wiring + nút mic/banner trong sheet + test seam giả; chờ CI + nghiệm thu máy thật) | PLAN-053 §8/§9 P2; SttServiceFacade + TtsService có sẵn, KHÔNG engine mới, KHÔNG đụng FFI (ADR-0041 D5); nghiệm thu máy thật: barge-in <300 ms, ≥5 lượt không treo |
+| MASCOT-005 | Hội thoại âm thanh: máy trạng thái thuần `MascotVoiceLoop` (STT→LLM→TTS, barge-in dừng TTS bằng epoch guard) + chính sách duck/restore qua PlayerProvider, không tự TTS khi audio đang phát | 🔨 doing (code + test CI xanh run 46184511037 trên tip `12002b4`; chờ nghiệm thu máy thật) | PLAN-053 §8/§9 P2; SttServiceFacade + TtsService có sẵn, KHÔNG engine mới, KHÔNG đụng FFI (ADR-0041 D5); nghiệm thu máy thật: barge-in <300 ms, ≥5 lượt không treo, duck/restore khi đang phát |
 | MASCOT-006 | Quản gia chủ động: `MascotProactiveRules` (thuần) gợi ý từ dữ liệu THẬT — bài dở (Player/Text), dueCount (Vocabulary), streak/snapshot (LearningActivityService); chip gợi ý + tổng kết ngày; cooldown, tắt được trong Cài đặt | 📋 proposed | PLAN-053 §6.1/§9 P3; không hardcode dữ liệu, không gợi ý khi đang phát/focus mode; test rules với snapshot giả |
 | MASCOT-007 | Gia sư theo ngữ cảnh: giải thích từ/câu đang mở (nối WordInsight/selection), quiz từ đến hạn chấm qua `reviewWord` (KHÔNG gộp SM-2), coach shadowing nối Understand AI Coach | 📋 proposed | PLAN-053 §6.2/§9 P3; system prompt gia sư hỏi ngược/chia bước, không làm hộ; giải thích phải trích đúng nguồn đang mở |
 | MASCOT-008 | Hướng dẫn dùng app: tour registry thuần + overlay highlight ≥3 lộ trình (Vòng học 5 tab · Đọc & tạo lời · Ôn từ & Vườn nhớ) + FAQ "cách làm X" khớp offline trước khi rớt LLM + onboarding 1 lần | 📋 proposed | PLAN-053 §6.3/§9 P4; tour chạy trên widget thật (key), mỗi bước bỏ qua được; prefs `mascot_onboarding_done_v1` |
@@ -10638,3 +10638,19 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   stale async, unavailable, stopSession mọi pha, ≥5 lượt không treo).
   **Chờ CI + nghiệm thu máy thật** (barge-in <300 ms, ≥5 lượt không treo,
   duck/restore khi đang phát bài học).
+- 2026-11-28 | MASCOT-005 | doing→doing | agent `arena/4ad3035e-in4up` |
+  P2 qua 2 vòng CI: (1) analyzer ERROR duy nhất — switch `accent` banner
+  thiếu case `MascotVoicePhase.idle` (`non_exhaustive_switch_expression`,
+  unreachable sau guard `!visible` nhưng analyzer bắt buộc exhaustive) —
+  cùng lỗi compile làm đỏ 3 workflow (oracle analyze + linux_shell_regression
+  trong Read translation + Listen queue); thêm case placeholder idle;
+  (2) oracle bắt 1 lỗi logic test: barge-in test expect `speaking` NGAY sau
+  khi gọi `finalizeTurn()` — đúng thứ tự là thinking (stopListening +
+  generateReply hoàn tất trong microtask ⇒ speaking chỉ sau drain) — sửa test
+  thêm `await pumpEventQueue()` giữa 2 expect. **app_analyze 🟢 run
+  46184511037** trên tip `12002b4` (analyze + Rule 5 + MASCOT 8 file test +
+  linux shell + toàn bộ máy bắt); Read translation 🟢, Listen queue 🟢,
+  deploy-web 🟢. P2 đủ điều kiện nghiệm thu máy thật: barge-in <300 ms khi
+  bấm mic giữa lời Sara (TtsService epoch dừng TTS + mở lại mic ngay),
+  ≥5 lượt liên tiếp không treo, duck/restore playback khi đang phát bài học,
+  không cướp mic khi flow khác (Listen/QuickCapture) đang giữ.

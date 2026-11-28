@@ -9,6 +9,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -65,7 +66,7 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       child: SafeArea(
         child: Column(
           children: [
@@ -632,11 +633,12 @@ class _LocalTab extends StatelessWidget {
 
     final selected = await showModalBottomSheet<TextLibraryEntry>(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetCtx) => SafeArea(
+        top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: Column(
@@ -872,7 +874,7 @@ class _CloudTabState extends State<_CloudTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0D1520),
+        backgroundColor: AppColors.surfaceModal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Xoá văn bản?',
             style: TextStyle(color: Colors.white, fontSize: 16)),

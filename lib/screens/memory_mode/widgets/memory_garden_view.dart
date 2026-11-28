@@ -1,6 +1,7 @@
 // lib/screens/memory_mode/widgets/memory_garden_view.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:provider/provider.dart';
@@ -190,7 +191,9 @@ class _MemoryGardenViewState extends State<MemoryGardenView> {
     final controller = context.read<MemoryController>();
     final rating = await showModalBottomSheet<GardenRating>(
       context: context,
+      backgroundColor: AppColors.surfaceModal,
       builder: (sheetContext) => SafeArea(
+        top: false,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

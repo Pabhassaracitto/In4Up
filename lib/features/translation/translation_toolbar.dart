@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
@@ -354,11 +355,13 @@ class TranslationToolbar extends StatelessWidget {
       BuildContext context, TextProvider textProvider) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Padding(
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -410,6 +413,7 @@ class TranslationToolbar extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -423,15 +427,18 @@ class TranslationToolbar extends StatelessWidget {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => TranslationEngineSettingsSheet(
-        service: service,
-        accentColor: primaryColor,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: TranslationEngineSettingsSheet(
+          service: service,
+          accentColor: primaryColor,
+        ),
       ),
     ).whenComplete(textProvider.refreshTranslationChrome);
   }

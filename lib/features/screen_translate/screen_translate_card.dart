@@ -26,6 +26,7 @@
 // (quy tắc vàng #5).
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/language/app_language.dart';
@@ -204,7 +205,7 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
   Future<void> _pickSource() async {
     final selected = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -212,6 +213,7 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
       ),
       builder: (ctx) {
         return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

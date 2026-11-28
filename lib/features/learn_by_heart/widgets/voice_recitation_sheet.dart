@@ -1,6 +1,7 @@
 // lib/features/learn_by_heart/widgets/voice_recitation_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import '../i18n/learn_by_heart_l10n.dart';
 import '../models/fsrs_models.dart';
@@ -28,7 +29,10 @@ class VoiceRecitationSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => VoiceRecitationSheet(item: item, onRated: onRated),
+      builder: (_) => SafeArea(
+        top: false,
+        child: VoiceRecitationSheet(item: item, onRated: onRated),
+      ),
     );
   }
 
@@ -77,7 +81,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
         return Container(
           padding: const EdgeInsets.all(20),
           decoration: const BoxDecoration(
-            color: Color(0xFF0F172A),
+            color: AppColors.surfaceModal,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           constraints: BoxConstraints(
@@ -248,7 +252,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isGood ? const Color(0xFF4CAF50).withValues(alpha: 0.4) : const Color(0xFFFFB300).withValues(alpha: 0.4),

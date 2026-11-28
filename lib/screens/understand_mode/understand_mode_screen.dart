@@ -451,7 +451,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
           height: 120,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFF0D1520),
+            color: AppColors.surfaceElevated,
             border: Border(
               bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
             ),
@@ -1143,7 +1143,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
   void _showSetLoopGuide(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1C2436),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

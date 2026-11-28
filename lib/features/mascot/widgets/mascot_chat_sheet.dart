@@ -25,6 +25,8 @@ import '../../../../providers/player_provider.dart';
 import '../../../../providers/vocabulary_provider.dart';
 
 import '../../../core/language/localized_material.dart';
+import '../../../core/theme/app_glass.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../services/storage_service.dart';
 import '../mascot_help_index.dart';
 import '../mascot_intent_registry.dart';
@@ -63,13 +65,16 @@ Future<void> showMascotChatSheet(
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
-      return _MascotChatSheet(
-        onOpenPalette: onOpenPalette,
-        onOpenFullChat: onOpenFullChat,
-        onHideBubble: onHideBubble,
-        onStartTour: onStartTour,
-        initialQuestion: initialQuestion,
-        initialTutorBlock: initialTutorBlock,
+      return SafeArea(
+        top: false,
+        child: _MascotChatSheet(
+          onOpenPalette: onOpenPalette,
+          onOpenFullChat: onOpenFullChat,
+          onHideBubble: onHideBubble,
+          onStartTour: onStartTour,
+          initialQuestion: initialQuestion,
+          initialTutorBlock: initialTutorBlock,
+        ),
       );
     },
   );
@@ -195,25 +200,28 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     return Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        height: MediaQuery.of(context).size.height * 0.82,
-        decoration: const BoxDecoration(
-          color: _kSheetBg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-          border: Border(top: BorderSide(color: Color(0x4053D6BD))),
-        ),
-        child: Column(
-          children: [
-            _buildHeader(),
-            Divider(
-                height: 1,
-                thickness: 1,
-                color: Colors.white.withValues(alpha: 0.07)),
-            _buildQuickChips(),
-            Expanded(child: _buildMessages()),
-            _buildVoiceBanner(),
-            _buildInput(),
-          ],
+      child: AppleGlassSurface(
+        solidColor: _kSheetBg,
+        accentTint: _kJade,
+        sigma: 24,
+        glassAlpha: 0.46,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        border: const Border(top: BorderSide(color: Color(0x4053D6BD))),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.82,
+          child: Column(
+            children: [
+              _buildHeader(),
+              Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Colors.white.withValues(alpha: 0.07)),
+              _buildQuickChips(),
+              Expanded(child: _buildMessages()),
+              _buildVoiceBanner(),
+              _buildInput(),
+            ],
+          ),
         ),
       ),
     );
@@ -398,6 +406,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
       ),
       builder: (sheetContext) {
         return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -650,6 +659,10 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
         };
         return IconButton(
           tooltip: tooltip,
+          constraints: const BoxConstraints(
+            minWidth: AppSpacing.minTouchTarget,
+            minHeight: AppSpacing.minTouchTarget,
+          ),
           onPressed: _toggleVoiceSession,
           icon: phase == MascotVoicePhase.listening
               ? _PulsingDot(color: _kJade, size: 24)
@@ -712,6 +725,10 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
               if (busy)
                 IconButton(
                   tooltip: context.uiText('Dừng'),
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
                   onPressed: () => context.read<MascotController>().stop(),
                   icon: const Icon(Icons.stop_circle_outlined,
                       color: Color(0xFFEF5350), size: 26),
@@ -719,6 +736,10 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
               else
                 IconButton(
                   tooltip: context.uiText('Gửi'),
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
+                  ),
                   onPressed: _send,
                   icon: const Icon(Icons.arrow_upward_rounded,
                       color: _kJade, size: 26),
@@ -1142,10 +1163,15 @@ class _CloseIcon extends StatelessWidget {
     return GestureDetector(
       onTap: onClose,
       behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Icon(Icons.close_rounded,
-            size: 15, color: Colors.white.withValues(alpha: 0.6)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: AppSpacing.minTouchTarget,
+          minHeight: AppSpacing.minTouchTarget,
+        ),
+        child: Center(
+          child: Icon(Icons.close_rounded,
+              size: 16, color: Colors.white.withValues(alpha: 0.65)),
+        ),
       ),
     );
   }

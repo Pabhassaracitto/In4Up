@@ -1,6 +1,7 @@
 // lib/widgets/shadowing/phoneme_display.dart
 // Widget hiển thị IPA phonemes với điểm số
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../models/phoneme_models.dart';
 import '../services/cmu_dictionary_service.dart';
@@ -26,7 +27,7 @@ class PhonemeDisplay extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF1A1A2E).withValues(alpha: 0.95),
+            AppColors.surfaceElevated.withValues(alpha: 0.95),
             Color(0xFF16213E).withValues(alpha: 0.95),
           ],
         ),
@@ -166,7 +167,7 @@ class PhonemeDisplay extends StatelessWidget {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1C2436),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

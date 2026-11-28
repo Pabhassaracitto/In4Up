@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 
@@ -43,18 +44,21 @@ class SelectionSaveSheet {
   }) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => SelectionSaveSheetView(
-        text: text,
-        sourceLabel: sourceLabel,
-        sourceDetail: sourceDetail,
-        contextBuilder: contextBuilder,
-        batchMode: batchMode,
+      builder: (_) => SafeArea(
+        top: false,
+        child: SelectionSaveSheetView(
+          text: text,
+          sourceLabel: sourceLabel,
+          sourceDetail: sourceDetail,
+          contextBuilder: contextBuilder,
+          batchMode: batchMode,
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import 'quick_capture_controller.dart';
 import 'quick_capture_repository.dart';
@@ -27,11 +28,14 @@ class QuickCaptureSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => QuickCaptureSheet(appLanguage: language),
+      builder: (_) => SafeArea(
+        top: false,
+        child: QuickCaptureSheet(appLanguage: language),
+      ),
     );
   }
 

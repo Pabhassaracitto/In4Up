@@ -263,7 +263,11 @@ Future<void> showModelInfoSheet(BuildContext context) {
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => const _ModelInfoSheet(),
+    backgroundColor: AppColors.surfaceModal,
+    builder: (_) => const SafeArea(
+      top: false,
+      child: _ModelInfoSheet(),
+    ),
   );
 }
 
@@ -1492,7 +1496,11 @@ class _PiperModelCardState extends State<_PiperModelCard> {
     final voice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const _PiperVoiceDownloadSheet(),
+      backgroundColor: AppColors.surfaceModal,
+      builder: (_) => const SafeArea(
+        top: false,
+        child: _PiperVoiceDownloadSheet(),
+      ),
     );
     if (voice == null || !mounted) return;
 
@@ -3051,15 +3059,18 @@ class _TranslationModelSettingsCard extends StatelessWidget {
                 onPressed: () {
                   showModalBottomSheet(
                     context: context,
-                    backgroundColor: const Color(0xFF1A1A2E),
+                    backgroundColor: AppColors.surfaceModal,
                     isScrollControlled: true,
                     useSafeArea: true,
                     shape: const RoundedRectangleBorder(
                       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                     ),
-                    builder: (ctx) => TranslationEngineSettingsSheet(
-                      service: TranslationService(),
-                      accentColor: Colors.teal,
+                    builder: (ctx) => SafeArea(
+                      top: false,
+                      child: TranslationEngineSettingsSheet(
+                        service: TranslationService(),
+                        accentColor: Colors.teal,
+                      ),
                     ),
                   );
                 },

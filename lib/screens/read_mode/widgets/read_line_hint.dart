@@ -13,6 +13,7 @@
 // (quy tắc vàng #5 + ADR-0002 — T2 phải có ngay trong cùng PR).
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../services/read_line_hint_service.dart';
 
@@ -29,7 +30,7 @@ class ReadLineHint {
       SnackBar(
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 7),
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         content: Text(
           // READ-HINT-001 (audit 1.e): chạm một từ chỉ PHÁT ÂM; bảng tra từ
           // mở bằng cách GIỮ. Câu nhắc cũ hứa sai nên người dùng tưởng
@@ -54,7 +55,7 @@ class ReadLineHint {
   static Future<void> showSheet(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

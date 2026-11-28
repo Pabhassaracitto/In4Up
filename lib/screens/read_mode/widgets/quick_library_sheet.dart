@@ -5,6 +5,7 @@
 // Bấm "Xem tất cả" → TextProvider.clearText() → về ReadLibraryScreen
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -179,18 +180,21 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF141D2E),
+        color: AppColors.surfaceModal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHandle(),
-          _buildHeader(),
-          const Divider(color: Colors.white12, height: 1),
-          _buildBody(),
-          _buildFooter(),
-        ],
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHandle(),
+            _buildHeader(),
+            const Divider(color: Colors.white12, height: 1),
+            _buildBody(),
+            _buildFooter(),
+          ],
+        ),
       ),
     );
   }

@@ -21,6 +21,7 @@ import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../../../features/translation/translation_display_mode.dart';
@@ -74,8 +75,8 @@ class ReadBottomDock extends StatelessWidget {
     return Container(
       key: const Key('read-bottom-dock'),
       decoration: const BoxDecoration(
-        color: Color(0xFF0D1520),
-        border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
+        color: AppColors.surfaceElevated,
+        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
       ),
       child: SafeArea(
         top: false,

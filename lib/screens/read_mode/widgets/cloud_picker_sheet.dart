@@ -5,6 +5,7 @@
 //   2. QuickLibrarySheet → cloud item
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -117,17 +118,20 @@ class _CloudPickerSheetState extends State<CloudPickerSheet> {
     return Container(
       height: screenH * 0.75,
       decoration: const BoxDecoration(
-        color: Color(0xFF141D2E),
+        color: AppColors.surfaceModal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      child: Column(
-        children: [
-          _buildHandle(),
-          _buildHeader(),
-          _buildSearchBar(),
-          const Divider(color: Colors.white12, height: 1),
-          Expanded(child: _buildList()),
-        ],
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            _buildHandle(),
+            _buildHeader(),
+            _buildSearchBar(),
+            const Divider(color: Colors.white12, height: 1),
+            Expanded(child: _buildList()),
+          ],
+        ),
       ),
     );
   }

@@ -10654,3 +10654,23 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   bấm mic giữa lời Sara (TtsService epoch dừng TTS + mở lại mic ngay),
   ≥5 lượt liên tiếp không treo, duck/restore playback khi đang phát bài học,
   không cướp mic khi flow khác (Listen/QuickCapture) đang giữ.
+
+### HIG-SPRINT-5A — (2026-11-24) Calm Bento cho Server & API, đồng bộ Apple HIG Tab Đọc & tùy chọn Liquid Glass
+- **Trạng thái:** 🔨 doing — đã hoàn tất code + i18n 8 locale, chờ CI 🟢 & nghiệm thu thiết bị.
+- **Nguồn:** owner giao Design Lead (`arena/c2926834-in4up` tách từ `3b620da5` của `251e`).
+- **Nội dung đã triển khai:**
+  - **1. Màn Server & API (`lib/screens/settings/ai_providers_screen.dart` + thẻ lối vào `stt_model_settings_screen.dart`)**:
+    - Chuyển toàn bộ sang kiến trúc **Apple HIG Calm Bento**: Hero Bento *"AI đang chạy hiện tại"* ngay đầu trang với nút *Chạy thử tất cả* và màu ngữ nghĩa `AppColors.success/warning/danger` rõ nét trên nền tối (bỏ `Colors.green.shade700` tối mù trên nền đen).
+    - Thẻ `_ProviderCard` phân hạng `#1, #2` kèm tay kéo `ReorderableDragStartListener`, huy hiệu model gọn có icon năng lực, hàng nút hành động bọc `Wrap` + icon xoá `44×44` chống tràn tuyệt đối trên màn hẹp `320–360dp`.
+    - Đổi `_ProviderFormDialog` và `_SearchPickerDialog` từ `AlertDialog` cứng sang **Modal Bottom Sheet** (`SafeArea(top: false)`) có dải **Preset Pills 1 chạm** (*OpenRouter · Gemini · Groq · OpenAI · Ollama · LM Studio*), giữ nguyên 100% hợp đồng `MODEL-PICKER-001`.
+    - Gom phần *Đồng bộ cấu hình lên Firebase* theo Progressive Disclosure (1 dòng trạng thái trực quan, chạm bung chi tiết).
+  - **2. Tab Đọc (`lib/screens/read_mode/**` — 23 file)**:
+    - Xoá sạch toàn bộ 33 mã màu nền tím-xanh-đen cũ (`0xFF0D1520`, `0xFF1A1A2E`, `0xFF141D2E`, `0xFF1C2436`, `0xFF080B1A`) về đúng 3 tầng `AppColors.bgBase` / `surfaceElevated` / `surfaceModal`.
+    - Nâng vùng chạm nút menu `•••` trong `_GrammarLegendStrip` từ `30×30 → 44×44` và bọc `SafeArea(top: false)` cho toàn bộ Bottom Sheet còn sót trong Tab Đọc (`library_screen`, `read_top_bar`, `auto_split_sheet`, `library_add_sheet`, `quick_library_sheet`, `cloud_picker_sheet`).
+  - **3. Hiệu ứng kính mờ Apple — Liquid Glass (`lib/core/theme/app_glass.dart`)**:
+    - Bổ sung tuỳ chọn **Hiệu ứng kính mờ Apple (Liquid Glass)** trong *Tùy chỉnh giao diện shell* (`ui_liquid_glass_enabled`, mặc định `false` để an toàn GPU/pin máy yếu, **0 KB tài nguyên ngoài**, **0 package mới**).
+    - Áp dụng `AppleGlassSurface` / `AppleBentoCard` cho AppBar & BottomNav của `MainShell` và các thẻ Bento nổi; tuyệt đối không áp lên `ReadBottomDock` (tuân thủ `READ-TOOLBAR-001` trên GPU Mali/Adreno) và tự động tắt khi hệ thống bật *Reduce Transparency / Disable Animations*.
+  - **4. Đa ngôn ngữ Rule #5**: Đăng ký 5 chuỗi mới đủ 8 locale (`en, hi, zh, zh_TW, si, my, th, ja`) trong `tool/priority_native_pack.json` (`3.990 entry × 8 locale`) + `legacy_ui_english_overrides.json` + `generated_legacy_ui_fallbacks.dart`.
+- **Lịch sử:**
+  - 2026-11-24 | created→doing | agent `arena/c2926834-in4up` | hoàn tất HIG-SPRINT-5A trên nền `3b620da5`
+

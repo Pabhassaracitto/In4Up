@@ -14,6 +14,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 import '../core/files/incoming_file_classifier.dart';
 import '../core/files/incoming_file_router.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_glass.dart';
 import '../features/learn_by_heart/screens/learn_by_heart_hub_screen.dart';
 import '../features/home_widgets/models/widget_action_link.dart';
 import '../features/home_widgets/screens/home_widgets_settings_screen.dart';
@@ -2336,16 +2337,15 @@ class _MainShellState extends State<MainShell> {
         (_listenModeIndex == 0 || _listenModeIndex == 1);
     final isReader = _currentTab == _PrimaryTab.read && _readModeIndex == 0;
 
-    return Container(
+    return AppleGlassSurface(
+      solidColor: AppColors.surfaceElevated,
+      accentTint: _isHome ? null : _currentAccent,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        border: Border(
-          bottom: BorderSide(
-            color: _isHome
-                ? Colors.white.withValues(alpha: 0.06)
-                : _currentAccent.withValues(alpha: 0.2),
-          ),
+      border: Border(
+        bottom: BorderSide(
+          color: _isHome
+              ? Colors.white.withValues(alpha: 0.06)
+              : _currentAccent.withValues(alpha: 0.2),
         ),
       ),
       child: Row(
@@ -3026,15 +3026,14 @@ class _MainShellState extends State<MainShell> {
             _buildListenNavItem(l10n),
           ];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF111827),
-        border: Border(
-          top: BorderSide(
-            color: _isHome
-                ? Colors.white.withValues(alpha: 0.06)
-                : _currentAccent.withValues(alpha: 0.2),
-          ),
+    return AppleGlassSurface(
+      solidColor: AppColors.surfaceElevated,
+      accentTint: _isHome ? null : _currentAccent,
+      border: Border(
+        top: BorderSide(
+          color: _isHome
+              ? Colors.white.withValues(alpha: 0.06)
+              : _currentAccent.withValues(alpha: 0.2),
         ),
       ),
       child: SafeArea(

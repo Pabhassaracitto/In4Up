@@ -13,6 +13,7 @@
 // hiện NGAY trên trang (trước đây nằm dưới bottom sheet).
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../../../features/tts/widgets/tts_settings_section.dart';
 
@@ -31,9 +32,9 @@ class ReadVoiceSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceElevated,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(

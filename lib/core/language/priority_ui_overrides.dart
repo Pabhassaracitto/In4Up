@@ -9167,6 +9167,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '快速打开',
     'zh_TW': '快速開啟',
     'si': 'ඉක්මනින් විවෘත කරන්න',
+    'my': 'လျင်မြန်စွာဖွင့်ရန်',
+    'th': 'เปิดด่วน',
+    'ja': 'クイックオープン',
   },
   'Tìm chức năng, tệp hoặc lệnh…': {
     'en': 'Search features, files, or commands…',
@@ -9174,6 +9177,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '搜索功能、文件或命令…',
     'zh_TW': '搜尋功能、檔案或指令…',
     'si': 'විශේෂාංග, ගොනු හෝ විධාන සොයන්න…',
+    'my': 'လုပ်ဆောင်ချက်၊ ဖိုင် သို့မဟုတ် ညွှန်ကြားချက် ရှာဖွေရန်…',
+    'th': 'ค้นหาฟังก์ชัน ไฟล์ หรือคำสั่ง…',
+    'ja': '機能・ファイル・コマンドを検索…',
   },
   'Không có kết quả khớp': {
     'en': 'No matching results',
@@ -9181,6 +9187,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '没有匹配的结果',
     'zh_TW': '沒有符合的結果',
     'si': 'ගැළපෙන ප්‍රතිඵල නැත',
+    'my': 'ကိုက်ညီသောရလဒ်မရှိပါ',
+    'th': 'ไม่มีผลลัพธ์ที่ตรงกัน',
+    'ja': '一致する結果はありません',
   },
   'Chức năng': {
     'en': 'Features',
@@ -9188,6 +9197,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '功能',
     'zh_TW': '功能',
     'si': 'විශේෂාංග',
+    'my': 'လုပ်ဆောင်ချက်',
+    'th': 'ฟังก์ชัน',
+    'ja': '機能',
   },
   'Đi đến': {
     'en': 'Go to',
@@ -9195,6 +9207,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '前往',
     'zh_TW': '前往',
     'si': 'මෙතනට යන්න',
+    'my': 'သွားရန်',
+    'th': 'ไปที่',
+    'ja': '移動',
   },
   'Tệp & âm thanh': {
     'en': 'Files & audio',
@@ -9202,6 +9217,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '文件与音频',
     'zh_TW': '檔案與音訊',
     'si': 'ගොනු සහ ශ්‍රව්‍ය',
+    'my': 'ဖိုင်နှင့် အသံ',
+    'th': 'ไฟล์และเสียง',
+    'ja': 'ファイルと音声',
   },
   'Không tìm thấy tệp trong danh sách gần đây': {
     'en': 'File not found in the recent list',
@@ -9209,6 +9227,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '在最近列表中找不到文件',
     'zh_TW': '在最近清單中找不到檔案',
     'si': 'මෑත ලැයිස්තුවේ ගොනුව හමු නොවිය',
+    'my': 'လတ်တလောစာရင်းတွင် ဖိုင်မတွေ့ပါ',
+    'th': 'ไม่พบไฟล์ในรายการล่าสุด',
+    'ja': '最近のリストにファイルが見つかりません',
   },
   'Không tìm thấy bài trong thư viện âm thanh': {
     'en': 'Track not found in the audio library',
@@ -9216,6 +9237,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '在音频库中找不到该曲目',
     'zh_TW': '在音訊庫中找不到該曲目',
     'si': 'ශ්‍රව්‍ය පුස්තකාලයේ පටිය හමු නොවිය',
+    'my': 'အသံစာကြည့်တိုက်တွင် သီချင်းမတွေ့ပါ',
+    'th': 'ไม่พบแทร็กในคลังเสียง',
+    'ja': 'オーディオライブラリにトラックが見つかりません',
   },
   'Không mở được tệp': {
     'en': 'Could not open the file',
@@ -9223,6 +9247,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '无法打开文件',
     'zh_TW': '無法開啟檔案',
     'si': 'ගොනුව විවෘත කළ නොහැක',
+    'my': 'ဖိုင်ကို ဖွင့်လို့မရပါ',
+    'th': 'เปิดไฟล์ไม่ได้',
+    'ja': 'ファイルを開けませんでした',
   },
 
   // MASCOT-003/004 — Linh vật Sara: bong bóng nổi + sheet hội thoại
@@ -9233,6 +9260,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '问问 Sara',
     'zh_TW': '問問 Sara',
     'si': 'Sara ගෙන් අහන්න',
+    'my': 'Sara ကိုမေးရန်',
+    'th': 'ถาม Sara',
+    'ja': 'Saraに質問',
   },
   'Quản gia · Gia sư · Hướng dẫn': {
     'en': 'Butler · Tutor · Guide',
@@ -9240,6 +9270,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '管家 · 导师 · 指南',
     'zh_TW': '管家 · 導師 · 指南',
     'si': 'සේවක · උපගුරු · මඟපෙන්වන්නා',
+    'my': 'အိမ်မှူး · နည်းပြ · လမ်းညွန်',
+    'th': 'ผู้ช่วยบ้าน · ติวเตอร์ · ผู้นำทาง',
+    'ja': '執事 · チューター · ガイド',
   },
   'Nhập câu hỏi…': {
     'en': 'Type a question…',
@@ -9247,6 +9280,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '输入问题…',
     'zh_TW': '輸入問題…',
     'si': 'ප්‍රශ්නයක් ටයිප් කරන්න…',
+    'my': 'မေးခွန်းရေးထည့်ရန်…',
+    'th': 'พิมพ์คำถาม…',
+    'ja': '質問を入力…',
   },
   'Đang trả lời…': {
     'en': 'Replying…',
@@ -9254,6 +9290,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '正在回复…',
     'zh_TW': '正在回覆…',
     'si': 'පිළිතුරු දෙමින්…',
+    'my': 'အဖြေပေးနေသည်…',
+    'th': 'กำลังตอบ…',
+    'ja': '返信中…',
   },
   'Sara dùng chung bộ não AI Chat — hội thoại dài nên mở màn AI Chat.': {
     'en': 'Sara shares the AI Chat brain — for long conversations open the AI Chat screen.',
@@ -9261,6 +9300,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': 'Sara 与 AI 聊天共用大脑 — 长对话请打开 AI 聊天界面。',
     'zh_TW': 'Sara 與 AI 聊天共用大腦 — 長對話請開啟 AI 聊天介面。',
     'si': 'Sara AI Chat මොළය බෙදා ගනී — දිගු සංවාද සඳහා AI Chat තිරය විවෘත කරන්න.',
+    'my': 'Sara သည် AI Chat အာကာသကို ဝေမျှသည် — စကားဝိုင်းရှည်လျှင် AI Chat မျက်နှာပြင်ကို ဖွင့်ပါ။',
+    'th': 'Sara ใช้สมอง AI Chat ร่วมกัน — บทสนทนายาวควรเปิดหน้า AI Chat',
+    'ja': 'SaraはAIチャットの頭脳を共有しています — 長い会話はAIチャット画面を開いてください。',
   },
   'Ôn từ đến hạn': {
     'en': 'Review due words',
@@ -9268,6 +9310,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '复习到期单词',
     'zh_TW': '複習到期單字',
     'si': 'නියමිත වචන අවර්ජනය',
+    'my': 'သတ်မှတ်ရက်ရောက်စကားလုံး ပြန်လေ့လာရန်',
+    'th': 'ทบทวนคำที่ถึงกำหนด',
+    'ja': '期限の単語を復習',
   },
   'Xoá hội thoại': {
     'en': 'Clear conversation',
@@ -9275,6 +9320,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '清除对话',
     'zh_TW': '清除對話',
     'si': 'සංවාදය මකන්න',
+    'my': 'စကားဝိုင်းရှင်းလင်းရန်',
+    'th': 'ล้างบทสนทนา',
+    'ja': '会話を消去',
   },
   'Đã mở': {
     'en': 'Opened',
@@ -9282,6 +9330,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '已打开',
     'zh_TW': '已開啟',
     'si': 'විවෘත කළා',
+    'my': 'ဖွင့်ပြီး',
+    'th': 'เปิดแล้ว',
+    'ja': '開きました',
   },
   'Ẩn linh vật': {
     'en': 'Hide mascot',
@@ -9289,6 +9340,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '隐藏吉祥物',
     'zh_TW': '隱藏吉祥物',
     'si': 'මැස්කොට් සඟවන්න',
+    'my': 'မက်စကွတ် ဖျောက်ရန်',
+    'th': 'ซ่อนมาสคอต',
+    'ja': 'マスコットを隠す',
   },
   'Không chạy được hành động': {
     'en': 'Could not run the action',
@@ -9296,6 +9350,9 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh': '无法执行该操作',
     'zh_TW': '無法執行該操作',
     'si': 'ක්‍රියාව ධාවනය කළ නොහැක',
+    'my': 'လုပ်ဆောင်ချက် လည်ပတ်လို့မရပါ',
+    'th': 'ดำเนินการไม่สำเร็จ',
+    'ja': 'アクションを実行できませんでした',
   },
 
 };

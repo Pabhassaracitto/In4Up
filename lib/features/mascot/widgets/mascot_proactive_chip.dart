@@ -61,7 +61,7 @@ class _MascotProactiveChipState extends State<MascotProactiveChip> {
     }
     final hint = service.currentHint;
     if (hint == null) return '';
-    return switch (hint.kind) {
+      return switch (hint.kind) {
       MascotProactiveKind.reviewDue =>
         context.uiText('Có {n} từ đến hạn — chạm để ôn ngay')
             .replaceAll('{n}', hint.detail),
@@ -74,6 +74,10 @@ class _MascotProactiveChipState extends State<MascotProactiveChip> {
       MascotProactiveKind.streakNudge =>
         context.uiText('Giữ chuỗi {n} ngày — học chút nhé?')
             .replaceAll('{n}', hint.detail),
+      // dailySummary không đi qua hint (chip tổng kết có nhánh riêng phía
+      // trên) — case đầy đủ theo yêu cầu analyzer exhaustive switch.
+      MascotProactiveKind.dailySummary =>
+        context.uiText('Tổng kết hôm nay — chạm để xem'),
     };
   }
 

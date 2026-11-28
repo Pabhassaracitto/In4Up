@@ -647,5 +647,6 @@
   "glImportAlreadyInstalled": "นำเข้าแพ็กนี้ไปยัง Studio แล้ว",
   "glImportWhereVocab": "ดูได้ในสวนความจำ (Memory Garden)",
   "glImportWhereAudio": "ดูได้ในแท็บฟัง › คลังเสียง",
-  "glImportWhereImage": "รูปภาพถูกบันทึกเข้าคลังรูปแฟลชการ์ดและผูกกับคำที่ตรงกันแล้ว"
+  "glImportWhereImage": "รูปภาพถูกบันทึกเข้าคลังรูปแฟลชการ์ดและผูกกับคำที่ตรงกันแล้ว",
+  "glImportAgain": "นำเข้าอีกครั้ง"
 }

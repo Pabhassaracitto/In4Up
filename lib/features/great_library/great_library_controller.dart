@@ -176,7 +176,10 @@ class GreatLibraryController extends ChangeNotifier {
 
   /// GLIB-005 — nhập pack đã tải vào Studio (route theo loại qua
   /// [PackImportService]). Trả null khi chưa tải xong hoặc import tắt (web).
-  Future<PackImportResult?> importDownloaded(String packId) async {
+  /// [force] = nhập lại pack đã cài (chạy lại sink additive — dùng để chữa
+  /// các pack nhập bằng bản app cũ thiếu attach ảnh/refresh thư viện).
+  Future<PackImportResult?> importDownloaded(String packId,
+      {bool force = false}) async {
     final importService = _importService;
     final store = _downloadStore;
     final installedStore = _installedStore;
@@ -205,7 +208,7 @@ class GreatLibraryController extends ChangeNotifier {
         importResults[packId] = result;
         return result;
       }
-      final result = await importService.importPack(contents);
+      final result = await importService.importPack(contents, force: force);
       importResults[packId] = result;
       if (result.isSuccess) {
         _installed = await installedStore.readAll();

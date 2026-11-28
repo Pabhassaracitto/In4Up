@@ -701,5 +701,6 @@
   "glImportAlreadyInstalled": "यह पैक पहले से Studio में इम्पोर्ट हो चुका है।",
   "glImportWhereVocab": "इसे Memory Garden में देखें।",
   "glImportWhereAudio": "इसे Listen टैब › Audio Library में देखें।",
-  "glImportWhereImage": "इमेज फ़्लैशकार्ड इमेज बैंक में सहेजी गईं और मेल खाते शब्दों से जोड़ी गईं।"
+  "glImportWhereImage": "इमेज फ़्लैशकार्ड इमेज बैंक में सहेजी गईं और मेल खाते शब्दों से जोड़ी गईं।",
+  "glImportAgain": "फिर से इम्पोर्ट करें"
 }

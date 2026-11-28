@@ -735,5 +735,6 @@
   "glImportAlreadyInstalled": "This pack is already imported into Studio.",
   "glImportWhereVocab": "Find it in Memory Garden.",
   "glImportWhereAudio": "Find it in Listen tab › Audio Library.",
-  "glImportWhereImage": "Images are in the flashcard image bank and attached to matching words."
+  "glImportWhereImage": "Images are in the flashcard image bank and attached to matching words.",
+  "glImportAgain": "Re-import"
 }

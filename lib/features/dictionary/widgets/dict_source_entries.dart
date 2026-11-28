@@ -12,10 +12,11 @@ export '../services/dict_css_policy.dart' show safeDictionaryInlineStyle;
 import '../services/mdd_reader.dart';
 import 'dict_source_images.dart';
 import 'dict_source_styles.dart';
+import 'dict_source_audio.dart';
 
 /// Separate source entries, without the lossy sense limits of the quick view.
 /// Safe text subset plus optional bounded MDD images, not a full renderer:
-/// no scripts, stylesheets, network, arbitrary file access or audio are executed.
+/// no scripts, network, or arbitrary HTML-provided paths are executed.
 class DictSourceEntries extends StatelessWidget {
   final List<DictEntry> entries;
   final bool initiallyExpanded;
@@ -49,7 +50,7 @@ class DictSourceEntries extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          context.uiText('Ảnh MDD và kiểu chữ CSS thử nghiệm; chưa hỗ trợ âm thanh.'),
+          context.uiText('Ảnh, âm thanh MDD và kiểu chữ CSS thử nghiệm.'),
           style: TextStyle(color: Colors.grey[400], fontSize: 12),
         ),
         for (final entry in entries)
@@ -85,6 +86,7 @@ class DictSourceEntries extends StatelessWidget {
                   },
                 ),
               ),
+              DictSourceAudio(dictId: entry.dictId, definition: entry.definition),
               if (onLookupWord != null &&
                   DictEntryLinks.extract(entry.definition).isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),

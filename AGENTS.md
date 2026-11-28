@@ -101,3 +101,58 @@
 Test: `test/knowledge/` (58 test xanh). Lịch sử bisect trong commit message — đọc
 postmortem trong `lib/knowledge/migration/word_entry_migrator.dart` trước khi đụng
 import giữa `lib/models` và `lib/knowledge`.
+
+## Apple HIG Design System — HỢP ĐỒNG BẤT BIẾN (từ 2026-11-28, PR #223)
+
+Nhánh `arena/59b6e40a-in4up` giữ vai trò **Design Lead / Kiến trúc sư UI-UX**.
+`251e` là nhánh tích hợp và **phải tuân thủ nghiêm ngặt** chuẩn dưới đây cho mọi
+code mới, bản vá và bản phát hành. Token nằm ở `lib/core/theme/`, kích hoạt toàn
+cục qua `AppTheme.dark()` trong `lib/main.dart`.
+
+### Màu sắc & độ sâu phân lớp (`lib/core/theme/app_colors.dart`)
+- **CẤM** hardcode nền tím-đen cũ (`0xFF080B1A`, `0xFF0D0E1A`, `0xFF141829`) hoặc
+  viền neon trên màn hình/widget mới.
+- Dùng hệ phân lớp iOS/macOS Dark: `bgPrimary` (#090D16) · `bgSecondary` (#111827)
+  · `bgElevated` (#1A2234) · `bgGroupedCard` · `strokeHairline` (viền 1px).
+- Màu ngữ nghĩa theo chế độ: `accentListen` · `accentRead` · `accentUnderstand` ·
+  `accentSystem` · `semanticSuccess/Warning/Danger`.
+
+### Typography — LUẬT CI CỨNG (`lib/core/theme/app_typography.dart`)
+- **KHÔNG** dùng `fontSize < 11` ở bất kỳ file `.dart` nào trong `lib/`
+  (`AppTypography.minReadableSize = 11.0`). Caption/badge nhỏ nhất ≥ 11sp.
+- Thân bài đọc 16–18sp với `height ≥ 1.5`.
+
+### Vùng chạm & khoảng cách — LUẬT CI CỨNG (`app_spacing.dart`, `app_radius.dart`)
+- Mọi nút tương tác (`IconButton`, `InkWell`, `GestureDetector`,
+  `PopupMenuButton`, `TextButton`) **không** được ép `BoxConstraints` < 40x40;
+  ưu tiên `AppSpacing.minTouchTarget = 44.0` (chuẩn Apple HIG).
+- Icon hiển thị 24–28px phải đặt trong container con ≥ 44x44 có
+  `HitTestBehavior.opaque`.
+- Nhịp spacing 4pt/8pt: `AppSpacing.xs/sm/md/lg/xl`; bo góc `AppRadius.sm/md/lg/xl/sheet`.
+
+### SafeArea & adaptive layout
+- Mọi `showModalBottomSheet` và thanh điều khiển đáy (player bar, composer,
+  action sheet) **bắt buộc** bọc `SafeArea(top: false, ...)` để không đè lên
+  Home Indicator / tai thỏ.
+
+### Triết lý UX "Calm Bento & Progressive Disclosure"
+- Tối đa **1 CTA chính nổi bật** trên mỗi vùng nhìn.
+- Nút phụ (tốc độ, giọng đọc, xuất file, debug, cài đặt nâng cao) gom vào Bottom
+  Sheet có drag-handle hoặc menu `•••` — không bày 6–9 chip/nút trên một hàng.
+- Lỗi kỹ thuật thô ⇒ thay bằng trạng thái hướng dẫn nhẹ nhàng + nút khắc phục 1 chạm.
+
+### Đa ngôn ngữ 8 locale — Golden Rule #5
+- Mọi `tooltip:` / `labelText:` / `hintText:` có tiếng Việt **bắt buộc** bọc
+  `context.uiText(...)`.
+- Chuỗi UI mới phải khai đủ 8 locale (`en, hi, zh, zh_TW, si, my, th, ja`) trong
+  `tool/priority_native_pack.json`, rồi chạy
+  `python3 tool/generate_priority_native_pack.py` (kiểm bằng `--check`).
+
+### Cổng hồi quy bắt buộc xanh 100%
+- `test/read_mode/read_listen_understand_owner_requests_test.dart` — quét toàn
+  `lib/` chặn `fontSize < 11`, `BoxConstraints < 40` (trừ ô vuông ≤ 22), và
+  `tooltip`/`labelText`/`hintText` còn tiếng Việt.
+- `test/locale_chrome_no_vietnamese_test.dart` — chặn rò rỉ tiếng Việt ở locale ≠ vi.
+- **Bài học PR #223:** commit `a1e6813b` (sprint 4) xoá 4 `import` trong
+  `lib/screens/main_shell.dart` ⇒ toàn bộ `app_analyze` đỏ dù mọi test HIG xanh.
+  Khi sửa file lớn bằng script, luôn kiểm lại `import` trước khi push.

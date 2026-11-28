@@ -170,6 +170,10 @@ void main() {
       await loop.startSession();
       loop.onPartial('Câu hỏi bị nói đè');
       final turn = loop.finalizeTurn();
+      expect(loop.phase, MascotVoicePhase.thinking);
+      // Drain microtask: stopListening + generateReply (không gate) hoàn tất
+      // trong microtask ⇒ loop vào speaking chờ gate TTS.
+      await pumpEventQueue();
       expect(loop.phase, MascotVoicePhase.speaking);
 
       await loop.interrupt();

@@ -69,6 +69,11 @@ import 'features/screen_translate/screen_translate_entrypoint.dart';
 // ignore: unused_import
 import 'core/platform/system_tts/system_tts_entrypoint.dart';
 
+// Android dictionary overlay's read-only background entrypoint must be retained
+// in the AOT snapshot, even though it is invoked by name from the service.
+// ignore: unused_import
+import 'features/dictionary/services/dict_bubble_entrypoint.dart';
+
 // ADR-0018 (P1) — link/tệp từ ngoài app (in4up://dict?w=…, "Mở bằng In4Up").
 import 'features/dictionary/services/dict_deep_link_router.dart';
 import 'features/dictionary/services/process_text_router.dart';

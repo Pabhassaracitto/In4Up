@@ -24,7 +24,7 @@ import 'dart:async';
 // `Text` tự dịch + `context.uiText`. Import cả hai ⇒ `Text` mơ hồ
 // (ambiguous_import) — lỗi CI đã gặp (run 40570682412).
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +39,7 @@ import 'dict_lookup_notice.dart';
 import 'dict_source_entries.dart';
 import 'dict_manager_screen.dart';
 import 'dict_pack_screen.dart';
+import 'dict_bubble_settings.dart';
 
 class DictionaryScreen extends StatefulWidget {
   /// Từ cần tra ngay khi mở (từ link, từ bong bóng, từ "Open with In4Up").
@@ -410,6 +411,13 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            IconButton(
+              tooltip: context.uiText('Bong bóng tra từ'),
+              icon: const Icon(Icons.chat_bubble_outline, color: _accent),
+              onPressed: () => showDialog<void>(context: context,
+                builder: (_) => const DictBubbleSettings()),
+            ),
           IconButton(
             tooltip: context.uiText('Tải bộ từ điển'),
             icon: const Icon(Icons.cloud_download_outlined, color: _accent),

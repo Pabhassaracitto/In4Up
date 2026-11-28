@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">Dictionary bubble</string>
+    <string name="dict_bubble_notification">Tap the bubble to look up a word</string>
+    <string name="dict_bubble_stop">Stop</string>
+    <string name="dict_bubble_error">Dictionary bubble could not start.</string>
+    <string name="dict_bubble_hint">Type a word or phrase</string>
+    <string name="dict_bubble_search">Look up</string>
+    <string name="dict_bubble_full">Full</string>
+    <string name="dict_bubble_close">Close</string>
+    <string name="dict_bubble_invalid">Enter up to 64 characters.</string>
+    <string name="dict_bubble_wait">Dictionary is starting; try again.</string>
+    <string name="dict_bubble_loading">Looking up…</string>
+    <string name="dict_bubble_retry">Could not read dictionaries. Try again.</string>
+    <string name="dict_bubble_no_dict">No enabled dictionaries.</string>
+    <string name="dict_bubble_db_error">Some dictionaries could not be read.</string>
+    <string name="dict_bubble_incomplete">Preview incomplete. Open full dictionary.</string>
+    <string name="dict_bubble_no_result">No results.</string>
+    <string name="dict_bubble_open_failed">Could not open the app. Open In4Up manually.</string>
+</resources>

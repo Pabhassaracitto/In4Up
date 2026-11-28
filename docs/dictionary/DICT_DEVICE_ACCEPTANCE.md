@@ -75,3 +75,15 @@ ký tự `&`, chuỗi rỗng và trên 64 rune; không được tự mở link/t
 văn bản nguồn. Từ tra thành công được lưu vào lịch sử tra trong app như tra ở
 màn Từ điển; có thể xóa lịch sử trong app. Không đọc clipboard hoặc chụp màn
 hình. Đây không phải bong bóng nổi, và cần ghi thiết bị/Android/app nguồn.
+
+## 4. Bong bóng tra từ Android (chưa chạy)
+
+1. Trên bản sao an toàn của dữ liệu, mở Từ điển → bong bóng, từ chối rồi cấp
+   quyền hiển thị trên ứng dụng khác; kiểm thông báo foreground và nút dừng.
+2. Mở app khác, kéo bong bóng, nhập Unicode/cụm từ, tra, kiểm kết quả rút gọn,
+   DB lỗi/thiếu, mở đầy đủ và quay lại app nguồn. Không tự đọc clipboard hoặc
+   chụp màn hình. Thử trên 64 rune, thay từ khi lookup đang chạy và đóng popup.
+3. Thử thu hồi quyền khi chạy, tắt qua notification/app, khóa/mở, xoay, tắt
+   app, OS kill, từ chối notification, bàn phím, chế độ nhiều cửa sổ và TalkBack.
+   Đo PSS/jank/cold-warm với LAAD3/Lạc Việt và SAF; không coi test synthetic
+   hay build APK là nghiệm thu. Ghi app/commit, thiết bị/Android/ROM và kết quả.

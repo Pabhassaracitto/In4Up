@@ -6,11 +6,12 @@ import 'dart:async';
 // một từ được GỘP, nghĩa trùng bị khử, nội dung đã làm sạch HTML.
 
 import 'package:flutter/material.dart' as material;
-import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/services.dart' show TextInputAction, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/dictionary/models/dict_entry.dart';
 import 'package:in4up/features/dictionary/models/dict_info.dart';
 import 'package:in4up/features/dictionary/widgets/dictionary_screen.dart';
+import 'package:in4up/features/dictionary/widgets/dict_bubble_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:in4up/features/dictionary/services/dictionary_service.dart';
 import 'package:in4up/features/dictionary/widgets/dict_result_sheet.dart';
@@ -176,6 +177,46 @@ void main() {
     await tester.pump();
     expect(limits, [10, 20]);
     expect(find.text('Load more results'), findsNothing);
+  });
+
+  testWidgets('bubble controls require permission and never auto-start', (tester) async {
+    const channel = MethodChannel('in4up/dictionary_bubble');
+    var permission = false;
+    var running = false;
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      switch (call.method) {
+        case 'status': return {'permission': permission, 'running': running};
+        case 'permission': permission = true; return true;
+        case 'start': running = true; return true;
+        case 'stop': running = false; return true;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(const material.MaterialApp(home: material.Scaffold(body: DictBubbleSettings())));
+    await tester.pump();
+    expect(find.text('Open permission settings'), findsOneWidget);
+    expect(calls, isNot(contains('start')));
+    await tester.tap(find.text('Open permission settings'));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(material.AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(material.AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text('Turn on bubble'), findsOneWidget);
+    await tester.tap(find.text('Turn on bubble'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(running, isTrue);
+    expect(find.text('Turn off bubble'), findsOneWidget);
+    await tester.tap(find.text('Turn off bubble'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(running, isFalse);
+    expect(find.text('Turn on bubble'), findsOneWidget);
   });
 
 }

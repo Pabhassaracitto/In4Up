@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">Bong bóng từ điển</string>
+    <string name="dict_bubble_notification">Chạm bong bóng để tra từ</string>
+    <string name="dict_bubble_stop">Dừng</string>
+    <string name="dict_bubble_error">Không thể mở bong bóng từ điển.</string>
+    <string name="dict_bubble_hint">Nhập từ hoặc cụm từ</string>
+    <string name="dict_bubble_search">Tra</string>
+    <string name="dict_bubble_full">Đầy đủ</string>
+    <string name="dict_bubble_close">Đóng</string>
+    <string name="dict_bubble_invalid">Nhập tối đa 64 ký tự.</string>
+    <string name="dict_bubble_wait">Từ điển đang khởi động; hãy thử lại.</string>
+    <string name="dict_bubble_loading">Đang tra…</string>
+    <string name="dict_bubble_retry">Không đọc được từ điển. Hãy thử lại.</string>
+    <string name="dict_bubble_no_dict">Chưa có từ điển nào đang bật.</string>
+    <string name="dict_bubble_db_error">Không đọc được một số bộ từ điển.</string>
+    <string name="dict_bubble_incomplete">Bản xem nhanh chưa đầy đủ. Hãy mở từ điển.</string>
+    <string name="dict_bubble_no_result">Không tìm thấy kết quả.</string>
+    <string name="dict_bubble_open_failed">Không mở được ứng dụng. Hãy mở In4Up thủ công.</string>
+</resources>

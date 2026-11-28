@@ -1,6 +1,7 @@
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, avoid_unnecessary_containers, sized_box_for_whitespace, use_build_context_synchronously, avoid_print
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -289,11 +290,12 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   void _showAudioOptions(RecentAudio audio) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -456,7 +458,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.bgBase,
       body: Column(
         children: [
           _buildHeader(),
@@ -535,7 +537,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   // ── Tab bar (Gần đây / Thư viện) ─────────────────────────────
   Widget _buildTabBar() {
     return Container(
-      color: const Color(0xFF0D1520),
+      color: AppColors.surfaceElevated,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: TabBar(
         controller: _tabController,
@@ -560,7 +562,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(
             color: Colors.white.withValues(alpha: 0.07),

@@ -16,6 +16,7 @@ import 'package:in4up/features/tts/reader_voice_preference.dart';
 
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../../ocr/ocr_service.dart';
 import '../pdf_reader_controller.dart';
@@ -51,9 +52,9 @@ class PdfTtsBar extends StatelessWidget {
         bottom: MediaQuery.of(context).padding.bottom + 8,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1117),
+        color: AppColors.surfaceElevated,
         border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
+          top: BorderSide(color: AppColors.borderSubtle),
         ),
       ),
       child: Row(
@@ -378,10 +379,10 @@ class _BarBtn extends StatelessWidget {
 class TtsSpeedPickerSheet {
   static Future<void> show(BuildContext context, PdfReaderController controller) =>
       showModalBottomSheet<void>(
-        context: context,
-        useSafeArea: true,
-        backgroundColor: const Color(0xFF1C2436),
-        shape: const RoundedRectangleBorder(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.surfaceModal,
+      shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
         builder: (_) => SafeArea(

@@ -10,6 +10,7 @@
 
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, use_build_context_synchronously, avoid_unnecessary_containers, sized_box_for_whitespace, avoid_print
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -84,9 +85,9 @@ class _SoundListScreenState extends State<SoundListScreen> {
     final totalSegments = soundlist.getAllSegments().length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF141824),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF141824),
+        backgroundColor: AppColors.surfaceElevated,
         title: const Text(
           'Âm mục — Thư viện âm thanh',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
@@ -133,7 +134,7 @@ class _SoundListScreenState extends State<SoundListScreen> {
                 hintText: context.uiText('Tìm tên file, nhãn, ghi chú, tag…'),
                 hintStyle: const TextStyle(color: Colors.white30, fontSize: 13),
                 filled: true,
-                fillColor: const Color(0xFF232841),
+                fillColor: AppColors.surfaceElevated,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -167,7 +168,7 @@ class _SoundListScreenState extends State<SoundListScreen> {
                   selected: selected,
                   label: Text(f.label, style: const TextStyle(fontSize: 12)),
                   selectedColor: const Color(0xFF6C63FF),
-                  backgroundColor: const Color(0xFF232841),
+                  backgroundColor: AppColors.surfaceElevated,
                   labelStyle: TextStyle(
                     color: selected ? Colors.white : Colors.white54,
                     fontSize: 12,
@@ -264,7 +265,7 @@ class _StatChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF232841),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -319,10 +320,10 @@ class _FileCardState extends State<_FileCard> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1F31),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isCurrent ? const Color(0xFF6C63FF).withValues(alpha: 0.6) : Colors.white10,
+          color: isCurrent ? const Color(0xFF6C63FF).withValues(alpha: 0.6) : AppColors.borderSubtle,
         ),
       ),
       child: Column(
@@ -557,7 +558,7 @@ class _FileContents extends StatelessWidget {
     final title = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF232841),
+        backgroundColor: AppColors.surfaceModal,
         title: const Text('Thêm mục cho file', style: TextStyle(color: Colors.white, fontSize: 15)),
         content: TextField(
           controller: controller,
@@ -812,7 +813,7 @@ class _LibrarySegmentTile extends StatelessWidget {
         final confirm = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            backgroundColor: const Color(0xFF232841),
+            backgroundColor: AppColors.surfaceModal,
             title: const Text('Xóa đoạn?', style: TextStyle(color: Colors.white, fontSize: 15)),
             content: Text(
               context.uiText('"${segment.title}"'),

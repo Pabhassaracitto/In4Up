@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
@@ -124,10 +125,10 @@ class _WordListScreenState extends State<WordListScreen> {
 
     return Consumer<VocabularyProvider>(
       builder: (_, provider, __) {
-        final items = _getDisplayList(provider);
-        return Scaffold(
-          backgroundColor: const Color(0xFF080B1A),
-          body: SafeArea(
+    final items = _getDisplayList(provider);
+    return Scaffold(
+      backgroundColor: AppColors.bgBase,
+      body: SafeArea(
             child: Column(
               children: [
                 _buildAppBar(provider),
@@ -156,7 +157,7 @@ class _WordListScreenState extends State<WordListScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
+        color: AppColors.surfaceElevated,
         border: Border(
             bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
       ),
@@ -440,7 +441,7 @@ class _WordListScreenState extends State<WordListScreen> {
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(
                             minWidth: AppSpacing.minTouchTarget,
-                            minHeight: 36,
+                            minHeight: 40,
                           ),
                           child: Center(
                             child: Container(
@@ -912,7 +913,7 @@ class _WordListScreenState extends State<WordListScreen> {
   Widget _buildSelectionBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: const Color(0xFF1A1A2E),
+      color: AppColors.surfaceElevated,
       child: Row(
         children: [
           Text(context.uiText('${_selectedIds.length} đã chọn'),
@@ -1142,44 +1143,47 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showAddMenu(VocabularyProvider provider) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(
-                  color: Colors.grey[800],
-                  borderRadius: BorderRadius.circular(2)),
-            ),
-            _addMenuItem(
-              icon: Icons.add_circle_outline,
-              title: 'Thêm thủ công',
-              subtitle: 'Nhập từ vựng, nghĩa và ví dụ bằng tay',
-              color: const Color(0xFF6C63FF),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showAddSheet(provider);
-              },
-            ),
-            const SizedBox(height: 12),
-            _addMenuItem(
-              icon: Icons.download_outlined,
-              title: 'Nhập hàng loạt',
-              subtitle: 'Import từ Clipboard, Text Provider hoặc File',
-              color: const Color(0xFF4CAF50),
-              onTap: () {
-                Navigator.pop(ctx);
-                WordImportSheet.show(context);
-              },
-            ),
-          ],
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                    color: Colors.grey[800],
+                    borderRadius: BorderRadius.circular(2)),
+              ),
+              _addMenuItem(
+                icon: Icons.add_circle_outline,
+                title: 'Thêm thủ công',
+                subtitle: 'Nhập từ vựng, nghĩa và ví dụ bằng tay',
+                color: const Color(0xFF6C63FF),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showAddSheet(provider);
+                },
+              ),
+              const SizedBox(height: 12),
+              _addMenuItem(
+                icon: Icons.download_outlined,
+                title: 'Nhập hàng loạt',
+                subtitle: 'Import từ Clipboard, Text Provider hoặc File',
+                color: const Color(0xFF4CAF50),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  WordImportSheet.show(context);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1244,7 +1248,7 @@ class _WordListScreenState extends State<WordListScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
+        color: AppColors.surfaceElevated,
         border: Border(
             top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
       ),
@@ -1375,26 +1379,32 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showSmartGroupsSheet(VocabularyProvider p) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _SmartGroupsSheet(provider: p),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _SmartGroupsSheet(provider: p),
+      ),
     );
   }
 
   void _showSortSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => _SortSheet(
-        current: _sortMode,
-        onSelected: (mode) {
-          setState(() => _sortMode = mode);
-          Navigator.pop(ctx);
-        },
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: _SortSheet(
+          current: _sortMode,
+          onSelected: (mode) {
+            setState(() => _sortMode = mode);
+            Navigator.pop(ctx);
+          },
+        ),
       ),
     );
   }
@@ -1402,13 +1412,16 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showSettingsSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _SettingsSheet(
-        settings: _settings,
-        onChanged: (s) => setState(() => _settings = s),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _SettingsSheet(
+          settings: _settings,
+          onChanged: (s) => setState(() => _settings = s),
+        ),
       ),
     );
   }
@@ -1424,10 +1437,12 @@ class _WordListScreenState extends State<WordListScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (sheetCtx) => StatefulBuilder(
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: StatefulBuilder(
         builder: (_, setS) {
           final pad = MediaQuery.of(sheetCtx).viewInsets.bottom;
           return Padding(
@@ -1553,6 +1568,7 @@ class _WordListScreenState extends State<WordListScreen> {
             ),
           );
         },
+        ),
       ),
     );
   }
@@ -1582,10 +1598,12 @@ class _WordListScreenState extends State<WordListScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => StatefulBuilder(
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: StatefulBuilder(
         builder: (_, setS) => Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           child: Column(
@@ -1690,6 +1708,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 ]),
               ]),
         ),
+        ),
       ),
     );
   }
@@ -1715,11 +1734,13 @@ class _WordListScreenState extends State<WordListScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
-        return StatefulBuilder(
+        return SafeArea(
+          top: false,
+          child: StatefulBuilder(
           builder: (context, setS) {
             final pad = MediaQuery.of(ctx).viewInsets.bottom;
             return Padding(
@@ -1906,6 +1927,7 @@ class _WordListScreenState extends State<WordListScreen> {
               ),
             );
           },
+          ),
         );
       },
     );
@@ -3170,7 +3192,7 @@ Future<void> _showRepeatCountMenu(
   final selected = await showMenu<int>(
     context: context,
     position: rect,
-    color: const Color(0xFF141D2E),
+    color: AppColors.surfaceModal,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     items: [
       if (allowInfinite)

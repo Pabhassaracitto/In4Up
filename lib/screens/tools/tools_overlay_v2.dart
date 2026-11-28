@@ -9,6 +9,7 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/responsive/app_responsive.dart';
@@ -133,8 +134,8 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
               AnimatedBuilder(
                 animation: curved,
                 builder: (_, __) => Container(
-                  color: const Color(0xFF080B1A)
-                      .withValues(alpha: curved.value * 0.90),
+                color: AppColors.bgBase
+                    .withValues(alpha: curved.value * 0.90),
                 ),
               ),
 
@@ -330,7 +331,7 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
     HapticFeedback.mediumImpact();
     final shouldPin = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

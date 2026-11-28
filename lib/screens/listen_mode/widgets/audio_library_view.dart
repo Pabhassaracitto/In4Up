@@ -15,6 +15,7 @@
 // trực tiếp (conflict tên Text).
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -93,11 +94,12 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
   ) async {
     final chosen = await showModalBottomSheet<String?>(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (_) => SafeArea(
+        top: false,
         child: ListView(
           shrinkWrap: true,
           children: [
@@ -139,7 +141,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
   Future<void> _addToPlaylist(AudioLibraryEntry entry) async {
     await showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -206,7 +208,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
                 tooltip: context.uiText('Playlist'),
                 onTap: () => showModalBottomSheet(
                   context: context,
-                  backgroundColor: const Color(0xFF141D2E),
+                  backgroundColor: AppColors.surfaceModal,
                   isScrollControlled: true,
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),

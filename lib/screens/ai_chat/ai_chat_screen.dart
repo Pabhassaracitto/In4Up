@@ -2,6 +2,9 @@ import 'package:flutter/services.dart';
 
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_radius.dart';
+import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import '../../widgets/heavy_task_warning_banner.dart';
 import 'ai_model_options_sheet.dart';
@@ -171,17 +174,22 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
   Widget build(BuildContext context) {
     final coachContext = widget.context;
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
         title: Text(
           coachContext != null
               ? context.uiText('Trợ lý hiểu bài')
               : context.uiText('I4U AI Chat'),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
-        backgroundColor: const Color(0xFF11162A),
+        backgroundColor: AppColors.surfaceElevated,
         actions: [
           Consumer<AiServiceFacade>(
             builder: (context, facade, _) => IconButton(
+              constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTouchTarget,
+                minHeight: AppSpacing.minTouchTarget,
+              ),
               tooltip: context.uiText(
                 facade.hasModel
                     ? 'AI model đã sẵn sàng'
@@ -208,12 +216,20 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
           Consumer<AiServiceFacade>(
             builder: (context, facade, _) => IconButton(
               key: const Key('ai-model-options-button'),
+              constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTouchTarget,
+                minHeight: AppSpacing.minTouchTarget,
+              ),
               tooltip: context.uiText('Chọn model theo thiết bị'),
               icon: const Icon(Icons.tune),
               onPressed: () => showAiModelOptionsSheet(context, facade),
             ),
           ),
           IconButton(
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
             tooltip: context.uiText('Xóa cuộc trò chuyện'),
             icon: const Icon(Icons.delete_sweep_outlined),
             // PLAN-049 P1-3: hỏi lại trước khi xoá — lịch sử chat persist
@@ -222,6 +238,7 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (dialogContext) => AlertDialog(
+                  backgroundColor: AppColors.surfaceModal,
                   title: Text(
                     context.uiText('Xóa cuộc trò chuyện'),
                   ),
@@ -231,6 +248,9 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
                       child: Text(context.uiText('Hủy')),
                     ),
                     TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.danger,
+                      ),
                       onPressed: () => Navigator.pop(dialogContext, true),
                       child: Text(context.uiText('Xóa')),
                     ),
@@ -298,58 +318,93 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
             ),
           ),
           Consumer<AiServiceFacade>(
-            builder: (context, facade, _) => SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        minLines: 1,
-                        maxLines: 5,
-                        textInputAction: TextInputAction.newline,
-                        onSubmitted: (_) => _send(facade),
-                        decoration: InputDecoration(
-                          hintText: context.uiText(
-                            'Hỏi I4U về từ vựng, ngữ pháp...',
-                          ),
-                          filled: true,
-                          fillColor: const Color(0xFF171D34),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: BorderSide.none,
+            builder: (context, facade, _) => Container(
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceElevated,
+                border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _controller,
+                          minLines: 1,
+                          maxLines: 5,
+                          textInputAction: TextInputAction.newline,
+                          onSubmitted: (_) => _send(facade),
+                          decoration: InputDecoration(
+                            hintText: context.uiText(
+                              'Hỏi I4U về từ vựng, ngữ pháp...',
+                            ),
+                            filled: true,
+                            fillColor: AppColors.bgBase,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 11,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              borderSide: const BorderSide(
+                                color: AppColors.borderStrong,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              borderSide: const BorderSide(
+                                color: AppColors.accentPrimary,
+                              ),
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              borderSide: const BorderSide(
+                                color: AppColors.borderStrong,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Remote keeps its Stop action; local blocks a second send.
-                    IconButton.filled(
-                      tooltip: context.uiText(
-                          facade.isChatLoading && facade.isRemoteChatActive
-                              ? 'Dừng tạo câu trả lời'
-                              : 'Gửi'),
-                      onPressed:
-                          facade.isChatLoading && facade.isRemoteChatActive
-                              ? facade.stopGenerating
-                              : facade.isChatLoading
-                                  ? null
-                                  : () => _send(facade),
-                      icon: facade.isChatLoading && facade.isRemoteChatActive
-                          ? const Icon(Icons.stop_rounded)
-                          : facade.isChatLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2),
-                                )
-                              : const Icon(Icons.send_rounded),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      // Remote keeps its Stop action; local blocks a second send.
+                      IconButton.filled(
+                        constraints: const BoxConstraints(
+                          minWidth: AppSpacing.minTouchTarget,
+                          minHeight: AppSpacing.minTouchTarget,
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor:
+                              facade.isChatLoading && facade.isRemoteChatActive
+                                  ? AppColors.danger
+                                  : AppColors.accentPrimary,
+                          foregroundColor: Colors.white,
+                        ),
+                        tooltip: context.uiText(
+                            facade.isChatLoading && facade.isRemoteChatActive
+                                ? 'Dừng tạo câu trả lời'
+                                : 'Gửi'),
+                        onPressed:
+                            facade.isChatLoading && facade.isRemoteChatActive
+                                ? facade.stopGenerating
+                                : facade.isChatLoading
+                                    ? null
+                                    : () => _send(facade),
+                        icon: facade.isChatLoading && facade.isRemoteChatActive
+                            ? const Icon(Icons.stop_rounded)
+                            : facade.isChatLoading
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.arrow_upward_rounded),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -379,7 +434,7 @@ class ThinkingIndicator extends StatelessWidget {
     if (!isLoading || hasAnswer) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      color: const Color(0xFF1A2440),
+      color: AppColors.surfaceElevated,
       child: Row(children: [
         const SizedBox(
           width: 14,
@@ -750,13 +805,16 @@ class _EmptyChat extends StatelessWidget {
                   for (final suggestion in _suggestions)
                     ActionChip(
                       onPressed: () => onPick(suggestion),
-                      backgroundColor: const Color(0xFF232A45),
-                      side: const BorderSide(color: Color(0xFF3A4166)),
+                      backgroundColor: AppColors.surfaceElevated,
+                      side: const BorderSide(color: AppColors.borderStrong),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.controlBorder,
+                      ),
                       label: Text(
                         context.uiText(suggestion),
                         style: const TextStyle(
                           fontSize: 13,
-                          color: Colors.white70,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -943,11 +1001,14 @@ class _MessageBubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
         decoration: BoxDecoration(
           color: isUser
-              ? const Color(0xFF5E4BD8)
+              ? AppColors.accentPrimary
               : message.isError
                   ? const Color(0xFF572B35)
-                  : const Color(0xFF171D34),
+                  : AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(16),
+          border: isUser
+              ? null
+              : Border.all(color: AppColors.borderSubtle),
         ),
         // PSRC-263: bubble của TRỢ LÝ được render qua markdown tối thiểu để
         // không lộ ký hiệu thô (`**`, `*`, backtick, `#`, `-`). Bubble của
@@ -978,7 +1039,10 @@ class _MessageBubble extends StatelessWidget {
                     tooltip: context.uiText('Sao chép'),
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                    constraints: const BoxConstraints(
+                      minWidth: AppSpacing.minTouchTarget,
+                      minHeight: AppSpacing.minTouchTarget,
+                    ),
                     iconSize: 16,
                     icon: const Icon(Icons.copy_rounded,
                         size: 16, color: Colors.white54),

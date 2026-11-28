@@ -1,6 +1,7 @@
 // Tương tự QuickLibrarySheet nhưng cho audio
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -16,7 +17,10 @@ class QuickAudioSheet extends StatefulWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => const QuickAudioSheet(),
+      builder: (_) => const SafeArea(
+        top: false,
+        child: QuickAudioSheet(),
+      ),
     );
   }
 
@@ -80,7 +84,7 @@ class _QuickAudioSheetState extends State<QuickAudioSheet> {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF141D2E),
+        color: AppColors.surfaceModal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       child: Column(

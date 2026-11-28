@@ -1,6 +1,7 @@
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/language/app_language.dart';
@@ -71,9 +72,9 @@ class PdfToolbar extends StatelessWidget {
         bottom: 8,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1117),
+        color: AppColors.surfaceElevated,
         border: Border(
-          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
+          bottom: BorderSide(color: AppColors.borderSubtle),
         ),
       ),
       child: Column(
@@ -620,22 +621,25 @@ class _MoreButton extends StatelessWidget {
   void _showOptionsSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => SingleChildScrollView(child: _PdfOptionsSheet(
-        controller: controller,
-        onShowAnnotations: onShowAnnotations,
-        onOpenGrammarSettings: onOpenGrammarSettings,
-        onBatchSavePage: onBatchSavePage,
-        onOpenOcrSheet: onOpenOcrSheet,
-        onShowShortcuts: onShowShortcuts,
-        onShowReaderTheme: onShowReaderTheme,
-        readerThemeState: readerThemeState,
-      )),
+      builder: (_) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(child: _PdfOptionsSheet(
+          controller: controller,
+          onShowAnnotations: onShowAnnotations,
+          onOpenGrammarSettings: onOpenGrammarSettings,
+          onBatchSavePage: onBatchSavePage,
+          onOpenOcrSheet: onOpenOcrSheet,
+          onShowShortcuts: onShowShortcuts,
+          onShowReaderTheme: onShowReaderTheme,
+          readerThemeState: readerThemeState,
+        )),
+      ),
     );
   }
 }
@@ -949,13 +953,16 @@ class _TtsLanguageSelector extends StatelessWidget {
   Future<void> _openLanguageSheet(BuildContext context) async {
     final picked = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => _TtsLanguageSheet(controller: controller),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _TtsLanguageSheet(controller: controller),
+      ),
     );
     if (picked == null) return;
     await controller.setTtsLanguage(picked);

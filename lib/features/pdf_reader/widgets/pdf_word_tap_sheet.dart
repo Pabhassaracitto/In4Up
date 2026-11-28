@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -30,12 +31,15 @@ class PdfWordTapSheet {
   ) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _WordSheet(wordInfo: wordInfo, controller: controller),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _WordSheet(wordInfo: wordInfo, controller: controller),
+      ),
     );
   }
 }
@@ -688,10 +692,10 @@ Future<void> _showEditSavedNotesDialog(
   final noteCtrl = TextEditingController(text: entry.personalNotes ?? '');
   final shouldSave = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        title: const Text('Ghi chú từ đã lưu'),
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.surfaceModal,
+          title: const Text('Ghi chú từ đã lưu'),
         titleTextStyle: const TextStyle(
           color: Colors.white,
           fontSize: 18,

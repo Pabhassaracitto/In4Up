@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">ฟองพจนานุกรม</string>
+    <string name="dict_bubble_notification">แตะฟองเพื่อค้นหาคำ</string>
+    <string name="dict_bubble_stop">หยุด</string>
+    <string name="dict_bubble_error">เริ่มฟองพจนานุกรมไม่ได้</string>
+    <string name="dict_bubble_hint">พิมพ์คำหรือวลี</string>
+    <string name="dict_bubble_search">ค้นหา</string>
+    <string name="dict_bubble_full">ฉบับเต็ม</string>
+    <string name="dict_bubble_close">ปิด</string>
+    <string name="dict_bubble_invalid">ป้อนได้ไม่เกิน 64 ตัวอักษร</string>
+    <string name="dict_bubble_wait">กำลังเริ่มพจนานุกรม โปรดลองอีกครั้ง</string>
+    <string name="dict_bubble_loading">กำลังค้นหา…</string>
+    <string name="dict_bubble_retry">อ่านพจนานุกรมไม่ได้ โปรดลองอีกครั้ง</string>
+    <string name="dict_bubble_no_dict">ไม่มีพจนานุกรมที่เปิดใช้งาน</string>
+    <string name="dict_bubble_db_error">อ่านพจนานุกรมบางชุดไม่ได้</string>
+    <string name="dict_bubble_incomplete">ตัวอย่างไม่ครบ โปรดเปิดพจนานุกรมฉบับเต็ม</string>
+    <string name="dict_bubble_no_result">ไม่พบผลลัพธ์</string>
+    <string name="dict_bubble_open_failed">เปิดแอปไม่ได้ โปรดเปิด In4Up เอง</string>
+</resources>

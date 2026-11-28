@@ -23,6 +23,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.util.Log
 import com.in4up.cabin.CabinSystemAudioPlugin
+import com.in4up.dictionary.DictionaryBubblePlugin
 import com.in4up.screentranslate.ScreenTranslatePlugin
 import com.in4up.widgets.HomeWidgetPlugin
 import io.flutter.embedding.android.FlutterActivity
@@ -130,6 +131,7 @@ class MainActivity : FlutterActivity() {
     // chỉ là nơi đăng ký channel (createScreenCaptureIntent cần Activity nên
     // có activity trong suốt riêng — xem ScreenCaptureRequestActivity).
     private var screenTranslatePlugin: ScreenTranslatePlugin? = null
+    private var dictionaryBubblePlugin: DictionaryBubblePlugin? = null
     private var cabinSystemAudioPlugin: CabinSystemAudioPlugin? = null
     private var homeWidgetPlugin: HomeWidgetPlugin? = null
 
@@ -437,6 +439,10 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        DictionaryBubblePlugin(this).also {
+            it.attach(flutterEngine.dartExecutor.binaryMessenger)
+            dictionaryBubblePlugin = it
+        }
         ScreenTranslatePlugin(this).also {
             it.attach(flutterEngine.dartExecutor.binaryMessenger)
             screenTranslatePlugin = it
@@ -1588,6 +1594,8 @@ class MainActivity : FlutterActivity() {
         cabinSystemAudioPlugin = null
         homeWidgetPlugin?.detach()
         homeWidgetPlugin = null
+        dictionaryBubblePlugin?.detach()
+        dictionaryBubblePlugin = null
         screenTranslatePlugin?.detach()
         screenTranslatePlugin = null
         openDictionaryDocuments.keys.toList().forEach(::closeDictionaryDocument)

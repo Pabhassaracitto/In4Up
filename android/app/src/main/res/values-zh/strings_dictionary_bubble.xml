@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">词典悬浮球</string>
+    <string name="dict_bubble_notification">点击悬浮球查词</string>
+    <string name="dict_bubble_stop">停止</string>
+    <string name="dict_bubble_error">无法启动词典悬浮球。</string>
+    <string name="dict_bubble_hint">输入单词或短语</string>
+    <string name="dict_bubble_search">查询</string>
+    <string name="dict_bubble_full">完整</string>
+    <string name="dict_bubble_close">关闭</string>
+    <string name="dict_bubble_invalid">最多输入 64 个字符。</string>
+    <string name="dict_bubble_wait">词典正在启动，请重试。</string>
+    <string name="dict_bubble_loading">正在查询…</string>
+    <string name="dict_bubble_retry">无法读取词典，请重试。</string>
+    <string name="dict_bubble_no_dict">没有启用的词典。</string>
+    <string name="dict_bubble_db_error">部分词典无法读取。</string>
+    <string name="dict_bubble_incomplete">预览不完整，请打开完整词典。</string>
+    <string name="dict_bubble_no_result">没有结果。</string>
+    <string name="dict_bubble_open_failed">无法打开应用，请手动打开 In4Up。</string>
+</resources>

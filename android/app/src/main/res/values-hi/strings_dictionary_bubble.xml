@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">शब्दकोश बबल</string>
+    <string name="dict_bubble_notification">शब्द खोजने के लिए बबल दबाएँ</string>
+    <string name="dict_bubble_stop">रोकें</string>
+    <string name="dict_bubble_error">शब्दकोश बबल शुरू नहीं हो सका।</string>
+    <string name="dict_bubble_hint">शब्द या वाक्यांश लिखें</string>
+    <string name="dict_bubble_search">खोजें</string>
+    <string name="dict_bubble_full">पूरा</string>
+    <string name="dict_bubble_close">बंद</string>
+    <string name="dict_bubble_invalid">अधिकतम 64 अक्षर लिखें।</string>
+    <string name="dict_bubble_wait">शब्दकोश शुरू हो रहा है; फिर से प्रयास करें।</string>
+    <string name="dict_bubble_loading">खोज रहे हैं…</string>
+    <string name="dict_bubble_retry">शब्दकोश नहीं पढ़ सके। फिर प्रयास करें।</string>
+    <string name="dict_bubble_no_dict">कोई शब्दकोश चालू नहीं है।</string>
+    <string name="dict_bubble_db_error">कुछ शब्दकोश नहीं पढ़ सके।</string>
+    <string name="dict_bubble_incomplete">पूर्वावलोकन अधूरा है। पूरा शब्दकोश खोलें।</string>
+    <string name="dict_bubble_no_result">कोई परिणाम नहीं।</string>
+    <string name="dict_bubble_open_failed">ऐप नहीं खुला। In4Up स्वयं खोलें।</string>
+</resources>

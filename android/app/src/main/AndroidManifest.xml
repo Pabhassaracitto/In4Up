@@ -253,6 +253,16 @@
                 android:value="Floating screen-translate bubble kept alive while the user browses other apps" />
         </service>
 
+        <!-- Explicitly enabled, non-exported lookup bubble; no screen capture. -->
+        <service
+            android:name="com.in4up.dictionary.DictionaryBubbleService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled floating dictionary lookup while using other apps" />
+        </service>
+
         <activity
             android:name="com.in4up.screentranslate.ScreenCaptureRequestActivity"
             android:exported="false"

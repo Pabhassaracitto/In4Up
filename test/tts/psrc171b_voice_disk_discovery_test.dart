@@ -63,10 +63,9 @@ void main() {
       await documents.delete(recursive: true);
     });
     test('WAV-only and clone voices appear before model import; order is stable', () async {
-      try {
       final preset = Directory(p.join(documents.path, 'vieneu_tts', 'voices', 'Binh'));
       await preset.create(recursive: true);
-      await File(p.join(preset.path, 'sample.wav')).writeAsBytes(List.filled(64, 0));
+      await File(p.join(preset.path, 'sample.wav')).writeAsBytes(List.filled(8192, 0));
       final clone = Directory(p.join(documents.path, 'vieneu_tts', 'cloned_voices', 'An'));
       await clone.create(recursive: true);
       await File(p.join(clone.path, 'ref_codes.txt')).writeAsString(_refCodes());
@@ -80,26 +79,13 @@ void main() {
       expect(engine.isInitialized, isFalse);
       expect(await File(p.join(preset.path, 'ref_codes.txt')).exists(), isFalse,
           reason: 'Opening/selecting a voice must not encode its WAV');
-      } catch (error) {
-        // CI log downloads are unavailable in the restricted agent sandbox.
-        // Keep the actual failure visible in the checks API, not just a count.
-        // ignore: avoid_print
-        print('\n::error title=VieNeu disk listing::$error');
-        rethrow;
-      }
     });
     test('model-only default stays available without spawning a worker', () async {
-      try {
       final voices = await engine.getAvailableVoices('vi-VN');
       expect(voices.single.origin, 'default');
       expect(await engine.resolveVoiceId(null), voices.single.id);
       expect(engine.isInitialized, isFalse);
       expect(await engine.getAvailableVoices('en-US'), isEmpty);
-      } catch (error) {
-        // ignore: avoid_print
-        print('\n::error title=VieNeu model-only listing::$error');
-        rethrow;
-      }
     });
   });
 

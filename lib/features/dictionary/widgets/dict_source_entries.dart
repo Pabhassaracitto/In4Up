@@ -7,8 +7,11 @@ import '../models/dict_entry.dart';
 import '../services/dictionary_service.dart';
 import '../services/dict_entry_links.dart';
 import '../services/dict_image_policy.dart';
+import '../services/dict_css_policy.dart';
+export '../services/dict_css_policy.dart' show safeDictionaryInlineStyle;
 import '../services/mdd_reader.dart';
 import 'dict_source_images.dart';
+import 'dict_source_styles.dart';
 
 /// Separate source entries, without the lossy sense limits of the quick view.
 /// Safe text subset plus optional bounded MDD images, not a full renderer:
@@ -46,7 +49,7 @@ class DictSourceEntries extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          context.uiText('Ảnh MDD thử nghiệm; chỉ hỗ trợ một số kiểu chữ, chưa hỗ trợ tệp CSS và âm thanh.'),
+          context.uiText('Ảnh MDD và kiểu chữ CSS thử nghiệm; chưa hỗ trợ âm thanh.'),
           style: TextStyle(color: Colors.grey[400], fontSize: 12),
         ),
         for (final entry in entries)
@@ -61,23 +64,26 @@ class DictSourceEntries extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
             children: <Widget>[
-              DictSourceImages(
+              DictSourceStyles(
                 dictId: entry.dictId,
-                definition: entry.definition,
-                contentBuilder: (context, images) {
-                  final spans = dictionaryTextSpans(entry.definition,
-                    images: images,
-                    imageError: context.uiText('Không thể hiển thị một số ảnh từ điển.'));
-                  const style = TextStyle(color: Colors.white, fontSize: 14, height: 1.55);
-                  return Align(
-                    alignment: Alignment.centerLeft,
-                    // SelectableText.rich accepts TextSpan only, not WidgetSpan.
-                    // SelectionArea allows the validated inline image widgets.
-                    child: images.isEmpty
-                        ? SelectableText.rich(spans, style: style)
-                        : material.SelectionArea(child: material.Text.rich(spans, style: style)),
-                  );
-                },
+                contentBuilder: (context, css) => DictSourceImages(
+                  dictId: entry.dictId,
+                  definition: entry.definition,
+                  contentBuilder: (context, images) {
+                    final spans = dictionaryTextSpans(entry.definition,
+                      images: images, css: css,
+                      imageError: context.uiText('Không thể hiển thị một số ảnh từ điển.'));
+                    const style = TextStyle(color: Colors.white, fontSize: 14, height: 1.55);
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      // SelectableText.rich accepts TextSpan only, not WidgetSpan.
+                      // SelectionArea allows the validated inline image widgets.
+                      child: images.isEmpty
+                          ? SelectableText.rich(spans, style: style)
+                          : material.SelectionArea(child: material.Text.rich(spans, style: style)),
+                    );
+                  },
+                ),
               ),
               if (onLookupWord != null &&
                   DictEntryLinks.extract(entry.definition).isNotEmpty) ...<Widget>[
@@ -113,6 +119,7 @@ class DictSourceEntries extends StatelessWidget {
 TextSpan dictionaryTextSpans(String definition, {
   Map<String, ImageProvider> images = const {},
   String imageError = '',
+  DictCssPolicy css = DictCssPolicy.empty,
 }) {
   // MDX record terminators are not visible content; older SQLite imports may
   // still contain them even after newer parsers are deployed.
@@ -203,7 +210,7 @@ TextSpan dictionaryTextSpans(String definition, {
       decoration: tag == 'u' ? TextDecoration.underline : null,
     );
     final inline = safeDictionaryInlineStyle(node.attributes['style']);
-    final nextStyle = style.merge(tagStyle).merge(inline);
+    final nextStyle = style.merge(tagStyle).merge(css.styleFor(node)).merge(inline);
     for (final child in node.nodes) {
       visit(child, nextStyle, pre || tag == 'pre', depth + 1);
     }
@@ -215,35 +222,4 @@ TextSpan dictionaryTextSpans(String definition, {
     visit(node, const TextStyle(), false, 0);
   }
   return TextSpan(children: spans);
-}
-
-/// Only inert typography declarations. Never interpret URLs, escapes, selectors,
-/// colors, fonts, sizing, layout, visibility, or external stylesheets.
-TextStyle safeDictionaryInlineStyle(String? css) {
-  if (css == null || css.length > 1024) return const TextStyle();
-  FontWeight? weight;
-  FontStyle? fontStyle;
-  TextDecoration? decoration;
-  for (final declaration in css.split(';').take(32)) {
-    final split = declaration.indexOf(':');
-    if (split < 1) continue;
-    final key = declaration.substring(0, split).trim().toLowerCase();
-    final value = declaration.substring(split + 1).trim().toLowerCase();
-    switch (key) {
-      case 'font-weight':
-        if (value == 'bold' || value == '700') weight = FontWeight.bold;
-        if (value == 'normal' || value == '400') weight = FontWeight.normal;
-        break;
-      case 'font-style':
-        if (value == 'italic') fontStyle = FontStyle.italic;
-        if (value == 'normal') fontStyle = FontStyle.normal;
-        break;
-      case 'text-decoration':
-        if (value == 'underline') decoration = TextDecoration.underline;
-        if (value == 'line-through') decoration = TextDecoration.lineThrough;
-        if (value == 'none') decoration = TextDecoration.none;
-        break;
-    }
-  }
-  return TextStyle(fontWeight: weight, fontStyle: fontStyle, decoration: decoration);
 }

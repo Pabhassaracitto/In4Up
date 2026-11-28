@@ -731,5 +731,9 @@
   "glModerationDone": "Đã xử lý",
   "glModerationFailed": "Xử lý thất bại"
 ,
-  "glUploadUnsupported": "Chưa upload trực tiếp được (chưa có Firebase Blaze). Pack đã build xong — hãy gửi file .i4upack cho chủ app."
+  "glUploadUnsupported": "Chưa upload trực tiếp được (chưa có Firebase Blaze). Pack đã build xong — hãy gửi file .i4upack cho chủ app.",
+  "glImportAlreadyInstalled": "Pack này đã được nhập vào Studio rồi.",
+  "glImportWhereVocab": "Xem trong Vườn Nhớ.",
+  "glImportWhereAudio": "Xem trong tab Nghe › Thư viện nghe.",
+  "glImportWhereImage": "Ảnh đã vào kho ảnh flashcard và gắn vào từ trùng khớp trong Vườn Nhớ."
 }

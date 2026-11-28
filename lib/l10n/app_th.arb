@@ -643,5 +643,9 @@
   "glModerationDone": "เสร็จแล้ว",
   "glModerationFailed": "การดำเนินการล้มเหลว"
 ,
-  "glUploadUnsupported": "อัปโหลดโดยตรงไม่ได้ (ไม่มี Firebase Blaze) แพ็กสร้างเสร็จแล้ว — โปรดส่งไฟล์ .i4upack ให้เจ้าของแอป"
+  "glUploadUnsupported": "อัปโหลดโดยตรงไม่ได้ (ไม่มี Firebase Blaze) แพ็กสร้างเสร็จแล้ว — โปรดส่งไฟล์ .i4upack ให้เจ้าของแอป",
+  "glImportAlreadyInstalled": "นำเข้าแพ็กนี้ไปยัง Studio แล้ว",
+  "glImportWhereVocab": "ดูได้ในสวนความจำ (Memory Garden)",
+  "glImportWhereAudio": "ดูได้ในแท็บฟัง › คลังเสียง",
+  "glImportWhereImage": "รูปภาพถูกบันทึกเข้าคลังรูปแฟลชการ์ดและผูกกับคำที่ตรงกันแล้ว"
 }

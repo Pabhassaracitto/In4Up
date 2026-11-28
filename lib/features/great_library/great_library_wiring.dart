@@ -7,6 +7,9 @@
 //
 // [vocabulary]: provider app-wide từ UI (context.read) — sink vocab PHẢI ghi
 // vào đúng instance app đang dùng, không tự new (lệch dữ liệu hiển thị).
+//
+// [onAudioLibraryChanged]: GLIB-005b — callback sau khi import audio để UI
+// reload AudioLibraryProvider (provider cache trong RAM); null = tự lo refresh.
 
 import 'great_library_wiring_stub.dart'
     if (dart.library.io) 'great_library_wiring_io.dart' as impl;
@@ -16,5 +19,9 @@ import 'great_library_controller.dart';
 
 Future<GreatLibraryController> createGreatLibraryController({
   VocabularyProvider? vocabulary,
+  Future<void> Function()? onAudioLibraryChanged,
 }) =>
-    impl.createGreatLibraryControllerImpl(vocabulary: vocabulary);
+    impl.createGreatLibraryControllerImpl(
+      vocabulary: vocabulary,
+      onAudioLibraryChanged: onAudioLibraryChanged,
+    );

@@ -697,5 +697,9 @@
   "glModerationDone": "पूर्ण",
   "glModerationFailed": "कार्रवाई विफल"
 ,
-  "glUploadUnsupported": "सीधा अपलोड उपलब्ध नहीं (Firebase Blaze नहीं)। पैक बन गया है — .i4upack फ़ाइल मालिक को भेजें।"
+  "glUploadUnsupported": "सीधा अपलोड उपलब्ध नहीं (Firebase Blaze नहीं)। पैक बन गया है — .i4upack फ़ाइल मालिक को भेजें।",
+  "glImportAlreadyInstalled": "यह पैक पहले से Studio में इम्पोर्ट हो चुका है।",
+  "glImportWhereVocab": "इसे Memory Garden में देखें।",
+  "glImportWhereAudio": "इसे Listen टैब › Audio Library में देखें।",
+  "glImportWhereImage": "इमेज फ़्लैशकार्ड इमेज बैंक में सहेजी गईं और मेल खाते शब्दों से जोड़ी गईं।"
 }

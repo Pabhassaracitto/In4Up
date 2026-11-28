@@ -189,7 +189,11 @@
     "glReasonHint",
     "glModerationDone",
     "glModerationFailed",
-    "glUploadUnsupported"
+    "glUploadUnsupported",
+    "glImportAlreadyInstalled",
+    "glImportWhereVocab",
+    "glImportWhereAudio",
+    "glImportWhereImage"
   ],
   "keepEnglishByLocale": {
     "hi": [

@@ -16,6 +16,8 @@ import 'services/pack_storage_http.dart';
 
 Future<GreatLibraryController> createGreatLibraryControllerImpl({
   VocabularyProvider? vocabulary,
+  // Web: import tắt nên không cần callback refresh thư viện nghe.
+  Future<void> Function()? onAudioLibraryChanged,
 }) async {
   final catalog = GlCatalogService(
     transport: CompositeGlCatalogTransport([

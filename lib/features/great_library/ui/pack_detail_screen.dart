@@ -18,6 +18,7 @@ import '../models/gl_pack_entry.dart';
 import '../models/pack_manifest.dart';
 import '../services/pack_content.dart';
 import '../services/pack_download_manager.dart';
+import '../services/pack_import_service.dart';
 
 class PackDetailScreen extends StatelessWidget {
   const PackDetailScreen({
@@ -140,10 +141,30 @@ class PackDetailScreen extends StatelessWidget {
             if (result != null) ...[
               const SizedBox(height: 8),
               Text(
-                result.isSuccess
-                    ? l10n.glImportedCount(result.affected)
-                    : l10n.glImportFailed,
+                // alreadyInstalled KHÔNG phải "nhập 0 mục" — pack đã có sẵn.
+                switch (result.status) {
+                  PackImportStatus.alreadyInstalled =>
+                    l10n.glImportAlreadyInstalled,
+                  _ when result.isSuccess =>
+                    l10n.glImportedCount(result.affected),
+                  _ => l10n.glImportFailed,
+                },
               ),
+              // GLIB-005b — chỉ đường tới nơi xem nội dung vừa nhập.
+              if (result.isSuccess &&
+                  result.status != PackImportStatus.alreadyInstalled)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    switch (entry.manifest.type) {
+                      PackType.vocab => l10n.glImportWhereVocab,
+                      PackType.audio => l10n.glImportWhereAudio,
+                      PackType.image => l10n.glImportWhereImage,
+                      null => '',
+                    },
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ),
               // Mã lỗi thô (content-not-array, sink-*, …) để chụp màn hình
               // báo lỗi — không dịch vì là diagnostics cho dev/owner.
               if (!result.isSuccess && result.errorMessage != null)

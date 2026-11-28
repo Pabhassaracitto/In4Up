@@ -10,6 +10,7 @@
 import 'dart:async';
 
 import '../../../core/language/localized_material.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../mascot_proactive_rules.dart';
 import '../mascot_proactive_service.dart';
 
@@ -186,12 +187,17 @@ class _CloseButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Icon(
-          Icons.close_rounded,
-          size: 14,
-          color: Colors.white.withValues(alpha: 0.6),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: AppSpacing.minTouchTarget,
+          minHeight: AppSpacing.minTouchTarget,
+        ),
+        child: Center(
+          child: Icon(
+            Icons.close_rounded,
+            size: 16,
+            color: Colors.white.withValues(alpha: 0.65),
+          ),
         ),
       ),
     );

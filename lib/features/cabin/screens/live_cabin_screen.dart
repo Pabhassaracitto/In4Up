@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import '../services/cabin_android_capture.dart';
@@ -240,12 +241,13 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         (_service.isListening || _service.isStartingSystemAudio)) return;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -737,15 +739,18 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         HapticFeedback.selectionClick();
         showModalBottomSheet(
           context: context,
-          backgroundColor: const Color(0xFF1A1A2E),
+          backgroundColor: AppColors.surfaceModal,
           isScrollControlled: true,
           useSafeArea: true,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
-          builder: (ctx) => TranslationEngineSettingsSheet(
-            service: transService,
-            accentColor: const Color(0xFF00E676),
+          builder: (ctx) => SafeArea(
+            top: false,
+            child: TranslationEngineSettingsSheet(
+              service: transService,
+              accentColor: const Color(0xFF00E676),
+            ),
           ),
         ).then((_) {
           if (mounted) setState(() {});

@@ -1,12 +1,13 @@
 // lib/screens/understand_mode/sheets/loop_control_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/providers/player_provider.dart';
 
 void showLoopControlSheet(BuildContext context, PlayerProvider player) {
   showModalBottomSheet(
     context: context,
-    backgroundColor: const Color(0xFF1C2436),
+    backgroundColor: AppColors.surfaceModal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),

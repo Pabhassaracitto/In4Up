@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../models/dict_entry.dart';
@@ -58,23 +59,26 @@ class DictEntryDetailSheet extends StatelessWidget {
   }) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF141A28),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.92,
-        child: DictEntryDetailSheet(
-          word: word,
-          entries: entries,
-          lookupReport: lookupReport,
-          fallbackIpa: ipa,
-          fallbackMeaning: meaning,
-          partOfSpeech: partOfSpeech,
-          originLabel: originLabel,
-          onSpeak: onSpeak,
+      builder: (_) => SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: 0.92,
+          child: DictEntryDetailSheet(
+            word: word,
+            entries: entries,
+            lookupReport: lookupReport,
+            fallbackIpa: ipa,
+            fallbackMeaning: meaning,
+            partOfSpeech: partOfSpeech,
+            originLabel: originLabel,
+            onSpeak: onSpeak,
+          ),
         ),
       ),
     );

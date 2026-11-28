@@ -1,6 +1,7 @@
 // lib/features/learn_by_heart/screens/active_recall_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
@@ -168,9 +169,9 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
     final l10n = LearnByHeartL10n.of(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.surfaceElevated,
         elevation: 0,
         title: Text(
           item.title,
@@ -451,7 +452,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.4)),
       ),

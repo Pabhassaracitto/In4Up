@@ -1,6 +1,7 @@
 // lib/screens/memory_mode/sheets/word_detail_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
@@ -496,7 +497,7 @@ class WordDetailSheet extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
           'Xóa từ này?',

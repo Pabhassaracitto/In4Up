@@ -652,7 +652,10 @@ class _ExtendedControls extends StatelessWidget {
               context: context,
               isScrollControlled: true,
               backgroundColor: Colors.transparent,
-              builder: (context) => const SaveSegmentDialog(),
+              builder: (context) => const SafeArea(
+                top: false,
+                child: SaveSegmentDialog(),
+              ),
             );
           },
         ),

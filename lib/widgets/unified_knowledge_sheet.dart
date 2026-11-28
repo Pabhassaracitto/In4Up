@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 
@@ -24,11 +25,14 @@ class UnifiedKnowledgeSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => UnifiedKnowledgeSheet(word: word),
+      builder: (_) => SafeArea(
+        top: false,
+        child: UnifiedKnowledgeSheet(word: word),
+      ),
     );
   }
 

@@ -15,6 +15,7 @@
 // (1 dòng/ngôn ngữ) ⇒ 17 ngôn ngữ gói trong nửa màn hình thay vì 35 dòng.
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../engines/tts_engine.dart' show TtsVoice;
 import '../reader_voice_preference.dart';
@@ -35,18 +36,21 @@ Future<ReaderVoicePreference?> showVoicePickerSheet(
 }) {
   return showModalBottomSheet<ReaderVoicePreference>(
     context: context,
-    backgroundColor: const Color(0xFF1A1A2E),
+    backgroundColor: AppColors.surfaceModal,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (_) => _VoicePickerSheet(
-      title: title,
-      engineId: engineId,
-      voices: voices,
-      inheritLabel: inheritLabel,
-      selectedVoiceId: selectedVoiceId,
+    builder: (_) => SafeArea(
+      top: false,
+      child: _VoicePickerSheet(
+        title: title,
+        engineId: engineId,
+        voices: voices,
+        inheritLabel: inheritLabel,
+        selectedVoiceId: selectedVoiceId,
+      ),
     ),
   );
 }

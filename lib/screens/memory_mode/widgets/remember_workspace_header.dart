@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../../../widgets/collapsible_action_bar.dart';
 
@@ -80,7 +81,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
         ),

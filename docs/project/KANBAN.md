@@ -10810,3 +10810,40 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   locale (json 4351 keys); test mới `mascot_bubble_visibility_test.dart`
   6 case (Hive temp thật: mặc định hiện · ẩn+bền · bật lại+bền · load()
   đọc đúng prefs · box chưa mở ⇒ hiện · no-notify cùng giá trị).
+- 2026-11-24 | HIG-SPRINT-5C & LIQUID-GLASS-V2 | doing→done | agent `arena/73050ed9-in4up` |
+  Rebase sạch từ `arena/01a0251e-in4up` (`a2ae9bb`, sau REL-1.31.0, PRON-DIFF/SHADOW/WORD,
+  PLAN-054 & MASCOT 1.31 fixes), hoàn tất **HIG-SPRINT-5C** (60 tệp) + **nâng cấp
+  Hiệu ứng gương Apple (Liquid Glass V2)**:
+  1. **Liquid Glass V2 (`app_glass.dart`, `main_shell.dart`, `shell_ui_settings_screen.dart`,
+     `home_screen.dart`, `continue_learning_card.dart`, `focus_streak_card.dart`,
+     `memory_garden_card.dart`, `knowledge_graph_preview.dart`, `mascot_chat_sheet.dart`)**:
+     khắc phục phản hồi chủ dự án *«chọn hiệu ứng gương nhưng không thấy khác biệt nhiều»*
+     do trước đó (a) AppBar & BottomNav nằm trong `Column` đặc không chồng đè lên nội dung
+     cuộn nên `BackdropFilter` chỉ làm mờ nền đen trơn `bgBase`, (b) độ đục `0.74–0.84` quá đặc,
+     (c) các thẻ Bento ở Home/Settings chưa nối `AppleBentoCard`:
+     - Chuyển AppBar & BottomNav sang chế độ **translucent floating over-scroll** khi bật
+       Liquid Glass (kèm hào quang khúc xạ ambient sau vùng cuộn) để nội dung cuộn bên dưới
+       thực sự ánh xuyên qua lớp kính mờ `sigma=24`.
+     - Tinh chỉnh công thức quang học gương Apple: lớp kính trong trẻo hơn (`0.42–0.56`),
+       viền phản quang đỉnh sáng rõ (`0.34`), ánh chéo thuỷ tinh (diagonal sheen) + viền sáng
+       nội thất mảnh.
+     - Thêm **Khung xem trước trực tiếp (Live Glass Preview)** ngay trong màn Cài đặt giao diện
+       shell để bấm công tắc thấy sự khác biệt tức thì, đồng thời áp dụng kính mờ đồng bộ lên
+       các thẻ Bento trên Trang chủ, các thẻ cài đặt và khung chat Sara.
+  2. **Mascot P3/P4 & Main Shell (`main_shell.dart`, `mascot_chat_sheet.dart`,
+     `mascot_proactive_chip.dart`)**: nâng cấp đích bấm mic / gửi / dừng đọc /
+     đóng sheet & nút bỏ qua chip gợi ý của Sara lên chuẩn **44×44pt**
+     (`AppSpacing.minTouchTarget`), bọc `SafeArea(top: false)` cho
+     `MascotChatSheet` & sheet lộ trình hướng dẫn, chuẩn hóa bề mặt
+     `AppColors.surfaceElevated`.
+  3. **Đồng bộ `AppColors` (`bgBase` / `surfaceElevated` / `surfaceModal`) &
+     `SafeArea(top: false)` cho Modal Bottom Sheets / Dialogs xuyên suốt 14
+     phân hệ**: Home Widgets & Quick Capture, STT Settings, Understand Mode & AI Coach,
+     Remember / Memory Mode, Learn-by-Heart, Listen & Speak Mode, Text Library & Drawer,
+     Shared Widgets, Dictionary, Grammar, Translation & Glossary, TTS & Voice Picker,
+     OCR, Live Cabin, Shadowing, Screen Translate & Dharma Library.
+  4. **Bảo toàn 100% bất biến kiểm thử & Rule #5**: `0` vi phạm `fontSize < 11`
+     trên toàn bộ `lib/`; giữ nguyên các màu/khóa neo trong bộ test tương tác
+     (`vocabulary_tools_interaction_test`, `pdf_reader_theme_test`,
+     `speak_mode_layout_test`, `mascot/*`).
+

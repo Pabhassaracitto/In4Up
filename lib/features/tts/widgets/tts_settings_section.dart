@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/screens/settings/ai_providers_screen.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -1146,7 +1147,7 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
                     // `items` — giọng ghim có thể đến từ danh mục LIVE (đã
                     // fetch mạng) mà catalog offline không có.
                     value: pinnedInCatalog == null ? null : _pinnedVoice,
-                    dropdownColor: const Color(0xFF1A1A2E),
+                    dropdownColor: AppColors.surfaceModal,
                     underline: const SizedBox.shrink(),
                     style: const TextStyle(fontSize: 11.5, color: Colors.white),
                     items: [
@@ -2496,7 +2497,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: const Color(0xFF1A1A2E),
+          backgroundColor: AppColors.surfaceModal,
           title: const Text('Không đọc được thư mục giọng',
               style: TextStyle(fontSize: 14)),
           content: Text('$e', style: const TextStyle(fontSize: 11)),
@@ -2546,7 +2547,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         title: const Text('Vì sao giọng không hiện?', style: TextStyle(fontSize: 14)),
         content: SingleChildScrollView(
           child: SelectableText(

@@ -2,6 +2,7 @@
 
 import 'dart:math';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../features/vocab_image/vocab_image_picker_sheet.dart';
@@ -807,7 +808,7 @@ class _BackFace extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: Color(0xFF4CAF50).withValues(alpha: 0.3),
@@ -1104,7 +1105,7 @@ class _PresenterHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(
             color: stage.primaryColor.withValues(alpha: 0.2),

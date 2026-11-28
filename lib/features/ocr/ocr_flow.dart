@@ -19,6 +19,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -430,7 +431,7 @@ class _OcrProgressState extends State<_OcrProgress> {
       // handle mới gỡ route, nếu không trạng thái UI và route lệch nhau.
       canPop: false,
       child: Dialog(
-        backgroundColor: const Color(0xFF0D1520),
+        backgroundColor: AppColors.surfaceModal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 26),

@@ -13,6 +13,7 @@
 import 'dart:io' show File;
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import 'ocr_ai_refine_service.dart';
 
@@ -233,7 +234,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
             : null;
 
     return Dialog(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: ConstrainedBox(

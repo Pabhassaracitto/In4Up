@@ -26,6 +26,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/foundation.dart' show visibleForTesting, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../tts/tts_service.dart';
@@ -85,8 +86,8 @@ class DictionaryScreen extends StatefulWidget {
 }
 
 class _DictionaryScreenState extends State<DictionaryScreen> {
-  static const Color _bg = Color(0xFF080B1A);
-  static const Color _surface = Color(0xFF111827);
+  static const Color _bg = AppColors.bgBase;
+  static const Color _surface = AppColors.surfaceElevated;
   static const Color _accent = Color(0xFF2196F3);
   static const Color _accentLight = Color(0xFF64B5F6);
 

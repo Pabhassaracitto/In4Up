@@ -15,6 +15,7 @@
 // NOTE: chỉ import localized_material.dart (export material + Text shim +
 // uiText). Import thêm material trực tiếp sẽ làm tên `Text` ambiguous.
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../../screens/ai_chat/ai_chat_screen.dart';
 import 'understand_ai_context.dart';
@@ -40,7 +41,7 @@ Future<void> showUnderstandAiCoachSheet({
 }) async {
   await showModalBottomSheet(
     context: context,
-    backgroundColor: const Color(0xFF1A1A2E),
+    backgroundColor: AppColors.surfaceModal,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -283,7 +284,7 @@ class _ContextPreviewCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF11162A),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: const Color(0xFFB388FF).withValues(alpha: 0.22),

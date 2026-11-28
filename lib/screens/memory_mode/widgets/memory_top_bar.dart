@@ -1,6 +1,7 @@
 // lib/screens/memory_mode/widgets/memory_top_bar.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../widgets/sync_status_badge.dart';
@@ -19,7 +20,7 @@ class MemoryTopBar extends StatelessWidget {
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(
             color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
@@ -100,7 +101,7 @@ class MemoryTopBar extends StatelessWidget {
   void _showSortMenu(BuildContext context, MemoryController controller) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1C2436),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

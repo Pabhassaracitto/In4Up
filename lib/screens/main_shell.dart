@@ -2336,9 +2336,12 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: AppColors.bgBase,
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppGlassSettings.enabled,
+      builder: (context, glassOn, _) => Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: AppColors.bgBase,
+        extendBody: glassOn,
       // Keep the physical drawer side paired with the content-tab side. The
       // same preference also controls the bottom navigation order.
       drawer: _listenFirst
@@ -2349,19 +2352,26 @@ class _MainShellState extends State<MainShell> {
           : const AudioLibraryDrawer(isLeft: false),
       drawerEnableOpenDragGesture: !_isHome,
       endDrawerEnableOpenDragGesture: !_isHome,
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            Column(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: AppleGlassAmbientBackdrop(
+              accentColor: _isHome ? AppColors.accentPrimary : _currentAccent,
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Stack(
               children: [
-                _buildAppBar(context),
-                _buildWorkspaceHeader(context),
-                Expanded(
-                  child: ClipRect(
-                    child: _buildCurrentScreen(),
-                  ),
-                ),
+                Column(
+                  children: [
+                    _buildAppBar(context),
+                    _buildWorkspaceHeader(context),
+                    Expanded(
+                      child: ClipRect(
+                        child: _buildCurrentScreen(),
+                      ),
+                    ),
                 if (_shouldShowShellMiniPlayer)
                   Consumer<PlayerProvider>(
                     builder: (context, player, _) {
@@ -2416,7 +2426,12 @@ class _MainShellState extends State<MainShell> {
                           player.clearCurrentSong();
                         },
                         child: MiniPlayer(
-                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          margin: EdgeInsets.fromLTRB(
+                            12,
+                            0,
+                            12,
+                            glassOn ? 74 : 8,
+                          ),
                           onTap: () => _setListenMode(0),
                         ),
                       );
@@ -2434,7 +2449,8 @@ class _MainShellState extends State<MainShell> {
             if (_mascotBubbleVisible)
               Positioned(
                 right: 14,
-                bottom: _shouldShowShellMiniPlayer ? 78 : 12,
+                bottom: (_shouldShowShellMiniPlayer ? 78.0 : 12.0) +
+                    (glassOn ? 66.0 : 0.0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -2453,10 +2469,13 @@ class _MainShellState extends State<MainShell> {
                   ],
                 ),
               ),
-          ],
-        ),
+              ],
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: _buildBottomNav(context),
+      ),
     );
   }
 
@@ -2525,13 +2544,15 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       solidColor: AppColors.surfaceElevated,
-      accentTint: _isHome ? null : _currentAccent,
+      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+      sigma: 26,
+      glassAlpha: 0.40,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       border: Border(
         bottom: BorderSide(
           color: _isHome
-              ? Colors.white.withValues(alpha: 0.06)
-              : _currentAccent.withValues(alpha: 0.2),
+              ? Colors.white.withValues(alpha: 0.16)
+              : _currentAccent.withValues(alpha: 0.28),
         ),
       ),
       child: Row(
@@ -3078,10 +3099,13 @@ class _MainShellState extends State<MainShell> {
     final selectedIndex = isListen ? _listenModeIndex : _readModeIndex;
     final accent = _currentAccent;
 
-    return Container(
+    return AppleGlassSurface(
       key: ValueKey('mode-switch-${_currentTab.name}-$selectedIndex'),
+      solidColor: AppColors.surfaceElevated,
+      accentTint: accent,
+      sigma: 22,
+      glassAlpha: 0.42,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      color: const Color(0xFF111827),
       child: Row(
         children: [
           Expanded(
@@ -3221,12 +3245,14 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       solidColor: AppColors.surfaceElevated,
-      accentTint: _isHome ? null : _currentAccent,
+      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+      sigma: 26,
+      glassAlpha: 0.40,
       border: Border(
         top: BorderSide(
           color: _isHome
-              ? Colors.white.withValues(alpha: 0.06)
-              : _currentAccent.withValues(alpha: 0.2),
+              ? Colors.white.withValues(alpha: 0.16)
+              : _currentAccent.withValues(alpha: 0.28),
         ),
       ),
       child: SafeArea(
@@ -3320,18 +3346,21 @@ class _WorkspaceHeaderSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AppleGlassSurface(
       key: const Key('workspace-context-header'),
-      width: double.infinity,
+      solidColor: const Color(0xFF101827),
+      accentTint: accent,
+      sigma: 22,
+      glassAlpha: 0.44,
       // AUDIT-2026-10-20 (mục 5): padding gọn hơn để dành chỗ cho nội dung.
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF101827),
-        border: Border(
-          bottom: BorderSide(color: accent.withValues(alpha: 0.14)),
-        ),
+      border: Border(
+        bottom: BorderSide(color: accent.withValues(alpha: 0.22)),
       ),
-      child: child,
+      child: SizedBox(
+        width: double.infinity,
+        child: child,
+      ),
     );
   }
 }

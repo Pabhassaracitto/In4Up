@@ -1,6 +1,7 @@
 // lib/features/learn_by_heart/screens/learn_by_heart_hub_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
@@ -152,12 +153,13 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
   void _openSyncSheet(LearnByHeartProvider provider, LearnByHeartL10n l10n) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (sheetCtx) {
         return SafeArea(
+          top: false,
           child: Consumer<LearnByHeartProvider>(
             builder: (context, prov, _) => Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
@@ -320,9 +322,9 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     final l10n = LearnByHeartL10n.of(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.surfaceElevated,
         elevation: 0,
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -676,7 +678,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDue ? const Color(0xFF4CAF50).withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.06),

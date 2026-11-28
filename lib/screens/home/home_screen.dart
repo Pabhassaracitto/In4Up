@@ -6,6 +6,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 
 import '../../core/responsive/app_responsive.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_glass.dart';
 import '../settings/stt_model_settings_screen.dart';
 import '../../services/auth_service.dart';
 import 'quick_capture/quick_capture_sheet.dart';
@@ -134,9 +135,13 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          Positioned(
-            right: 16,
-            bottom: 16,
+          ValueListenableBuilder<bool>(
+            valueListenable: AppGlassSettings.enabled,
+            builder: (context, glassOn, child) => Positioned(
+              right: 16,
+              bottom: glassOn ? 82 : 16,
+              child: child!,
+            ),
             child: _buildOmniMicrophone(),
           ),
         ],
@@ -482,10 +487,13 @@ class _AnimatedBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const RepaintBoundary(
-      child: CustomPaint(
-        painter: _BackgroundPainter(0.5),
-        child: SizedBox.expand(),
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppGlassSettings.enabled,
+      builder: (context, glassOn, _) => RepaintBoundary(
+        child: CustomPaint(
+          painter: _BackgroundPainter(0.5, glassMode: glassOn),
+          child: const SizedBox.expand(),
+        ),
       ),
     );
   }
@@ -493,25 +501,31 @@ class _AnimatedBackground extends StatelessWidget {
 
 class _BackgroundPainter extends CustomPainter {
   final double t;
+  final bool glassMode;
 
-  const _BackgroundPainter(this.t);
+  const _BackgroundPainter(this.t, {this.glassMode = false});
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 80);
+      ..maskFilter = MaskFilter.blur(
+        BlurStyle.normal,
+        glassMode ? 65 : 80,
+      );
 
-    paint.color = const Color(0xFF6C63FF).withValues(alpha: 0.1);
+    paint.color =
+        const Color(0xFF6C63FF).withValues(alpha: glassMode ? 0.24 : 0.1);
     canvas.drawCircle(
       Offset(
         size.width * (0.3 + 0.1 * math.sin(t * 2 * math.pi)),
         size.height * (0.2 + 0.1 * math.cos(t * 2 * math.pi)),
       ),
-      size.width * 0.4,
+      size.width * 0.42,
       paint,
     );
 
-    paint.color = const Color(0xFF2196F3).withValues(alpha: 0.08);
+    paint.color =
+        const Color(0xFF2196F3).withValues(alpha: glassMode ? 0.20 : 0.08);
     canvas.drawCircle(
       Offset(
         size.width * (0.8 + 0.1 * math.cos(t * 2 * math.pi)),
@@ -520,10 +534,20 @@ class _BackgroundPainter extends CustomPainter {
       size.width * 0.5,
       paint,
     );
+
+    if (glassMode) {
+      paint.color = const Color(0xFF34D399).withValues(alpha: 0.14);
+      canvas.drawCircle(
+        Offset(size.width * 0.2, size.height * 0.78),
+        size.width * 0.36,
+        paint,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BackgroundPainter oldDelegate) =>
+      oldDelegate.glassMode != glassMode || oldDelegate.t != t;
 }
 
 class _FirebaseAuthButton extends StatelessWidget {

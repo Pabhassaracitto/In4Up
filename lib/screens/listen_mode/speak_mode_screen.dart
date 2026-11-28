@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -47,7 +48,7 @@ class _SpeakModeScreenState extends State<SpeakModeScreen> {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF080B1A),
+      color: AppColors.bgBase,
       child: Consumer2<PlayerProvider, ShadowingProvider>(
         builder: (context, player, shadowing, _) {
           final hasAudio = player.currentSongPath != null;
@@ -1026,7 +1027,7 @@ class _HistoryTile extends StatelessWidget {
       BuildContext context, ShadowingHistoryEntry entry) async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF121827),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1034,6 +1035,7 @@ class _HistoryTile extends StatelessWidget {
       builder: (context) {
         final exportText = _buildExportText(entry, context);
         return SafeArea(
+          top: false,
           child: DraggableScrollableSheet(
             expand: false,
             initialChildSize: 0.75,

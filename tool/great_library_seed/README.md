@@ -10,9 +10,20 @@ python3 tool/great_library_seed/build_seed_packs.py
 # → tool/great_library_seed/dist/*.i4upack + catalog_seed.json
 ```
 
+## Contract data/ (v1 — khớp `pack_content.dart`)
+
+`data/entries.json` / `data/tracks.json` / `data/items.json` là **JSON ARRAY
+TRẦN** (`[{...}, ...]`) — KHÔNG bọc object `{'schema': ...}` (bug 2026-11-24:
+wrapper object làm app ném `content-not-array` → preview trống + import
+"Nhập thất bại"). `manifest.json` phải có `payloadSha256` = sha256 theo thứ
+tự tên sort của `f'{name}\n{len}\n' + bytes` trên mọi entry data/+media/
+(khớp `_hashPayload` trong `pack_file.dart`) — validator recompute và FAIL
+nếu lệch.
+
 AT GLIB-008: **mọi pack parse pass validator** (khắc `PackFile.build` +
-`PackContent.parse`) và license/attribution đầy đủ — script in FAIL nếu
-vi phạm, exit code ≠ 0.
+`PackContent.parse` + `PackFile.verify`) và license/attribution đầy đủ —
+script in FAIL nếu vi phạm, exit code ≠ 0 (workflow seed release dựa vào
+đây để chặn upload pack hỏng).
 
 ## 22 pack (ideation §9.3)
 
@@ -43,10 +54,11 @@ vi phạm, exit code ≠ 0.
 
 ## Publish (owner, 1 lần)
 
-`seed_publish.py` upload 22 pack + ghi `gl_packs/*` từ `catalog_seed.json`
-(cần service account + `pip install firebase-admin`). Trước đó owner phải
-deploy Firestore/Storage rules theo `docs/great_library_firestore_schema.md`
-§4 — **đây là việc owner vẫn nợ**; chưa deploy thì catalog đọc không ra.
+GLIB-008b: pack + `catalog_seed.json` host trên **GitHub Release `gl-seed-v1`**
+(không cần Firebase Storage/Blaze) — chạy workflow "Seed Thư Viện Chung lên
+GitHub Release" (tự chạy khi push thay đổi trong `tool/great_library_seed/`;
+script FAIL → không upload). `seed_publish.py` (Firestore + service account)
+chỉ còn dùng nếu owner muốn mirror catalog vào Firestore.
 
 ## Test
 

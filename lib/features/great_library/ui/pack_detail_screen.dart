@@ -144,6 +144,16 @@ class PackDetailScreen extends StatelessWidget {
                     ? l10n.glImportedCount(result.affected)
                     : l10n.glImportFailed,
               ),
+              // Mã lỗi thô (content-not-array, sink-*, …) để chụp màn hình
+              // báo lỗi — không dịch vì là diagnostics cho dev/owner.
+              if (!result.isSuccess && result.errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    result.errorMessage!,
+                    style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+                  ),
+                ),
             ],
           ] else ...[
             const SizedBox(height: 8),

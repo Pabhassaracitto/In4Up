@@ -701,5 +701,6 @@
   "glImportAlreadyInstalled": "මෙම පැකේජය දැනටමත් Studio වෙත ආයාත කර ඇත.",
   "glImportWhereVocab": "Memory Garden එකේ බලන්න.",
   "glImportWhereAudio": "Listen ටැබය › Audio Library එකේ බලන්න.",
-  "glImportWhereImage": "පින්තූර ෆ්ලෑෂ්කාඩ් පින්තූර තොගයට සුරැකී ගැලපෙන වචනවලට බැඳ ඇත."
+  "glImportWhereImage": "පින්තූර ෆ්ලෑෂ්කාඩ් පින්තූර තොගයට සුරැකී ගැලපෙන වචනවලට බැඳ ඇත.",
+  "glImportAgain": "නැවත ආයාත කරන්න"
 }

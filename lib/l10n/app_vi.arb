@@ -735,5 +735,6 @@
   "glImportAlreadyInstalled": "Pack này đã được nhập vào Studio rồi.",
   "glImportWhereVocab": "Xem trong Vườn Nhớ.",
   "glImportWhereAudio": "Xem trong tab Nghe › Thư viện nghe.",
-  "glImportWhereImage": "Ảnh đã vào kho ảnh flashcard và gắn vào từ trùng khớp trong Vườn Nhớ."
+  "glImportWhereImage": "Ảnh đã vào kho ảnh flashcard và gắn vào từ trùng khớp trong Vườn Nhớ.",
+  "glImportAgain": "Nhập lại"
 }

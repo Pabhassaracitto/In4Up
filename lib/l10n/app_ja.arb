@@ -647,5 +647,6 @@
   "glImportAlreadyInstalled": "このパックはすでに Studio にインポートされています。",
   "glImportWhereVocab": "「単語ガーデン」で確認できます。",
   "glImportWhereAudio": "「リッスン」タブ ›「オーディオライブラリ」で確認できます。",
-  "glImportWhereImage": "画像はフラッシュカード画像バンクに保存され、一致する単語に関連付けられました。"
+  "glImportWhereImage": "画像はフラッシュカード画像バンクに保存され、一致する単語に関連付けられました。",
+  "glImportAgain": "再インポート"
 }

@@ -193,7 +193,8 @@
     "glImportAlreadyInstalled",
     "glImportWhereVocab",
     "glImportWhereAudio",
-    "glImportWhereImage"
+    "glImportWhereImage",
+    "glImportAgain"
   ],
   "keepEnglishByLocale": {
     "hi": [

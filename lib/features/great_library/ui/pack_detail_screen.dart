@@ -132,11 +132,18 @@ class PackDetailScreen extends StatelessWidget {
           // GLIB-005: nhập pack vào Studio (vocab/audio/ảnh). Web stub tắt.
           if (controller.canImport) ...[
             FilledButton.icon(
+              // Pack đã cài → nút chuyển thành "Nhập lại" (force: chạy lại
+              // sink additive — chữa pack nhập bằng bản app cũ).
               onPressed: importing
                   ? null
-                  : () => controller.importDownloaded(entry.packId),
+                  : () => controller.importDownloaded(entry.packId,
+                      force: controller.isInstalled(entry.packId)),
               icon: const Icon(Icons.input_rounded),
-              label: Text(importing ? l10n.glImporting : l10n.glImport),
+              label: Text(importing
+                  ? l10n.glImporting
+                  : (controller.isInstalled(entry.packId)
+                      ? l10n.glImportAgain
+                      : l10n.glImport)),
             ),
             if (result != null) ...[
               const SizedBox(height: 8),

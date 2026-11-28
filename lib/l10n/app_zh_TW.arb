@@ -701,5 +701,6 @@
   "glImportAlreadyInstalled": "此內容包已匯入 Studio。",
   "glImportWhereVocab": "可在『記憶花園』中查看。",
   "glImportWhereAudio": "可在『聆聽』分頁 ›『音訊庫』中查看。",
-  "glImportWhereImage": "圖片已存入字卡圖庫，並連結到相符的單字。"
+  "glImportWhereImage": "圖片已存入字卡圖庫，並連結到相符的單字。",
+  "glImportAgain": "重新匯入"
 }

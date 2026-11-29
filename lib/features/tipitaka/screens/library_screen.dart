@@ -16,6 +16,8 @@ import 'package:in4up/features/tipitaka/services/reading_position_store.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_markup.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_language_resolver.dart';
 import 'package:in4up/features/tipitaka/widgets/opentipitaka_credit.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_word_difficulty_store.dart';
+import 'package:in4up/features/tipitaka/widgets/vocabulary_difficulty_rail.dart';
 
 // Source divisions are independent of the collection_id assigned by older
 // importers (which put every unrecognised table under Sutta).
@@ -160,6 +162,7 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
   void initState() {
     super.initState();
     TipitakaDb.importRevision.addListener(_onDatabaseImported);
+    unawaited(TipitakaWordDifficultyStore.instance.ensureLoaded());
     _load();
   }
 
@@ -1045,33 +1048,32 @@ class _BookTreeNodeState extends State<_BookTreeNode> {
         },
         leading: const Icon(Icons.library_books_outlined),
         title: Text(widget.book.displayTitle(language)),
-        subtitle: edition.isEmpty
-            ? null
-            : Padding(
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (edition.isNotEmpty)
+              Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .secondaryContainer
-                          .withValues(alpha: .55),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      edition,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSecondaryContainer,
-                          ),
-                    ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.secondaryContainer
+                        .withValues(alpha: .55),
+                    borderRadius: BorderRadius.circular(6),
                   ),
+                  child: Text(edition,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSecondaryContainer,
+                      )),
                 ),
               ),
+            VocabularyDifficultyRail(
+              store: TipitakaWordDifficultyStore.instance,
+              bookKey: tipitakaVocabularyBookKey(widget.book),
+            ),
+          ],
+        ),
         trailing: IconButton(
           onPressed: () => _showDetails(context),
           tooltip: context.uiText('Chi tiết kỹ thuật'),

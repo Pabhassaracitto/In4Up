@@ -5,87 +5,129 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:in4up/features/tipitaka/models/word_difficulty.dart';
 
-/// Lưu trữ đánh giá độ khó từ vựng Pāli do người dùng tự chấm ngay trong reader
-/// Tipiṭaka.
-///
-/// Mục tiêu: người học "kiểm soát từ vựng" — đánh giá nhanh từng từ (dễ/trung
-/// bình/khó), xem màu ngay trong văn bản, và làm mờ từ dễ để tập trung từ khó.
-/// Dữ liệu là của người học (không phải của kinh điển) nên lưu riêng trong
-/// `SharedPreferences`, **không** đụng schema DB Tipiṭaka — an toàn qua import
-/// DB mới (cùng một từ Pāli vẫn khớp khoá chuẩn hoá).
+/// Global word ratings and the books in which the learner explicitly rated them.
+/// A book profile is not a census of its vocabulary: older global ratings have
+/// no known provenance and are deliberately not attributed to any book.
 class TipitakaWordDifficultyStore extends ChangeNotifier {
   TipitakaWordDifficultyStore._();
+
+  @visibleForTesting
+  TipitakaWordDifficultyStore.forTesting();
 
   static final TipitakaWordDifficultyStore instance =
       TipitakaWordDifficultyStore._();
 
   static const String _kMap = 'tipitaka.word_difficulty.v1';
+  static const String _kBooks = 'tipitaka.word_difficulty.books.v1';
 
   final Map<String, String> _levels = {};
+  final Map<String, Set<String>> _bookWords = {};
   bool _loaded = false;
+  Future<void>? _loading;
+  Future<void> _writes = Future.value();
 
-  /// Đã nạp xong từ `SharedPreferences` chưa (lần đầu là async).
   bool get isLoaded => _loaded;
 
-  /// Đọc mức độ đã lưu của một từ (khoá đã chuẩn hoá).
   TipitakaWordLevel levelFor(String normalizedWord) {
     final value = _levels[normalizedWord];
-    if (value == null) return TipitakaWordLevel.none;
     return TipitakaWordLevel.values.firstWhere(
       (level) => level.name == value,
       orElse: () => TipitakaWordLevel.none,
     );
   }
 
-  /// Có từ nào được đánh giá trong kinh này không (dùng bật/tắt nhẹ UI).
   bool hasAny() => _levels.isNotEmpty;
 
-  /// Nạp từ đĩa một lần. An toàn gọi nhiều lần.
-  Future<void> ensureLoaded() async {
-    if (_loaded) return;
+  /// Counts unique rated words, using their current global level.
+  Map<TipitakaWordLevel, int> profileForBook(String bookKey) {
+    final counts = <TipitakaWordLevel, int>{};
+    for (final word in _bookWords[bookKey] ?? <String>{}) {
+      final level = levelFor(word);
+      if (level != TipitakaWordLevel.none) {
+        counts[level] = (counts[level] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  Future<void> ensureLoaded() => _loading ??= _load();
+
+  Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_kMap);
-      if (raw != null && raw.isNotEmpty) {
+      if (raw != null) {
         final decoded = jsonDecode(raw);
         if (decoded is Map) {
           for (final entry in decoded.entries) {
-            _levels[entry.key.toString()] = entry.value.toString();
+            if (entry.key is String && entry.value is String) {
+              _levels[entry.key as String] = entry.value as String;
+            }
+          }
+        }
+      }
+      final booksRaw = prefs.getString(_kBooks);
+      if (booksRaw != null) {
+        final decoded = jsonDecode(booksRaw);
+        if (decoded is Map) {
+          for (final entry in decoded.entries) {
+            if (entry.key is String && entry.value is List) {
+              _bookWords[entry.key as String] =
+                  (entry.value as List).whereType<String>().toSet();
+            }
           }
         }
       }
     } catch (_) {
-      // Lỗi đọc là best-effort: coi như chưa có đánh giá.
+      // Ratings are optional; a broken preference must not block the reader.
     }
     _loaded = true;
     notifyListeners();
   }
 
-  /// Gán mức độ. Truyền [TipitakaWordLevel.none] tương đương [removeLevel].
-  Future<void> setLevel(String normalizedWord, TipitakaWordLevel level) async {
+  Future<void> setLevel(String normalizedWord, TipitakaWordLevel level,
+      {String? bookKey}) async {
+    await ensureLoaded();
+    if (normalizedWord.isEmpty) return;
     if (level == TipitakaWordLevel.none) {
       await removeLevel(normalizedWord);
       return;
     }
     _levels[normalizedWord] = level.name;
-    notifyListeners();
-    await _persist();
-  }
-
-  /// Xoá đánh giá của một từ.
-  Future<void> removeLevel(String normalizedWord) async {
-    if (!_levels.containsKey(normalizedWord)) return;
-    _levels.remove(normalizedWord);
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> _persist() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kMap, jsonEncode(_levels));
-    } catch (_) {
-      // Lỗi ghi là best-effort.
+    if (bookKey != null && bookKey.isNotEmpty) {
+      _bookWords.putIfAbsent(bookKey, () => <String>{}).add(normalizedWord);
     }
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> removeLevel(String normalizedWord) async {
+    await ensureLoaded();
+    if (_levels.remove(normalizedWord) == null) return;
+    for (final words in _bookWords.values) {
+      words.remove(normalizedWord);
+    }
+    _bookWords.removeWhere((_, words) => words.isEmpty);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> _persist() {
+    // Capture each snapshot and serialize writes, so rapid ratings cannot
+    // overwrite a newer state with an older asynchronous write.
+    final levels = jsonEncode(_levels);
+    final books = jsonEncode(_bookWords.map(
+      (key, words) => MapEntry(key, words.toList()..sort()),
+    ));
+    _writes = _writes.then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_kMap, levels);
+        await prefs.setString(_kBooks, books);
+      } catch (_) {
+        // Best effort; state remains usable in memory.
+      }
+    });
+    return _writes;
   }
 }

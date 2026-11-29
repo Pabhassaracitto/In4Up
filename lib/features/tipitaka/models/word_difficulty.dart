@@ -53,15 +53,15 @@ extension TipitakaWordLevelExtension on TipitakaWordLevel {
 /// "dhammā" và "dhamma" không bị gộp nhầm. "dhammā," → "dhammā".
 String normalizeTipitakaWord(String token) {
   final lower = token.toLowerCase();
-  const paliLetters = 'a-zāīūṅṇṃḷḍṭñṣś';
+  final paliLetter = RegExp(r'[a-zāīūṅṇṃḷḍṭñṣś]');
   var start = 0;
   var end = lower.length;
   while (start < end &&
-      !paliLetters.contains(lower[start])) {
+      !paliLetter.hasMatch(lower[start])) {
     start++;
   }
   while (end > start &&
-      !paliLetters.contains(lower[end - 1])) {
+      !paliLetter.hasMatch(lower[end - 1])) {
     end--;
   }
   return lower.substring(start, end);

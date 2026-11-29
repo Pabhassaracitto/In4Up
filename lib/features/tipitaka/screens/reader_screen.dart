@@ -239,8 +239,22 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                       level: level,
                       selected: current == level,
                       onTap: () async {
-                        await store.setLevel(key, level);
-                        if (mounted) Navigator.of(ctx).pop();
+                        // Source links may open the reader without a full book.
+                        // Resolve it before attaching provenance; never guess it.
+                        TipitakaBook? book = widget.book;
+                        if (book == null) {
+                          try {
+                            final db = await TipitakaDb.openReady();
+                            book = await TipitakaDb.getBookById(db, widget.bookId);
+                          } catch (_) {
+                            // Keep the global rating even if lookup fails.
+                          }
+                        }
+                        await store.setLevel(key, level,
+                            bookKey: book == null
+                                ? null
+                                : tipitakaVocabularyBookKey(book));
+                        if (ctx.mounted) Navigator.of(ctx).pop();
                       },
                     ),
                 ],
@@ -250,7 +264,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                 TextButton.icon(
                   onPressed: () async {
                     await store.removeLevel(key);
-                    if (mounted) Navigator.of(ctx).pop();
+                    if (ctx.mounted) Navigator.of(ctx).pop();
                   },
                   icon: const Icon(Icons.delete_outline),
                   label: Text(context.uiText('Xoá đánh giá')),

@@ -71,9 +71,9 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Thẻ việc trên bảng | **264** dòng — ✅ **138** xong · 🔨 **102** đang làm · 📋 **20** đề xuất · 🚫 **4** nghẽn |
 | Bản phát hành mới nhất | **[1.31.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.31.0)** — **4/4 job nền tảng xanh** (Android · iOS · Windows · Linux) |
 | Phiên bản trong `pubspec.yaml` | `1.31.0+34` (`versionCode 34` ⇒ cài đè được lên 1.30.1-Beta) |
-| Quyết định kiến trúc | **65** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0046 (46 quyết định có số) |
+| Quyết định kiến trúc | **68** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0046 (46 quyết định có số) |
 | Kế hoạch đã tiếp nhận | **54** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **934** file Dart · **386.710** dòng trong `lib/` · **412** file `*_test.dart` |
+| Quy mô mã nguồn | **951** file Dart · **393.051** dòng trong `lib/` · **423** file `*_test.dart` |
 | Mã native tự viết | **7.515** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **634** key thông điệp trong `app_en.arb` |
 | Oracle CI (14 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `size_guard.yml` (ngân sách kích thước release) |
@@ -386,7 +386,7 @@ flowchart TB
     Remember["Nhớ"]
   end
 
-  subgraph Features["lib/features · 19 module nghiệp vụ"]
+  subgraph Features["lib/features · 29 module nghiệp vụ"]
     F1["pdf_reader · web_reader · tipitaka · dictionary · video · youtube"]
     F2["shadowing · cabin · vad · voice_command · tts · translation"]
     F3["learn_by_heart · writing · grammar · word_lookup · vocab_image · canon · text"]
@@ -422,7 +422,7 @@ flowchart TB
 | Đường dẫn | Chứa gì |
 |---|---|
 | `lib/screens/` | Vỏ app, năm tab, các chế độ Studio, tools, cài đặt — **190 file** |
-| `lib/features/` | **29** module nghiệp vụ độc lập — **527 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **29** module nghiệp vụ độc lập — **544 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Model tri thức MVA + sáu trục, kho ôn tập, điểm chú ý, grounding — **35 file** |
 | `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **35 file** |
 | `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **16 file** |
@@ -433,8 +433,8 @@ flowchart TB
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban, **54** kế hoạch, **65** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **412** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `docs/` | Governance, Kanban, **54** kế hoạch, **68** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `test/`, `tool/`, `scripts/` | **423** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

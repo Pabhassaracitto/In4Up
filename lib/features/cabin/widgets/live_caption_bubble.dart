@@ -144,6 +144,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
           const SizedBox(width: 8),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

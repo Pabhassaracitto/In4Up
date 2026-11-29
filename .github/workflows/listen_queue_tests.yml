@@ -106,6 +106,7 @@ jobs:
           - test/lrc_editor_timing_test.dart
           - test/read_mode/read_listen_understand_owner_requests_test.dart
           - test/read_mode/unified_library_import_hub_test.dart
+          - test/read_mode/apple_hig_5slot_controls_test.dart
           - test/yt_lrc_long_video_test.dart
           - test/shadowing/shadowing_sample_playback_test.dart
           - test/shadowing/shadowing_sentence_picker_test.dart

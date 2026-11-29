@@ -26,6 +26,7 @@ import 'package:in4up/screens/read_mode/widgets/text_line_widget.dart';
 import 'package:in4up/screens/read_mode/widgets/word_mini_pop.dart';
 import 'package:in4up/services/line_ipa_service.dart';
 import 'package:in4up/services/syntax_highlighter_service.dart';
+import 'package:in4up/services/storage_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -185,6 +186,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     storage = await Directory.systemTemp.createTemp('read_ipa_test_');
     Hive.init(storage.path);
+    await Hive.openBox('settings');
     // The translation-line widget initializes the singleton even when hidden.
     // Open its storage outside the widget test's fake async clock.
     TranslationService();
@@ -218,6 +220,52 @@ void main() {
     LineIpaService.wordIpaOverride = null;
     LineIpaService.clearCache();
   });
+
+  test('reader spacing survives closing and reopening settings storage', () async {
+    final tp = _ReaderText(false, false, TranslationDisplayMode.hidden);
+    tp.setReaderLineHeight(2.3);
+    await Hive.box('settings').flush();
+    tp.dispose();
+    await Hive.box('settings').close();
+    await Hive.openBox('settings');
+    expect(StorageService().getReaderLineHeight(), 2.3);
+  });
+
+  for (final ipa in [false, true]) {
+    for (final boxes in [false, true]) {
+      testWidgets('spacing updates layout immediately, IPA=$ipa, boxes=$boxes',
+          (tester) async {
+        final tp = _ReaderText(ipa, boxes, TranslationDisplayMode.hidden);
+        await _mount(tester, tp);
+        final line = find.byType(TextLineWidget);
+        final initialHeight = tester.getSize(line).height;
+
+        // Exercise the real setter -> Selector -> renderer, not just the
+        // slider preview. Inline IPA and word boxes have separate layouts.
+        tp.setReaderLineHeight(2.6);
+        await tester.pumpAndSettle();
+        final expandedHeight = tester.getSize(line).height;
+        expect(expandedHeight, greaterThan(initialHeight));
+
+        tp.setReaderLineHeight(1.2);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(line).height, lessThan(initialHeight));
+
+        // Leaving the reader and rendering a fresh tree must also use the
+        // saved setting, rather than returning to a hard-coded 1.6.
+        tp.setReaderLineHeight(2.6);
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox.shrink());
+        final reopened = _ReaderText(ipa, boxes, TranslationDisplayMode.hidden);
+        reopened.setReaderLineHeight(StorageService().getReaderLineHeight());
+        await _mount(tester, reopened);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(line).height, closeTo(expandedHeight, 0.01));
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   for (final mode in TranslationDisplayMode.values) {
     for (final boxes in [false, true]) {

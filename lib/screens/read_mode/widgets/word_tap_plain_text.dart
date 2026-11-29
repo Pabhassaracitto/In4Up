@@ -51,6 +51,7 @@ class WordTapPlainText extends StatefulWidget {
     required this.lineIndex,
     required this.fontSize,
     required this.wordStyle,
+    this.lineHeight = 1.6,
     this.wordIpa = const {},
     this.textAlign = TextAlign.left,
     this.lineStartOffset,
@@ -66,6 +67,9 @@ class WordTapPlainText extends StatefulWidget {
   final int lineIndex;
 
   final double fontSize;
+
+  /// Reader spacing shared by the paragraph and source words with inline IPA.
+  final double lineHeight;
 
   final TextStyle Function(int wordIndex, bool selected) wordStyle;
   final Map<int, InlineSpan> wordIpa;
@@ -177,7 +181,7 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
     final style = TextStyle(
       fontSize: widget.fontSize,
       color: Colors.white,
-      height: 1.6,
+      height: widget.lineHeight,
     );
 
     return GestureDetector(

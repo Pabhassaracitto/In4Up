@@ -47,6 +47,8 @@ void main() {
           'lib/screens/memory_mode/widgets/remember_workspace_header.dart')
       .readAsStringSync();
   final shell = File('lib/screens/main_shell.dart').readAsStringSync();
+  final shellWidgets =
+      File('lib/screens/main_shell_workspace_widgets.dart').readAsStringSync();
   final bottomBar =
       File('lib/screens/read_mode/widgets/read_bottom_bar.dart')
           .readAsStringSync();
@@ -181,9 +183,9 @@ void main() {
   group('mục 5 — header chung Nghe/Đọc/Hiểu gọn + đồng bộ', () {
     test('3 tab dùng chung CollapsibleActionBar qua _WorkspaceHeaderActions',
         () {
-      expect(shell.contains('class _WorkspaceHeaderActions'), isTrue);
-      expect(shell.contains('CollapsibleActionBar('), isTrue);
-      expect(shell.contains('collapsible_action_bar.dart'), isTrue);
+      expect(shellWidgets.contains('class WorkspaceHeaderActions'), isTrue);
+      expect(shellWidgets.contains('CollapsibleActionBar('), isTrue);
+      expect(shellWidgets.contains('collapsible_action_bar.dart'), isTrue);
     });
 
     test('nhãn + nguồn/chế độ chung một hàng (tiết kiệm bề dọc)', () {

@@ -7,10 +7,15 @@ import '../models/phoneme_models.dart';
 import '../models/shadowing_result.dart';
 import 'cmu_dictionary_service.dart';
 import 'phoneme_analyzer.dart';
+import 'pronunciation_diff.dart';
 import 'shadowing_text_scorer.dart';
 
 class PronunciationService {
   /// So sánh toàn bộ câu mẫu bằng alignment thuần, không dùng điểm ngẫu nhiên.
+  ///
+  /// PRON-DIFF-001: điểm TỪ (độ phủ câu, PSRC-227) giữ nguyên; thêm chẩn đoán
+  /// ÂM VỊ thật cho tiếng Anh — so âm vị của từ mẫu với âm vị của từ máy nghe
+  /// được, thay vì gán cùng một điểm cho mọi âm vị của từ.
   static ShadowingResult analyze({
     required String originalText,
     required String recognizedText,
@@ -20,26 +25,30 @@ class PronunciationService {
     Duration userDuration = Duration.zero,
   }) {
     final textScore = ShadowingTextScorer.score(originalText, recognizedText);
+    final phonemeMode = supportsPhonemes(originalText);
     final wordResults = <WordResult>[];
     for (final alignment in textScore.alignments) {
       final expected = alignment.expected;
       final recognized = alignment.recognized;
-      final phonemeResult = PhonemeAnalyzer.getPhonemes(expected);
       final status = alignment.isCorrect
           ? WordStatus.correct
           : recognized == null
               ? WordStatus.missed
               : WordStatus.substituted;
+      final phonemeResult =
+          phonemeMode ? PhonemeAnalyzer.getPhonemes(expected) : null;
       wordResults.add(WordResult(
         expectedWord: expected,
         recognizedWord: recognized,
         status: status,
         score: alignment.credit,
-        phonemeScores: _estimatePhonemeScores(
-          recognized,
-          phonemeResult.phonemes,
-          alignment.credit,
-        ),
+        phonemeScores: phonemeResult == null
+            ? const []
+            : phonemeScoresFor(
+                expectedPhonemes: phonemeResult.phonemes,
+                recognizedWord: recognized,
+                wordCredit: alignment.credit,
+              ),
         phonemeResult: phonemeResult,
       ));
     }
@@ -62,32 +71,80 @@ class PronunciationService {
     );
   }
 
-  /// Đây là ước lượng từ độ khớp chữ, không phải đo acoustic từng âm vị.
-  /// Giữ tính xác định để cùng một bản ghi không ra điểm khác nhau mỗi lần mở lại.
-  static List<PhonemeScore> _estimatePhonemeScores(
-    String? recognizedWord,
-    List<String> expectedPhonemes,
-    double wordCredit,
-  ) {
-    return expectedPhonemes.map((p) {
-      final score = recognizedWord == null ? 0.0 : wordCredit;
+  static final RegExp _englishWord = RegExp(r"^[a-z']+$");
+
+  /// Âm vị CMU/G2P chỉ có nghĩa với tiếng Anh. Văn bản tiếng Việt (hoặc có
+  /// chữ ngoài a–z) chỉ được chẩn đoán ở mức ký tự/dấu thanh.
+  static bool supportsPhonemes(String text) {
+    if (text.trim().isEmpty) return false;
+    if (ShadowingTextScorer.detectNumberLanguage(text) !=
+        ShadowingNumberLanguage.english) {
+      return false;
+    }
+    final tokens = ShadowingTextScorer.normalizeTokens(
+      text,
+      numberLanguage: ShadowingNumberLanguage.english,
+    );
+    return tokens.isNotEmpty && tokens.every(_englishWord.hasMatch);
+  }
+
+  /// So âm vị từ mẫu với từ nghe được. `null` [recognized] = bỏ sót cả từ.
+  static List<DiffSegment> phonemeDiff(String expected, String? recognized) {
+    final exp = PhonemeAnalyzer.getPhonemes(expected).phonemes;
+    final heard = recognized == null
+        ? null
+        : PhonemeAnalyzer.getPhonemes(recognized).phonemes;
+    return PronunciationDiff.phonemes(exp, heard);
+  }
+
+  /// Điểm TỪNG âm vị (xác định): khớp 1.0, gần đúng 0.6, thay thế 0.25,
+  /// bỏ sót 0. Từ đúng hoàn toàn (credit 1) ⇒ mọi âm vị đúng — không suy
+  /// diễn lỗi khi STT đã nghe ra đúng từ.
+  static List<PhonemeScore> phonemeScoresFor({
+    required List<String> expectedPhonemes,
+    required String? recognizedWord,
+    required double wordCredit,
+  }) {
+    final List<DiffSegment> diff;
+    if (recognizedWord != null && wordCredit >= 1.0) {
+      diff = PronunciationDiff.phonemes(expectedPhonemes, expectedPhonemes);
+    } else {
+      diff = PronunciationDiff.phonemes(
+        expectedPhonemes,
+        recognizedWord == null
+            ? null
+            : PhonemeAnalyzer.getPhonemes(recognizedWord).phonemes,
+      );
+    }
+    final scores = <PhonemeScore>[];
+    for (final segment in diff) {
+      if (segment.op == DiffOp.extra) continue;
+      final double score;
       final PhonemeStatus status;
-      if (recognizedWord == null || score < 0.5) {
-        status = PhonemeStatus.missed;
-      } else if (score >= 1.0) {
-        status = PhonemeStatus.correct;
-      } else if (score >= 0.7) {
-        status = PhonemeStatus.acceptable;
-      } else {
-        status = PhonemeStatus.needsWork;
+      switch (segment.op) {
+        case DiffOp.match:
+          score = 1.0;
+          status = PhonemeStatus.correct;
+        case DiffOp.near:
+          score = 0.6;
+          status = PhonemeStatus.acceptable;
+        case DiffOp.substitute:
+          score = 0.25;
+          status = PhonemeStatus.needsWork;
+        case DiffOp.missing:
+        case DiffOp.extra:
+          score = 0.0;
+          status = PhonemeStatus.missed;
       }
-      return PhonemeScore(
-        phoneme: p,
-        type: CMUDictionaryService.getPhonemeType(p),
+      scores.add(PhonemeScore(
+        phoneme: segment.expected,
+        type: CMUDictionaryService.getPhonemeType(segment.expected),
         score: score,
         status: status,
-      );
-    }).toList();
+        heard: segment.op == DiffOp.match ? null : segment.heard,
+      ));
+    }
+    return scores;
   }
 
   static AcousticAnalysis _analyzeAcoustics(

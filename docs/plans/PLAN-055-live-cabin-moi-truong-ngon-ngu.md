@@ -243,3 +243,20 @@ làm phép hợp thử còn đúng một add/add ở `.github/workflows/size_gua
 Không quay lại bản YAML lỗi chỉ để được báo không conflict; không force-push hay
 merge PR khi các cổng còn mở. Các xung đột dữ liệu/tài liệu/i18n trước đó đã xử lý;
 rebase-and-merge vẫn là hợp đồng cuối cùng sau nghiệm thu và tích hợp lịch sử.
+
+
+## 14. Storage failure hardening — 2026-11-29 (PR #246)
+
+WAV quan sát lỗi sink.done/add/flush/close, flush theo batch khoảng 1 giây PCM và
+giới hạn queue trong lúc flush ở 2 giây PCM (64.000 byte mặc định). Khi tràn/lỗi,
+không tiếp tục nhận byte như bản ghi đầy đủ: callback yêu cầu dừng live, vẫn trả
+nguyên chunk cho ASR trước khi teardown. Close cố đóng sink/vá header từ độ dài
+đĩa thật. Recorder không bỏ qua lỗi journal/export: metadata storageIncomplete
+tùy chọn được giữ qua save/JSON, phiên lỗi không bị tự xóa như phiên rỗng. UI live,
+sheet lưu, danh sách và màn xem lại cảnh báo với đủ 8 locale ưu tiên. Có 12 test
+hành vi mới, cần CI mới xác nhận; xem ADR-0058 chờ review.
+
+Chưa phải bộ đo dung lượng trống/cảnh báo trước lỗi hay giới hạn RAM toàn app.
+Nếu đĩa không thể ghi metadata, cảnh báo chỉ có thể bảo đảm trong bộ nhớ/UI;
+native I/O treo vẫn có thể trì hoãn close, không xóa file đang được ghi. Còn
+cache/STT/TTS isolation, accessibility và low-space/quyền trên Android/Windows.

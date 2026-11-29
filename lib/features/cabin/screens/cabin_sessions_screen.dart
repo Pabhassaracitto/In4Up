@@ -309,6 +309,7 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (s.storageIncomplete) Text(context.uiText(cabinStorageWarning)),
             Row(
               children: [
                 Expanded(

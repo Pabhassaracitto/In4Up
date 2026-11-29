@@ -10,6 +10,7 @@ import 'package:in4up_stt/sherpa_model_manager.dart';
 import 'package:in4up/screens/settings/stt_model_settings_screen.dart';
 
 import '../models/cabin_caption.dart';
+import '../models/cabin_session.dart';
 import '../services/cabin_asr_plan.dart';
 import '../services/stts_cabin_service.dart';
 import '../../translation/engines/hymt_engine.dart';
@@ -957,6 +958,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       if (fallback == null) return base;
       return '$base ${context.uiText('Hoặc dùng $fallback (đã cài) sau khi xác nhận.')}';
     }
+    if (_service.lastError == cabinStorageWarning) return context.uiText(cabinStorageWarning);
     if (_service.lastError == 'Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.') {
       return context.uiText('Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.');
     }

@@ -4405,5 +4405,6 @@
   "Nghe bản thu của tôi": "Listen to my recording",
   "Không thể xóa bản thu tạm. Hãy kiểm tra bộ nhớ đệm của ứng dụng.": "Could not delete the temporary recording. Please check the app cache.",
   "Đóng luyện nói trước khi bắt đầu phiên Cabin.": "Close speaking practice before starting a Cabin session.",
-  "Ranh giới đoạn mẫu chỉ là ước lượng.": "Sample boundaries are estimates only."
+  "Ranh giới đoạn mẫu chỉ là ước lượng.": "Sample boundaries are estimates only.",
+  "Phiên có thể thiếu dữ liệu do lỗi lưu trữ. Hãy kiểm tra dung lượng và quyền lưu trữ.": "This session may be incomplete because of a storage error. Check free space and storage permissions."
 }

@@ -115,6 +115,27 @@ class SttsCabinService extends ChangeNotifier {
 
   // ── CABIN-SAVE-001: phiên ghi (audio + text) ────────────────────────────
   CabinSessionRecorder? _recorder;
+  bool _storageFailed = false;
+  bool _storageStopScheduled = false;
+  Completer<void>? _stopCompletion;
+
+  void _onStorageFailure() {
+    _storageFailed = true;
+    _lastError = cabinStorageWarning;
+    notifyListeners();
+    if (_storageStopScheduled || _stopCompletion != null) return;
+    _storageStopScheduled = true;
+    unawaited(Future<void>(() async {
+      try { await stopCabin(); }
+      finally {
+        _storageStopScheduled = false;
+        _lastError = cabinStorageWarning;
+        _state = CabinState.error;
+        notifyListeners();
+      }
+    }).catchError((Object _) {}));
+  }
+
   CabinSession? _pendingSession;
   Duration? _chunkStartOffset;
 
@@ -149,9 +170,11 @@ class SttsCabinService extends ChangeNotifier {
         recordAudio: canRecordAudio && settings.recordAudio,
         textMode: settings.textMode,
       );
+      _recorder!.onStorageFailure = _onStorageFailure;
     } catch (e) {
-      debugPrint('⚠️ SttsCabinService: không tạo được phiên lưu: $e');
+      debugPrint('⚠️ SttsCabinService: cannot create session storage');
       _recorder = null;
+      _onStorageFailure();
     }
   }
 
@@ -317,6 +340,7 @@ class SttsCabinService extends ChangeNotifier {
   void releasePracticeAudio() => _practiceAudio.releasePractice();
 
   Future<bool> startCabin({String? sourceLang, String? targetLang, bool? dubbing}) async {
+    if (_stopCompletion != null || _storageStopScheduled) return false;
     if (_practiceAudio.practiceReserved) {
       _lastError = 'Đóng luyện nói trước khi bắt đầu phiên Cabin.';
       notifyListeners();
@@ -376,7 +400,9 @@ class SttsCabinService extends ChangeNotifier {
     bool? dubbing,
     int? systemGeneration,
   }) async {
-    bool current() => systemGeneration == null || systemGeneration == _systemGeneration;
+    if (_recorder == null) _storageFailed = false;
+    bool current() => !_storageFailed &&
+        (systemGeneration == null || systemGeneration == _systemGeneration);
     if (sourceLang != null) {
       _sourceLanguageOverride = AsrModelRouter.normalizeLanguage(sourceLang);
       if (!_targetLanguageExplicit) {
@@ -496,6 +522,11 @@ class SttsCabinService extends ChangeNotifier {
               isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
             ),
           );
+          if (!current()) {
+            try { await recorder.stop(); await recorder.dispose(); } catch (_) {}
+            if (identical(_audioRecorder, recorder)) _audioRecorder = null;
+            return false;
+          }
         }
 
         // Keep the session recorder tee on the same PCM stream for both sources.
@@ -595,6 +626,7 @@ class SttsCabinService extends ChangeNotifier {
       debugPrint('⚠️ SttsCabinService STT init warning: $e');
     }
 
+    if (!current()) return false;
     _state = CabinState.listening;
     _recorder?.resumeClock();
     notifyListeners();
@@ -604,6 +636,7 @@ class SttsCabinService extends ChangeNotifier {
       await Future.delayed(const Duration(milliseconds: 400));
     }
     var started = await _tryStartSystemEngine();
+    if (!current()) { await _stt.stopListening(); return false; }
     if (!started && _stt.isLiveListening) started = true; // keep-alive thắng
     if (!started) {
       _state = CabinState.error;
@@ -853,6 +886,11 @@ class SttsCabinService extends ChangeNotifier {
   }
 
   Future<void> stopCabin() async {
+    final pending = _stopCompletion;
+    if (pending != null) { await pending.future; return; }
+    final completion = Completer<void>();
+    _stopCompletion = completion;
+    try {
     ++_micStartGeneration;
     if (_audioSource == CabinAudioSource.microphone) await _micOverlay.close();
     if (_audioSource == CabinAudioSource.systemAudio) {
@@ -901,6 +939,10 @@ class SttsCabinService extends ChangeNotifier {
     _state = CabinState.idle;
     notifyListeners();
     debugPrint('🛑 SttsCabinService stopped');
+    } finally {
+      _stopCompletion = null;
+      completion.complete();
+    }
   }
 
   Future<void> togglePause() async {

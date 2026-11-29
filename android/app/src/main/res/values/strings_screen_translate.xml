@@ -53,4 +53,11 @@
     <string name="screen_translate_pending_chip">%1$d blocks left · Translate more</string>
     <string name="screen_translate_pending_chip_one">%1$d block left · Translate more</string>
     <string name="screen_translate_pending_tap">Translate the remaining %1$d blocks</string>
+    <!-- D1 (ADR-0049): thu hoạch từ vựng — chạm khối dịch ⇒ popup Lưu. -->
+    <string name="screen_translate_harvest_title">Save to Wordlist</string>
+    <string name="screen_translate_harvest_save">Save to Wordlist</string>
+    <string name="screen_translate_harvest_saved">Saved “%1$s” to your Wordlist</string>
+    <string name="screen_translate_harvest_exists">“%1$s” is already in your Wordlist</string>
+    <string name="screen_translate_harvest_save_failed">Couldn\'t save — open In4Up and try again</string>
+    <string name="screen_translate_harvest_no_word">No word to save in this block</string>
 </resources>

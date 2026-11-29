@@ -160,7 +160,18 @@ class SttServiceFacade extends ChangeNotifier {
 
   factory SttServiceFacade() => _instance ??= SttServiceFacade._internal();
 
-  SttServiceFacade._internal();
+  /// An independent, offline file-transcription session. Its progress and
+  /// cancellation state do not affect the singleton used by the Listen player.
+  /// Call dispose only after the session's in-flight work has completed.
+  factory SttServiceFacade.fileSession() => SttServiceFacade._internal(fileOnly: true);
+
+  SttServiceFacade._internal({bool fileOnly = false}) : _fileOnly = fileOnly;
+
+  final bool _fileOnly;
+  static final AsyncMutex _whisperMutex = AsyncMutex();
+  static int _modelManagerUsers = 0;
+  static bool _disposeModelManagerWhenUnused = false;
+  static Future<void>? _modelManagerInitialization;
 
   // ── Fields ────────────────────────────────────────────────────────────────
   late final SttEngineNative _nativeEngine;
@@ -185,8 +196,6 @@ class SttServiceFacade extends ChangeNotifier {
   // người dùng bấm bóc băng tay) KHÔNG spawn 2 Isolate Whisper độc lập cùng
   // lúc — tránh cộng dồn CPU/RAM gây nóng máy hoặc OOM. Engine remote/native
   // KHÔNG đi qua khoá này (không tốn CPU cục bộ nhiều như Whisper).
-  final AsyncMutex _whisperMutex = AsyncMutex();
-
   final _progressSubject =
       BehaviorSubject<SttProgress>.seeded(SttProgress.idle);
 
@@ -244,10 +253,15 @@ class SttServiceFacade extends ChangeNotifier {
       _emitProgress(SttFacadeStatus.initializing, 0.0, 'Đang khởi tạo...');
 
       _config = config ?? const SttConfig();
-      _nativeEngine = SttEngineNative();
-      _nativeEngineCreated = true;
-      _modelManager = SttModelManager();
-      _modelManagerCreated = true;
+      if (!_fileOnly) {
+        _nativeEngine = SttEngineNative();
+        _nativeEngineCreated = true;
+      }
+      if (!_modelManagerCreated) {
+        _modelManager = SttModelManager();
+        _modelManagerCreated = true;
+        _modelManagerUsers++;
+      }
       _lrcConverter = SttLrcConverter();
       _diarizationService = const HeuristicDiarizationService();
 
@@ -256,7 +270,13 @@ class SttServiceFacade extends ChangeNotifier {
         acceptedFileNames: acceptedModelNames,
       );
 
-      await _modelManager.initialize();
+      _modelManagerInitialization ??= _modelManager.initialize();
+      try {
+        await _modelManagerInitialization!;
+      } catch (_) {
+        _modelManagerInitialization = null;
+        rethrow;
+      }
       if (_disposed) return;
       // Cấu hình model dir cho WhisperSttEngine (registry).
       SttEngineRegistry.configureWhisperModelDir(
@@ -267,10 +287,12 @@ class SttServiceFacade extends ChangeNotifier {
       // Native STT init is non-fatal: nếu thất bại, app vẫn chạy và fallback
       // sang Whisper. Dùng try/catch thay vì .catchError để tránh lỗi type
       // (onError phải trả về giá trị assignable cho kiểu Future).
-      try {
-        await _nativeEngine.initialize();
-      } catch (e) {
-        debugPrint('⚠️ Native STT init failed (non-fatal): $e');
+      if (!_fileOnly) {
+        try {
+          await _nativeEngine.initialize();
+        } catch (e) {
+          debugPrint('⚠️ Native STT init failed (non-fatal): $e');
+        }
       }
 
       if (_disposed) return;
@@ -306,6 +328,9 @@ class SttServiceFacade extends ChangeNotifier {
     resetForNewTranscription();
 
     final cfg = config ?? _config;
+    if (_fileOnly && cfg.preferredEngine != SttEngineType.whisper) {
+      return SttTranscribeOutput.failure('File session requires offline Whisper');
+    }
     final shouldGenerateLrc = generateLrc || cfg.generateLrc;
     final cacheKey = _buildCacheKey(audioPath, cfg);
 
@@ -621,16 +646,23 @@ class SttServiceFacade extends ChangeNotifier {
       );
     }
     return _whisperMutex.run(
-      () => HeavyTaskMonitor.instance.track(
-        HeavyTaskKind.sttWhisper,
-        () => _runWhisperViaIsolate(
-          audioPath: audioPath,
-          config: config,
-          lrcOutputPath: lrcOutputPath,
-          shouldGenerateLrc: shouldGenerateLrc,
-          audioFingerprint: audioFingerprint,
-        ),
-      ),
+      () {
+        // A queued file session may have been cancelled before it acquired
+        // the process-wide Whisper lock. Never start expensive work then.
+        if (_disposed || _cancelRequested) {
+          throw StateError('Transcription cancelled');
+        }
+        return HeavyTaskMonitor.instance.track(
+          HeavyTaskKind.sttWhisper,
+          () => _runWhisperViaIsolate(
+            audioPath: audioPath,
+            config: config,
+            lrcOutputPath: lrcOutputPath,
+            shouldGenerateLrc: shouldGenerateLrc,
+            audioFingerprint: audioFingerprint,
+          ),
+        );
+      },
     );
   }
 
@@ -1378,10 +1410,22 @@ class SttServiceFacade extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     if (_nativeEngineCreated) _nativeEngine.dispose();
-    if (_modelManagerCreated) _modelManager.dispose();
+    if (_modelManagerCreated) {
+      _modelManagerUsers--;
+      // Other screens can use SttModelManager directly without a facade.
+      // A short-lived file session must never dispose that shared singleton.
+      // Preserve the legacy singleton's disposal, deferring it while a file
+      // session still holds a lease.
+      if (!_fileOnly) _disposeModelManagerWhenUnused = true;
+      if (_modelManagerUsers == 0 && _disposeModelManagerWhenUnused) {
+        _modelManager.dispose();
+        _modelManagerInitialization = null;
+        _disposeModelManagerWhenUnused = false;
+      }
+    }
     _progressSubject.close();
     _partialSubject.close();
-    _instance = null;
+    if (identical(_instance, this)) _instance = null;
     super.dispose();
   }
 }

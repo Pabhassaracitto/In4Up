@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/language/app_ui_translations.dart';
+import 'package:in4up/features/video/services/subtitle_parser.dart';
+import 'package:in4up/features/video/widgets/video_subtitle_sheet.dart';
+import 'package:video_player/video_player.dart';
+
+void main() {
+  const cues = [
+    SubtitleCue(start: Duration(seconds: 1), end: Duration(seconds: 3), text: 'First sentence'),
+    SubtitleCue(start: Duration(seconds: 5), end: Duration(seconds: 7), text: 'Second sentence'),
+  ];
+
+  test('new instructions have a fallback for every supported priority locale', () {
+    const keys = [
+      'Tạo lời trong tab Nghe',
+      'Xuất toàn bộ âm thanh, chọn mở trong tab Nghe, rồi dùng Tạo lời. Lời tạo ở tab Nghe chưa tự gắn vào video.',
+      'Lời tạo tự động',
+      'Tạo lời offline bằng model Whisper đã cài. Lời tự động có thể sai; video và phụ đề gốc không thay đổi.',
+      'Không nhận diện được lời nói',
+      'Không tìm thấy FFmpeg',
+      'Bắt đầu (giây)',
+      'Kết thúc (giây)',
+      'Kiểm tra nội dung và thời gian câu.',
+      'Không lưu được lời tạo tự động',
+      'Model này chỉ nhận tiếng Anh. Hãy chọn English hoặc model đa ngữ.',
+    ];
+    for (final key in keys) {
+      for (final locale in ['en', 'hi', 'zh', 'zh_TW', 'si', 'my', 'th', 'ja', 'de']) {
+        expect(AppUITranslations.translate(key, locale), isNot(key), reason: '$locale: $key');
+      }
+    }
+  });
+
+  testWidgets('highlights the current cue and seeks to a tapped sentence',
+      (tester) async {
+    final player = ValueNotifier<VideoPlayerValue>(
+      const VideoPlayerValue(duration: Duration(seconds: 10), position: Duration(seconds: 1)),
+    );
+    addTearDown(player.dispose);
+    Duration? sought;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VideoSubtitleSheet(cues: cues, player: player, onSeek: (p) => sought = p),
+      ),
+    ));
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'First sentence')).selected, isTrue);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Second sentence')).selected, isFalse);
+
+    await tester.tap(find.text('Second sentence'));
+    expect(sought, const Duration(seconds: 5));
+    player.value = player.value.copyWith(position: const Duration(seconds: 5));
+    await tester.pump();
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'First sentence')).selected, isFalse);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Second sentence')).selected, isTrue);
+
+    player.value = player.value.copyWith(position: const Duration(seconds: 4));
+    await tester.pump();
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Second sentence')).selected, isFalse);
+  });
+
+  testWidgets('generated transcript offers edit and source selection', (tester) async {
+    final player = ValueNotifier<VideoPlayerValue>(
+      const VideoPlayerValue(duration: Duration(seconds: 10)),
+    );
+    addTearDown(player.dispose);
+    int? edited;
+    var toggled = false;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: VideoSubtitleSheet(
+      cues: cues,
+      player: player,
+      onSeek: (_) {},
+      usingGenerated: true,
+      onEdit: (index) => edited = index,
+      onToggleSource: () => toggled = true,
+    ))));
+    expect(find.text('Auto-generated transcript'), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit').first);
+    expect(edited, 0);
+    await tester.tap(find.text('Original'));
+    expect(toggled, isTrue);
+  });
+
+  testWidgets('empty subtitles show an empty state and optional Listen action',
+      (tester) async {
+    final player = ValueNotifier<VideoPlayerValue>(
+      const VideoPlayerValue(duration: Duration(seconds: 10)),
+    );
+    addTearDown(player.dispose);
+    var opened = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VideoSubtitleSheet(
+          cues: const [],
+          player: player,
+          onSeek: (_) {},
+          onCreateInListen: () => opened = true,
+        ),
+      ),
+    ));
+    expect(find.text('No subtitles'), findsOneWidget);
+    await tester.tap(find.text('Create transcript in Listen'));
+    expect(opened, isTrue);
+  });
+}

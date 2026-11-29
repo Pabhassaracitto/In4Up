@@ -77,3 +77,20 @@ class DictionaryPhraseScanner {
     }
   }
 }
+
+/// Try the spelling in the document first, then Unicode lowercase. SQLite's
+/// NOCASE collation is ASCII-only, so capital Đ/Ê/… need an explicit fallback.
+/// The returned key must be used for the later full lookup too. This does not
+/// solve case variants stored in the index or Unicode normalization (NFC/NFD).
+Future<String?> findDictionaryPhraseQuery(
+  String phrase, {
+  required Future<bool> Function(String) exists,
+  required bool Function() isCurrent,
+}) async {
+  final variants = <String>{phrase, phrase.toLowerCase()};
+  for (final variant in variants) {
+    if (!isCurrent()) return null;
+    if (await exists(variant) && isCurrent()) return variant;
+  }
+  return null;
+}

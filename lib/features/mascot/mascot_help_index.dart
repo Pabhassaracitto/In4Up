@@ -90,6 +90,24 @@ const List<_HelpEntry> _kHelpEntries = [
         'đề để hỏi, mở chức năng hoặc bấm mic để nói chuyện.',
     tourId: 'onboarding',
   ),
+  // MASCOT-004 nâng cấp (bug máy thật 2026-11-29: ẩn linh vật rồi không
+  // biết mở lại) — hướng dẫn offline khôi phục, mẫu dài thắng 'linh vat'.
+  _HelpEntry(
+    patterns: [
+      'hien lai linh vat',
+      'bat lai linh vat',
+      'tim lai linh vat',
+      'an linh vat roi',
+      'an linh vat o dau',
+      'sara bien mat',
+      'restore mascot',
+    ],
+    question: 'Sara biến mất — cách mở lại?',
+    answer:
+        'Sara bị ẩn khi bạn bấm «Ẩn linh vật» trong sheet chat. Vào Công cụ '
+        'nhanh (tia sét) → «Giao diện shell» → bật «Hiện linh vật Sara» — '
+        'lá bồ đề trở lại ở mọi tab ngay lập tức.',
+  ),
   _HelpEntry(
     patterns: ['luyen noi', 'shadowing', 'phat am'],
     question: 'Cách luyện nói/shadowing?',

@@ -10789,3 +10789,24 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   'ghi am' thêm vào mục giọng nói (cập nhật câu trả lời có bước huỷ lượt); i18n 6 chuỗi
   mới đủ 8 locale (json 4346 keys); test loop thêm 2 case cancelTurn (thinking
   huỷ + stale bị bỏ; ngoài thinking no-op). KANBAN rows giữ doing.
+- 2026-11-29 | MASCOT-002/004 | doing→doing | agent `arena/e479e840-in4up` |
+  fix 2 bug máy thật (phản hồi owner sau nghiệm thu 1.31):
+  **(1) «Mở nhanh» trong Tools bấm vô bị đơ/lag/không ra gì** — 3 lớp chống
+  đơ trong `_openMascotPalette` + `_openQuickActions`: đợi `endOfFrame` sau
+  khi route overlay tools/chat sheet pop xong mới push dialog palette (push-
+  during-pop trên Android treo được route mới — không render gì, barrier
+  nuốt chạm ⇒ đúng triệu chứng «đưng, không ra gì»); nạp dữ liệu phụ có
+  timeout 800 ms (tệp gần đây/âm thanh kho lớn trên máy thật không được
+  phép giữ palette ngoài màn hình — quá hạn mở thiếu mục phụ); try/catch
+  toàn phần + snack fallback «Không mở được «Mở nhanh»» — không bao giờ
+  bấm xong im lặng; **(2) «Ẩn linh vật» rồi không biết mở lại** — trạng
+  thái bong bóng chuyển sang SINGLETON `MascotBubbleVisibility` (prefs key
+  `mascot_bubble_visible_v1` giữ nguyên): sheet «Ẩn linh vật» ghi false,
+  Cài đặt → Giao diện shell có toggle MỚI «Hiện linh vật Sara» đọc/ghi
+  singleton (bung lại NGAY không restart, listener main_shell setState);
+  box chưa mở/lỗi lưu trữ ⇒ lỗi an toàn về phía HIỆN (không bao giờ mất
+  Sara vì dữ liệu); FAQ offline thêm «Sara biến mất — cách mở lại?» (mẫu
+  dài thắng 'linh vat') hướng dẫn đường khôi phục; i18n 5 chuỗi mới đủ 8
+  locale (json 4351 keys); test mới `mascot_bubble_visibility_test.dart`
+  6 case (Hive temp thật: mặc định hiện · ẩn+bền · bật lại+bền · load()
+  đọc đúng prefs · box chưa mở ⇒ hiện · no-notify cùng giá trị).

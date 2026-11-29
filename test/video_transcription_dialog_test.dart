@@ -55,7 +55,8 @@ void main() {
         TextButton(onPressed: () async {
           final cues = await showVideoTranscriptionDialog(context, video,
               jobFactory: () => VideoTranscriptionJob(session: session),
-              modelManagerBuilder: (_) => const Scaffold(body: Text('Model manager test page')));
+              modelManagerBuilder: (_) => Scaffold(
+                appBar: AppBar(), body: const Text('Model manager test page')));
           completed = cues == null;
         }, child: const Text('open'))))));
     await tester.tap(find.text('open'));

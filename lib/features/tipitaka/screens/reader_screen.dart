@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,8 @@ import 'package:in4up/features/tipitaka/models/book.dart';
 import 'package:in4up/features/tipitaka/models/reader_appearance.dart';
 import 'package:in4up/features/tipitaka/models/highlight.dart';
 import 'package:in4up/features/tipitaka/models/segment.dart';
+import 'package:in4up/features/tipitaka/models/word_difficulty.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_word_difficulty_store.dart';
 import 'package:in4up/features/tipitaka/services/reading_position_store.dart';
 import 'package:in4up/features/tipitaka/services/scroll_sync.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_language_resolver.dart';
@@ -138,6 +142,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
           orderIndex: 0,
         );
     _appearance.addListener(_onAppearanceChanged);
+    TipitakaWordDifficultyStore.instance
+        .addListener(_onWordLevelsChanged);
+    unawaited(TipitakaWordDifficultyStore.instance.ensureLoaded());
     TipitakaDb.importRevision.addListener(_onDatabaseImportChanged);
     _appearance.ensureLoaded();
     _scrollController.addListener(_onScroll);
@@ -165,6 +172,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       );
     }
     _appearance.removeListener(_onAppearanceChanged);
+    TipitakaWordDifficultyStore.instance
+        .removeListener(_onWordLevelsChanged);
     TipitakaDb.importRevision.removeListener(_onDatabaseImportChanged);
     widget.scrollSync?.removeListener(_onSyncedScroll);
     if (_readingArticle || _speakingSegmentId != null) {
@@ -179,6 +188,79 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
 
   void _onAppearanceChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onWordLevelsChanged() {
+    // A word's difficulty rating changed elsewhere (or finished loading) — repaint
+    // the reader so colours stay in sync without reopening the book.
+    if (mounted) setState(() {});
+  }
+
+  void _rateWord(String word) => _openWordRatingSheet(word);
+
+  void _openWordRatingSheet(String word) {
+    final store = TipitakaWordDifficultyStore.instance;
+    final key = normalizeTipitakaWord(word);
+    if (key.isEmpty || !mounted) return;
+    final current = store.levelFor(key);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.uiText('Đánh giá độ khó từ'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                word,
+                style: const TextStyle(
+                  fontStyle: FontStyle.italic,
+                  fontSize: 18,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final level in const [
+                    TipitakaWordLevel.easy,
+                    TipitakaWordLevel.medium,
+                    TipitakaWordLevel.hard,
+                  ])
+                    _WordRatingButton(
+                      level: level,
+                      selected: current == level,
+                      onTap: () async {
+                        await store.setLevel(key, level);
+                        if (mounted) Navigator.of(ctx).pop();
+                      },
+                    ),
+                ],
+              ),
+              if (current != TipitakaWordLevel.none) ...[
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: () async {
+                    await store.removeLevel(key);
+                    if (mounted) Navigator.of(ctx).pop();
+                  },
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(context.uiText('Xoá đánh giá')),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _onDatabaseImportChanged() {
@@ -627,6 +709,55 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                       subtitle: Text(context.uiText('Tắt để thu gọn chú thích thành chip bên dưới đoạn.')),
                       value: _appearance.apparatusInline,
                       onChanged: (value) => _appearance.apparatusInline = value,
+                    ),
+                    const SizedBox(height: 18),
+                    _SettingsSectionLabel(context.uiText('Độ khó từ vựng')),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(context.uiText('Hiện màu độ khó từ Pāli')),
+                      subtitle: Text(
+                        context.uiText(
+                          'Nhấn vào một từ Pāli để đánh giá dễ/khó.',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      value: _appearance.wordDifficultyEnabled,
+                      onChanged: (value) =>
+                          _appearance.wordDifficultyEnabled = value,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(context.uiText('Làm mờ từ dễ đã biết')),
+                      subtitle: Text(
+                        context.uiText(
+                          'Giảm độ nét từ đã đánh giá "Dễ" để tập trung từ khó.',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      value: _appearance.fadeKnownWords,
+                      onChanged: _appearance.wordDifficultyEnabled
+                          ? (value) => _appearance.fadeKnownWords = value
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 8,
+                      children: [
+                        _LegendDot(
+                          color: TipitakaWordLevel.easy.color,
+                          label: context.uiText('Dễ'),
+                        ),
+                        _LegendDot(
+                          color: TipitakaWordLevel.medium.color,
+                          label: context.uiText('Trung bình'),
+                        ),
+                        _LegendDot(
+                          color: TipitakaWordLevel.hard.color,
+                          label: context.uiText('Khó'),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 18),
                     _SettingsSectionLabel(context.uiText('Cỡ chữ')),
@@ -1529,6 +1660,11 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         onPaliSelection: _onPaliSelection,
         onSaveSegment: _saveWholeSegment,
         onLearnSegment: _learnWholeSegment,
+        wordStore: _appearance.wordDifficultyEnabled
+            ? TipitakaWordDifficultyStore.instance
+            : null,
+        fadeKnownWords: _appearance.fadeKnownWords,
+        onRateWord: _appearance.wordDifficultyEnabled ? _rateWord : null,
       );
     }
     return _buildEndOfBook(context);
@@ -1736,6 +1872,9 @@ class _SectionBlock extends StatelessWidget {
       onPaliSelection;
   final Future<void> Function(TipitakaSegment segment)? onSaveSegment;
   final Future<void> Function(TipitakaSegment segment)? onLearnSegment;
+  final TipitakaWordDifficultyStore? wordStore;
+  final bool fadeKnownWords;
+  final void Function(String word)? onRateWord;
 
   const _SectionBlock({
     super.key,
@@ -1757,6 +1896,9 @@ class _SectionBlock extends StatelessWidget {
     this.onPaliSelection,
     this.onSaveSegment,
     this.onLearnSegment,
+    this.wordStore,
+    this.fadeKnownWords = false,
+    this.onRateWord,
   });
 
   @override
@@ -1839,6 +1981,9 @@ class _SectionBlock extends StatelessWidget {
               italic: true,
               verse: verse,
               color: scheme.onSurface,
+              wordStore: wordStore,
+              fadeKnownWords: fadeKnownWords,
+              onRateWord: onRateWord,
               onSelectionChanged: onPaliSelection == null
                   ? null
                   : (selection) => onPaliSelection!(segment, selection),
@@ -2281,6 +2426,127 @@ class _HeadingBlock extends StatelessWidget {
   }
 }
 
+class _WordDifficultyPaliText extends StatelessWidget {
+  final String text;
+  final double fontSize;
+  final bool italic;
+  final Color baseColor;
+  final TipitakaWordDifficultyStore wordStore;
+  final bool fadeKnownWords;
+  final void Function(String word)? onRateWord;
+
+  const _WordDifficultyPaliText({
+    required this.text,
+    required this.fontSize,
+    required this.italic,
+    required this.baseColor,
+    required this.wordStore,
+    required this.fadeKnownWords,
+    this.onRateWord,
+  });
+
+  TextStyle _style(Color color) => TextStyle(
+        color: color,
+        fontSize: fontSize,
+        height: 1.72,
+        fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+        fontFamily: tipitakaSerifFamily,
+        fontFamilyFallback: tipitakaSerifFallback,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // Word-difficulty study view: every Pāli word becomes a tappable, colour-
+    // coded chip. Whitespace is re-inserted as plain spaces so spacing stays
+    // natural. Newlines are flattened to spaces (Pāli paragraphs are single
+    // line); this is an opt-in study mode, so copy/selection is intentionally
+    // dropped here.
+    final words = text.replaceAll('\n', ' ').split(' ');
+    final widgets = <Widget>[];
+    for (var i = 0; i < words.length; i++) {
+      final token = words[i];
+      if (token.isEmpty) continue;
+      final key = normalizeTipitakaWord(token);
+      final level = key.isEmpty
+          ? TipitakaWordLevel.none
+          : wordStore.levelFor(key);
+      final color =
+          level == TipitakaWordLevel.none ? baseColor : level.color;
+      final faded = fadeKnownWords && level == TipitakaWordLevel.easy;
+      widgets.add(
+        GestureDetector(
+          onTap: onRateWord == null ? null : () => onRateWord!(token),
+          child: Text(
+            token,
+            style: _style(color).copyWith(
+                  color: faded ? color.withValues(alpha: 0.32) : color,
+                ),
+          ),
+        ),
+      );
+      if (i < words.length - 1) {
+        widgets.add(Text(' ', style: _style(baseColor)));
+      }
+    }
+    return Wrap(spacing: 0, runSpacing: 2, children: widgets);
+  }
+}
+
+class _WordRatingButton extends StatelessWidget {
+  final TipitakaWordLevel level;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _WordRatingButton({
+    required this.level,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        decoration: BoxDecoration(
+          color: level.color.withValues(alpha: selected ? 0.28 : 0.14),
+          border: Border.all(color: level.color, width: selected ? 2 : 1),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          context.uiText(level.label),
+          style: TextStyle(color: level.color, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
 class _TextBlock extends StatelessWidget {
   final String label;
   final String text;
@@ -2290,6 +2556,9 @@ class _TextBlock extends StatelessWidget {
   final Color color;
   final bool tinted;
   final ValueChanged<TextSelection>? onSelectionChanged;
+  final TipitakaWordDifficultyStore? wordStore;
+  final bool fadeKnownWords;
+  final void Function(String word)? onRateWord;
 
   const _TextBlock({
     required this.label,
@@ -2300,11 +2569,56 @@ class _TextBlock extends StatelessWidget {
     this.verse = false,
     this.tinted = false,
     this.onSelectionChanged,
+    this.wordStore,
+    this.fadeKnownWords = false,
+    this.onRateWord,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Word-difficulty study mode: replace the plain selectable paragraph with a
+    // tappable, colour-coded word view. The default path is untouched.
+    if (wordStore != null) {
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(verse ? 26 : 13, 10, 13, 11),
+        decoration: BoxDecoration(
+          color: tinted
+              ? scheme.surfaceContainerHighest.withValues(alpha: .45)
+              : null,
+          border: Border(
+            left: BorderSide(
+              color: tinted ? scheme.secondary : scheme.primary,
+              width: 3,
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    letterSpacing: 1.1,
+                    fontWeight: FontWeight.w800,
+                    color: tinted ? scheme.secondary : scheme.primary,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            _WordDifficultyPaliText(
+              text: text,
+              fontSize: fontSize,
+              italic: italic,
+              baseColor: color,
+              wordStore: wordStore!,
+              fadeKnownWords: fadeKnownWords,
+              onRateWord: onRateWord,
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(verse ? 26 : 13, 10, 13, 11),

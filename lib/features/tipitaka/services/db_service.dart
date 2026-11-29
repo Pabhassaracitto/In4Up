@@ -116,6 +116,7 @@ class TipitakaDb {
     // A new installed pack must be warmed again on the next Đọc tab entry.
     _prewarmFuture = null;
     _verifiedFingerprint = null;
+    _performanceIndexMemo.clear();
     _clearCatalogCaches();
   }
 
@@ -342,6 +343,16 @@ class TipitakaDb {
       _performanceIndexMemo.add(memoKey);
     }
     try {
+      // TIPI-PERF-01 (A.3): once the paging index exists for this exact
+      // database file, never rebuild it — a cold start used to recreate the
+      // index on every Tipiṭaka open. The flag is keyed by file fingerprint
+      // (path + size + mtime), so a replaced/imported database automatically
+      // rebuilds once instead of serving a stale index.
+      final fingerprint = await _openFingerprint();
+      if (fingerprint != null) {
+        final built = await TipitakaPerfCache.loadIndexBuilt(fingerprint);
+        if (built == true) return;
+      }
       if (!force) {
         final rows = await db.rawQuery(
           'SELECT COUNT(*) AS n FROM tipitaka_segments',
@@ -357,6 +368,9 @@ class TipitakaDb {
       }
       await _createPerformanceIndexes(db);
       await db.execute('PRAGMA optimize');
+      if (fingerprint != null) {
+        await TipitakaPerfCache.saveIndexBuilt(fingerprint, true);
+      }
     } catch (error) {
       debugPrint('⚠️ Tipitaka: không tạo được index hiệu năng: $error');
     }

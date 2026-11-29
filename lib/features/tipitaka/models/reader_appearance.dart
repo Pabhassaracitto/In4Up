@@ -55,6 +55,8 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   static const _kFontScale = 'tipitaka.reader.font_scale';
   static const _kReadingTheme = 'tipitaka.reader.reading_theme';
   static const _kApparatusInline = 'tipitaka.reader.apparatus_inline';
+  static const _kWordDifficulty = 'tipitaka.reader.word_difficulty';
+  static const _kFadeKnownWords = 'tipitaka.reader.fade_known_words';
 
   static const minFontScale = 0.8;
   static const maxFontScale = 1.6;
@@ -66,6 +68,8 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   double _fontScale = 1;
   TipitakaReadingTheme _readingTheme = TipitakaReadingTheme.system;
   bool _apparatusInline = false;
+  bool _wordDifficultyEnabled = false;
+  bool _fadeKnownWords = false;
 
   TipitakaDisplayMode get displayMode => _displayMode;
   String get primaryLanguage => _primaryLanguage;
@@ -73,6 +77,8 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   double get fontScale => _fontScale;
   TipitakaReadingTheme get readingTheme => _readingTheme;
   bool get apparatusInline => _apparatusInline;
+  bool get wordDifficultyEnabled => _wordDifficultyEnabled;
+  bool get fadeKnownWords => _fadeKnownWords;
 
   /// Loads persisted values once. Safe to call from every reader `initState`.
   Future<void> ensureLoaded() async {
@@ -96,6 +102,9 @@ class TipitakaReaderAppearance extends ChangeNotifier {
           .toInt();
       _readingTheme = TipitakaReadingTheme.values[themeIndex];
       _apparatusInline = prefs.getBool(_kApparatusInline) ?? false;
+      _wordDifficultyEnabled =
+          prefs.getBool(_kWordDifficulty) ?? false;
+      _fadeKnownWords = prefs.getBool(_kFadeKnownWords) ?? false;
     } catch (_) {
       // Preferences are best-effort: keep in-memory defaults on failure.
     }
@@ -148,6 +157,22 @@ class TipitakaReaderAppearance extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bật tô màu độ khó từ Pāli + cho phép chạm từ để đánh giá ngay trong reader.
+  set wordDifficultyEnabled(bool value) {
+    if (value == _wordDifficultyEnabled) return;
+    _wordDifficultyEnabled = value;
+    _persist();
+    notifyListeners();
+  }
+
+  /// Khi bật, từ đã đánh giá "Dễ" bị làm mờ để người học tập trung từ khó.
+  set fadeKnownWords(bool value) {
+    if (value == _fadeKnownWords) return;
+    _fadeKnownWords = value;
+    _persist();
+    notifyListeners();
+  }
+
   /// Restores factory defaults (bilingual, Vietnamese, 100%, system theme).
   void reset() {
     _displayMode = TipitakaDisplayMode.bilingual;
@@ -156,6 +181,8 @@ class TipitakaReaderAppearance extends ChangeNotifier {
     _fontScale = 1;
     _readingTheme = TipitakaReadingTheme.system;
     _apparatusInline = false;
+    _wordDifficultyEnabled = false;
+    _fadeKnownWords = false;
     _persist();
     notifyListeners();
   }
@@ -170,6 +197,8 @@ class TipitakaReaderAppearance extends ChangeNotifier {
       await prefs.setDouble(_kFontScale, _fontScale);
       await prefs.setInt(_kReadingTheme, _readingTheme.index);
       await prefs.setBool(_kApparatusInline, _apparatusInline);
+      await prefs.setBool(_kWordDifficulty, _wordDifficultyEnabled);
+      await prefs.setBool(_kFadeKnownWords, _fadeKnownWords);
     } catch (_) {
       // Persistence failures must never break reading.
     }

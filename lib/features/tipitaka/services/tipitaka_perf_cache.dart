@@ -124,6 +124,49 @@ class TipitakaPerfCache {
   static void clearMemory() {
     _languagesMemory.clear();
     _structuralMemory.clear();
+    _indexBuiltMemory.clear();
+  }
+
+  // --- Index-built flag -----------------------------------------------------
+  // Once the reader paging index exists for a given database file we must never
+  // rebuild it on the open path (it blocks the single SQLite connection and, on
+  // a cold start, made every Tipiṭaka open feel like it "re-indexed"). The flag
+  // is keyed by file fingerprint (path + size + mtime), so a replaced/imported
+  // database automatically falls back to building the index once.
+
+  static const String _indexBuiltPrefix =
+      'tipitaka.perf.$_version.index_built:';
+
+  static final Map<String, bool> _indexBuiltMemory = {};
+
+  /// `true` if the paging index is known to already exist for this file.
+  static Future<bool?> loadIndexBuilt(String fingerprint) async {
+    final memo = _indexBuiltMemory[fingerprint];
+    if (memo != null) return memo;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_indexBuiltPrefix + fingerprint);
+      if (raw == null) return null;
+      final value = raw == '1';
+      _indexBuiltMemory[fingerprint] = value;
+      return value;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Record that the paging index now exists for this file.
+  static Future<void> saveIndexBuilt(String fingerprint, bool built) async {
+    _indexBuiltMemory[fingerprint] = built;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _indexBuiltPrefix + fingerprint,
+        built ? '1' : '0',
+      );
+    } catch (_) {
+      // Persistence failures are best effort.
+    }
   }
 
   static void _remember<T>(Map<String, T> store, String key, T value) {

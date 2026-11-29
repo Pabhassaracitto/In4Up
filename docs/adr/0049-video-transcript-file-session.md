@@ -1,4 +1,4 @@
-# ADR-0047 — Lời thoại video local và phiên Whisper độc lập
+# ADR-0049 — Lời thoại video local và phiên Whisper độc lập
 
 - Trạng thái: **đề xuất, chờ code review và QA thiết bị**.
 - Phạm vi: video local; không thay engine realtime, player Nghe hay luồng YouTube.

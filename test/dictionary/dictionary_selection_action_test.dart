@@ -69,8 +69,8 @@ void main() {
     await tester.pump();
     expect(fake.requests, ['hội thoại']);
     expect(find.text('conversation'), findsOneWidget);
-    expect(find.text('Look up in the dictionary'), findsOneWidget);
-    await tester.tap(find.text('Look up in the dictionary'));
+    expect(find.byIcon(Icons.menu_book), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.menu_book));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final screen = tester.widget<DictionaryScreen>(find.byType(DictionaryScreen));

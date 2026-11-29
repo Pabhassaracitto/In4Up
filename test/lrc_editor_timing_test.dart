@@ -92,7 +92,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
       expect(file.readAsStringSync(), external);
-      expect(find.textContaining('LRC changed elsewhere'), findsOneWidget);
+      expect(find.textContaining('LRC đã thay đổi ở nơi khác'), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'second draft');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

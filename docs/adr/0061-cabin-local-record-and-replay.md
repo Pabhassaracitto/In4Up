@@ -1,4 +1,4 @@
-# ADR-0055 — Cabin local record/replay without automatic assessment
+# ADR-0061 — Cabin local record/replay without automatic assessment
 
 - Date: 2026-11-29
 - Status: proposed — implementation for review; device QA remains open.

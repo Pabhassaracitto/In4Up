@@ -181,7 +181,7 @@ Reservation đồng bộ chặn cả hai chiều giữa màn luyện và Cabin �
 đang khởi động; giữ reservation tới khi teardown xong. Dừng player và TTS hiện tại
 trước khi mở màn. Lifecycle ra nền dừng ghi/phát, không tự resume. Hàng đợi và
 invalidation chặn grant/load/start cũ khởi động lại sau stop/close. Đây chưa phải
-tách TTS hay bộ phân xử âm thanh toàn ứng dụng. Xem ADR-0055 chờ review.
+tách TTS hay bộ phân xử âm thanh toàn ứng dụng. Xem ADR-0061 (ban đầu ADR-0055) chờ review.
 
 24 test mới (controller, gate, đĩa thật và widget) được bổ sung vào `test/cabin/`
 đã có trong CI; chưa coi là đã chạy cho tới CI mới xác nhận. Pack 4.139 × 8 và
@@ -325,3 +325,28 @@ accessibility hoặc nguồn liên tục khi tách TTS khỏi system-loopback. K
 thiết bị trong sandbox để cung cấp bằng chứng đó; CI không thay thế thử thực.
 Policy dọn orphan/picker/CLI cache và lựa chọn kiến trúc lossless capture cần
 review/QA như §4–7 và ADR; không tự sweep hoặc thay capture path khi chưa đo.
+
+
+## 18. Rebase được owner chấp thuận — xử lý conflict PR #246
+
+Owner chọn rebase nhánh hiện tại (cho phép force-with-lease có kiểm tra HEAD),
+không nhập nhánh đích bằng merge commit và chưa cho merge PR. Đích mới là
+`01f352d`, đã có PLAN-057 controls Đọc/Nghe cùng sửa import read_top_bar; giữ
+nguyên code/test mới của đích, không chỉ cập nhật trên snapshot fbc9e8c cũ.
+
+- Replay đủ 18 commit trên cùng nhánh, giữ bản sửa size_guard.yml có run block,
+  GH_TOKEN và truyền RELEASE_TAG qua env. Workflow Nghe giữ test 5-slot mới.
+- Đối chiếu lib/packages/test với cây hợp thử trước rebase: bằng nhau. Không
+  dùng lựa chọn một phía để làm rơi code đã merge ở đích hay code Cabin.
+- Union priority pack **4.190 × 8**, giữ toàn bộ giá trị cả 4.179 mapping cũ và
+  4.174 mapping đích; English overrides union 4.409, không đổi giá trị chung.
+- Giữ mọi dòng không rỗng trong cả hai bản KANBAN/PLAN; chỉ loại bản lặp ở
+  đuôi OPT-001 do replay tài liệu cũ, vì những dòng đó vẫn ở card Cabin đúng.
+- ADR ghi/nghe lại đề xuất trước đây 0055 nay **0061**, tránh trùng ADR-0055
+  controls đã vào đích. ADR controls của đích giữ nguyên. Lịch sử cũ không sửa
+  số ngược thời gian; trạng thái các ADR Cabin vẫn chờ review.
+- Refresh số liệu hiện hành README, giữ phần mô tả/snapshot mới của đích.
+
+Cần CI mới sau rebase; bằng chứng run cũ chỉ áp dụng code trước khi kế thừa
+PLAN-057. Không khẳng định QA thiết bị hay lossless loopback từ CI, không
+tự dọn cache chung hoặc đổi chính sách lưu. Chưa merge PR.

@@ -4,6 +4,20 @@
 
 # In4Up
 
+## Số liệu cây kết hợp PR #246 — 29-11-2026
+
+Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
+nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
+
+- Kanban: **266** dòng; **138** xong, **104** đang làm, **20** đề xuất, **4** nghẽn.
+- **981** file Dart; **400.617** dòng trong `lib/`; **451** file `*_test.dart`.
+- **81** file ADR; **55** mục trong PLAN; **26** bộ ARB; **634** key.
+- **29** module nghiệp vụ; **569 file** trong features; **7.515** dòng native; 15 workflow.
+- Lộ trình: **104** thẻ đang làm; CI/review/QA theo từng thẻ.
+
+
+---
+
 ### Nghe · Nói · Xem · Đọc · Viết · Hiểu · Nhớ
 
 **Xưởng học tập ưu tiên ngoại tuyến dành cho người nghe sâu và học ngôn ngữ**, dựng trên engine âm thanh

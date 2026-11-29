@@ -1,0 +1,68 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/video/models/video_info.dart';
+import 'package:in4up/features/video/services/subtitle_parser.dart';
+import 'package:in4up/features/video/services/video_transcript_store.dart';
+
+VideoInfo video(String id, {int size = 10}) => VideoInfo(
+  id: id, title: 'Same name', filePath: '/video/$id.mp4',
+  duration: const Duration(seconds: 20), addedAt: DateTime(2026), sizeBytes: size,
+);
+
+void main() {
+  late Directory dir;
+  late VideoTranscriptStore store;
+  const first = [SubtitleCue(start: Duration(seconds: 1), end: Duration(seconds: 2), text: 'hello')];
+  const edited = [SubtitleCue(start: Duration(seconds: 1), end: Duration(seconds: 3), text: 'corrected')];
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('video-transcript-test-');
+    store = VideoTranscriptStore(directory: () async => dir);
+  });
+  tearDown(() async {
+    await dir.delete(recursive: true);
+  });
+
+  test('save, edit, reopen and toggle without overwriting old revisions', () async {
+    final source = video('a');
+    await store.save(source, first);
+    var result = await store.load(source);
+    expect(result!.enabled, isTrue);
+    expect(result.cues.single.text, 'hello');
+    await store.save(source, edited);
+    result = await VideoTranscriptStore(directory: () async => dir).load(source);
+    expect(result!.cues.single.end, const Duration(seconds: 3));
+    expect(result.cues.single.text, 'corrected');
+    final revisions = await dir.list(recursive: true).where((f) => f.path.endsWith('.json')).toList();
+    expect(revisions, hasLength(3)); // two immutable revisions and current pointer
+    await store.setEnabled(source, false);
+    expect((await store.load(source))!.enabled, isFalse);
+    await store.setEnabled(source, true);
+    expect((await store.load(source))!.enabled, isTrue);
+  });
+
+  test('identity uses video id and refuses known replacement', () async {
+    await store.save(video('a'), first);
+    expect(await store.load(video('b')), isNull);
+    expect(await store.load(video('a', size: 99)), isNull);
+    expect((await store.load(video('a')))?.cues.single.text, 'hello');
+  });
+
+  test('malformed revision pointer cannot read outside the store', () async {
+    final source = video('a');
+    await store.save(source, first);
+    final pointer = await dir.list(recursive: true).where((f) => f.path.endsWith('current.json')).first;
+    await File(pointer.path).writeAsString('{"revision":"../secret.json","enabled":true}');
+    await expectLater(store.load(source), throwsFormatException);
+  });
+
+  test('invalid and simultaneous writes never erase a valid prior result', () async {
+    final source = video('a');
+    await store.save(source, first);
+    await expectLater(store.save(source, const []), throwsFormatException);
+    expect((await store.load(source))!.cues.single.text, 'hello');
+    await Future.wait([store.save(source, first), store.save(source, edited)]);
+    expect((await store.load(source))!.cues.single.text, 'corrected');
+  });
+}

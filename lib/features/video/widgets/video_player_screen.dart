@@ -133,9 +133,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       if (resumeMs > 5000 &&
           resumeMs < controller.value.duration.inMilliseconds - 3000) {
         await controller.seekTo(Duration(milliseconds: resumeMs));
+        if (!mounted) return;
       }
       _resumed = true;
       await controller.play();
+      if (!mounted) return;
       // Lưu vị trí định kỳ để không mất khi app bị kill.
       _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) => _persistPosition());
     } catch (e) {

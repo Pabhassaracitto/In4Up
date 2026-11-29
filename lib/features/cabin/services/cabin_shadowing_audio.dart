@@ -52,7 +52,7 @@ class CabinLocalShadowingFiles implements CabinShadowingFiles {
   /// Also usable with a host-test temporary root; always creates its own child.
   static Future<CabinShadowingFiles> createIn(Directory root) async {
     return CabinLocalShadowingFiles._(
-        await Directory('${root.path}/cabin_practice_').createTemp());
+        await root.createTemp('cabin_practice_'));
   }
 
   @override

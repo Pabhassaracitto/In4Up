@@ -132,9 +132,14 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
       ),
     );
     if (ok != true) return;
-    if (_playingId == s.id) await _player.stop();
-    await _store.delete(s);
-    await _reload();
+    try {
+      if (_playingId == s.id) await _player.stop();
+      await _store.delete(s);
+      await _reload();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    }
   }
 
   Future<void> _cleanupImports() async {

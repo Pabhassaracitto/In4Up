@@ -269,6 +269,14 @@ void main() {
       expect(Directory(s.dirPath).existsSync(), isFalse);
     });
 
+    test('delete surfaces an invalid session path instead of pretending success', () async {
+      final s = await makeSession(status: CabinSessionStatus.unsaved);
+      await Directory(s.dirPath).delete(recursive: true);
+      await File(s.dirPath).writeAsString('not a session directory');
+      await expectLater(store.delete(s), throwsA(isA<FileSystemException>()));
+      expect(await File(s.dirPath).exists(), isTrue);
+    });
+
     test('WAV và LRC cùng tên gốc (tab Nghe tự tìm sidecar)', () async {
       final s = await makeSession(status: CabinSessionStatus.unsaved);
       String stem(String p) => p.substring(0, p.lastIndexOf('.'));

@@ -408,12 +408,14 @@ class CabinSessionStore {
   }
 
   Future<void> delete(CabinSession s) async {
-    try {
-      final dir = Directory(s.dirPath);
-      if (await dir.exists()) await dir.delete(recursive: true);
-    } catch (e) {
-      debugPrint('⚠️ CabinSessionStore delete ${s.id}: $e');
+    final type = await FileSystemEntity.type(s.dirPath, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return;
+    if (type != FileSystemEntityType.directory) {
+      throw FileSystemException('Expected a session directory', s.dirPath);
     }
+    // A failed deletion must remain visible to the caller; otherwise a
+    // retention decision can appear successful while sensitive files remain.
+    await Directory(s.dirPath).delete(recursive: true);
   }
 }
 

@@ -66,4 +66,6 @@ const List<String> reviewedRuntimeUiLabels = [
   'Đã dừng.',
   '⏹ Đã dừng.',
   'Server trả dữ liệu không đúng chuẩn OpenAI.',
+  // PLAN-055 — SttsCabinService.lastError rendered by Cabin UI.
+  'Đóng luyện nói trước khi bắt đầu phiên Cabin.',
 ];

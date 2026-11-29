@@ -206,15 +206,20 @@ class CabinShadowingController extends ChangeNotifier {
     _generation++;
     _limit?.cancel();
     _state = CabinShadowingState.closed;
+    var safe = true;
+    void nativeFailure() {
+      safe = false;
+      _failure = CabinShadowingFailure.recording;
+    }
     return _closeFuture = _enqueue(() async {
-      try { await _playback.stop(); } catch (_) {}
-      try { await _stopNative(); } catch (_) {}
-      try { await _recorder.dispose(); } catch (_) {}
-      try { await _playback.dispose(); } catch (_) {}
+      try { await _playback.stop(); } catch (_) { nativeFailure(); }
+      try { await _stopNative(); } catch (_) { nativeFailure(); }
+      try { await _recorder.dispose(); } catch (_) { nativeFailure(); }
+      try { await _playback.dispose(); } catch (_) { nativeFailure(); }
     }).then((_) async {
       try {
         await _files?.delete();
-        return true;
+        return safe;
       } catch (_) {
         _failure = CabinShadowingFailure.cleanup;
         return false;

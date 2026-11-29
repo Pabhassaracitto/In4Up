@@ -182,7 +182,7 @@ trước khi mở màn. Lifecycle ra nền dừng ghi/phát, không tự resume.
 invalidation chặn grant/load/start cũ khởi động lại sau stop/close. Đây chưa phải
 tách TTS hay bộ phân xử âm thanh toàn ứng dụng. Xem ADR-0055 chờ review.
 
-23 test mới (controller, gate, đĩa thật và widget) được bổ sung vào `test/cabin/`
+24 test mới (controller, gate, đĩa thật và widget) được bổ sung vào `test/cabin/`
 đã có trong CI; chưa coi là đã chạy cho tới CI mới xác nhận. Pack 4.139 × 8 và
 sàn locale kiểm tra tại sandbox; không có Flutter SDK local. Generator legacy
 fallback còn lỗi stale override từ nền, không hạ guard hoặc xóa catalog để né.

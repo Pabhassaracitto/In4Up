@@ -42,6 +42,9 @@ enum WidgetActionKind {
 
   /// Mở trực tiếp một công cụ trong danh sách trắng của `ToolsOverlayV2`.
   openTool,
+
+  /// PLAN-054: Fallback chấm nhanh từ vựng (`again | later | mastered`) cho iOS < 17.
+  quickGrade,
 }
 
 /// Đích phòng Studio hợp lệ cho `in4up://nav/studio?target=...`.
@@ -97,6 +100,8 @@ class WidgetActionRequest {
   final WidgetReviewMode reviewMode;
   final String? resourceId;
   final String? toolId;
+  final String? quickOutcome;
+  final String? wordHint;
   final bool autoPlay;
   final bool autoFocus;
   final bool autoStart;
@@ -108,6 +113,8 @@ class WidgetActionRequest {
     this.reviewMode = WidgetReviewMode.srs,
     this.resourceId,
     this.toolId,
+    this.quickOutcome,
+    this.wordHint,
     this.autoPlay = false,
     this.autoFocus = false,
     this.autoStart = false,
@@ -117,7 +124,7 @@ class WidgetActionRequest {
   /// Khóa chữ ký để khử trùng lặp intent bắn kép sát nhau (< 900 ms).
   String get dedupSignature =>
       '${kind.name}|${studioTarget?.wireName ?? ''}|${reviewMode.wireName}|'
-      '${resourceId ?? ''}|${toolId ?? ''}|$autoPlay|$source';
+      '${resourceId ?? ''}|${toolId ?? ''}|${quickOutcome ?? ''}|$autoPlay|$source';
 
   @override
   bool operator ==(Object other) =>
@@ -127,6 +134,8 @@ class WidgetActionRequest {
       other.reviewMode == reviewMode &&
       other.resourceId == resourceId &&
       other.toolId == toolId &&
+      other.quickOutcome == quickOutcome &&
+      other.wordHint == wordHint &&
       other.autoPlay == autoPlay &&
       other.autoFocus == autoFocus &&
       other.autoStart == autoStart &&
@@ -139,6 +148,8 @@ class WidgetActionRequest {
         reviewMode,
         resourceId,
         toolId,
+        quickOutcome,
+        wordHint,
         autoPlay,
         autoFocus,
         autoStart,
@@ -401,6 +412,25 @@ class WidgetActionDeepLink {
         return WidgetActionRequest(
           kind: WidgetActionKind.openTool,
           toolId: rawTool,
+          source: source,
+        );
+      case 'quick_grade':
+        final rawOutcome =
+            (uri.queryParameters['outcome'] ?? '').trim().toLowerCase();
+        if (rawOutcome != 'again' &&
+            rawOutcome != 'later' &&
+            rawOutcome != 'mastered') {
+          return null;
+        }
+        final cleanId = _sanitizeResourceId(uri.queryParameters['id']);
+        final rawWord = (uri.queryParameters['w'] ?? '').trim();
+        final cleanWord = rawWord.length <= 64 ? rawWord : rawWord.substring(0, 64);
+        if (cleanId == null && cleanWord.isEmpty) return null;
+        return WidgetActionRequest(
+          kind: WidgetActionKind.quickGrade,
+          resourceId: cleanId,
+          quickOutcome: rawOutcome,
+          wordHint: cleanWord.isEmpty ? null : cleanWord,
           source: source,
         );
       default:

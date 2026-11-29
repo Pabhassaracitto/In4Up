@@ -37,4 +37,16 @@
     <string name="widget_default_streak_today">Open In4Up to start learning today</string>
     <string name="widget_default_understand">Understand</string>
     <string name="widget_default_start_learning">Start learning</string>
+
+    <string name="widget_spotlight_name">I4U Word Spotlight</string>
+    <string name="widget_spotlight_desc">Ambient vocabulary billboard that rotates saved words with instant meanings</string>
+    <string name="widget_default_rate_again">Again</string>
+    <string name="widget_default_rate_seen_next">Got it → Next</string>
+    <string name="widget_default_rate_later">Later</string>
+    <string name="widget_default_rate_mastered">Mastered</string>
+    <string name="widget_default_undo">Undo</string>
+    <string name="widget_default_tap_flip_hint">Tap card to reveal meaning</string>
+    <string name="widget_default_spotlight_header">WORD SPOTLIGHT</string>
+    <string name="widget_default_spotlight_empty">Save words while reading or looking up to see them here</string>
+    <string name="widget_default_spotlight_next">Next word</string>
 </resources>

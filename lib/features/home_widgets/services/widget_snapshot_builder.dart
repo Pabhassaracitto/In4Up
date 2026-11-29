@@ -20,6 +20,7 @@ import '../../../models/learning_activity.dart';
 import '../../../models/word_entry.dart';
 import '../models/widget_quick_action.dart';
 import '../models/widget_snapshot.dart';
+import 'spotlight_selector.dart';
 
 /// Đầu vào thô của mục nghe đang dở (lấy từ PlayerProvider hoặc RecentAudioService).
 class WidgetListenSourceInput {
@@ -57,11 +58,17 @@ class WidgetSnapshotBuilder {
   /// Số thẻ tối đa nạp sẵn vào snapshot cho Widget Thẻ Từ SRS lật/duyệt nhanh.
   static const int maxDeckCards = 8;
 
+  /// Số từ tối đa nạp vào danh sách luân phiên của «Từ Đập Vào Mắt».
+  static const int maxSpotlightCards = 10;
+
   static WidgetSnapshot build({
     required String localeCode,
     required LearningStreakSnapshot streakSnapshot,
     required List<WordEntry> dueWords,
     required List<WordEntry> fallbackWords,
+    List<WordEntry>? allWords,
+    bool quickBarSpotlightEnabled = true,
+    int retiredVocabCount = 0,
     int dueLhbCount = 0,
     WidgetListenSourceInput? listenSource,
     WidgetReadSourceInput? readSource,
@@ -73,7 +80,14 @@ class WidgetSnapshotBuilder {
     String tr(String viSource) =>
         AppUITranslations.translate(viSource, canonicalLocale);
 
-    final totalDue = dueWords.length + (dueLhbCount > 0 ? dueLhbCount : 0);
+    final activeDueWords =
+        dueWords.where((w) => !w.isRetiredFromWidget).toList(growable: false);
+    final activeFallbackWords = fallbackWords
+        .where((w) => !w.isRetiredFromWidget)
+        .toList(growable: false);
+
+    final totalDue =
+        activeDueWords.length + (dueLhbCount > 0 ? dueLhbCount : 0);
     final dueBadge = totalDue > 0
         ? tr('$totalDue từ đến hạn')
         : tr('Đã hoàn thành hôm nay');
@@ -96,6 +110,21 @@ class WidgetSnapshotBuilder {
       skillListen: tr('Nghe'),
       skillRead: tr('Đọc'),
       dueCountBadge: dueBadge,
+      rateAgainLabel: tr('Chưa nhớ'),
+      rateSeenNextLabel: tr('Đã xem → Tiếp'),
+      rateLaterLabel: tr('Ôn sau'),
+      rateMasteredLabel: tr('Đã thuộc'),
+      undoLabel: tr('Hoàn tác'),
+      tapToFlipHint: tr('Chạm thẻ để xem nghĩa'),
+      dueUnitLabel: tr('từ đến hạn'),
+      allDoneBadge: tr('Đã hoàn thành hôm nay'),
+      spotlightHeader: tr('TỪ ĐẬP VÀO MẮT'),
+      spotlightEmptyHint:
+          tr('Lưu từ mới khi Đọc hoặc Tra từ để từ xuất hiện tại đây'),
+      spotlightReasonLapse: tr('Hay quên'),
+      spotlightReasonFresh: tr('Mới lưu'),
+      spotlightReasonFading: tr('Sắp phai'),
+      spotlightNextLabel: tr('Đổi từ'),
     );
 
     final resume = _buildResume(
@@ -128,7 +157,8 @@ class WidgetSnapshotBuilder {
 
     // Ưu tiên thẻ đến hạn; nếu đã ôn hết hôm nay vẫn hiển thị tối đa vài từ đã lưu
     // để người học xem thụ động ngoài màn hình chính (nhưng dueVocabCount vẫn = 0).
-    final sourceEntries = dueWords.isNotEmpty ? dueWords : fallbackWords;
+    final sourceEntries =
+        activeDueWords.isNotEmpty ? activeDueWords : activeFallbackWords;
     final rawDeck = sourceEntries
         .take(maxDeckCards)
         .map(_toFlashcardItem)
@@ -136,16 +166,56 @@ class WidgetSnapshotBuilder {
         .toList(growable: false);
 
     final timestamp = nowEpochMs ?? DateTime.now().millisecondsSinceEpoch;
+    final clock = DateTime.fromMillisecondsSinceEpoch(timestamp);
+
+    final List<WordEntry> spotlightPool;
+    if (allWords != null && allWords.isNotEmpty) {
+      spotlightPool = allWords;
+    } else {
+      final merged = <String, WordEntry>{};
+      for (final w in activeDueWords) {
+        merged[w.id] = w;
+      }
+      for (final w in activeFallbackWords) {
+        merged.putIfAbsent(w.id, () => w);
+      }
+      spotlightPool = merged.values.toList(growable: false);
+    }
+
+    final selectedSpotlight = SpotlightSelector.select(
+      spotlightPool,
+      maxItems: maxSpotlightCards,
+      now: clock,
+    );
+
+    String spotlightReasonLabel(SpotlightSalienceReason r) {
+      switch (r) {
+        case SpotlightSalienceReason.lapse:
+          return labels.spotlightReasonLapse;
+        case SpotlightSalienceReason.fresh:
+          return labels.spotlightReasonFresh;
+        case SpotlightSalienceReason.fading:
+          return labels.spotlightReasonFading;
+      }
+    }
+
+    final rawSpotlight = selectedSpotlight
+        .map((c) => _toSpotlightItem(c, spotlightReasonLabel(c.reason)))
+        .toList(growable: false);
+
     return _fitWithinByteBudget(
       locale: canonicalLocale,
       updatedAtEpochMs: timestamp,
       labels: labels,
       streak: streak,
       resume: resume,
-      dueVocabCount: dueWords.length,
+      dueVocabCount: activeDueWords.length,
       dueLhbCount: dueLhbCount > 0 ? dueLhbCount : 0,
       deck: rawDeck,
       quickSlots: quickSlots,
+      spotlight: rawSpotlight,
+      quickBarSpotlightEnabled: quickBarSpotlightEnabled,
+      retiredVocabCount: retiredVocabCount < 0 ? 0 : retiredVocabCount,
     );
   }
 
@@ -288,6 +358,32 @@ class WidgetSnapshotBuilder {
     );
   }
 
+  static WidgetSpotlightItem _toSpotlightItem(
+    SpotlightCandidate candidate,
+    String reasonLabel,
+  ) {
+    final entry = candidate.entry;
+    final rawExample = (entry.example ?? '').trim();
+    final contextSentence = rawExample.isNotEmpty
+        ? rawExample
+        : (entry.contexts.isNotEmpty
+            ? entry.contexts.first.surroundingText.trim()
+            : '');
+    final cleanWord = _truncateRunes(entry.word.trim(), 56);
+    final encodedWord = Uri.encodeQueryComponent(entry.word.trim());
+    return WidgetSpotlightItem(
+      id: _truncateRunes(entry.id, 48),
+      word: cleanWord,
+      ipa: _truncateRunes((entry.phonetic ?? '').trim(), 40),
+      meaning: _truncateRunes(entry.meaning.trim(), 96),
+      example: _truncateRunes(contextSentence, 96),
+      reason: candidate.reason.wireName,
+      reasonLabel: reasonLabel,
+      encounters: candidate.encounters,
+      deepLink: 'in4up://dict?w=$encodedWord&src=widget_spotlight',
+    );
+  }
+
   static WidgetSnapshot _fitWithinByteBudget({
     required String locale,
     required int updatedAtEpochMs,
@@ -298,8 +394,12 @@ class WidgetSnapshotBuilder {
     required int dueLhbCount,
     required List<WidgetFlashcardItem> deck,
     required List<WidgetQuickSlotItem> quickSlots,
+    required List<WidgetSpotlightItem> spotlight,
+    required bool quickBarSpotlightEnabled,
+    required int retiredVocabCount,
   }) {
     var currentDeck = deck;
+    var currentSpotlight = spotlight;
     while (true) {
       final candidate = WidgetSnapshot(
         updatedAtEpochMs: updatedAtEpochMs,
@@ -313,12 +413,25 @@ class WidgetSnapshotBuilder {
           deck: currentDeck,
         ),
         quickSlots: quickSlots,
+        spotlight: currentSpotlight,
+        quickBarSpotlightEnabled: quickBarSpotlightEnabled,
+        retiredVocabCount: retiredVocabCount,
       );
       final byteLength = utf8.encode(candidate.toEncodedJson()).length;
-      if (byteLength <= WidgetSnapshot.maxEncodedBytes || currentDeck.isEmpty) {
+      if (byteLength <= WidgetSnapshot.maxEncodedBytes ||
+          (currentDeck.isEmpty && currentSpotlight.isEmpty)) {
         return candidate;
       }
-      currentDeck = currentDeck.sublist(0, currentDeck.length - 1);
+      if (currentSpotlight.length > currentDeck.length &&
+          currentSpotlight.isNotEmpty) {
+        currentSpotlight =
+            currentSpotlight.sublist(0, currentSpotlight.length - 1);
+      } else if (currentDeck.isNotEmpty) {
+        currentDeck = currentDeck.sublist(0, currentDeck.length - 1);
+      } else if (currentSpotlight.isNotEmpty) {
+        currentSpotlight =
+            currentSpotlight.sublist(0, currentSpotlight.length - 1);
+      }
     }
   }
 

@@ -52,6 +52,7 @@ class HomeWidgetPlugin(private val context: Context) : MethodChannel.MethodCallH
                     "continue_learning" to countWidgets(appCtx, manager, "continue_learning"),
                     "flashcard_srs" to countWidgets(appCtx, manager, "flashcard_srs"),
                     "streak_pulse" to countWidgets(appCtx, manager, "streak_pulse"),
+                    "word_spotlight" to countWidgets(appCtx, manager, "word_spotlight"),
                 )
                 val pinSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     try {
@@ -68,6 +69,10 @@ class HomeWidgetPlugin(private val context: Context) : MethodChannel.MethodCallH
                         "counts" to counts,
                     ),
                 )
+            }
+            "drainSrsJournal" -> {
+                val appCtx = context.applicationContext
+                result.success(HomeWidgetStore.drainSrsJournal(appCtx))
             }
             "requestPinWidget" -> {
                 val kind = call.argument<String>("kind") ?: ""

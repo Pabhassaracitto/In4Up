@@ -37,4 +37,16 @@
     <string name="widget_default_streak_today">開啟 In4Up 開始今天的學習</string>
     <string name="widget_default_understand">理解</string>
     <string name="widget_default_start_learning">開始學習</string>
+
+    <string name="widget_spotlight_name">I4U 醒目生詞</string>
+    <string name="widget_spotlight_desc">每 30 分鐘在主畫面輪播已存生詞與釋義</string>
+    <string name="widget_default_rate_again">還沒記住</string>
+    <string name="widget_default_rate_seen_next">已看 → 下一個</string>
+    <string name="widget_default_rate_later">稍後複習</string>
+    <string name="widget_default_rate_mastered">已掌握</string>
+    <string name="widget_default_undo">復原</string>
+    <string name="widget_default_tap_flip_hint">輕觸卡片查看釋義</string>
+    <string name="widget_default_spotlight_header">醒目生詞</string>
+    <string name="widget_default_spotlight_empty">閱讀或查詞時儲存生詞即可在此顯示</string>
+    <string name="widget_default_spotlight_next">換一詞</string>
 </resources>

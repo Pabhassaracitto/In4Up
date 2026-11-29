@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-// MARK: - PLAN-050 P4 · ADR-0040 — In4Up WidgetKit Bundle Entrypoint
+// MARK: - PLAN-050 · PLAN-054 · ADR-0040 · ADR-0048 — In4Up WidgetKit Bundle Entrypoint
 
 @main
 struct In4UpWidgetsBundle: WidgetBundle {
@@ -10,5 +10,6 @@ struct In4UpWidgetsBundle: WidgetBundle {
     In4UpContinueLearningWidget()
     In4UpFlashcardSrsWidget()
     In4UpStreakPulseWidget()
+    In4UpWordSpotlightWidget()
   }
 }

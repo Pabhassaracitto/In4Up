@@ -1192,9 +1192,119 @@ class VocabularyProvider extends ChangeNotifier {
   bool hasWord(String word) => findByWord(word) != null;
 
   List<WordEntry> getDueForSkill(Skill skill) =>
-      _words.where((w) => w.isSkillDue(skill)).toList()
+      _words.where((w) => !w.isRetiredFromWidget && w.isSkillDue(skill)).toList()
         ..sort((a, b) =>
             a.skillDaysUntilDue(skill).compareTo(b.skillDaysUntilDue(skill)));
+
+  /// PLAN-054 (ADR-0048) — các từ người dùng đã đánh dấu «✓ Đã thuộc / Xong không ôn»
+  /// trên Widget màn hình chính (có thể khôi phục 1 chạm bất kỳ lúc nào).
+  List<WordEntry> get widgetRetiredWords =>
+      _words.where((w) => w.isRetiredFromWidget).toList()
+        ..sort((a, b) => b.widgetRetiredAt!.compareTo(a.widgetRetiredAt!));
+
+  /// PLAN-054 (ADR-0048) — áp dụng kết quả chấm nhanh từ Widget lên [entry].
+  ///
+  /// Bảo toàn Golden Rule #2:
+  /// - Tuyệt đối KHÔNG gộp 3 điểm và KHÔNG tự động chạm `listenData` (vì thao
+  ///   tác trên màn hình chính là đọc/nhớ nghĩa thị giác, chưa nghe âm thanh).
+  /// - Dùng chính `SkillReviewData.review(q)` → `SM2Algorithm.calculate()` chuẩn
+  ///   theo `ADR-0001`.
+  static bool applyWidgetOutcomeToEntry(
+    WordEntry entry, {
+    required String outcome,
+    DateTime? actedAt,
+  }) {
+    final ts = actedAt ?? DateTime.now();
+    switch (outcome) {
+      case 'again':
+        entry.widgetRetiredAt = null;
+        entry.understandData.review(1);
+        if (entry.readData.isDue) {
+          entry.readData.review(1);
+        }
+        entry.lastReviewed = ts;
+        entry.updatedAt = ts;
+        return true;
+      case 'later':
+        entry.understandData.review(4);
+        if (entry.readData.isDue) {
+          entry.readData.review(4);
+        }
+        entry.lastReviewed = ts;
+        entry.updatedAt = ts;
+        return true;
+      case 'mastered':
+        entry.widgetRetiredAt = ts;
+        entry.understandData.review(5);
+        entry.readData.review(5);
+        entry.lastReviewed = ts;
+        entry.updatedAt = ts;
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// Áp dụng 1 sự kiện chấm nhanh từ Widget (tra theo `id`, fallback theo `word`).
+  bool applyWidgetQuickOutcome(
+    String id, {
+    String? fallbackWord,
+    required String outcome,
+    DateTime? actedAt,
+  }) {
+    WordEntry? target = findById(id);
+    if (target == null && fallbackWord != null && fallbackWord.trim().isNotEmpty) {
+      target = findByWord(fallbackWord);
+    }
+    if (target == null) return false;
+    final ok = applyWidgetOutcomeToEntry(
+      target,
+      outcome: outcome,
+      actedAt: actedAt,
+    );
+    if (!ok) return false;
+    _saveWord(target);
+    _recordLearningEvent(target.word);
+    notifyListeners();
+    return true;
+  }
+
+  /// Khôi phục 1 từ đã đánh dấu «✓ Đã thuộc» trên Widget về hàng đợi nhắc ôn.
+  bool restoreWidgetRetiredWord(String id) {
+    final target = findById(id);
+    if (target == null || target.widgetRetiredAt == null) return false;
+    target.widgetRetiredAt = null;
+    target.updatedAt = DateTime.now();
+    _saveWord(target);
+    notifyListeners();
+    return true;
+  }
+
+  /// Khôi phục toàn bộ từ đã ẩn khỏi hàng đợi Widget.
+  int restoreAllWidgetRetiredWords() {
+    var count = 0;
+    final now = DateTime.now();
+    for (final w in _words) {
+      if (w.widgetRetiredAt != null) {
+        w.widgetRetiredAt = null;
+        w.updatedAt = now;
+        _saveWord(w);
+        count++;
+      }
+    }
+    if (count > 0) notifyListeners();
+    return count;
+  }
+
+  /// Ghi nhận tiếp xúc thị giác từ «Từ Đập Vào Mắt» (không nâng điểm SM-2).
+  void incrementWordGlance(String id, {int delta = 1}) {
+    if (delta <= 0) return;
+    final target = findById(id);
+    if (target == null) return;
+    target.glanceCount += delta;
+    _saveWord(target);
+    notifyListeners();
+  }
 
   List<WordEntry> weakest(Skill skill, {int count = 10}) =>
       (List<WordEntry>.from(_words)

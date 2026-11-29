@@ -44,7 +44,17 @@ class QuickBarWidgetProvider : AppWidgetProvider() {
             widgetId: Int,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_quick_bar)
-            views.setTextViewText(R.id.txt_search_hint, snapshot.searchHint)
+            val spotlightWord = if (snapshot.quickBarSpotlightEnabled) {
+                HomeWidgetStore.currentSpotlightItem(context, snapshot)
+            } else {
+                null
+            }
+            val pillText = if (spotlightWord != null && spotlightWord.meaning.isNotEmpty()) {
+                "${spotlightWord.word} · ${spotlightWord.meaning}"
+            } else {
+                snapshot.searchHint
+            }
+            views.setTextViewText(R.id.txt_search_hint, pillText)
 
             views.setOnClickPendingIntent(
                 R.id.btn_brand_home,

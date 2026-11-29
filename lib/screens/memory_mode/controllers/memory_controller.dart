@@ -387,6 +387,44 @@ class MemoryController extends ChangeNotifier {
     return updated;
   }
 
+  /// PLAN-054 (ADR-0048) — đồng bộ kết quả chấm nhanh từ Widget vào Vườn Trí Nhớ
+  /// theo từ vựng (không làm gãy phiên ôn hiện tại).
+  Future<MemoryItem?> applyWidgetOutcomeByWord(
+    String word,
+    String outcome,
+  ) async {
+    final normalized = word.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    final index = _allItems.indexWhere(
+      (item) => item.word.trim().toLowerCase() == normalized,
+    );
+    if (index < 0) return null;
+    final current = _allItems[index];
+    final MemoryItem updated;
+    switch (outcome) {
+      case 'again':
+        updated = current.markIncorrect();
+        break;
+      case 'later':
+        updated = current.markCorrect();
+        break;
+      case 'mastered':
+        updated = current.markRetired();
+        break;
+      default:
+        return null;
+    }
+    _allItems[index] = updated;
+    for (var i = 0; i < _reviewQueue.length; i++) {
+      if (_reviewQueue[i].id == current.id) _reviewQueue[i] = updated;
+    }
+    _reviewedTodayCount++;
+    if (outcome != 'again') _correctTodayCount++;
+    notifyListeners();
+    await _persist();
+    return updated;
+  }
+
   /// PSRC-197 — bật/tắt "chấm điểm khi chưa lật thẻ".
   /// Đổi giữa phiên ôn KHÔNG reset thẻ hiện tại (chỉ ảnh hưởng nút/vuốt).
   void setAllowRateBeforeFlip(bool value) {

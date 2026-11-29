@@ -59,6 +59,22 @@ class WidgetChromeLabels {
   final String skillRead;
   final String dueCountBadge;
 
+  // ── PLAN-054 · ADR-0048: chấm nhanh ngay trên Widget & «Từ Đập Vào Mắt» ──
+  final String rateAgainLabel;
+  final String rateSeenNextLabel;
+  final String rateLaterLabel;
+  final String rateMasteredLabel;
+  final String undoLabel;
+  final String tapToFlipHint;
+  final String dueUnitLabel;
+  final String allDoneBadge;
+  final String spotlightHeader;
+  final String spotlightEmptyHint;
+  final String spotlightReasonLapse;
+  final String spotlightReasonFresh;
+  final String spotlightReasonFading;
+  final String spotlightNextLabel;
+
   const WidgetChromeLabels({
     required this.searchHint,
     required this.continueHeader,
@@ -76,6 +92,21 @@ class WidgetChromeLabels {
     required this.skillListen,
     required this.skillRead,
     required this.dueCountBadge,
+    this.rateAgainLabel = 'Again',
+    this.rateSeenNextLabel = 'Got it → Next',
+    this.rateLaterLabel = 'Later',
+    this.rateMasteredLabel = 'Mastered',
+    this.undoLabel = 'Undo',
+    this.tapToFlipHint = 'Tap card to show meaning',
+    this.dueUnitLabel = 'due',
+    this.allDoneBadge = 'Completed today',
+    this.spotlightHeader = 'WORD SPOTLIGHT',
+    this.spotlightEmptyHint =
+        'Save words while reading or looking up to see them here',
+    this.spotlightReasonLapse = 'Blind spot',
+    this.spotlightReasonFresh = 'Newly saved',
+    this.spotlightReasonFading = 'Due soon',
+    this.spotlightNextLabel = 'Next word',
   });
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -95,6 +126,20 @@ class WidgetChromeLabels {
         'skillListen': skillListen,
         'skillRead': skillRead,
         'dueCountBadge': dueCountBadge,
+        'rateAgainLabel': rateAgainLabel,
+        'rateSeenNextLabel': rateSeenNextLabel,
+        'rateLaterLabel': rateLaterLabel,
+        'rateMasteredLabel': rateMasteredLabel,
+        'undoLabel': undoLabel,
+        'tapToFlipHint': tapToFlipHint,
+        'dueUnitLabel': dueUnitLabel,
+        'allDoneBadge': allDoneBadge,
+        'spotlightHeader': spotlightHeader,
+        'spotlightEmptyHint': spotlightEmptyHint,
+        'spotlightReasonLapse': spotlightReasonLapse,
+        'spotlightReasonFresh': spotlightReasonFresh,
+        'spotlightReasonFading': spotlightReasonFading,
+        'spotlightNextLabel': spotlightNextLabel,
       };
 
   factory WidgetChromeLabels.fromJson(Map<String, dynamic> json) {
@@ -117,6 +162,27 @@ class WidgetChromeLabels {
       skillListen: json['skillListen'] as String? ?? 'Listen',
       skillRead: json['skillRead'] as String? ?? 'Read',
       dueCountBadge: json['dueCountBadge'] as String? ?? '0',
+      rateAgainLabel: json['rateAgainLabel'] as String? ?? 'Again',
+      rateSeenNextLabel:
+          json['rateSeenNextLabel'] as String? ?? 'Got it → Next',
+      rateLaterLabel: json['rateLaterLabel'] as String? ?? 'Later',
+      rateMasteredLabel: json['rateMasteredLabel'] as String? ?? 'Mastered',
+      undoLabel: json['undoLabel'] as String? ?? 'Undo',
+      tapToFlipHint:
+          json['tapToFlipHint'] as String? ?? 'Tap card to show meaning',
+      dueUnitLabel: json['dueUnitLabel'] as String? ?? 'due',
+      allDoneBadge: json['allDoneBadge'] as String? ?? 'Completed today',
+      spotlightHeader: json['spotlightHeader'] as String? ?? 'WORD SPOTLIGHT',
+      spotlightEmptyHint: json['spotlightEmptyHint'] as String? ??
+          'Save words while reading or looking up to see them here',
+      spotlightReasonLapse:
+          json['spotlightReasonLapse'] as String? ?? 'Blind spot',
+      spotlightReasonFresh:
+          json['spotlightReasonFresh'] as String? ?? 'Newly saved',
+      spotlightReasonFading:
+          json['spotlightReasonFading'] as String? ?? 'Due soon',
+      spotlightNextLabel:
+          json['spotlightNextLabel'] as String? ?? 'Next word',
     );
   }
 }
@@ -349,8 +415,61 @@ class WidgetSrsData {
   }
 }
 
+/// Một mục từ hiển thị trên Widget #5 «Từ Đập Vào Mắt» & Thanh 4×1 (`PLAN-054` / `ADR-0048`).
+class WidgetSpotlightItem {
+  final String id;
+  final String word;
+  final String ipa;
+  final String meaning;
+  final String example;
+
+  /// `'lapse' | 'fresh' | 'fading'`
+  final String reason;
+  final String reasonLabel;
+  final int encounters;
+  final String deepLink;
+
+  const WidgetSpotlightItem({
+    required this.id,
+    required this.word,
+    required this.ipa,
+    required this.meaning,
+    required this.example,
+    required this.reason,
+    required this.reasonLabel,
+    required this.encounters,
+    required this.deepLink,
+  });
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'id': id,
+        'word': word,
+        'ipa': ipa,
+        'meaning': meaning,
+        'example': example,
+        'reason': reason,
+        'reasonLabel': reasonLabel,
+        'encounters': encounters,
+        'deepLink': deepLink,
+      };
+
+  factory WidgetSpotlightItem.fromJson(Map<String, dynamic> json) {
+    return WidgetSpotlightItem(
+      id: json['id'] as String? ?? '',
+      word: json['word'] as String? ?? '',
+      ipa: json['ipa'] as String? ?? '',
+      meaning: json['meaning'] as String? ?? '',
+      example: json['example'] as String? ?? '',
+      reason: json['reason'] as String? ?? 'fading',
+      reasonLabel: json['reasonLabel'] as String? ?? '',
+      encounters: (json['encounters'] as num?)?.toInt() ?? 1,
+      deepLink: json['deepLink'] as String? ?? 'in4up://action/dict_search',
+    );
+  }
+}
+
 class WidgetSnapshot {
-  static const int currentSchemaVersion = 1;
+  static const int currentSchemaVersion = 2;
 
   /// Trần kích thước JSON an toàn (8 KB) cho SharedPreferences & App Group.
   static const int maxEncodedBytes = 8192;
@@ -363,6 +482,9 @@ class WidgetSnapshot {
   final WidgetResumeData resume;
   final WidgetSrsData srs;
   final List<WidgetQuickSlotItem> quickSlots;
+  final List<WidgetSpotlightItem> spotlight;
+  final bool quickBarSpotlightEnabled;
+  final int retiredVocabCount;
 
   const WidgetSnapshot({
     this.schemaVersion = currentSchemaVersion,
@@ -373,6 +495,9 @@ class WidgetSnapshot {
     required this.resume,
     required this.srs,
     required this.quickSlots,
+    this.spotlight = const <WidgetSpotlightItem>[],
+    this.quickBarSpotlightEnabled = true,
+    this.retiredVocabCount = 0,
   });
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -385,6 +510,10 @@ class WidgetSnapshot {
         'srs': srs.toJson(),
         'quickSlots':
             quickSlots.map((slot) => slot.toJson()).toList(growable: false),
+        'spotlight':
+            spotlight.map((item) => item.toJson()).toList(growable: false),
+        'quickBarSpotlightEnabled': quickBarSpotlightEnabled,
+        'retiredVocabCount': retiredVocabCount,
       };
 
   String toEncodedJson() => jsonEncode(toJson());
@@ -392,6 +521,8 @@ class WidgetSnapshot {
   factory WidgetSnapshot.fromJson(Map<String, dynamic> json) {
     final rawSlots =
         (json['quickSlots'] as List<dynamic>?) ?? const <dynamic>[];
+    final rawSpotlight =
+        (json['spotlight'] as List<dynamic>?) ?? const <dynamic>[];
     return WidgetSnapshot(
       schemaVersion: json['schemaVersion'] as int? ?? currentSchemaVersion,
       updatedAtEpochMs: json['updatedAtEpochMs'] as int? ?? 0,
@@ -412,6 +543,13 @@ class WidgetSnapshot {
           .whereType<Map<String, dynamic>>()
           .map(WidgetQuickSlotItem.fromJson)
           .toList(growable: false),
+      spotlight: rawSpotlight
+          .whereType<Map<String, dynamic>>()
+          .map(WidgetSpotlightItem.fromJson)
+          .toList(growable: false),
+      quickBarSpotlightEnabled:
+          json['quickBarSpotlightEnabled'] as bool? ?? true,
+      retiredVocabCount: (json['retiredVocabCount'] as num?)?.toInt() ?? 0,
     );
   }
 }

@@ -5776,6 +5776,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'เลือกไฟล์ sea_g2p.bin',
     'ja': 'sea_g2p.bin を選択',
   },
+  'Chọn tối đa 256 ký tự để tra từ điển.': {
+    'en': 'Select up to 256 characters to look up in the dictionary.',
+    'zh': '请选择不超过 256 个字符来查词典。',
+    'zh_TW': '請選取最多 256 個字元來查字典。',
+    'hi': 'शब्दकोश में खोजने के लिए अधिकतम 256 वर्ण चुनें।',
+    'si': 'ශබ්දකෝෂයේ සෙවීමට අක්ෂර 256ක් දක්වා තෝරන්න.',
+    'my': 'အဘိဓာန်တွင် ရှာရန် စာလုံး ၂၅၆ လုံးအထိ ရွေးပါ။',
+    'th': 'เลือกข้อความไม่เกิน 256 ตัวอักษรเพื่อค้นในพจนานุกรม',
+    'ja': '辞書で検索する文字列は256文字以内で選択してください。',
+  },
   'Chọn từ văn bản đã lưu': {
     'en': 'Choose from saved text',
     'zh': '从已保存文本中选择',

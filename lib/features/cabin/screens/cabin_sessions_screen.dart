@@ -5,6 +5,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../models/cabin_session.dart';
+import 'cabin_session_review_screen.dart';
 import '../services/cabin_read_bridge.dart';
 import '../services/cabin_listen_bridge.dart';
 import '../services/cabin_session_store.dart';
@@ -265,6 +266,14 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
             Wrap(
               spacing: 4,
               children: [
+                if (s.entryCount > 0 && (unsaved || hasText))
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => CabinSessionReviewScreen(session: s),
+                    )),
+                    icon: const Icon(Icons.notes_rounded),
+                    label: Text(context.uiText('Văn bản')),
+                  ),
                 if (hasAudio)
                   TextButton.icon(
                     onPressed: () => _togglePlay(s),

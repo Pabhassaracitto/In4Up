@@ -72,6 +72,7 @@ class SttsCabinService extends ChangeNotifier {
   int _systemTtsDepth = 0;
   CabinAndroidCapture? _androidCapture;
   CabinWindowsOverlay? _windowsOverlay;
+  CabinWindowsOverlay? _micWindowsOverlay;
   bool _captureOverlayVisible = false;
   int _micStartGeneration = 0;
   late final CabinOverlayLifecycle _micOverlay = CabinOverlayLifecycle(
@@ -316,8 +317,8 @@ class SttsCabinService extends ChangeNotifier {
         if (generation != _micStartGeneration) return started;
         if (!shown) {
           _lastError = 'Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.';
-        } else if (_activeCaption != null) {
-          _pushSystemCaption(_activeCaption!);
+        } else {
+          _pushSystemCaption(_activeCaption);
         }
         notifyListeners();
       }
@@ -407,6 +408,8 @@ class SttsCabinService extends ChangeNotifier {
     }
 
     if (!current()) return false;
+    // A new session must not display a caption retained from the previous one.
+    if (_recorder == null) _activeCaption = null;
     // CABIN-SAVE-001: mở phiên ghi (giữ nguyên qua pause/đổi ngôn ngữ).
     await _ensureSession();
     if (!current()) { await _endSession(); return false; }
@@ -605,6 +608,7 @@ class SttsCabinService extends ChangeNotifier {
         throw StateError('Capture cancelled');
       }
       _captureOverlayVisible = _systemOverlay;
+      if (_captureOverlayVisible) _pushSystemCaption(_activeCaption);
       return stream;
     }
     if (_systemOverlay) {
@@ -612,6 +616,7 @@ class SttsCabinService extends ChangeNotifier {
       overlay.show();
       _windowsOverlay = overlay;
       _captureOverlayVisible = true;
+      _pushSystemCaption(_activeCaption);
     }
     return cabinLoopbackStream(CabinWindowsLoopback.new);
   }
@@ -666,10 +671,10 @@ class SttsCabinService extends ChangeNotifier {
       return CabinAndroidCapture.showMicOverlay();
     }
     if (defaultTargetPlatform == TargetPlatform.windows) {
-      if (_windowsOverlay != null) return true;
+      if (_micWindowsOverlay != null) return true;
       final overlay = CabinWindowsOverlay();
       overlay.show();
-      _windowsOverlay = overlay;
+      _micWindowsOverlay = overlay;
       return true;
     }
     return false;
@@ -680,19 +685,25 @@ class SttsCabinService extends ChangeNotifier {
     if (defaultTargetPlatform == TargetPlatform.android) {
       await CabinAndroidCapture.hideMicOverlay();
     } else if (defaultTargetPlatform == TargetPlatform.windows) {
-      final overlay = _windowsOverlay;
-      _windowsOverlay = null;
+      final overlay = _micWindowsOverlay;
+      _micWindowsOverlay = null;
       overlay?.close();
     }
   }
 
-  void _pushSystemCaption(CabinCaption caption) {
+  void _pushSystemCaption(CabinCaption? caption) {
     if (!_systemOverlay) return;
     final text = CabinCaptionPair.fromCaption(caption).overlayText;
     if (defaultTargetPlatform == TargetPlatform.android) {
       unawaited(CabinAndroidCapture.updateCaption(text).catchError((_) {}));
     } else if (defaultTargetPlatform == TargetPlatform.windows) {
-      try { _windowsOverlay?.setCaption(text); } catch (_) {}
+      try {
+        if (_audioSource == CabinAudioSource.microphone) {
+          _micWindowsOverlay?.setCaption(text);
+        } else {
+          _windowsOverlay?.setCaption(text);
+        }
+      } catch (_) {}
     }
   }
 

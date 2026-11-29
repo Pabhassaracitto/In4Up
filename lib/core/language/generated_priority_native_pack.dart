@@ -18586,6 +18586,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'ฟังคำแปล {value0}',
     'ja': '{value0} の訳を聞く',
   },
+  'Nghe bản gốc từ mốc này (tiếp tục phát)': {
+    'en': 'Play original from here (continues playing)',
+    'zh': '从此处播放原音（继续播放）',
+    'zh_TW': '從此處播放原音（繼續播放）',
+    'hi': 'यहाँ से मूल ऑडियो चलाएँ (आगे चलता रहेगा)',
+    'si': 'මෙතැන සිට මුල් හඬ වාදනය කරන්න (දිගටම වාදනය වේ)',
+    'my': 'မူရင်းအသံကို ဤနေရာမှ ဖွင့်ပါ (ဆက်လက်ဖွင့်မည်)',
+    'th': 'เล่นเสียงต้นฉบับจากจุดนี้ (เล่นต่อเนื่อง)',
+    'ja': 'ここから原音を再生（続けて再生）',
+  },
   'Nghe kỹ nguồn rồi xác nhận bản dịch': {
     'en': 'Listen carefully to the source, then confirm the translation',
     'zh': '仔细听原音，再确认译文',

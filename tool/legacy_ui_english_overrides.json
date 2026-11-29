@@ -4365,5 +4365,7 @@
   "Chọn tệp": "Choose file",
   "Xoá ghi âm của phiên?": "Delete this session’s recording?",
   "Văn bản được giữ lại. Bản sao đã đồng bộ sang Nghe hoặc đã xuất không bị xoá.": "The text will be kept. Copies synced to Listen or exported will not be deleted.",
-  "Hỗ trợ WAV PCM 16-bit, 16 kHz mono, tối đa 1 giờ và 512 MiB. Cần model Whisper offline.": "Supports 16-bit PCM WAV, 16 kHz mono, up to 1 hour and 512 MiB. An offline Whisper model is required."
+  "Hỗ trợ WAV PCM 16-bit, 16 kHz mono, tối đa 1 giờ và 512 MiB. Cần model Whisper offline.": "Supports 16-bit PCM WAV, 16 kHz mono, up to 1 hour and 512 MiB. An offline Whisper model is required.",
+  "Xoá tệp nhập dở?": "Delete incomplete imports?",
+  "Chỉ xoá dữ liệu nhập chưa hoàn tất; tệp gốc và phiên đã tạo không bị xoá.": "Only incomplete import data is deleted; original files and completed sessions are not deleted."
 }

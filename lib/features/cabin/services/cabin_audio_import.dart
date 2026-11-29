@@ -41,6 +41,13 @@ typedef CabinFileTranscriber = Future<List<CabinImportSegment>> Function(
 typedef CabinTextTranslator = Future<String?> Function(
     String text, String sourceLang, String targetLang);
 
+/// A marked, unpublished import left behind by a previous app termination.
+class CabinIncompleteImport {
+  const CabinIncompleteImport(this.path, this.bytes);
+  final String path;
+  final int bytes;
+}
+
 /// Creates an unsaved Cabin session from a user-selected PCM WAV. Audio is
 /// copied only when explicitly requested. No incomplete session is published.
 class CabinAudioImport {
@@ -48,6 +55,63 @@ class CabinAudioImport {
       CabinSessionStore? store}) : _store = store ?? CabinSessionStore.instance;
 
   static const maxBytes = 512 * 1024 * 1024;
+  static const _markerName = '.cabin-import-incomplete';
+  static const _markerContent = 'cabin-import-v1';
+  static final Set<String> _activeImports = {};
+
+  /// Only explicitly marked, uncommitted imports may be offered for cleanup.
+  /// Never infer ownership from a filename alone or touch published sessions.
+  static Future<List<CabinIncompleteImport>> incompleteImports({CabinSessionStore? store}) async {
+    final root = await (store ?? CabinSessionStore.instance).rootDir();
+    final result = <CabinIncompleteImport>[];
+    await for (final item in root.list(followLinks: false)) {
+      if (item is! Directory || _activeImports.contains(item.path)) continue;
+      if (!await _isIncomplete(item)) continue;
+      var size = 0;
+      await for (final child in item.list(followLinks: false)) {
+        if (child is File) {
+          final stat = await child.stat();
+          if (stat.type == FileSystemEntityType.file) size += stat.size;
+        }
+      }
+      result.add(CabinIncompleteImport(item.path, size));
+    }
+    return result;
+  }
+
+  static Future<bool> _isIncomplete(Directory dir) async {
+    if (_activeImports.contains(dir.path)) return false;
+    try {
+      if (!dir.uri.pathSegments.where((part) => part.isNotEmpty).last.startsWith('import-')) {
+        return false;
+      }
+      if (await FileSystemEntity.type(dir.path, followLinks: false) !=
+          FileSystemEntityType.directory) return false;
+      final marker = File('${dir.path}/$_markerName');
+      if (await FileSystemEntity.type(marker.path, followLinks: false) !=
+          FileSystemEntityType.file) return false;
+      if ((await marker.stat()).size != _markerContent.length ||
+          await marker.readAsString() != _markerContent) return false;
+      return await FileSystemEntity.type('${dir.path}/session.json', followLinks: false) ==
+          FileSystemEntityType.notFound;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// Revalidate identity and state after confirmation; no automatic deletion.
+  static Future<bool> discardIncomplete(CabinIncompleteImport item,
+      {CabinSessionStore? store}) async {
+    final root = await (store ?? CabinSessionStore.instance).rootDir();
+    // Match a direct child from a fresh listing; do not trust an arbitrary path.
+    await for (final child in root.list(followLinks: false)) {
+      if (child is! Directory || child.path != item.path) continue;
+      if (!await _isIncomplete(child) || _activeImports.contains(child.path)) return false;
+      await child.delete(recursive: true);
+      return true;
+    }
+    return false;
+  }
   final CabinFileTranscriber transcribe;
   final CabinTextTranslator translate;
   final CabinSessionStore _store;
@@ -107,6 +171,7 @@ class CabinAudioImport {
 
     final root = await _store.rootDir();
     final dir = await root.createTemp('import-');
+    _activeImports.add(dir.path);
     final id = dir.uri.pathSegments.where((s) => s.isNotEmpty).last;
     final session = CabinSession(
       id: id, dirPath: dir.path, title: 'Cabin ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()}',
@@ -116,6 +181,8 @@ class CabinAudioImport {
       entryCount: entries.length,
     );
     try {
+      await File('${dir.path}/$_markerName').writeAsString(_markerContent, flush: true);
+      cancellation.check();
       if (keepAudio) {
         final output = File(session.audioPath).openWrite();
         try {
@@ -139,10 +206,18 @@ class CabinAudioImport {
       // Commit marker last: list() only exposes directories with metadata.
       await _store.writeMeta(session);
       cancellation.check();
+      try {
+        await File('${dir.path}/$_markerName').delete();
+      } catch (_) {
+        // A committed session is never considered incomplete even if the
+        // marker could not be removed.
+      }
       return CabinImportResult(session, missing);
     } catch (_) {
       if (await dir.exists()) await dir.delete(recursive: true);
       rethrow;
+    } finally {
+      _activeImports.remove(dir.path);
     }
   }
 

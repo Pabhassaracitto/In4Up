@@ -5216,6 +5216,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'เฉพาะคำใหม่',
     'ja': '新規の単語のみ',
   },
+  'Chỉ xoá dữ liệu nhập chưa hoàn tất; tệp gốc và phiên đã tạo không bị xoá.': {
+    'en': 'Only incomplete import data is deleted; original files and completed sessions are not deleted.',
+    'zh': '仅删除未完成的导入数据；原文件和已创建的会话不会被删除。',
+    'zh_TW': '僅刪除未完成的匯入資料；原始檔案及已建立的工作階段不會刪除。',
+    'hi': 'केवल अधूरा आयात डेटा हटेगा; मूल फ़ाइलें और पूर्ण सत्र नहीं हटेंगे।',
+    'si': 'අසම්පූර්ණ ආයාත දත්ත පමණක් මකනු ලැබේ; මුල් ගොනු සහ සම්පූර්ණ සැසි මැකෙන්නේ නැත.',
+    'my': 'မပြီးသေးသော ထည့်သွင်းမှုဒေတာကိုသာ ဖျက်မည်။ မူရင်းဖိုင်များနှင့် ပြီးစီးသော အစီအစဉ်များကို မဖျက်ပါ။',
+    'th': 'ลบเฉพาะข้อมูลนำเข้าที่ยังไม่เสร็จ ไฟล์ต้นฉบับและเซสชันที่สร้างแล้วจะไม่ถูกลบ',
+    'ja': '未完了の取り込みデータのみ削除します。元ファイルと作成済みのセッションは削除されません。',
+  },
   'Chỉ xoá lịch sử duyệt Web Reader. Bookmark và các bộ sưu tập của bạn vẫn được giữ nguyên.': {
     'en': 'Only Web Reader browsing history will be deleted. Your bookmarks and collections will remain.',
     'zh': '这只会清除 Web Reader 的浏览记录，你的书签和合集都会保留。',
@@ -31585,6 +31595,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'my': 'ဒေါင်းလုပ်ထားသော ဖိုင်အားလုံး ဖျက်မည်လား?',
     'th': 'ลบไฟล์ที่ดาวน์โหลดทั้งหมด?',
     'ja': 'ダウンロード済みファイルをすべて削除しますか？',
+  },
+  'Xoá tệp nhập dở?': {
+    'en': 'Delete incomplete imports?',
+    'zh': '删除未完成的导入？',
+    'zh_TW': '刪除未完成的匯入？',
+    'hi': 'अधूरे आयात हटाएँ?',
+    'si': 'අසම්පූර්ණ ආයාත මකන්නද?',
+    'my': 'မပြီးသေးသော ထည့်သွင်းမှုများကို ဖျက်မလား။',
+    'th': 'ลบรายการนำเข้าที่ยังไม่เสร็จหรือไม่',
+    'ja': '未完了の取り込みを削除しますか？',
   },
   'Xoá văn bản?': {
     'en': 'Delete the text?',

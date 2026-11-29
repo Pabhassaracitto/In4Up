@@ -144,4 +144,35 @@ void main() {
     expect(await source.exists(), isTrue);
   });
 
+  test('only marked unpublished imports are offered for explicit cleanup', () async {
+    final sessions = await store.rootDir();
+    final pending = await sessions.createTemp('import-');
+    await File('${pending.path}/.cabin-import-incomplete').writeAsString('cabin-import-v1');
+    await File('${pending.path}/partial.wav').writeAsBytes(List.filled(128, 0));
+    final unrelated = await sessions.createTemp('import-');
+    await File('${unrelated.path}/private.txt').writeAsString('not ours');
+    final complete = await importer().run(path: source.path, sourceLang: 'en', targetLang: 'vi',
+        keepAudio: true, cancellation: CabinImportCancellation());
+    final incomplete = await CabinAudioImport.incompleteImports(store: store);
+    expect(incomplete, hasLength(1));
+    expect(incomplete.single.path, pending.path);
+    expect(incomplete.single.bytes, greaterThanOrEqualTo(128));
+    expect(await CabinAudioImport.discardIncomplete(incomplete.single, store: store), isTrue);
+    expect(await pending.exists(), isFalse);
+    expect(await unrelated.exists(), isTrue);
+    expect(await File(complete.session.audioPath).exists(), isTrue);
+    expect(await CabinAudioImport.discardIncomplete(incomplete.single, store: store), isFalse);
+  });
+
+  test('published or modified import is never discarded', () async {
+    final rootDir = await store.rootDir();
+    final dir = await rootDir.createTemp('import-');
+    final marker = File('${dir.path}/.cabin-import-incomplete');
+    await marker.writeAsString('cabin-import-v1');
+    final candidate = (await CabinAudioImport.incompleteImports(store: store)).single;
+    await File('${dir.path}/session.json').writeAsString('{}');
+    expect(await CabinAudioImport.discardIncomplete(candidate, store: store), isFalse);
+    expect(await dir.exists(), isTrue);
+  });
+
 }

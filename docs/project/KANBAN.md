@@ -10851,6 +10851,6 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 ### DICT-VI-PHRASE-001 — Tra từ ghép tiếng Việt theo ngữ cảnh
 - Nguồn: người dùng yêu cầu chạm “hội” hoặc “thoại” và tra được “hội thoại”.
 - Trạng thái: proposed — lát cắt tab Đọc đang thử nghiệm; còn CI, review và QA dữ liệu/máy thật; PDF/Web/PROCESS_TEXT chưa triển khai.
-- Thiết kế/giới hạn: ADR-0047; gợi ý được kiểm bằng index từ điển và người dùng chọn, không tự thay nghĩa tiếng đã chạm.
+- Thiết kế/giới hạn: ADR-0048; gợi ý được kiểm bằng index từ điển và người dùng chọn, không tự thay nghĩa tiếng đã chạm.
 - Lịch sử:
   - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 12fb224; thử gợi ý cụm 2–3 tiếng ở tab Đọc và giữ nguyên lựa chọn tra cụm dài; chờ kiểm chứng.

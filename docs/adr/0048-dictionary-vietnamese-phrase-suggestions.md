@@ -1,4 +1,4 @@
-# ADR-0047 — Gợi ý cụm từ khi chạm trong tab Đọc
+# ADR-0048 — Gợi ý cụm từ khi chạm trong tab Đọc
 
 Trạng thái: thử nghiệm; chờ CI và kiểm thử dữ liệu/thiết bị thật.
 

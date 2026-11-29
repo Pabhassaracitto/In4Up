@@ -126,4 +126,11 @@ void main() {
         .allMatches(facade).length, greaterThanOrEqualTo(2));
   });
 
+  test('mobile chunk cleanup does not sweep unrelated temporary files', () {
+    final engine = File('packages/in4up_stt/lib/stt_engine_whisper.dart').readAsStringSync();
+    expect(engine, contains('final jobChunks = <String>{}'));
+    expect(engine, contains('for (final chunkPath in jobChunks)'));
+    expect(engine, isNot(contains("f.path.contains(baseName) && f.path.contains('_chunk_')")));
+  });
+
 }

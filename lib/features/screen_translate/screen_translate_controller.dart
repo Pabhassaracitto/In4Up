@@ -45,6 +45,7 @@ import '../translation/translation_service.dart';
 import 'screen_translate_geometry.dart';
 import 'screen_translate_models.dart';
 import 'screen_translate_overlay_layout.dart';
+import 'screen_translate_prefs.dart';
 import 'screen_translate_text_flow.dart';
 
 /// Chạy OCR trên một frame đã chuẩn hoá (BGRA đặc).
@@ -213,6 +214,7 @@ class ScreenTranslateController {
     int concurrency = kScreenTranslateConcurrency,
     String localeCode = 'vi',
     String sourceLanguage = kScreenTranslateAutoSource,
+    Set<String> excludedPackages = const <String>{},
   })  : _ocrRunner = ocrRunner ?? _defaultOcrRunner,
         _translator = translator,
         _gate = gate ?? CaptureGate(),
@@ -220,7 +222,8 @@ class ScreenTranslateController {
         _maxBlocks = maxBlocks,
         _concurrency = concurrency,
         _localeCode = localeCode,
-        _sourceLanguage = sourceLanguage;
+        _sourceLanguage = sourceLanguage,
+        _excludedPackages = excludedPackages;
 
   final ScreenOcrRunner _ocrRunner;
 
@@ -231,6 +234,12 @@ class ScreenTranslateController {
   final CaptureGate _gate;
   final ScreenProgressReporter? _onProgress;
   final int _maxBlocks;
+
+  /// Gói user CHỦ ĐỘNG loại trừ (bàn phím, app ngân hàng, …). Tập mặc định
+  /// hệ thống nằm trong [kDefaultScreenTranslateExcludedPackages] và được ghép
+  /// trong [isScreenTranslatePackageBlocked]. Entrypoint nạp từ SharedPreferences
+  /// rồi truyền vào đây một lần khi khởi engine nền.
+  final Set<String> _excludedPackages;
 
   /// Phần dư của lượt gần nhất (tối đa [_maxBlocks] khối, đã ở toạ độ màn
   /// hình) — nguồn cho lượt "Dịch tiếp" (PSRC-211 vòng 2, mục 4).
@@ -567,6 +576,20 @@ class ScreenTranslateController {
       );
     }
 
+    // B5 (P1): ứng dụng ở foreground nằm trong danh sách LOẠI TRỪ (bàn phím,
+    // app mật khẩu, chính app In4Up) ⇒ bỏ qua SỚM (trước OCR/dịch) để không
+    // tốn request vô ích. Native gửi gói đang chạy qua `topPackageName`.
+    final topPackage = frame['topPackageName'];
+    if (topPackage is String && topPackage.trim().isNotEmpty) {
+      if (isScreenTranslatePackageBlocked(topPackage, _excludedPackages)) {
+        return ScreenTranslateResult(
+          status: ScreenTranslateStatus.screenExcluded,
+          message: _t('Đã loại trừ ứng dụng này khỏi dịch màn hình'),
+          elapsed: stopwatch.elapsed,
+        );
+      }
+    }
+
     final rowStrideRaw = frame['rowStride'];
     final rowStride = rowStrideRaw is num
         ? rowStrideRaw.toInt()
@@ -587,6 +610,24 @@ class ScreenTranslateController {
       return ScreenTranslateResult(
         status: ScreenTranslateStatus.error,
         message: _t('Không chụp được màn hình'),
+        elapsed: stopwatch.elapsed,
+      );
+    }
+
+    // B4 (P1): nội dung bảo mật (FLAG_SECURE: mật khẩu, ngân hàng, ví) ⇒ hệ
+    // thống KHÔNG cho chụp, MediaProjection trả ảnh đen / đồng nhất. Native
+    // cũng báo `secureDetected` nếu tự biết. Báo RÕ thay vì OCR rác rồi overlay
+    // trống (im lặng — đúng lỗi XLAT-SCR-003).
+    final secureFlag = frame['secureDetected'];
+    if (secureFlag == true ||
+        isUniformCaptureFrame(
+          normalized,
+          geometry.captureWidth,
+          geometry.captureHeight,
+        )) {
+      return ScreenTranslateResult(
+        status: ScreenTranslateStatus.secureContent,
+        message: _t('Màn hình bảo mật — không thể dịch'),
         elapsed: stopwatch.elapsed,
       );
     }

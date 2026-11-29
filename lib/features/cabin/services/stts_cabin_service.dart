@@ -9,6 +9,7 @@ import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/cabin/models/cabin_caption.dart';
 import 'package:in4up/features/cabin/services/cabin_caption_pair.dart';
+import 'package:in4up/features/cabin/services/cabin_overlay_lifecycle.dart';
 import 'package:in4up/features/cabin/services/cabin_asr_plan.dart';
 import 'package:in4up/features/cabin/services/cabin_record_config.dart';
 import 'package:in4up/features/cabin/services/cabin_finalization_dedup.dart';
@@ -71,6 +72,12 @@ class SttsCabinService extends ChangeNotifier {
   int _systemTtsDepth = 0;
   CabinAndroidCapture? _androidCapture;
   CabinWindowsOverlay? _windowsOverlay;
+  bool _captureOverlayVisible = false;
+  int _micStartGeneration = 0;
+  late final CabinOverlayLifecycle _micOverlay = CabinOverlayLifecycle(
+    openNative: _showMicOverlay,
+    closeNative: _hideMicOverlay,
+  );
 
 
   /// Ngôn ngữ nguồn user chọn tay; `null` = còn dùng mặc định theo model đã cài.
@@ -202,6 +209,7 @@ class SttsCabinService extends ChangeNotifier {
   Stream<CabinCaption> get captionStream => _captionStreamController.stream;
 
   bool get shouldShowBubble => isListening || isPaused;
+  bool get isSystemOverlayVisible => _captureOverlayVisible || _micOverlay.visible;
 
   // ── Model ASR (Zipformer) ─────────────────────────────────────────────────
 
@@ -299,7 +307,21 @@ class SttsCabinService extends ChangeNotifier {
     bool? dubbing,
   }) async {
     if (_audioSource != CabinAudioSource.systemAudio) {
-      return _startCabin(sourceLang: sourceLang, targetLang: targetLang, dubbing: dubbing);
+      final generation = ++_micStartGeneration;
+      final started = await _startCabin(
+          sourceLang: sourceLang, targetLang: targetLang, dubbing: dubbing);
+      if (started && generation == _micStartGeneration && _systemOverlay &&
+          supportsSystemAudio) {
+        final shown = await _micOverlay.open();
+        if (generation != _micStartGeneration) return started;
+        if (!shown) {
+          _lastError = 'Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.';
+        } else if (_activeCaption != null) {
+          _pushSystemCaption(_activeCaption!);
+        }
+        notifyListeners();
+      }
+      return started;
     }
     if (_systemStarting) return false;
     _systemStarting = true;
@@ -493,6 +515,10 @@ class SttsCabinService extends ChangeNotifier {
             debugPrint('❌ SttsCabinService Sherpa stream error: $e');
             _lastError = '$e';
             _state = CabinState.error;
+            if (_audioSource == CabinAudioSource.microphone) {
+              ++_micStartGeneration;
+              unawaited(_micOverlay.close());
+            }
             notifyListeners();
           },
         );
@@ -573,12 +599,19 @@ class SttsCabinService extends ChangeNotifier {
       if (generation != _systemGeneration) throw StateError('Capture cancelled');
       final capture = CabinAndroidCapture();
       _androidCapture = capture;
-      return capture.open(overlay: _systemOverlay);
+      final stream = await capture.open(overlay: _systemOverlay);
+      if (generation != _systemGeneration) {
+        await capture.close();
+        throw StateError('Capture cancelled');
+      }
+      _captureOverlayVisible = _systemOverlay;
+      return stream;
     }
     if (_systemOverlay) {
       final overlay = CabinWindowsOverlay();
       overlay.show();
       _windowsOverlay = overlay;
+      _captureOverlayVisible = true;
     }
     return cabinLoopbackStream(CabinWindowsLoopback.new);
   }
@@ -618,6 +651,7 @@ class SttsCabinService extends ChangeNotifier {
 
   Future<void> _closeSystemAudio() async {
     ++_systemGeneration; // invalidate late consent and stream callbacks
+    _captureOverlayVisible = false;
     final capture = _androidCapture;
     _androidCapture = null;
     if (capture != null) await capture.close();
@@ -626,8 +660,34 @@ class SttsCabinService extends ChangeNotifier {
     overlay?.close();
   }
 
+  Future<bool> _showMicOverlay() async {
+    if (kIsWeb) return false;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return CabinAndroidCapture.showMicOverlay();
+    }
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      if (_windowsOverlay != null) return true;
+      final overlay = CabinWindowsOverlay();
+      overlay.show();
+      _windowsOverlay = overlay;
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _hideMicOverlay() async {
+    if (kIsWeb) return;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await CabinAndroidCapture.hideMicOverlay();
+    } else if (defaultTargetPlatform == TargetPlatform.windows) {
+      final overlay = _windowsOverlay;
+      _windowsOverlay = null;
+      overlay?.close();
+    }
+  }
+
   void _pushSystemCaption(CabinCaption caption) {
-    if (_audioSource != CabinAudioSource.systemAudio || !_systemOverlay) return;
+    if (!_systemOverlay) return;
     final text = CabinCaptionPair.fromCaption(caption).overlayText;
     if (defaultTargetPlatform == TargetPlatform.android) {
       unawaited(CabinAndroidCapture.updateCaption(text).catchError((_) {}));
@@ -666,6 +726,10 @@ class SttsCabinService extends ChangeNotifier {
             debugPrint('❌ SttsCabinService STT stream error: $e');
             _lastError = '$e';
             _state = CabinState.error;
+            if (_audioSource == CabinAudioSource.microphone) {
+              ++_micStartGeneration;
+              unawaited(_micOverlay.close());
+            }
             notifyListeners();
           },
         );
@@ -749,6 +813,8 @@ class SttsCabinService extends ChangeNotifier {
   }
 
   Future<void> stopCabin() async {
+    ++_micStartGeneration;
+    if (_audioSource == CabinAudioSource.microphone) await _micOverlay.close();
     if (_audioSource == CabinAudioSource.systemAudio) {
       await _closeSystemAudio();
     }
@@ -801,6 +867,8 @@ class SttsCabinService extends ChangeNotifier {
     if (_state == CabinState.paused) {
       await startCabin();
     } else if (isListening) {
+      ++_micStartGeneration;
+      if (_audioSource == CabinAudioSource.microphone) await _micOverlay.close();
       if (_audioSource == CabinAudioSource.systemAudio) {
         await _closeSystemAudio();
       }

@@ -21,6 +21,7 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
     private var sink: EventChannel.EventSink? = null
     private var busy = false
     private var generation = 0L
+    private var micOverlay: CabinCaptionOverlay? = null
 
     fun attach(messenger: BinaryMessenger) {
         methods = MethodChannel(messenger, "in4up/cabin_system_audio").also { channel ->
@@ -55,7 +56,26 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
                         }
                     }
                     "updateCaption" -> {
-                        CabinSystemAudioService.updateCaption(call.argument<String>("text") ?: "")
+                        val text = call.argument<String>("text") ?: ""
+                        micOverlay?.setCaption(text)
+                        CabinSystemAudioService.updateCaption(text)
+                        result.success(null)
+                    }
+                    "showMicOverlay" -> {
+                        if (busy || !Settings.canDrawOverlays(activity)) {
+                            result.success(false)
+                        } else {
+                            try {
+                                val overlay = micOverlay ?: CabinCaptionOverlay(activity.applicationContext)
+                                overlay.show()
+                                micOverlay = overlay
+                                result.success(true)
+                            } catch (_: Exception) { result.success(false) }
+                        }
+                    }
+                    "hideMicOverlay" -> {
+                        micOverlay?.hide()
+                        micOverlay = null
                         result.success(null)
                     }
                     "stop" -> { stop(); result.success(null) }
@@ -125,6 +145,8 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
     }
 
     fun detach() {
+        micOverlay?.hide()
+        micOverlay = null
         stop()
         methods?.setMethodCallHandler(null)
         events?.setStreamHandler(null)

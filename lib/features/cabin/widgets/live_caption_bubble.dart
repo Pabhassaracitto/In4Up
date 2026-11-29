@@ -58,7 +58,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_service.shouldShowBubble) {
+    if (!_service.shouldShowBubble || _service.isSystemOverlayVisible) {
       return const SizedBox.shrink();
     }
 

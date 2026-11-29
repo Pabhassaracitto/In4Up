@@ -11,6 +11,18 @@ class TtsPlaybackGate {
     return TtsPlaybackLease._(() => _owners.remove(token));
   }
 
+  /// Reserve synchronously; a failed native stop must never grant capture.
+  Future<TtsPlaybackLease> acquireAfterStopping(Future<void> Function() stop) async {
+    final lease = acquire();
+    try {
+      await stop();
+      return lease;
+    } catch (_) {
+      lease.release();
+      rethrow;
+    }
+  }
+
   bool permits(int requestEpoch, int currentEpoch) =>
       !blocked && requestEpoch == currentEpoch;
 }

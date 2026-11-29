@@ -44,6 +44,33 @@ void main() {
     expect(played, isFalse);
   });
 
+  test('async native stop holds a lease before capture can be granted', () async {
+    final gate = TtsPlaybackGate();
+    final stopped = Completer<void>();
+    final pending = gate.acquireAfterStopping(() => stopped.future);
+    expect(gate.blocked, isTrue);
+    var granted = false;
+    final completion = pending.then((lease) { granted = true; return lease; });
+    await Future<void>.delayed(Duration.zero);
+    expect(granted, isFalse);
+    stopped.complete();
+    final lease = await completion;
+    expect(gate.blocked, isTrue);
+    lease.release();
+    expect(gate.blocked, isFalse);
+  });
+
+  test('failed native stop grants no capture and releases only its own lease', () async {
+    final gate = TtsPlaybackGate();
+    final other = gate.acquire();
+    await expectLater(gate.acquireAfterStopping(() async {
+      throw StateError('cannot stop native TTS');
+    }), throwsStateError);
+    expect(gate.blocked, isTrue);
+    other.release();
+    expect(gate.blocked, isFalse);
+  });
+
   test('all global playback entry points and async epoch checks use the gate', () {
     // Wiring contract supplements the executable policy tests; not native QA.
     final service = File('lib/features/tts/tts_service.dart').readAsStringSync();
@@ -61,7 +88,9 @@ void main() {
     }
     expect(service, contains('!_playbackGate.permits(epoch, _playbackEpoch)'));
     final block = service.substring(service.indexOf('Future<TtsPlaybackLease> blockPlayback()'));
-    expect(block.indexOf('_playbackGate.acquire()'), lessThan(block.indexOf('await stop()')));
+    expect(block.indexOf('_playbackGate.acquireAfterStopping('), lessThan(block.indexOf('await stop()')));
+    expect(block, contains('await _audioPlayer.stop();'));
+    expect(block, contains('await _offlineEngine.stop();'));
   });
 
   test('shadowing holds global TTS block until asynchronous teardown finishes', () {

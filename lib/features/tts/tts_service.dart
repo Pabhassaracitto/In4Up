@@ -161,16 +161,14 @@ class TtsService extends ChangeNotifier {
 
   /// Reserve before the first await, then invalidate and stop existing audio.
   /// Hold the returned lease until recorder/native teardown actually finishes.
-  Future<TtsPlaybackLease> blockPlayback() async {
-    final lease = _playbackGate.acquire();
-    try {
-      await stop();
-      return lease;
-    } catch (_) {
-      lease.release();
-      rethrow;
-    }
-  }
+  Future<TtsPlaybackLease> blockPlayback() =>
+      _playbackGate.acquireAfterStopping(() async {
+        await stop(); // Invalidates pending epochs; ordinary stop is best effort.
+        // Recording preparation must not swallow native stop failures. Confirm
+        // both transports after the ordinary stop before granting a mic lease.
+        await _audioPlayer.stop();
+        await _offlineEngine.stop();
+      });
 
   bool _rejectBlockedPlayback() {
     if (!playbackBlocked) return false;

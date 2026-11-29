@@ -1035,7 +1035,7 @@ class SttsCabinService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> replayCaption(CabinCaption caption) async {
+  Future<bool> replayCaption(CabinCaption caption) async {
     final textToSpeak = caption.translatedText.isNotEmpty
         ? caption.translatedText
         : caption.sourceText;
@@ -1043,18 +1043,21 @@ class SttsCabinService extends ChangeNotifier {
         ? caption.targetLang
         : caption.sourceLang;
 
-    if (textToSpeak.trim().isEmpty) return;
+    if (textToSpeak.trim().isEmpty) return false;
 
     final muteCapture = _audioSource == CabinAudioSource.systemAudio && isListening;
     if (muteCapture) _systemTtsDepth++;
     try {
-      await _tts.speak(textToSpeak, language: langToSpeak);
+      await _tts.speak(textToSpeak, language: langToSpeak, matchVoiceLanguage: true);
+      if (_tts.playbackUnavailable) return false;
       if (muteCapture) {
         await _tts.waitForCompletion();
         await Future.delayed(const Duration(milliseconds: 300));
       }
+      return true;
     } catch (e) {
       debugPrint('⚠️ Replay caption TTS error: $e');
+      return false;
     } finally {
       if (muteCapture) _systemTtsDepth--;
     }

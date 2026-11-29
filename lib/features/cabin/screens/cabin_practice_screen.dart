@@ -55,12 +55,14 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
   Future<void> _playTranslation(CabinTranscriptEntry entry) async {
     await _player.stop();
     final session = widget.session;
-    await SttsCabinService().replayCaption(CabinCaption(
+    final played = await SttsCabinService().replayCaption(CabinCaption(
       id: entry.id ?? '', timestamp: session.createdAt,
       sourceText: entry.sourceText, translatedText: entry.translatedText,
       sourceLang: entry.sourceLang ?? session.sourceLang,
       targetLang: entry.targetLang ?? session.targetLang,
     ));
+    if (!played && mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.uiText('Lỗi'))));
   }
 
   void _move(bool forward) {

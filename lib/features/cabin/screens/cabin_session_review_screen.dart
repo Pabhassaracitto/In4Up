@@ -64,7 +64,7 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
     await _player.stop();
     if (!mounted) return;
     final session = widget.session;
-    await SttsCabinService().replayCaption(CabinCaption(
+    final played = await SttsCabinService().replayCaption(CabinCaption(
       id: entry.id ?? '',
       timestamp: session.createdAt,
       sourceText: entry.sourceText,
@@ -72,6 +72,8 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
       sourceLang: entry.sourceLang ?? session.sourceLang,
       targetLang: entry.targetLang ?? session.targetLang,
     ));
+    if (!played && mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.uiText('Lỗi'))));
   }
 
   Future<void> _edit(CabinTranscriptEntry entry) async {

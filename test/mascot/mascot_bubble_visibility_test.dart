@@ -84,7 +84,8 @@ void main() {
       final vis = MascotBubbleVisibility.instance;
       await vis.setVisible(false);
       vis.debugReset(visible: false);
-      await Hive.close('settings');
+      // Đóng ĐÚNG box settings (Hive.close() toàn cục không nhận tên box).
+      await Hive.box('settings').close();
 
       vis.load();
       expect(vis.visible, isTrue,

@@ -2,7 +2,7 @@
 
 - Date: 2026-11-29
 - Status: proposed — implementation for review; device QA remains open.
-- Scope: PLAN-055 P3 follow-up on PR #246, after ADR-0054.
+- Scope: PLAN-055 P3 follow-up on PR #246, after ADR-0056 (originally proposed as ADR-0054).
 
 ## Proposal implemented for review
 

@@ -11,6 +11,8 @@
 | VOCAB-MASTERY-001 | Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn | 🔨 doing (CI sau rebase xanh; chờ review/thiết bị và output) | ADR-0025, [PR #149](https://github.com/Pabhassaracitto/In4Up/pull/149), [run 42413018969](https://github.com/Pabhassaracitto/In4Up/actions/runs/42413018969) trên `fde949a` |
 | READ-UI-121 | Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA | 🔨 doing (code + ADR-0024 + test pin; chờ CI + nghiệm thu máy 360×640) | [ADR-0024](../adr/0024-doc-tab-khoi-phuc-thanh-cong-cu-va-tu-cuon.md), PLAN-044, rebase 251e `95f9e2f` |
 | PLAN-039 | Tab Nghe: queue phiên, chuyển bài và phát liên tiếp | 🔨 doing — CI code tích hợp xanh, chờ CI PR, review và nghiệm thu thiết bị | [review](PLAN-039-review.md), nền 251e `de52915` |
+| CABIN-BUBBLE-001 | PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng | 🔨 doing — overlay micro + review ban đầu, còn CI/QA và P2–P3 | [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md) |
+| TPI-LEARN-001 | Tipiṭaka: kế thừa thị giác học tập từ tab Đọc — đổi màu **dễ–khó / độ thành thạo** (study rail ở library + reader) hỗ trợ nhận diện học tập | 🔨 doing (code + test; chờ `flutter analyze` + full test + nghiệm thu thiết bị) | `docs/tipitaka_learning_visuals_plan.md`; code: `models/word_difficulty.dart` + `services/tipitaka_word_difficulty_store.dart` (SharedPreferences, ChangeNotifier) + `reader_appearance.dart` (2 field `wordDifficultyEnabled`/`fadeKnownWords`) + `reader_screen.dart` (word-difficulty Pāli view, chạm đánh giá, sheet, settings + legend) + i18n `priority_ui_overrides.dart`; tái dùng palette FSRS (`ReviewState`/`FSRSRating`); Rule #5 i18n đã đăng ký; `test/tipitaka_word_difficulty_test.dart` mới |
 | KARAOKE-001 | Nghe/Hiểu: theo dòng hiện hành và hai chế độ karaoke | 🔨 doing — CI code tích hợp xanh, chờ CI PR và nghiệm thu thiết bị | [review](PLAN-040-review.md), nền 251e `de52915` |
 | CONCEPT-001 | Nút Khái niệm đa ngữ (PLAN-043 mục 1, ADR-0023) | 🔨 doing (Pha A code xong; CI 🟢 run `42092342813`; chờ nghiệm thu máy) | `arena/d2aeb948-in4up` — nối user xác nhận + ConceptNode additive; Pha B–E chưa làm |
 | WORDLIST-TTS-001 | WordList đọc Từ + Nghĩa (PLAN-043 mục 2) | 🔨 doing (code xong; CI 🟢 run `42092342813`; chờ nghiệm thu máy) | mặc định Từ ×2 → Nghĩa ×1; SM-2 không tự chấm |
@@ -278,6 +280,126 @@
 | OPT-001 | Tối ưu I4U — Phase 0: gỡ 5 dependency/asset dư · refresh README số liệu · CI guards (stats + size) · **Phase 1: lazy-init khởi động + audit hiệu năng** · **Phase 2: split 5 màn hình lớn** | 🔨 doing (Phase 0 + P1-1/P1-2/P1-3 + **P2 split 5 màn hình xong**; chờ `flutter pub get` + CI validate + nghiệm thu build + benchmark i18n) | Kế hoạch: [OPTIMIZATION_PLAN_I4U_v1.md](OPTIMIZATION_PLAN_I4U_v1.md); audit: [OPTIMIZATION_PHASE1_AUDIT.md](OPTIMIZATION_PHASE1_AUDIT.md); dep dư đã gỡ `pubspec.yaml`; baseline kích thước [tool/baseline_app_sizes.json](../../tool/baseline_app_sizes.json) |
 
 ## Card chi tiết
+
+### Lịch sử kế thừa được phục hồi khi đồng bộ PR #246
+
+Nguồn: head `2b5083b`; bản đích `fbc9e8c` đã bỏ các dòng dưới đây.
+Giữ nguyên văn, không coi việc di chuyển là hủy công việc hoặc nghiệm thu.
+
+| TIPI-PERF-01 | Tipiṭaka mở chậm (demo và sau khi thêm gói ngôn ngữ): tối ưu tốc độ mở thư viện/bài đọc, bỏ vòng xoay chờ | 🔨 doing (code + test mới; chờ `flutter analyze` + full test + nghiệm thu thiết bị) | branch arena/00cf7543-in4up; `docs/tipitaka_performance_plan.md`; `tipitaka_perf_cache.dart` mới; `test/tipitaka_open_performance_test.dart` mới; **CÒN**: ghi `tipitaka_meta` (languages/segment_count/structural/index_built) tại import + cờ `index_built` theo fingerprint để không `CREATE INDEX` lại mỗi mở app (xem `docs/tipitaka_learning_visuals_plan.md` phần A) |
+- **Trạng thái:** 🔨 **doing — G1 đang code** (owner chốt thứ tự D1→A1→D2→D4→D3→C1→C2; ADR-0049 `docs/adr/0049-screen-translate-harvest-touch.md` viết xong)
+  - 2026-11-29 | proposed→doing | agent arena/7fe7b974-in4up | owner chốt lộ trình D1 trước; ADR-0049 ghi nhận 2 điểm lệch đề bài: (1) "giữ lâu bong bóng" ≠ chạm trực tiếp (bong bóng nhỏ → dùng **công tắc thu hoạch** trong thẻ cài đặt, mặc định OFF, touch target mượn cơ chế chip có sẵn của XLAT-SCR-005); (2) lưu qua **VocabularyBridge** (engine UI) thay vì `WordListController` trực tiếp — Hive không được ghi từ isolate nền. Code G1: pref + switch + `setHarvestMode`/`saveHarvestWord` trên channel control, popup native "chữ gốc + bản dịch + Lưu", candidate token 3–32 ký tự, i18n 5 ngôn ngữ, test thuần.
+- 2026-11-29 | MASCOT-005/006/008 | doing→doing | agent `arena/e479e840-in4up` |
+  nâng cấp 1.31 theo phản hồi owner («AI suy nghĩ lâu gây lag khi ghi âm ·
+  icon tìm kiếm chưa hoạt động · ghi âm dạng quản gia nên có gợi lệnh tinh
+  tế»): **(1) thoát khỏi suy nghĩ lâu** — seam tuỳ chọn `cancelGenerate`
+  (wiring nối `controller.stop()` — facade epoch guard) + `cancelTurn()` trong
+  loop: bấm mic khi thinking ⇒ huỷ lượt + mở lại mic NGAY, kết quả stale bị
+  `_turnSeq` chặn không TTS (trước đây thinking chỉ có thể tắt cả phiên);
+  banner thinking đếm giây thực (`Sara đang suy nghĩ… {s}s`) + nhắc «chạm mic
+  để huỷ lượt này»; **(2) hết cảm giác lag khi ghi âm** — banner listening
+  hiện TRANSCRIPT LIVE («Đang nghe: «{text}»» — người dùng thấy máy bắt đúng
+  từ từng câu); **(3) gợi lệnh tinh tế** — khi chưa nói gì, banner xoay vòng
+  5 lệnh THẬT khớp matcher registry (mở pdf / ôn từ / mở nhanh / nghe / luyện
+  nói) mỗi 4 giây, người dùng bắt đầu nói ⇒ transcript thay gợi ý; **(4) FIX
+  icon tìm kiếm «chết»** — nút tìm kiếm trong header sheet Sara giờ mở palette
+  qua ShellActionHub (registry tool `mascot_palette` → `_handleTool`) thay vì
+  callback: lối vào từ WordActionsSheet (gia sư) truyền callback rỗng trước
+  đây ⇒ nút không mở được gì; **(5) hướng dẫn quan trọng** — FAQ offline thêm
+  mục «Sara hiểu những lệnh nào?» (khớp 'huong dan', 'goi lenh', 'sara hieu
+  lenh nao'…) trả lời liền danh sách lệnh + tour onboarding 3 bước, pattern
+  'ghi am' thêm vào mục giọng nói (cập nhật câu trả lời có bước huỷ lượt); i18n 6 chuỗi
+  mới đủ 8 locale (json 4346 keys); test loop thêm 2 case cancelTurn (thinking
+  huỷ + stale bị bỏ; ngoài thinking no-op). KANBAN rows giữ doing.
+- 2026-11-29 | MASCOT-002/004 | doing→doing | agent `arena/e479e840-in4up` |
+  fix 2 bug máy thật (phản hồi owner sau nghiệm thu 1.31):
+  **(1) «Mở nhanh» trong Tools bấm vô bị đơ/lag/không ra gì** — 3 lớp chống
+  đơ trong `_openMascotPalette` + `_openQuickActions`: đợi `endOfFrame` sau
+  khi route overlay tools/chat sheet pop xong mới push dialog palette (push-
+  during-pop trên Android treo được route mới — không render gì, barrier
+  nuốt chạm ⇒ đúng triệu chứng «đưng, không ra gì»); nạp dữ liệu phụ có
+  timeout 800 ms (tệp gần đây/âm thanh kho lớn trên máy thật không được
+  phép giữ palette ngoài màn hình — quá hạn mở thiếu mục phụ); try/catch
+  toàn phần + snack fallback «Không mở được «Mở nhanh»» — không bao giờ
+  bấm xong im lặng; **(2) «Ẩn linh vật» rồi không biết mở lại** — trạng
+  thái bong bóng chuyển sang SINGLETON `MascotBubbleVisibility` (prefs key
+  `mascot_bubble_visible_v1` giữ nguyên): sheet «Ẩn linh vật» ghi false,
+  Cài đặt → Giao diện shell có toggle MỚI «Hiện linh vật Sara» đọc/ghi
+  singleton (bung lại NGAY không restart, listener main_shell setState);
+  box chưa mở/lỗi lưu trữ ⇒ lỗi an toàn về phía HIỆN (không bao giờ mất
+  Sara vì dữ liệu); FAQ offline thêm «Sara biến mất — cách mở lại?» (mẫu
+  dài thắng 'linh vat') hướng dẫn đường khôi phục; i18n 5 chuỗi mới đủ 8
+  locale (json 4351 keys); test mới `mascot_bubble_visibility_test.dart`
+  6 case (Hive temp thật: mặc định hiện · ẩn+bền · bật lại+bền · load()
+  đọc đúng prefs · box chưa mở ⇒ hiện · no-notify cùng giá trị).
+- 2026-11-24 | HIG-SPRINT-5C & LIQUID-GLASS-V2 | doing→done | agent `arena/73050ed9-in4up` |
+  Rebase sạch từ `arena/01a0251e-in4up` (`a2ae9bb`, sau REL-1.31.0, PRON-DIFF/SHADOW/WORD,
+  PLAN-054 & MASCOT 1.31 fixes), hoàn tất **HIG-SPRINT-5C** (60 tệp) + **nâng cấp
+  Hiệu ứng gương Apple (Liquid Glass V2)**:
+  1. **Liquid Glass V2 (`app_glass.dart`, `main_shell.dart`, `shell_ui_settings_screen.dart`,
+     `home_screen.dart`, `continue_learning_card.dart`, `focus_streak_card.dart`,
+     `memory_garden_card.dart`, `knowledge_graph_preview.dart`, `mascot_chat_sheet.dart`)**:
+     khắc phục phản hồi chủ dự án *«chọn hiệu ứng gương nhưng không thấy khác biệt nhiều»*
+     do trước đó (a) AppBar & BottomNav nằm trong `Column` đặc không chồng đè lên nội dung
+     cuộn nên `BackdropFilter` chỉ làm mờ nền đen trơn `bgBase`, (b) độ đục `0.74–0.84` quá đặc,
+     (c) các thẻ Bento ở Home/Settings chưa nối `AppleBentoCard`:
+     - Chuyển AppBar & BottomNav sang chế độ **translucent floating over-scroll** khi bật
+       Liquid Glass (kèm hào quang khúc xạ ambient sau vùng cuộn) để nội dung cuộn bên dưới
+       thực sự ánh xuyên qua lớp kính mờ `sigma=24`.
+     - Tinh chỉnh công thức quang học gương Apple: lớp kính trong trẻo hơn (`0.42–0.56`),
+       viền phản quang đỉnh sáng rõ (`0.34`), ánh chéo thuỷ tinh (diagonal sheen) + viền sáng
+       nội thất mảnh.
+     - Thêm **Khung xem trước trực tiếp (Live Glass Preview)** ngay trong màn Cài đặt giao diện
+       shell để bấm công tắc thấy sự khác biệt tức thì, đồng thời áp dụng kính mờ đồng bộ lên
+       các thẻ Bento trên Trang chủ, các thẻ cài đặt và khung chat Sara.
+  2. **Mascot P3/P4 & Main Shell (`main_shell.dart`, `mascot_chat_sheet.dart`,
+     `mascot_proactive_chip.dart`)**: nâng cấp đích bấm mic / gửi / dừng đọc /
+     đóng sheet & nút bỏ qua chip gợi ý của Sara lên chuẩn **44×44pt**
+     (`AppSpacing.minTouchTarget`), bọc `SafeArea(top: false)` cho
+     `MascotChatSheet` & sheet lộ trình hướng dẫn, chuẩn hóa bề mặt
+     `AppColors.surfaceElevated`.
+  3. **Đồng bộ `AppColors` (`bgBase` / `surfaceElevated` / `surfaceModal`) &
+     `SafeArea(top: false)` cho Modal Bottom Sheets / Dialogs xuyên suốt 14
+     phân hệ**: Home Widgets & Quick Capture, STT Settings, Understand Mode & AI Coach,
+     Remember / Memory Mode, Learn-by-Heart, Listen & Speak Mode, Text Library & Drawer,
+     Shared Widgets, Dictionary, Grammar, Translation & Glossary, TTS & Voice Picker,
+     OCR, Live Cabin, Shadowing, Screen Translate & Dharma Library.
+  4. **Bảo toàn 100% bất biến kiểm thử & Rule #5**: `0` vi phạm `fontSize < 11`
+     trên toàn bộ `lib/`; giữ nguyên các màu/khóa neo trong bộ test tương tác
+     (`vocabulary_tools_interaction_test`, `pdf_reader_theme_test`,
+     `speak_mode_layout_test`, `mascot/*`).
+
+### CABIN-BUBBLE-001 — Live Cabin: môi trường ngôn ngữ
+- Nguồn: người sở hữu, 2026-11-29; [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md).
+- Trạng thái: doing — P0/P1 một phần; chưa nghiệm thu.
+- Còn lại: kiểm chứng vòng đời/quyền và trải nghiệm overlay trên máy thật; hoàn thiện xem lại, nhập tệp, ôn tập và quản lý dung lượng; spike tách TTS.
+- Lịch sử:
+  - 2026-11-29 | 04:30 UTC | created→doing | agent `arena/bff364cb-in4up` | owner duyệt tiến hành; bong bóng trong app 2 dòng, cặp caption và chỉnh hiển thị overlay hệ thống; cần CI và QA.
+
+- 2026-11-29 | 06:10 UTC | doing→doing | agent `arena/bff364cb-in4up` | rebase lên 251e `a2ae9bb`; nối overlay micro và lifecycle; thêm tìm/sửa/sao chép, nghe theo mốc và TTS phiên đã lưu; cảnh báo dung lượng WAV. CI/QA và P2–P3 còn chờ.
+- 2026-11-29 | 12:00 UTC | doing→doing | agent `arena/bff364cb-in4up` | thêm bản thử WAV 16 kHz mono, dọn import dở có xác nhận, giữ văn bản khi xóa riêng WAV, bài luyện tự hiện đáp án; bảo vệ file WAV nguồn và không giữ journal nếu bỏ text. Chưa nghiệm thu thiết bị, QA/STT cache/đồng thời, P3 mở rộng và spike tách TTS còn lại; xem PLAN-055.
+
+- 2026-11-29 | 16:48 UTC | doing→doing | agent `arena/a8b63361-in4up` | tiếp nhận PLAN-055 từ PR #238 (`10019490`) bằng content-sync phần chênh so với 251e `5aa716fe` lên nền `051d56ab`; giữ cả lịch sử KANBAN và Tipiṭaka #242, không force-push/merge commit; PR kế tiếp chỉ rebase-and-merge, chờ CI mới và QA thiết bị.
+
+- 2026-11-29 | 17:26 UTC | doing→doing | agent `arena/0596a382-in4up` | sau PR #243 (`88e82430`): nối snapshot câu Cabin sang Thuộc Lòng với anchor phiên/câu/mốc, giữ lịch ôn cũ; hàng đợi playback chặn load cũ phát sau dừng/chuyển câu; ADR-0053 + test hành vi, chờ CI/review/QA. Shadowing ghi âm và tách TTS còn mở.
+
+- 2026-11-29 | 17:57 UTC | doing→doing | agent `arena/8f353863-in4up` | sau PR #244 (`f2c66992`): lưu từ/cụm vào VocabularyProvider với anchor Cabin, giữ 3 kỹ năng; bảo toàn endMs STT qua journal/edit/export và dùng khi lặp; gom thao tác phụ; ADR-0054 + 18 test mới, chờ CI/review/QA. Shadowing ghi âm, TTS isolation và low-storage còn mở.
+
+- 2026-11-29 | 18:26 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: thêm ghi/nghe lại Cabin cục bộ tối đa 30 giây, reservation loại trừ live capture, teardown/xóa cache thuộc sở hữu; không STT/chấm điểm/lịch ôn. ADR-0055 + 23 test mới, chờ CI/review/QA; PLAN-055 chưa hoàn tất.
+- 2026-11-29 | 18:34 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: bổ sung báo lỗi teardown native và test thứ 24; phân loại nhãn lastError runtime, generator legacy giữ nguyên lỗi stale baseline 1.006 override (đã tái hiện trên f2d3875), không phát sinh stale mới. CI mới chờ xác nhận.
+- 2026-11-29 | 19:00 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: CI 46297437973 bắt lỗi thật createTemp (nhầm parent/prefix) và transition lifecycle của widget test; sửa root.createTemp(prefix), mô phỏng đủ inactive/hidden/paused. Bỏ trộn fake/real async zone gây treo test timer; chờ CI mới, không tuyên bố xanh.
+- 2026-11-29 | 19:20 UTC | doing→doing | agent `arena/8f353863-in4up` | tiếp tục cùng nhánh theo owner; đọc PLAN-055 + PR #243/#244, content-sync code đã merge tới fbc9e8c (không merge commit/rebase/force-push). Union 4.177 mục i18n, giữ đủ dòng lịch sử cả hai phía và phục hồi phần đích từng làm rơi; ADR từ vựng 0054→0056 tránh trùng. merge-tree thử không xung đột, chờ CI cây kết hợp; không merge PR.
+
+### DICT-VI-PHRASE-001 — Tra từ ghép tiếng Việt theo ngữ cảnh
+- Nguồn: người dùng yêu cầu chạm “hội” hoặc “thoại” và tra được “hội thoại”.
+- Trạng thái: proposed — gợi ý ở tab Đọc và tra lựa chọn PDF/Web/PROCESS_TEXT đang thử nghiệm; còn CI, review và QA dữ liệu/máy thật.
+- Thiết kế/giới hạn: ADR-0051; gợi ý được kiểm bằng index từ điển và người dùng chọn, không tự thay nghĩa tiếng đã chạm.
+- Lịch sử:
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 12fb224; thử gợi ý cụm 2–3 tiếng ở tab Đọc và giữ nguyên lựa chọn tra cụm dài; chờ kiểm chứng.
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 5285d7e; nối tra nguyên lựa chọn PDF/Web và tùy chọn từ điển trong sheet PROCESS_TEXT, giữ đường dịch; ADR-0049. Chờ CI và máy thật.
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | thêm fallback chữ hoa có dấu → chữ thường có kiểm index và giữ khóa tra, test synthetic; ADR-0050. Unicode normalization và đo độ trễ còn mở.
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 4479ce5; ADR tra lựa chọn đổi số 0049 → 0052 để tránh trùng với ADR video; chờ CI sau rebase.
+
 
 ### TPI-DISPLAY-01 — Reader "trang sách" chuẩn OpenTipitaka + cài đặt hiển thị lưu bền (P0–P3)
 - **Trạng thái:** done (code hoàn tất 2026-10-05; static checks + mô phỏng test

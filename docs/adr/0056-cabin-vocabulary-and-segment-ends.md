@@ -1,6 +1,8 @@
-# ADR-0054 — Cabin vocabulary provenance and optional STT segment ends
+# ADR-0056 — Cabin vocabulary provenance and optional STT segment ends
 
 - Date: 2026-11-29
+- Renumbered from the unmerged proposed ADR-0054 after target `fbc9e8c`
+  introduced ADR-0054 for unified library import. No decision text discarded.
 - Status: proposed — implementation for code review; device QA remains open.
 - Scope: PLAN-055 P2/P3 follow-up to merged PR #244 and ADR-0053.
 

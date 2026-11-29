@@ -1603,6 +1603,26 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-11-26 | created→doing | agent `arena/395208ef-in4up` | tiếp nhận 4 commit,
     bump `1.30.1+33`, giữ nguyên tag/commit của 1.30.0.
 
+### PLAN-055 — Live Cabin: môi trường ngôn ngữ nghe, nhìn và ôn lại
+- Nguồn: người sở hữu (2026-11-29, qua agent `arena/bff364cb-in4up`).
+- Trạng thái: doing — bắt đầu P0; chưa hoàn thành hoặc nghiệm thu.
+- Milestone đề xuất: M2+ / M3.
+- Chi tiết: [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md) — bong bóng hai dòng vào/đích xanh tinh tế cho micro và hệ thống; ghép cặp thông minh, xem/nghe lại, nhập ghi âm và ôn tập theo pha. Phân biệt bong bóng trong app với overlay toàn hệ thống, chỉ hỗ trợ theo khả năng nền tảng.
+- Lịch sử:
+  - 2026-11-29 | created | agent `arena/bff364cb-in4up` | khảo sát Cabin hiện có; đề xuất P0–P3, kiểm thử và câu hỏi cần xác nhận; chưa triển khai.
+  - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | không phát thì ưu tiên ghi; khi phát có thể gián đoạn, đồng thời nghiên cứu tách TTS để vừa phát vừa ghi đủ (§3.4 PLAN-055).
+  - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | bổ sung tiết kiệm dung lượng khi dùng Cabin thường xuyên: ghi nhận cài đặt tắt WAV đã có, đề xuất lựa chọn lưu và quản lý dung lượng an toàn (PLAN-055 §5.1).
+  - 2026-11-29 | proposed→doing | người sở hữu qua agent `arena/bff364cb-in4up` | bắt đầu P0 một phần; theo dõi CABIN-BUBBLE-001, còn overlay micro và các pha tiếp theo.
+  - 2026-11-29 | doing→doing | agent `arena/bff364cb-in4up` | rebase 251e `a2ae9bb`, đổi ID PLAN-054→PLAN-055 tránh trùng; bổ sung overlay micro và review phiên ban đầu, còn các pha sau và QA.
+  - 2026-11-29 | 16:48 UTC | doing→doing | agent `arena/a8b63361-in4up` | tiếp nhận PLAN-055 từ PR #238 (`10019490`) bằng content-sync phần chênh so với 251e `5aa716fe` lên nền `051d56ab`; giữ cả lịch sử KANBAN và Tipiṭaka #242, không force-push/merge commit; PR kế tiếp chỉ rebase-and-merge, chờ CI mới và QA thiết bị.
+  - 2026-11-29 | 17:26 UTC | doing→doing | agent `arena/0596a382-in4up` | sau PR #243 (`88e82430`): nối snapshot câu Cabin sang Thuộc Lòng với anchor phiên/câu/mốc, giữ lịch ôn cũ; hàng đợi playback chặn load cũ phát sau dừng/chuyển câu; ADR-0053 + test hành vi, chờ CI/review/QA. Shadowing ghi âm và tách TTS còn mở.
+  - 2026-11-29 | 17:57 UTC | doing→doing | agent `arena/8f353863-in4up` | sau PR #244 (`f2c66992`): lưu từ/cụm vào VocabularyProvider với anchor Cabin, giữ 3 kỹ năng; bảo toàn endMs STT qua journal/edit/export và dùng khi lặp; gom thao tác phụ; ADR-0054 + 18 test mới, chờ CI/review/QA. Shadowing ghi âm, TTS isolation và low-storage còn mở.
+
+  - 2026-11-29 | 18:26 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: thêm ghi/nghe lại Cabin cục bộ tối đa 30 giây, reservation loại trừ live capture, teardown/xóa cache thuộc sở hữu; không STT/chấm điểm/lịch ôn. ADR-0055 + 23 test mới, chờ CI/review/QA; PLAN-055 chưa hoàn tất.
+  - 2026-11-29 | 18:34 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: bổ sung báo lỗi teardown native và test thứ 24; phân loại nhãn lastError runtime, generator legacy giữ nguyên lỗi stale baseline 1.006 override (đã tái hiện trên f2d3875), không phát sinh stale mới. CI mới chờ xác nhận.
+  - 2026-11-29 | 19:00 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: CI 46297437973 bắt lỗi thật createTemp (nhầm parent/prefix) và transition lifecycle của widget test; sửa root.createTemp(prefix), mô phỏng đủ inactive/hidden/paused. Bỏ trộn fake/real async zone gây treo test timer; chờ CI mới, không tuyên bố xanh.
+  - 2026-11-29 | 19:20 UTC | doing→doing | agent `arena/8f353863-in4up` | tiếp tục cùng nhánh theo owner; đọc PLAN-055 + PR #243/#244, content-sync code đã merge tới fbc9e8c (không merge commit/rebase/force-push). Union 4.177 mục i18n, giữ đủ dòng lịch sử cả hai phía và phục hồi phần đích từng làm rơi; ADR từ vựng 0054→0056 tránh trùng. merge-tree thử không xung đột, chờ CI cây kết hợp; không merge PR.
+
 ### PLAN-053 — Linh vật AI In4Up: quản gia · gia sư · hướng dẫn dùng app (chat + giọng nói + mở nhanh)
 - Nguồn: người sở hữu (2026-11-25, qua agent `arena/4ad3035e-in4up`).
 - Trạng thái: doing — owner chốt DQ1–DQ5 (2026-11-25: Sara lá bồ đề · vi+en

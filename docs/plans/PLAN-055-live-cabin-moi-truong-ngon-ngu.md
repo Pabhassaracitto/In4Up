@@ -153,7 +153,8 @@ Journal cũ không cần migrate; mốc cuối tùy chọn được giữ qua ed
 Bài luyện ưu tiên endMs dùng được; câu cũ hoặc mốc không dùng được vẫn lấy mốc kế
 tiếp trong toàn timeline/hết tệp. UI phân biệt hai trường hợp và vẫn gọi ranh giới
 là ước lượng, không phải câu đã được người kiểm chứng. Đoạn zero-width không tạo
-mốc cuối giả. Xem ADR-0054 (đề xuất chờ review).
+mốc cuối giả. Xem ADR-0056 (ban đầu đề xuất là ADR-0054; đổi số để tránh trùng với
+ADR thư viện đã vào nhánh đích, vẫn chờ review).
 
 18 test mới: real Hive/provider, JSON/sync-shaped context, giữ 3 điểm kỹ năng và
 nghĩa/IPA/ví dụ, UTF-16 CJK/RTL, anchor lỗi/nguồn thiếu; widget cancel/validation;
@@ -188,3 +189,25 @@ sàn locale kiểm tra tại sandbox; không có Flutter SDK local. Generator le
 fallback còn lỗi stale override từ nền, không hạ guard hoặc xóa catalog để né.
 PLAN-055 vẫn doing: highlight riêng từ, TTS isolation, cache/đồng thời STT,
 low-storage, orphan cache, accessibility và QA Android/Windows còn mở.
+
+
+## 12. Kế thừa nền đã merge trên cùng nhánh — 2026-11-29
+
+Đã đọc lại PR #243 (`88e82430`), PR #244 (`f2c66992`) và toàn bộ kế hoạch.
+Tiếp tục `arena/8f353863-in4up`, không tạo nhánh khác và không merge PR.
+Head trước đồng bộ `2b5083b` có CI 46298287424 xanh cả 4 job, gồm toàn bộ Cabin
+và 24 test ghi/nghe lại mới; điều này không thay thế CI của cây kết hợp.
+
+Content-sync chênh lệch nền `f2c66992` → đích `fbc9e8c`: kế thừa tối ưu startup,
+widget split, thư viện nhập thống nhất/PDF intent, tooling/guard đã merge.
+Không rewrite lịch sử đã push. Bảng i18n union 4.177 mục × 8 locale giữ nguyên
+mọi giá trị của hai phía, sinh lại Dart. Khôi phục/di chuyển nguyên văn các card
+và lịch sử Cabin, Tipiṭaka, mascot, harvest từng bị rơi trên đích; giữ cả OPT.
+Kiểm tra phép hợp thử bằng merge-tree: không xung đột, mọi dòng dữ liệu không
+rỗng từ hai bản tài liệu trung tâm vẫn còn; không nhận wholesale docs của đích.
+ADR từ vựng chưa merge đổi 0054 → 0056; ADR-0054 thư viện đã merge giữ nguyên,
+ADR-0055 ghi/nghe lại vẫn giữ số. Các dòng lịch sử cũ không sửa số ngược thời gian.
+
+Phải chạy lại CI sau đồng bộ. Vẫn chưa hoàn tất các mục còn thiếu trong §10–11,
+chưa nghiệm thu thiết bị và chưa cho phép merge. Chủ yêu cầu sửa tiếp trên nhánh
+này, chỉ báo khi thực sự bị chặn.

@@ -196,6 +196,9 @@ void main() {
     expect(recorder.events, containsAllInOrder(['start', 'stop']));
     expect(controller.failure, CabinShadowingFailure.recording);
     expect(controller.hasTake, isFalse);
+    // Lifecycle stop after failure must not promote leftover partial bytes.
+    await controller.stop();
+    expect(controller.hasTake, isFalse);
   });
 
   test('failed native stop disposes recorder and disables another start', () async {
@@ -276,5 +279,5 @@ void main() {
     expect(controller.state, CabinShadowingState.idle);
     expect(controller.hasTake, isTrue);
     expect(recorder.events.where((e) => e == 'stop'), hasLength(1));
-  });
+  }, timeout: const Timeout(Duration(seconds: 30)));
 }

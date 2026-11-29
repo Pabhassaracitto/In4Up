@@ -510,6 +510,7 @@ class TextLineWidget extends StatelessWidget {
       wordIpa: wordIpa,
       lineIndex: index,
       fontSize: data.fontSize,
+      lineHeight: data.lineHeight,
       textAlign: data.textAlign,
       wordStyle: (wordIndex, selected) => _wordStyle(
         data,

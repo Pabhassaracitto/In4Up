@@ -260,3 +260,18 @@ Chưa phải bộ đo dung lượng trống/cảnh báo trước lỗi hay giớ
 Nếu đĩa không thể ghi metadata, cảnh báo chỉ có thể bảo đảm trong bộ nhớ/UI;
 native I/O treo vẫn có thể trì hoãn close, không xóa file đang được ghi. Còn
 cache/STT/TTS isolation, accessibility và low-space/quyền trên Android/Windows.
+
+
+## 15. Practice TTS playback lease và concurrent session allocation
+
+TtsService có lease chặn playback mới trong lúc luyện ghi âm, không chỉ gọi Stop
+một lần. Acquire trước await stop, vô hiệu epoch công việc pending; giữ lease tới
+sau close native/file của route. Speak/lines/repeat/resume/preview bị từ chối có
+thông báo 8 locale, không xếp hàng tự phát sau khi release. File-only synthesis
+vẫn được phép, player bản gốc/bản thu riêng vẫn hoạt động theo controller.
+Thư mục phiên cấp bằng createTemp nguyên tử thay exists-then-create để không
+ghi đè khi begin đồng thời. ADR-0059 và 6 test mới, chờ CI/review.
+
+Chỉ phủ TtsService, không phải mọi player/engine trực tiếp hay app khác. Không
+đóng spike lossless system-loopback: live dubbing vẫn gate bằng silence và có
+thể bỏ phần nguồn trùng lúc TTS. Cache/STT, native focus và nghiệm thu vẫn mở.

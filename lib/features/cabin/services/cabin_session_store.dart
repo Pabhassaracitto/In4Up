@@ -42,16 +42,9 @@ class CabinSessionStore {
 
   Future<Directory> createSessionDir(DateTime t) async {
     final root = await rootDir();
-    var id = newId(t);
-    var dir = Directory('${root.path}/$id');
-    var n = 1;
-    while (await dir.exists()) {
-      id = '${newId(t)}_$n';
-      dir = Directory('${root.path}/$id');
-      n++;
-    }
-    await dir.create(recursive: true);
-    return dir;
+    // OS allocation is atomic; exists-then-create allowed simultaneous live
+    // sessions to select the same directory and overwrite each other's files.
+    return root.createTemp('${newId(t)}_');
   }
 
   Future<void> writeMeta(CabinSession s) async {

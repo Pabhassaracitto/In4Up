@@ -115,10 +115,12 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
       return;
     }
     CabinShadowingController? controller;
+    TtsPlaybackLease? ttsLease;
     var closedSafely = true;
     try {
+      // Blocks other tabs/previews too, before waiting for the local player.
+      ttsLease = await TtsService().blockPlayback();
       await _stopPlayback();
-      await TtsService().stop();
       if (!mounted) return;
       controller = CabinShadowingController(
         recorder: CabinLocalShadowingRecorder(),
@@ -136,11 +138,15 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.uiText('Lỗi'))));
     } finally {
-      if (controller != null) {
-        closedSafely = await controller.close();
-        controller.dispose();
+      try {
+        if (controller != null) {
+          closedSafely = await controller.close();
+          controller.dispose();
+        }
+      } finally {
+        ttsLease?.release();
+        cabin.releasePracticeAudio();
       }
-      cabin.releasePracticeAudio();
       if (!closedSafely && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(context.uiText(controller?.failure == CabinShadowingFailure.cleanup
               ? 'Không thể xóa bản thu tạm. Hãy kiểm tra bộ nhớ đệm của ứng dụng.'

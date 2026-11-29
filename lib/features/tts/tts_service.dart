@@ -32,6 +32,9 @@ import 'tts_candidate_router.dart';
 import 'tts_engine_order_merge.dart';
 import 'tts_settings.dart';
 import 'tts_text_chunker.dart';
+import 'tts_playback_gate.dart';
+
+export 'tts_playback_gate.dart' show TtsPlaybackLease;
 
 export 'reader_voice_preference.dart';
 
@@ -153,8 +156,31 @@ class TtsService extends ChangeNotifier {
   /// Thế hệ phát hiện tại — tác vụ async so sánh để biết mình còn hiệu lực.
   int get playbackEpoch => _playbackEpoch;
 
+  final _playbackGate = TtsPlaybackGate();
+  bool get playbackBlocked => _playbackGate.blocked;
+
+  /// Reserve before the first await, then invalidate and stop existing audio.
+  /// Hold the returned lease until recorder/native teardown actually finishes.
+  Future<TtsPlaybackLease> blockPlayback() async {
+    final lease = _playbackGate.acquire();
+    try {
+      await stop();
+      return lease;
+    } catch (_) {
+      lease.release();
+      rethrow;
+    }
+  }
+
+  bool _rejectBlockedPlayback() {
+    if (!playbackBlocked) return false;
+    _error = 'Giọng đọc tạm dừng trong khi luyện ghi âm.';
+    _safeNotify();
+    return true;
+  }
+
   /// True khi [epoch] đã bị một lệnh stop mới hơn thay thế.
-  bool isStaleEpoch(int epoch) => epoch != _playbackEpoch;
+  bool isStaleEpoch(int epoch) => !_playbackGate.permits(epoch, _playbackEpoch);
   bool _playbackUnavailable = false;
   bool get playbackUnavailable => _playbackUnavailable;
   TtsReader? _lastReader;
@@ -520,7 +546,7 @@ class TtsService extends ChangeNotifier {
       {String? language,
       TtsReader? reader,
       bool matchVoiceLanguage = false}) async {
-    if (text.trim().isEmpty) return;
+    if (_rejectBlockedPlayback() || text.trim().isEmpty) return;
     // Dừng âm đang phát nhưng KHÔNG tăng thế hệ: một câu mới trong cùng
     // phiên đọc không được vô hiệu hoá chính phiên đó.
     final epoch = _playbackEpoch;
@@ -581,7 +607,7 @@ class TtsService extends ChangeNotifier {
                   voice, continueFrom);
 
             case 'offline_tts':
-              return _trySpeakOffline(remaining, lang,
+              return _trySpeakOffline(remaining, lang, epoch,
                   voice: voice, voiceLocale: pref?.locale);
 
             case 'edge_tts':
@@ -1536,6 +1562,7 @@ class TtsService extends ChangeNotifier {
   /// Direct, uncached VieNeu preview. Never route through another engine:
   /// hearing a fallback here would falsely suggest the imported model works.
   Future<void> previewVieneuVoice(String voiceId) async {
+    if (_rejectBlockedPlayback()) return;
     // Reserve the epoch before any await: Stop/closing settings must also
     // cancel previews still waiting for preferences or native model loading.
     final epoch = ++_playbackEpoch;
@@ -1601,7 +1628,7 @@ class TtsService extends ChangeNotifier {
   }
 
   /// Thử phát bằng Offline TTS (giọng máy thiết bị qua flutter_tts)
-  Future<bool> _trySpeakOffline(String text, String lang, {String? voice, String? voiceLocale}) async {
+  Future<bool> _trySpeakOffline(String text, String lang, int epoch, {String? voice, String? voiceLocale}) async {
     _error = null;
     _usingOfflineEngine = true;
     _lastUsedEngine = 'System TTS';
@@ -1609,6 +1636,7 @@ class TtsService extends ChangeNotifier {
     _safeNotify();
 
     try {
+      if (isStaleEpoch(epoch)) return false;
       await _offlineEngine.speakDirect(
         voiceId: voice,
         voiceLocale: voiceLocale,
@@ -2002,6 +2030,7 @@ class TtsService extends ChangeNotifier {
   }
 
   Future<void> resume() async {
+    if (_rejectBlockedPlayback()) return;
     if (!_paused) return;
     _paused = false;
     _isSpeaking = true;
@@ -2046,6 +2075,7 @@ class TtsService extends ChangeNotifier {
     Duration pauseBetween = const Duration(milliseconds: 500),
     void Function(int currentIndex)? onLineChanged,
   }) async {
+    if (_rejectBlockedPlayback()) return;
     _stopRequested = false;
     _paused = false;
     _isSpeaking = true;
@@ -2128,14 +2158,17 @@ class TtsService extends ChangeNotifier {
     Duration pauseBetween = const Duration(milliseconds: 800),
     void Function(int current, int total)? onRepeat,
   }) async {
+    if (_rejectBlockedPlayback()) return;
     _isSpeaking = true;
     _safeNotify();
 
+    final epoch = _playbackEpoch;
     for (int i = 0; i < times; i++) {
-      if (!_isSpeaking) break;
+      if (!_isSpeaking || isStaleEpoch(epoch)) break;
       onRepeat?.call(i + 1, times);
       await speak(text);
       await _waitForCompletion();
+      if (isStaleEpoch(epoch)) break;
       if (_isSpeaking && i < times - 1) {
         await Future.delayed(pauseBetween);
       }
@@ -2308,6 +2341,7 @@ class TtsService extends ChangeNotifier {
       {double? playbackSpeed}) async {
     try {
       _usingOfflineEngine = false; // ★ Đang dùng AudioPlayer
+      if (isStaleEpoch(epoch)) return false;
       await _audioPlayer.setFilePath(filePath);
       if (isStaleEpoch(epoch)) return false;
       await _audioPlayer.setSpeed(playbackSpeed ?? _speed);
@@ -2316,6 +2350,7 @@ class TtsService extends ChangeNotifier {
       _error = null;
       _isSpeaking = true;
       _safeNotify();
+      if (isStaleEpoch(epoch)) return false;
       await _audioPlayer.play();
       // PSRC-187: KHÔNG clear _isSpeaking ở đây — audio đang phát bất đồng bộ.
       // Trạng thái sẽ được tắt khi AudioPlayer báo completed qua
@@ -2334,6 +2369,7 @@ class TtsService extends ChangeNotifier {
   Future<bool> _playUrl(String url, int epoch, String label) async {
     try {
       _usingOfflineEngine = false; // ★ Đang dùng AudioPlayer
+      if (isStaleEpoch(epoch)) return false;
       await _audioPlayer.setUrl(url);
       if (isStaleEpoch(epoch)) return false;
       await _audioPlayer.setSpeed(_speed);
@@ -2342,6 +2378,7 @@ class TtsService extends ChangeNotifier {
       _error = null;
       _isSpeaking = true;
       _safeNotify();
+      if (isStaleEpoch(epoch)) return false;
       await _audioPlayer.play();
       // PSRC-187: tương tự _playFile — không clear _isSpeaking ngay.
       return !isStaleEpoch(epoch);

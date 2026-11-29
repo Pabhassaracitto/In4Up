@@ -739,7 +739,7 @@ void main() {
               correctReviews: 1,
             ),
           ),
-        // Older due/fading words (`fading`)
+        // Older due/fading words (`fading`, mastery >= 0.4 so not blindSpot)
         for (int i = 0; i < 5; i++)
           WordEntry(
             id: 'fading_$i',
@@ -752,6 +752,8 @@ void main() {
               correctReviews: 5,
               nextReview: now.subtract(const Duration(days: 1)),
             ),
+            listenData: SkillReviewData(score: 0.60),
+            readData: SkillReviewData(score: 0.60),
           ),
       ];
 

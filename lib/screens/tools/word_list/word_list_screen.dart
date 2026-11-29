@@ -30,6 +30,7 @@ import 'concept_screens.dart';
 import 'single_word_review_screen.dart';
 import 'word_import_sheet.dart';
 import 'word_list_models.dart' hide WordEntry;
+import 'word_list_widgets.dart';
 import 'wordlist_playback_service.dart';
 import 'wordlist_read_settings_sheet.dart';
 import '../youglish/youglish_mini_sheet.dart';
@@ -190,9 +191,9 @@ class _WordListScreenState extends State<WordListScreen> {
                               spacing: 6,
                               runSpacing: 4,
                               children: [
-                                _CountBadge(count: p.total, color: const Color(0xFF6C63FF)),
+                                CountBadge(count: p.total, color: const Color(0xFF6C63FF)),
                                 if (sm2Due > 0)
-                                  _CountBadge(
+                                  CountBadge(
                                     count: sm2Due,
                                     color: const Color(0xFFFF5722),
                                     icon: Icons.alarm,
@@ -214,10 +215,10 @@ class _WordListScreenState extends State<WordListScreen> {
                                       fontWeight: FontWeight.w800)),
                             ),
                             const SizedBox(width: 8),
-                            _CountBadge(count: p.total, color: const Color(0xFF6C63FF)),
+                            CountBadge(count: p.total, color: const Color(0xFF6C63FF)),
                             if (sm2Due > 0) ...[
                               const SizedBox(width: 8),
-                              _CountBadge(
+                              CountBadge(
                                 count: sm2Due,
                                 color: const Color(0xFFFF5722),
                                 icon: Icons.alarm,
@@ -394,26 +395,26 @@ class _WordListScreenState extends State<WordListScreen> {
                               child: Row(
                                 children: [
                                   if (p.filterType != null)
-                                    _ActiveFilterBadge(
+                                    ActiveFilterBadge(
                                       label: p.filterType!.label(context),
                                       color: p.filterType!.color,
                                       onRemove: () => p.setFilterType(null),
                                     ),
                                   if (p.filterLearningStatus != null)
-                                    _ActiveFilterBadge(
+                                    ActiveFilterBadge(
                                       label: _statusLabel(p.filterLearningStatus!),
                                       color: _statusColor(p.filterLearningStatus!),
                                       onRemove: () =>
                                           p.setFilterLearningStatus(null),
                                     ),
                                   if (p.filterLanguage != null)
-                                    _ActiveFilterBadge(
+                                    ActiveFilterBadge(
                                       label: _langLabel(p.filterLanguage!),
                                       color: const Color(0xFF42A5F5),
                                       onRemove: () => p.setFilterLanguage(null),
                                     ),
                                   if (p.filterTopic != null)
-                                    _ActiveFilterBadge(
+                                    ActiveFilterBadge(
                                       label: p.filterTopic!,
                                       color: const Color(0xFF9C27B0),
                                       onRemove: () => p.setFilterTopic(null),
@@ -480,7 +481,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(children: [
-                    _FilterSegmentChip(
+                    FilterSegmentChip(
                       label: 'Tất cả',
                       isSelected: p.filterType == null,
                       onTap: () {
@@ -490,7 +491,7 @@ class _WordListScreenState extends State<WordListScreen> {
                     const SizedBox(width: 6),
                     ...VocabularyType.values.map((type) => Padding(
                           padding: const EdgeInsets.only(right: 6),
-                          child: _FilterSegmentChip(
+                          child: FilterSegmentChip(
                             label: type.label(context),
                             color: type.color,
                             isSelected: p.filterType == type,
@@ -507,7 +508,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(children: [
-                    _FilterSegmentChip(
+                    FilterSegmentChip(
                       label: 'Tất cả',
                       isSelected: p.filterLearningStatus == null,
                       onTap: () {
@@ -515,7 +516,7 @@ class _WordListScreenState extends State<WordListScreen> {
                       },
                     ),
                     const SizedBox(width: 6),
-                    _FilterSegmentChip(
+                    FilterSegmentChip(
                       label: 'Cần ôn',
                       color: const Color(0xFFFF5722),
                       isSelected: p.filterLearningStatus == 'due',
@@ -524,7 +525,7 @@ class _WordListScreenState extends State<WordListScreen> {
                       },
                     ),
                     const SizedBox(width: 6),
-                    _FilterSegmentChip(
+                    FilterSegmentChip(
                       label: 'Đang học',
                       color: const Color(0xFF2196F3),
                       isSelected: p.filterLearningStatus == 'learning',
@@ -533,7 +534,7 @@ class _WordListScreenState extends State<WordListScreen> {
                       },
                     ),
                     const SizedBox(width: 6),
-                    _FilterSegmentChip(
+                    FilterSegmentChip(
                       label: 'Thành thạo',
                       color: const Color(0xFFFFD54F),
                       isSelected: p.filterLearningStatus == 'mastered',
@@ -542,7 +543,7 @@ class _WordListScreenState extends State<WordListScreen> {
                       },
                     ),
                     const SizedBox(width: 6),
-                    _FilterSegmentChip(
+                    FilterSegmentChip(
                       label: 'Điểm mù',
                       color: const Color(0xFF616161),
                       isSelected: p.filterLearningStatus == 'blindSpot',
@@ -600,7 +601,7 @@ class _WordListScreenState extends State<WordListScreen> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(children: [
-        _FilterSegmentChip(
+        FilterSegmentChip(
           label: 'Tất cả',
           isSelected: p.filterLanguage == null,
           onTap: () {
@@ -612,7 +613,7 @@ class _WordListScreenState extends State<WordListScreen> {
           if (!languages.contains(lang))
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: _FilterSegmentChip(
+              child: FilterSegmentChip(
                 label: _langLabel(lang),
                 isSelected: p.filterLanguage == lang,
                 onTap: () {
@@ -623,7 +624,7 @@ class _WordListScreenState extends State<WordListScreen> {
         for (final lang in languages)
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: _FilterSegmentChip(
+            child: FilterSegmentChip(
               label: _langLabel(lang),
               isSelected: p.filterLanguage == lang,
               onTap: () {
@@ -634,7 +635,7 @@ class _WordListScreenState extends State<WordListScreen> {
                   : null,
             ),
           ),
-        _AddChip(onTap: () => _promptAddLanguage(p)),
+        AddChip(onTap: () => _promptAddLanguage(p)),
       ]),
     );
   }
@@ -644,7 +645,7 @@ class _WordListScreenState extends State<WordListScreen> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(children: [
-        _FilterSegmentChip(
+        FilterSegmentChip(
           label: 'Tất cả',
           isSelected: p.filterTopic == null,
           onTap: () {
@@ -655,7 +656,7 @@ class _WordListScreenState extends State<WordListScreen> {
         for (final topic in topics)
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: _FilterSegmentChip(
+            child: FilterSegmentChip(
               label: topic,
               isSelected: p.filterTopic == topic,
               onTap: () {
@@ -666,7 +667,7 @@ class _WordListScreenState extends State<WordListScreen> {
                   : null,
             ),
           ),
-        _AddChip(onTap: () => _promptAddTopic(p)),
+        AddChip(onTap: () => _promptAddTopic(p)),
       ]),
     );
   }
@@ -785,7 +786,7 @@ class _WordListScreenState extends State<WordListScreen> {
       ),
       child: Row(
         children: [
-          _DropdownChip(
+          DropdownChip(
             icon: _sortMode.icon,
             label: _sortMode.label,
             color: _sortMode == WordListSortMode.sm2Due
@@ -804,13 +805,13 @@ class _WordListScreenState extends State<WordListScreen> {
             visualDensity: VisualDensity.compact,
             onPressed: _showReadSettings,
           ),
-          _ListRepeatButton(
+          ListRepeatButton(
             count: _playbackService.listRepeatCount,
             current: _playbackService.listRepeatCurrent,
             onChanged: (v) => _playbackService.setListRepeatCount(v),
           ),
           const SizedBox(width: 8),
-          _PlayAllButton(
+          PlayAllButton(
             isPlaying: isPlaying,
             onTap: () => isPlaying ? _stopPlayback() : _playAll(items),
           ),
@@ -1385,7 +1386,7 @@ class _WordListScreenState extends State<WordListScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => SafeArea(
         top: false,
-        child: _SmartGroupsSheet(provider: p),
+        child: SmartGroupsSheet(provider: p),
       ),
     );
   }
@@ -1398,7 +1399,7 @@ class _WordListScreenState extends State<WordListScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         top: false,
-        child: _SortSheet(
+        child: SortSheet(
           current: _sortMode,
           onSelected: (mode) {
             setState(() => _sortMode = mode);
@@ -1418,7 +1419,7 @@ class _WordListScreenState extends State<WordListScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => SafeArea(
         top: false,
-        child: _SettingsSheet(
+        child: SettingsSheet(
           settings: _settings,
           onChanged: (s) => setState(() => _settings = s),
         ),
@@ -1636,7 +1637,7 @@ class _WordListScreenState extends State<WordListScreen> {
                       children: result.words.map((w) {
                         final sel = selWords.contains(w);
                         final exists = p.hasWord(w);
-                        return _DecomposeChip(
+                        return DecomposeChip(
                             word: w,
                             selected: sel,
                             exists: exists,
@@ -1664,7 +1665,7 @@ class _WordListScreenState extends State<WordListScreen> {
                       children: result.phrases.take(8).map((ph) {
                         final sel = selPhrases.contains(ph);
                         final exists = p.hasWord(ph);
-                        return _DecomposeChip(
+                        return DecomposeChip(
                             word: ph,
                             selected: sel,
                             exists: exists,
@@ -2163,7 +2164,7 @@ class _CompactListItem extends StatelessWidget {
                     )),
 
               // Per-word repeat
-              _PerWordRepeatBtn(
+              PerWordRepeatBtn(
                   count: repeatCount,
                   isPlaying: isPlaying,
                   currentRepeat: playingRepeat,
@@ -2316,7 +2317,7 @@ class _CompactListItem extends StatelessWidget {
 
         // Contexts
         if (entry.contexts.isNotEmpty) ...[
-          _SectionHeader(
+          SectionHeader(
               icon: Icons.menu_book,
               label: 'Ngữ cảnh (${entry.contexts.length})'),
           const SizedBox(height: 6),
@@ -2359,7 +2360,7 @@ class _CompactListItem extends StatelessWidget {
         ],
 
         if (entry.tipitakaAnchors.isNotEmpty) ...[
-          _SectionHeader(
+          SectionHeader(
             icon: Icons.auto_stories_outlined,
             label: 'Tipiṭaka (${entry.tipitakaAnchors.length})',
           ),
@@ -2384,7 +2385,7 @@ class _CompactListItem extends StatelessWidget {
 
         // Relationships
         if (parents.isNotEmpty || children.isNotEmpty) ...[
-          const _SectionHeader(icon: Icons.link, label: 'Liên kết'),
+          const SectionHeader(icon: Icons.link, label: 'Liên kết'),
           const SizedBox(height: 6),
           if (parents.isNotEmpty) ...[
             Text('Xuất hiện trong:',
@@ -2394,7 +2395,7 @@ class _CompactListItem extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 4,
                 children: parents
-                    .map((p) => _RelatedChip(entry: p, prefix: '▲'))
+                    .map((p) => RelatedChip(entry: p, prefix: '▲'))
                     .toList()),
           ],
           if (children.isNotEmpty) ...[
@@ -2406,7 +2407,7 @@ class _CompactListItem extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 4,
                 children: children
-                    .map((c) => _RelatedChip(entry: c, prefix: '▼'))
+                    .map((c) => RelatedChip(entry: c, prefix: '▼'))
                     .toList()),
           ],
           const SizedBox(height: 8),
@@ -2415,7 +2416,7 @@ class _CompactListItem extends StatelessWidget {
         // VOCAB-MEDIA-003 (ADR-0013) — ô minh họa 2 khung (ảnh chính + ảnh
         // phụ); khung trống có nút "+", mỗi khung có menu Đổi/Xoá/Đặt làm ảnh
         // chính. Danh sách (thu nhỏ) vẫn chỉ hiện 1 thumbnail ảnh chính.
-        const _SectionHeader(icon: Icons.image_outlined, label: 'Hình ảnh ghi nhớ'),
+        const SectionHeader(icon: Icons.image_outlined, label: 'Hình ảnh ghi nhớ'),
         const SizedBox(height: 6),
         Center(
           child: VocabMediaSlotsEditor(
@@ -2431,7 +2432,7 @@ class _CompactListItem extends StatelessWidget {
 
         // Notes
         if (entry.personalNotes != null && entry.personalNotes!.isNotEmpty) ...[
-          const _SectionHeader(icon: Icons.note_alt_outlined, label: 'Ghi chú'),
+          const SectionHeader(icon: Icons.note_alt_outlined, label: 'Ghi chú'),
           const SizedBox(height: 4),
           Text(entry.personalNotes!,
               style: TextStyle(
@@ -2440,20 +2441,20 @@ class _CompactListItem extends StatelessWidget {
         ],
 
         // SM-2 Skills
-        const _SectionHeader(icon: Icons.bar_chart, label: 'Ôn tập'),
+        const SectionHeader(icon: Icons.bar_chart, label: 'Ôn tập'),
         const SizedBox(height: 6),
         Row(children: [
-          _SkillBar(
+          SkillBar(
               label: 'Hiểu',
               value: entry.understand,
               color: const Color(0xFF42A5F5)),
           const SizedBox(width: 8),
-          _SkillBar(
+          SkillBar(
               label: 'Nghe',
               value: entry.listen,
               color: const Color(0xFF66BB6A)),
           const SizedBox(width: 8),
-          _SkillBar(
+          SkillBar(
               label: 'Đọc', value: entry.read, color: const Color(0xFFEF5350)),
         ]),
         if (entry.nextReview != null) ...[
@@ -2471,20 +2472,20 @@ class _CompactListItem extends StatelessWidget {
         // Actions
         const SizedBox(height: 10),
         Row(children: [
-          _ActionBtn(
+          ActionBtn(
               icon: Icons.edit_outlined,
               label: 'Sửa',
               color: const Color(0xFF42A5F5),
               onTap: onEdit),
           const SizedBox(width: 8),
-          _ActionBtn(
+          ActionBtn(
             icon: Icons.play_arrow,
             label: 'Ôn',
             color: const Color(0xFF4CAF50),
             onTap: () => _navigateToReview(ctx, entry),
           ),
           const Spacer(),
-          _ActionBtn(
+          ActionBtn(
               icon: Icons.delete_outline,
               label: 'Xóa',
               color: const Color(0xFFEF5350),
@@ -2505,1115 +2506,3 @@ class _CompactListItem extends StatelessWidget {
   }
 }
 
-class _ActiveFilterBadge extends StatelessWidget {
-  final String label;
-  final Color color;
-  final VoidCallback onRemove;
-
-  const _ActiveFilterBadge({
-    required this.label,
-    required this.color,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(right: 6),
-      padding: const EdgeInsets.fromLTRB(8, 3, 4, 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: AppTypography.captionSize,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(width: 4),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onRemove,
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Icon(Icons.close, size: 12, color: color),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AddChip extends StatelessWidget {
-  final VoidCallback onTap;
-  const _AddChip({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-          ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.add, size: 12, color: Colors.grey),
-              SizedBox(width: 2),
-              Text('Thêm',
-                  style: TextStyle(color: Colors.grey, fontSize: 11)),
-            ],
-          ),
-        ),
-      );
-}
-
-// ══════════════════════════════════════════════════════════
-// SMART GROUPS SHEET
-// ══════════════════════════════════════════════════════════
-class _SmartGroupsSheet extends StatelessWidget {
-  final VocabularyProvider provider;
-  const _SmartGroupsSheet({required this.provider});
-
-  @override
-  Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      maxChildSize: 0.9,
-      minChildSize: 0.4,
-      builder: (_, sc) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-        child: ListView(controller: sc, children: [
-          Center(
-              child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: Colors.grey[700],
-                      borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 16),
-          const Text('Smart Groups',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 20),
-          _gSection('📊 Trạng thái', [
-            _gItem(Icons.alarm, 'Cần ôn', provider.dueCount,
-                const Color(0xFFFF5722), () {}),
-            _gItem(Icons.star, 'Thành thạo', provider.masteredCount,
-                const Color(0xFFFFD54F), () {}),
-            _gItem(
-                Icons.repeat,
-                'Gặp nhiều lần',
-                provider.frequentlyEncountered.length,
-                const Color(0xFFFFB300),
-                () {}),
-            _gItem(Icons.visibility_off, 'Điểm mù', provider.blindSpots,
-                const Color(0xFF616161), () {}),
-          ]),
-          const SizedBox(height: 16),
-          _gSection(
-              '🏷️ Loại',
-              VocabularyType.values
-                  .map((t) => _gItem(t.icon, t.label(context),
-                          provider.wordsByType[t]?.length ?? 0, t.color, () {
-                        provider.setFilterType(t);
-                        Navigator.pop(context);
-                      }))
-                  .toList()),
-          if (provider.allSources.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _gSection(
-                '📁 Nguồn',
-                provider.allSources
-                    .take(10)
-                    .map((s) => _gItem(
-                            _srcIcon(s),
-                            s.length > 25 ? '${s.substring(0, 22)}...' : s,
-                            provider.wordsBySource[s]?.length ?? 0,
-                            const Color(0xFF2196F3), () {
-                          provider.setFilterSource(s);
-                          Navigator.pop(context);
-                        }))
-                    .toList()),
-          ],
-          if (provider.wordsByDate.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _gSection(
-                '📅 Thời gian',
-                provider.wordsByDate.entries
-                    .take(7)
-                    .map((e) => _gItem(
-                        Icons.calendar_today,
-                        e.key,
-                        e.value.length,
-                        const Color(0xFF9C27B0),
-                        () => Navigator.pop(context)))
-                    .toList()),
-          ],
-          const SizedBox(height: 32),
-        ]),
-      ),
-    );
-  }
-
-  IconData _srcIcon(String s) => s.endsWith('.pdf')
-      ? Icons.picture_as_pdf
-      : s.startsWith('http')
-          ? Icons.language
-          : Icons.edit_note;
-
-  Widget _gSection(String title, List<Widget> children) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title,
-            style: TextStyle(
-                color: Colors.grey[500],
-                fontSize: 12,
-                fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        ...children
-      ]);
-
-  Widget _gItem(IconData icon, String label, int count, Color color,
-          VoidCallback onTap) =>
-      GestureDetector(
-        onTap: onTap,
-        child: Container(
-            margin: const EdgeInsets.only(bottom: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(8)),
-            child: Row(children: [
-              Icon(icon, size: 16, color: color),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: Text(label,
-                      style:
-                          const TextStyle(color: Colors.white, fontSize: 13))),
-              Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: Text('$count',
-                      style: TextStyle(
-                          color: color,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600))),
-            ])),
-      );
-}
-
-// ══════════════════════════════════════════════════════════
-// SORT SHEET
-// ══════════════════════════════════════════════════════════
-class _SortSheet extends StatelessWidget {
-  final WordListSortMode current;
-  final ValueChanged<WordListSortMode> onSelected;
-  const _SortSheet({required this.current, required this.onSelected});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-      child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-                child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                        color: Colors.grey[700],
-                        borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 16),
-            const Text('Sắp xếp',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            ...WordListSortMode.values.map((mode) {
-              final sel = current == mode;
-              return GestureDetector(
-                onTap: () => onSelected(mode),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  decoration: BoxDecoration(
-                      color: sel
-                          ? Color(0xFF6C63FF).withValues(alpha: 0.15)
-                          : Colors.white.withValues(alpha: 0.04),
-                      borderRadius: BorderRadius.circular(10),
-                      border: sel
-                          ? Border.all(
-                              color: const Color(0xFF6C63FF)
-                                  .withValues(alpha: 0.4))
-                          : null),
-                  child: Row(children: [
-                    Icon(mode.icon,
-                        size: 16,
-                        color:
-                            sel ? const Color(0xFF9C8FFF) : Colors.grey[500]),
-                    const SizedBox(width: 12),
-                    Text(mode.label,
-                        style: TextStyle(
-                            color: sel ? Colors.white : Colors.grey[400],
-                            fontWeight:
-                                sel ? FontWeight.w600 : FontWeight.normal,
-                            fontSize: 13)),
-                    if (sel) ...[
-                      const Spacer(),
-                      const Icon(Icons.check,
-                          color: Color(0xFF9C8FFF), size: 16)
-                    ],
-                  ]),
-                ),
-              );
-            }),
-          ]),
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════════════
-// SETTINGS SHEET
-// ══════════════════════════════════════════════════════════
-class _SettingsSheet extends StatefulWidget {
-  final WordListSettings settings;
-  final ValueChanged<WordListSettings> onChanged;
-  const _SettingsSheet({required this.settings, required this.onChanged});
-  @override
-  State<_SettingsSheet> createState() => _SettingsSheetState();
-}
-
-class _SettingsSheetState extends State<_SettingsSheet> {
-  late WordListSettings _s;
-  @override
-  void initState() {
-    super.initState();
-    _s = widget.settings;
-  }
-
-  void _update(WordListSettings s) {
-    setState(() => _s = s);
-    widget.onChanged(s);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
-      child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-                child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                        color: Colors.grey[700],
-                        borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 16),
-            const Text('Hiển thị',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold)),
-            const SizedBox(height: 20),
-            _toggle('Từ', Icons.text_fields, _s.showWord,
-                (v) => _update(_s.copyWith(showWord: v))),
-            _toggle('Phiên âm', Icons.record_voice_over_outlined,
-                _s.showPhonetic, (v) => _update(_s.copyWith(showPhonetic: v))),
-            _toggle('Số thứ tự', Icons.format_list_numbered, _s.showNumber,
-                (v) => _update(_s.copyWith(showNumber: v))),
-            const Divider(color: Color(0xFF1E2A3A), height: 20),
-            _toggle('Nghĩa ngắn', Icons.short_text, _s.showShortDefinition,
-                (v) => _update(_s.copyWith(showShortDefinition: v))),
-            _toggle(
-                'Nghĩa đầy đủ',
-                Icons.article_outlined,
-                _s.showFullDefinition,
-                (v) => _update(_s.copyWith(showFullDefinition: v))),
-            _toggle('Ví dụ', Icons.format_quote_outlined, _s.showExample,
-                (v) => _update(_s.copyWith(showExample: v))),
-            const Divider(color: Color(0xFF1E2A3A), height: 32),
-            const Text('Đồng bộ dữ liệu',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            const SyncStatusBadge(),
-            const SizedBox(height: 12),
-            // PSRC-262 — đối chiếu số lượng: "đã lưu trên cloud" vs "đang có
-            // trên máy" vs "đang hiển thị", để người dùng thấy rõ khi nào
-            // danh sách bị thiếu và có nút kéo TOÀN BỘ về.
-            const _VocabSyncDiagnosticRow(),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  context.read<VocabularyProvider>().syncNow(forceAll: true);
-                },
-                icon: const Icon(Icons.sync, size: 18),
-                label: const Text('Đồng bộ ngay bây giờ',
-                    style: TextStyle(fontSize: 13)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF6C63FF),
-                  side: const BorderSide(color: Color(0xFF6C63FF), width: 1.2),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-            ),
-          ]),
-    );
-  }
-
-  Widget _toggle(
-          String label, IconData icon, bool value, ValueChanged<bool> cb) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(children: [
-          Icon(icon, size: 16, color: Colors.grey[500]),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Text(label,
-                  style: const TextStyle(color: Colors.white, fontSize: 13))),
-          Switch(
-              value: value,
-              onChanged: cb,
-              activeThumbColor: const Color(0xFF6C63FF),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
-        ]),
-      );
-}
-
-// ══════════════════════════════════════════════════════════
-// PSRC-262 — DIAGNOSTIC ROW: đã lưu (cloud) vs đã có vs đang hiển thị
-// ══════════════════════════════════════════════════════════
-
-/// Hiển thị 3 con số để người dùng phân biệt rõ:
-///   • "Trên máy"   = tổng từ ĐÃ LƯU cục bộ (`VocabularyProvider.total`).
-///   • "Đang hiển thị" = sau lọc/tìm (`displayedCount`) — nhỏ hơn không có
-///     nghĩa là mất, chỉ là đang lọc.
-///   • "Trên cloud" = số document đã lưu trên tài khoản (best-effort); khi
-///     lớn hơn "Trên máy" → dấu hiệu danh sách thiếu, kèm nút kéo TOÀN BỘ về.
-class _VocabSyncDiagnosticRow extends StatefulWidget {
-  const _VocabSyncDiagnosticRow();
-
-  @override
-  State<_VocabSyncDiagnosticRow> createState() =>
-      _VocabSyncDiagnosticRowState();
-}
-
-class _VocabSyncDiagnosticRowState extends State<_VocabSyncDiagnosticRow> {
-  bool _loading = false;
-  bool _resyncing = false;
-  int? _cloudCount;
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    if (_loading) return;
-    setState(() => _loading = true);
-    try {
-      final diag = await context.read<VocabularyProvider>().inspectSyncCounts();
-      if (mounted) setState(() => _cloudCount = diag.cloudCount);
-    } catch (_) {
-      // Best-effort: không đọc được cloud → để null (phân biệt với "rỗng").
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _resyncAll() async {
-    if (_resyncing) return;
-    setState(() => _resyncing = true);
-    try {
-      await context.read<VocabularyProvider>().syncNow(forceAll: true);
-    } finally {
-      if (mounted) {
-        setState(() => _resyncing = false);
-        _refresh();
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final provider = context.watch<VocabularyProvider>();
-    final saved = provider.total;
-    final shown = provider.displayedCount;
-    final cloud = _cloudCount;
-    final cloudHasMore = cloud != null && cloud > saved;
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              _diagStat('Trên máy', '$saved', const Color(0xFF6C63FF)),
-              _diagStat('Đang hiển thị', '$shown', const Color(0xFF42A5F5)),
-              _diagStat(
-                'Trên cloud',
-                _loading ? '…' : (cloud == null ? '—' : '$cloud'),
-                const Color(0xFF4CAF50),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.uiText(
-              cloud == null
-                  ? 'Không đọc được cloud (offline/chưa đăng nhập). Số "Đang hiển thị" nhỏ hơn "Trên máy" chỉ do đang lọc/tìm.'
-                  : cloudHasMore
-                      ? 'Cloud có $cloud từ nhưng máy chỉ có $saved — danh sách đang thiếu. Hãy kéo toàn bộ về.'
-                      : 'Cloud và máy khớp nhau. "Đang hiển thị" nhỏ hơn "Trên máy" chỉ do lọc/tìm.',
-            ),
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.4,
-              color: cloudHasMore
-                  ? const Color(0xFFFFB300)
-                  : Colors.grey[500],
-            ),
-          ),
-          if (cloudHasMore) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _resyncing ? null : _resyncAll,
-                icon: _resyncing
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.cloud_download_outlined, size: 16),
-                label: Text(
-                  context.uiText(
-                    _resyncing
-                        ? 'Đang kéo toàn bộ từ cloud…'
-                        : 'Kéo toàn bộ $cloud từ về máy',
-                  ),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _diagStat(String label, String value, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(value,
-            style: TextStyle(
-                color: color, fontSize: 16, fontWeight: FontWeight.w800)),
-        Text(context.uiText(label),
-            style: TextStyle(
-                color: Colors.grey[500],
-                fontSize: AppTypography.captionSize)),
-      ],
-    );
-  }
-}
-
-// ══════════════════════════════════════════════════════════
-// HELPER WIDGETS
-// ══════════════════════════════════════════════════════════
-
-class _CountBadge extends StatelessWidget {
-  final int count;
-  final Color color;
-  final IconData? icon;
-  final String? label;
-  final VoidCallback? onTap;
-  const _CountBadge(
-      {required this.count,
-      required this.color,
-      this.icon,
-      this.label,
-      this.onTap});
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: color.withValues(alpha: 0.3))),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[
-                Icon(icon, size: 10, color: color),
-                const SizedBox(width: 3)
-              ],
-              Text('$count${label != null ? ' $label' : ''}',
-                  style: TextStyle(
-                      color: color, fontSize: 11, fontWeight: FontWeight.w700)),
-            ])),
-      );
-}
-
-class _DropdownChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  const _DropdownChip(
-      {required this.icon,
-      required this.label,
-      required this.color,
-      required this.onTap});
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: color.withValues(alpha: 0.25))),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 13, color: color),
-              const SizedBox(width: 5),
-              Text(label,
-                  style: TextStyle(
-                      color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-              const SizedBox(width: 3),
-              Icon(Icons.arrow_drop_down, size: 14, color: color),
-            ])),
-      );
-}
-
-class _PlayAllButton extends StatelessWidget {
-  final bool isPlaying;
-  final VoidCallback onTap;
-  const _PlayAllButton({required this.isPlaying, required this.onTap});
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-                gradient: isPlaying
-                    ? const LinearGradient(
-                        colors: [Color(0xFFB71C1C), Color(0xFFE53935)])
-                    : const LinearGradient(
-                        colors: [Color(0xFF4527A0), Color(0xFF6C63FF)]),
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                      color: (isPlaying
-                              ? const Color(0xFFE53935)
-                              : const Color(0xFF6C63FF))
-                          .withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2))
-                ]),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(isPlaying ? Icons.stop : Icons.play_arrow,
-                  color: Colors.white, size: 16),
-              const SizedBox(width: 5),
-              Text(isPlaying ? 'Dừng' : 'Phát tất cả',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700)),
-            ])),
-      );
-}
-
-Future<void> _showRepeatCountMenu(
-  BuildContext context, {
-  required int current,
-  required ValueChanged<int> onChanged,
-  bool allowInfinite = false,
-}) async {
-  final box = context.findRenderObject() as RenderBox?;
-  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
-  if (box == null || overlay == null) return;
-
-  final rect = RelativeRect.fromRect(
-    Rect.fromPoints(
-      box.localToGlobal(Offset.zero, ancestor: overlay),
-      box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
-    ),
-    Offset.zero & overlay.size,
-  );
-
-  final selected = await showMenu<int>(
-    context: context,
-    position: rect,
-    color: AppColors.surfaceModal,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    items: [
-      if (allowInfinite)
-        PopupMenuItem<int>(
-          value: 0,
-          child: _RepeatMenuItem(label: '∞', subtitle: 'Lặp mãi', selected: current == 0),
-        ),
-      for (final value in [1, 2, 3, 4, 5, 7, 10])
-        PopupMenuItem<int>(
-          value: value,
-          child: _RepeatMenuItem(
-            label: '$value×',
-            subtitle: value == 1 ? 'Một lần' : '$value lần',
-            selected: current == value,
-          ),
-        ),
-      const PopupMenuDivider(height: 1),
-      const PopupMenuItem<int>(
-        value: -1,
-        child: _RepeatMenuItem(label: 'Tùy chỉnh...', subtitle: 'Nhập số khác'),
-      ),
-    ],
-  );
-
-  if (selected == null) return;
-  if (selected == -1) {
-    final ctrl = TextEditingController(text: current > 0 ? '$current' : '');
-    final custom = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2235),
-        title: const Text('Nhập số lần lặp', style: TextStyle(color: Colors.white)),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-              hintText: context.uiText('VD: 12'),
-            hintStyle: TextStyle(color: Colors.grey[600]),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final value = int.tryParse(ctrl.text.trim());
-              Navigator.pop(ctx, value);
-            },
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-    if (custom != null && custom >= 0) {
-      HapticFeedback.selectionClick();
-      onChanged(custom);
-    }
-    return;
-  }
-
-  HapticFeedback.selectionClick();
-  onChanged(selected);
-}
-
-class _RepeatMenuItem extends StatelessWidget {
-  final String label;
-  final String subtitle;
-  final bool selected;
-
-  const _RepeatMenuItem({
-    required this.label,
-    required this.subtitle,
-    this.selected = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        if (selected)
-          const Padding(
-            padding: EdgeInsets.only(right: 8),
-            child: Icon(Icons.check, size: 14, color: Color(0xFFFFB300)),
-          )
-        else
-          const SizedBox(width: 22),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.uiText(label),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                context.uiText(subtitle),
-                style: const TextStyle(color: Colors.white70, fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ListRepeatButton extends StatelessWidget {
-  final int count, current;
-  final ValueChanged<int> onChanged;
-  const _ListRepeatButton(
-      {required this.count, required this.current, required this.onChanged});
-  @override
-  Widget build(BuildContext context) {
-    final label = count == 0 ? '∞' : '$count×';
-    return GestureDetector(
-      onTap: () => _showRepeatCountMenu(
-        context,
-        current: count,
-        allowInfinite: true,
-        onChanged: onChanged,
-      ),
-      child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-              color: count != 1
-                  ? Color(0xFFFFB300).withValues(alpha: 0.15)
-                  : Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                  color: count != 1
-                      ? Color(0xFFFFB300).withValues(alpha: 0.3)
-                      : Colors.white.withValues(alpha: 0.1))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.repeat,
-                size: 13,
-                color: count != 1 ? const Color(0xFFFFB300) : Colors.grey[600]),
-            const SizedBox(width: 4),
-            Text(current > 0 ? '$current/$label' : label,
-                style: TextStyle(
-                    color:
-                        count != 1 ? const Color(0xFFFFB300) : Colors.grey[600],
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600)),
-          ])),
-    );
-  }
-}
-
-class _PerWordRepeatBtn extends StatelessWidget {
-  final int count;
-  final bool isPlaying;
-  final int currentRepeat;
-  final ValueChanged<int> onChanged;
-  const _PerWordRepeatBtn(
-      {required this.count,
-      required this.isPlaying,
-      required this.currentRepeat,
-      required this.onChanged});
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _showRepeatCountMenu(
-          context,
-          current: count,
-          onChanged: (v) => onChanged(v.clamp(1, 999)),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-          child: Center(
-            child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                decoration: BoxDecoration(
-                    color: count > 1
-                        ? const Color(0xFFFFB300).withValues(alpha: 0.15)
-                        : Colors.white.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(
-                        color: count > 1
-                            ? const Color(0xFFFFB300).withValues(alpha: 0.4)
-                            : Colors.white.withValues(alpha: 0.08))),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.repeat,
-                      size: 11,
-                      color: count > 1
-                          ? const Color(0xFFFFB300)
-                          : Colors.grey[500]),
-                  const SizedBox(width: 2),
-                  Text(
-                      isPlaying && currentRepeat > 0
-                          ? '$currentRepeat/$count'
-                          : '$count×',
-                      style: TextStyle(
-                          color: count > 1
-                              ? const Color(0xFFFFB300)
-                              : Colors.grey[500],
-                          fontSize: AppTypography.captionSize,
-                          fontWeight: FontWeight.w700)),
-                ])),
-          ),
-        ),
-      );
-}
-
-class _SectionHeader extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  const _SectionHeader({required this.icon, required this.label});
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        Icon(icon, size: 13, color: Colors.grey[500]),
-        const SizedBox(width: 6),
-        Text(context.uiText(label),
-            style: TextStyle(
-                color: Colors.grey[400],
-                fontSize: 11,
-                fontWeight: FontWeight.w600)),
-      ]);
-}
-
-class _RelatedChip extends StatelessWidget {
-  final WordEntry entry;
-  final String prefix;
-  const _RelatedChip({required this.entry, required this.prefix});
-  @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 4, right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-            color: entry.vocabType.bgColor,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-                color: entry.vocabType.color.withValues(alpha: 0.3))),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('$prefix ',
-              style: TextStyle(
-                  color: entry.vocabType.color,
-                  fontSize: AppTypography.captionSize,
-                  fontWeight: FontWeight.w600)),
-          Text(entry.word,
-              style: TextStyle(
-                  color: entry.vocabType.color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600)),
-        ]),
-      );
-}
-
-class _SkillBar extends StatelessWidget {
-  final String label;
-  final double value;
-  final Color color;
-  const _SkillBar(
-      {required this.label, required this.value, required this.color});
-  @override
-  Widget build(BuildContext context) => Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Text(label,
-              style: TextStyle(
-                  color: Colors.grey[500],
-                  fontSize: AppTypography.captionSize)),
-          const Spacer(),
-          Text('${(value * 100).toInt()}%',
-              style: TextStyle(
-                  color: Colors.grey[500],
-                  fontSize: AppTypography.captionSize)),
-        ]),
-        const SizedBox(height: 2),
-        ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(
-                value: value,
-                minHeight: 4,
-                backgroundColor: Colors.white.withValues(alpha: 0.06),
-                valueColor: AlwaysStoppedAnimation(color))),
-      ]));
-}
-
-class _ActionBtn extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  const _ActionBtn(
-      {required this.icon,
-      required this.label,
-      required this.color,
-      required this.onTap});
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: color.withValues(alpha: 0.25))),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 5),
-              Text(label,
-                  style: TextStyle(
-                      color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-            ])),
-      );
-}
-
-class _DecomposeChip extends StatelessWidget {
-  final String word;
-  final bool selected, exists;
-  final Color color;
-  final VoidCallback? onTap;
-  const _DecomposeChip(
-      {required this.word,
-      required this.selected,
-      required this.exists,
-      required this.color,
-      this.onTap});
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-                color: exists
-                    ? Colors.grey.withValues(alpha: 0.1)
-                    : selected
-                        ? color.withValues(alpha: 0.2)
-                        : Colors.white.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                    color: exists
-                        ? Colors.grey.withValues(alpha: 0.2)
-                        : selected
-                            ? color
-                            : Colors.white.withValues(alpha: 0.1))),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (exists)
-                const Icon(Icons.check, size: 12, color: Colors.grey)
-              else if (selected)
-                Icon(Icons.check_circle, size: 12, color: color),
-              if (exists || selected) const SizedBox(width: 4),
-              Text(word,
-                  style: TextStyle(
-                      color: exists
-                          ? Colors.grey
-                          : selected
-                              ? Colors.white
-                              : Colors.grey[300],
-                      fontSize: 13)),
-            ])),
-      );
-}
-
-class _FilterSegmentChip extends StatelessWidget {
-  final String label;
-  final Color? color;
-  final bool isSelected;
-  final VoidCallback onTap;
-  final VoidCallback? onDelete;
-
-  const _FilterSegmentChip({
-    required this.label,
-    this.color,
-    required this.isSelected,
-    required this.onTap,
-    this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final chipColor = color ?? const Color(0xFF42A5F5);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? chipColor.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.03),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: isSelected ? chipColor.withValues(alpha: 0.5) : Colors.transparent,
-            width: 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? chipColor : Colors.grey[400],
-                fontSize: AppTypography.captionSize,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-            if (onDelete != null) ...[
-              const SizedBox(width: 4),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onDelete,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(Icons.close, size: 12, color: Colors.grey[400]),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}

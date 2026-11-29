@@ -14,6 +14,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 import '../core/files/incoming_file_classifier.dart';
 import '../core/files/incoming_file_router.dart';
 import '../core/theme/app_colors.dart';
+import 'main_shell_workspace_widgets.dart';
 import '../core/theme/app_glass.dart';
 import '../features/learn_by_heart/screens/learn_by_heart_hub_screen.dart';
 import '../features/home_widgets/models/widget_action_link.dart';
@@ -22,7 +23,6 @@ import '../features/home_widgets/services/home_widget_sync_coordinator.dart';
 import '../features/home_widgets/services/widget_action_router.dart';
 import '../features/ocr/ocr_flow.dart';
 import '../features/screen_translate/screen_translate_channel.dart';
-import '../features/screen_translate/screen_translate_harvest.dart';
 import '../features/screen_translate/screen_translate_permission.dart';
 import '../features/screen_translate/screen_translate_prefs.dart';
 import '../features/cabin/screens/live_cabin_screen.dart';
@@ -37,7 +37,6 @@ import '../features/video/widgets/video_library_screen.dart';
 import '../features/media_tools/screens/media_tools_screen.dart';
 import '../features/great_library/ui/great_library_screen.dart';
 import '../core/navigation/shell_navigation_request.dart';
-import '../features/mascot/mascot_bubble_visibility.dart';
 import '../features/mascot/mascot_context_builder.dart';
 import '../features/mascot/mascot_controller.dart';
 import '../features/mascot/mascot_intent_registry.dart';
@@ -78,7 +77,6 @@ import 'listen_mode/services/recent_audio_service.dart';
 import 'listen_mode/speak_mode_screen.dart';
 import 'listen_mode/widgets/audio_library_drawer.dart';
 import 'listen_mode/widgets/mini_player.dart';
-import 'memory_mode/memory_provider.dart';
 import 'memory_mode/remember_workspace_screen.dart';
 import 'read_mode/read_mode_screen.dart';
 import 'read_mode/models/recent_file.dart';
@@ -262,12 +260,10 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _loadShellUiSettings();
-    // MASCOT-004 nâng cấp: khôi phục hiển thị bong bóng Sara qua SINGLETON
-    // (nguồn duy nhất — Cài đặt → «Hiện linh vật Sara» ghi lại được khi đã
-    // ẩn từ sheet; prefs key `mascot_bubble_visible_v1` giữ nguyên).
-    MascotBubbleVisibility.instance.load();
-    _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
-    MascotBubbleVisibility.instance.addListener(_onMascotVisibilityChanged);
+    // MASCOT-004: khôi phục lựa chọn hiển thị bong bóng Sara (sync pref).
+    _mascotBubbleVisible =
+        _storage.getSetting<bool>('mascot_bubble_visible_v1', defaultValue: true) ??
+            true;
     // READ-UI-120: cùng một nguồn cấu hình cho app bar, workspace header và
     // dock đáy. Đổi trong «Giao diện shell» ⇒ setState tức thì, không cần
     // restart app.
@@ -280,9 +276,6 @@ class _MainShellState extends State<MainShell> {
       if (!mounted) return;
       final vocabProvider = context.read<VocabularyProvider>();
       VocabularyBridge.init(vocabProvider);
-      // D1 (ADR-0049): engine UI nhận yêu cầu lưu từ từ popup thu hoạch của
-      // overlay dịch màn hình (channel `in4up/screentranslate`).
-      attachScreenTranslateHarvestSaveHandler();
       unawaited(IncomingFileRouter.instance.attachHost(_incomingFileHost));
       WidgetActionRouter.instance.attachHost(_widgetActionHost);
       _homeWidgetSync.attach(context);
@@ -300,18 +293,8 @@ class _MainShellState extends State<MainShell> {
     if (mounted) setState(() {});
   }
 
-  /// MASCOT-004 nâng cấp: «Hiện linh vật Sara» trong Cài đặt đổi singleton
-  /// ⇒ bong bóng bung lại NGAY, không cần restart.
-  void _onMascotVisibilityChanged() {
-    if (!mounted) return;
-    setState(
-        () => _mascotBubbleVisible = MascotBubbleVisibility.instance.visible);
-  }
-
   @override
   void dispose() {
-    MascotBubbleVisibility.instance
-        .removeListener(_onMascotVisibilityChanged);
     _homeWidgetSync.dispose();
     WidgetActionRouter.instance.detachHost(_widgetActionHost);
     IncomingFileRouter.instance.detachHost(_incomingFileHost);
@@ -836,28 +819,6 @@ class _MainShellState extends State<MainShell> {
           await _handleTool(toolId);
         }
         return;
-      case WidgetActionKind.quickGrade:
-        final outcome = request.quickOutcome;
-        if (outcome != null) {
-          final vocab = Provider.of<VocabularyProvider>(context, listen: false);
-          final applied = vocab.applyWidgetQuickOutcome(
-            request.resourceId ?? '',
-            fallbackWord: request.wordHint,
-            outcome: outcome,
-          );
-          final wordText = request.wordHint ??
-              (request.resourceId != null
-                  ? vocab.findById(request.resourceId!)?.word
-                  : null);
-          if (wordText != null && wordText.isNotEmpty) {
-            await MemoryProvider.controller
-                .applyWidgetOutcomeByWord(wordText, outcome);
-          }
-          if (applied) {
-            _showIncomingSnack('Đã cập nhật trạng thái ôn tập từ vựng');
-          }
-        }
-        return;
     }
   }
 
@@ -1217,11 +1178,6 @@ class _MainShellState extends State<MainShell> {
 
     if (!mounted || toolId == null) return;
     await _storage.recordQuickActionUsage(toolId);
-    // MASCOT-002 nâng cấp (máy thật 2026-11-29): đợi route overlay tools gỡ
-    // bỏ hẳn (frame hiện tại flush xong) rồi mới mở màn đích — push ngay
-    // khi pop có thể treo route mới trên Android («Mở nhanh» bị đơ).
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
     await _handleTool(toolId);
   }
 
@@ -1718,7 +1674,7 @@ class _MainShellState extends State<MainShell> {
         MaterialPageRoute(
           builder: (_) => ChangeNotifierProvider<VocabularyProvider>.value(
             value: vocabProvider,
-            child: _ToolPage(title: title, color: color, child: child),
+            child: ToolPage(title: title, color: color, child: child),
           ),
         ),
       );
@@ -1901,34 +1857,10 @@ class _MainShellState extends State<MainShell> {
 
   /// Mở palette «Mở nhanh»: tìm kiếm hợp nhất tab/mode/tool + tệp gần đây +
   /// âm thanh; thực thi qua cùng cơ chế quick actions (hub/_handleTool).
-  ///
-  /// MASCOT-002 nâng cấp (báo lỗi máy thật 2026-11-29: bấm «Mở nhanh» trong
-  /// Tools bị đơ/không ra gì): (a) đợi frame hiện tại flush xong — route
-  /// tools overlay/chat sheet đã gỡ bỏ HẲN trước khi push dialog palette
-  /// (push-during-pop trên Android có thể treo route mới); (b) nạp dữ liệu
-  /// phụ (tệp gần đây/âm thanh) có timeout — kho lớn trên máy thật không
-  /// được phép giữ palette ngoài màn hình; (c) lỗi nào cũng có fallback
-  /// (palette vẫn mở với mục lõi) — không bao giờ bấm xong im lặng.
   Future<void> _openMascotPalette() async {
-    await WidgetsBinding.instance.endOfFrame;
+    final entries = await _buildPaletteEntries();
     if (!mounted) return;
-    List<MascotSearchEntry>? entries;
-    try {
-      entries = await _buildPaletteEntries();
-    } catch (e) {
-      debugPrint('MASCOT-002: nạp mục palette lỗi — mở với mục lõi ($e)');
-      entries = null;
-    }
-    if (!mounted) return;
-    String? actionId;
-    try {
-      actionId = await showMascotPalette(context, entries: entries ?? const []);
-    } catch (e) {
-      debugPrint('MASCOT-002: mở palette lỗi ($e)');
-      if (!mounted) return;
-      _showWorkspaceSnack(context.uiText('Không mở được «Mở nhanh»'));
-      return;
-    }
+    final actionId = await showMascotPalette(context, entries: entries);
     if (!mounted || actionId == null || actionId.isEmpty) return;
     await _executeMascotAction(actionId);
   }
@@ -2011,14 +1943,9 @@ class _MainShellState extends State<MainShell> {
           ),
     ];
 
-    // Tệp gần đây (tab Đọc) — chỉ mục local có đường dẫn thật. Timeout 800
-    // ms: kho lớn trên máy thật không được phép giữ palette ngoài màn hình
-    // (báo lỗi «bấm vô bị đưng, lag» 2026-11-29) — quá hạn thì palette mở
-    // thiếu mục phụ, không treo.
+    // Tệp gần đây (tab Đọc) — chỉ mục local có đường dẫn thật.
     try {
-      final recents = await RecentFilesService()
-          .getAll()
-          .timeout(const Duration(milliseconds: 800));
+      final recents = await RecentFilesService().getAll();
       for (final file in recents) {
         final path = file.localPath;
         if (path == null || path.isEmpty) continue;
@@ -2220,11 +2147,10 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  /// «Ẩn linh vật» trong sheet: ghi qua singleton (prefs + notify) — Cài
-  /// đặt → Giao diện shell đọc lại được để KHÔI PHỤC (bug máy thật
-  /// 2026-11-29: ẩn xong không còn đường mở lại).
+  /// «Ẩn linh vật» trong sheet: lưu prefs + gỡ bong bóng khỏi shell.
   void _hideMascotBubble() {
-    unawaited(MascotBubbleVisibility.instance.setVisible(false));
+    setState(() => _mascotBubbleVisible = false);
+    _storage.saveSetting('mascot_bubble_visible_v1', false);
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -2340,12 +2266,9 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: AppGlassSettings.enabled,
-      builder: (context, glassOn, _) => Scaffold(
-        key: _scaffoldKey,
-        backgroundColor: AppColors.bgBase,
-        extendBody: glassOn,
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: AppColors.bgBase,
       // Keep the physical drawer side paired with the content-tab side. The
       // same preference also controls the bottom navigation order.
       drawer: _listenFirst
@@ -2356,26 +2279,19 @@ class _MainShellState extends State<MainShell> {
           : const AudioLibraryDrawer(isLeft: false),
       drawerEnableOpenDragGesture: !_isHome,
       endDrawerEnableOpenDragGesture: !_isHome,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: AppleGlassAmbientBackdrop(
-              accentColor: _isHome ? AppColors.accentPrimary : _currentAccent,
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Stack(
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Column(
               children: [
-                Column(
-                  children: [
-                    _buildAppBar(context),
-                    _buildWorkspaceHeader(context),
-                    Expanded(
-                      child: ClipRect(
-                        child: _buildCurrentScreen(),
-                      ),
-                    ),
+                _buildAppBar(context),
+                _buildWorkspaceHeader(context),
+                Expanded(
+                  child: ClipRect(
+                    child: _buildCurrentScreen(),
+                  ),
+                ),
                 if (_shouldShowShellMiniPlayer)
                   Consumer<PlayerProvider>(
                     builder: (context, player, _) {
@@ -2430,12 +2346,7 @@ class _MainShellState extends State<MainShell> {
                           player.clearCurrentSong();
                         },
                         child: MiniPlayer(
-                          margin: EdgeInsets.fromLTRB(
-                            12,
-                            0,
-                            12,
-                            glassOn ? 74 : 8,
-                          ),
+                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                           onTap: () => _setListenMode(0),
                         ),
                       );
@@ -2453,8 +2364,7 @@ class _MainShellState extends State<MainShell> {
             if (_mascotBubbleVisible)
               Positioned(
                 right: 14,
-                bottom: (_shouldShowShellMiniPlayer ? 78.0 : 12.0) +
-                    (glassOn ? 66.0 : 0.0),
+                bottom: _shouldShowShellMiniPlayer ? 78 : 12,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -2473,13 +2383,10 @@ class _MainShellState extends State<MainShell> {
                   ],
                 ),
               ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: _buildBottomNav(context),
-      ),
     );
   }
 
@@ -2548,15 +2455,13 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       solidColor: AppColors.surfaceElevated,
-      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
-      sigma: 26,
-      glassAlpha: 0.40,
+      accentTint: _isHome ? null : _currentAccent,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       border: Border(
         bottom: BorderSide(
           color: _isHome
-              ? Colors.white.withValues(alpha: 0.16)
-              : _currentAccent.withValues(alpha: 0.28),
+              ? Colors.white.withValues(alpha: 0.06)
+              : _currentAccent.withValues(alpha: 0.2),
         ),
       ),
       child: Row(
@@ -2566,7 +2471,7 @@ class _MainShellState extends State<MainShell> {
           // trái TRỐNG, còn icon YouTube nằm lẻ loi bên phải (trong header
           // "Video thiết bị"). Nay tab Xem mở đầu bằng 「Thư viện văn bản」
           // đúng như tab Đọc, rồi tới các lối tắt YouTube / Thư viện video.
-          _ShellActionButton(
+          ShellActionButton(
             icon: (isReader || isWatch || showCabin)
                 ? Icons.menu_book_rounded
                 : _leadingIcon,
@@ -2595,20 +2500,20 @@ class _MainShellState extends State<MainShell> {
             },
           ),
           if (showCabin)
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.interpreter_mode_rounded,
               color: const Color(0xFF00E676),
               tooltip: context.uiText('Dịch Live Cabin'),
               onTap: () => _handleTool('live_cabin'),
             ),
           if (isReader) ...[
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.public,
               color: const Color(0xFF2196F3),
               tooltip: context.uiText('Web'),
               onTap: () => _setReadSource(ReadContentSource.web, openSource: true),
             ),
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.temple_buddhist_outlined,
               color: const Color(0xFFDAAD67),
               tooltip: context.uiText('Tam tạng'),
@@ -2618,13 +2523,13 @@ class _MainShellState extends State<MainShell> {
           // YT-WATCH-QUICK-001: hai lối tắt của tab Xem — đặt SÁT nút thư viện
           // (góc trên trái) thay vì đẩy YouTube sang header bên dưới.
           if (isWatch) ...[
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.play_circle_filled,
               color: const Color(0xFFFF0000),
               tooltip: context.uiText('YouTube'),
               onTap: () => _handleTool('youtube_downloader'),
             ),
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.video_library_outlined,
               color: const Color(0xFF53D6BD),
               tooltip: context.uiText('Thư viện video'),
@@ -2638,7 +2543,7 @@ class _MainShellState extends State<MainShell> {
           // header theo tab — bước tour tự bỏ qua khi không mount).
           KeyedSubtree(
             key: _tourKeyQuickActions,
-            child: _ShellActionButton(
+            child: ShellActionButton(
               icon: Icons.bolt_rounded,
               color: const Color(0xFFB388FF),
               tooltip: context.uiText('Công cụ nhanh'),
@@ -2657,7 +2562,7 @@ class _MainShellState extends State<MainShell> {
           //     thứ người dùng đổi LIÊN TỤC — không còn nằm sau menu: nó là
           //     chip thường trực ngay cạnh, trong vùng đọc.
           if (isReader) ...[
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.settings_rounded,
               color: const Color(0xFF26C6DA),
               tooltip: context.uiText('Cài đặt'),
@@ -2668,7 +2573,7 @@ class _MainShellState extends State<MainShell> {
           // Tab Xem đã có 「Thư viện văn bản」 ở bên trái ⇒ bỏ nút phải để
           // không có hai nút cùng mở một thư viện (và để tiết kiệm chỗ).
           if (!isReader && !isWatch)
-            _ShellActionButton(
+            ShellActionButton(
               icon: !showCabin && hasMappedLibraryPair
                   ? _rightLibraryIcon
                   : Icons.library_music_rounded,
@@ -2745,7 +2650,7 @@ class _MainShellState extends State<MainShell> {
               (_showModeChip || _enableLongPressModeSwitch))
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: _ModeHintChip(
+              child: ModeHintChip(
                 label: _currentModeLabel,
                 altLabel: _alternateModeLabel,
                 color: _currentAccent,
@@ -2811,24 +2716,24 @@ class _MainShellState extends State<MainShell> {
       return const SizedBox.shrink();
     }
     final actions = switch (_listenModeIndex) {
-      0 => <_WorkspaceHeaderAction>[
-          _WorkspaceHeaderAction(
+      0 => <WorkspaceHeaderAction>[
+          WorkspaceHeaderAction(
             label: 'Mở âm thanh',
             icon: Icons.library_music_rounded,
             onPressed: () => _openListenSource(_listenSource),
           ),
         ],
-      1 => <_WorkspaceHeaderAction>[
-          _WorkspaceHeaderAction(
+      1 => <WorkspaceHeaderAction>[
+          WorkspaceHeaderAction(
             label: 'YouGlish',
             icon: Icons.record_voice_over,
             onPressed: () => _handleTool('youglish'),
           ),
         ],
-      _ => <_WorkspaceHeaderAction>[],
+      _ => <WorkspaceHeaderAction>[],
     };
 
-    return _WorkspaceHeaderSurface(
+    return WorkspaceHeaderSurface(
       accent: _currentAccent,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2838,7 +2743,7 @@ class _MainShellState extends State<MainShell> {
           // cuộn ngang) ⇒ một thanh gọn ≤ 44pt, bấm mũi tên để bung thêm action.
           Row(
             children: [
-              _WorkspaceHeaderLabel(
+              WorkspaceHeaderLabel(
                 icon: Icons.source_outlined,
                 label: context.uiText('Nguồn'),
               ),
@@ -2873,7 +2778,7 @@ class _MainShellState extends State<MainShell> {
           ),
           if (_listenToolsExpanded && actions.isNotEmpty) ...[
             const SizedBox(height: 6),
-            _WorkspaceHeaderActions(dense: true, actions: actions),
+            WorkspaceHeaderActions(dense: true, actions: actions),
           ],
         ],
       ),
@@ -2903,7 +2808,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildReadContextHeader(BuildContext context) {
-    return _WorkspaceHeaderSurface(
+    return WorkspaceHeaderSurface(
       accent: _currentAccent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2937,30 +2842,30 @@ class _MainShellState extends State<MainShell> {
               );
             },
           ),
-          _WorkspaceHeaderActions(
+          WorkspaceHeaderActions(
             dense: true,
             actions: [
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Mở nguồn',
                 icon: Icons.open_in_new_rounded,
                 onPressed: () => _openReadSource(_readSource),
               ),
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Dịch',
                 icon: Icons.translate,
                 onPressed: () => _handleReadTextAction(ReadTextAction.translate),
               ),
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Ngữ pháp',
                 icon: Icons.auto_awesome_motion,
                 onPressed: () => _handleReadTextAction(ReadTextAction.grammar),
               ),
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Phát âm',
                 icon: Icons.record_voice_over,
                 onPressed: () => _handleReadTextAction(ReadTextAction.pronounce),
               ),
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Từ điển',
                 icon: Icons.menu_book,
                 onPressed: () => _handleReadTextAction(ReadTextAction.dictionary),
@@ -2973,7 +2878,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildUnderstandContextHeader(BuildContext context) {
-    return _WorkspaceHeaderSurface(
+    return WorkspaceHeaderSurface(
       accent: _currentAccent,
       child: Row(
         children: [
@@ -2994,20 +2899,20 @@ class _MainShellState extends State<MainShell> {
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _StatusPill(
+                  StatusPill(
                     icon: Icons.headphones,
                     label: 'Audio',
                     ready: player.currentSongPath != null,
                   ),
                   const SizedBox(width: 6),
-                  _StatusPill(
+                  StatusPill(
                     icon: Icons.menu_book,
                     label: 'Text',
                     ready: textProvider.hasLyrics,
                   ),
                   const SizedBox(width: 6),
-                  _WorkspaceHeaderActionButton(
-                    action: _WorkspaceHeaderAction(
+                  WorkspaceHeaderActionButton(
+                    action: WorkspaceHeaderAction(
                       label: 'Hỏi AI',
                       icon: Icons.psychology_outlined,
                       onPressed: () => openUnderstandAiCoach(context),
@@ -3103,13 +3008,10 @@ class _MainShellState extends State<MainShell> {
     final selectedIndex = isListen ? _listenModeIndex : _readModeIndex;
     final accent = _currentAccent;
 
-    return AppleGlassSurface(
+    return Container(
       key: ValueKey('mode-switch-${_currentTab.name}-$selectedIndex'),
-      solidColor: AppColors.surfaceElevated,
-      accentTint: accent,
-      sigma: 22,
-      glassAlpha: 0.42,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      color: const Color(0xFF111827),
       child: Row(
         children: [
           Expanded(
@@ -3185,7 +3087,7 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildListenNavItem(AppLocalizations l10n) {
     return Expanded(
-      child: _BottomNavItem(
+      child: BottomNavItem(
         key: _tourKeyTabListen, // MASCOT-008 tour
         label: l10n.listen,
         selected: _currentTab == _PrimaryTab.listen,
@@ -3211,7 +3113,7 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildReadNavItem(AppLocalizations l10n) {
     return Expanded(
-      child: _BottomNavItem(
+      child: BottomNavItem(
         key: _tourKeyTabRead, // MASCOT-008 tour
         label: l10n.read,
         selected: _currentTab == _PrimaryTab.read,
@@ -3249,14 +3151,12 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       solidColor: AppColors.surfaceElevated,
-      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
-      sigma: 26,
-      glassAlpha: 0.40,
+      accentTint: _isHome ? null : _currentAccent,
       border: Border(
         top: BorderSide(
           color: _isHome
-              ? Colors.white.withValues(alpha: 0.16)
-              : _currentAccent.withValues(alpha: 0.28),
+              ? Colors.white.withValues(alpha: 0.06)
+              : _currentAccent.withValues(alpha: 0.2),
         ),
       ),
       child: SafeArea(
@@ -3266,7 +3166,7 @@ class _MainShellState extends State<MainShell> {
           child: Row(
             children: [
               Expanded(
-                child: _BottomNavItem(
+                child: BottomNavItem(
                   key: _tourKeyTabHome, // MASCOT-008 tour
                   label: l10n.home,
                   selected: _currentTab == _PrimaryTab.home,
@@ -3281,7 +3181,7 @@ class _MainShellState extends State<MainShell> {
               ),
               ...orderedContentTabs,
               Expanded(
-                child: _BottomNavItem(
+                child: BottomNavItem(
                   key: _tourKeyTabUnderstand, // MASCOT-008 tour
                   label: l10n.understand,
                   selected: _currentTab == _PrimaryTab.understand,
@@ -3298,7 +3198,7 @@ class _MainShellState extends State<MainShell> {
               ),
               Expanded(
                 child: Consumer<VocabularyProvider>(
-                  builder: (_, vocab, __) => _BottomNavItem(
+                  builder: (_, vocab, __) => BottomNavItem(
                     key: _tourKeyTabRemember, // MASCOT-008 tour
                     label: l10n.remember,
                     selected: _currentTab == _PrimaryTab.remember,
@@ -3327,492 +3227,3 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-class _WorkspaceHeaderAction {
-  const _WorkspaceHeaderAction({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-}
-
-class _WorkspaceHeaderSurface extends StatelessWidget {
-  const _WorkspaceHeaderSurface({
-    required this.accent,
-    required this.child,
-  });
-
-  final Color accent;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppleGlassSurface(
-      key: const Key('workspace-context-header'),
-      solidColor: const Color(0xFF101827),
-      accentTint: accent,
-      sigma: 22,
-      glassAlpha: 0.44,
-      // AUDIT-2026-10-20 (mục 5): padding gọn hơn để dành chỗ cho nội dung.
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      border: Border(
-        bottom: BorderSide(color: accent.withValues(alpha: 0.22)),
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        child: child,
-      ),
-    );
-  }
-}
-
-class _WorkspaceHeaderLabel extends StatelessWidget {
-  const _WorkspaceHeaderLabel({
-    required this.icon,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 15, color: Colors.white70),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WorkspaceHeaderActions extends StatelessWidget {
-  const _WorkspaceHeaderActions({required this.actions, this.dense = false});
-
-  final List<_WorkspaceHeaderAction> actions;
-
-  /// READ-ACT-001 (audit 1.c): hàng nút thấp hơn và cuộn ngang trên điện
-  /// thoại thay vì `Wrap` thành hai hàng cao chiếm hết màn hình đọc.
-  final bool dense;
-
-  /// AUDIT-2026-10-20 (mục 5): dùng chung [CollapsibleActionBar] — hẹp thì
-  /// GỘP (chỉ icon + mũi tên), rộng/bung thì có nhãn. Nhờ vậy thanh chức
-  /// năng của 3 tab (Nghe / Đọc / Hiểu) gọn gàng, tiết kiệm không gian mà
-  /// vẫn đồng bộ và tiện dụng.
-  @override
-  Widget build(BuildContext context) {
-    if (actions.isEmpty) return const SizedBox.shrink();
-    return CollapsibleActionBar(
-      actions: [
-        for (final a in actions)
-          CollapsibleAction(
-            label: a.label,
-            icon: a.icon,
-            onPressed: a.onPressed,
-          ),
-      ],
-    );
-  }
-}
-
-class _WorkspaceHeaderActionButton extends StatelessWidget {
-  const _WorkspaceHeaderActionButton({
-    required this.action,
-    this.compact = false,
-    this.dense = false,
-  });
-
-  final _WorkspaceHeaderAction action;
-  final bool compact;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    return WorkspaceActionButton(
-      label: context.uiText(action.label),
-      icon: action.icon,
-      onPressed: action.onPressed,
-      compact: compact,
-      dense: dense,
-      tooltip: context.uiText(action.label),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({
-    required this.icon,
-    required this.label,
-    required this.ready,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool ready;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = ready ? const Color(0xFF66BB6A) : Colors.grey;
-    return Tooltip(
-      message:
-          '${context.uiText(label)} · ${context.uiText(ready ? 'Sẵn sàng' : 'Chưa có')}',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: color.withValues(alpha: 0.24)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ToolPage extends StatelessWidget {
-  final String title;
-  final Widget child;
-  final Color color;
-
-  const _ToolPage({
-    required this.title,
-    required this.child,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Theme(
-      data: Theme.of(context).copyWith(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: AppColors.bgBase,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.surfaceElevated,
-          elevation: 0,
-        ),
-      ),
-      child: Scaffold(
-        appBar: AppBar(
-          title:
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back, color: color),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ),
-        body: child,
-      ),
-    );
-  }
-}
-
-class _ShellActionButton extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _ShellActionButton({
-    required this.icon,
-    required this.color,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: context.uiText(tooltip),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withValues(alpha: 0.25)),
-          ),
-          child: Icon(icon, color: color, size: 20),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeHintChip extends StatelessWidget {
-  final String label;
-  final String altLabel;
-  final Color color;
-  final bool compactEnabled;
-  final bool longPressEnabled;
-  final bool expanded;
-
-  const _ModeHintChip({
-    required this.label,
-    required this.altLabel,
-    required this.color,
-    required this.compactEnabled,
-    required this.longPressEnabled,
-    required this.expanded,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final suffix = compactEnabled
-        ? (expanded ? 'Chạm để ẩn' : 'Chạm để hiện')
-        : longPressEnabled
-            ? 'Giữ để đổi'
-            : altLabel;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
-      ),
-      child: Text(
-        '${context.uiText(label)} · ${context.uiText(suffix)}',
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomNavItem extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final Color color;
-  final IconData icon;
-  final IconData selectedIcon;
-  final String? badgeText;
-  final bool showLongPressHint;
-  final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-
-  const _BottomNavItem({
-    super.key, // MASCOT-008: tour overlay khoanh vùng theo key.
-    required this.label,
-    required this.selected,
-    required this.color,
-    required this.icon,
-    required this.selectedIcon,
-    required this.onTap,
-    this.onLongPress,
-    this.badgeText,
-    this.showLongPressHint = false,
-  });
-
-  @override
-Widget build(BuildContext context) {
-  final activeColor = selected ? color : Colors.grey[500]!;
-
-
-  return Semantics(
-    button: true,
-    selected: selected,
-    label: label,
-    hint: onLongPress != null
-        ? context.uiText('Có thao tác nhấn giữ để đổi mode')
-        : null,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: 56,
-        minHeight: kMinInteractiveDimension,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-            decoration: BoxDecoration(
-              color: selected ? color.withValues(alpha: 0.14) : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? color.withValues(alpha: 0.24) : Colors.transparent,
-              ),
-
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(selected ? selectedIcon : icon,
-                        color: activeColor, size: 22),
-                    if (badgeText != null)
-                      Positioned(
-                        top: -6,
-                        right: -14,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.red,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            badgeText!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (showLongPressHint)
-                      Positioned(
-                        bottom: -2,
-                        right: -8,
-                        child: Icon(
-                          Icons.subdirectory_arrow_left,
-                          size: 10,
-                          color: activeColor.withValues(alpha: 0.8),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: activeColor,
-                      fontSize: 11,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ), // <-- Đóng InkWell
-      ), // <-- Đóng Padding
-    ), // <-- Đóng ConstrainedBox
-  ); // <-- Đóng Semantics và kết thúc hàm build
-}
-}
-
-/// PSRC-222: triển khai `IncomingFileOpenHost` gắn vào `_MainShellState` để
-/// định tuyến tệp mở từ ngoài ứng dụng (cả khởi động lạnh lẫn `onNewIntent`).
-class _MainShellIncomingFileHost implements IncomingFileOpenHost {
-  const _MainShellIncomingFileHost(this._shell);
-
-  final _MainShellState _shell;
-
-  @override
-  bool get isReady => _shell.mounted;
-
-  @override
-  Future<void> openPdf({
-    required String localPath,
-    required String displayName,
-  }) =>
-      _shell._openIncomingPdf(localPath);
-
-  @override
-  Future<void> openTextDocument({
-    required String localPath,
-    required String displayName,
-  }) =>
-      _shell._openIncomingTextDocument(localPath, displayName);
-
-  @override
-  Future<void> openAudio({
-    required String localPath,
-    required String displayName,
-  }) =>
-      _shell._openIncomingAudio(localPath, displayName);
-
-  @override
-  Future<void> openVideo({
-    required String localPath,
-    required String displayName,
-  }) =>
-      _shell._openIncomingVideo(localPath, displayName);
-
-  @override
-  Future<void> openDictionary({
-    required String localPath,
-    required String displayName,
-  }) =>
-      _shell._openIncomingDictionary();
-
-  @override
-  void showUnsupportedMessage({
-    required IncomingUnsupportedReason reason,
-    required String displayName,
-  }) {
-    if (reason == IncomingUnsupportedReason.legacyDoc) {
-      _shell._showIncomingSnack(
-        'Định dạng .doc (Word 97–2003) chưa hỗ trợ — hãy lưu lại thành .docx hoặc .txt.',
-      );
-      return;
-    }
-    _shell._showIncomingSnack(
-      'Định dạng tệp này chưa được In4Up hỗ trợ ($displayName).',
-    );
-  }
-
-  @override
-  void showOpenError({required String displayName}) {
-    _shell._showIncomingSnack('Không mở được tệp: $displayName');
-  }
-}
-
-/// PLAN-050 · ADR-0036: triển khai `WidgetActionHost` gắn vào `_MainShellState`
-/// để xử lý mọi hành động 1-chạm từ Widget / App Shortcut / Quick Settings Tile.
-class _MainShellWidgetActionHost implements WidgetActionHost {
-  const _MainShellWidgetActionHost(this._shell);
-
-  final _MainShellState _shell;
-
-  @override
-  bool get isReady => _shell.mounted;
-
-  @override
-  Future<void> dispatchWidgetAction(WidgetActionRequest request) =>
-      _shell._executeWidgetAction(request);
-}

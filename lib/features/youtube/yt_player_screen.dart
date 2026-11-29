@@ -32,6 +32,7 @@ import '../../providers/vocabulary_bridge.dart';
 import '../../services/syntax_highlighter_service.dart';
 import 'models/yt_learning_settings.dart';
 import 'models/yt_subtitle.dart';
+import 'yt_player_widgets.dart';
 import 'models/yt_video.dart';
 import 'services/yt_cloud_copy_service.dart';
 import 'services/yt_downloader.dart';
@@ -1586,21 +1587,21 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
             scrollDirection: Axis.horizontal,
             child: Row(
             children: [
-              _ActionBtn(
+              ActionBtn(
                 icon: Icons.check,
                 label: 'Biết hết',
                 color: const Color(0xFF4CAF50),
                 onTap: () => _markWholeLine(line, WordState.known),
               ),
               const SizedBox(width: 8),
-              _ActionBtn(
+              ActionBtn(
                 icon: Icons.menu_book,
                 label: 'Học cả câu',
                 color: const Color(0xFF9C27B0),
                 onTap: () => _markWholeLine(line, WordState.learning),
               ),
               const SizedBox(width: 8),
-              _ActionBtn(
+              ActionBtn(
                 icon: _looping ? Icons.repeat_on : Icons.repeat,
                 label: _looping ? 'Bỏ lặp câu' : 'Lặp câu',
                 color: _looping
@@ -1616,7 +1617,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               ),
               const SizedBox(width: 8),
               // YT-PAINT-001 (#6): mở "khay màu" để tô từng từ.
-              _ActionBtn(
+              ActionBtn(
                 icon: Icons.palette_outlined,
                 label: _paintTrayOpen ? 'Đóng khay màu' : 'Khay màu',
                 color: _paintTrayOpen
@@ -1675,7 +1676,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               spacing: 5,
               runSpacing: 4,
               children: line.words
-                  .map((w) => _WordChip(
+                  .map((w) => WordChip(
                         word: w,
                         paintMode: _paintState != null,
                         // YT-PAINT-001: đang cầm cọ thì bấm là tô, không mở
@@ -1724,7 +1725,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
   /// Dải "khay màu": chọn màu để tô + nút tô cả dòng + nút thoát.
   Widget _buildPaintTray(SubtitleLine line) {
     Widget chip(WordState st, IconData icon, String label, Color color) {
-      return _ActionBtn(
+      return ActionBtn(
         icon: icon,
         label: label,
         color: color,
@@ -1769,7 +1770,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                   const Color(0xFF9C27B0)),
               chip(WordState.ignored, Icons.visibility_off_outlined,
                   'Bỏ qua', const Color(0xFF607D8B)),
-              _ActionBtn(
+              ActionBtn(
                 icon: Icons.done_all,
                 label: 'Tô cả dòng',
                 color: const Color(0xFF29B6F6),
@@ -1987,7 +1988,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
   /// Ba nguyên nhân, sửa cả ba:
   ///  1. Bản cũ chỉ đổi từ có state `unknown`; nếu cả câu đã `known`/`learning`
   ///     thì **không có gì xảy ra** và cũng không có thông báo.
-  ///  2. `learning` và `unknown` được VẼ GIỐNG HỆT NHAU trong `_WordChip`
+  ///  2. `learning` và `unknown` được VẼ GIỐNG HỆT NHAU trong `WordChip`
   ///     (chỉ `known` mới gạch chân) ⇒ đổi state xong người dùng vẫn không thấy
   ///     gì đổi ⇒ tưởng nút hỏng. Nay `learning` có gạch chân chấm màu tím.
   ///  3. Không có phản hồi bằng lời. Nay luôn có snackbar nói ĐÚNG số từ đã
@@ -3495,7 +3496,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Stats row
-          _WordStatsRow(
+          WordStatsRow(
             known: known,
             learning: learning,
             ignored: ignored,
@@ -3610,209 +3611,3 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
 //  HELPER WIDGETS
 // ══════════════════════════════════════════════════════════
 
-class _WordChip extends StatelessWidget {
-  final LrWord word;
-  final VoidCallback onTap;
-
-  /// Đang bật khay màu ⇒ vẽ gạch chấm dưới từ để thấy chỗ bấm được.
-  final bool paintMode;
-
-  const _WordChip({
-    required this.word,
-    required this.onTap,
-    this.paintMode = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = word.type == 'other' || word.type == 'prep'
-        ? Colors.white
-        : word.typeColor;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Text(
-        context.uiText('${word.text} '),
-        style: TextStyle(
-          // YT-BATCH-LINE-001: "đang học" phải TRÔNG KHÁC "chưa biết", nếu
-          // không thì bấm "Học cả câu" xong người dùng không thấy gì đổi.
-          color: word.state == WordState.learning
-              ? const Color(0xFFCE93D8)
-              : color,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          height: 1.4,
-          decoration: switch (word.state) {
-            WordState.known => TextDecoration.underline,
-            WordState.learning => TextDecoration.underline,
-            // Từ "chưa đánh dấu" chỉ có gạch chấm khi đang cầm cọ — để thấy
-            // ngay vùng bấm được mà không làm rối câu khi đọc bình thường.
-            _ => paintMode ? TextDecoration.underline : null,
-          },
-          decorationStyle: switch (word.state) {
-            WordState.learning => TextDecorationStyle.dotted,
-            WordState.known => TextDecorationStyle.solid,
-            _ => TextDecorationStyle.dashed,
-          },
-          decorationColor: switch (word.state) {
-            WordState.learning => const Color(0xFF9C27B0),
-            WordState.known => const Color(0xFF4CAF50).withValues(alpha: 0.6),
-            _ => const Color(0xFF53D6BD).withValues(alpha: 0.5),
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _WordStatsRow extends StatefulWidget {
-  final int known, learning, ignored, total;
-  const _WordStatsRow(
-      {required this.known,
-      required this.learning,
-      required this.ignored,
-      required this.total});
-
-  @override
-  State<_WordStatsRow> createState() => _WordStatsRowState();
-}
-
-class _WordStatsRowState extends State<_WordStatsRow> {
-  String? _tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            _StatChip(
-              label: '✓ ${widget.known}',
-              color: const Color(0xFF4CAF50),
-              bgColor: const Color(0xFF1B5E20),
-              onTap: () => setState(
-                  () => _tooltip = _tooltip == 'known' ? null : 'known'),
-            ),
-            const SizedBox(width: 6),
-            _StatChip(
-              label: '📖 ${widget.learning}',
-              color: const Color(0xFF9C27B0),
-              bgColor: const Color(0xFF4A148C),
-              onTap: () => setState(
-                  () => _tooltip = _tooltip == 'learning' ? null : 'learning'),
-            ),
-            const SizedBox(width: 6),
-            _StatChip(
-              label: '⊘ ${widget.ignored}',
-              color: Colors.grey,
-              bgColor: Colors.grey.withValues(alpha: 0.2),
-              onTap: () => setState(
-                  () => _tooltip = _tooltip == 'ignored' ? null : 'ignored'),
-            ),
-            const SizedBox(width: 8),
-            Text(context.uiText('/ ${widget.total}'),
-                style: TextStyle(color: Colors.grey[600], fontSize: 11)),
-          ],
-        ),
-        if (_tooltip != null) ...[
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              _tooltip == 'known'
-                  ? 'Known\n(Click to show / hide)'
-                  : _tooltip == 'learning'
-                      ? 'Learning\n(Click to show / hide)'
-                      : 'Ignored\n(Click to show / hide)',
-              style: TextStyle(color: Colors.grey[300], fontSize: 11),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  final String label;
-  final Color color;
-  final Color bgColor;
-  final VoidCallback onTap;
-
-  const _StatChip({
-    required this.label,
-    required this.color,
-    required this.bgColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.5)),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                color: color, fontSize: 12, fontWeight: FontWeight.bold)),
-      ),
-    );
-  }
-}
-
-class _ActionBtn extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  /// Đang ở trạng thái bật (khay màu / lặp câu) ⇒ nền đậm + viền rõ để người
-  /// dùng thấy ngay "tôi đang cầm cọ" chứ không đoán qua chữ.
-  final bool active;
-
-  const _ActionBtn({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    this.active = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: active ? 0.35 : 0.15),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: color.withValues(alpha: active ? 1 : 0.4),
-            width: active ? 1.4 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 14),
-            const SizedBox(width: 4),
-            Text(label,
-                style: TextStyle(
-                    color: color, fontSize: 11, fontWeight: FontWeight.bold)),
-          ],
-        ),
-      ),
-    );
-  }
-}

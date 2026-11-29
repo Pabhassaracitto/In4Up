@@ -9,6 +9,7 @@ import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/cabin/models/cabin_caption.dart';
 import 'package:in4up/features/cabin/services/cabin_caption_pair.dart';
+import 'cabin_practice_audio_gate.dart';
 import 'package:in4up/features/cabin/services/cabin_overlay_lifecycle.dart';
 import 'package:in4up/features/cabin/services/cabin_asr_plan.dart';
 import 'package:in4up/features/cabin/services/cabin_record_config.dart';
@@ -302,7 +303,35 @@ class SttsCabinService extends ChangeNotifier {
     }
   }
 
-  Future<bool> startCabin({
+  final _practiceAudio = CabinPracticeAudioGate();
+
+  bool get captureBusy => _practiceAudio.captureRequested || _starting || _systemStarting ||
+      isListening || isPaused;
+
+  /// The practice route holds this lease until native teardown completes.
+  /// Acquisition and the capture-start check both run before any await.
+  bool reservePracticeAudio() {
+    return _practiceAudio.reservePractice(captureBusy: captureBusy);
+  }
+
+  void releasePracticeAudio() => _practiceAudio.releasePractice();
+
+  Future<bool> startCabin({String? sourceLang, String? targetLang, bool? dubbing}) async {
+    if (_practiceAudio.practiceReserved) {
+      _lastError = 'Đóng luyện nói trước khi bắt đầu phiên Cabin.';
+      notifyListeners();
+      return false;
+    }
+    if (!_practiceAudio.beginCapture()) return false;
+    try {
+      return await _startCabinRequest(sourceLang: sourceLang,
+          targetLang: targetLang, dubbing: dubbing);
+    } finally {
+      _practiceAudio.endCapture();
+    }
+  }
+
+  Future<bool> _startCabinRequest({
     String? sourceLang,
     String? targetLang,
     bool? dubbing,
@@ -1036,6 +1065,7 @@ class SttsCabinService extends ChangeNotifier {
   }
 
   Future<bool> replayCaption(CabinCaption caption) async {
+    if (_practiceAudio.practiceReserved) return false;
     final textToSpeak = caption.translatedText.isNotEmpty
         ? caption.translatedText
         : caption.sourceText;

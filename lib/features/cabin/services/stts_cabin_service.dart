@@ -8,6 +8,7 @@ import 'package:record/record.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/cabin/models/cabin_caption.dart';
+import 'package:in4up/features/cabin/services/cabin_caption_pair.dart';
 import 'package:in4up/features/cabin/services/cabin_asr_plan.dart';
 import 'package:in4up/features/cabin/services/cabin_record_config.dart';
 import 'package:in4up/features/cabin/services/cabin_finalization_dedup.dart';
@@ -68,9 +69,6 @@ class SttsCabinService extends ChangeNotifier {
   int _systemGeneration = 0;
   bool _systemStreamFailed = false;
   int _systemTtsDepth = 0;
-  int _overlaySequence = 0;
-  int _overlayLastSequence = -1;
-  String _overlayLastTranslation = '';
   CabinAndroidCapture? _androidCapture;
   CabinWindowsOverlay? _windowsOverlay;
 
@@ -306,8 +304,6 @@ class SttsCabinService extends ChangeNotifier {
     if (_systemStarting) return false;
     _systemStarting = true;
     _systemStreamFailed = false;
-    _overlayLastTranslation = '';
-    _overlayLastSequence = -1;
     final generation = ++_systemGeneration;
     notifyListeners();
     try {
@@ -630,11 +626,9 @@ class SttsCabinService extends ChangeNotifier {
     overlay?.close();
   }
 
-  void _pushSystemCaption(CabinCaption caption, {String? translation}) {
+  void _pushSystemCaption(CabinCaption caption) {
     if (_audioSource != CabinAudioSource.systemAudio || !_systemOverlay) return;
-    if (translation != null) _overlayLastTranslation = translation;
-    final text = _overlayLastTranslation.isEmpty
-        ? caption.sourceText : '$_overlayLastTranslation\n${caption.sourceText}';
+    final text = CabinCaptionPair.fromCaption(caption).overlayText;
     if (defaultTargetPlatform == TargetPlatform.android) {
       unawaited(CabinAndroidCapture.updateCaption(text).catchError((_) {}));
     } else if (defaultTargetPlatform == TargetPlatform.windows) {
@@ -1119,6 +1113,7 @@ class SttsCabinService extends ChangeNotifier {
 
     // Freeze the direction before the translation await. The user may swap
     // languages while an earlier sentence is still being translated.
+    final submittedId = _activeCaption?.id;
     final chunkSourceLang = sourceLanguage;
     final chunkTargetLang = _targetLanguage;
     final recorder = _recorder;
@@ -1129,7 +1124,6 @@ class SttsCabinService extends ChangeNotifier {
     notifyListeners();
 
     final captionId = _newCaptionId();
-    final overlaySequence = _overlaySequence++;
     String translated = '';
     String engine = 'Auto';
 
@@ -1167,20 +1161,11 @@ class SttsCabinService extends ChangeNotifier {
     // tiếp ⇒ `_activeCaption` đã là câu MỚI. Nếu gán đè bằng câu vừa dịch xong
     // thì câu mới **biến mất** (không caption, không kịp chốt) — đúng kiểu
     // "nhận diện thiếu". Chỉ gán khi chưa có gì mới hơn.
-    final current = _activeCaption;
-    final hasNewerPartial = current != null &&
-        !current.isFinal &&
-        current.sourceText.trim().isNotEmpty &&
-        current.sourceText.trim() != trimmed;
-    if (!hasNewerPartial) {
+    // A later STT event receives a new ID even if its text is identical.
+    // Only the exact partial submitted above may be replaced by this result.
+    if (CabinCaptionPair.isCurrent(_activeCaption, submittedId)) {
       _activeCaption = finalizedCaption;
-    }
-    // Translation is asynchronous: keep the newest completed translation even
-    // when a newer partial is on screen, and ignore late older completions.
-    if (overlaySequence > _overlayLastSequence) {
-      _overlayLastSequence = overlaySequence;
-      _pushSystemCaption(hasNewerPartial ? current! : finalizedCaption,
-          translation: translated);
+      _pushSystemCaption(finalizedCaption);
     }
     _history.add(finalizedCaption);
     // AUDIT-1.21.0 #3: điểm "không thể quay lại" — caption ĐÃ được tạo, nên

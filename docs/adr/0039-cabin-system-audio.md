@@ -58,3 +58,11 @@ bong bóng, cấp quyền, caption đích trước nguồn, cùng chặn TTS b�
 Trong thời gian đọc bản dịch, cả nhận dạng lẫn WAV không chứa tiếng nguồn;
 UI cảnh báo rõ. Chưa xác nhận thực tế trên thiết bị hoặc khắc phục aliasing
 trên Windows. Kế hoạch nghiệm thu: `docs/ci/cabin-system-audio-manual-qa.md`.
+
+### Cập nhật 2026-11-29 — P0 PLAN-054 (đang thực hiện)
+
+Bản nháp đổi caption overlay hệ thống từ ưu tiên dịch sang cặp nguồn → đích,
+chỉ cập nhật bản dịch khi caption gốc đang hiển thị vẫn cùng ID. Hai dòng dùng
+màu xanh; chưa xác nhận hiển thị thực tế trên Android/Windows. Overlay ngoài
+app cho micro, chống nhân đôi cửa sổ, tách âm TTS khỏi bản thu và nghiệm thu
+thiết bị vẫn chưa hoàn tất. Cơ chế gate TTS hiện tại không thay đổi.

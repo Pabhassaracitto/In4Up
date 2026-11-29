@@ -1,0 +1,94 @@
+# PLAN-054 — Live Cabin: tạo môi trường ngôn ngữ có thể xem và nghe lại
+
+- **Trạng thái:** doing — bước đầu P0, chưa nghiệm thu. PR nháp chỉ gồm bong bóng trong app hai dòng, cặp caption và thay đổi hiển thị overlay nguồn hệ thống; chưa có overlay micro ngoài app, chống nhân đôi, tách TTS, P1–P3 hay quản lý dung lượng mới. Không coi P0 là hoàn tất.
+- **Nguồn:** người sở hữu, 2026-11-29; khảo sát mã trên nhánh `arena/bff364cb-in4up`, nền `12fb224`.
+- **Mục tiêu:** đưa âm thanh từ micro, âm thanh hệ thống và về sau tệp ghi âm vào một vòng học: nghe → thấy câu nguồn và câu đích → nghe lại → chủ động ôn tập. Người học chọn ngôn ngữ nguồn và đích; không mặc định tiếng bản xứ là ngôn ngữ nguồn hay ngôn ngữ đích.
+
+## 1. Khảo sát hiện trạng và khoảng trống
+
+- `live_caption_bubble.dart` là bong bóng **trong ứng dụng**, dùng `shouldShowBubble` cho phiên đang nghe hoặc tạm dừng, không riêng nguồn hệ thống. Hiện chỉ chọn một đoạn để hiển thị (ưu tiên bản dịch), viền xanh lá và tự thu gọn sau 5 giây. Không nên nhầm nó với cửa sổ nổi trên ứng dụng khác.
+- `live_cabin_screen.dart` có lựa chọn nguồn hệ thống và chip bong bóng toàn hệ thống cho nguồn đó; `_ensureOverlayPermission` hiện chỉ xét nguồn hệ thống. Cần mở đường điều khiển overlay tương ứng cho micro, không chỉ bỏ điều kiện trong UI.
+- `stts_cabin_service.dart` nối nguồn hệ thống với Sherpa, overlay Android/Windows, lịch sử và `replayCaption` (TTS câu dịch; nếu chưa có dịch thì đọc nguồn). Logic overlay hiện ưu tiên dòng dịch trước dòng nguồn và có thể ghép bản dịch vừa hoàn tất với partial mới hơn — cần thiết kế lại ghép cặp. Android overlay hiện gắn vào service thu hệ thống; Windows có adapter cửa sổ nổi. Xem thêm ADR-0039 và phần cập nhật tích hợp của ADR; không dựa vào các câu trạng thái cũ trong ADR đã được cập nhật sau đó.
+- Phiên đã lưu (`cabin_session.dart`, `cabin_sessions_screen.dart`, recorder/save sheet) đã có câu nguồn, câu dịch, mốc bắt đầu và ngôn ngữ theo câu tùy chọn; mốc kết thúc chưa có trong `CabinTranscriptEntry`. Có thể tận dụng nhưng không được hứa phát chính xác trọn một câu chỉ từ mốc bắt đầu. Màn live đã có nút đọc lại; kiểm tra và mở rộng trải nghiệm phiên đã lưu thay vì xây kho trùng lặp.
+- Có cảnh báo khuyên dùng tai nghe. Với nguồn hệ thống, cơ chế chặn phản hồi TTS đang làm im đầu vào/ghi âm trong lúc đọc: sẽ có khoảng mất nội dung, không phải loại bỏ phản hồi mà vẫn giữ nguyên mọi âm thanh.
+
+## 2. Nguyên tắc học tập và thiết kế
+
+1. **Đầu vào dễ hiểu, vừa sức:** giữ âm gốc và ngữ cảnh, ghép bản dịch có thể kiểm tra/chỉnh sửa; giảm hỗ trợ theo lựa chọn của người học, không che bản dịch tự động khi họ còn cần. Đầu vào được nhận diện/dịch máy có thể sai, không trình bày như chân lý.
+2. **Chữ + âm thanh hỗ trợ liên kết hình thức–nghĩa**, nhưng nghe thụ động hoặc nhìn hai dòng không bảo đảm ghi nhớ hay tạo được môi trường bản xứ thật. Phát câu dịch bằng TTS là âm thanh tổng hợp, phải ghi rõ, không gọi là bản ghi người bản xứ.
+3. **Truy hồi chủ động và ôn giãn cách** là giả thuyết thiết kế: người học nghe/đoán rồi hiện đáp án, tự đánh giá, nghe lại theo nhu cầu. Không đưa ra cam kết hiệu quả thần kinh hay trộn các điểm SM-2 Hiểu–Nghe–Đọc của dự án. Thử nghiệm với người học trước khi kết luận.
+4. **Tải nhận thức thấp:** bong bóng là lớp nhìn nhanh; lịch sử, chỉnh sửa, luyện tập và quyền riêng tư ở màn đầy đủ. Trạng thái chờ, sai và bị mất âm phải nhìn thấy được.
+
+## 3. Hợp đồng trải nghiệm bong bóng — P0
+
+### 3.1 Hai nguồn và hai loại bong bóng
+
+- Micro **và** hệ thống đều có thể bật bong bóng trong app. Trên nền tảng hỗ trợ, người dùng có thể bật **bong bóng toàn hệ thống** cho cả hai nguồn; thể hiện rõ nó khác bong bóng trong app. Không yêu cầu MediaProjection chỉ để hiển thị overlay của micro.
+- Ưu tiên Android và Windows theo nền hiện có; Android có quyền hiển thị trên ứng dụng khác, thu hệ thống còn cần consent MediaProjection và phụ thuộc ứng dụng nguồn cho phép capture; Windows phụ thuộc endpoint/loopback và cửa sổ topmost. Kiểm tra phiên bản, engine và thiết bị thật; không hứa overlay toàn hệ thống trên iOS, web hay nền tảng khác nếu chưa hỗ trợ. Ở nơi không hỗ trợ, nói rõ và dùng bong bóng trong app nếu khả dụng; không âm thầm đổi nguồn âm.
+- Xin từng quyền đúng lúc, giải thích mục đích; từ chối/thu hồi phải có trạng thái dễ hiểu, cho tiếp tục nghe không có overlay nếu khả thi. Start/pause/resume/stop, đổi tab, lỗi, hủy consent, đóng app hoặc detach phải không bỏ rơi cửa sổ hay service. Điều phối hai loại bong bóng để không vẽ trùng; chỉ ẩn bong bóng trong app khi overlay ngoài **thực sự** mở thành công.
+
+### 3.2 Hai dòng vào → ra
+
+- Khi bong bóng hiển thị nội dung, luôn dành **đúng hai dòng phụ đề**: dòng 1 nguồn/vào, dòng 2 dịch/đích, cả hai dùng sắc xanh tinh tế khác độ nhấn, tương phản đủ đọc trên nền tối/sáng. Nhãn ngôn ngữ và điều khiển không thay thế hai dòng. Khi chưa nhận được câu/dịch, vẫn giữ dòng với trạng thái chờ ngắn, không dùng bản dịch cũ.
+- Hai dòng là hai hàng giới hạn một dòng/hàng; văn bản dài rút gọn có dấu, chạm mở bản đầy đủ trong lịch sử. Hỗ trợ chữ lớn, screen reader, vùng chạm đủ lớn, hướng chữ RTL/CJK, không dựa vào màu để phân biệt. Kiểm thử độ tương phản theo WCAG AA cho cỡ chữ thực tế; người dùng chọn độ lớn/độ mờ nếu cần.
+- Không tự thu gọn thành biểu tượng làm mất hai dòng khi người dùng đang cần đọc: mặc định giữ hiển thị; chỉ thu gọn/ẩn theo thao tác rõ ràng của người dùng hoặc một tùy chọn tự thu gọn **tắt mặc định**. Khi biểu tượng được thu gọn theo lựa chọn, chạm mở lại hai dòng; có cách đóng và mở lại, kéo vị trí và tránh che điều khiển hệ thống.
+
+### 3.3 Cơ chế thông minh, có thể dự đoán
+
+- Mỗi phiên có generation ID, mỗi đoạn có ID và revision; gắn bản dịch vào đúng `(session, đoạn, revision, ngôn ngữ nguồn/đích)` đã gửi. Partial mới hiển thị nguồn + «đang dịch», không lấy bản dịch của đoạn khác; kết quả đến trễ hoặc của phiên cũ không ghi đè cặp mới. Lưu câu đã chốt vào lịch sử ngay cả khi bản dịch đến muộn; trạng thái lỗi/đợi có thể thử lại. Thử cả đổi hướng ngôn ngữ giữa phiên và stop trong lúc dịch.
+- Giảm nhấp nháy bằng debounce cập nhật partial, giữ bản chốt đủ lâu để đọc nhưng không che mất câu mới; các ngưỡng thời gian là tham số cần thử nghiệm, không xem là số liệu tối ưu đã chứng minh. Không tự đổi ngôn ngữ hoặc phát âm mà người dùng chưa chọn.
+- **Quyết định của chủ 2026-11-29:** khi không phát câu dịch, ưu tiên ghi liên tục; nếu bật phát, chủ chấp nhận có thể gián đoạn, nhưng yêu cầu tìm cách vừa phát vừa ghi trọn vẹn. TTS chỉ tự phát khi người dùng bật; nhắc **khuyến khích tai nghe**, không bắt buộc. Mục 3.4 là hướng nghiên cứu ưu tiên, chưa được triển khai hay chứng minh trên thiết bị.
+
+### 3.4 Spike: phát TTS mà vẫn thu được nguồn
+
+- **Nguồn micro:** tai nghe giúp hạn chế TTS từ loa đi vào micro; tiếp tục ghi mic trong lúc phát và thử echo cancellation nếu thiết bị/engine hỗ trợ. Tiếng lọt tai nghe, tiếng loa ngoài, vị trí micro và độ trễ vẫn có thể gây phản hồi hoặc làm nhận dạng sai; không hứa loại sạch hoàn toàn. Thiết bị thật và nguồn STT khác nhau phải được thử riêng.
+- **Âm thanh hệ thống Android:** khảo sát `AudioPlaybackCaptureConfiguration` loại UID của In4Up hoặc chính sách không cho capture đối với luồng TTS; xác minh giọng TTS phát từ UID/tiến trình nào trên từng engine. Loại UID In4Up cũng có thể loại âm thanh người dùng muốn thu nếu chính In4Up phát nó; TTS chạy ở dịch vụ bên ngoài có thể không bị loại. Capture còn phụ thuộc usage, chính sách của app nguồn và phiên bản/thiết bị. Cần đo thực tế, không khẳng định API này luôn tách được mọi giọng.
+- **Âm thanh hệ thống Windows:** khảo sát process loopback có khả năng loại tiến trình phát TTS, khi phiên bản Windows và cấu trúc tiến trình cho phép; hoặc định tuyến TTS sang endpoint khác với endpoint loopback. TTS qua dịch vụ/tiến trình khác, app nguồn cùng tiến trình bị loại, cấu hình thiết bị và khả năng nghe cả hai luồng là những giới hạn phải đo. Không hứa WASAPI loopback theo endpoint hiện tại tự tách được TTS.
+- Khi tách nguồn được xác minh, recorder nhận PCM nguồn liên tục trong lúc phát TTS; STT cũng không được bỏ mất âm trong khoảng đó. Nếu không tách tin cậy, giữ fallback chống vòng lặp hiện có: khi TTS được bật, có thể mute đầu vào, báo và đánh dấu đoạn mất; khi không phát, không chủ động mute vì TTS. Không âm thầm cho âm TTS vào bản thu rồi nói là ghi trọn nguồn. Có thể cho người học chủ động nghe câu dịch sau khi dừng phiên để tránh gián đoạn.
+- **Kiểm chứng spike:** phát một nguồn thử có tín hiệu/mốc liên tục đồng thời TTS; đối chiếu waveform/thời lượng bản thu với nguồn tham chiếu, kiểm tra transcript có bỏ sót/ghi lặp TTS, thử headphone/loa và từng engine, app nguồn, endpoint; ghi kết quả + giới hạn thiết bị, sau đó mới chọn kiến trúc và làm ADR/review. Không dùng tai nghe như bảo đảm loại trừ hoàn toàn phản hồi.
+
+## 4. Lộ trình thực hiện đề xuất
+
+| Pha | Phạm vi và thứ tự | Kết quả nghiệm thu |
+|---|---|---|
+| **P0 — bong bóng đáng tin cậy** | Thống nhất model trạng thái/cặp caption; UI 2 dòng xanh; overlay micro Android/Windows độc lập với capture; permission, vòng đời và chống phản hồi. Tận dụng overlay hệ thống hiện có, đánh giá lại hợp đồng Android/Windows. | Cả 2 nguồn có thể bật/tắt overlay trên các nền tảng được hỗ trợ; không ghép sai câu, không có overlay mồ côi; từ chối quyền có fallback rõ; trường hợp unsupported có thông báo. Test + QA §6. |
+| **P1 — xem/nghe lại theo câu** | Mở rộng lịch sử live và phiên đã lưu: tìm/lọc, chọn, sửa, sao chép, xóa theo câu; nghe bản ghi nguồn từ mốc câu và nghe TTS câu đích riêng, chọn giọng/tốc độ phù hợp; lặp theo yêu cầu, nhắc tai nghe. | Phiên mới và phiên cũ mở lại sau restart; từng nút đúng nguồn/đích/ngôn ngữ, báo rõ nếu thiếu âm thanh hoặc giọng. Dữ liệu cũ thiếu end timestamp: phát từ offset và cho dừng thủ công hoặc chặn bằng mốc kế tiếp khi hợp lệ; không khẳng định đó là ranh giới câu chính xác. |
+| **P2 — ghi âm/tệp bên ngoài** | P0/P1 đã hỗ trợ micro nghe loa ngoài; bổ sung nhập tệp người dùng chọn → kiểm tra định dạng/dung lượng → STT theo đoạn → dịch → timeline có thể sửa/xem lại. Khảo sát và tái dùng pipeline import/STT file hiện có trước khi viết mới. | Có tiến trình/hủy/khôi phục an toàn, báo thiếu model/quyền/bộ nhớ hoặc lỗi; bảo toàn tệp gốc và mốc thời gian. Chỉ cam kết offline cho cặp ngôn ngữ/engine thực sự hỗ trợ; nếu dùng dịch vụ mạng phải xin đồng ý và nêu dữ liệu gửi đi. |
+| **P3 — luyện tập và ôn tập** | Từ câu đã lưu: nghe–đoán–hiện đáp án, chỉ đích/song ngữ, lặp/shadowing tùy chọn, đưa câu/từ vào công cụ ôn hiện có kèm link về phiên và timestamp. | Người học tự chọn, chủ động tự đánh giá; quay lại đúng nguồn/mốc; không tự chấm hoặc gộp SM-2 các kỹ năng. Đo bằng thử nghiệm nhỏ trước khi mở rộng. |
+
+Đây là **thứ tự ưu tiên**, không phải lịch phát hành hay cam kết tất cả nền tảng. P1 có thể bắt đầu bằng transcript chữ nếu không có file WAV; P2 và P3 chỉ bắt đầu sau đánh giá nghiệm thu pha trước. Các quyết định kiến trúc khi triển khai cần ADR/code review theo `AGENTS.md`, không ghi một đề xuất chưa được chấp thuận thành quyết định đã ban hành.
+
+## 5. Dữ liệu, riêng tư và an toàn
+
+### 5.1. Tiết kiệm dung lượng khi mở Cabin thường xuyên
+
+**Hiện có:** trước khi bắt đầu, người dùng có thể vào `Cài đặt lưu phiên` và tắt `Ghi âm khi dịch (engine Offline)`; nhận dạng/dịch vẫn có thể chạy và recorder vẫn ghi journal văn bản vào đĩa. Khi đang có recorder, biểu tượng trạng thái không mở cài đặt, vì vậy đặt lựa chọn trước phiên. Cài đặt ghi âm mặc định hiện là bật, `Tự lưu khi dừng, không hỏi` mặc định tắt. Trong sheet cuối phiên có `Giữ ghi âm`: bỏ chọn rồi lưu sẽ xóa WAV theo cơ chế hiện có nhưng trong suốt phiên trước đó WAV vẫn đã chiếm dung lượng tạm; app bị tắt ngang có thể để lại phiên khôi phục/chưa lưu. Engine hệ thống hiện chỉ hỗ trợ lưu text theo logic `canRecordAudio`.
+
+WAV hiện tại mặc định PCM 16 kHz, mono, 16-bit: khoảng 32.000 byte/giây, **115,2 MB/giờ** (chưa tính metadata, transcript, bản sao), tùy thời gian thực sự được ghi. Định dạng nén trong cài đặt chưa khả dụng. Tắt ghi âm không xóa các phiên cũ, không đồng nghĩa không ghi transcript, và không thể nghe lại **bản gốc đã không thu**; vẫn có thể dùng TTS cho chữ nếu engine/giọng khả dụng.
+
+**Đề xuất cho các pha sau, chưa triển khai:**
+- Cho chọn rõ trước phiên: `Chỉ nghe/dịch` (không lưu âm, chính sách text giải thích riêng), `Lưu chữ` và `Lưu cả âm + chữ`; hiển thị trạng thái đang ghi và dung lượng ước tính/còn trống. Không thay đổi mặc định đã chốt hoặc thiết lập hiện có của người dùng khi chưa được chủ duyệt.
+- Trường hợp cần giữ vài khoảnh khắc: khảo sát nút lưu đoạn từ khi bấm, hoặc bộ đệm vòng có giới hạn thời gian/dung lượng và chỉ lưu khi chủ động bấm. Cần giải thích sẽ không khôi phục được thời điểm trước phạm vi bộ đệm; không âm thầm lưu lâu dài, quy định rõ RAM/đĩa, quyền riêng tư và xử lý khi app đóng.
+- Trang quản lý hiển thị dung lượng từng phiên, cho người dùng lọc và xóa có xác nhận, kiểm tra cả phiên gián đoạn và các bản sao đồng bộ sang Nghe. Không tự xóa phiên đã lưu; nếu đề xuất dọn tệp tạm theo tuổi/hạn mức thì phải có đồng ý, xem trước, bảo vệ phiên khôi phục/chưa quyết định và cơ chế an toàn khi app đang ghi.
+- Cảnh báo dung lượng thấp, dừng ghi an toàn và báo rõ, không tuyên bố bản ghi đầy đủ nếu lỗi; cân nhắc nén khi có codec phù hợp, sau đánh giá chất lượng, chi phí, hỗ trợ và tương thích. Kiểm thử tắt/bật, restart, dung lượng thấp, xóa bản sao, khôi phục và không ảnh hưởng nhận dạng.
+
+### 5.2. Toàn vẹn dữ liệu
+
+- Xem lại schema `CabinTranscriptEntry`/journal: nếu cần end offset, trạng thái dịch, revision, nguồn gốc âm thanh hay khoảng mất dữ liệu, thêm trường **tùy chọn** và version/migration tương thích ngược; câu cũ không có ID/ngôn ngữ/mốc cuối vẫn mở được. Kiểm thử pause/resume, lỗi ghi và khôi phục phiên. Giữ mốc theo thời gian của tệp thực tế, không cộng thời gian pause nhầm.
+- Chỉ ghi âm/lưu khi có lựa chọn rõ; giải thích nơi lưu, thời hạn, cách xóa phiên, chữ và tệp âm thanh, kể cả tệp nhập/cache. Không log transcript/PCM/token. Thu âm người khác hoặc âm thanh có bản quyền cần người dùng có quyền và tuân thủ pháp luật; nguồn DRM/app cấm capture có thể im lặng.
+- Thông báo engine offline/online, loại dữ liệu và chi phí nếu có trước khi gửi mạng. Không giả định chất lượng STT, bản dịch hay TTS đồng đều theo ngôn ngữ; cho sửa và phân biệt âm nguồn thật với giọng tổng hợp.
+
+## 6. Kiểm thử và tiêu chí phát hành
+
+- **Unit/integration:** hai nguồn × overlay bật/tắt; matching ID/revision, partial cập nhật, dịch trả ngược thứ tự, swap ngôn ngữ, phiên bị hủy/lặp lại; quyền bị từ chối/thu hồi, lỗi native, close nhiều lần, start/stop race; playback TTS/PCM gate và khoảng khuyết; migration journal cũ/mới, tìm/sửa/xóa/seek và import hủy giữa chừng. Dùng fake engine và native channel để kiểm hành vi, không chỉ test tìm chuỗi mã nguồn.
+- **Widget/accessibility/i18n:** đúng hai hàng kể cả chờ và lỗi; không nhân đôi overlay; dòng dài, scale chữ, screen reader, bàn phím, tương phản, RTL/CJK. Mọi chuỗi chrome mới theo quy tắc locale dự án; không fallback sang tiếng Việt với locale khác.
+- **Thiết bị thật:** Android 10 và bản mới, quyền overlay và MediaProjection tách biệt, app nguồn cho phép/chặn capture, chuyển app, pause/resume và tắt đột ngột; Windows endpoint thay đổi/mất thiết bị, overlay trên ứng dụng khác, mic và loopback, tai nghe và loa. Xem `docs/ci/cabin-system-audio-manual-qa.md`; native CI chỉ chứng minh build/test tự động, không thay thế nghiệm thu phần cứng.
+- **Chất lượng/đo lường:** đo latency từ cuối câu đến bản dịch, tỉ lệ cặp đúng và số khoảng âm bị gate trên tập thử có timestamp; so sánh trước/sau trên cùng máy và công khai các lỗi. Thử với người học ở mức trình độ khác nhau: đọc được hai dòng, tìm/nghe lại câu và nhận biết câu dịch tổng hợp. Thống nhất ngân sách latency và ngưỡng chấp nhận theo thiết bị/engine sau baseline; không tự đặt con số như kết quả đã đo.
+- Mỗi pha chỉ coi là hoàn tất sau review, CI phù hợp và QA thiết bị, ghi rõ nền tảng/giới hạn còn lại.
+
+## 7. Đề xuất cần chủ sản phẩm xác nhận trước triển khai
+
+1. Ưu tiên Android + Windows trước, các nền tảng khác chỉ bong bóng trong app khi chưa có hỗ trợ toàn hệ thống?
+2. Mặc định giữ hai dòng luôn hiện và tự thu gọn chỉ khi người học chủ động bật tùy chọn — phù hợp không?
+3. P1 ưu tiên nút **nghe bản ghi nguồn** và **TTS bản dịch** riêng, sau đó mới P2 nhập tệp và P3 bài luyện?
+4. **Đã trả lời 2026-11-29:** không phát thì ưu tiên ghi âm; khi phát, gián đoạn có thể chấp nhận nhưng cần khảo sát cách phát mà vẫn ghi trọn vẹn (§3.4).

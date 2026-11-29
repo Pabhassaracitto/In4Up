@@ -8,6 +8,7 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| CABIN-BUBBLE-001 | PLAN-054 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng | 🔨 doing — P0 một phần, PR nháp; còn overlay micro, review và QA | [PLAN-054](../plans/PLAN-054-live-cabin-moi-truong-ngon-ngu.md) |
 | VOCAB-MASTERY-001 | Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn | 🔨 doing (CI sau rebase xanh; chờ review/thiết bị và output) | ADR-0025, [PR #149](https://github.com/Pabhassaracitto/In4Up/pull/149), [run 42413018969](https://github.com/Pabhassaracitto/In4Up/actions/runs/42413018969) trên `fde949a` |
 | READ-UI-121 | Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA | 🔨 doing (code + ADR-0024 + test pin; chờ CI + nghiệm thu máy 360×640) | [ADR-0024](../adr/0024-doc-tab-khoi-phuc-thanh-cong-cu-va-tu-cuon.md), PLAN-044, rebase 251e `95f9e2f` |
 | PLAN-039 | Tab Nghe: queue phiên, chuyển bài và phát liên tiếp | 🔨 doing — CI code tích hợp xanh, chờ CI PR, review và nghiệm thu thiết bị | [review](PLAN-039-review.md), nền 251e `de52915` |
@@ -10847,3 +10848,10 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
      (`vocabulary_tools_interaction_test`, `pdf_reader_theme_test`,
      `speak_mode_layout_test`, `mascot/*`).
 
+
+### CABIN-BUBBLE-001 — Live Cabin: môi trường ngôn ngữ
+- Nguồn: người sở hữu, 2026-11-29; [PLAN-054](../plans/PLAN-054-live-cabin-moi-truong-ngon-ngu.md).
+- Trạng thái: doing — P0 mới một phần; chưa nghiệm thu.
+- Còn lại: overlay toàn hệ thống cho micro, chống trùng overlay, xử lý quyền/vòng đời; kiểm thử native và thiết bị; các pha xem/nghe lại, nhập tệp, ôn tập và tiết kiệm dung lượng; spike tách TTS.
+- Lịch sử:
+  - 2026-11-29 | 04:30 UTC | created→doing | agent `arena/bff364cb-in4up` | owner duyệt tiến hành; bong bóng trong app 2 dòng, cặp caption và chỉnh hiển thị overlay hệ thống; cần CI và QA.

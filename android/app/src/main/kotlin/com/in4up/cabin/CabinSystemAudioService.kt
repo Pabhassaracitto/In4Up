@@ -207,15 +207,16 @@ class CabinSystemAudioService : Service() {
         fun dp(value: Int) = (value * density).toInt()
         val view = TextView(this).apply {
             text = "In4Up"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(182, 210, 255))
             textSize = 15f
-            maxLines = 5
+            maxLines = 2
+            setHorizontallyScrolling(true)
             ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = GradientDrawable().apply {
                 setColor(Color.rgb(30, 37, 65))
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(0, 230, 118))
+                setStroke(dp(1), Color.rgb(141, 187, 255))
             }
         }
         val params = WindowManager.LayoutParams(

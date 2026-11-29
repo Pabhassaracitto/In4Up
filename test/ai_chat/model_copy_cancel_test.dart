@@ -13,6 +13,12 @@ import 'package:in4up_ai/in4up_ai.dart';
 import 'package:in4up_ai/src/loader/model_copy_cancel_token.dart';
 
 void main() {
+  // P1-1 (OPT-001) lazy-init: AiServiceFacade.importModelFromUser (và các
+  // method AI khác) gọi initializeAsync() đầu tiên, chạm path_provider/storage
+  // ⇒ cần binding init. Test logic thuần dùng test() nên phải init binding
+  // thủ công (debugImportModel vẫn mock quá trình copy thật).
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('PSRC-23 — ModelCopyCancelToken', () {
     test('cancel() 2 lần không ném exception', () {
       final token = ModelCopyCancelToken();

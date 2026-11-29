@@ -228,3 +228,18 @@ không autoplay, không chấm điểm/lịch ôn, không migrate schema. ADR-00
 và widget large-text/fallback; phải chờ CI xác nhận. Không coi highlight đã nghiệm
 thu screen reader/contrast trên thiết bị thật. Các cổng TTS isolation, low-storage,
 cache/đồng thời STT, quyền/vòng đời Android/Windows vẫn còn mở.
+
+
+### Kiểm tra phát sinh sau kế thừa
+
+Workflow size guard trên nền đã merge có lỗi YAML (hai step shell thiếu `run: |`),
+GitHub báo failure tức thời ở 46300472643. Đã sửa block, cấp GH_TOKEN từ token
+workflow quyền contents:read và truyền tag qua env thay vì nhúng thẳng vào shell.
+Parse 15 workflow và bash -n các shell step đều đạt ở sandbox. Không kích hoạt
+release/download/build phát hành để giả vờ kiểm chứng trên thiết bị.
+
+Sửa nội dung file workflow vốn được thêm độc lập trên hai đầu từ nền f2c66992
+làm phép hợp thử còn đúng một add/add ở `.github/workflows/size_guard.yml`.
+Không quay lại bản YAML lỗi chỉ để được báo không conflict; không force-push hay
+merge PR khi các cổng còn mở. Các xung đột dữ liệu/tài liệu/i18n trước đó đã xử lý;
+rebase-and-merge vẫn là hợp đồng cuối cùng sau nghiệm thu và tích hợp lịch sử.

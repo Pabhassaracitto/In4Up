@@ -18,7 +18,7 @@ void main() {
 
   test('old and malformed offsets cannot manufacture a highlight', () {
     for (final (int? start, int? end) in [
-      (null, null), (-1, 4), (0, 0), (3, 2), (0, 99), (1, 4),
+      (null, null), (-1, 4), (0, 0), (3, 2), (0, 99), (1, 4), (0, 3),
     ]) {
       expect(CabinTextFocus.tryCreate(snapshot: 'word', text: 'word',
           start: start, end: end), isNull);

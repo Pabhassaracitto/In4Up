@@ -30,12 +30,17 @@ jobs:
 
       - name: Download release artefacts
         shell: bash
-        set -euo pipefail
-        tag="${{ github.event.release.tag_name || github.event.inputs.tag }}"
-        mkdir -p release-assets
-        gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_TAG:?Release tag is required}"
+          mkdir -p release-assets
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir release-assets
 
       - name: Size guard vs baseline
         shell: bash
-        set -euo pipefail
-        python3 tool/size_guard.py --dir release-assets
+        run: |
+          set -euo pipefail
+          python3 tool/size_guard.py --dir release-assets

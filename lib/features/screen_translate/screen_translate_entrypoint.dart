@@ -36,6 +36,7 @@ import '../translation/translation_service.dart';
 import 'screen_translate_channel.dart';
 import 'screen_translate_controller.dart';
 import 'screen_translate_models.dart';
+import 'screen_translate_prefs.dart';
 
 /// Giữ tham chiếu để binding không bị GC khi `main` kết thúc.
 ScreenTranslateWorkerBinding? screenTranslateWorkerBinding;
@@ -64,9 +65,22 @@ Future<void> prepareScreenTranslateWorker({
 
   ScreenTranslateWorkerBinding? bind;
 
+  // B5 (P1): nạp danh sách gói user loại trừ MỘT lần (SharedPreferences chia
+  // sẻ cùng file với app) rồi truyền vào controller. Tập mặc định hệ thống nằm
+  // trong [kDefaultScreenTranslateExcludedPackages] (ghép trong matcher). Lỗi
+  // đọc không được làm chết worker — bỏ qua (chỉ mất loại trừ tuỳ chỉnh).
+  Set<String> excludedPackages = const <String>{};
+  try {
+    excludedPackages = await loadScreenTranslateExcludedPackages();
+  } catch (e) {
+    debugPrint('⚠️ screen translate worker: nạp loại trừ lỗi: $e');
+  }
+
   late final ScreenTranslateController ctrl;
   ctrl = controller ??
       ScreenTranslateController(
+        // B5 (P1): danh sách gói user loại trừ (mặc định hệ thống ghép riêng).
+        excludedPackages: excludedPackages,
         // Báo tiến trình KHÔNG được chặn OCR/dịch: `reportProgress` là
         // fire-and-forget, lỗi channel bị nuốt trong binding.
         onProgress: (stage, done, total) {

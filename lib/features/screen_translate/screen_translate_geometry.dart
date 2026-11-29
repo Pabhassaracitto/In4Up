@@ -85,6 +85,15 @@ class ScreenCaptureGeometry {
   final double devicePixelRatio;
   final double fontScale;
 
+  /// Khoảng đệm an toàn (pixel màn hình) do tai thỏ (cutout), thanh trạng thái,
+  /// thanh điều hướng vẽ ra — overlay KHÔNG được đè lên những vùng này.
+  /// Native truyền từ `WindowInsets`/`DisplayCutout`; mặc định 0 = chưa biết
+  /// (overlay vẫn vẽ full-screen, an toàn hơn là lệch). Xem [mapCaptureRectToOverlay].
+  final int safeInsetLeft;
+  final int safeInsetTop;
+  final int safeInsetRight;
+  final int safeInsetBottom;
+
   const ScreenCaptureGeometry({
     required this.captureWidth,
     required this.captureHeight,
@@ -92,6 +101,10 @@ class ScreenCaptureGeometry {
     required this.screenHeight,
     this.devicePixelRatio = 1.0,
     this.fontScale = 1.0,
+    this.safeInsetLeft = 0,
+    this.safeInsetTop = 0,
+    this.safeInsetRight = 0,
+    this.safeInsetBottom = 0,
   });
 
   bool get isValid =>
@@ -118,6 +131,10 @@ class ScreenCaptureGeometry {
         'screenHeight': screenHeight,
         'devicePixelRatio': devicePixelRatio,
         'fontScale': fontScale,
+        'safeInsetLeft': safeInsetLeft,
+        'safeInsetTop': safeInsetTop,
+        'safeInsetRight': safeInsetRight,
+        'safeInsetBottom': safeInsetBottom,
       };
 
   static ScreenCaptureGeometry fromMap(Map<Object?, Object?> map) {
@@ -147,6 +164,10 @@ class ScreenCaptureGeometry {
           : captureHeight,
       devicePixelRatio: toDouble(map['devicePixelRatio'], 1.0),
       fontScale: toDouble(map['fontScale'], 1.0),
+      safeInsetLeft: toInt(map['safeInsetLeft']),
+      safeInsetTop: toInt(map['safeInsetTop']),
+      safeInsetRight: toInt(map['safeInsetRight']),
+      safeInsetBottom: toInt(map['safeInsetBottom']),
     );
   }
 }
@@ -161,11 +182,27 @@ OverlayRect mapCaptureRectToOverlay(
 ) {
   final sx = geometry.scaleX;
   final sy = geometry.scaleY;
-  final maxX = geometry.isValid ? geometry.screenWidth : rect.right;
-  final maxY = geometry.isValid ? geometry.screenHeight : rect.bottom;
+  // B7 (P1): kẹp khung vào vùng AN TOÀN — không đè lên tai thỏ / thanh điều
+  // hướng / status bar. `maxX/maxY` lấy mép trong của inset; `minX/minY` là
+  // mép ngoài. Nếu inset lỡn xỡn (>= kích thước màn hình) thì co về tối thiểu
+  // 1px để không sinh ra khoảng [min,max] đảo ngược.
+  final maxX = geometry.isValid
+      ? math.max(
+          geometry.safeInsetLeft + 1,
+          geometry.screenWidth - geometry.safeInsetRight,
+        )
+      : rect.right;
+  final minX = geometry.isValid ? geometry.safeInsetLeft : 0;
+  final maxY = geometry.isValid
+      ? math.max(
+          geometry.safeInsetTop + 1,
+          geometry.screenHeight - geometry.safeInsetBottom,
+        )
+      : rect.bottom;
+  final minY = geometry.isValid ? geometry.safeInsetTop : 0;
 
-  int clampX(num v) => v.round().clamp(0, maxX);
-  int clampY(num v) => v.round().clamp(0, maxY);
+  int clampX(num v) => v.round().clamp(minX, maxX);
+  int clampY(num v) => v.round().clamp(minY, maxY);
 
   final left = clampX(rect.left * sx);
   final top = clampY(rect.top * sy);
@@ -292,6 +329,47 @@ Uint8List normalizeCaptureFrame(
     return identical(packed, source) ? Uint8List.fromList(packed) : packed;
   }
   return swapRedBlue(packed);
+}
+
+/// Phát hiện frame chụp bị "đồng nhất" (gần như một màu) — triệu chứng của
+/// màn hình bảo mật (`FLAG_SECURE`: mật khẩu, ngân hàng, ví) hoặc cửa sổ mà
+/// MediaProjection không được phép chụp (trả ảnh đen / đơn sắc).
+///
+/// Thuần Dart (test host VM được). Dùng phát hiện SỚM để báo rõ "không thể
+/// dịch màn hình bảo mật" thay vì OCR rác rồi overlay trống (im lặng — đúng
+/// lỗi XLAT-SCR-003). Kết hợp với cờ `secureDetected` native gửi kèm (xem
+/// `ScreenTranslateController._run`).
+///
+/// [pixels] là BGRA đặc (4 byte/px, giống đầu ra `normalizeCaptureFrame`).
+/// [sampleStride] nhảy cách vài pixel để không duyệt ~10 triệu byte mỗi lần.
+bool isUniformCaptureFrame(
+  Uint8List pixels,
+  int width,
+  int height, {
+  int sampleStride = 17,
+  int tolerance = 10,
+}) {
+  if (width <= 0 || height <= 0) return false;
+  if (pixels.lengthInBytes < width * height * 4) return false;
+  // So sánh theo TỔNG SÁNG (R+G+B) thay vì từng kênh để không phụ thuộc alpha
+  // và để một màn hình tối đồng nhất (secure/đen) khác hẳn màn hình có nội dung.
+  final stride = sampleStride < 1 ? 1 : sampleStride;
+  final samples = <int>[];
+  for (var y = 0; y < height; y += stride) {
+    for (var x = 0; x < width; x += stride) {
+      final i = (y * width + x) * 4;
+      samples.add(pixels[i] + pixels[i + 1] + pixels[i + 2]);
+    }
+  }
+  if (samples.isEmpty) return false;
+  final first = samples.first;
+  var diff = 0;
+  for (final s in samples) {
+    if ((s - first).abs() > tolerance) diff++;
+  }
+  // > 2% mẫu khác biệt ⇒ màn hình có nội dung thực ⇒ KHÔNG đồng nhất. Ngưỡng
+  // thấp để tránh báo nhầm màn hình tối có ít chữ (sẽ có vài % pixel sáng).
+  return (diff / samples.length) <= 0.02;
 }
 
 // ─────────────────── KÉO CHỌN VÙNG DỊCH (XLAT-SCR-005) ───────────────────

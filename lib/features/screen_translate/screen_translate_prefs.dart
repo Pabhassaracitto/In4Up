@@ -31,6 +31,99 @@ const String kScreenTranslateSelectRegionPrefKey =
 /// Mã ngôn ngữ đích mặc định khi user chưa chọn gì.
 const String kScreenTranslateDefaultTarget = 'VI';
 
+/// Khoá SharedPreferences lưu danh sách gói người dùng CHỦ ĐỘNG loại trừ
+/// (bàn phím riêng, app ngân hàng cụ thể, …). Tập mặc định hệ thống nằm trong
+/// [kDefaultScreenTranslateExcludedPackages] (không cần lưu).
+const String kScreenTranslateExcludedPackagesPrefKey =
+    'screen_translate_excluded_packages';
+
+/// Gói mặc định LUÔN bị loại trừ khỏi dịch màn hình — không cần user cấu hình.
+///
+/// Gồm: bàn phím (dịch bàn phím vô nghĩa + gây chớp), app mật khẩu/ví (bảo
+/// mật), và chính app In4Up (không tự dịch chính mình). Ngân hàng/trình duyệt
+/// ví được xử lý riêng bởi phát hiện nội dung bảo mật (B4 — FLAG_SECURE),
+/// KHÔNG nằm ở đây vì mỗi máy cài app khác nhau.
+const Set<String> kDefaultScreenTranslateExcludedPackages = <String>{
+  'com.in4up',
+  'com.android.inputmethod.latin',
+  'com.google.android.inputmethod.latin',
+  'com.touchtype.swiftkey',
+  'com.blackberry.keyboard',
+  'com.lastpass.lpandroid',
+  'com.dashlane.android',
+  'com.bitwarden.android',
+  'keepassdroid.com',
+  'com.kunzisoft.keepass.libre',
+  'com.avast.android.passwords',
+};
+
+/// Trả true nếu [packageName] nằm trong danh sách loại trừ (mặc định ∪ user).
+///
+/// Thuần Dart (test host VM): so sánh không phân biệt hoa/thường, bỏ qua null /
+/// rỗng. [userExcluded] là tập user thêm qua cài đặt (mặc định rỗng).
+bool isScreenTranslatePackageBlocked(
+  String? packageName,
+  Set<String> userExcluded,
+) {
+  final pkg = packageName?.trim().toLowerCase();
+  if (pkg == null || pkg.isEmpty) return false;
+  final merged = <String>{
+    ...kDefaultScreenTranslateExcludedPackages,
+    ...userExcluded,
+  }.map((e) => e.toLowerCase());
+  return merged.contains(pkg);
+}
+
+/// Đọc danh sách gói user CHỦ ĐỘNG loại trừ (mặc định hệ thống không lưu ở đây).
+Future<Set<String>> loadScreenTranslateExcludedPackages() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final list =
+        prefs.getStringList(kScreenTranslateExcludedPackagesPrefKey);
+    return list?.toSet() ?? const <String>{};
+  } catch (e) {
+    debugPrint('⚠️ screen translate: đọc danh sách loại trừ lỗi: $e');
+    return const <String>{};
+  }
+}
+
+/// Thêm một gói vào danh sách loại trừ (idempotent).
+Future<void> saveScreenTranslateExcludedPackage(String packageName) async {
+  final pkg = packageName.trim();
+  if (pkg.isEmpty) return;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final current =
+        prefs.getStringList(kScreenTranslateExcludedPackagesPrefKey) ??
+            const <String>[];
+    if (current.contains(pkg)) return;
+    await prefs.setStringList(
+      kScreenTranslateExcludedPackagesPrefKey,
+      <String>[...current, pkg],
+    );
+  } catch (e) {
+    debugPrint('⚠️ screen translate: lưu loại trừ lỗi: $e');
+  }
+}
+
+/// Xoá một gói khỏi danh sách loại trừ.
+Future<void> removeScreenTranslateExcludedPackage(String packageName) async {
+  final pkg = packageName.trim();
+  if (pkg.isEmpty) return;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final current =
+        prefs.getStringList(kScreenTranslateExcludedPackagesPrefKey) ??
+            const <String>[];
+    await prefs.setStringList(
+      kScreenTranslateExcludedPackagesPrefKey,
+      current.where((e) => e != pkg).toList(),
+    );
+  } catch (e) {
+    debugPrint('⚠️ screen translate: xoá loại trừ lỗi: $e');
+  }
+}
+
 /// Ngôn ngữ nguồn mặc định: để engine tự nhận diện.
 const String kScreenTranslateDefaultSource = 'AUTO';
 

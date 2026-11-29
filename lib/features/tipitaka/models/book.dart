@@ -74,6 +74,15 @@ enum TipitakaCatalogSection {
   }
 }
 
+/// Identity for learner-created book associations. Include source and code as
+/// well as the database id so an unrelated replacement using the same id is
+/// not silently attributed the old book's ratings.
+String tipitakaVocabularyBookKey(TipitakaBook book) => jsonEncode([
+      book.id,
+      book.code,
+      book.catalogIndex.sourceTable,
+    ]);
+
 class TipitakaBook extends Equatable {
   final int id;
   final int collectionId;

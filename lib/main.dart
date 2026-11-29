@@ -27,7 +27,6 @@ import 'core/theme/app_theme.dart';
 import 'features/learn_by_heart/controllers/learn_by_heart_provider.dart';
 import 'features/mascot/mascot_controller.dart';
 import 'features/mascot/mascot_proactive_service.dart';
-import 'features/ocr/ocr_service.dart';
 import 'features/shadowing/providers/shadowing_provider.dart';
 import 'firebase_options.dart';
 import 'providers/audio_library_provider.dart';
@@ -137,6 +136,14 @@ final Map<WhisperModelLevel, List<String>> _acceptedModelNames = {
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // P1-1 (OPT-001) — khởi động chia phase (lazy-init):
+  //  * Phase 0 (blocking, trước runApp): binding, media backend, Firebase,
+  //    StorageService (Hive), box sync — những thứ app shell cần ngay.
+  //  * Phase 1 (sau UI): local services (SharedPreferences, chrome layout).
+  //  * Phase 2 (lazy, khi dùng): TextDevice/Soundlist/Dharma scan+load,
+  //    AI init + OCR probe, STT/whisper bootstrap (đã background). Xem comment
+  //    tại từng provider trong `_buildApp` và trigger ở màn hình tương ứng.
 
   // PSRC-219/220 (beta 1.29.0, L2) — Linux không có plugin âm thanh/video của
   // Flutter. Cắm backend media_kit (libmpv) TRƯỚC khi tạo AudioPlayer/
@@ -397,20 +404,26 @@ class _MyAppState extends State<MyApp> {
           ),
         ),
         // Âm mục (Soundlist): điểm, mục lục, đoạn âm thanh + theo dõi thói quen lặp
+        // P1-1 (OPT-001): KHÔNG load eager — soundlist_panel initState và
+        // `_saveMark` đã gọi `load()` (guard `isLoaded`) khi panel/âm mục mở.
         ChangeNotifierProvider(
           create: (ctx) => SoundlistProvider()
-            ..load()
             ..attachPlayer(ctx.read<PlayerProvider>()),
         ),
         // Pháp thoại (PLAN-042 / DHRM-001): catalog + tiến độ nghe theo
         // `episodeKey`. Attach SAU PlayerProvider để bắt được vị trí phát.
+        // P1-1 (OPT-001): KHÔNG load eager — dharma_library_screen initState
+        // kích hoạt `load()` (guard `_loaded`) khi màn Pháp thoại mở; UI đã có
+        // spinner cho trạng thái !isLoaded.
         ChangeNotifierProvider(
           create: (ctx) => DharmaProvider()
-            ..attachPlayer(ctx.read<PlayerProvider>())
-            ..load(),
+            ..attachPlayer(ctx.read<PlayerProvider>()),
         ),
         // Thư viện đọc (tab Thiết bị): quét thư mục trên máy (SAF tree, Android)
-        ChangeNotifierProvider(create: (_) => TextDeviceProvider()..init()),
+        // P1-1 (OPT-001): KHÔNG init eager — library_screen initState đã gọi
+        // `ensureScanned()` (gồm init) khi tab Thiết bị mở. Khởi động không
+        // phải trả chi phí quét thư mục nếu người dùng không dùng tab này.
+        ChangeNotifierProvider(create: (_) => TextDeviceProvider()),
         ChangeNotifierProvider(create: (_) => TextProvider()),
         ChangeNotifierProvider(create: (_) => WaveformProvider()),
         ChangeNotifierProvider(
@@ -506,20 +519,12 @@ class _MyAppState extends State<MyApp> {
           ),
         ),
 
+        // P1-1 (OPT-001): KHÔNG initializeAsync eager — facade tự init lazy ở
+        // các entry method (sendMessage/analyze*/importModel*... — idempotent).
+        // OCR probe (PSRC-253: đo RAM) cũng chuyển sang trigger khi mở bảng
+        // model AI (ai_model_options_sheet) — không probe ML Kit lúc khởi động.
         ChangeNotifierProvider<AiServiceFacade>(
-          create: (_) {
-            final facade = AiServiceFacade();
-            facade.initializeAsync();
-            // PSRC-253: lấy TỔNG RAM ĐO ĐƯỢC từ native (Android). Nền tảng
-            // khác/kênh cũ không trả số liệu ⇒ facade giữ null, UI nói rõ
-            // "không có số liệu" thay vì giả định RAM.
-            unawaited(
-              OcrService.instance.probeCapabilities().then(
-                    (caps) => facade.setMeasuredTotalRamBytes(caps.totalRamBytes),
-                  ),
-            );
-            return facade;
-          },
+          create: (_) => AiServiceFacade(),
         ),
         // MASCOT-003 (PLAN-053/ADR-0041): bộ não phiên chat của linh vật
         // Sara — ĐẶT SAU facade (create đọc facade qua context.read).

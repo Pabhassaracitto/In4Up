@@ -10,9 +10,12 @@
 // App KHÔNG tự tải model theo profile (không bịa URL model). Các tên model
 // chỉ là ví dụ phổ thông để người dùng biết cần tìm file ~bao nhiêu MB.
 
+import 'dart:async';
+
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/app_radius.dart';
+import 'package:in4up/features/ocr/ocr_service.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 
 /// Mở bảng tuỳ chọn AI local. Gọi từ nút trên AppBar của AI chat.
@@ -43,6 +46,20 @@ class _AiModelOptionsSheet extends StatefulWidget {
 
 class _AiModelOptionsSheetState extends State<_AiModelOptionsSheet> {
   AiServiceFacade get facade => widget.facade;
+
+  @override
+  void initState() {
+    super.initState();
+    // P1-1 (OPT-001): AI init + OCR RAM probe chuyển từ main.dart (khởi động
+    // eager) sang trigger khi mở bảng model — facade.initializeAsync()
+    // idempotent (no-op nếu đã init); OCR probe chỉ cần số RAM để hiển thị.
+    unawaited(facade.initializeAsync());
+    unawaited(
+      OcrService.instance.probeCapabilities().then(
+        (caps) => facade.setMeasuredTotalRamBytes(caps.totalRamBytes),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

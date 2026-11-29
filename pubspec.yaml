@@ -52,7 +52,6 @@ dependencies:
   # viết lại. Cũng chỉ bật cho Linux (xem `LinuxMediaBackends.install()`),
   # KHÔNG kéo libs video của Android/iOS/macOS/Windows.
   video_player_media_kit: ^2.0.0
-  audio_session: ^0.2.2
 
   # FFI for Native C++ Engine
   ffi: ^2.1.3
@@ -70,12 +69,9 @@ dependencies:
   rxdart: ^0.28.0  # Stream utilities
   equatable: ^2.0.5
 
-  cupertino_icons: ^1.0.8
-
   # NEW
   hive: ^2.2.3                    # Local database
   hive_flutter: ^1.1.0            # Hive cho Flutter
-  audio_service: ^0.18.17         # Background playback
 
   uuid: ^4.2.1                    # Generate unique IDs
   share_plus: ^12.0.2              # Share segments
@@ -156,11 +152,9 @@ dependencies:
   #     renderForDisplay / selectedTextIfLoaded / releaseCachedImages /
   #     stopTextSearch / pageImageColorFilter / processWidePdfiumGate = 0).
   pdfrx: 2.2.24
-  graphview: ^1.2.0  
   animations: ^2.1.2
   flutter_animate: ^4.5.2
   flutter_gen: ^5.9.0
-  device_preview: ^1.2.0
   # LOTTIE-001 — minh họa flashcard bằng Lottie (.json/.lottie siêu nhẹ
   # 20-100KB, render thuần Dart/Skia → chạy cả Android/iOS/Windows/Linux/Web).
   # PIN ^3.6.1: bản 3.6.x yêu cầu Dart ^3.11.0 + Flutter >=3.41.0 — khớp CI +
@@ -173,7 +167,6 @@ dependency_overrides:
   pdfium_dart: 0.1.2     # <--- THÊM DÒNG NÀY VÀO ĐÂY
   just_audio_platform_interface: 4.6.0  # KHÔNG dùng ^
   just_audio_web: 0.4.16                # KHÔNG dùng ^
-  audio_session: 0.2.2                  # KHÔNG dùng ^
   #pdfrx_engine: ^0.6.1                  # ← THÊM DÒNG NÀY VÀO ĐÂY
   meta: ^1.18.0   # <-- Thêm dòng này vào cùng
 dev_dependencies:

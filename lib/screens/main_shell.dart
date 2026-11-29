@@ -2647,14 +2647,12 @@ class _MainShellState extends State<MainShell> {
                 ? context.uiText('Thư viện văn bản')
                 : _leadingTooltip,
             onTap: () {
-              if (isReader) {
-                if (context.read<TextProvider>().hasLyrics) {
+              if (isReader || isWatch) {
+                if (isReader && context.read<TextProvider>().hasLyrics) {
                   _openReadLibrary();
                 } else {
                   _openTextLibrary();
                 }
-              } else if (isWatch) {
-                _openTextLibrary();
               } else if (showCabin) {
                 _openTextLibrary();
               } else if (_currentTab == _PrimaryTab.home) {

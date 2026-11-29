@@ -335,6 +335,7 @@ class CabinSessionStore {
       title: title.trim().isEmpty ? s.title : title.trim(),
       textMode: textMode,
       hasAudio: hasAudio,
+      entryCount: keepText ? s.entryCount : 0,
       status: CabinSessionStatus.saved,
     );
     if (s.hasAudio && !keepAudio) {
@@ -345,10 +346,11 @@ class CabinSessionStore {
     if (keepText) {
       await writeTranscripts(next, await loadEntries(next), textMode);
     } else {
-      for (final p in [next.lrcPath, next.txtPath]) {
-        try {
-          await File(p).delete();
-        } catch (_) {}
+      // The journal contains the same text as the exports, including edits.
+      // Respect "do not keep text" for all three, not just visible sidecars.
+      for (final p in [next.lrcPath, next.txtPath, next.journalPath]) {
+        final file = File(p);
+        if (await file.exists()) await file.delete();
       }
     }
     await writeMeta(next);

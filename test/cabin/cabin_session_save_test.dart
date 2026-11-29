@@ -222,6 +222,18 @@ void main() {
       expect(listed.single.title, 'Bài giảng');
     });
 
+    test('audio-only save removes journal as well as text exports', () async {
+      final s = await makeSession(status: CabinSessionStatus.unsaved);
+      await store.writeTranscripts(s, await store.loadEntries(s), CabinTextMode.bilingual);
+      final saved = await store.save(s, title: 'Audio',
+          textMode: CabinTextMode.bilingual, keepAudio: true, keepText: false);
+      expect(saved!.entryCount, 0);
+      expect(await File(s.audioPath).exists(), isTrue);
+      expect(await File(s.journalPath).exists(), isFalse);
+      expect(await File(s.lrcPath).exists(), isFalse);
+      expect(await File(s.txtPath).exists(), isFalse);
+    });
+
     test('save bỏ cả audio lẫn text ⇒ xoá phiên', () async {
       final s = await makeSession(status: CabinSessionStatus.unsaved);
       final saved = await store.save(s,

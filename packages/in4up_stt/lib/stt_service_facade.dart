@@ -826,7 +826,9 @@ class SttServiceFacade extends ChangeNotifier {
         );
       } finally {
         // Dọn file tạm của converter (đường mobile không qua isolate).
-        if (convertedPath != null) {
+        // A WAV input is returned unchanged by the converter. Its name may
+        // itself contain `_converted.wav`; it still belongs to the caller.
+        if (convertedPath != null && convertedPath != audioPath) {
           await AudioConverter.cleanupConvertedFile(convertedPath);
         }
       }
@@ -865,7 +867,7 @@ class SttServiceFacade extends ChangeNotifier {
     );
 
     // ── E2. Cleanup converted file (Main Thread) ─────────────────────────
-    if (convertedPath != null) {
+    if (convertedPath != null && convertedPath != audioPath) {
       await AudioConverter.cleanupConvertedFile(convertedPath);
     }
 

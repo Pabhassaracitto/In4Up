@@ -120,4 +120,10 @@ void main() {
     expect(await store.list(), isEmpty);
   });
 
+  test('facade never treats unchanged input WAV as disposable conversion', () {
+    final facade = File('packages/in4up_stt/lib/stt_service_facade.dart').readAsStringSync();
+    expect(RegExp(r'convertedPath != null && convertedPath != audioPath')
+        .allMatches(facade).length, greaterThanOrEqualTo(2));
+  });
+
 }

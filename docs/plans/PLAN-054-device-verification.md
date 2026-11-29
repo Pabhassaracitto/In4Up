@@ -64,10 +64,13 @@ adb logcat | grep -iE "in4up|screentranslate|MediaProjection|ActivityTaskManager
 | **B5 — loại trừ ứng dụng** | Đưa bàn phím (Gboard) hoặc app mật khẩu lên foreground rồi bấm bong bóng | "Đã loại trừ ứng dụng này khỏi dịch màn hình"; KHÔNG dịch bàn phím. |
 | **B7 — cutout/insets** | Máy có tai thỏ (Pixel 7/8, Samsung dòng tai thỏ) | Khối dịch không nằm dưới notch / không đè thanh điều hướng. |
 
-> Lưu ý: B4 (phát hiện frame đồng nhất) là **heuristic** — màn hình tối có ít chữ
-> vẫn có thể bị báo nhầm là bảo mật. Tín hiệu có quyền lực nhất là cờ `secureDetected`
-> do native báo khi MediaProjection từ chối chụp (`FLAG_SECURE`). Nếu thấy báo nhầm
-> nhiều, nâng ngưỡng `isUniformCaptureFrame` (hiện 2% mẫu khác biệt).
+> Lưu ý: B4 dùng **hai tín hiệu**. (1) Cờ `secureDetected` do native báo khi
+> MediaProjection từ chối chụp (`FLAG_SECURE`) — tín hiệu có quyền lực nhất,
+> short-circuit trước OCR. (2) Heuristic frame đồng nhất **tối** (`isUniformCaptureFrame`
+> + `maxLightSum`) — chỉ tham vấn khi OCR **không thấy chữ nào**, nên màn hình
+> bình thường có chữ không bao giờ bị báo nhầm; màn hình trắng trống vẫn là
+> `noText`. Nếu thấy báo nhầm trên app thật, nâng `kSecureCaptureMaxLightSum`
+> (hiện 48 = tổng R+G+B) hoặc nới ngưỡng 2% mẫu khác biệt.
 
 ## 5. Quy trình ghi nhận
 

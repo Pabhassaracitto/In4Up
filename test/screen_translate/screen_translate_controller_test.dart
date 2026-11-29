@@ -256,7 +256,13 @@ void main() {
           );
         },
       );
-      final result = await controller.handleFrame(fakeFrame());
+      // Frame TRẮNG (đồng nhất nhưng SÁNG): test này đi nhánh "OCR không thấy
+      // chữ ⇒ noText". Nếu truyền frame đen đồng nhất thì B4 (P1) sẽ đúng
+      // chuyện diễn giải nó là màn hình bảo mật — đó là test B4 riêng trong
+      // screen_translate_p1_hardening_test.dart, không phải nội dung test này.
+      final result = await controller.handleFrame(
+        fakeFrame(pixels: Uint8List.fromList(List<int>.filled(2 * 2 * 4, 255))),
+      );
       expect(result.status, ScreenTranslateStatus.noText);
       expect(called, 0);
       expect(result.message, isNotEmpty);

@@ -187,10 +187,16 @@ hình ĐÃ giữ nguyên nghĩa thuật ngữ Phật học như PDF Reader. Khô
 
 ### B4 — Nội dung bảo mật (✅ code + test)
 - `screen_translate_geometry.dart`: thêm `isUniformCaptureFrame` (phát hiện frame
-  đen/đồng nhất — triệu chứng `FLAG_SECURE`).
-- `screen_translate_controller.dart` `_run`: nếu `secureDetected == true` (native
-  báo) HOẶC frame đồng nhất ⇒ trả `ScreenTranslateStatus.secureContent` + thông
-  điệp i18n, KHÔNG OCR rác.
+  đen/đồng nhất — triệu chứng `FLAG_SECURE`) với tham số `maxLightSum` +
+  `kSecureCaptureMaxLightSum` (chỉ frame đồng nhất **tối** mới là secure —
+  trang trắng trống vẫn `noText`).
+- `screen_translate_controller.dart` `_run`: hai đường riêng:
+  1. `secureDetected == true` (native báo) ⇒ trả `secureContent` NGAY, trước OCR.
+  2. Heuristic frame đồng nhất tối ⇒ chỉ tham vấn **sau khi OCR không thấy chữ**
+     (`ocr.blocks.isEmpty`). Màn hình bình thường có chữ thì OCR đã tìm thấy ⇒
+     không bao giờ rơi vào nhánh này — loại false-positive "báo nhầm secure trên
+     app tối có ít chữ" (bài học từ CI: fixture frame đen + OCR giả từng khiến
+     heuristic nuốt nhánh `noText`).
 - `screen_translate_models.dart`: thêm status `secureContent`.
 - i18n `priority_ui_overrides.dart`: 'Màn hình bảo mật — không thể dịch'.
 

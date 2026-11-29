@@ -614,17 +614,12 @@ class ScreenTranslateController {
       );
     }
 
-    // B4 (P1): nội dung bảo mật (FLAG_SECURE: mật khẩu, ngân hàng, ví) ⇒ hệ
-    // thống KHÔNG cho chụp, MediaProjection trả ảnh đen / đồng nhất. Native
-    // cũng báo `secureDetected` nếu tự biết. Báo RÕ thay vì OCR rác rồi overlay
-    // trống (im lặng — đúng lỗi XLAT-SCR-003).
+    // B4 (P1): native báo chắc chắn FLAG_SECURE (MediaProjection từ chối chụp)
+    // ⇒ bỏ qua SỚM, không tốn OCR. Heuristic frame đồng nhất KHÔNG chạy ở đây
+    // — nó chỉ được tham vấn khi OCR không thấy chữ (nhánh `ocr.blocks.isEmpty`
+    // bên dưới) để màn hình bình thường có chữ không bao giờ bị báo nhầm.
     final secureFlag = frame['secureDetected'];
-    if (secureFlag == true ||
-        isUniformCaptureFrame(
-          normalized,
-          geometry.captureWidth,
-          geometry.captureHeight,
-        )) {
+    if (secureFlag == true) {
       return ScreenTranslateResult(
         status: ScreenTranslateStatus.secureContent,
         message: _t('Màn hình bảo mật — không thể dịch'),
@@ -686,6 +681,24 @@ class ScreenTranslateController {
       );
     }
     if (ocr.blocks.isEmpty) {
+      // B4 (P1): OCR không thấy chữ GÌ trên frame đồng nhất TỐI ⇒ nhiều khả
+      // năng là FLAG_SECURE (MediaProjection trả ảnh đen) chứ không phải màn
+      // hình trống. Chỉ kết luận Ở ĐÂY: màn hình bình thường có chữ thì OCR
+      // đã tìm thấy và không tới nhánh này ⇒ loại được false-positive "báo
+      // nhầm secure trên app tối". Trang trắng/ tối trống (không đồng nhất tối)
+      // vẫn là noText như cũ.
+      if (isUniformCaptureFrame(
+        normalized,
+        geometry.captureWidth,
+        geometry.captureHeight,
+        maxLightSum: kSecureCaptureMaxLightSum,
+      )) {
+        return ScreenTranslateResult(
+          status: ScreenTranslateStatus.secureContent,
+          message: _t('Màn hình bảo mật — không thể dịch'),
+          elapsed: stopwatch.elapsed,
+        );
+      }
       return ScreenTranslateResult(
         status: ScreenTranslateStatus.noText,
         message: _t('Không thấy chữ nào trên màn hình'),

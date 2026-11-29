@@ -656,7 +656,7 @@ class SttServiceFacade extends ChangeNotifier {
         return HeavyTaskMonitor.instance.track(
           HeavyTaskKind.sttWhisper,
           () => _testWhisperRunner != null
-              ? _testWhisperRunner(audioPath, config)
+              ? _testWhisperRunner!(audioPath, config)
               : _runWhisperViaIsolate(
             audioPath: audioPath,
             config: config,

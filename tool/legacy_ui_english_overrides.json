@@ -4362,5 +4362,7 @@
   "Tắt để chỉ lưu văn bản; không thể nghe lại bản ghi gốc.": "Turn off to keep text only; the original recording cannot be replayed.",
   "Đang dừng; chờ tác vụ hiện tại kết thúc.": "Stopping; waiting for the current task to finish.",
   "Dừng phiên Cabin trước khi nhập ghi âm.": "Stop the Cabin session before importing a recording.",
-  "Chọn tệp": "Choose file"
+  "Chọn tệp": "Choose file",
+  "Xoá ghi âm của phiên?": "Delete this session’s recording?",
+  "Văn bản được giữ lại. Bản sao đã đồng bộ sang Nghe hoặc đã xuất không bị xoá.": "The text will be kept. Copies synced to Listen or exported will not be deleted."
 }

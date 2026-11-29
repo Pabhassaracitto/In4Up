@@ -357,6 +357,40 @@ class CabinSessionStore {
     return next;
   }
 
+  /// Size of files owned by this session only, excluding Listen/export copies.
+  Future<int> sessionBytes(CabinSession session) async {
+    var total = 0;
+    for (final path in [session.metaPath, session.journalPath, session.audioPath,
+        session.lrcPath, session.txtPath]) {
+      final stat = await File(path).stat();
+      if (stat.type == FileSystemEntityType.file) total += stat.size;
+    }
+    return total;
+  }
+
+  /// Remove only the Cabin WAV, keeping the transcript. Explicit user action;
+  /// independent Listen exports are not touched. Serialize with journal edits.
+  Future<CabinSession?> removeAudio(CabinSession session) {
+    final key = session.dirPath;
+    final previous = _mutationTails[key] ?? Future<void>.value();
+    final result = previous.then((_) async {
+      final current = await readMeta(Directory(session.dirPath));
+      if (current == null || current.status == CabinSessionStatus.recording ||
+          !current.hasAudio || (await loadEntries(current)).isEmpty) return null;
+      final audio = File(current.audioPath);
+      if (await audio.exists()) await audio.delete();
+      final next = current.copyWith(hasAudio: false);
+      await writeMeta(next);
+      return next;
+    });
+    final tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _mutationTails[key] = tail;
+    tail.whenComplete(() {
+      if (identical(_mutationTails[key], tail)) _mutationTails.remove(key);
+    });
+    return result;
+  }
+
   Future<CabinSession> rename(CabinSession s, String title) async {
     final next = s.copyWith(title: title.trim().isEmpty ? s.title : title);
     await writeMeta(next);

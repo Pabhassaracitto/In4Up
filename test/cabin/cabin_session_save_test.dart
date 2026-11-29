@@ -234,6 +234,19 @@ void main() {
       expect(await File(s.txtPath).exists(), isFalse);
     });
 
+    test('removeAudio keeps transcript and refuses recording sessions', () async {
+      final session = await makeSession(status: CabinSessionStatus.unsaved);
+      final before = await store.sessionBytes(session);
+      final saved = await store.removeAudio(session);
+      expect(saved!.hasAudio, isFalse);
+      expect(await File(session.audioPath).exists(), isFalse);
+      expect(await store.loadEntries(saved), hasLength(2));
+      expect(await store.sessionBytes(saved), lessThan(before));
+      final active = await makeSession(status: CabinSessionStatus.recording);
+      expect(await store.removeAudio(active), isNull);
+      expect(await File(active.audioPath).exists(), isTrue);
+    });
+
     test('save bỏ cả audio lẫn text ⇒ xoá phiên', () async {
       final s = await makeSession(status: CabinSessionStatus.unsaved);
       final saved = await store.save(s,

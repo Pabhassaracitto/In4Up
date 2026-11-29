@@ -29,6 +29,7 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
   List<CabinSession>? _sessions;
   String? _playingId;
   String? _syncingId;
+  Map<String, int> _sizes = {};
 
   @override
   void initState() {
@@ -52,13 +53,22 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
     final activeId = SttsCabinService().sessionRecorder?.session.id;
     await _store.recoverInterrupted(activeId: activeId);
     final list = await _store.list(excludeId: activeId);
-    if (mounted) setState(() => _sessions = list);
+    final sizes = await Future.wait(list.map(_store.sessionBytes));
+    if (mounted) setState(() {
+      _sessions = list;
+      _sizes = {for (var i = 0; i < list.length; i++) list[i].id: sizes[i]};
+    });
   }
 
   Future<void> _togglePlay(CabinSession s) async {
     if (_playingId == s.id) {
       await _player.stop();
       setState(() => _playingId = null);
+      return;
+    }
+    if (SttsCabinService().isListening) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
+          'Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.'))));
       return;
     }
     try {
@@ -120,6 +130,32 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
     if (_playingId == s.id) await _player.stop();
     await _store.delete(s);
     await _reload();
+  }
+
+  Future<void> _removeAudio(CabinSession session) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text(dialogContext.uiText('Xoá ghi âm của phiên?')),
+      content: Text(dialogContext.uiText(
+          'Văn bản được giữ lại. Bản sao đã đồng bộ sang Nghe hoặc đã xuất không bị xoá.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.uiText('Huỷ'))),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(dialogContext.uiText('Xoá'))),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    try {
+      if (_playingId == session.id) {
+        await _player.stop();
+        if (mounted) setState(() => _playingId = null);
+      }
+      if (await _store.removeAudio(session) == null) throw StateError('Not removable');
+      await _reload();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    }
   }
 
   Future<void> _openRead(CabinSession s) async {
@@ -252,6 +288,8 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
                         showCabinExportSheet(context, s);
                       case 'share':
                         shareCabinSession(s);
+                      case 'removeAudio':
+                        _removeAudio(s);
                       case 'delete':
                         _delete(s);
                     }
@@ -263,6 +301,9 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
                         value: 'export', child: Text(ctx.uiText('Xuất tệp'))),
                     PopupMenuItem(
                         value: 'share', child: Text(ctx.uiText('Chia sẻ'))),
+                    if (hasAudio && s.entryCount > 0 && File(s.journalPath).existsSync())
+                      PopupMenuItem(value: 'removeAudio',
+                          child: Text(ctx.uiText('Xoá ghi âm của phiên?'))),
                     PopupMenuItem(
                         value: 'delete', child: Text(ctx.uiText('Xoá'))),
                   ],
@@ -275,6 +316,9 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
               ' · ${s.entryCount}'),
               style: const TextStyle(color: Colors.white54, fontSize: 12),
             ),
+            if (_sizes[s.id] != null)
+              Text('${(_sizes[s.id]! / (1024 * 1024)).toStringAsFixed(2)} MiB',
+                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
             const SizedBox(height: 4),
             Wrap(
               spacing: 4,

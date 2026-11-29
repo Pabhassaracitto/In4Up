@@ -26,6 +26,12 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
   int _total = 0;
   CabinImportCancellation? _cancellation;
 
+  @override
+  void dispose() {
+    _cancellation?.cancel();
+    super.dispose();
+  }
+
   Future<void> _choose() async {
     try {
       final result = await FilePicker.pickFiles(
@@ -49,6 +55,10 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
   Future<List<CabinImportSegment>> _transcribe(String path, String language) async {
     final stt = SttServiceFacade();
     await stt.initialize();
+    final cabin = SttsCabinService();
+    if (cabin.isListening || cabin.isPaused || cabin.isStartingSystemAudio) {
+      throw StateError('Cabin session active');
+    }
     if (stt.isWhisperBusy || stt.currentProgress.isActive) {
       throw StateError('STT busy');
     }
@@ -74,7 +84,7 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
     final path = _path;
     final cabin = SttsCabinService();
     if (path == null || _working) return;
-    if (cabin.isListening || cabin.isStartingSystemAudio) {
+    if (cabin.isListening || cabin.isPaused || cabin.isStartingSystemAudio) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
           'Dừng phiên Cabin trước khi nhập ghi âm.'))));
       return;
@@ -94,6 +104,11 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
       ),
     );
     if (accepted != true || !mounted || _working) return;
+    if (cabin.isListening || cabin.isPaused || cabin.isStartingSystemAudio) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
+          'Dừng phiên Cabin trước khi nhập ghi âm.'))));
+      return;
+    }
     final cancellation = CabinImportCancellation();
     final sourceLang = cabin.sourceLanguage;
     final targetLang = cabin.targetLanguage;

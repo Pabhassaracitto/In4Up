@@ -158,37 +158,50 @@ class CabinAudioImport {
           ascii.decode(header.sublist(8, 12), allowInvalid: true) != 'WAVE') {
         throw const FormatException('Not a WAV file');
       }
+      final declaredSize = ByteData.sublistView(Uint8List.fromList(header))
+          .getUint32(4, Endian.little) + 8;
+      if (declaredSize != size) throw const FormatException('Invalid RIFF size');
       var pos = 12;
       var chunks = 0;
       int? bytesPerSecond;
+      int? blockAlign;
       int? audioBytes;
-      while (pos + 8 <= size) {
+      while (pos + 8 <= declaredSize) {
         if (++chunks > 4096) throw const FormatException('Too many WAV chunks');
         await input.setPosition(pos);
         final chunk = await input.read(8);
         final name = ascii.decode(chunk.sublist(0, 4), allowInvalid: true);
         final length = ByteData.sublistView(Uint8List.fromList(chunk)).getUint32(4, Endian.little);
         final start = pos + 8;
-        if (length > size - start) throw const FormatException('Truncated WAV chunk');
-        if (name == 'fmt ' && length >= 16) {
+        if (length + (length.isOdd ? 1 : 0) > declaredSize - start) {
+          throw const FormatException('Truncated WAV chunk');
+        }
+        if (name == 'fmt ') {
+          if (length < 16 || bytesPerSecond != null) {
+            throw const FormatException('Invalid WAV format chunk');
+          }
           final fmt = ByteData.sublistView(Uint8List.fromList(await input.read(16)));
           final format = fmt.getUint16(0, Endian.little);
           final channels = fmt.getUint16(2, Endian.little);
           final sampleRate = fmt.getUint32(4, Endian.little);
           final byteRate = fmt.getUint32(8, Endian.little);
+          final align = fmt.getUint16(12, Endian.little);
           final bits = fmt.getUint16(14, Endian.little);
           if (format != 1 || bits != 16 || channels < 1 || channels > 2 ||
               sampleRate < 8000 || sampleRate > 96000 ||
-              byteRate != sampleRate * channels * 2) {
+              align != channels * 2 || byteRate != sampleRate * align) {
             throw const FormatException('Unsupported WAV format');
           }
           bytesPerSecond = byteRate;
+          blockAlign = align;
         } else if (name == 'data') {
+          if (audioBytes != null) throw const FormatException('Multiple WAV data chunks');
           audioBytes = length;
         }
         pos = start + length + (length.isOdd ? 1 : 0);
       }
-      if (bytesPerSecond == null || audioBytes == null || audioBytes == 0) {
+      if (pos != declaredSize || bytesPerSecond == null || blockAlign == null ||
+          audioBytes == null || audioBytes == 0 || audioBytes % blockAlign != 0) {
         throw const FormatException('WAV data missing');
       }
       return Duration(microseconds: audioBytes * 1000000 ~/ bytesPerSecond);

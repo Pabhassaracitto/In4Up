@@ -106,4 +106,18 @@ void main() {
         keepAudio: true, cancellation: CabinImportCancellation()), throwsA(isA<FileSystemException>()));
     expect(await store.list(), isEmpty);
   });
+  test('rejects corrupt RIFF size and invalid block alignment', () async {
+    final bytes = await source.readAsBytes();
+    bytes[4] = 0;
+    await source.writeAsBytes(bytes);
+    await expectLater(importer().run(path: source.path, sourceLang: 'en', targetLang: 'vi',
+        keepAudio: false, cancellation: CabinImportCancellation()), throwsFormatException);
+    final valid = [...CabinWavWriter.buildHeader(32000), ...Uint8List(32000)];
+    valid[32] = 1;
+    await source.writeAsBytes(valid);
+    await expectLater(importer().run(path: source.path, sourceLang: 'en', targetLang: 'vi',
+        keepAudio: false, cancellation: CabinImportCancellation()), throwsFormatException);
+    expect(await store.list(), isEmpty);
+  });
+
 }

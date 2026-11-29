@@ -1,6 +1,6 @@
 # PLAN-055 — Live Cabin: tạo môi trường ngôn ngữ có thể xem và nghe lại
 
-- **Trạng thái:** doing — P0/P1 đang thực hiện, chưa nghiệm thu thiết bị. Đã nối overlay micro Android/Windows và hiển thị cặp 2 dòng; thêm màn xem lại phiên đã lưu (tìm, sửa câu có ID, sao chép, nghe bản gốc từ mốc và TTS bản dịch) cùng hướng dẫn dung lượng WAV. Vẫn cần QA thực tế, xử lý quyền/lỗi/khả năng tiếp cận, P1 hoàn chỉnh, P2–P3 và spike tách TTS; không coi kế hoạch là hoàn tất.
+- **Trạng thái:** doing — P0/P1 đang thực hiện, chưa nghiệm thu thiết bị. Đã nối overlay micro Android/Windows và hiển thị cặp 2 dòng; thêm màn xem lại phiên đã lưu (tìm, sửa câu có ID, sao chép, nghe bản gốc từ mốc và TTS bản dịch) cùng hướng dẫn dung lượng WAV. Vẫn cần QA thực tế, xử lý quyền/lỗi/khả năng tiếp cận, P1 hoàn chỉnh, P2 chưa nghiệm thu, P3 và spike tách TTS; không coi kế hoạch là hoàn tất.
 - **Nguồn:** người sở hữu, 2026-11-29; khảo sát mã trên nhánh `arena/bff364cb-in4up`, nền `12fb224`.
 - **Mục tiêu:** đưa âm thanh từ micro, âm thanh hệ thống và về sau tệp ghi âm vào một vòng học: nghe → thấy câu nguồn và câu đích → nghe lại → chủ động ôn tập. Người học chọn ngôn ngữ nguồn và đích; không mặc định tiếng bản xứ là ngôn ngữ nguồn hay ngôn ngữ đích.
 
@@ -56,7 +56,13 @@
 | **P2 — ghi âm/tệp bên ngoài** | P0/P1 đã hỗ trợ micro nghe loa ngoài; bổ sung nhập tệp người dùng chọn → kiểm tra định dạng/dung lượng → STT theo đoạn → dịch → timeline có thể sửa/xem lại. Khảo sát và tái dùng pipeline import/STT file hiện có trước khi viết mới. | Có tiến trình/hủy/khôi phục an toàn, báo thiếu model/quyền/bộ nhớ hoặc lỗi; bảo toàn tệp gốc và mốc thời gian. Chỉ cam kết offline cho cặp ngôn ngữ/engine thực sự hỗ trợ; nếu dùng dịch vụ mạng phải xin đồng ý và nêu dữ liệu gửi đi. |
 | **P3 — luyện tập và ôn tập** | Từ câu đã lưu: nghe–đoán–hiện đáp án, chỉ đích/song ngữ, lặp/shadowing tùy chọn, đưa câu/từ vào công cụ ôn hiện có kèm link về phiên và timestamp. | Người học tự chọn, chủ động tự đánh giá; quay lại đúng nguồn/mốc; không tự chấm hoặc gộp SM-2 các kỹ năng. Đo bằng thử nghiệm nhỏ trước khi mở rộng. |
 
-Đây là **thứ tự ưu tiên**, không phải lịch phát hành hay cam kết tất cả nền tảng. P1 có thể bắt đầu bằng transcript chữ nếu không có file WAV; P2 và P3 chỉ bắt đầu sau đánh giá nghiệm thu pha trước. Các quyết định kiến trúc khi triển khai cần ADR/code review theo `AGENTS.md`, không ghi một đề xuất chưa được chấp thuận thành quyết định đã ban hành.
+Đây là **thứ tự ưu tiên**, không phải lịch phát hành hay cam kết tất cả nền tảng. P1 có thể bắt đầu bằng transcript chữ nếu không có file WAV; bản thử P2 đã được bắt đầu trước khi P0/P1 nghiệm thu và chưa được xem là sẵn sàng phát hành. P3 vẫn chờ đánh giá các pha trước. Các quyết định kiến trúc khi triển khai cần ADR/code review theo `AGENTS.md`, không ghi một đề xuất chưa được chấp thuận thành quyết định đã ban hành.
+
+### P2 — bản thử đang phát triển (chưa nghiệm thu)
+
+Từ danh sách phiên có thể chọn WAV PCM 16-bit mono/stereo, tối đa 512 MiB, dùng Whisper offline theo ngôn ngữ nguồn và dịch theo cấu hình hiện tại sau hộp thoại cảnh báo văn bản có thể gửi trực tuyến. Giữ WAV mặc định tắt cho thao tác nhập; bật mới sao chép vào phiên. Transcript được ghi theo mốc bắt đầu, câu dịch lỗi để trống để sửa lại. Hủy theo cơ chế hợp tác, có thể phải chờ tác vụ nhận dạng hoặc dịch đang chạy. Không sửa hoặc xóa tệp người dùng chọn.
+
+Giới hạn cần xử lý/kiểm chứng trước nghiệm thu: chưa chạy trên thiết bị thật, lỗi/model/dung lượng chưa phân loại cụ thể; picker hoặc pipeline STT có thể tạo bản sao/cache ngoài phiên, cần xác minh vòng đời và xóa an toàn; đóng app đột ngột có thể để thư mục import dở không có metadata, cần cơ chế khôi phục/dọn dẹp an toàn; STT singleton có trạng thái hủy dùng chung, cần kiểm thử cạnh tranh với tác vụ khác; hiển thị tiến trình chưa chi tiết ở giai đoạn nhận dạng. Không suy ra bản thu hay transcript đầy đủ chỉ vì tác vụ trả về thành công. Kiểm thử quyền, dung lượng, nguồn dài và các định dạng trên Android/Windows trước khi mở rộng.
 
 ## 5. Dữ liệu, riêng tư và an toàn
 

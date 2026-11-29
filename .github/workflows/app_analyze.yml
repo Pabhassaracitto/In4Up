@@ -235,6 +235,21 @@ jobs:
           flutter test $files > i4u18_lib_test.log 2>&1
           code=$?
           cat i4u18_lib_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', Path('i4u18_lib_test.log').read_text(errors='replace'))
+          lines = text.replace('\r', '\n').splitlines()
+          selected = set()
+          for i, line in enumerate(lines):
+              if '[E]' in line or 'EXCEPTION CAUGHT' in line or 'Error:' in line:
+                  selected.update(range(max(0, i - 1), min(len(lines), i + 14)))
+          excerpt = '\n'.join(lines[i] for i in sorted(selected))[-24000:]
+          escaped = excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error title=Video and library test failure::' + escaped)
+          PY
+          fi
           exit $code
 
       - name: Upload I4U18 lib test log

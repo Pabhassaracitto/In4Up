@@ -256,12 +256,6 @@ class _WordMiniPopState extends State<WordMiniPop> {
     if (mounted && _phrases.isNotEmpty) setState(() => _phrases = const []);
   }
 
-  @override
-  void dispose() {
-    _phraseDictionary?.resourceRevision.removeListener(_invalidatePhrases);
-    super.dispose();
-  }
-
   Future<void> _loadPhrases() async {
     final dictionary = _phraseDictionary;
     if (dictionary == null) return;
@@ -308,6 +302,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
 
   @override
   void dispose() {
+    _phraseDictionary?.resourceRevision.removeListener(_invalidatePhrases);
     _speakCheck.dispose();
     super.dispose();
   }

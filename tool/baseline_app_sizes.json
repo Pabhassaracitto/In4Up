@@ -1,0 +1,26 @@
+{
+  "_comment": "Baseline kích thước artefact REL-1.31.0 (đọc từ KANBAN card REL-1.31.0, release 1.31.0 tag 53827b91). tool/size_guard.py dùng để CI báo đỏ nếu bản sau vượt ngân sách.",
+  "budget_pct": 5.0,
+  "artifacts": {
+    "android-arm64-v8a": {
+      "key": "android-arm64-v8a",
+      "match": "Android-arm64-v8a",
+      "bytes": 205337122
+    },
+    "ios": {
+      "key": "ios",
+      "match": "iOS",
+      "bytes": 95861545
+    },
+    "linux": {
+      "key": "linux",
+      "match": "Linux",
+      "bytes": 52121024
+    },
+    "windows": {
+      "key": "windows",
+      "match": "Windows",
+      "bytes": 54760215
+    }
+  }
+}

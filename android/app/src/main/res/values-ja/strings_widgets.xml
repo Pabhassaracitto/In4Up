@@ -37,4 +37,16 @@
     <string name="widget_default_streak_today">In4Up を開いて今日の学習を始めましょう</string>
     <string name="widget_default_understand">理解</string>
     <string name="widget_default_start_learning">学習を開始</string>
+
+    <string name="widget_spotlight_name">I4U 単語スポットライト</string>
+    <string name="widget_spotlight_desc">保存した単語と意味を30分ごとにホーム画面へ自動表示</string>
+    <string name="widget_default_rate_again">まだ</string>
+    <string name="widget_default_rate_seen_next">確認 → 次へ</string>
+    <string name="widget_default_rate_later">あとで</string>
+    <string name="widget_default_rate_mastered">習得済み</string>
+    <string name="widget_default_undo">元に戻す</string>
+    <string name="widget_default_tap_flip_hint">カードをタップして意味を表示</string>
+    <string name="widget_default_spotlight_header">単語スポットライト</string>
+    <string name="widget_default_spotlight_empty">読書や辞書検索で単語を保存するとここに表示されます</string>
+    <string name="widget_default_spotlight_next">次の単語</string>
 </resources>

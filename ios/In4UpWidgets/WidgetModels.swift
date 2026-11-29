@@ -99,6 +99,20 @@ struct WidgetChromeLabels: Codable, Hashable {
   let skillListen: String
   let skillRead: String
   let dueCountBadge: String
+  let rateAgainLabel: String
+  let rateSeenNextLabel: String
+  let rateLaterLabel: String
+  let rateMasteredLabel: String
+  let undoLabel: String
+  let tapToFlipHint: String
+  let dueUnitLabel: String
+  let allDoneBadge: String
+  let spotlightHeader: String
+  let spotlightEmptyHint: String
+  let spotlightReasonLapse: String
+  let spotlightReasonFresh: String
+  let spotlightReasonFading: String
+  let spotlightNextLabel: String
 
   static let fallback = WidgetChromeLabels(
     searchHint: "Search In4Up dictionary...",
@@ -116,7 +130,21 @@ struct WidgetChromeLabels: Codable, Hashable {
     skillUnderstand: "Understand",
     skillListen: "Listen",
     skillRead: "Read",
-    dueCountBadge: "0"
+    dueCountBadge: "0",
+    rateAgainLabel: "Again",
+    rateSeenNextLabel: "Got it -> Next",
+    rateLaterLabel: "Later",
+    rateMasteredLabel: "Mastered",
+    undoLabel: "Undo",
+    tapToFlipHint: "Tap to reveal meaning",
+    dueUnitLabel: "due",
+    allDoneBadge: "Completed today",
+    spotlightHeader: "WORD SPOTLIGHT",
+    spotlightEmptyHint: "Save words while reading or looking up to see them here",
+    spotlightReasonLapse: "Blind spot",
+    spotlightReasonFresh: "Newly saved",
+    spotlightReasonFading: "Due soon",
+    spotlightNextLabel: "Next word"
   )
 
   init(
@@ -135,7 +163,21 @@ struct WidgetChromeLabels: Codable, Hashable {
     skillUnderstand: String,
     skillListen: String,
     skillRead: String,
-    dueCountBadge: String
+    dueCountBadge: String,
+    rateAgainLabel: String = "Again",
+    rateSeenNextLabel: String = "Got it -> Next",
+    rateLaterLabel: String = "Later",
+    rateMasteredLabel: String = "Mastered",
+    undoLabel: String = "Undo",
+    tapToFlipHint: String = "Tap to reveal meaning",
+    dueUnitLabel: String = "due",
+    allDoneBadge: String = "Completed today",
+    spotlightHeader: String = "WORD SPOTLIGHT",
+    spotlightEmptyHint: String = "Save words while reading or looking up to see them here",
+    spotlightReasonLapse: String = "Blind spot",
+    spotlightReasonFresh: String = "Newly saved",
+    spotlightReasonFading: String = "Due soon",
+    spotlightNextLabel: String = "Next word"
   ) {
     self.searchHint = searchHint
     self.continueHeader = continueHeader
@@ -153,6 +195,20 @@ struct WidgetChromeLabels: Codable, Hashable {
     self.skillListen = skillListen
     self.skillRead = skillRead
     self.dueCountBadge = dueCountBadge
+    self.rateAgainLabel = rateAgainLabel
+    self.rateSeenNextLabel = rateSeenNextLabel
+    self.rateLaterLabel = rateLaterLabel
+    self.rateMasteredLabel = rateMasteredLabel
+    self.undoLabel = undoLabel
+    self.tapToFlipHint = tapToFlipHint
+    self.dueUnitLabel = dueUnitLabel
+    self.allDoneBadge = allDoneBadge
+    self.spotlightHeader = spotlightHeader
+    self.spotlightEmptyHint = spotlightEmptyHint
+    self.spotlightReasonLapse = spotlightReasonLapse
+    self.spotlightReasonFresh = spotlightReasonFresh
+    self.spotlightReasonFading = spotlightReasonFading
+    self.spotlightNextLabel = spotlightNextLabel
   }
 
   init(from decoder: Decoder) throws {
@@ -189,6 +245,34 @@ struct WidgetChromeLabels: Codable, Hashable {
       try c.decodeIfPresent(String.self, forKey: .skillRead) ?? f.skillRead
     self.dueCountBadge =
       try c.decodeIfPresent(String.self, forKey: .dueCountBadge) ?? f.dueCountBadge
+    self.rateAgainLabel =
+      try c.decodeIfPresent(String.self, forKey: .rateAgainLabel) ?? f.rateAgainLabel
+    self.rateSeenNextLabel =
+      try c.decodeIfPresent(String.self, forKey: .rateSeenNextLabel) ?? f.rateSeenNextLabel
+    self.rateLaterLabel =
+      try c.decodeIfPresent(String.self, forKey: .rateLaterLabel) ?? f.rateLaterLabel
+    self.rateMasteredLabel =
+      try c.decodeIfPresent(String.self, forKey: .rateMasteredLabel) ?? f.rateMasteredLabel
+    self.undoLabel =
+      try c.decodeIfPresent(String.self, forKey: .undoLabel) ?? f.undoLabel
+    self.tapToFlipHint =
+      try c.decodeIfPresent(String.self, forKey: .tapToFlipHint) ?? f.tapToFlipHint
+    self.dueUnitLabel =
+      try c.decodeIfPresent(String.self, forKey: .dueUnitLabel) ?? f.dueUnitLabel
+    self.allDoneBadge =
+      try c.decodeIfPresent(String.self, forKey: .allDoneBadge) ?? f.allDoneBadge
+    self.spotlightHeader =
+      try c.decodeIfPresent(String.self, forKey: .spotlightHeader) ?? f.spotlightHeader
+    self.spotlightEmptyHint =
+      try c.decodeIfPresent(String.self, forKey: .spotlightEmptyHint) ?? f.spotlightEmptyHint
+    self.spotlightReasonLapse =
+      try c.decodeIfPresent(String.self, forKey: .spotlightReasonLapse) ?? f.spotlightReasonLapse
+    self.spotlightReasonFresh =
+      try c.decodeIfPresent(String.self, forKey: .spotlightReasonFresh) ?? f.spotlightReasonFresh
+    self.spotlightReasonFading =
+      try c.decodeIfPresent(String.self, forKey: .spotlightReasonFading) ?? f.spotlightReasonFading
+    self.spotlightNextLabel =
+      try c.decodeIfPresent(String.self, forKey: .spotlightNextLabel) ?? f.spotlightNextLabel
   }
 }
 
@@ -396,6 +480,70 @@ struct WidgetSrsData: Codable, Hashable {
   }
 }
 
+struct WidgetSpotlightItem: Codable, Hashable, Identifiable {
+  let id: String
+  let word: String
+  let ipa: String
+  let meaning: String
+  let example: String
+  let reason: String
+  let reasonLabel: String
+  let encounters: Int
+  let deepLink: String
+
+  init(
+    id: String,
+    word: String,
+    ipa: String,
+    meaning: String,
+    example: String,
+    reason: String,
+    reasonLabel: String,
+    encounters: Int,
+    deepLink: String
+  ) {
+    self.id = id
+    self.word = word
+    self.ipa = ipa
+    self.meaning = meaning
+    self.example = example
+    self.reason = reason
+    self.reasonLabel = reasonLabel
+    self.encounters = max(encounters, 1)
+    self.deepLink = deepLink
+  }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+    self.word = try c.decodeIfPresent(String.self, forKey: .word) ?? ""
+    self.ipa = try c.decodeIfPresent(String.self, forKey: .ipa) ?? ""
+    self.meaning = try c.decodeIfPresent(String.self, forKey: .meaning) ?? ""
+    self.example = try c.decodeIfPresent(String.self, forKey: .example) ?? ""
+    self.reason = try c.decodeIfPresent(String.self, forKey: .reason) ?? "fading"
+    self.reasonLabel = try c.decodeIfPresent(String.self, forKey: .reasonLabel) ?? ""
+    self.encounters = max(try c.decodeIfPresent(Int.self, forKey: .encounters) ?? 1, 1)
+    self.deepLink =
+      try c.decodeIfPresent(String.self, forKey: .deepLink)
+      ?? "in4up://action/dict_search?src=ios_widget"
+  }
+}
+
+struct WidgetSrsJournalEvent: Codable, Hashable {
+  let eventId: String
+  let wordId: String
+  let word: String
+  let outcome: String
+  let actedAtEpochMs: Int64
+}
+
+struct WidgetUndoSlot: Codable, Hashable {
+  let eventId: String
+  let wordId: String
+  let outcome: String
+  let prevIndex: Int
+}
+
 struct WidgetSnapshot: Codable, Hashable {
   let schemaVersion: Int
   let updatedAtEpochMs: Int64
@@ -405,6 +553,8 @@ struct WidgetSnapshot: Codable, Hashable {
   let resume: WidgetResumeData
   let srs: WidgetSrsData
   let quickSlots: [WidgetQuickSlotItem]
+  let spotlight: [WidgetSpotlightItem]
+  let quickBarSpotlightEnabled: Bool
 
   static let defaultSlots: [WidgetQuickSlotItem] = [
     WidgetQuickSlotItem(
@@ -428,7 +578,7 @@ struct WidgetSnapshot: Codable, Hashable {
   ]
 
   static let placeholder = WidgetSnapshot(
-    schemaVersion: 1,
+    schemaVersion: 2,
     updatedAtEpochMs: 0,
     locale: "en",
     labels: .fallback,
@@ -478,18 +628,34 @@ struct WidgetSnapshot: Codable, Hashable {
         )
       ]
     ),
-    quickSlots: defaultSlots
+    quickSlots: defaultSlots,
+    spotlight: [
+      WidgetSpotlightItem(
+        id: "sample_1",
+        word: "resilient",
+        ipa: "/rɪˈzɪl.i.ənt/",
+        meaning: "Able to recover quickly from difficulties",
+        example: "Consistent daily practice builds resilient memory.",
+        reason: "lapse",
+        reasonLabel: "Blind spot",
+        encounters: 6,
+        deepLink: "in4up://dict?w=resilient&src=widget_spotlight"
+      )
+    ],
+    quickBarSpotlightEnabled: true
   )
 
   static let emptyInitial = WidgetSnapshot(
-    schemaVersion: 1,
+    schemaVersion: 2,
     updatedAtEpochMs: 0,
     locale: "en",
     labels: .fallback,
     streak: .fallback,
     resume: WidgetResumeData(),
     srs: .fallback,
-    quickSlots: defaultSlots
+    quickSlots: defaultSlots,
+    spotlight: [],
+    quickBarSpotlightEnabled: true
   )
 
   init(
@@ -500,7 +666,9 @@ struct WidgetSnapshot: Codable, Hashable {
     streak: WidgetStreakData,
     resume: WidgetResumeData,
     srs: WidgetSrsData,
-    quickSlots: [WidgetQuickSlotItem]
+    quickSlots: [WidgetQuickSlotItem],
+    spotlight: [WidgetSpotlightItem] = [],
+    quickBarSpotlightEnabled: Bool = true
   ) {
     self.schemaVersion = schemaVersion
     self.updatedAtEpochMs = updatedAtEpochMs
@@ -510,6 +678,8 @@ struct WidgetSnapshot: Codable, Hashable {
     self.resume = resume
     self.srs = srs
     self.quickSlots = quickSlots.isEmpty ? Self.defaultSlots : quickSlots
+    self.spotlight = spotlight
+    self.quickBarSpotlightEnabled = quickBarSpotlightEnabled
   }
 
   init(from decoder: Decoder) throws {
@@ -524,20 +694,23 @@ struct WidgetSnapshot: Codable, Hashable {
     self.srs = try c.decodeIfPresent(WidgetSrsData.self, forKey: .srs) ?? .fallback
     let decodedSlots = try c.decodeIfPresent([WidgetQuickSlotItem].self, forKey: .quickSlots) ?? []
     self.quickSlots = decodedSlots.isEmpty ? Self.defaultSlots : decodedSlots
+    self.spotlight = try c.decodeIfPresent([WidgetSpotlightItem].self, forKey: .spotlight) ?? []
+    self.quickBarSpotlightEnabled =
+      try c.decodeIfPresent(Bool.self, forKey: .quickBarSpotlightEnabled) ?? true
   }
 }
 
-// MARK: - Shared UI Helpers (iOS 15.0+ through iOS 18+)
+// MARK: - Shared Apple HIG Dark Tokens (#090D16 / #121826)
 
 enum In4UpWidgetTheme {
-  static let bgTop = Color(red: 0.08, green: 0.10, blue: 0.20)
-  static let bgBottom = Color(red: 0.05, green: 0.06, blue: 0.13)
-  static let cardSurface = Color.white.opacity(0.08)
-  static let cardBorder = Color.white.opacity(0.12)
-  static let indigo = Color(red: 0.42, green: 0.39, blue: 1.0)
-  static let cyan = Color(red: 0.15, green: 0.78, blue: 0.85)
-  static let emerald = Color(red: 0.0, green: 0.90, blue: 0.46)
-  static let amber = Color(red: 1.0, green: 0.57, blue: 0.0)
+  static let bgTop = Color(red: 0.071, green: 0.094, blue: 0.149)
+  static let bgBottom = Color(red: 0.035, green: 0.051, blue: 0.086)
+  static let cardSurface = Color(red: 0.110, green: 0.141, blue: 0.212)
+  static let cardBorder = Color.white.opacity(0.08)
+  static let indigo = Color(red: 0.424, green: 0.388, blue: 1.0)
+  static let cyan = Color(red: 0.129, green: 0.588, blue: 0.953)
+  static let emerald = Color(red: 0.400, green: 0.733, blue: 0.416)
+  static let amber = Color(red: 1.0, green: 0.702, blue: 0.0)
 
   static var surfaceGradient: LinearGradient {
     LinearGradient(

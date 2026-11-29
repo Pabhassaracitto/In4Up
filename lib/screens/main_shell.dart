@@ -76,6 +76,7 @@ import 'listen_mode/services/recent_audio_service.dart';
 import 'listen_mode/speak_mode_screen.dart';
 import 'listen_mode/widgets/audio_library_drawer.dart';
 import 'listen_mode/widgets/mini_player.dart';
+import 'memory_mode/memory_provider.dart';
 import 'memory_mode/remember_workspace_screen.dart';
 import 'read_mode/read_mode_screen.dart';
 import 'read_mode/models/recent_file.dart';
@@ -816,6 +817,28 @@ class _MainShellState extends State<MainShell> {
         if (toolId != null && toolId.isNotEmpty) {
           _popOverlaysToShellRoot();
           await _handleTool(toolId);
+        }
+        return;
+      case WidgetActionKind.quickGrade:
+        final outcome = request.quickOutcome;
+        if (outcome != null) {
+          final vocab = Provider.of<VocabularyProvider>(context, listen: false);
+          final applied = vocab.applyWidgetQuickOutcome(
+            request.resourceId ?? '',
+            fallbackWord: request.wordHint,
+            outcome: outcome,
+          );
+          final wordText = request.wordHint ??
+              (request.resourceId != null
+                  ? vocab.findById(request.resourceId!)?.word
+                  : null);
+          if (wordText != null && wordText.isNotEmpty) {
+            await MemoryProvider.controller
+                .applyWidgetOutcomeByWord(wordText, outcome);
+          }
+          if (applied) {
+            _showIncomingSnack('Đã cập nhật trạng thái ôn tập từ vựng');
+          }
         }
         return;
     }

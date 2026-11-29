@@ -37,4 +37,16 @@
     <string name="widget_default_streak_today">आज का अध्ययन शुरू करने के लिए In4Up खोलें</string>
     <string name="widget_default_understand">समझें</string>
     <string name="widget_default_start_learning">सीखना शुरू करें</string>
+
+    <string name="widget_spotlight_name">I4U शब्द स्पॉटलाइट</string>
+    <string name="widget_spotlight_desc">सहेजे गए शब्दों और उनके अर्थों को हर 30 मिनट में होम स्क्रीन पर दिखाएँ</string>
+    <string name="widget_default_rate_again">याद नहीं</string>
+    <string name="widget_default_rate_seen_next">समझ गया → अगला</string>
+    <string name="widget_default_rate_later">बाद में</string>
+    <string name="widget_default_rate_mastered">कंठस्थ</string>
+    <string name="widget_default_undo">पूर्ववत</string>
+    <string name="widget_default_tap_flip_hint">अर्थ देखने के लिए कार्ड टैप करें</string>
+    <string name="widget_default_spotlight_header">शब्द स्पॉटलाइट</string>
+    <string name="widget_default_spotlight_empty">यहाँ देखने के लिए पढ़ते या खोजते समय शब्द सहेजें</string>
+    <string name="widget_default_spotlight_next">अगला शब्द</string>
 </resources>

@@ -37,4 +37,16 @@
     <string name="widget_default_streak_today">เปิด In4Up เพื่อเริ่มเรียนวันนี้</string>
     <string name="widget_default_understand">เข้าใจ</string>
     <string name="widget_default_start_learning">เริ่มเรียน</string>
+
+    <string name="widget_spotlight_name">I4U คำศัพท์เด่นติดตา</string>
+    <string name="widget_spotlight_desc">สลับคำศัพท์ที่บันทึกไว้พร้อมคำแปลทุก 30 นาทีบนหน้าจอหลัก</string>
+    <string name="widget_default_rate_again">ยังจำไม่ได้</string>
+    <string name="widget_default_rate_seen_next">ดูแล้ว → ถัดไป</string>
+    <string name="widget_default_rate_later">ทบทวนทีหลัง</string>
+    <string name="widget_default_rate_mastered">จำแม่นแล้ว</string>
+    <string name="widget_default_undo">เลิกทำ</string>
+    <string name="widget_default_tap_flip_hint">แตะการ์ดเพื่อดูความหมาย</string>
+    <string name="widget_default_spotlight_header">คำศัพท์เด่นติดตา</string>
+    <string name="widget_default_spotlight_empty">บันทึกคำศัพท์ขณะอ่านหรือค้นหาเพื่อให้แสดงที่นี่</string>
+    <string name="widget_default_spotlight_next">เปลี่ยนคำ</string>
 </resources>

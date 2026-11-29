@@ -8,6 +8,10 @@ import WidgetKit
   private static let widgetSnapshotKey = "widget_snapshot_json"
   private static let widgetDeckIndexKey = "widget_srs_deck_index"
   private static let widgetIsFlippedKey = "widget_srs_is_flipped"
+  private static let widgetPendingJournalKey = "pending_srs_journal_v1"
+  private static let widgetOptimisticDoneIdsKey = "widget_optimistic_done_ids_v1"
+  private static let widgetPendingAgainRevealIdKey = "widget_pending_again_reveal_id_v1"
+  private static let widgetUndoSlotKey = "widget_undo_slot_v1"
 
   /// ADR-0018 P1 — kênh nhận link `in4up://dict?w=…` từ iOS.
   ///
@@ -158,16 +162,43 @@ import WidgetKit
         result(false)
         return
       }
-      if let groupDefaults = UserDefaults(suiteName: Self.widgetAppGroupSuite) {
+      let groupDefaults = UserDefaults(suiteName: Self.widgetAppGroupSuite)
+      let pendingRaw = groupDefaults?.string(forKey: Self.widgetPendingJournalKey)
+        ?? UserDefaults.standard.string(forKey: Self.widgetPendingJournalKey)
+        ?? ""
+      let hasPendingJournal = !pendingRaw.isEmpty && pendingRaw != "[]"
+
+      if let groupDefaults = groupDefaults {
         groupDefaults.set(json, forKey: Self.widgetSnapshotKey)
         groupDefaults.set(false, forKey: Self.widgetIsFlippedKey)
+        if !hasPendingJournal {
+          groupDefaults.removeObject(forKey: Self.widgetOptimisticDoneIdsKey)
+          groupDefaults.removeObject(forKey: Self.widgetPendingAgainRevealIdKey)
+          groupDefaults.removeObject(forKey: Self.widgetUndoSlotKey)
+        }
       }
       UserDefaults.standard.set(json, forKey: Self.widgetSnapshotKey)
       UserDefaults.standard.set(false, forKey: Self.widgetIsFlippedKey)
+      if !hasPendingJournal {
+        UserDefaults.standard.removeObject(forKey: Self.widgetOptimisticDoneIdsKey)
+        UserDefaults.standard.removeObject(forKey: Self.widgetPendingAgainRevealIdKey)
+        UserDefaults.standard.removeObject(forKey: Self.widgetUndoSlotKey)
+      }
 
       updateDynamicShortcutItems(fromSnapshotJson: json)
       WidgetCenter.shared.reloadAllTimelines()
       result(true)
+
+    case "drainSrsJournal":
+      let groupDefaults = UserDefaults(suiteName: Self.widgetAppGroupSuite)
+      let raw = groupDefaults?.string(forKey: Self.widgetPendingJournalKey)
+        ?? UserDefaults.standard.string(forKey: Self.widgetPendingJournalKey)
+        ?? "[]"
+      groupDefaults?.removeObject(forKey: Self.widgetPendingJournalKey)
+      groupDefaults?.removeObject(forKey: Self.widgetUndoSlotKey)
+      UserDefaults.standard.removeObject(forKey: Self.widgetPendingJournalKey)
+      UserDefaults.standard.removeObject(forKey: Self.widgetUndoSlotKey)
+      result(raw)
 
     case "getStatus":
       WidgetCenter.shared.getCurrentConfigurations { response in
@@ -176,6 +207,7 @@ import WidgetKit
           "continue_learning": 0,
           "flashcard_srs": 0,
           "streak_pulse": 0,
+          "word_spotlight": 0,
         ]
         if case .success(let infos) = response {
           for info in infos {
@@ -188,6 +220,8 @@ import WidgetKit
               counts["flashcard_srs", default: 0] += 1
             case "in4up_streak_pulse":
               counts["streak_pulse", default: 0] += 1
+            case "in4up_word_spotlight":
+              counts["word_spotlight", default: 0] += 1
             default:
               break
             }

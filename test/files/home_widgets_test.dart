@@ -14,11 +14,16 @@ import 'package:in4up/features/dictionary/services/dict_deep_link.dart';
 import 'package:in4up/features/home_widgets/models/widget_action_link.dart';
 import 'package:in4up/features/home_widgets/models/widget_quick_action.dart';
 import 'package:in4up/features/home_widgets/models/widget_snapshot.dart';
+import 'package:in4up/features/home_widgets/models/widget_srs_journal.dart';
 import 'package:in4up/features/home_widgets/services/home_widget_bridge.dart';
+import 'package:in4up/features/home_widgets/services/spotlight_selector.dart';
 import 'package:in4up/features/home_widgets/services/widget_action_router.dart';
 import 'package:in4up/features/home_widgets/services/widget_snapshot_builder.dart';
+import 'package:in4up/features/home_widgets/services/widget_srs_reconciler.dart';
 import 'package:in4up/models/learning_activity.dart';
+import 'package:in4up/models/skill_review_data.dart';
 import 'package:in4up/models/word_entry.dart';
+import 'package:in4up/providers/vocabulary_provider.dart';
 
 class _FakeWidgetActionHost implements WidgetActionHost {
   bool ready = true;
@@ -371,6 +376,20 @@ void main() {
           snap.labels.skillListen,
           snap.labels.skillRead,
           snap.labels.dueCountBadge,
+          snap.labels.rateAgainLabel,
+          snap.labels.rateSeenNextLabel,
+          snap.labels.rateLaterLabel,
+          snap.labels.rateMasteredLabel,
+          snap.labels.undoLabel,
+          snap.labels.tapToFlipHint,
+          snap.labels.dueUnitLabel,
+          snap.labels.allDoneBadge,
+          snap.labels.spotlightHeader,
+          snap.labels.spotlightEmptyHint,
+          snap.labels.spotlightReasonLapse,
+          snap.labels.spotlightReasonFresh,
+          snap.labels.spotlightReasonFading,
+          snap.labels.spotlightNextLabel,
           snap.streak.headline,
           snap.streak.todaySummary,
           snap.streak.weekWindowSummary,
@@ -378,6 +397,7 @@ void main() {
           snap.resume.listen!.subtitle,
           snap.resume.read!.subtitle,
           for (final slot in snap.quickSlots) slot.label,
+          for (final sp in snap.spotlight) sp.reasonLabel,
         ];
 
         for (final value in chromeValues) {
@@ -408,6 +428,13 @@ void main() {
       );
       expect(manifest, contains('com.in4up.widgets.FlashcardSrsWidgetProvider'));
       expect(manifest, contains('com.in4up.widgets.StreakPulseWidgetProvider'));
+      expect(manifest, contains('com.in4up.widgets.WordSpotlightWidgetProvider'));
+      expect(manifest, contains('com.in4up.widgets.ACTION_GRADE_AGAIN'));
+      expect(manifest, contains('com.in4up.widgets.ACTION_GRADE_LATER'));
+      expect(manifest, contains('com.in4up.widgets.ACTION_GRADE_MASTERED'));
+      expect(manifest, contains('com.in4up.widgets.ACTION_UNDO_GRADE'));
+      expect(manifest, contains('com.in4up.widgets.ACTION_SPOTLIGHT_NEXT'));
+      expect(manifest, contains('com.in4up.widgets.ACTION_SPOTLIGHT_MASTERED'));
       expect(manifest, contains('com.in4up.widgets.ScreenTranslateTileService'));
       expect(manifest, contains('com.in4up.widgets.VoiceCaptureTileService'));
       expect(manifest, contains('android:resource="@xml/shortcuts"'));
@@ -426,6 +453,7 @@ void main() {
         'android/app/src/main/res/layout/widget_continue_learning.xml',
         'android/app/src/main/res/layout/widget_flashcard_srs.xml',
         'android/app/src/main/res/layout/widget_streak_pulse.xml',
+        'android/app/src/main/res/layout/widget_word_spotlight.xml',
       ];
       for (final path in layoutFiles) {
         final xml = File(path).readAsStringSync();
@@ -543,6 +571,7 @@ void main() {
         'ios/In4UpWidgets/ContinueLearningWidget.swift',
         'ios/In4UpWidgets/FlashcardSrsWidget.swift',
         'ios/In4UpWidgets/StreakPulseWidget.swift',
+        'ios/In4UpWidgets/WordSpotlightWidget.swift',
         'ios/In4UpWidgets/In4UpWidgetsBundle.swift',
       ];
       for (final path in swiftFiles) {
@@ -563,9 +592,258 @@ void main() {
       expect(flashcardSwift, contains('readDots'));
       expect(flashcardSwift, contains('FlipFlashcardIntent'));
       expect(flashcardSwift, contains('NextFlashcardIntent'));
+      expect(flashcardSwift, contains('GradeFlashcardAgainIntent'));
+      expect(flashcardSwift, contains('GradeFlashcardLaterIntent'));
+      expect(flashcardSwift, contains('GradeFlashcardMasteredIntent'));
       expect(
         flashcardSwift,
         contains('#available(iOSApplicationExtension 17.0, *)'),
+      );
+
+      final spotlightSwift =
+          File('ios/In4UpWidgets/WordSpotlightWidget.swift').readAsStringSync();
+      expect(spotlightSwift, contains('in4up_word_spotlight'));
+      expect(spotlightSwift, contains('NextSpotlightWordIntent'));
+      expect(spotlightSwift, contains('MasterSpotlightWordIntent'));
+
+      final androidPlugin = File(
+        'android/app/src/main/kotlin/com/in4up/widgets/HomeWidgetPlugin.kt',
+      ).readAsStringSync();
+      final iosDelegate =
+          File('ios/Runner/AppDelegate.swift').readAsStringSync();
+      expect(androidPlugin, contains('"drainSrsJournal"'));
+      expect(androidPlugin, contains('"word_spotlight"'));
+      expect(iosDelegate, contains('"drainSrsJournal"'));
+      expect(iosDelegate, contains('"word_spotlight"'));
+    });
+  });
+
+  group('PLAN-054 · ADR-0048: In-Widget Micro-SRS Grading & Word Spotlight', () {
+    test('Golden Rule #2: applyWidgetOutcomeToEntry updates visual skills via SM-2 without touching listenData', () {
+      final past = DateTime.utc(2026, 11, 20, 8, 0);
+      final now = DateTime.utc(2026, 11, 25, 10, 0);
+
+      final entry = WordEntry(
+        id: 'w_sati',
+        word: 'sati',
+        meaning: 'chánh niệm',
+        understandData: SkillReviewData(
+          score: 0.5,
+          repetitions: 2,
+          interval: 3,
+          nextReview: past,
+          totalReviews: 4,
+          correctReviews: 3,
+        ),
+        listenData: SkillReviewData(
+          score: 0.42,
+          repetitions: 3,
+          interval: 5,
+          nextReview: past,
+          totalReviews: 7,
+          correctReviews: 5,
+        ),
+        readData: SkillReviewData(
+          score: 0.6,
+          repetitions: 1,
+          interval: 1,
+          nextReview: past,
+          totalReviews: 2,
+          correctReviews: 2,
+        ),
+      );
+
+      // 1) `later` (Good recall q=4): advances understandData & due readData; listenData MUST stay untouched!
+      expect(
+        VocabularyProvider.applyWidgetOutcomeToEntry(
+          entry,
+          outcome: 'later',
+          actedAt: now,
+        ),
+        isTrue,
+      );
+      expect(entry.understandData.repetitions, greaterThan(2));
+      expect(entry.readData.repetitions, greaterThan(1));
+      expect(entry.listenData.score, closeTo(0.42, 0.0001));
+      expect(entry.listenData.repetitions, 3);
+      expect(entry.listenData.totalReviews, 7);
+      expect(entry.isRetiredFromWidget, isFalse);
+
+      // 2) `mastered`: retires word from widget/auto-due queue without deleting or faking listenData!
+      expect(
+        VocabularyProvider.applyWidgetOutcomeToEntry(
+          entry,
+          outcome: 'mastered',
+          actedAt: now,
+        ),
+        isTrue,
+      );
+      expect(entry.isRetiredFromWidget, isTrue);
+      expect(entry.isDue, isFalse);
+      expect(entry.listenData.score, closeTo(0.42, 0.0001));
+      expect(entry.listenData.totalReviews, 7);
+
+      // Additive JSON round-trip preserves widgetRetiredAt & glanceCount
+      entry.glanceCount = 5;
+      final roundTrip = WordEntry.fromJson(entry.toJson());
+      expect(roundTrip.isRetiredFromWidget, isTrue);
+      expect(roundTrip.glanceCount, 5);
+
+      // 3) `again` (q=1): clears retirement and resets understandData repetitions to 0
+      expect(
+        VocabularyProvider.applyWidgetOutcomeToEntry(
+          entry,
+          outcome: 'again',
+          actedAt: now,
+        ),
+        isTrue,
+      );
+      expect(entry.isRetiredFromWidget, isFalse);
+      expect(entry.understandData.repetitions, 0);
+      expect(entry.listenData.totalReviews, 7);
+    });
+
+    test('SpotlightSelector prioritizes lapse (45%), fresh <=48h (30%), fading (25%) and excludes retired words', () {
+      final now = DateTime.utc(2026, 11, 25, 12, 0);
+      final words = <WordEntry>[
+        // Retired word — MUST be excluded
+        WordEntry(
+          id: 'retired_1',
+          word: 'mastered_word',
+          meaning: 'đã thuộc lòng',
+          widgetRetiredAt: now.subtract(const Duration(hours: 2)),
+        ),
+        // Blind-spot / low-accuracy words (`lapse`)
+        for (int i = 0; i < 6; i++)
+          WordEntry(
+            id: 'lapse_$i',
+            word: 'lapse_word_$i',
+            meaning: 'nghĩa điểm mù $i',
+            createdAt: now.subtract(const Duration(days: 14)),
+            understandData: SkillReviewData(
+              score: 0.15,
+              totalReviews: 5,
+              correctReviews: 1,
+            ),
+          ),
+        // Newly saved words in last 48h (`fresh`)
+        for (int i = 0; i < 5; i++)
+          WordEntry(
+            id: 'fresh_$i',
+            word: 'fresh_word_$i',
+            meaning: 'nghĩa mới lưu $i',
+            createdAt: now.subtract(Duration(hours: 4 + i)),
+            understandData: SkillReviewData(
+              score: 0.5,
+              totalReviews: 1,
+              correctReviews: 1,
+            ),
+          ),
+        // Older due/fading words (`fading`)
+        for (int i = 0; i < 5; i++)
+          WordEntry(
+            id: 'fading_$i',
+            word: 'fading_word_$i',
+            meaning: 'nghĩa sắp phai $i',
+            createdAt: now.subtract(const Duration(days: 20)),
+            understandData: SkillReviewData(
+              score: 0.65,
+              totalReviews: 6,
+              correctReviews: 5,
+              nextReview: now.subtract(const Duration(days: 1)),
+            ),
+          ),
+      ];
+
+      final picked = SpotlightSelector.select(words, maxItems: 10, now: now);
+      expect(picked.length, 10);
+      expect(picked.any((c) => c.entry.id == 'retired_1'), isFalse);
+
+      final lapseCount =
+          picked.where((c) => c.reason == SpotlightSalienceReason.lapse).length;
+      final freshCount =
+          picked.where((c) => c.reason == SpotlightSalienceReason.fresh).length;
+      final fadingCount = picked
+          .where((c) => c.reason == SpotlightSalienceReason.fading)
+          .length;
+
+      expect(lapseCount, 5);
+      expect(freshCount, 3);
+      expect(fadingCount, 2);
+    });
+
+    test('HomeWidgetSrsReconciler deduplicates eventIds idempotently across batches', () async {
+      final reconciler = HomeWidgetSrsReconciler();
+      reconciler.resetForTest();
+
+      final appliedIds = <String>[];
+      final rawJson = jsonEncode(<Map<String, Object?>>[
+        <String, Object?>{
+          'eventId': 'evt_1',
+          'wordId': 'w_1',
+          'word': 'metta',
+          'outcome': 'later',
+          'actedAtEpochMs': 1764060000100,
+        },
+        // Duplicate inside same payload
+        <String, Object?>{
+          'eventId': 'evt_1',
+          'wordId': 'w_1',
+          'word': 'metta',
+          'outcome': 'later',
+          'actedAtEpochMs': 1764060000100,
+        },
+        <String, Object?>{
+          'eventId': 'evt_2',
+          'wordId': 'w_2',
+          'word': 'karuna',
+          'outcome': 'mastered',
+          'actedAtEpochMs': 1764060000200,
+        },
+      ]);
+
+      final parsed = WidgetSrsJournalEvent.parseJournalJson(rawJson);
+      expect(parsed.length, 2);
+
+      final firstRun = await reconciler.reconcileEvents(
+        events: parsed,
+        applyToVocab: (event) {
+          appliedIds.add('${event.eventId}:${event.outcome.wireName}');
+          return true;
+        },
+        persistIds: false,
+      );
+      expect(firstRun, 2);
+      expect(appliedIds, <String>['evt_1:later', 'evt_2:mastered']);
+
+      // Re-reconciling the same events MUST be a strict no-op (0 double-grades)
+      final secondRun = await reconciler.reconcileEvents(
+        events: parsed,
+        applyToVocab: (event) {
+          appliedIds.add('DUPLICATE_${event.eventId}');
+          return true;
+        },
+        persistIds: false,
+      );
+      expect(secondRun, 0);
+      expect(appliedIds.length, 2);
+    });
+
+    test('quick_grade fallback deep-link parses valid outcomes and rejects unknown outcomes', () {
+      final valid = WidgetActionDeepLink.parse(
+        'in4up://action/quick_grade?id=word_42&w=resilient&outcome=mastered&src=ios_widget',
+      );
+      expect(valid, isNotNull);
+      expect(valid!.kind, WidgetActionKind.quickGrade);
+      expect(valid.resourceId, 'word_42');
+      expect(valid.wordHint, 'resilient');
+      expect(valid.quickOutcome, 'mastered');
+
+      expect(
+        WidgetActionDeepLink.parse(
+          'in4up://action/quick_grade?id=word_42&outcome=invalid_grade',
+        ),
+        isNull,
       );
     });
   });

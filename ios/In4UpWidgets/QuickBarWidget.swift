@@ -15,6 +15,15 @@ struct In4UpQuickBarWidgetView: View {
     Array(entry.snapshot.quickSlots.prefix(3))
   }
 
+  private var effectivePillHint: String {
+    if entry.snapshot.quickBarSpotlightEnabled,
+       let item = entry.activeSpotlightItem,
+       !item.meaning.isEmpty {
+      return "\(item.word) · \(item.meaning)"
+    }
+    return entry.snapshot.labels.searchHint
+  }
+
   var body: some View {
     Group {
       if #available(iOSApplicationExtension 16.0, *) {
@@ -61,7 +70,7 @@ struct In4UpQuickBarWidgetView: View {
         }
       }
 
-      Text(entry.snapshot.labels.searchHint)
+      Text(effectivePillHint)
         .font(.system(size: 12.5, weight: .semibold))
         .foregroundColor(.white)
         .lineLimit(2)
@@ -98,13 +107,13 @@ struct In4UpQuickBarWidgetView: View {
               .font(.system(size: 14, weight: .bold))
               .foregroundColor(.white)
           }
-          Text(entry.snapshot.labels.searchHint)
+          Text(effectivePillHint)
             .font(.system(size: 13, weight: .medium))
             .foregroundColor(.white.opacity(0.86))
             .lineLimit(1)
           Spacer(minLength: 4)
-          if entry.snapshot.srs.totalDueCount > 0 {
-            Text(entry.snapshot.labels.dueCountBadge)
+          if entry.effectiveDueCount > 0 {
+            Text(entry.effectiveDueBadge)
               .font(.system(size: 10.5, weight: .bold))
               .foregroundColor(In4UpWidgetTheme.emerald)
               .padding(.horizontal, 7)

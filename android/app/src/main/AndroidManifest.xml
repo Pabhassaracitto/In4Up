@@ -185,6 +185,10 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.in4up.widgets.ACTION_FLIP_CARD" />
                 <action android:name="com.in4up.widgets.ACTION_NEXT_CARD" />
+                <action android:name="com.in4up.widgets.ACTION_GRADE_AGAIN" />
+                <action android:name="com.in4up.widgets.ACTION_GRADE_LATER" />
+                <action android:name="com.in4up.widgets.ACTION_GRADE_MASTERED" />
+                <action android:name="com.in4up.widgets.ACTION_UNDO_GRADE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -201,6 +205,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_streak_pulse_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.in4up.widgets.WordSpotlightWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_spotlight_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.in4up.widgets.ACTION_SPOTLIGHT_NEXT" />
+                <action android:name="com.in4up.widgets.ACTION_SPOTLIGHT_MASTERED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_word_spotlight_info" />
         </receiver>
 
         <!-- PLAN-050 · ADR-0040 — 2 Ô Cài đặt nhanh (Quick Settings Tiles) -->

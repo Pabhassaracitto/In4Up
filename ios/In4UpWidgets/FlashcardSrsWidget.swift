@@ -2,13 +2,14 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// MARK: - PLAN-050 P4 · ADR-0040 — #3 Flashcard & SRS Garden Widget (`in4up_flashcard_srs`)
+// MARK: - PLAN-050 · PLAN-054 · ADR-0040 · ADR-0048 — #3 Flashcard & SRS Garden Widget
 //
 // Golden Rule #2: Preserves the 3 separate SM-2 skill scores (`Understand`,
 // `Listen`, `Read`) as distinct dot indicators (`understandDots`, `listenDots`,
 // `readDots`), never averaging them.
-// Q3: On iOS 17+, `FlipFlashcardIntent` & `NextFlashcardIntent` flip meaning
-// and cycle preview cards directly on the Home Screen without opening the app.
+// On iOS 17+, supports direct in-widget flip (`FlipFlashcardIntent`), next preview
+// (`NextFlashcardIntent`), 3-button micro-SRS grading (`GradeFlashcardAgainIntent`,
+// `GradeFlashcardLaterIntent`, `GradeFlashcardMasteredIntent`), and 1-tap undo.
 
 struct In4UpFlashcardSrsWidgetView: View {
   let entry: In4UpWidgetEntry
@@ -16,6 +17,14 @@ struct In4UpFlashcardSrsWidgetView: View {
 
   private var reviewURL: URL {
     In4UpWidgetTheme.safeURL("in4up://action/review_due?mode=srs&src=ios_widget")
+  }
+
+  private func quickGradeURL(card: WidgetFlashcardItem, outcome: String) -> URL {
+    let encodedId = card.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+    let encodedWord = card.word.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+    return In4UpWidgetTheme.safeURL(
+      "in4up://action/quick_grade?id=\(encodedId)&w=\(encodedWord)&outcome=\(outcome)&src=ios_widget"
+    )
   }
 
   var body: some View {
@@ -46,7 +55,7 @@ struct In4UpFlashcardSrsWidgetView: View {
           .font(.system(size: 11, weight: .bold))
           .foregroundColor(In4UpWidgetTheme.emerald)
         Spacer()
-        Text("\(entry.snapshot.srs.totalDueCount)")
+        Text("\(entry.effectiveDueCount)")
           .font(.system(size: 10.5, weight: .bold))
           .foregroundColor(.black)
           .padding(.horizontal, 6)
@@ -83,10 +92,20 @@ struct In4UpFlashcardSrsWidgetView: View {
           if #available(iOSApplicationExtension 17.0, *) {
             Button(intent: FlipFlashcardIntent()) {
               Image(systemName: entry.isCardFlipped ? "eye.slash.fill" : "eye.fill")
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 10.5, weight: .bold))
                 .foregroundColor(.white)
                 .padding(5)
-                .background(Color.white.opacity(0.16))
+                .background(Color.white.opacity(0.14))
+                .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+
+            Button(intent: NextFlashcardIntent()) {
+              Image(systemName: "forward.end.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(.white)
+                .padding(5)
+                .background(Color.white.opacity(0.14))
                 .clipShape(Circle())
             }
             .buttonStyle(.plain)
@@ -96,7 +115,7 @@ struct In4UpFlashcardSrsWidgetView: View {
         Spacer(minLength: 0)
         Text(entry.snapshot.labels.srsEmptyHint)
           .font(.system(size: 11.5, weight: .medium))
-          .foregroundColor(.white.opacity(0.76))
+          .foregroundColor(.white.opacity(0.78))
           .lineLimit(3)
         Spacer(minLength: 0)
       }
@@ -107,7 +126,7 @@ struct In4UpFlashcardSrsWidgetView: View {
 
   private var mediumView: some View {
     let labels = entry.snapshot.labels
-    return VStack(alignment: .leading, spacing: 7) {
+    return VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 6) {
         Image(systemName: "leaf.fill")
           .font(.system(size: 11, weight: .bold))
@@ -117,69 +136,38 @@ struct In4UpFlashcardSrsWidgetView: View {
           .foregroundColor(In4UpWidgetTheme.emerald)
           .lineLimit(1)
         Spacer()
-        Text(labels.dueCountBadge)
-          .font(.system(size: 10, weight: .bold))
-          .foregroundColor(In4UpWidgetTheme.emerald)
-          .padding(.horizontal, 7)
-          .padding(.vertical, 2)
-          .background(In4UpWidgetTheme.emerald.opacity(0.16))
-          .clipShape(Capsule())
+        if #available(iOSApplicationExtension 17.0, *), entry.hasUndo {
+          Button(intent: UndoFlashcardGradeIntent()) {
+            HStack(spacing: 3) {
+              Image(systemName: "arrow.uturn.backward")
+                .font(.system(size: 9.5, weight: .bold))
+              Text(labels.undoLabel)
+                .font(.system(size: 10, weight: .bold))
+                .lineLimit(1)
+            }
+            .foregroundColor(.white.opacity(0.88))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(In4UpWidgetTheme.cardSurface)
+            .clipShape(Capsule())
+          }
+          .buttonStyle(.plain)
+        }
+        Link(destination: reviewURL) {
+          Text(entry.effectiveDueBadge)
+            .font(.system(size: 10, weight: .bold))
+            .foregroundColor(In4UpWidgetTheme.emerald)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(In4UpWidgetTheme.emerald.opacity(0.16))
+            .clipShape(Capsule())
+        }
       }
 
       if let card = entry.activeCard {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-          Text(card.word)
-            .font(.system(size: 17, weight: .bold))
-            .foregroundColor(.white)
-            .lineLimit(1)
-          if !card.ipa.isEmpty {
-            Text(card.ipa)
-              .font(.system(size: 12, weight: .regular))
-              .foregroundColor(.white.opacity(0.62))
-              .lineLimit(1)
-          }
-          Spacer(minLength: 0)
-        }
-
-        if entry.isCardFlipped {
-          Text(card.meaning)
-            .font(.system(size: 12.5, weight: .semibold))
-            .foregroundColor(In4UpWidgetTheme.emerald)
-            .lineLimit(2)
-        } else if !card.example.isEmpty {
-          Text(card.example)
-            .font(.system(size: 11.5, weight: .regular))
-            .foregroundColor(.white.opacity(0.72))
-            .lineLimit(1)
-        } else {
-          Text("••••••")
-            .font(.system(size: 11.5, weight: .medium))
-            .foregroundColor(.white.opacity(0.32))
-            .lineLimit(1)
-        }
-
-        HStack(spacing: 5) {
-          SkillAxisBadgeView(
-            label: labels.skillUnderstand,
-            dots: card.understandDots,
-            accent: In4UpWidgetTheme.indigo
-          )
-          SkillAxisBadgeView(
-            label: labels.skillListen,
-            dots: card.listenDots,
-            accent: In4UpWidgetTheme.cyan
-          )
-          SkillAxisBadgeView(
-            label: labels.skillRead,
-            dots: card.readDots,
-            accent: In4UpWidgetTheme.emerald
-          )
-          Spacer(minLength: 0)
-        }
-
+        cardBody(card: card, labels: labels)
         Spacer(minLength: 0)
-
-        actionRow(labels: labels)
+        triageRow(card: card, labels: labels)
       } else {
         Spacer(minLength: 0)
         Text(labels.srsEmptyHint)
@@ -207,59 +195,162 @@ struct In4UpFlashcardSrsWidgetView: View {
   }
 
   @ViewBuilder
-  private func actionRow(labels: WidgetChromeLabels) -> some View {
-    HStack(spacing: 6) {
-      if #available(iOSApplicationExtension 17.0, *) {
-        Button(intent: FlipFlashcardIntent()) {
-          HStack(spacing: 4) {
-            Image(systemName: entry.isCardFlipped ? "eye.slash" : "eye")
-              .font(.system(size: 10.5, weight: .semibold))
-            Text(entry.isCardFlipped ? labels.flipHideLabel : labels.flipShowLabel)
-              .font(.system(size: 11, weight: .semibold))
-              .lineLimit(1)
-          }
+  private func cardBody(card: WidgetFlashcardItem, labels: WidgetChromeLabels) -> some View {
+    let content = VStack(alignment: .leading, spacing: 4) {
+      HStack(alignment: .firstTextBaseline, spacing: 7) {
+        Text(card.word)
+          .font(.system(size: 17, weight: .bold))
           .foregroundColor(.white)
-          .padding(.horizontal, 9)
-          .padding(.vertical, 5)
-          .background(In4UpWidgetTheme.cardSurface)
-          .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-
-        Button(intent: NextFlashcardIntent()) {
-          HStack(spacing: 4) {
-            Image(systemName: "forward.end.fill")
-              .font(.system(size: 10, weight: .semibold))
-            Text(labels.nextCardLabel)
-              .font(.system(size: 11, weight: .semibold))
-              .lineLimit(1)
-          }
-          .foregroundColor(.white)
-          .padding(.horizontal, 9)
-          .padding(.vertical, 5)
-          .background(In4UpWidgetTheme.cardSurface)
-          .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-      }
-
-      Spacer(minLength: 0)
-
-      Link(destination: reviewURL) {
-        HStack(spacing: 4) {
-          Image(systemName: "play.fill")
-            .font(.system(size: 10, weight: .bold))
-          Text(labels.reviewNowLabel)
-            .font(.system(size: 11, weight: .bold))
+          .lineLimit(1)
+        if !card.ipa.isEmpty {
+          Text(card.ipa)
+            .font(.system(size: 11.5, weight: .regular))
+            .foregroundColor(.white.opacity(0.62))
             .lineLimit(1)
         }
-        .foregroundColor(.black)
-        .padding(.horizontal, 11)
-        .padding(.vertical, 5)
-        .background(In4UpWidgetTheme.emerald)
-        .clipShape(Capsule())
+        Spacer(minLength: 0)
+        Text("\(min(entry.currentCardIndex + 1, entry.activeDeck.count))/\(entry.activeDeck.count)")
+          .font(.system(size: 10, weight: .semibold))
+          .foregroundColor(.white.opacity(0.45))
+      }
+
+      if entry.isCardFlipped {
+        Text(
+          card.example.isEmpty ? card.meaning : "\(card.meaning) · \(card.example)"
+        )
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundColor(In4UpWidgetTheme.emerald)
+        .lineLimit(2)
+      } else if !card.example.isEmpty {
+        Text("\(card.example) · \(labels.tapToFlipHint)")
+          .font(.system(size: 11.5, weight: .regular))
+          .foregroundColor(.white.opacity(0.72))
+          .lineLimit(1)
+      } else {
+        Text("••• \(labels.tapToFlipHint)")
+          .font(.system(size: 11.5, weight: .medium))
+          .foregroundColor(.white.opacity(0.55))
+          .lineLimit(1)
+      }
+
+      HStack(spacing: 5) {
+        SkillAxisBadgeView(
+          label: labels.skillUnderstand,
+          dots: card.understandDots,
+          accent: In4UpWidgetTheme.indigo
+        )
+        SkillAxisBadgeView(
+          label: labels.skillListen,
+          dots: card.listenDots,
+          accent: In4UpWidgetTheme.cyan
+        )
+        SkillAxisBadgeView(
+          label: labels.skillRead,
+          dots: card.readDots,
+          accent: In4UpWidgetTheme.emerald
+        )
+        Spacer(minLength: 0)
       }
     }
+    .padding(.horizontal, 9)
+    .padding(.vertical, 6)
+    .background(In4UpWidgetTheme.cardSurface)
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .stroke(In4UpWidgetTheme.cardBorder, lineWidth: 1)
+    )
+    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+    if #available(iOSApplicationExtension 17.0, *) {
+      Button(intent: FlipFlashcardIntent()) {
+        content
+      }
+      .buttonStyle(.plain)
+    } else {
+      content
+    }
+  }
+
+  @ViewBuilder
+  private func triageRow(card: WidgetFlashcardItem, labels: WidgetChromeLabels) -> some View {
+    let againTitle = entry.isPendingAgainRevealForActiveCard
+      ? labels.rateSeenNextLabel
+      : labels.rateAgainLabel
+
+    if #available(iOSApplicationExtension 17.0, *) {
+      HStack(spacing: 6) {
+        Button(intent: GradeFlashcardAgainIntent()) {
+          triagePill(
+            icon: "arrow.counterclockwise",
+            title: againTitle,
+            tint: In4UpWidgetTheme.amber
+          )
+        }
+        .buttonStyle(.plain)
+
+        Button(intent: GradeFlashcardLaterIntent()) {
+          triagePill(
+            icon: "clock",
+            title: labels.rateLaterLabel,
+            tint: In4UpWidgetTheme.cyan
+          )
+        }
+        .buttonStyle(.plain)
+
+        Button(intent: GradeFlashcardMasteredIntent()) {
+          triagePill(
+            icon: "checkmark",
+            title: labels.rateMasteredLabel,
+            tint: In4UpWidgetTheme.emerald
+          )
+        }
+        .buttonStyle(.plain)
+      }
+    } else {
+      HStack(spacing: 6) {
+        Link(destination: quickGradeURL(card: card, outcome: "again")) {
+          triagePill(
+            icon: "arrow.counterclockwise",
+            title: labels.rateAgainLabel,
+            tint: In4UpWidgetTheme.amber
+          )
+        }
+        Link(destination: quickGradeURL(card: card, outcome: "later")) {
+          triagePill(
+            icon: "clock",
+            title: labels.rateLaterLabel,
+            tint: In4UpWidgetTheme.cyan
+          )
+        }
+        Link(destination: quickGradeURL(card: card, outcome: "mastered")) {
+          triagePill(
+            icon: "checkmark",
+            title: labels.rateMasteredLabel,
+            tint: In4UpWidgetTheme.emerald
+          )
+        }
+      }
+    }
+  }
+
+  private func triagePill(icon: String, title: String, tint: Color) -> some View {
+    HStack(spacing: 4) {
+      Image(systemName: icon)
+        .font(.system(size: 9.5, weight: .bold))
+      Text(title)
+        .font(.system(size: 10.5, weight: .bold))
+        .lineLimit(1)
+    }
+    .foregroundColor(tint)
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 6)
+    .padding(.horizontal, 5)
+    .background(tint.opacity(0.16))
+    .overlay(
+      RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .stroke(tint.opacity(0.42), lineWidth: 1)
+    )
+    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
   }
 
   private func compactDots(_ count: Int, color: Color) -> some View {
@@ -325,7 +416,7 @@ struct In4UpFlashcardSrsWidget: Widget {
       In4UpFlashcardSrsWidgetView(entry: entry)
     }
     .configurationDisplayName("Flashcard & SRS Garden")
-    .description("Flip vocabulary meanings on your Home Screen and track Understand · Listen · Read skills.")
+    .description("Flip meanings and grade vocabulary cards right on your Home Screen.")
     .supportedFamilies(Self.families)
   }
 }

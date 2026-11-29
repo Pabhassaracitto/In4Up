@@ -13,12 +13,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/widget_quick_action.dart';
 import '../models/widget_snapshot.dart';
 
-/// Định danh 4 loại Home Screen Widget phía Android `com.in4up.widgets.*`.
+/// Định danh 5 loại Home Screen Widget phía Android `com.in4up.widgets.*` & iOS `WidgetKit`.
 enum HomeWidgetKind {
   quickBar('quick_bar'),
   continueLearning('continue_learning'),
   flashcardSrs('flashcard_srs'),
-  streakPulse('streak_pulse');
+  streakPulse('streak_pulse'),
+  wordSpotlight('word_spotlight');
 
   const HomeWidgetKind(this.wireKey);
 
@@ -56,6 +57,8 @@ class HomeWidgetBridge {
 
   static const MethodChannel _channel = MethodChannel('in4up/home_widget');
   static const String quickSlotsPrefsKey = 'home_widget_quick_slots_v1';
+  static const String quickBarSpotlightPrefsKey =
+      'home_widget_quick_bar_spotlight_v1';
 
   final ValueNotifier<int> configRevision = ValueNotifier<int>(0);
 
@@ -103,6 +106,39 @@ class HomeWidgetBridge {
     }
     configRevision.value++;
     return normalized;
+  }
+
+  /// PLAN-054: Đọc tuỳ chọn hiển thị gợi từ vựng luân phiên trên ô tìm kiếm Thanh 4×1.
+  Future<bool> loadQuickBarSpotlightEnabled() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(quickBarSpotlightPrefsKey) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// PLAN-054: Bật/tắt gợi từ vựng luân phiên trên ô tìm kiếm Thanh 4×1.
+  Future<bool> saveQuickBarSpotlightEnabled(bool enabled) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(quickBarSpotlightPrefsKey, enabled);
+    } catch (_) {}
+    configRevision.value++;
+    return enabled;
+  }
+
+  /// PLAN-054 (ADR-0048): Xả nguyên tử hàng đợi sự kiện chấm thẻ ngoại tuyến
+  /// (`pending_srs_journal_v1`) từ Native Store về Flutter để đồng bộ SM-2.
+  Future<String?> drainPendingSrsJournal() async {
+    if (!isNativeWidgetHost) return null;
+    try {
+      return await _channel.invokeMethod<String>('drainSrsJournal');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
   }
 
   /// Đẩy bản chụp `WidgetSnapshot` sang Native và làm mới mọi Widget đang ghim.

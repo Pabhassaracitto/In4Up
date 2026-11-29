@@ -24,10 +24,12 @@ import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../screens/listen_mode/models/recent_audio.dart';
 import '../../../screens/listen_mode/services/recent_audio_service.dart';
+import '../../../screens/memory_mode/memory_provider.dart';
 import '../../../screens/read_mode/models/recent_file.dart';
 import '../../../screens/read_mode/services/recent_files_service.dart';
 import 'home_widget_bridge.dart';
 import 'widget_snapshot_builder.dart';
+import 'widget_srs_reconciler.dart';
 
 class HomeWidgetSyncCoordinator with WidgetsBindingObserver {
   HomeWidgetSyncCoordinator({
@@ -74,8 +76,8 @@ class HomeWidgetSyncCoordinator with WidgetsBindingObserver {
     HomeWidgetBridge.instance.configRevision.addListener(_onConfigChanged);
     _observedListenables.add(HomeWidgetBridge.instance.configRevision);
 
-    // Đồng bộ lần đầu sau khi khung giao diện đầu tiên đã vẽ xong.
-    scheduleSync();
+    // Xả nhật ký chấm thẻ ngoại tuyến từ màn hình chính trước, rồi đồng bộ snapshot mới.
+    unawaited(_reconcileAndSync());
   }
 
   void detach() {
@@ -105,6 +107,39 @@ class HomeWidgetSyncCoordinator with WidgetsBindingObserver {
       // Người dùng vừa rời ứng dụng ra màn hình chính: cập nhật tức thì!
       unawaited(syncNow(force: true, refreshRecents: true));
     } else if (state == AppLifecycleState.resumed) {
+      // Người dùng quay lại ứng dụng sau khi chấm từ trên Widget màn hình chính:
+      // xả nhật ký ngoại tuyến trước khi dựng lại snapshot mới.
+      unawaited(_reconcileAndSync());
+    }
+  }
+
+  Future<void> _reconcileAndSync() async {
+    if (_disposed || !HomeWidgetBridge.instance.isNativeWidgetHost) return;
+    final ctx = _context;
+    if (ctx == null || !ctx.mounted) return;
+    var appliedCount = 0;
+    try {
+      final rawJournal =
+          await HomeWidgetBridge.instance.drainPendingSrsJournal();
+      if (!_disposed &&
+          ctx.mounted &&
+          rawJournal != null &&
+          rawJournal.trim().isNotEmpty &&
+          rawJournal.trim() != '[]') {
+        final vocab = Provider.of<VocabularyProvider>(ctx, listen: false);
+        appliedCount = await HomeWidgetSrsReconciler.instance.reconcileRawJson(
+          rawJson: rawJournal,
+          vocab: vocab,
+          memoryController: MemoryProvider.controller,
+        );
+      }
+    } catch (_) {
+      // Không để lỗi đọc journal ngoại tuyến làm gián đoạn ứng dụng.
+    }
+    if (_disposed) return;
+    if (appliedCount > 0) {
+      await syncNow(force: true);
+    } else {
       scheduleSync();
     }
   }
@@ -150,14 +185,20 @@ class HomeWidgetSyncCoordinator with WidgetsBindingObserver {
       final listenInput = _resolveListenInput(ctx, forceExactPosition: force);
       final readInput = _resolveReadInput(ctx);
       final quickSlots = await HomeWidgetBridge.instance.loadQuickBarSlots();
+      final quickBarSpotlight =
+          await HomeWidgetBridge.instance.loadQuickBarSpotlightEnabled();
       if (_disposed || !ctx.mounted) return;
 
       final streakSnap = focus.snapshot();
+      final retiredCount = vocab.widgetRetiredWords.length;
       final snapshot = WidgetSnapshotBuilder.build(
         localeCode: localeCode,
         streakSnapshot: streakSnap,
         dueWords: vocab.dueWords,
         fallbackWords: vocab.allWords,
+        allWords: vocab.allWords,
+        quickBarSpotlightEnabled: quickBarSpotlight,
+        retiredVocabCount: retiredCount,
         dueLhbCount: lhbDue,
         listenSource: listenInput,
         readSource: readInput,
@@ -179,6 +220,9 @@ class HomeWidgetSyncCoordinator with WidgetsBindingObserver {
         streakSnapshot: streakSnap,
         dueWords: vocab.dueWords,
         fallbackWords: vocab.allWords,
+        allWords: vocab.allWords,
+        quickBarSpotlightEnabled: quickBarSpotlight,
+        retiredVocabCount: retiredCount,
         dueLhbCount: lhbDue,
         listenSource: _resolveListenInput(ctx, forceExactPosition: true),
         readSource: readInput,

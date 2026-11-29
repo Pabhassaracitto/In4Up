@@ -4367,5 +4367,10 @@
   "Văn bản được giữ lại. Bản sao đã đồng bộ sang Nghe hoặc đã xuất không bị xoá.": "The text will be kept. Copies synced to Listen or exported will not be deleted.",
   "Hỗ trợ WAV PCM 16-bit, 16 kHz mono, tối đa 1 giờ và 512 MiB. Cần model Whisper offline.": "Supports 16-bit PCM WAV, 16 kHz mono, up to 1 hour and 512 MiB. An offline Whisper model is required.",
   "Xoá tệp nhập dở?": "Delete incomplete imports?",
-  "Chỉ xoá dữ liệu nhập chưa hoàn tất; tệp gốc và phiên đã tạo không bị xoá.": "Only incomplete import data is deleted; original files and completed sessions are not deleted."
+  "Chỉ xoá dữ liệu nhập chưa hoàn tất; tệp gốc và phiên đã tạo không bị xoá.": "Only incomplete import data is deleted; original files and completed sessions are not deleted.",
+  "Chưa có model Whisper offline phù hợp với ngôn ngữ nguồn.": "No offline Whisper model is available for the source language.",
+  "Nhận dạng đang bận. Hãy đợi tác vụ hiện tại kết thúc.": "Recognition is busy. Wait for the current task to finish.",
+  "Tệp WAV không hợp lệ hoặc vượt giới hạn được hỗ trợ.": "The WAV file is invalid or exceeds the supported limits.",
+  "Không thể đọc hoặc lưu tệp. Kiểm tra quyền và dung lượng trống.": "Could not read or save the file. Check permissions and free space.",
+  "Trình chọn tệp và nhận dạng có thể tạo bản sao tạm; tệp gốc không bị xoá.": "The file picker and recognition may create temporary copies; the original file is not deleted."
 }

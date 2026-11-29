@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:in4up/core/language/localized_material.dart';
@@ -7,6 +9,13 @@ import '../../translation/translation_service.dart';
 import '../services/cabin_audio_import.dart';
 import '../services/stts_cabin_service.dart';
 import '../widgets/cabin_save_sheet.dart';
+
+enum _ImportFailure { noModel, busy, activeSession, transcription }
+
+class _ImportException implements Exception {
+  const _ImportException(this.reason);
+  final _ImportFailure reason;
+}
 
 /// Imports a user-selected WAV using the configured languages and offline STT.
 class CabinAudioImportScreen extends StatefulWidget {
@@ -41,14 +50,25 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
         _path = result.files.single.path;
         _name = result.files.single.name;
       });
-    } catch (_) {
-      if (mounted) _error();
+    } catch (error) {
+      if (mounted) _error(error);
     }
   }
 
-  void _error() {
+  void _error(Object error) {
+    final message = switch (error) {
+      _ImportException(reason: _ImportFailure.noModel) =>
+        'Chưa có model Whisper offline phù hợp với ngôn ngữ nguồn.',
+      _ImportException(reason: _ImportFailure.busy) =>
+        'Nhận dạng đang bận. Hãy đợi tác vụ hiện tại kết thúc.',
+      _ImportException(reason: _ImportFailure.activeSession) =>
+        'Dừng phiên Cabin trước khi nhập ghi âm.',
+      FormatException() => 'Tệp WAV không hợp lệ hoặc vượt giới hạn được hỗ trợ.',
+      FileSystemException() => 'Không thể đọc hoặc lưu tệp. Kiểm tra quyền và dung lượng trống.',
+      _ => 'Không thể xử lý tệp WAV. Kiểm tra định dạng và model Whisper offline.',
+    };
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(context.uiText('Không thể xử lý tệp WAV. Kiểm tra định dạng và model Whisper offline.')),
+      content: Text(context.uiText(message)),
     ));
   }
 
@@ -57,13 +77,13 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
     await stt.initialize();
     final cabin = SttsCabinService();
     if (cabin.isListening || cabin.isPaused || cabin.isStartingSystemAudio) {
-      throw StateError('Cabin session active');
+      throw const _ImportException(_ImportFailure.activeSession);
     }
     if (stt.isWhisperBusy || stt.currentProgress.isActive) {
-      throw StateError('STT busy');
+      throw const _ImportException(_ImportFailure.busy);
     }
     final level = stt.bestWhisperLevel(language: language);
-    if (level == null) throw StateError('No offline Whisper model');
+    if (level == null) throw const _ImportException(_ImportFailure.noModel);
     final result = await stt.transcribeFile(path, config: SttConfig(
       preferredEngine: SttEngineType.whisper,
       language: language,
@@ -72,7 +92,7 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
       cacheResults: false,
       generateLrc: false,
     ));
-    if (!result.success) throw StateError('Transcription failed');
+    if (!result.success) throw const _ImportException(_ImportFailure.transcription);
     return [
       for (final segment in result.result.segments)
         CabinImportSegment(start: segment.startDuration,
@@ -138,8 +158,8 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
       if (mounted) Navigator.of(context).pop();
     } on CabinImportCancelled {
       if (mounted) setState(() => _working = false);
-    } catch (_) {
-      if (mounted) { setState(() => _working = false); _error(); }
+    } catch (error) {
+      if (mounted) { setState(() => _working = false); _error(error); }
     } finally {
       _cancellation = null;
     }
@@ -154,6 +174,7 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
         appBar: AppBar(title: Text(context.uiText('Nhập ghi âm WAV'))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Text(context.uiText('Hỗ trợ WAV PCM 16-bit, 16 kHz mono, tối đa 1 giờ và 512 MiB. Cần model Whisper offline.')),
+          Text(context.uiText('Trình chọn tệp và nhận dạng có thể tạo bản sao tạm; tệp gốc không bị xoá.')),
           const SizedBox(height: 12),
           Text('${cabin.sourceLanguage.toUpperCase()} → ${cabin.targetLanguage.toUpperCase()}'),
           const SizedBox(height: 12),

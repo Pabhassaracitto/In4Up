@@ -2798,7 +2798,13 @@ class _MainShellState extends State<MainShell> {
           ),
           Consumer<PlayerProvider>(
             builder: (_, player, __) {
-              if (player.currentSongTitle == null) {
+              // PLAN-057 / ADR-0055: khi đang ở đúng màn phát Tab Nghe
+              // (`_listenModeIndex == 0`), tiêu đề bài nghe đã hiển thị nổi bật
+              // trên `_SongInfoBar` ngay bên dưới ⇒ không lặp lại lần thứ 2 trên
+              // AppBar để giữ thanh tiêu đề thoáng sạch chuẩn Apple Podcasts.
+              final showingListenPlayer =
+                  _currentTab == _PrimaryTab.listen && _listenModeIndex == 0;
+              if (player.currentSongTitle == null || showingListenPlayer) {
                 return const SizedBox(height: 2);
               }
               return Padding(
@@ -2882,6 +2888,13 @@ class _MainShellState extends State<MainShell> {
       // YT-WATCH-QUICK-001 (#5): icon YouTube ĐÃ chuyển lên app bar, sát nút
       // 「Thư viện văn bản」 — bỏ luôn hàng nhãn đơn lẻ «Video thiết bị» bên dưới
       // để tiết kiệm chiều cao cho danh sách video.
+      return const SizedBox.shrink();
+    }
+    if (_listenModeIndex == 0 &&
+        context.watch<PlayerProvider>().currentSongPath != null) {
+      // PLAN-057 / ADR-0055: khi đang phát âm thanh ở Tab Nghe, trả lại ~48pt
+      // chiều cao cho Sóng âm & Karaoke LRC; đổi bài/nguồn đi qua tiêu đề bài
+      // hát (`QuickAudioSheet`) hoặc nút Thư viện âm thanh trên AppBar.
       return const SizedBox.shrink();
     }
     final actions = switch (_listenModeIndex) {

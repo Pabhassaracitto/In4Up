@@ -4380,5 +4380,16 @@
   "Về câu nguồn Cabin": "Return to Cabin source",
   "Xem toàn bộ phiên": "View full session",
   "Tạo bản sao văn bản để ôn tập; không sao chép âm thanh. Xóa phiên Cabin không xóa bản sao này.": "Create a text copy for review; audio is not copied. Deleting the Cabin session will not delete this copy.",
-  "Không tìm thấy câu nguồn trên thiết bị này. Bản sao ôn tập vẫn được giữ.": "The source sentence was not found on this device. Your review copy is still available."
+  "Không tìm thấy câu nguồn trên thiết bị này. Bản sao ôn tập vẫn được giữ.": "The source sentence was not found on this device. Your review copy is still available.",
+  "1 dòng": "1 line",
+  "Giảm cỡ chữ": "Decrease font size",
+  "Tăng cỡ chữ": "Increase font size",
+  "AI & sửa lời": "AI & edit lyrics",
+  "Lời thoại": "Transcript",
+  "Lời thoại ({value0})": "Transcript ({value0})",
+  "Tiện ích phòng nghe": "Listening studio tools",
+  "Đánh dấu mốc hiện tại": "Bookmark current position",
+  "Tạo & sửa lời AI": "Generate & edit AI transcript",
+  "Lặp lại bài nghe": "Repeat track",
+  "Điều khiển bằng giọng nói": "Voice control"
 }

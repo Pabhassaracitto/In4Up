@@ -242,14 +242,29 @@ class _WordMiniPopState extends State<WordMiniPop> {
     super.initState();
     _difficulty = widget.word.userDifficulty;
     _loadInsight();
-    _loadPhrases();
+    if (widget.phraseCandidates.isNotEmpty) {
+      _phraseDictionary = DictionaryService.instance;
+      _phraseDictionary!.resourceRevision.addListener(_invalidatePhrases);
+      _loadPhrases();
+    }
   }
 
+  DictionaryService? _phraseDictionary;
   List<String> _phrases = const [];
 
+  void _invalidatePhrases() {
+    if (mounted && _phrases.isNotEmpty) setState(() => _phrases = const []);
+  }
+
+  @override
+  void dispose() {
+    _phraseDictionary?.resourceRevision.removeListener(_invalidatePhrases);
+    super.dispose();
+  }
+
   Future<void> _loadPhrases() async {
-    if (widget.phraseCandidates.isEmpty) return;
-    final dictionary = DictionaryService.instance;
+    final dictionary = _phraseDictionary;
+    if (dictionary == null) return;
     try {
       await dictionary.ensureInitialized();
       if (!mounted) return;

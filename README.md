@@ -71,9 +71,9 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Work cards on the board | **264** rows — ✅ **138** done · 🔨 **102** in flight · 📋 **20** proposed · 🚫 **4** blocked |
 | Latest release | **[1.31.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.31.0)** — **4/4 platform jobs green** (Android · iOS · Windows · Linux) |
 | App version in `pubspec.yaml` | `1.31.0+34` (`versionCode 34` ⇒ in-place update over 1.30.1-Beta) |
-| Architecture decisions | **72** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0046 (46 numbered decisions) |
+| Architecture decisions | **73** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0046 (46 numbered decisions) |
 | Accepted plans | **54** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Code size | **957** Dart files · **394,706** lines in `lib/` · **429** `*_test.dart` files |
+| Code size | **969** Dart files · **396,617** lines in `lib/` · **437** `*_test.dart` files |
 | Hand-written native code | **7,515** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **634** message keys in `app_en.arb` |
 | CI oracles (15 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `size_guard.yml` (release size budget) |
@@ -428,7 +428,7 @@ flowchart TB
 | Path | What lives there |
 |---|---|
 | `lib/screens/` | Shell, five tabs, Studio modes, tools, settings — **190 files** |
-| `lib/features/` | **29** self-contained domain modules — **549 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **29** self-contained domain modules — **560 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Knowledge MVA + six-axis models, review store, attention, grounding — **35 files** |
 | `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **39 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **16 files** |
@@ -439,8 +439,8 @@ flowchart TB
 | `third_party/` | Submodules `llama.cpp` and `audio.cpp` (checked out by CI before native builds) |
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
-| `docs/` | Governance, Kanban, **54** plans, **72** ADR files, agent skills, handovers, user guide |
-| `test/`, `tool/`, `scripts/` | **429** `*_test.dart` files, i18n tooling, CI helpers, importers |
+| `docs/` | Governance, Kanban, **54** plans, **73** ADR files, agent skills, handovers, user guide |
+| `test/`, `tool/`, `scripts/` | **437** `*_test.dart` files, i18n tooling, CI helpers, importers |
 
 ---
 

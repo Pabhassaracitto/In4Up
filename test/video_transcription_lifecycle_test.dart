@@ -211,6 +211,26 @@ void main() {
     expect(await work!.exists(), isFalse);
   });
 
+  test('known stale local metadata is rejected before extraction', () async {
+    final input = File(p.join(root.path, 'source.mp4'));
+    await input.writeAsString('a different size');
+    final session = FakeSession();
+    var exported = false;
+    final job = VideoTranscriptionJob(
+      session: session, temporaryDirectory: () async => root, freeSpaceProbe: (_) => null,
+      exportAudio: ({required source, required directory, required token, required onProgress}) async {
+        exported = true;
+        return const MediaExportResult(outputPaths: [], sizeBytes: 0);
+      },
+    );
+    final stale = video(input.path).copyWith(sizeBytes: 5);
+    await expectLater(job.run(stale, language: 'en'),
+        throwsA(isA<VideoTranscriptionException>().having(
+          (e) => e.kind, 'kind', VideoTranscriptionError.sourceChanged)));
+    expect(exported, isFalse);
+    expect(session.disposed, isTrue);
+  });
+
   test('local video modified while transcribing cannot publish stale cues', () async {
     final input = File(p.join(root.path, 'original.mp4'));
     await input.writeAsString('original');

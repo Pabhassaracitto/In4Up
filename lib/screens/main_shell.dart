@@ -22,6 +22,7 @@ import '../features/home_widgets/services/home_widget_sync_coordinator.dart';
 import '../features/home_widgets/services/widget_action_router.dart';
 import '../features/ocr/ocr_flow.dart';
 import '../features/screen_translate/screen_translate_channel.dart';
+import '../features/screen_translate/screen_translate_harvest.dart';
 import '../features/screen_translate/screen_translate_permission.dart';
 import '../features/screen_translate/screen_translate_prefs.dart';
 import '../features/cabin/screens/live_cabin_screen.dart';
@@ -279,6 +280,9 @@ class _MainShellState extends State<MainShell> {
       if (!mounted) return;
       final vocabProvider = context.read<VocabularyProvider>();
       VocabularyBridge.init(vocabProvider);
+      // D1 (ADR-0049): engine UI nhận yêu cầu lưu từ từ popup thu hoạch của
+      // overlay dịch màn hình (channel `in4up/screentranslate`).
+      attachScreenTranslateHarvestSaveHandler();
       unawaited(IncomingFileRouter.instance.attachHost(_incomingFileHost));
       WidgetActionRouter.instance.attachHost(_widgetActionHost);
       _homeWidgetSync.attach(context);

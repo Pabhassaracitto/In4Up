@@ -91,6 +91,7 @@ class ScreenTranslateChannel {
     required String targetLanguage,
     String sourceLanguage = 'AUTO',
     bool selectRegion = false,
+    bool harvestMode = false,
     String? locale,
   }) =>
       _boolCall(
@@ -99,6 +100,8 @@ class ScreenTranslateChannel {
           'targetLanguage': targetLanguage,
           'sourceLanguage': sourceLanguage,
           'selectRegion': selectRegion,
+          // D1 (ADR-0049): chạm khối dịch để lưu từ — mặc định tắt.
+          'harvestMode': harvestMode,
           // Locale chrome của app: engine nền dùng để i18n nhãn tiến trình
           // ("Đang nhận dạng chữ…") và thông điệp lỗi. Thiếu khoá này thì
           // service rơi về `vi` và UI tiếng Anh sẽ hiện tiếng Việt.
@@ -131,6 +134,12 @@ class ScreenTranslateChannel {
   Future<bool> setCaptureMode({required bool selectRegion}) => _boolCall(
         ScreenTranslateProtocol.methodSetCaptureMode,
         <String, Object?>{'selectRegion': selectRegion},
+      );
+
+  /// D1 (ADR-0049) — bật/tắt "Thu hoạch từ vựng" ngay khi service chạy.
+  Future<bool> setHarvestMode({required bool enabled}) => _boolCall(
+        ScreenTranslateProtocol.methodSetHarvestMode,
+        <String, Object?>{'harvestMode': enabled},
       );
 
   Future<bool> _boolCall(String method, [Map<String, Object?>? args]) async {

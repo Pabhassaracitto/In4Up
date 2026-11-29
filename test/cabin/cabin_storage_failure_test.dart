@@ -39,15 +39,27 @@ class _Disk implements CabinWavSink {
   Future<void> get done => completion.future;
 }
 
-class _RejectingJournal implements StreamConsumer<List<int>> {
+/// IOSink.flush is a barrier, not stream EOF. A generic StreamConsumer that
+/// waits for EOF deadlocks an empty initial flush; model disk operations directly.
+class _RejectingJournal implements IOSink {
+  final completion = Completer<void>();
+  bool written = false;
+  bool closed = false;
   @override
-  Future<void> addStream(Stream<List<int>> stream) async {
-    await for (final bytes in stream) {
-      if (bytes.isNotEmpty) throw const FileSystemException('journal full');
-    }
+  void writeln([Object? object = '']) { written = true; }
+  @override
+  Future<void> flush() async {
+    if (written) throw const FileSystemException('journal full');
   }
   @override
-  Future<void> close() async {}
+  Future<void> close() async {
+    closed = true;
+    if (!completion.isCompleted) completion.complete();
+  }
+  @override
+  Future<void> get done => completion.future;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -170,15 +182,17 @@ void main() {
   });
 
   test('failed journal flush is caught, marked and closed', () async {
+    final journal = _RejectingJournal();
     final recorder = await CabinSessionRecorder.begin(
       sourceLang: 'en', targetLang: 'vi', engine: 'test', recordAudio: false,
-      openJournal: (_) => IOSink(_RejectingJournal()),
+      openJournal: (_) => journal,
     );
     recorder.addEntry(const CabinTranscriptEntry(
         offset: Duration.zero, sourceText: 'original', translatedText: 'translation'));
     final session = (await recorder.finish())!;
     expect(session.storageIncomplete, isTrue);
     expect(session.entryCount, 1);
+    expect(journal.closed, isTrue);
     // In-memory text is still exported for best-effort salvage.
     expect(File(session.txtPath).readAsStringSync(), contains('original'));
   });

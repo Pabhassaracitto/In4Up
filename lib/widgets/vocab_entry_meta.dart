@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../models/vocabulary_type.dart';
@@ -345,12 +346,15 @@ class VocabEntryEditSheet {
   static Future<void> show(BuildContext context, WordEntry entry) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _VocabEntryEditSheet(entry: entry),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _VocabEntryEditSheet(entry: entry),
+      ),
     );
   }
 }

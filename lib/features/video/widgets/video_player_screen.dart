@@ -7,6 +7,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -20,6 +22,11 @@ import '../services/video_device_channel.dart';
 import '../services/video_library_logic.dart';
 import '../services/video_playback_support.dart';
 import '../services/video_library_service.dart';
+import '../services/video_transcript_store.dart';
+import 'video_subtitle_edit_dialog.dart';
+import 'video_subtitle_sheet.dart';
+import 'video_transcript_confirmation.dart';
+import 'video_transcription_dialog.dart';
 
 class VideoPlayerScreen extends StatefulWidget {
   final VideoInfo video;
@@ -44,6 +51,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   bool _showControls = true;
   double _speed = 1.0;
   List<SubtitleCue> _cues = const [];
+  List<SubtitleCue> _originalCues = const [];
+  VideoTranscript? _generatedTranscript;
+  bool _usingGenerated = false;
+  late final Future<void> _subtitleLoad;
+  late final Future<void> _playerInit;
+  late VideoInfo _transcriptVideo;
+  String? _activeSource;
   SubtitleCue? _currentCue;
   VideoAbLoopState _abLoop = VideoAbLoopState.empty;
   bool _loopRewindPending = false;
@@ -59,12 +73,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     // plugin ⇒ `VideoPlayerController.initialize()` ném `UnimplementedError`
     // và màn hình chỉ hiện "Không phát được video này". Biết trước điều đó để
     // KHÔNG đi vào nhánh lỗi và đưa ra đường xem được thật.
+    _transcriptVideo = widget.video;
     if (!VideoPlaybackSupport.supportsInAppPlayback) {
       _externalOnly = true;
+      _playerInit = Future.value();
     } else {
-      _initPlayer();
+      _playerInit = _initPlayer();
     }
-    _loadSubtitle();
+    _subtitleLoad = _loadSubtitle();
   }
 
   /// Mở tệp bằng trình phát của hệ điều hành (`xdg-open` / `explorer` / `open`).
@@ -97,6 +113,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         try {
           await candidate.initialize();
           selected = candidate;
+          _activeSource = path;
           break;
         } catch (_) {
           await candidate.dispose();
@@ -116,9 +133,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       if (resumeMs > 5000 &&
           resumeMs < controller.value.duration.inMilliseconds - 3000) {
         await controller.seekTo(Duration(milliseconds: resumeMs));
+        if (!mounted) return;
       }
       _resumed = true;
       await controller.play();
+      if (!mounted) return;
       // Lưu vị trí định kỳ để không mất khi app bị kill.
       _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) => _persistPosition());
     } catch (e) {
@@ -128,22 +147,61 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   Future<void> _loadSubtitle() async {
+    var original = <SubtitleCue>[];
     final sub = widget.video.subtitlePath;
-    if (sub == null || sub.isEmpty) return;
-    try {
-      String? readable = sub;
-      if (sub.startsWith('content://')) {
-        readable = await VideoDeviceChannel.copyContentToCache(sub);
+    if (sub != null && sub.isNotEmpty) {
+      try {
+        String? readable = sub;
+        if (sub.startsWith('content://')) {
+          readable = await VideoDeviceChannel.copyContentToCache(sub);
+        }
+        if (readable != null) {
+          final content = await File(readable).readAsString();
+          original = SubtitleParser.parse(content, ext: VideoLibraryLogic.extensionOf(sub));
+        }
+      } catch (_) {
+        // A corrupt or inaccessible subtitle must not prevent video playback.
       }
-      if (readable == null) return;
-      final content = await File(readable).readAsString();
-      final ext = VideoLibraryLogic.extensionOf(sub);
-      final cues = SubtitleParser.parse(content, ext: ext);
-      if (!mounted) return;
-      setState(() => _cues = cues);
-    } catch (_) {
-      // Phụ đề lỗi → bỏ qua, video vẫn phát.
     }
+    VideoTranscript? generated;
+    try {
+      // Inspect the same URI that actually opened, not merely a stale library
+      // scan. Unknown metadata remains best-effort, not a fingerprint.
+      await _playerInit;
+      final source = _activeSource;
+      if (source != null) {
+        var size = 0;
+        DateTime? modified;
+        if (source.startsWith('content://')) {
+          final metadata = await VideoDeviceChannel.sourceMetadata(source);
+          size = metadata?['sizeBytes'] ?? 0;
+          final ms = metadata?['modifiedMs'];
+          if (ms != null) modified = DateTime.fromMillisecondsSinceEpoch(ms);
+        } else {
+          final stat = await File(source).stat();
+          if (stat.type == FileSystemEntityType.file) {
+            size = stat.size;
+            modified = stat.modified;
+          }
+        }
+        _transcriptVideo = widget.video.copyWith(
+          filePath: source,
+          sizeBytes: size > 0 ? size : widget.video.sizeBytes,
+          dateModified: modified,
+        );
+      }
+      generated = await VideoTranscriptStore.instance.load(_transcriptVideo);
+    } catch (error) {
+      debugPrint('[Video] saved transcript unavailable: $error');
+    }
+    if (!mounted) return;
+    setState(() {
+      _originalCues = original;
+      _generatedTranscript = generated;
+      _usingGenerated = generated?.enabled ?? false;
+      _cues = _usingGenerated ? generated!.cues : original;
+      _currentCue = SubtitleParser.cueAt(_cues, _controller?.value.position ?? Duration.zero);
+    });
   }
 
   void _onTick() {
@@ -221,6 +279,170 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       _abLoop = VideoAbLoopState.empty;
       _loopRewindPending = false;
     });
+  }
+
+  Future<void> _seekToSubtitle(
+    VideoPlayerController controller,
+    Duration position,
+  ) async {
+    final duration = controller.value.duration;
+    final target = position < Duration.zero
+        ? Duration.zero
+        : position > duration ? duration : position;
+    final a = _abLoop.a;
+    final b = _abLoop.b;
+    // Do not let an old A–B range undo a seek to a different sentence.
+    if (_abLoop.isActive && a != null && b != null &&
+        (target < a || target >= b)) {
+      _clearLoop();
+    }
+    _loopRewindPending = true;
+    try {
+      await controller.seekTo(target);
+    } catch (error) {
+      debugPrint('[Video] subtitle seek failed: $error');
+    } finally {
+      _loopRewindPending = false;
+    }
+  }
+
+  Future<void> _showSubtitles() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    await _subtitleLoad;
+    if (!mounted) return;
+    while (mounted) {
+      final action = await showModalBottomSheet<Object>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          child: VideoSubtitleSheet(
+            cues: _cues,
+            player: controller,
+            onSeek: (position) => unawaited(_seekToSubtitle(controller, position)),
+            onGenerate: kIsWeb ? null : () => Navigator.pop(sheetContext, 'generate'),
+            onEdit: _usingGenerated ? (index) => Navigator.pop(sheetContext, index) : null,
+            onToggleSource: _generatedTranscript == null || _originalCues.isEmpty
+                ? null : () => Navigator.pop(sheetContext, 'toggle'),
+            onRestorePrevious: _generatedTranscript?.hasPrevious == true
+                ? () => Navigator.pop(sheetContext, 'restore') : null,
+            usingGenerated: _usingGenerated,
+            onCreateInListen: widget.onOpenAudioInListen == null
+                ? null : () => Navigator.pop(sheetContext, 'listen'),
+          ),
+        ),
+      );
+      if (!mounted || action == null) return;
+      if (action == 'generate') {
+        if (_generatedTranscript != null || _originalCues.isNotEmpty) {
+          final confirmed = await confirmVideoTranscriptReplacement(context);
+          if (!mounted) return;
+          if (!confirmed) continue;
+        }
+        await controller.pause();
+        if (!mounted) return;
+        final cues = await showVideoTranscriptionDialog(
+          context, _transcriptVideo.copyWith(duration: controller.value.duration),
+        );
+        if (!mounted) return;
+        if (cues != null) await _saveGeneratedTranscript(cues);
+      } else if (action is int) {
+        if (action < 0 || action >= _cues.length || !_usingGenerated) continue;
+        final edited = await showVideoSubtitleEditDialog(context, _cues[action], controller.value.duration);
+        if (!mounted) return;
+        if (edited != null) {
+          final cues = [..._cues]..[action] = edited;
+          cues.sort((a, b) => a.start.compareTo(b.start));
+          await _saveGeneratedTranscript(cues);
+        }
+      } else if (action == 'restore') {
+        try {
+          final restored = await VideoTranscriptStore.instance.restorePrevious(_transcriptVideo);
+          if (!mounted) return;
+          setState(() {
+            _generatedTranscript = restored;
+            _usingGenerated = true;
+            _cues = restored.cues;
+            _currentCue = SubtitleParser.cueAt(_cues, controller.value.position);
+          });
+        } catch (error) {
+          debugPrint('[Video] restore transcript failed: $error');
+          if (mounted) _subtitleSaveError();
+        }
+      } else if (action == 'toggle') {
+        try {
+          final enabled = !_usingGenerated;
+          await VideoTranscriptStore.instance.setEnabled(_transcriptVideo, enabled);
+          if (!mounted) return;
+          setState(() {
+            _usingGenerated = enabled;
+            _cues = enabled ? _generatedTranscript!.cues : _originalCues;
+            _currentCue = SubtitleParser.cueAt(_cues, controller.value.position);
+          });
+        } catch (error) {
+          debugPrint('[Video] change subtitle source failed: $error');
+          if (mounted) _subtitleSaveError();
+        }
+      } else if (action == 'listen') {
+        await _createTranscriptInListen();
+        return;
+      } else {
+        return;
+      }
+    }
+  }
+
+  Future<void> _saveGeneratedTranscript(List<SubtitleCue> cues) async {
+    try {
+      await VideoTranscriptStore.instance.save(_transcriptVideo, cues);
+      final saved = await VideoTranscriptStore.instance.load(_transcriptVideo);
+      if (saved == null) throw StateError('Saved transcript unavailable');
+      if (!mounted) return;
+      setState(() {
+        _generatedTranscript = saved;
+        _usingGenerated = true;
+        _cues = cues;
+        _currentCue = SubtitleParser.cueAt(cues, _controller?.value.position ?? Duration.zero);
+      });
+    } catch (error) {
+      debugPrint('[Video] save transcript failed: $error');
+      if (mounted) _subtitleSaveError();
+    }
+  }
+
+  void _subtitleSaveError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.uiText('Không lưu được lời tạo tự động'))),
+    );
+  }
+
+  Future<void> _createTranscriptInListen() async {
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Tạo lời trong tab Nghe')),
+        content: Text(dialogContext.uiText(
+          'Xuất toàn bộ âm thanh, chọn mở trong tab Nghe, rồi dùng Tạo lời. Lời tạo ở tab Nghe chưa tự gắn vào video.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.uiText('Hủy')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(dialogContext.uiText('Tiếp tục')),
+          ),
+        ],
+      ),
+    );
+    if (proceed != true || !mounted) return;
+    await exportAudioFromVideo(
+      context,
+      widget.video,
+      openInListenTab: (path) => _openExportedAudioInListen(path),
+    );
   }
 
   Future<void> _openExportedAudioInListen(
@@ -326,6 +548,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
+          if (ready)
+            IconButton(
+              tooltip: context.uiText('Phụ đề'),
+              icon: const Icon(Icons.subtitles_outlined, color: Colors.white),
+              onPressed: _showSubtitles,
+            ),
           // AVTOOL-003 (PLAN-047 P2) — video → âm thanh (nghe trên đường).
           // PSRC-220: vẫn cho tách âm thanh khi không phát được trong app —
           // đây chính là đường dùng được trên Linux.
@@ -689,7 +917,8 @@ class _SubtitleText extends StatelessWidget {
         color: Colors.black.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(
+      // Subtitle text is content, not a translatable UI label.
+      child: material.Text(
         text,
         textAlign: TextAlign.center,
         style: const TextStyle(

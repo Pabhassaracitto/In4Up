@@ -22,6 +22,7 @@ import '../features/home_widgets/services/home_widget_sync_coordinator.dart';
 import '../features/home_widgets/services/widget_action_router.dart';
 import '../features/ocr/ocr_flow.dart';
 import '../features/screen_translate/screen_translate_channel.dart';
+import '../features/screen_translate/screen_translate_harvest.dart';
 import '../features/screen_translate/screen_translate_permission.dart';
 import '../features/screen_translate/screen_translate_prefs.dart';
 import '../features/cabin/screens/live_cabin_screen.dart';
@@ -36,6 +37,7 @@ import '../features/video/widgets/video_library_screen.dart';
 import '../features/media_tools/screens/media_tools_screen.dart';
 import '../features/great_library/ui/great_library_screen.dart';
 import '../core/navigation/shell_navigation_request.dart';
+import '../features/mascot/mascot_bubble_visibility.dart';
 import '../features/mascot/mascot_context_builder.dart';
 import '../features/mascot/mascot_controller.dart';
 import '../features/mascot/mascot_intent_registry.dart';
@@ -76,6 +78,7 @@ import 'listen_mode/services/recent_audio_service.dart';
 import 'listen_mode/speak_mode_screen.dart';
 import 'listen_mode/widgets/audio_library_drawer.dart';
 import 'listen_mode/widgets/mini_player.dart';
+import 'memory_mode/memory_provider.dart';
 import 'memory_mode/remember_workspace_screen.dart';
 import 'read_mode/read_mode_screen.dart';
 import 'read_mode/models/recent_file.dart';
@@ -259,10 +262,12 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _loadShellUiSettings();
-    // MASCOT-004: khôi phục lựa chọn hiển thị bong bóng Sara (sync pref).
-    _mascotBubbleVisible =
-        _storage.getSetting<bool>('mascot_bubble_visible_v1', defaultValue: true) ??
-            true;
+    // MASCOT-004 nâng cấp: khôi phục hiển thị bong bóng Sara qua SINGLETON
+    // (nguồn duy nhất — Cài đặt → «Hiện linh vật Sara» ghi lại được khi đã
+    // ẩn từ sheet; prefs key `mascot_bubble_visible_v1` giữ nguyên).
+    MascotBubbleVisibility.instance.load();
+    _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
+    MascotBubbleVisibility.instance.addListener(_onMascotVisibilityChanged);
     // READ-UI-120: cùng một nguồn cấu hình cho app bar, workspace header và
     // dock đáy. Đổi trong «Giao diện shell» ⇒ setState tức thì, không cần
     // restart app.
@@ -275,6 +280,9 @@ class _MainShellState extends State<MainShell> {
       if (!mounted) return;
       final vocabProvider = context.read<VocabularyProvider>();
       VocabularyBridge.init(vocabProvider);
+      // D1 (ADR-0049): engine UI nhận yêu cầu lưu từ từ popup thu hoạch của
+      // overlay dịch màn hình (channel `in4up/screentranslate`).
+      attachScreenTranslateHarvestSaveHandler();
       unawaited(IncomingFileRouter.instance.attachHost(_incomingFileHost));
       WidgetActionRouter.instance.attachHost(_widgetActionHost);
       _homeWidgetSync.attach(context);
@@ -292,8 +300,18 @@ class _MainShellState extends State<MainShell> {
     if (mounted) setState(() {});
   }
 
+  /// MASCOT-004 nâng cấp: «Hiện linh vật Sara» trong Cài đặt đổi singleton
+  /// ⇒ bong bóng bung lại NGAY, không cần restart.
+  void _onMascotVisibilityChanged() {
+    if (!mounted) return;
+    setState(
+        () => _mascotBubbleVisible = MascotBubbleVisibility.instance.visible);
+  }
+
   @override
   void dispose() {
+    MascotBubbleVisibility.instance
+        .removeListener(_onMascotVisibilityChanged);
     _homeWidgetSync.dispose();
     WidgetActionRouter.instance.detachHost(_widgetActionHost);
     IncomingFileRouter.instance.detachHost(_incomingFileHost);
@@ -818,6 +836,28 @@ class _MainShellState extends State<MainShell> {
           await _handleTool(toolId);
         }
         return;
+      case WidgetActionKind.quickGrade:
+        final outcome = request.quickOutcome;
+        if (outcome != null) {
+          final vocab = Provider.of<VocabularyProvider>(context, listen: false);
+          final applied = vocab.applyWidgetQuickOutcome(
+            request.resourceId ?? '',
+            fallbackWord: request.wordHint,
+            outcome: outcome,
+          );
+          final wordText = request.wordHint ??
+              (request.resourceId != null
+                  ? vocab.findById(request.resourceId!)?.word
+                  : null);
+          if (wordText != null && wordText.isNotEmpty) {
+            await MemoryProvider.controller
+                .applyWidgetOutcomeByWord(wordText, outcome);
+          }
+          if (applied) {
+            _showIncomingSnack('Đã cập nhật trạng thái ôn tập từ vựng');
+          }
+        }
+        return;
     }
   }
 
@@ -1177,6 +1217,11 @@ class _MainShellState extends State<MainShell> {
 
     if (!mounted || toolId == null) return;
     await _storage.recordQuickActionUsage(toolId);
+    // MASCOT-002 nâng cấp (máy thật 2026-11-29): đợi route overlay tools gỡ
+    // bỏ hẳn (frame hiện tại flush xong) rồi mới mở màn đích — push ngay
+    // khi pop có thể treo route mới trên Android («Mở nhanh» bị đơ).
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     await _handleTool(toolId);
   }
 
@@ -1856,10 +1901,34 @@ class _MainShellState extends State<MainShell> {
 
   /// Mở palette «Mở nhanh»: tìm kiếm hợp nhất tab/mode/tool + tệp gần đây +
   /// âm thanh; thực thi qua cùng cơ chế quick actions (hub/_handleTool).
+  ///
+  /// MASCOT-002 nâng cấp (báo lỗi máy thật 2026-11-29: bấm «Mở nhanh» trong
+  /// Tools bị đơ/không ra gì): (a) đợi frame hiện tại flush xong — route
+  /// tools overlay/chat sheet đã gỡ bỏ HẲN trước khi push dialog palette
+  /// (push-during-pop trên Android có thể treo route mới); (b) nạp dữ liệu
+  /// phụ (tệp gần đây/âm thanh) có timeout — kho lớn trên máy thật không
+  /// được phép giữ palette ngoài màn hình; (c) lỗi nào cũng có fallback
+  /// (palette vẫn mở với mục lõi) — không bao giờ bấm xong im lặng.
   Future<void> _openMascotPalette() async {
-    final entries = await _buildPaletteEntries();
+    await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    final actionId = await showMascotPalette(context, entries: entries);
+    List<MascotSearchEntry>? entries;
+    try {
+      entries = await _buildPaletteEntries();
+    } catch (e) {
+      debugPrint('MASCOT-002: nạp mục palette lỗi — mở với mục lõi ($e)');
+      entries = null;
+    }
+    if (!mounted) return;
+    String? actionId;
+    try {
+      actionId = await showMascotPalette(context, entries: entries ?? const []);
+    } catch (e) {
+      debugPrint('MASCOT-002: mở palette lỗi ($e)');
+      if (!mounted) return;
+      _showWorkspaceSnack(context.uiText('Không mở được «Mở nhanh»'));
+      return;
+    }
     if (!mounted || actionId == null || actionId.isEmpty) return;
     await _executeMascotAction(actionId);
   }
@@ -1942,9 +2011,14 @@ class _MainShellState extends State<MainShell> {
           ),
     ];
 
-    // Tệp gần đây (tab Đọc) — chỉ mục local có đường dẫn thật.
+    // Tệp gần đây (tab Đọc) — chỉ mục local có đường dẫn thật. Timeout 800
+    // ms: kho lớn trên máy thật không được phép giữ palette ngoài màn hình
+    // (báo lỗi «bấm vô bị đưng, lag» 2026-11-29) — quá hạn thì palette mở
+    // thiếu mục phụ, không treo.
     try {
-      final recents = await RecentFilesService().getAll();
+      final recents = await RecentFilesService()
+          .getAll()
+          .timeout(const Duration(milliseconds: 800));
       for (final file in recents) {
         final path = file.localPath;
         if (path == null || path.isEmpty) continue;
@@ -2146,10 +2220,11 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  /// «Ẩn linh vật» trong sheet: lưu prefs + gỡ bong bóng khỏi shell.
+  /// «Ẩn linh vật» trong sheet: ghi qua singleton (prefs + notify) — Cài
+  /// đặt → Giao diện shell đọc lại được để KHÔI PHỤC (bug máy thật
+  /// 2026-11-29: ẩn xong không còn đường mở lại).
   void _hideMascotBubble() {
-    setState(() => _mascotBubbleVisible = false);
-    _storage.saveSetting('mascot_bubble_visible_v1', false);
+    unawaited(MascotBubbleVisibility.instance.setVisible(false));
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -2265,9 +2340,12 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: AppColors.bgBase,
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppGlassSettings.enabled,
+      builder: (context, glassOn, _) => Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: AppColors.bgBase,
+        extendBody: glassOn,
       // Keep the physical drawer side paired with the content-tab side. The
       // same preference also controls the bottom navigation order.
       drawer: _listenFirst
@@ -2278,19 +2356,26 @@ class _MainShellState extends State<MainShell> {
           : const AudioLibraryDrawer(isLeft: false),
       drawerEnableOpenDragGesture: !_isHome,
       endDrawerEnableOpenDragGesture: !_isHome,
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            Column(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: AppleGlassAmbientBackdrop(
+              accentColor: _isHome ? AppColors.accentPrimary : _currentAccent,
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Stack(
               children: [
-                _buildAppBar(context),
-                _buildWorkspaceHeader(context),
-                Expanded(
-                  child: ClipRect(
-                    child: _buildCurrentScreen(),
-                  ),
-                ),
+                Column(
+                  children: [
+                    _buildAppBar(context),
+                    _buildWorkspaceHeader(context),
+                    Expanded(
+                      child: ClipRect(
+                        child: _buildCurrentScreen(),
+                      ),
+                    ),
                 if (_shouldShowShellMiniPlayer)
                   Consumer<PlayerProvider>(
                     builder: (context, player, _) {
@@ -2345,7 +2430,12 @@ class _MainShellState extends State<MainShell> {
                           player.clearCurrentSong();
                         },
                         child: MiniPlayer(
-                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          margin: EdgeInsets.fromLTRB(
+                            12,
+                            0,
+                            12,
+                            glassOn ? 74 : 8,
+                          ),
                           onTap: () => _setListenMode(0),
                         ),
                       );
@@ -2363,7 +2453,8 @@ class _MainShellState extends State<MainShell> {
             if (_mascotBubbleVisible)
               Positioned(
                 right: 14,
-                bottom: _shouldShowShellMiniPlayer ? 78 : 12,
+                bottom: (_shouldShowShellMiniPlayer ? 78.0 : 12.0) +
+                    (glassOn ? 66.0 : 0.0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -2382,10 +2473,13 @@ class _MainShellState extends State<MainShell> {
                   ],
                 ),
               ),
-          ],
-        ),
+              ],
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: _buildBottomNav(context),
+      ),
     );
   }
 
@@ -2454,13 +2548,15 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       solidColor: AppColors.surfaceElevated,
-      accentTint: _isHome ? null : _currentAccent,
+      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+      sigma: 26,
+      glassAlpha: 0.40,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       border: Border(
         bottom: BorderSide(
           color: _isHome
-              ? Colors.white.withValues(alpha: 0.06)
-              : _currentAccent.withValues(alpha: 0.2),
+              ? Colors.white.withValues(alpha: 0.16)
+              : _currentAccent.withValues(alpha: 0.28),
         ),
       ),
       child: Row(
@@ -3007,10 +3103,13 @@ class _MainShellState extends State<MainShell> {
     final selectedIndex = isListen ? _listenModeIndex : _readModeIndex;
     final accent = _currentAccent;
 
-    return Container(
+    return AppleGlassSurface(
       key: ValueKey('mode-switch-${_currentTab.name}-$selectedIndex'),
+      solidColor: AppColors.surfaceElevated,
+      accentTint: accent,
+      sigma: 22,
+      glassAlpha: 0.42,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      color: const Color(0xFF111827),
       child: Row(
         children: [
           Expanded(
@@ -3150,12 +3249,14 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       solidColor: AppColors.surfaceElevated,
-      accentTint: _isHome ? null : _currentAccent,
+      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+      sigma: 26,
+      glassAlpha: 0.40,
       border: Border(
         top: BorderSide(
           color: _isHome
-              ? Colors.white.withValues(alpha: 0.06)
-              : _currentAccent.withValues(alpha: 0.2),
+              ? Colors.white.withValues(alpha: 0.16)
+              : _currentAccent.withValues(alpha: 0.28),
         ),
       ),
       child: SafeArea(
@@ -3249,18 +3350,21 @@ class _WorkspaceHeaderSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AppleGlassSurface(
       key: const Key('workspace-context-header'),
-      width: double.infinity,
+      solidColor: const Color(0xFF101827),
+      accentTint: accent,
+      sigma: 22,
+      glassAlpha: 0.44,
       // AUDIT-2026-10-20 (mục 5): padding gọn hơn để dành chỗ cho nội dung.
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF101827),
-        border: Border(
-          bottom: BorderSide(color: accent.withValues(alpha: 0.14)),
-        ),
+      border: Border(
+        bottom: BorderSide(color: accent.withValues(alpha: 0.22)),
       ),
-      child: child,
+      child: SizedBox(
+        width: double.infinity,
+        child: child,
+      ),
     );
   }
 }

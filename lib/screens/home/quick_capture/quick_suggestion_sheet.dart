@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../../../features/tts/tts_service.dart';
@@ -29,11 +30,14 @@ class QuickSuggestionSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => const QuickSuggestionSheet(),
+      builder: (_) => const SafeArea(
+        top: false,
+        child: QuickSuggestionSheet(),
+      ),
     );
   }
 

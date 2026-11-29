@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/language/app_language.dart';
@@ -160,12 +161,15 @@ Future<AppLanguage?> showTranslationLanguagePicker(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _LanguagePickerSheet(
-      detectedSource: sourceLanguage,
-      pinnedSourceCode: null,
-      currentTarget: currentTarget,
-      accentColor: accentColor,
-      sourceSelectable: false,
+    builder: (_) => SafeArea(
+      top: false,
+      child: _LanguagePickerSheet(
+        detectedSource: sourceLanguage,
+        pinnedSourceCode: null,
+        currentTarget: currentTarget,
+        accentColor: accentColor,
+        sourceSelectable: false,
+      ),
     ),
   );
   return choice?.target;
@@ -191,12 +195,15 @@ Future<TranslationPairChoice?> showTranslationPairPicker(
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _LanguagePickerSheet(
-        detectedSource: detectedSource,
-        pinnedSourceCode: pinnedSourceCode,
-        currentTarget: currentTarget,
-        accentColor: accentColor,
-        sourceSelectable: true,
+      builder: (_) => SafeArea(
+        top: false,
+        child: _LanguagePickerSheet(
+          detectedSource: detectedSource,
+          pinnedSourceCode: pinnedSourceCode,
+          currentTarget: currentTarget,
+          accentColor: accentColor,
+          sourceSelectable: true,
+        ),
       ),
     );
 
@@ -340,7 +347,7 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
       expand: false,
       builder: (context, scrollController) => Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF111827),
+          color: AppColors.surfaceModal,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(color: Colors.white10),
           boxShadow: const [

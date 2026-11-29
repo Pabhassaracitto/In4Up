@@ -17,6 +17,7 @@
 		5050472526B9A00100000025 /* ContinueLearningWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5050470826B9A00100000008 /* ContinueLearningWidget.swift */; };
 		5050472626B9A00100000026 /* FlashcardSrsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5050470926B9A00100000009 /* FlashcardSrsWidget.swift */; };
 		5050472726B9A00100000027 /* StreakPulseWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5050470A26B9A0010000000A /* StreakPulseWidget.swift */; };
+		5050472E26B9A0010000002E /* WordSpotlightWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5050471226B9A00100000012 /* WordSpotlightWidget.swift */; };
 		5050472826B9A00100000028 /* In4UpWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5050470B26B9A0010000000B /* In4UpWidgetsBundle.swift */; };
 		5050472926B9A00100000029 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5050470C26B9A0010000000C /* Assets.xcassets */; };
 		5050472A26B9A0010000002A /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5050470F26B9A0010000000F /* WidgetKit.framework */; };
@@ -86,6 +87,7 @@
 		5050470826B9A00100000008 /* ContinueLearningWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ContinueLearningWidget.swift; sourceTree = "<group>"; };
 		5050470926B9A00100000009 /* FlashcardSrsWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FlashcardSrsWidget.swift; sourceTree = "<group>"; };
 		5050470A26B9A0010000000A /* StreakPulseWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StreakPulseWidget.swift; sourceTree = "<group>"; };
+		5050471226B9A00100000012 /* WordSpotlightWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WordSpotlightWidget.swift; sourceTree = "<group>"; };
 		5050470B26B9A0010000000B /* In4UpWidgetsBundle.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = In4UpWidgetsBundle.swift; sourceTree = "<group>"; };
 		5050470C26B9A0010000000C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5050470D26B9A0010000000D /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -144,6 +146,7 @@
 				5050470826B9A00100000008 /* ContinueLearningWidget.swift */,
 				5050470926B9A00100000009 /* FlashcardSrsWidget.swift */,
 				5050470A26B9A0010000000A /* StreakPulseWidget.swift */,
+				5050471226B9A00100000012 /* WordSpotlightWidget.swift */,
 				5050470B26B9A0010000000B /* In4UpWidgetsBundle.swift */,
 				5050470C26B9A0010000000C /* Assets.xcassets */,
 				5050470D26B9A0010000000D /* Info.plist */,
@@ -397,6 +400,7 @@
 				5050472526B9A00100000025 /* ContinueLearningWidget.swift in Sources */,
 				5050472626B9A00100000026 /* FlashcardSrsWidget.swift in Sources */,
 				5050472726B9A00100000027 /* StreakPulseWidget.swift in Sources */,
+				5050472E26B9A0010000002E /* WordSpotlightWidget.swift in Sources */,
 				5050472826B9A00100000028 /* In4UpWidgetsBundle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

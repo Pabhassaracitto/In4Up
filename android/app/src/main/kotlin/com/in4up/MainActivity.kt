@@ -594,6 +594,17 @@ class MainActivity : FlutterActivity() {
                         val treeUri = call.argument<String>("treeUri")
                         result.success(treeUri?.let { keepTreePermission(it) } ?: false)
                     }
+                    "videoSourceMetadata" -> {
+                        val uri = call.argument<String>("uri")
+                        if (uri.isNullOrBlank()) {
+                            result.success(null)
+                        } else {
+                            Thread {
+                                val metadata = queryVideoSourceMetadata(uri)
+                                runOnUiThread { result.success(metadata) }
+                            }.start()
+                        }
+                    }
                     // M4U-IMPORT-002 — copy 1 file SAF (content://) ra đường dẫn
                     // thật (model .onnx nặng hàng trăm MB ⇒ copy nền, KHÔNG
                     // chạy trên luồng chính để tránh ANR).
@@ -1066,6 +1077,35 @@ class MainActivity : FlutterActivity() {
             pending.error("PERMISSION_PERSIST_FAILED", e.message, null)
         } catch (e: Exception) {
             pending.error("PICK_FAILED", e.message, null)
+        }
+    }
+
+    // Best-effort metadata only, not a content fingerprint. Some providers
+    // omit fields or reject queries; callers must treat null as unknown.
+    private fun queryVideoSourceMetadata(rawUri: String): Map<String, Long>? {
+        return try {
+            val uri = Uri.parse(rawUri)
+            if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return null
+                fun positiveValue(column: String): Long? {
+                    val index = cursor.getColumnIndex(column)
+                    if (index < 0 || cursor.isNull(index)) return null
+                    return cursor.getLong(index).takeIf { it > 0 }
+                }
+                val size = positiveValue(OpenableColumns.SIZE)
+                val documentModified = positiveValue(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                val mediaModified = positiveValue(MediaStore.MediaColumns.DATE_MODIFIED)
+                val modified = documentModified ?: mediaModified?.let { seconds ->
+                    if (seconds <= Long.MAX_VALUE / 1000) seconds * 1000 else null
+                }
+                val result = mutableMapOf<String, Long>()
+                if (size != null) result["sizeBytes"] = size
+                if (modified != null) result["modifiedMs"] = modified
+                result
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

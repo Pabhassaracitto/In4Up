@@ -101,12 +101,17 @@ class PhonemeScore {
   final PhonemeStatus status;
   final String? feedback;
 
+  /// PRON-DIFF-001: âm vị máy NGHE ĐƯỢC ở vị trí này (null = bỏ sót hoặc
+  /// khớp đúng). Dùng để hiện `/θ/ → /s/` thay vì một con số chung chung.
+  final String? heard;
+
   const PhonemeScore({
     required this.phoneme,
     required this.type,
     required this.score,
     required this.status,
     this.feedback,
+    this.heard,
   });
 
   int get scorePercent => (score * 100).round();

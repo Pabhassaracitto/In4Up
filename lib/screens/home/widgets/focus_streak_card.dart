@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/learning_activity.dart';
@@ -22,13 +23,14 @@ class FocusStreakCard extends StatelessWidget {
     final focus = context.watch<FocusProvider>();
     final snapshot = focus.snapshot();
 
-    return Container(
+    return AppleGlassSurface(
+      solidColor: Colors.white.withValues(alpha: 0.05),
+      accentTint: const Color(0xFFFF6B35),
+      sigma: 20,
+      glassAlpha: 0.34,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-      ),
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

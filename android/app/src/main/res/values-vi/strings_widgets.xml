@@ -37,4 +37,16 @@
     <string name="widget_default_streak_today">Mở In4Up để bắt đầu học hôm nay</string>
     <string name="widget_default_understand">Hiểu</string>
     <string name="widget_default_start_learning">Bắt đầu học</string>
+
+    <string name="widget_spotlight_name">I4U Từ Đập Vào Mắt</string>
+    <string name="widget_spotlight_desc">Biển từ vựng tự đổi mỗi 30 phút kèm nghĩa hiện sẵn ngoài màn hình chính</string>
+    <string name="widget_default_rate_again">Chưa nhớ</string>
+    <string name="widget_default_rate_seen_next">Đã xem → Tiếp</string>
+    <string name="widget_default_rate_later">Ôn sau</string>
+    <string name="widget_default_rate_mastered">Đã thuộc</string>
+    <string name="widget_default_undo">Hoàn tác</string>
+    <string name="widget_default_tap_flip_hint">Chạm thẻ để xem nghĩa</string>
+    <string name="widget_default_spotlight_header">TỪ ĐẬP VÀO MẮT</string>
+    <string name="widget_default_spotlight_empty">Lưu từ mới khi Đọc hoặc Tra từ để từ xuất hiện tại đây</string>
+    <string name="widget_default_spotlight_next">Đổi từ</string>
 </resources>

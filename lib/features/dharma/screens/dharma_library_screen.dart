@@ -12,6 +12,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../../../providers/player_provider.dart';
@@ -19,8 +20,8 @@ import '../models/dharma_talk.dart';
 import '../services/dharma_provider.dart';
 import '../services/dharma_scanner.dart';
 
-const Color _bg = Color(0xFF0D1520);
-const Color _card = Color(0xFF1A2332);
+const Color _bg = AppColors.bgBase;
+const Color _card = AppColors.surfaceElevated;
 const Color _accent = Color(0xFF8D7BFF);
 
 class DharmaLibraryScreen extends StatefulWidget {

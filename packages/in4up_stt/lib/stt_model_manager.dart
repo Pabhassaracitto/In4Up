@@ -44,6 +44,7 @@ class SttModelManager {
 
   String? _modelDirectory;
   bool _initialized = false;
+  Future<void>? _initialization;
 
   // ───────────────────────────────────────────────────────────────────────────
   // Public config
@@ -74,27 +75,36 @@ class SttModelManager {
     }
   }
 
-  Future<void> initialize() async {
-    if (_initialized) return;
+  /// Shared by facade sessions and model-management screens. Coalesce all
+  /// concurrent initializations, and permit retry after a failure.
+  Future<void> initialize() {
+    if (_initialized) return Future.value();
+    return _initialization ??= _initializeInternal();
+  }
 
-    _ensureSubjects();
-    _modelDirectory = await _resolveModelDirectory();
-    debugPrint('📁 STT model dir: $_modelDirectory');
+  Future<void> _initializeInternal() async {
+    try {
+      _ensureSubjects();
+      _modelDirectory = await _resolveModelDirectory();
+      debugPrint('📁 STT model dir: $_modelDirectory');
 
-    await _seedWhisperFromDevModels();
+      await _seedWhisperFromDevModels();
 
-    // ★ Chỉ SCAN, không copy - nhanh hơn nhiều
-    await _scanExistingModels();
+      // ★ Chỉ SCAN, không copy - nhanh hơn nhiều
+      await _scanExistingModels();
 
-    // ★ Copy model chạy background, không await
-    _copyBundledAssetsIfAvailable().then((_) {
-      // Scan lại sau khi copy xong để cập nhật UI
-      _scanExistingModels();
-    }).catchError((e) {
-      debugPrint('⚠️ Copy bundled assets error: $e');
-    });
+      // ★ Copy model chạy background, không await
+      _copyBundledAssetsIfAvailable().then((_) {
+        // Scan lại sau khi copy xong để cập nhật UI
+        _scanExistingModels();
+      }).catchError((e) {
+        debugPrint('⚠️ Copy bundled assets error: $e');
+      });
 
-    _initialized = true;
+      _initialized = true;
+    } finally {
+      _initialization = null;
+    }
   }
 
   Stream<SttModelInfo> watchModel(WhisperModelLevel level) {

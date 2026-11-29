@@ -172,6 +172,18 @@ class WordEntry {
   DifficultyLevel? userDifficulty;
   bool isUnborn;
 
+  /// PLAN-054 (ADR-0048) — mốc người dùng đánh dấu «✓ Đã thuộc / Xong không ôn»
+  /// từ Widget màn hình chính. Additive: dữ liệu cũ không có key ⇒ null.
+  /// Khi khác null, từ được ẩn khỏi hàng đợi nhắc ôn tự động (`isDue = false`)
+  /// nhưng không xoá từ và không giả mạo điểm `listenData`.
+  DateTime? widgetRetiredAt;
+
+  /// PLAN-054 (ADR-0048) — số lần từ được tiếp xúc qua cơ chế «Từ Đập Vào Mắt»
+  /// (chỉ đếm tiếp xúc thị giác, không tự nâng điểm SM-2).
+  int glanceCount;
+
+  bool get isRetiredFromWidget => widgetRetiredAt != null;
+
   // ── ★ MỚI: Ma trận Ngôn ngữ và Chủ đề ──
   /// Ngôn ngữ chính (giữ cho tương thích; `languages.first` đồng bộ với nó).
   String language;
@@ -271,6 +283,8 @@ class WordEntry {
     this.personalNotes,
     this.userDifficulty,
     this.isUnborn = false,
+    this.widgetRetiredAt,
+    this.glanceCount = 0,
     String language = 'en',
     List<String>? languages,
     List<String>? topics,
@@ -360,7 +374,7 @@ class WordEntry {
     return list;
   }
 
-  bool get isDue => hasAnyDue;
+  bool get isDue => !isRetiredFromWidget && hasAnyDue;
 
   int get daysUntilDue {
     final days = [
@@ -699,6 +713,9 @@ class WordEntry {
         'personalNotes': personalNotes,
         'userDifficulty': userDifficulty?.name,
         'isUnborn': isUnborn,
+        if (widgetRetiredAt != null)
+          'widgetRetiredAt': widgetRetiredAt!.toIso8601String(),
+        if (glanceCount > 0) 'glanceCount': glanceCount,
         'language': language,
         'languages': languages,
         'topic': topic,
@@ -765,6 +782,10 @@ class WordEntry {
     final language = json['language'] as String? ?? 'en';
     final topics = _parseStringList(json['topics'], fallback: json['topic']?.toString() ?? '');
     final languages = _parseStringList(json['languages'], fallback: language);
+    final parsedRetiredAt = json['widgetRetiredAt'] is String
+        ? DateTime.tryParse(json['widgetRetiredAt'] as String)
+        : null;
+    final parsedGlanceCount = (json['glanceCount'] as num?)?.toInt() ?? 0;
 
     // Backward compatibility: old format without understandData
     if (json.containsKey('understand') && !json.containsKey('understandData')) {
@@ -807,6 +828,8 @@ class WordEntry {
               )
             : null,
         isUnborn: json['isUnborn'] as bool? ?? false,
+        widgetRetiredAt: parsedRetiredAt,
+        glanceCount: parsedGlanceCount < 0 ? 0 : parsedGlanceCount,
         language: language,
         topics: topics,
         languages: languages,
@@ -855,6 +878,8 @@ class WordEntry {
             )
           : null,
       isUnborn: json['isUnborn'] as bool? ?? false,
+      widgetRetiredAt: parsedRetiredAt,
+      glanceCount: parsedGlanceCount < 0 ? 0 : parsedGlanceCount,
       language: language,
       topics: topics,
       languages: languages,
@@ -872,6 +897,9 @@ class WordEntry {
     String? personalNotes,
     DifficultyLevel? userDifficulty,
     bool? isUnborn,
+    DateTime? widgetRetiredAt,
+    bool clearWidgetRetiredAt = false,
+    int? glanceCount,
     String? language,
     String? topic,
     List<String>? topics,
@@ -903,6 +931,10 @@ class WordEntry {
         personalNotes: personalNotes ?? this.personalNotes,
         userDifficulty: userDifficulty ?? this.userDifficulty,
         isUnborn: isUnborn ?? this.isUnborn,
+        widgetRetiredAt: clearWidgetRetiredAt
+            ? null
+            : (widgetRetiredAt ?? this.widgetRetiredAt),
+        glanceCount: glanceCount ?? this.glanceCount,
         language: language ?? this.language,
         topics: topics ?? (topic != null ? (topic.trim().isEmpty ? <String>[] : [topic.trim(), ...topicsTail]) : this.topics),
         languages: languages ?? this.languages,

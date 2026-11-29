@@ -37,6 +37,7 @@ import '../controllers/read_mode_controller.dart';
 import '../services/line_word_hit.dart';
 import '../services/read_text_action_runner.dart';
 import '../services/word_range_selection.dart';
+import '../services/dictionary_phrase_candidates.dart';
 import 'floating_text_actions.dart';
 import 'read_text_action_hooks.dart';
 import 'read_word_ipa.dart';
@@ -51,6 +52,7 @@ class WordTapPlainText extends StatefulWidget {
     required this.lineIndex,
     required this.fontSize,
     required this.wordStyle,
+    this.lineHeight = 1.6,
     this.wordIpa = const {},
     this.textAlign = TextAlign.left,
     this.lineStartOffset,
@@ -66,6 +68,9 @@ class WordTapPlainText extends StatefulWidget {
   final int lineIndex;
 
   final double fontSize;
+
+  /// Reader spacing shared by the paragraph and source words with inline IPA.
+  final double lineHeight;
 
   final TextStyle Function(int wordIndex, bool selected) wordStyle;
   final Map<int, InlineSpan> wordIpa;
@@ -177,7 +182,7 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
     final style = TextStyle(
       fontSize: widget.fontSize,
       color: Colors.white,
-      height: 1.6,
+      height: widget.lineHeight,
     );
 
     return GestureDetector(
@@ -359,6 +364,11 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
       lineIndex: widget.lineIndex,
       wordIndex: wordIndex,
       anchorRect: _wordRect(wordIndex),
+      phraseCandidates: dictionaryPhraseCandidates(
+        content: widget.content,
+        words: widget.words.map((w) => w.word).toList(growable: false),
+        wordIndex: wordIndex,
+      ),
       onSelectMore: () => _startSelectionAt(context, wordIndex),
     );
   }

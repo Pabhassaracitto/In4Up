@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:path/path.dart';
 
 import '../models/grammar_category.dart';
@@ -68,7 +69,7 @@ class GrammarLegendBar extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: toolbarStyle
-            ? const Color(0xFF111827).withValues(alpha: 0.92)
+            ? AppColors.surfaceElevated.withValues(alpha: 0.92)
             : Colors.white.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(toolbarStyle ? 16 : 12),
         border: Border.all(

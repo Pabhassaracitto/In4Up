@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../tts/tts_service.dart';
@@ -34,15 +35,18 @@ class DictResultSheet extends StatelessWidget {
   static void show(BuildContext context, String word, List<DictEntry> entries, {DictLookupReport? report}) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF141A28),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.86,
-        child: DictResultSheet(word: word, entries: entries, report: report),
+      builder: (_) => SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: 0.86,
+          child: DictResultSheet(word: word, entries: entries, report: report),
+        ),
       ),
     );
   }

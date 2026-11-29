@@ -15,7 +15,11 @@
 // truyền vào thuộc tính/SnackBar.
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../models/word_entry.dart';
+import '../../../providers/vocabulary_provider.dart';
 import '../models/widget_quick_action.dart';
 import '../services/home_widget_bridge.dart';
 
@@ -68,17 +72,35 @@ class HomeWidgetsSettingsScreen extends StatefulWidget {
 }
 
 class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
-  static const Color _bgColor = Color(0xFF080B1A);
-  static const Color _cardColor = Color(0xFF141829);
-  static const Color _borderColor = Color(0xFF262D47);
-  static const Color _accentIndigo = Color(0xFF6C63FF);
+  static const Color _bgColor = AppColors.bgBase;
+  static const Color _cardColor = AppColors.surfaceElevated;
+  static const Color _borderColor = AppColors.borderSubtle;
+  static const Color _accentIndigo = AppColors.accentPrimary;
 
   static const List<_WidgetCatalogEntry> _catalog = <_WidgetCatalogEntry>[
+    _WidgetCatalogEntry(
+      kind: HomeWidgetKind.wordSpotlight,
+      sizeBadge: '2×2 · 4×1',
+      title: 'Từ Đập Vào Mắt',
+      subtitle:
+          'Biển từ vựng tự đổi mỗi 30 phút kèm nghĩa hiện sẵn · ưu tiên từ hay quên & mới lưu',
+      icon: Icons.auto_awesome_rounded,
+      accent: Color(0xFFFFB300),
+    ),
+    _WidgetCatalogEntry(
+      kind: HomeWidgetKind.flashcardSrs,
+      sizeBadge: '4×2',
+      title: 'Thẻ Từ & Vườn Trí Nhớ',
+      subtitle:
+          'Chấm nhanh Chưa nhớ · Ôn sau · Đã thuộc ngay ngoài màn hình chính · giữ tách biệt Hiểu–Nghe–Đọc',
+      icon: Icons.eco_rounded,
+      accent: Color(0xFF66BB6A),
+    ),
     _WidgetCatalogEntry(
       kind: HomeWidgetKind.quickBar,
       sizeBadge: '4×1',
       title: 'Thanh Lệnh Nhanh',
-      subtitle: '1 chạm tra từ điển + 3 nút hành động tuỳ chọn của riêng bạn',
+      subtitle: '1 chạm tra từ điển + gợi từ luân phiên + 3 nút công cụ tuỳ chọn',
       icon: Icons.bolt_rounded,
       accent: Color(0xFF6C63FF),
     ),
@@ -91,15 +113,6 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
       accent: Color(0xFF26C6DA),
     ),
     _WidgetCatalogEntry(
-      kind: HomeWidgetKind.flashcardSrs,
-      sizeBadge: '4×2',
-      title: 'Thẻ Từ & Vườn Trí Nhớ',
-      subtitle:
-          'Lật nghĩa và chuyển từ ngay trên màn hình chính · giữ tách biệt Hiểu–Nghe–Đọc',
-      icon: Icons.eco_rounded,
-      accent: Color(0xFF00E676),
-    ),
-    _WidgetCatalogEntry(
       kind: HomeWidgetKind.streakPulse,
       sizeBadge: '2×2',
       title: 'Nhịp Điệu & Chuỗi Ngày Học',
@@ -110,6 +123,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
   ];
 
   List<WidgetQuickActionId> _selectedSlots = const <WidgetQuickActionId>[];
+  bool _quickBarSpotlightEnabled = true;
   NativeHomeWidgetStatus _status = NativeHomeWidgetStatus.unsupported;
   bool _loading = true;
 
@@ -121,12 +135,23 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
 
   Future<void> _loadState() async {
     final slots = await HomeWidgetBridge.instance.loadQuickBarSlots();
+    final spotlightOn =
+        await HomeWidgetBridge.instance.loadQuickBarSpotlightEnabled();
     final status = await HomeWidgetBridge.instance.getStatus();
     if (!mounted) return;
     setState(() {
       _selectedSlots = slots;
+      _quickBarSpotlightEnabled = spotlightOn;
       _status = status;
       _loading = false;
+    });
+  }
+
+  Future<void> _onToggleQuickBarSpotlight(bool value) async {
+    await HomeWidgetBridge.instance.saveQuickBarSpotlightEnabled(value);
+    if (!mounted) return;
+    setState(() {
+      _quickBarSpotlightEnabled = value;
     });
   }
 
@@ -333,6 +358,14 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
         )
         .toList(growable: false);
 
+    VocabularyProvider? vocab;
+    try {
+      vocab = Provider.of<VocabularyProvider>(context);
+    } catch (_) {
+      vocab = null;
+    }
+    final retiredWords = vocab?.widgetRetiredWords ?? const <WordEntry>[];
+
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(
@@ -353,13 +386,13 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
               children: <Widget>[
-                _buildLiveQuickBarPreview(),
+                _buildLiveQuickBarPreview(vocab),
                 const SizedBox(height: 16),
                 _buildSlotCustomizerCard(availableActions),
                 const SizedBox(height: 20),
                 _buildSectionHeader(
                   icon: Icons.widgets_rounded,
-                  title: 'Bộ 4 Widget 1–2 chạm',
+                  title: 'Bộ 5 Widget 1–2 chạm',
                   trailing: _status.totalPinnedCount > 0
                       ? '${_status.totalPinnedCount}'
                       : null,
@@ -368,6 +401,16 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
                 for (final entry in _catalog) ...<Widget>[
                   _buildWidgetCatalogCard(entry),
                   const SizedBox(height: 10),
+                ],
+                if (vocab != null && retiredWords.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _buildSectionHeader(
+                    icon: Icons.task_alt_rounded,
+                    title: 'Từ đã đánh dấu Đã thuộc trên Widget',
+                    trailing: '${retiredWords.length}',
+                  ),
+                  const SizedBox(height: 8),
+                  _buildRetiredWordsCard(vocab, retiredWords),
                 ],
                 if (HomeWidgetBridge.instance.isAndroidHost) ...<Widget>[
                   const SizedBox(height: 14),
@@ -385,12 +428,29 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
     );
   }
 
-  Widget _buildLiveQuickBarPreview() {
+  Widget _buildLiveQuickBarPreview(VocabularyProvider? vocab) {
+    WordEntry? sampleWord;
+    if (_quickBarSpotlightEnabled && vocab != null) {
+      for (final w in vocab.allWords) {
+        if (!w.isRetiredFromWidget &&
+            w.word.trim().isNotEmpty &&
+            w.meaning.trim().isNotEmpty) {
+          sampleWord = w;
+          break;
+        }
+      }
+    }
+    final previewText = sampleWord != null
+        ? '${sampleWord.word} · ${sampleWord.meaning}'
+        : (_quickBarSpotlightEnabled
+            ? context.uiText('sati · chánh niệm tỉnh giác')
+            : context.uiText('Tra từ điển In4Up...'));
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: <Color>[Color(0xFF181E36), Color(0xFF101426)],
+          colors: <Color>[AppColors.surfaceModal, AppColors.surfaceElevated],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -435,7 +495,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B0E1D),
+              color: AppColors.bgBase,
               borderRadius: BorderRadius.circular(28),
               border: Border.all(color: _borderColor),
             ),
@@ -455,12 +515,12 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Tra từ điển In4Up...',
+                    previewText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 13,
                     ),
@@ -489,6 +549,29 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
                   ),
                 ],
               ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: _quickBarSpotlightEnabled,
+            activeTrackColor: _accentIndigo,
+            onChanged: _onToggleQuickBarSpotlight,
+            title: const Text(
+              'Gợi từ vựng luân phiên trên ô tìm kiếm',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: const Text(
+              'Đổi từ ưu tiên mỗi 30 phút không tốn pin · chạm vẫn mở Tra từ điển ngay',
+              style: TextStyle(
+                color: Colors.white60,
+                fontSize: 11.5,
+              ),
             ),
           ),
         ],
@@ -542,7 +625,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
                   decoration: BoxDecoration(
                     color: selected
                         ? accent.withValues(alpha: 0.2)
-                        : const Color(0xFF0E1222),
+                        : AppColors.bgBase,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: selected ? accent : _borderColor,
@@ -818,11 +901,80 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
     );
   }
 
+  Widget _buildRetiredWordsCard(
+    VocabularyProvider vocab,
+    List<WordEntry> retiredWords,
+  ) {
+    final preview = retiredWords.take(8).toList(growable: false);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text(
+                  'Các từ này không còn tự động nhắc trên Widget, nhưng vẫn nằm nguyên trong Kho từ vựng.',
+                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () {
+                  vocab.restoreAllWidgetRetiredWords();
+                  _showToast('Đã đưa lại tất cả từ vào hàng đợi nhắc ôn');
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.success,
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text(
+                  'Khôi phục tất cả',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: preview.map((w) {
+              return ActionChip(
+                backgroundColor: AppColors.surfaceModal,
+                side: const BorderSide(color: AppColors.borderSubtle),
+                avatar: const Icon(
+                  Icons.restore_rounded,
+                  size: 16,
+                  color: AppColors.success,
+                ),
+                label: Text(
+                  w.word,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+                onPressed: () {
+                  vocab.restoreWidgetRetiredWord(w.id);
+                  _showToast('Đã đưa từ trở lại hàng đợi nhắc ôn');
+                },
+              );
+            }).toList(growable: false),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTipsCard() {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF101528),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),

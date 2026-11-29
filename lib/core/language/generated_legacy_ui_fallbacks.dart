@@ -2505,4 +2505,23 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Quyền riêng tư & nguyên tắc BYOK': 'Privacy & BYOK principles',
   'Nhà cung cấp AI': 'AI Providers',
   'Model theo năng lực': 'Models by capability',
+
+
+  // MASCOT-005/006/008 nâng cấp 1.31 — banner giọng nói + FAQ lệnh
+
+  'Thử nói: «{cmd}»': 'Try saying: “{cmd}”',
+  'Sara đang suy nghĩ… {s}s': 'Sara is thinking… {s}s',
+  'Chạm mic để huỷ lượt này': 'Tap the mic to cancel this turn',
+  'Đang nghe: «{text}»': 'Hearing: “{text}”',
+  'Sara hiểu những lệnh nào?': 'Which commands does Sara understand?',
+  'Sara hiểu các lệnh ngắn: «mở pdf», «ôn từ», «mở nhanh», «nghe», «luyện nói», «doc», «cabin», «youtube»… Hoặc hỏi tự nhiên — dừng ~2 giây là Sara trả lời. Chạm «Xem hướng dẫn» để đi tour 3 bước làm quen app.': 'Sara understands short commands: “open pdf”, “review words”, “quick open”, “listen”, “speaking practice”, “read”, “cabin”, “youtube”… Or just ask naturally — pause ~2 s and Sara replies. Tap “View guide” for the 3-step get-to-know tour.',
+
+
+  // MASCOT-002/004 nâng cấp 1.31 — khôi phục linh vật + fallback palette
+
+  'Hiện linh vật Sara': 'Show Sara the mascot',
+  'Lá bồ đề bị ẩn trước đó? Bật lại để Sara hiện ở mọi tab.': 'Hidden the bodhi leaf earlier? Turn on to bring Sara back on every tab.',
+  'Sara biến mất — cách mở lại?': 'Sara disappeared — how to bring it back?',
+  'Sara bị ẩn khi bạn bấm «Ẩn linh vật» trong sheet chat. Vào Công cụ nhanh (tia sét) → «Giao diện shell» → bật «Hiện linh vật Sara» — lá bồ đề trở lại ở mọi tab ngay lập tức.': 'Sara hides when you tap “Hide mascot” in the chat sheet. Open Quick actions (lightning) → “Shell UI settings” → turn on “Show Sara the mascot” — the bodhi leaf returns on every tab instantly.',
+  'Không mở được «Mở nhanh»': 'Could not open “Quick open”',
 };

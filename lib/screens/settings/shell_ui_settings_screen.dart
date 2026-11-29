@@ -3,6 +3,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
+import '../../features/mascot/mascot_bubble_visibility.dart';
 import '../../features/mascot/mascot_proactive_service.dart';
 import '../../features/youtube/services/yt_dlp_sidecar.dart';
 import '../../models/read_chrome_layout.dart';
@@ -27,6 +28,8 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   late bool _rememberLastSubMode;
   // MASCOT-006: gợi ý chủ động của Sara (bật mặc định).
   late bool _mascotProactive;
+  // MASCOT-004 nâng cấp: khôi phục linh vật sau khi «Ẩn linh vật».
+  late bool _mascotBubbleVisible;
   late ShellContentOrder _contentOrder;
   late ReadContentSource _defaultReadSource;
   late ListenContentSource _defaultListenSource;
@@ -44,6 +47,9 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
         _storage.getSetting<bool>('mascot_proactive_enabled_v1',
                 defaultValue: true) ??
             true;
+    // MASCOT-004 nâng cấp (bug máy thật 2026-11-29: ẩn linh vật rồi không
+    // biết mở lại) — đọc singleton, KHÔI PHỤC được ngay tại đây.
+    _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
     _rememberLastSubMode = _storage.getShellRememberLastSubMode();
     _contentOrder = _storage.getShellContentOrder();
     _defaultReadSource = _storage.getDefaultReadContentSource();
@@ -86,6 +92,13 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
     await MascotProactiveService.instance.setEnabled(value);
   }
 
+  // MASCOT-004 nâng cấp: bung lại lá bồ đề NGAY khi bật (singleton notify
+  // → main_shell setState listener), prefs key `mascot_bubble_visible_v1`.
+  Future<void> _updateMascotBubbleVisible(bool value) async {
+    setState(() => _mascotBubbleVisible = value);
+    await MascotBubbleVisibility.instance.setVisible(value);
+  }
+
   Future<void> _updateRememberLastSubMode(bool value) async {
     setState(() => _rememberLastSubMode = value);
     await _storage.saveShellRememberLastSubMode(value);
@@ -126,74 +139,84 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
+        backgroundColor: _liquidGlassEnabled
+            ? Colors.transparent
+            : AppColors.surfaceElevated,
+        flexibleSpace: _liquidGlassEnabled
+            ? const AppleGlassSurface(
+                solidColor: AppColors.surfaceElevated,
+                accentTint: Color(0xFF7DD3FC),
+                sigma: 24,
+                glassAlpha: 0.42,
+                child: SizedBox.expand(),
+              )
+            : null,
         title: const Text(
           'Tùy chỉnh giao diện shell',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Stack(
         children: [
-          Card(
-            color: AppColors.surfaceElevated,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: AppColors.accentPrimary.withValues(alpha: 0.45),
-              ),
-            ),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ),
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.accentPrimary.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.widgets_rounded,
-                  color: AppColors.accentPrimary,
-                ),
-              ),
-              title: const Text(
-                'Widget & Lối tắt màn hình chính',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: const Text(
-                'Tùy chỉnh Thanh Lệnh Nhanh và ghim 1 chạm ra màn hình chính',
-                style: TextStyle(color: Colors.white60, fontSize: 12),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: Colors.white54,
-              ),
-              onTap: () {
-                Navigator.of(context).push(HomeWidgetsSettingsScreen.route());
-              },
+          const Positioned.fill(
+            child: AppleGlassAmbientBackdrop(
+              accentColor: Color(0xFF7DD3FC),
             ),
           ),
-          const SizedBox(height: 12),
-          _ToggleCard(
-            title: 'Hiệu ứng kính mờ Apple (Liquid Glass)',
-            subtitle:
-                'Phủ lớp gương mờ khúc xạ ánh sáng lên thanh điều hướng và bảng nổi. Không làm tăng dung lượng app; có thể tắt trên máy yếu để tiết kiệm pin.',
-            value: _liquidGlassEnabled,
-            onChanged: _updateLiquidGlass,
-            icon: Icons.blur_on_rounded,
-            color: const Color(0xFF7DD3FC),
-          ),
-          const SizedBox(height: 12),
-          _ContentOrderCard(
-            value: _contentOrder,
-            onChanged: _updateContentOrder,
-          ),
+          ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              AppleBentoCard(
+                padding: EdgeInsets.zero,
+                accentTint: AppColors.accentPrimary,
+                borderRadius: BorderRadius.circular(16),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.accentPrimary.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.widgets_rounded,
+                      color: AppColors.accentPrimary,
+                    ),
+                  ),
+                  title: const Text(
+                    'Widget & Lối tắt màn hình chính',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Tùy chỉnh Thanh Lệnh Nhanh và ghim 1 chạm ra màn hình chính',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white54,
+                  ),
+                  onTap: () {
+                    Navigator.of(context).push(HomeWidgetsSettingsScreen.route());
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              _LiquidGlassShowcaseCard(
+                enabled: _liquidGlassEnabled,
+                onChanged: _updateLiquidGlass,
+              ),
+              const SizedBox(height: 12),
+              _ContentOrderCard(
+                value: _contentOrder,
+                onChanged: _updateContentOrder,
+              ),
           const SizedBox(height: 12),
           _DefaultReadSourceCard(
             value: _defaultReadSource,
@@ -255,6 +278,18 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             color: const Color(0xFF66BB6A),
           ),
           const SizedBox(height: 12),
+          // MASCOT-004 nâng cấp (bug máy thật 2026-11-29): khôi phục linh
+          // vật sau khi đã bấm «Ẩn linh vật» trong sheet chat.
+          _ToggleCard(
+            title: context.uiText('Hiện linh vật Sara'),
+            subtitle: context.uiText(
+                'Lá bồ đề bị ẩn trước đó? Bật lại để Sara hiện ở mọi tab.'),
+            value: _mascotBubbleVisible,
+            onChanged: _updateMascotBubbleVisible,
+            icon: Icons.eco_outlined,
+            color: const Color(0xFFF4C95D),
+          ),
+          const SizedBox(height: 12),
           // MASCOT-006 (PLAN-053): bật/tắt gợi ý chủ động của linh vật Sara.
           _ToggleCard(
             title: context.uiText('Gợi ý chủ động từ Sara'),
@@ -268,6 +303,8 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
           ),
           const SizedBox(height: 16),
           const _YtDlpInfoCard(),
+            ],
+          ),
         ],
       ),
     );
@@ -739,12 +776,10 @@ class _ToggleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF121827),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color.withValues(alpha: 0.18)),
-      ),
+    return AppleBentoCard(
+      padding: EdgeInsets.zero,
+      accentTint: color,
+      borderRadius: BorderRadius.circular(18),
       child: SwitchListTile.adaptive(
         value: value,
         onChanged: onChanged,
@@ -779,6 +814,203 @@ class _ToggleCard extends StatelessWidget {
   }
 }
 
+class _LiquidGlassShowcaseCard extends StatelessWidget {
+  const _LiquidGlassShowcaseCard({
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const sky = Color(0xFF7DD3FC);
+    return AppleBentoCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      accentTint: sky,
+      borderRadius: BorderRadius.circular(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile.adaptive(
+            value: enabled,
+            onChanged: onChanged,
+            activeColor: sky,
+            contentPadding: EdgeInsets.zero,
+            secondary: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: sky.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.blur_on_rounded, color: sky),
+            ),
+            title: const Text(
+              'Hiệu ứng kính mờ Apple (Liquid Glass)',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Phủ lớp gương mờ khúc xạ ánh sáng lên thanh điều hướng và bảng nổi. Không làm tăng dung lượng app; có thể tắt trên máy yếu để tiết kiệm pin.',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: !enabled
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        height: 68,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // Colorful ambient orbs behind the glass bar
+                            DecoratedBox(
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF070B14),
+                              ),
+                              child: Stack(
+                                children: [
+                                  Positioned(
+                                    left: 18,
+                                    top: 6,
+                                    child: Container(
+                                      width: 58,
+                                      height: 54,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: RadialGradient(
+                                          colors: [
+                                            const Color(0xFF6366F1)
+                                                .withValues(alpha: 0.90),
+                                            const Color(0xFF6366F1)
+                                                .withValues(alpha: 0.0),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: 110,
+                                    bottom: 4,
+                                    child: Container(
+                                      width: 68,
+                                      height: 58,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: RadialGradient(
+                                          colors: [
+                                            const Color(0xFF38BDF8)
+                                                .withValues(alpha: 0.85),
+                                            const Color(0xFF38BDF8)
+                                                .withValues(alpha: 0.0),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    right: 24,
+                                    top: 6,
+                                    child: Container(
+                                      width: 62,
+                                      height: 56,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: RadialGradient(
+                                          colors: [
+                                            const Color(0xFF34D399)
+                                                .withValues(alpha: 0.80),
+                                            const Color(0xFF34D399)
+                                                .withValues(alpha: 0.0),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Center(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                                child: AppleGlassSurface(
+                                  forceGlass: true,
+                                  solidColor: AppColors.surfaceElevated,
+                                  accentTint: sky,
+                                  sigma: 18,
+                                  glassAlpha: 0.36,
+                                  borderRadius: BorderRadius.circular(12),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  border:
+                                      Border.all(color: AppColors.borderStrong),
+                                  child: const Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceAround,
+                                    children: [
+                                      Icon(
+                                        Icons.home_rounded,
+                                        size: 18,
+                                        color: Colors.white,
+                                      ),
+                                      Icon(
+                                        Icons.menu_book_rounded,
+                                        size: 18,
+                                        color: Color(0xFF60A5FA),
+                                      ),
+                                      Icon(
+                                        Icons.headphones_rounded,
+                                        size: 18,
+                                        color: Color(0xFFA78BFA),
+                                      ),
+                                      Icon(
+                                        Icons.lightbulb_rounded,
+                                        size: 18,
+                                        color: Color(0xFFFBBF24),
+                                      ),
+                                      Icon(
+                                        Icons.psychology_rounded,
+                                        size: 18,
+                                        color: Color(0xFF4ADE80),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SectionCard extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -792,13 +1024,9 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AppleBentoCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF121827),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
+      borderRadius: BorderRadius.circular(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

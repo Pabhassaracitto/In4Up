@@ -100,6 +100,13 @@ class ScreenTranslateService : Service() {
             "com.in4up.screentranslate.SET_CAPTURE_MODE"
 
         /**
+         * D1 (ADR-0049) — bật/tắt "Thu hoạch từ vựng" khi service đang chạy
+         * (công tắc trong thẻ cài đặt có hiệu lực ngay, đồng bộ touch target).
+         */
+        const val ACTION_SET_HARVEST_MODE =
+            "com.in4up.screentranslate.SET_HARVEST_MODE"
+
+        /**
          * [ScreenCaptureRequestActivity] báo "ta ĐÃ lên foreground thật"
          * (chống chặn background activity start bị nuốt im lặng).
          */
@@ -119,6 +126,9 @@ class ScreenTranslateService : Service() {
 
         /** Bấm bong bóng ⇒ mở khung kéo chọn vùng (thay vì chụp cả màn hình). */
         const val EXTRA_SELECT_REGION = "selectRegion"
+
+        /** D1 (ADR-0049) — bật touch target trên khung khối có bản dịch. */
+        const val EXTRA_HARVEST_MODE = "harvestMode"
 
         const val EXTRA_LOCALE = "locale"
         const val EXTRA_RESULT_CODE = "resultCode"
@@ -295,6 +305,13 @@ class ScreenTranslateService : Service() {
     /** Bấm bong bóng ⇒ mở khung kéo chọn vùng thay vì dịch cả màn hình. */
     private var selectRegionMode: Boolean = false
 
+    /**
+     * D1 (ADR-0049) — "Thu hoạch từ vựng": bật ⇒ thêm touch target trên khung
+     * từng khối CÓ bản dịch (chạm ⇒ popup Lưu). Tắt (mặc định) ⇒ giữ nguyên
+     * overlay `FLAG_NOT_TOUCHABLE` như cũ.
+     */
+    private var harvestMode: Boolean = false
+
     private var localeCode: String = "vi"
     private var capturing = false
     private var pendingCaptureAfterConsent = false
@@ -401,6 +418,16 @@ class ScreenTranslateService : Service() {
                 return START_STICKY
             }
 
+            ACTION_SET_HARVEST_MODE -> {
+                harvestMode = intent.getBooleanExtra(EXTRA_HARVEST_MODE, false)
+                // Overlay đang hiện ⇒ đồng bộ lại touch target NGAY (không
+                // chờ lượt dịch kế tiếp), nếu không công tắc có vẻ "chậm".
+                if (overlayView != null) {
+                    syncChipTouchTargets(lastBlocks)
+                }
+                return START_STICKY
+            }
+
             ACTION_CONSENT_RESULT -> {
                 handleConsent(intent)
                 return START_STICKY
@@ -427,6 +454,10 @@ class ScreenTranslateService : Service() {
                 if (intent?.hasExtra(EXTRA_SELECT_REGION) == true) {
                     selectRegionMode =
                         intent?.getBooleanExtra(EXTRA_SELECT_REGION, false) ?: false
+                }
+                if (intent?.hasExtra(EXTRA_HARVEST_MODE) == true) {
+                    harvestMode =
+                        intent?.getBooleanExtra(EXTRA_HARVEST_MODE, false) ?: false
                 }
                 startBubbleSession()
                 return START_STICKY
@@ -958,6 +989,100 @@ class ScreenTranslateService : Service() {
             getString(R.string.screen_translate_collapsed_note),
             getString(R.string.screen_translate_collapsed_close),
         )
+    }
+
+    // ── D1: thu hoạch từ vựng (XLAT-SCR-006 · ADR-0049) ─────────────────
+
+    /**
+     * Chạm khối có bản dịch (khi [harvestMode]) ⇒ popup chữ gốc + dịch +
+     * nút "Lưu vào Wordlist". KHÔNG tự lưu — người dùng phải bấm (luật
+     * thu hoạch có chủ đích, không đầu độc Wordlist).
+     */
+    private fun showHarvestDialog(block: TranslationOverlayView.TranslatedBlock) {
+        overlayView?.showHarvestDialog(
+            block,
+            saveLabel = getString(R.string.screen_translate_harvest_save),
+            closeLabel = getString(R.string.screen_translate_collapsed_close),
+            onSave = { saveHarvestWord(block) },
+        )
+    }
+
+    /**
+     * Lưu qua engine UI (channel control của plugin — ADR-0049).
+     *
+     * Engine UI chưa sống (app bị kill) ⇒ KHÔNG lưu ngầm từ service/isolate
+     * nền (Hive hai isolate = hỏng dữ liệu) — báo rõ bước tiếp theo.
+     */
+    private fun saveHarvestWord(block: TranslationOverlayView.TranslatedBlock) {
+        val channel = ScreenTranslatePlugin.activeChannel
+        if (channel == null) {
+            tellUser(
+                getString(R.string.screen_translate_harvest_save_failed),
+                haptic = false,
+            )
+            return
+        }
+        val language = if (sourceLanguage.equals("AUTO", ignoreCase = true)) {
+            ""
+        } else {
+            sourceLanguage
+        }
+        val args = mapOf(
+            "word" to block.original,
+            "meaning" to block.translation,
+            "example" to block.original,
+            "language" to language,
+        )
+        try {
+            channel.invokeMethod(
+                "saveHarvestWord",
+                args,
+                object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        val map = result as? Map<*, *>
+                        val saved = map?.get("saved") == true
+                        val exists = map?.get("exists") == true
+                        val word = map?.get("word") as? String ?: ""
+                        val reason = map?.get("reason") as? String
+                        val message = when {
+                            saved -> getString(
+                                R.string.screen_translate_harvest_saved,
+                                word,
+                            )
+                            exists -> getString(
+                                R.string.screen_translate_harvest_exists,
+                                word,
+                            )
+                            reason == "no_word" ->
+                                getString(R.string.screen_translate_harvest_no_word)
+                            else ->
+                                getString(R.string.screen_translate_harvest_save_failed)
+                        }
+                        tellUser(message, haptic = false)
+                    }
+
+                    override fun error(code: String, message: String?, details: Any?) {
+                        tellUser(
+                            getString(R.string.screen_translate_harvest_save_failed),
+                            haptic = false,
+                        )
+                    }
+
+                    override fun notImplemented() {
+                        tellUser(
+                            getString(R.string.screen_translate_harvest_save_failed),
+                            haptic = false,
+                        )
+                    }
+                },
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            tellUser(
+                getString(R.string.screen_translate_harvest_save_failed),
+                haptic = false,
+            )
+        }
     }
 
     private fun hideStatusChip() {
@@ -1889,9 +2014,13 @@ class ScreenTranslateService : Service() {
     }
 
     /**
-     * Đặt lại các lớp chạm cho CHIP THU GỌN (PSRC-211 vòng 2, mục 3).
+     * Đặt lại các lớp chạm cho CHIP THU GỌN (PSRC-211 vòng 2, mục 3) và — khi
+     * bật "Thu hoạch từ vựng" (D1 · ADR-0049) — cho TỪNG khối có bản dịch.
      *
-     * Gọi sau mỗi lượt vẽ. Không có chip ⇒ chỉ dọn lớp cũ.
+     * Gọi sau mỗi lượt vẽ. Không có chip/thu hoạch ⇒ chỉ dọn lớp cũ. Mỗi target
+     * là một cửa sổ nhỏ trong suốt đúng khung khối (cơ chế có sẵn của chip),
+     * nên overlay chính vẫn `FLAG_NOT_TOUCHABLE` — app bên dưới chỉ bị chặn
+     * đúng từng khung bong bóng, và chỉ khi người dùng BẬT công tắc.
      */
     private fun syncChipTouchTargets(
         blocks: List<TranslationOverlayView.TranslatedBlock>,
@@ -1907,21 +2036,34 @@ class ScreenTranslateService : Service() {
         chipTouchTargets.clear()
         if (!hasOverlayPermission(this)) return
         for (block in blocks) {
-            if (!block.collapsed) continue
+            val collapsed = block.collapsed
+            val harvestable = harvestMode && block.translation.trim().isNotEmpty()
+            if (!collapsed && !harvestable) continue
             val w = (block.right - block.left).coerceAtLeast(1)
             val h = (block.bottom - block.top).coerceAtLeast(1)
             val target = View(this).apply {
                 setBackgroundColor(Color.TRANSPARENT)
                 isClickable = true
-                contentDescription =
-                    getString(R.string.screen_translate_collapsed_title)
-                setOnClickListener { expandCollapsedBlock(block) }
+                contentDescription = getString(
+                    if (collapsed) {
+                        R.string.screen_translate_collapsed_title
+                    } else {
+                        R.string.screen_translate_harvest_title
+                    },
+                )
+                setOnClickListener {
+                    if (collapsed) {
+                        expandCollapsedBlock(block)
+                    } else {
+                        showHarvestDialog(block)
+                    }
+                }
             }
             val params = WindowManager.LayoutParams(
                 w,
                 h,
                 overlayWindowType(),
-                // Nhận chạm + không lấy focus: chỉ chiếm đúng hình chip.
+                // Nhận chạm + không lấy focus: chỉ chiếm đúng hình khối.
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT,
             ).apply {

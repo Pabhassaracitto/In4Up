@@ -14,14 +14,23 @@ import com.in4up.MainActivity
 import com.in4up.R
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
-// PLAN-050 · ADR-0040 — Kho lưu & bộ đọc JSON phẳng cho toàn bộ Home Screen Widgets.
-// Không khởi tạo Flutter Engine, Hive hay SQLite: chỉ đọc SharedPreferences trong < 2 ms.
+// PLAN-050 · PLAN-054 · ADR-0040 · ADR-0048
+// Fast < 2 ms SharedPreferences store for Home Screen Widgets + Offline SRS Journal.
 object HomeWidgetStore {
     private const val PREFS_NAME = "in4up_home_widgets_v1"
     private const val KEY_SNAPSHOT_JSON = "snapshot_json"
     private const val KEY_FLASHCARD_INDEX = "flashcard_index"
     private const val KEY_FLASHCARD_FLIPPED = "flashcard_flipped"
+
+    // PLAN-054 · ADR-0048: Offline SRS grading journal & optimistic UI state.
+    private const val KEY_PENDING_JOURNAL = "pending_srs_journal_v1"
+    private const val KEY_OPTIMISTIC_DONE_IDS = "optimistic_done_ids_v1"
+    private const val KEY_PENDING_AGAIN_REVEAL_ID = "pending_again_reveal_id_v1"
+    private const val KEY_UNDO_SLOT_JSON = "undo_slot_json_v1"
+    private const val KEY_SPOTLIGHT_OFFSET = "spotlight_manual_offset_v1"
+    private const val MAX_JOURNAL_EVENTS = 64
 
     data class QuickSlot(
         val id: String,
@@ -39,6 +48,7 @@ object HomeWidgetStore {
     )
 
     data class FlashcardCard(
+        val id: String,
         val word: String,
         val ipa: String,
         val meaning: String,
@@ -46,6 +56,28 @@ object HomeWidgetStore {
         val understandPercent: Int,
         val listenPercent: Int,
         val readPercent: Int,
+        val understandDots: Int,
+        val listenDots: Int,
+        val readDots: Int,
+    )
+
+    data class SpotlightItem(
+        val id: String,
+        val word: String,
+        val ipa: String,
+        val meaning: String,
+        val example: String,
+        val reason: String,
+        val reasonLabel: String,
+        val encounters: Int,
+        val deepLink: String,
+    )
+
+    data class UndoSlot(
+        val eventId: String,
+        val wordId: String,
+        val outcome: String,
+        val prevIndex: Int,
     )
 
     data class ParsedSnapshot(
@@ -64,6 +96,17 @@ object HomeWidgetStore {
         val skillListen: String,
         val skillRead: String,
         val dueBadge: String,
+        val rateAgainLabel: String,
+        val rateSeenNextLabel: String,
+        val rateLaterLabel: String,
+        val rateMasteredLabel: String,
+        val undoLabel: String,
+        val tapToFlipHint: String,
+        val dueUnitLabel: String,
+        val allDoneBadge: String,
+        val spotlightHeader: String,
+        val spotlightEmptyHint: String,
+        val spotlightNextLabel: String,
         val streakHeadline: String,
         val streakTodaySummary: String,
         val streakBars: List<Double>,
@@ -75,16 +118,30 @@ object HomeWidgetStore {
         val dueTotalCount: Int,
         val deck: List<FlashcardCard>,
         val quickSlots: List<QuickSlot>,
+        val spotlight: List<SpotlightItem>,
+        val quickBarSpotlightEnabled: Boolean,
     )
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun saveSnapshotJson(context: Context, rawJson: String) {
-        prefs(context)
-            .edit()
-            .putString(KEY_SNAPSHOT_JSON, rawJson)
-            .apply()
+        val p = prefs(context)
+        val pendingRaw = p.getString(KEY_PENDING_JOURNAL, null)
+        val hasPendingEvents = try {
+            !pendingRaw.isNullOrBlank() && JSONArray(pendingRaw).length() > 0
+        } catch (_: Exception) {
+            false
+        }
+        val editor = p.edit().putString(KEY_SNAPSHOT_JSON, rawJson)
+        // Once Flutter has drained the journal and pushed a reconciled snapshot,
+        // clear optimistic local overrides so counts match canonical SM-2 truth.
+        if (!hasPendingEvents) {
+            editor.remove(KEY_OPTIMISTIC_DONE_IDS)
+            editor.remove(KEY_PENDING_AGAIN_REVEAL_ID)
+            editor.remove(KEY_UNDO_SLOT_JSON)
+        }
+        editor.apply()
     }
 
     fun getFlashcardIndex(context: Context): Int =
@@ -93,9 +150,37 @@ object HomeWidgetStore {
     fun isFlashcardFlipped(context: Context): Boolean =
         prefs(context).getBoolean(KEY_FLASHCARD_FLIPPED, false)
 
+    fun getPendingAgainRevealId(context: Context): String? =
+        prefs(context).getString(KEY_PENDING_AGAIN_REVEAL_ID, null)?.takeIf { it.isNotBlank() }
+
+    fun getOptimisticDoneIds(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_OPTIMISTIC_DONE_IDS, emptySet()) ?: emptySet()
+
+    fun getUndoSlot(context: Context): UndoSlot? {
+        val raw = prefs(context).getString(KEY_UNDO_SLOT_JSON, null) ?: return null
+        return try {
+            val obj = JSONObject(raw)
+            val eventId = obj.optString("eventId", "")
+            val wordId = obj.optString("wordId", "")
+            val outcome = obj.optString("outcome", "")
+            if (eventId.isEmpty() || wordId.isEmpty()) return null
+            UndoSlot(
+                eventId = eventId,
+                wordId = wordId,
+                outcome = outcome,
+                prevIndex = obj.optInt("prevIndex", 0).coerceAtLeast(0),
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun toggleFlashcardFlip(context: Context) {
         val current = isFlashcardFlipped(context)
-        prefs(context).edit().putBoolean(KEY_FLASHCARD_FLIPPED, !current).apply()
+        prefs(context)
+            .edit()
+            .putBoolean(KEY_FLASHCARD_FLIPPED, !current)
+            .apply()
     }
 
     fun advanceFlashcard(context: Context, deckSize: Int) {
@@ -104,7 +189,207 @@ object HomeWidgetStore {
             .edit()
             .putInt(KEY_FLASHCARD_INDEX, next)
             .putBoolean(KEY_FLASHCARD_FLIPPED, false)
+            .remove(KEY_PENDING_AGAIN_REVEAL_ID)
             .apply()
+    }
+
+    // Active deck excluding cards optimistically completed (`later` or `mastered`).
+    fun activeDeck(context: Context, snapshot: ParsedSnapshot): List<FlashcardCard> {
+        val doneIds = getOptimisticDoneIds(context)
+        if (doneIds.isEmpty()) return snapshot.deck
+        return snapshot.deck.filter { card ->
+            val key = card.id.ifBlank { card.word }
+            !doneIds.contains(key)
+        }
+    }
+
+    fun activeSpotlight(context: Context, snapshot: ParsedSnapshot): List<SpotlightItem> {
+        val doneIds = getOptimisticDoneIds(context)
+        if (doneIds.isEmpty()) return snapshot.spotlight
+        return snapshot.spotlight.filter { item ->
+            val key = item.id.ifBlank { item.word }
+            !doneIds.contains(key)
+        }
+    }
+
+    fun currentSpotlightItem(context: Context, snapshot: ParsedSnapshot): SpotlightItem? {
+        val items = activeSpotlight(context, snapshot)
+        if (items.isEmpty()) return null
+        val timeSlot = (System.currentTimeMillis() / 1_800_000L).toInt()
+        val manualOffset = prefs(context).getInt(KEY_SPOTLIGHT_OFFSET, 0).coerceAtLeast(0)
+        val idx = ((timeSlot + manualOffset) % items.size + items.size) % items.size
+        return items[idx]
+    }
+
+    fun rotateSpotlight(context: Context) {
+        val p = prefs(context)
+        val next = (p.getInt(KEY_SPOTLIGHT_OFFSET, 0) + 1) and 0x7FFFFFFF
+        p.edit().putInt(KEY_SPOTLIGHT_OFFSET, next).apply()
+    }
+
+    // 2-beat pedagogical grading for `again` + 1-tap optimistic grading for `later` / `mastered`.
+    fun handleFlashcardGrade(context: Context, outcome: String) {
+        val snapshot = load(context)
+        val deck = activeDeck(context, snapshot)
+        if (deck.isEmpty()) return
+
+        val curIdx = getFlashcardIndex(context) % deck.size
+        val card = deck[curIdx]
+        val cardKey = card.id.ifBlank { card.word }
+        val flipped = isFlashcardFlipped(context)
+        val pendingRevealId = getPendingAgainRevealId(context)
+
+        // Pedagogical Beat 1: tapping `Again` on an unflipped card reveals meaning + example first!
+        if (outcome == "again" && !flipped && pendingRevealId != cardKey) {
+            prefs(context)
+                .edit()
+                .putBoolean(KEY_FLASHCARD_FLIPPED, true)
+                .putString(KEY_PENDING_AGAIN_REVEAL_ID, cardKey)
+                .apply()
+            return
+        }
+
+        val eventId = UUID.randomUUID().toString()
+        appendJournalEvent(
+            context = context,
+            eventId = eventId,
+            wordId = card.id,
+            word = card.word,
+            outcome = outcome,
+        )
+
+        val p = prefs(context)
+        val doneSet = HashSet(getOptimisticDoneIds(context))
+        val nextIndex: Int
+        if (outcome == "later" || outcome == "mastered") {
+            doneSet.add(cardKey)
+            val remaining = (deck.size - 1).coerceAtLeast(0)
+            nextIndex = if (remaining <= 0) 0 else curIdx % remaining
+        } else {
+            nextIndex = if (deck.size <= 1) 0 else (curIdx + 1) % deck.size
+        }
+
+        val undoJson = JSONObject()
+            .put("eventId", eventId)
+            .put("wordId", cardKey)
+            .put("outcome", outcome)
+            .put("prevIndex", curIdx)
+            .toString()
+
+        p.edit()
+            .putStringSet(KEY_OPTIMISTIC_DONE_IDS, doneSet)
+            .putInt(KEY_FLASHCARD_INDEX, nextIndex)
+            .putBoolean(KEY_FLASHCARD_FLIPPED, false)
+            .remove(KEY_PENDING_AGAIN_REVEAL_ID)
+            .putString(KEY_UNDO_SLOT_JSON, undoJson)
+            .apply()
+    }
+
+    fun undoLastFlashcardGrade(context: Context) {
+        val slot = getUndoSlot(context) ?: return
+        val p = prefs(context)
+        val doneSet = HashSet(getOptimisticDoneIds(context))
+        doneSet.remove(slot.wordId)
+
+        val rawJournal = p.getString(KEY_PENDING_JOURNAL, null)
+        val filtered = JSONArray()
+        if (!rawJournal.isNullOrBlank()) {
+            try {
+                val arr = JSONArray(rawJournal)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    if (obj.optString("eventId") != slot.eventId) {
+                        filtered.put(obj)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        p.edit()
+            .putString(KEY_PENDING_JOURNAL, filtered.toString())
+            .putStringSet(KEY_OPTIMISTIC_DONE_IDS, doneSet)
+            .putInt(KEY_FLASHCARD_INDEX, slot.prevIndex)
+            .putBoolean(KEY_FLASHCARD_FLIPPED, false)
+            .remove(KEY_PENDING_AGAIN_REVEAL_ID)
+            .remove(KEY_UNDO_SLOT_JSON)
+            .apply()
+    }
+
+    fun masterCurrentSpotlightWord(context: Context) {
+        val snapshot = load(context)
+        val current = currentSpotlightItem(context, snapshot) ?: return
+        val key = current.id.ifBlank { current.word }
+        appendJournalEvent(
+            context = context,
+            eventId = UUID.randomUUID().toString(),
+            wordId = current.id,
+            word = current.word,
+            outcome = "mastered",
+        )
+        val p = prefs(context)
+        val doneSet = HashSet(getOptimisticDoneIds(context))
+        doneSet.add(key)
+        p.edit()
+            .putStringSet(KEY_OPTIMISTIC_DONE_IDS, doneSet)
+            .apply()
+    }
+
+    private fun appendJournalEvent(
+        context: Context,
+        eventId: String,
+        wordId: String,
+        word: String,
+        outcome: String,
+    ) {
+        val p = prefs(context)
+        val existing = try {
+            val raw = p.getString(KEY_PENDING_JOURNAL, null)
+            if (raw.isNullOrBlank()) JSONArray() else JSONArray(raw)
+        } catch (_: Exception) {
+            JSONArray()
+        }
+        val trimmed = JSONArray()
+        val startIdx = (existing.length() - (MAX_JOURNAL_EVENTS - 1)).coerceAtLeast(0)
+        for (i in startIdx until existing.length()) {
+            existing.optJSONObject(i)?.let { trimmed.put(it) }
+        }
+        trimmed.put(
+            JSONObject()
+                .put("eventId", eventId)
+                .put("wordId", wordId)
+                .put("word", word)
+                .put("outcome", outcome)
+                .put("actedAtEpochMs", System.currentTimeMillis()),
+        )
+        p.edit().putString(KEY_PENDING_JOURNAL, trimmed.toString()).apply()
+    }
+
+    @Synchronized
+    fun drainSrsJournal(context: Context): String {
+        val p = prefs(context)
+        val raw = p.getString(KEY_PENDING_JOURNAL, null) ?: "[]"
+        p.edit()
+            .remove(KEY_PENDING_JOURNAL)
+            .remove(KEY_UNDO_SLOT_JSON)
+            .apply()
+        return raw
+    }
+
+    fun effectiveDueCount(context: Context, snapshot: ParsedSnapshot): Int {
+        val doneCount = getOptimisticDoneIds(context).size
+        return (snapshot.dueTotalCount - doneCount).coerceAtLeast(0)
+    }
+
+    fun effectiveDueBadge(context: Context, snapshot: ParsedSnapshot): String {
+        val doneCount = getOptimisticDoneIds(context).size
+        if (doneCount == 0) return snapshot.dueBadge
+        val remaining = (snapshot.dueTotalCount - doneCount).coerceAtLeast(0)
+        return if (remaining <= 0) {
+            snapshot.allDoneBadge
+        } else {
+            "$remaining ${snapshot.dueUnitLabel}"
+        }
     }
 
     fun load(context: Context): ParsedSnapshot {
@@ -182,6 +467,47 @@ object HomeWidgetStore {
                 context.getString(R.string.widget_default_read),
             ),
             dueBadge = labels.optNonBlank("dueCountBadge", totalDue.toString()),
+            rateAgainLabel = labels.optNonBlank(
+                "rateAgainLabel",
+                context.getString(R.string.widget_default_rate_again),
+            ),
+            rateSeenNextLabel = labels.optNonBlank(
+                "rateSeenNextLabel",
+                context.getString(R.string.widget_default_rate_seen_next),
+            ),
+            rateLaterLabel = labels.optNonBlank(
+                "rateLaterLabel",
+                context.getString(R.string.widget_default_rate_later),
+            ),
+            rateMasteredLabel = labels.optNonBlank(
+                "rateMasteredLabel",
+                context.getString(R.string.widget_default_rate_mastered),
+            ),
+            undoLabel = labels.optNonBlank(
+                "undoLabel",
+                context.getString(R.string.widget_default_undo),
+            ),
+            tapToFlipHint = labels.optNonBlank(
+                "tapToFlipHint",
+                context.getString(R.string.widget_default_tap_flip_hint),
+            ),
+            dueUnitLabel = labels.optNonBlank("dueUnitLabel", "due"),
+            allDoneBadge = labels.optNonBlank(
+                "allDoneBadge",
+                context.getString(R.string.widget_default_review_now),
+            ),
+            spotlightHeader = labels.optNonBlank(
+                "spotlightHeader",
+                context.getString(R.string.widget_default_spotlight_header),
+            ),
+            spotlightEmptyHint = labels.optNonBlank(
+                "spotlightEmptyHint",
+                context.getString(R.string.widget_default_spotlight_empty),
+            ),
+            spotlightNextLabel = labels.optNonBlank(
+                "spotlightNextLabel",
+                context.getString(R.string.widget_default_spotlight_next),
+            ),
             streakHeadline = streak.optNonBlank(
                 "headline",
                 context.getString(R.string.widget_default_streak_headline),
@@ -205,6 +531,8 @@ object HomeWidgetStore {
             dueTotalCount = totalDue,
             deck = parseDeck(srs.optJSONArray("deck")),
             quickSlots = parseQuickSlots(context, root.optJSONArray("quickSlots")),
+            spotlight = parseSpotlight(root.optJSONArray("spotlight")),
+            quickBarSpotlightEnabled = root.optBoolean("quickBarSpotlightEnabled", true),
         )
     }
 
@@ -225,6 +553,16 @@ object HomeWidgetStore {
         )
     }
 
+    private fun scoreToDots(score: Double): Int {
+        val clamped = score.coerceIn(0.0, 1.0)
+        return when {
+            clamped <= 0.0 -> 0
+            clamped < 0.4 -> 1
+            clamped < 0.75 -> 2
+            else -> 3
+        }
+    }
+
     private fun parseDeck(arr: JSONArray?): List<FlashcardCard> {
         if (arr == null || arr.length() == 0) return emptyList()
         val list = ArrayList<FlashcardCard>(arr.length())
@@ -232,18 +570,49 @@ object HomeWidgetStore {
             val item = arr.optJSONObject(i) ?: continue
             val word = item.optString("word", "").trim()
             if (word.isEmpty()) continue
+            val uScore = item.optDouble("understandScore", 0.0).coerceIn(0.0, 1.0)
+            val lScore = item.optDouble("listenScore", 0.0).coerceIn(0.0, 1.0)
+            val rScore = item.optDouble("readScore", 0.0).coerceIn(0.0, 1.0)
             list.add(
                 FlashcardCard(
+                    id = item.optString("id", "").trim(),
                     word = word,
                     ipa = item.optString("ipa", "").trim(),
                     meaning = item.optString("meaning", "").trim(),
                     example = item.optString("example", "").trim(),
-                    understandPercent =
-                        (item.optDouble("understandScore", 0.0).coerceIn(0.0, 1.0) * 100.0).toInt(),
-                    listenPercent =
-                        (item.optDouble("listenScore", 0.0).coerceIn(0.0, 1.0) * 100.0).toInt(),
-                    readPercent =
-                        (item.optDouble("readScore", 0.0).coerceIn(0.0, 1.0) * 100.0).toInt(),
+                    understandPercent = (uScore * 100.0).toInt(),
+                    listenPercent = (lScore * 100.0).toInt(),
+                    readPercent = (rScore * 100.0).toInt(),
+                    understandDots = item.optInt("understandDots", scoreToDots(uScore)).coerceIn(0, 3),
+                    listenDots = item.optInt("listenDots", scoreToDots(lScore)).coerceIn(0, 3),
+                    readDots = item.optInt("readDots", scoreToDots(rScore)).coerceIn(0, 3),
+                ),
+            )
+        }
+        return list
+    }
+
+    private fun parseSpotlight(arr: JSONArray?): List<SpotlightItem> {
+        if (arr == null || arr.length() == 0) return emptyList()
+        val list = ArrayList<SpotlightItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val word = item.optString("word", "").trim()
+            if (word.isEmpty()) continue
+            list.add(
+                SpotlightItem(
+                    id = item.optString("id", "").trim(),
+                    word = word,
+                    ipa = item.optString("ipa", "").trim(),
+                    meaning = item.optString("meaning", "").trim(),
+                    example = item.optString("example", "").trim(),
+                    reason = item.optNonBlank("reason", "fading"),
+                    reasonLabel = item.optString("reasonLabel", "").trim(),
+                    encounters = item.optInt("encounters", 1).coerceAtLeast(1),
+                    deepLink = item.optNonBlank(
+                        "deepLink",
+                        "in4up://action/dict_search?autofocus=1&src=widget",
+                    ),
                 ),
             )
         }
@@ -322,6 +691,14 @@ object HomeWidgetStore {
         return if (raw.isEmpty()) fallback else raw
     }
 
+    fun dotsBar(dots: Int): String =
+        when (dots.coerceIn(0, 3)) {
+            0 -> "○○○"
+            1 -> "●○○"
+            2 -> "●●○"
+            else -> "●●●"
+        }
+
     fun iconResForKey(iconKey: String): Int =
         when (iconKey.trim().lowercase()) {
             "search" -> R.drawable.ic_widget_search
@@ -338,7 +715,6 @@ object HomeWidgetStore {
             else -> R.drawable.ic_widget_sparkle
         }
 
-    // Tạo PendingIntent an toàn theo đúng flavor (stable / beta / dev) nhờ setPackage + setClass.
     fun deepLinkPendingIntent(
         context: Context,
         deepLinkUri: String,
@@ -364,10 +740,9 @@ object HomeWidgetStore {
         ContinueLearningWidgetProvider.updateAll(context, manager)
         FlashcardSrsWidgetProvider.updateAll(context, manager)
         StreakPulseWidgetProvider.updateAll(context, manager)
+        WordSpotlightWidgetProvider.updateAll(context, manager)
     }
 
-    // Đồng bộ Dynamic Shortcuts (Android 7.1+ API 25) để hiện số từ đến hạn thật và
-    // gắn tường minh vào đúng package flavor hiện tại.
     fun syncDynamicShortcuts(context: Context, snapshot: ParsedSnapshot) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
         try {
@@ -423,7 +798,6 @@ object HomeWidgetStore {
             }
             shortcutManager.dynamicShortcuts = dynamicList
         } catch (_: Exception) {
-            // Không để giới hạn của Launcher tùy biến làm ảnh hưởng luồng đồng bộ.
         }
     }
 
@@ -436,6 +810,8 @@ object HomeWidgetStore {
                 ComponentName(context, FlashcardSrsWidgetProvider::class.java)
             "streak_pulse" ->
                 ComponentName(context, StreakPulseWidgetProvider::class.java)
+            "word_spotlight" ->
+                ComponentName(context, WordSpotlightWidgetProvider::class.java)
             else -> null
         }
 }

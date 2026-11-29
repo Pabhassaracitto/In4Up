@@ -9904,4 +9904,169 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '淡化評為「簡單」的詞，專注難詞。',
     'si': '"පහසු" ලෙස ඇගයන ලද වචන් ම්බල් කර අපහසු වචන් සඳහා අවධානය යොමු කරන්න.',
   },
+
+
+  // MASCOT-005/006/008 nâng cấp 1.31 — banner giọng nói "có sống":
+  // transcript live + đếm giây thinking + gợi lệnh xoay vòng + FAQ lệnh.
+
+  'Thử nói: «{cmd}»': {
+    'en': 'Try saying: “{cmd}”',
+    'hi': 'ऐसे कहने की कोशिश करें: “{cmd}”',
+    'zh': '试着说：「{cmd}」',
+    'zh_TW': '試著說：「{cmd}」',
+    'si': 'මෙහෙම කියන්න උත්සාහ කරන්න: «{cmd}»',
+    'my': 'ဤအတိုင်း ပြောကြည့်ပါ: «{cmd}»',
+    'th': 'ลองพูดว่า: «{cmd}»',
+    'ja': '「{cmd}」と話してみて',
+  },
+  'Sara đang suy nghĩ… {s}s': {
+    'en': 'Sara is thinking… {s}s',
+    'hi': 'Sara सोच रहा है… {s}s',
+    'zh': 'Sara 正在思考… {s}秒',
+    'zh_TW': 'Sara 正在思考… {s}秒',
+    'si': 'Sara සිතමින්… තත්පර {s}',
+    'my': 'Sara စဉ်းစားနေသည်… {s} စက္ကန့်',
+    'th': 'Sara กำลังคิด… {s} วิ',
+    'ja': 'Saraは考えています… {s}秒',
+  },
+  'Chạm mic để huỷ lượt này': {
+    'en': 'Tap the mic to cancel this turn',
+    'hi': 'इस बारी को रद्द करने के लिए माइक दबाएँ',
+    'zh': '点按麦克风取消本轮',
+    'zh_TW': '點按麥克風取消本輪',
+    'si': 'මෙම වටය අවලංගු කිරීමට මයික් එබ්බවන්න',
+    'my': 'အကြိမ် này ပယ်ဖျက်ရန် မိုက်ကို တို့ပါ',
+    'th': 'แตะไมค์เพื่อยกเลิกรอบนี้',
+    'ja': 'マイクをタップしてこのターンをキャンセル',
+  },
+  'Đang nghe: «{text}»': {
+    'en': 'Hearing: “{text}”',
+    'hi': 'सुन रहे हैं: “{text}”',
+    'zh': '正在听到：「{text}」',
+    'zh_TW': '正在聽到：「{text}」',
+    'si': 'සවන් දෙමින්: «{text}»',
+    'my': 'နားထောင်နေသည်: «{text}»',
+    'th': 'กำลังได้ยิน: «{text}»',
+    'ja': '聞こえています: 「{text}」',
+  },
+  'Sara hiểu những lệnh nào?': {
+    'en': 'Which commands does Sara understand?',
+    'hi': 'Sara कौन से आदेश समझता है?',
+    'zh': 'Sara 能听懂哪些指令？',
+    'zh_TW': 'Sara 能聽懂哪些指令？',
+    'si': 'Sara විධාන මොනවාද තේරුම් ගන්නේ?',
+    'my': 'Sara ဘယ် ညှှန်ကြားချက်များကို နားလည်သလဲ？',
+    'th': 'Sara เข้าใจคำสั่งอะไรบ้าง?',
+    'ja': 'Saraはどのコマンドを理解する？',
+  },
+  'Sara hiểu các lệnh ngắn: «mở pdf», «ôn từ», «mở nhanh», «nghe», «luyện nói», «doc», «cabin», «youtube»… Hoặc hỏi tự nhiên — dừng ~2 giây là Sara trả lời. Chạm «Xem hướng dẫn» để đi tour 3 bước làm quen app.': {
+    'en': 'Sara understands short commands: “open pdf”, “review words”, “quick open”, “listen”, “speaking practice”, “read”, “cabin”, “youtube”… Or just ask naturally — pause ~2 s and Sara replies. Tap “View guide” for the 3-step get-to-know tour.',
+    'hi': 'Sara छोटे आदेश समझता है: “pdf खोलें”, “शब्द दोहराएँ”, “quick open”, “सुनें”, “बोलने का अभ्यास”, “पढ़ें”, “cabin”, “youtube”… या सहज रूप से पूछें — ~2 सेकंड रुकें, Sara उत्तर देगा। 3-चरण टूर के लिए «मार्गदर्शक देखें» दबाएँ।',
+    'zh': 'Sara 能理解简短指令：「打开 pdf」「复习单词」「快速打开」「听」「口语练习」「阅读」「cabin」「youtube」…也可以自然提问 — 停顿约 2 秒 Sara 就会回答。点按「查看指南」进行 3 步新手导览。',
+    'zh_TW': 'Sara 能理解簡短指令：「開啟 pdf」「複習單字」「快速開啟」「聽」「口說練習」「閱讀」「cabin」「youtube」…也可以自然提問 — 停頓約 2 秒 Sara 就會回答。點按「查看指南」進行 3 步新手導覽。',
+    'si': 'Sara විධාන කෙටි තේරුම් ගනී: «pdf විවෘත කරන්න», «වචන අවර්ජනය», «ඉක්මනින් විවෘත», «සවන් දෙන්න», «කථන අභ්‍යාස», «කියවන්න», «cabin», «youtube»… නැතහොත් ස්වාභාවිකව අහන්න — තත්පර 2ක් නවතා Sara පිළිතුරු දෙයි. පියවර 3 මාර්ගෝපදේශයට «මාර්ගෝපදේශය බලන්න» තට්ටු කරන්න.',
+    'my': 'Sara သည် တိုတောင်းသော ညွှန်ကြားချက်များကို နားလည်သည်: «pdf ဖွင့်ပါ», «စကားလုံး ပြန်လေ့လာ», «မြန်မြန် ဖွင့်», «နားဆင်», «စကားမြည်း လေ့ကျင့်», «ဖတ်», «cabin», «youtube»… သို့မဟုတ် သဘာဝကျစွာ မေးပါ — စက္ကန့် ၂ ခန့် ရပ်လျှင် Sara ဖြေပါမည်။ အဆင့် ၃ ဆင့် လမ်းညွှန်အတွက် «လမ်းညွှန် ကြည့်ရန်» တို့ပါ။',
+    'th': 'Sara เข้าใจคำสั่งสั้น: «เปิด pdf» «ทบทวนคำ» «เปิดด่วน» «ฟัง» «ฝึกพูด» «อ่าน» «cabin» «youtube»… หรือถามตามธรรมชาติ — หยุดราว 2 วินาที Sara จะตอบ แตะ «ดูคำแนะนำ» เพื่อเริ่มทัวร์ 3 ขั้น',
+    'ja': 'Saraは短いコマンドを理解します:「pdfを開く」「単語を復習」「クイックオープン」「聞く」「発話練習」「読む」「cabin」「youtube」…自然に聞いてもOK — 2秒ほど止めるとSaraが答えます。「ガイドを見る」で3ステップツアーへ。',
+  },
+
+
+  // MASCOT-002/004 nâng cấp 1.31 — fix máy thật: khôi phục linh vật +
+  // fallback palette.
+
+  'Hiện linh vật Sara': {
+    'en': 'Show Sara the mascot',
+    'hi': 'Sara मास्कॉट दिखाएँ',
+    'zh': '显示吉祥物 Sara',
+    'zh_TW': '顯示吉祥物 Sara',
+    'si': 'Sara මැස්කොට් පෙන්වන්න',
+    'my': 'မက်စကွတ် Sara ကို ပြပါ',
+    'th': 'แสดงมาสคอต Sara',
+    'ja': 'Saraマスコットを表示',
+  },
+  'Lá bồ đề bị ẩn trước đó? Bật lại để Sara hiện ở mọi tab.': {
+    'en': 'Hidden the bodhi leaf earlier? Turn on to bring Sara back on every tab.',
+    'hi': 'पहले बोधि पत्ता छिपाया था? सभी टैब पर Sara वापस लाने के लिए चालू करें।',
+    'zh': '之前隐藏了菩提叶？开启后 Sara 会重新出现在所有标签页。',
+    'zh_TW': '之前隱藏了菩提葉？開啟後 Sara 會重新出現在所有標籤頁。',
+    'si': 'බෝධි කොළය කලින් සැඟවුවාද? Sara සෑම ටැබකම නැවත ගෙන්වා ගැනීමට සක්‍රීය කරන්න.',
+    'my': 'ဗောဓိရွက်ကို အရင် ဖျောက်ထားပါသလား？ တက်ဘ်အားလုံးတွင် Sara ပြန်ရှိရန် ဖွင့်ပါ။',
+    'th': 'ซ่อนใบโพธิ์ไว้ก่อนหน้า？ เปิดเพื่อให้ Sara กลับมาทุกแท็บ',
+    'ja': '先に菩提の葉を隠しましたか？オンにすると全タブでSaraが戻ります。',
+  },
+  'Sara biến mất — cách mở lại?': {
+    'en': 'Sara disappeared — how to bring it back?',
+    'hi': 'Sara गायब हो गया — वापस कैसे लाएँ?',
+    'zh': 'Sara 不见了 — 怎么打开？',
+    'zh_TW': 'Sara 不見了 — 怎麼打開？',
+    'si': 'Sara නැතිවුණා — නැවත විවෘත කරන ආකාරය?',
+    'my': 'Sara ပျောက်သွားပြီ — ပြန်ဖွင့်နည်း？',
+    'th': 'Sara หายไป — เปิดกลับอย่างไร？',
+    'ja': 'Saraが消えた — 戻す方法？',
+  },
+  'Sara bị ẩn khi bạn bấm «Ẩn linh vật» trong sheet chat. Vào Công cụ nhanh (tia sét) → «Giao diện shell» → bật «Hiện linh vật Sara» — lá bồ đề trở lại ở mọi tab ngay lập tức.': {
+    'en': 'Sara hides when you tap “Hide mascot” in the chat sheet. Open Quick actions (lightning) → “Shell UI settings” → turn on “Show Sara the mascot” — the bodhi leaf returns on every tab instantly.',
+    'hi': 'चैट शीट में «मास्कॉट छिपाएँ» दबाने पर Sara छिप जाता है। क्विक एक्शन (बिजली) → «Shell UI सेटिंग्स» → «Sara मास्कॉट दिखाएँ» चालू करें — बोधि पत्ता सभी टैब पर तुरंत लौट आएगा।',
+    'zh': '在聊天面板中点按「隐藏吉祥物」后 Sara 会隐藏。打开快速操作（闪电）→「界面 shell 设置」→开启「显示吉祥物 Sara」— 菩提叶立即回到所有标签页。',
+    'zh_TW': '在聊天面板中點按「隱藏吉祥物」後 Sara 會隱藏。開啟快速操作（閃電）→「介面 shell 設定」→開啟「顯示吉祥物 Sara」— 菩提葉立即回到所有標籤頁。',
+    'si': 'චැට් ශීට් එකේ «මැස්කොට් සඟවන්න» ඔබූ විට Sara සැඟවේ. ක්ෂණික ක්‍රියා (මිදුලු) → «Shell UI සැකසුම්» → «Sara මැස්කොට් පෙන්වන්න» සක්‍රීය කරන්න — බෝධි කොළය සියලු ටැබවලට ක්ෂණිකව පෙන්වී.',
+    'my': 'ချတ်စလပ်တွင် «မက်စကွတ် ဖျောက်ရန်» နှိပ်လျှင် Sara ပျောက်သည်။ လျင်မြန်စွာ လုပ်ဆောင်ချက် (လျှပ်စစ်) → «Shell UI ဆက်တင်များ» → «မက်စကွတ် Sara ကို ပြပါ» ကို ဖွင့်ပါ — ဗောဓိရွက် တက်ဘ်အားလုံးတွင် ချက်ချင်း ပြန်ရှိလာမည်။',
+    'th': 'แตะ «ซ่อนมาสคอต» ในชีตแชทแล้ว Sara จะซ่อน เปิดเครื่องมือด่วน (สายฟ้า) → «ตั้งค่า UI ของ shell» → เปิด «แสดงมาสคอต Sara» — ใบโพธิ์กลับมาทุกแท็บทันที',
+    'ja': 'チャットシートの「マスコットを隠す」をタップするとSaraは非表示になります。クイック操作（稲妻）→「シェルUI設定」→「Saraマスコットを表示」をオンにすると菩提の葉が全タブにすぐ戻ります。',
+  },
+  'Không mở được «Mở nhanh»': {
+    'en': 'Could not open “Quick open”',
+    'hi': '«क्विक ओपन» नहीं खुल सका',
+    'zh': '无法打开「快速打开」',
+    'zh_TW': '無法開啟「快速開啟」',
+    'si': '«ඉක්මනින් විවෘත» විවෘත කළ නොහැක',
+    'my': '«မြန်မြန်ဖွင့်» ကို ဖွင့်လို့မရပါ',
+    'th': 'เปิด «เปิดด่วน» ไม่ได้',
+    'ja': '「クイックオープン」を開けませんでした',
+  },
+
+  // P1 (củng cố tin cậy) — B4 nội dung bảo mật / B5 loại trừ ứng dụng.
+  'Màn hình bảo mật — không thể dịch': {
+    'en': 'Secure screen — cannot translate',
+    'hi': 'सुरक्षित स्क्रीन — अनुवाद नहीं किया जा सकता',
+    'zh': '安全屏幕 — 无法翻译',
+    'zh_TW': '安全螢幕 — 無法翻譯',
+    'si': 'ආරක්ෂිත තිරය — පරිවර්තනය කළ නොහැක',
+  },
+  'Đã loại trừ ứng dụng này khỏi dịch màn hình': {
+    'en': 'This app is excluded from screen translation',
+    'hi': 'इस ऐप को स्क्रीन अनुवाद से बाहर रखा गया है',
+    'zh': '此应用已排除在屏幕翻译之外',
+    'zh_TW': '此應用程式已排除在螢幕翻譯之外',
+    'si': 'මෙම යෙදුම තිර පරිවර්තනයෙන් ඉවත් කර ඇත',
+  },
+  'Ứng dụng loại trừ': {
+    'en': 'Excluded apps',
+    'hi': 'बहिष्कृत ऐप',
+    'zh': '排除的应用',
+    'zh_TW': '排除的應用程式',
+    'si': 'ඉවත් කළ යෙදුම්',
+  },
+
+  // D1 (ADR-0049) — thu hoạch từ vựng từ bong bóng dịch.
+  'Thu hoạch từ vựng khi chạm bản dịch': {
+    'en': 'Harvest words by tapping a translation bubble',
+    'hi': 'अनुवाद बुलबुले पर टैप करके शब्द इकट्ठा करें',
+    'zh': '点按翻译气泡收藏生词',
+    'zh_TW': '點按翻譯氣泡收藏生詞',
+    'si': 'පරිවර්තන බුබුල ඔබා වචන එකතු කරන්න',
+  },
+  'Bật rồi chạm một bong bóng bản dịch để xem chữ gốc + bản dịch và lưu từ vào Wordlist. Tắt để bong bóng không chặn thao tác app bên dưới.':
+      {
+    'en':
+        'Turn on, then tap a translation bubble to see the original + translation and save the word to your Wordlist. Turn off so bubbles never block the app underneath.',
+    'hi':
+        'चालू करें, फिर मूल + अनुवाद देखने और शब्द को वर्डलिस्ट में सहेजने के लिए अनुवाद बुलबुले पर टैप करें। बंद करने पर बुलबुले नीचे के ऐप को नहीं रोकेंगे।',
+    'zh':
+        '开启后点按翻译气泡即可查看原文 + 译文并把生词存入词表；关闭后气泡不会遮挡下方应用的操作。',
+    'zh_TW':
+        '開啟後點按翻譯氣泡即可查看原文 + 譯文並把生詞存入詞表；關閉後氣泡不會擋住下方應用程式的操作。',
+    'si':
+        'සක්‍රීය කර, මුල් පිටපත + පරිවර්තනය බලා වචනය ශබ්ද ලැයිස්තුවට සුරැකීමට පරිවර්තන බුබුල ඔබන්න. නිවා කළ විට බුබුල පහළ යෙදුමේ ක්‍රියා අවහිර නොකරයි.',
+  },
 };

@@ -344,6 +344,42 @@ class TranslationOverlayView(context: Context) : View(context) {
     }
 
     /**
+     * D1 (ADR-0049) — popup thu hoạch: chữ gốc (title) + bản dịch (body) +
+     * nút "Lưu vào Wordlist".
+     *
+     * Nhãn do SERVICE truyền vào (file này biên dịch riêng bằng kotlinc với
+     * `android.jar` — không có `R`). Nút Lưu gọi [onSave] → service gửi
+     * `saveHarvestWord` lên engine UI; popup KHÔNG tự lưu (luật thu hoạch có
+     * chủ đích).
+     */
+    fun showHarvestDialog(
+        block: TranslatedBlock,
+        saveLabel: String,
+        closeLabel: String,
+        onSave: () -> Unit,
+    ) {
+        val density = density()
+        val pad = (16 * density).toInt()
+        val body = android.widget.TextView(context).apply {
+            text = block.translation.trim()
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setPadding(pad, pad, pad, pad)
+            setTextIsSelectable(true)
+        }
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(block.original.take(160))
+            .setView(body)
+            .setPositiveButton(saveLabel) { _, _ -> onSave() }
+            .setNegativeButton(closeLabel, null)
+            .create()
+        dialog.getWindow()?.setType(overlayWindowTypeCompat())
+        dialog.show()
+        collapsedDialogs.add(dialog)
+        dialog.setOnDismissListener { collapsedDialogs.remove(dialog) }
+    }
+
+    /**
      * Cửa sổ popup phải cùng "hạng" với overlay hiện tại, nếu không
      * `AlertDialog` (application window) sẽ nằm DƯỚI overlay trong suốt và
      * người dùng bấm chip mà không thấy gì.

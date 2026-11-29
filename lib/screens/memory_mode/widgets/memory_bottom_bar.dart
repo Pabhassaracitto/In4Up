@@ -1,6 +1,7 @@
 // lib/screens/memory_mode/widgets/memory_bottom_bar.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/memory_controller.dart';
@@ -16,7 +17,7 @@ class MemoryBottomBar extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
+        color: AppColors.surfaceElevated,
         border: Border(
           top: BorderSide(
             color: Colors.white.withValues(alpha: 0.05),

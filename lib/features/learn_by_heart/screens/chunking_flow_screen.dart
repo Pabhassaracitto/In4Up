@@ -1,6 +1,7 @@
 // lib/features/learn_by_heart/screens/chunking_flow_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/chunking_flow_controller.dart';
@@ -84,9 +85,9 @@ class _ChunkingFlowScreenState extends State<ChunkingFlowScreen> {
         final isLastStep = stepIndex == totalSteps - 1;
 
         return Scaffold(
-          backgroundColor: const Color(0xFF080B1A),
+          backgroundColor: AppColors.bgBase,
           appBar: AppBar(
-            backgroundColor: const Color(0xFF0F172A),
+            backgroundColor: AppColors.surfaceElevated,
             elevation: 0,
             title: Column(
               children: [

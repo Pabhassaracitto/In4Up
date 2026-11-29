@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/files/export_destination.dart';
@@ -12,7 +13,7 @@ import '../services/cabin_listen_bridge.dart';
 import '../services/cabin_session_settings.dart';
 import '../services/cabin_session_store.dart';
 
-const _bg = Color(0xFF141A32);
+const _bg = AppColors.surfaceModal;
 const _accent = Color(0xFF00E676);
 
 String cabinFmtDuration(Duration d) {
@@ -75,7 +76,10 @@ Future<void> handleFinishedCabinSession(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (_) => CabinSaveSheet(session: session, hostContext: context),
+    builder: (_) => SafeArea(
+      top: false,
+      child: CabinSaveSheet(session: session, hostContext: context),
+    ),
   );
 }
 
@@ -379,7 +383,9 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => ListenableBuilder(
+    builder: (ctx) => SafeArea(
+      top: false,
+      child: ListenableBuilder(
       listenable: settings,
       builder: (ctx, _) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -444,6 +450,7 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
             ]),
           ],
         ),
+      ),
       ),
     ),
   );
@@ -530,11 +537,14 @@ Future<void> showCabinExportSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (_) => _CabinExportSheet(
-      session: session,
-      hasWav: hasWav,
-      hasLrc: hasLrc,
-      hasTxt: hasTxt,
+    builder: (_) => SafeArea(
+      top: false,
+      child: _CabinExportSheet(
+        session: session,
+        hasWav: hasWav,
+        hasLrc: hasLrc,
+        hasTxt: hasTxt,
+      ),
     ),
   );
 
@@ -729,7 +739,7 @@ Future<void> _offerCabinExportFollowUp(
   final choice = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.surfaceModal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [

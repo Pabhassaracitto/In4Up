@@ -37,4 +37,16 @@
     <string name="widget_default_streak_today">අද ඉගෙනීම ඇරඹීමට In4Up අරින්න</string>
     <string name="widget_default_understand">තේරුම් ගන්න</string>
     <string name="widget_default_start_learning">ඉගෙනීම අරඹන්න</string>
+
+    <string name="widget_spotlight_name">I4U වචන ඉස්මතු කිරීම</string>
+    <string name="widget_spotlight_desc">සුරැකි වචන සහ තේරුම් මිනිත්තු 30කට වරක් මුල් තිරයේ පෙන්වයි</string>
+    <string name="widget_default_rate_again">මතක නැත</string>
+    <string name="widget_default_rate_seen_next">හරි → ඊළඟ</string>
+    <string name="widget_default_rate_later">පසුව</string>
+    <string name="widget_default_rate_mastered">ප්‍රගුණ කළා</string>
+    <string name="widget_default_undo">ආපසු</string>
+    <string name="widget_default_tap_flip_hint">තේරුම බැලීමට කාඩ්පත තට්ටු කරන්න</string>
+    <string name="widget_default_spotlight_header">වචන ඉස්මතු කිරීම</string>
+    <string name="widget_default_spotlight_empty">මෙහි දැකීමට කියවන විට හෝ සොයන විට වචන සුරකින්න</string>
+    <string name="widget_default_spotlight_next">ඊළඟ වචනය</string>
 </resources>

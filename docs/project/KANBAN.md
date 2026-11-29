@@ -8186,7 +8186,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-10-24 | doing | agent arena/7550b302-in4up | **rebase lên 251e mới nhất (3ba9e68)** thành 6 commit tuyến tính; hợp nhất tay 3 xung đột (card theo SETTINGS-UI-COMPACT-001 + vẫn đủ 2 đầu ngôn ngữ; i18n 79+27=106 khoá; KANBAN nối card). Xem mục 8.1 tài liệu điều tra.
 
 ## XLAT-SCR-006 — (2026-10-24) ĐỀ XUẤT: bong bóng dịch kiêm "nhà sưu tầm từ vựng"
-- **Trạng thái:** 📋 proposed (cần chủ dự án chốt + ADR trước khi code)
+- **Trạng thái:** 🔨 **doing — G1 đang code** (owner chốt thứ tự D1→A1→D2→D4→D3→C1→C2; ADR-0049 `docs/adr/0049-screen-translate-harvest-touch.md` viết xong)
 - **Vì sao:** người dùng đang đọc tài liệu trên app khác, gặp từ mới; hiện phải dịch màn hình → đọc → mở In4Up → gõ lại → lưu. Ma sát quá cao nên không ai lưu. `ScreenBlock.original` đã có sẵn chữ gốc của từng khối ⇒ nguyên liệu đã nằm trong tay.
 - **KHÔNG làm:** tự động lưu mọi khối OCR (phần lớn là nhãn UI/số) — sẽ đầu độc Wordlist và phá SRS.
 - **Thiết kế 3 giai đoạn:**
@@ -8197,6 +8197,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 - **Điều kiện tiên quyết:** XLAT-SCR-005 phải ổn định trên máy thật (cùng đụng lớp phủ).
 - **Lịch sử:**
   - 2026-10-24 | proposed | agent arena/7550b302-in4up | chủ dự án hỏi "có nên cho nó kiêm vai trò nhà sưu tầm từ vựng"; trả lời: CÓ nhưng theo hướng thu hoạch có chủ đích, không tự động.
+  - 2026-11-29 | proposed→doing | agent arena/7fe7b974-in4up | owner chốt lộ trình D1 trước; ADR-0049 ghi nhận 2 điểm lệch đề bài: (1) "giữ lâu bong bóng" ≠ chạm trực tiếp (bong bóng nhỏ → dùng **công tắc thu hoạch** trong thẻ cài đặt, mặc định OFF, touch target mượn cơ chế chip có sẵn của XLAT-SCR-005); (2) lưu qua **VocabularyBridge** (engine UI) thay vì `WordListController` trực tiếp — Hive không được ghi từ isolate nền. Code G1: pref + switch + `setHarvestMode`/`saveHarvestWord` trên channel control, popup native "chữ gốc + bản dịch + Lưu", candidate token 3–32 ký tự, i18n 5 ngôn ngữ, test thuần.
 
 ### PRON-001 — Gom YouGlish về một nguồn sự thật (`YouGlishView`)
 - **Trạng thái:** 🔨 **code xong + CI 🟢** — `app_analyze` run `40161328540`:
@@ -10768,3 +10769,93 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 - **Chưa kiểm (máy thật):** cài đè 1.29.2/1.30.1-Beta → 1.31.0 · toàn bộ Apple HIG Sprint 1–5B (màu/chữ/vùng chạm/SafeArea) · Thư Viện Chung import pack · Home Screen Widget Android + iOS WidgetKit · linh vật Sara (chat, giọng nói, tour, FAQ offline) · Live Cabin system audio · dictionary bubble · PSRC-275 lặp câu tiếp.
 - **Lịch sử:**
   - 2026-11-28 | created→done | agent `arena/01a0251e-in4up` | tip `226c4e5f` (338 commit từ beta cuối, 185 từ stable 1.29.2, **0 merge**) → bump `1.31.0+34` (`53827b91`) → CI 🟢 4 workflow → tag `1.31.0` → build **46194564862** 🟢 4/4
+- 2026-11-29 | MASCOT-005/006/008 | doing→doing | agent `arena/e479e840-in4up` |
+  nâng cấp 1.31 theo phản hồi owner («AI suy nghĩ lâu gây lag khi ghi âm ·
+  icon tìm kiếm chưa hoạt động · ghi âm dạng quản gia nên có gợi lệnh tinh
+  tế»): **(1) thoát khỏi suy nghĩ lâu** — seam tuỳ chọn `cancelGenerate`
+  (wiring nối `controller.stop()` — facade epoch guard) + `cancelTurn()` trong
+  loop: bấm mic khi thinking ⇒ huỷ lượt + mở lại mic NGAY, kết quả stale bị
+  `_turnSeq` chặn không TTS (trước đây thinking chỉ có thể tắt cả phiên);
+  banner thinking đếm giây thực (`Sara đang suy nghĩ… {s}s`) + nhắc «chạm mic
+  để huỷ lượt này»; **(2) hết cảm giác lag khi ghi âm** — banner listening
+  hiện TRANSCRIPT LIVE («Đang nghe: «{text}»» — người dùng thấy máy bắt đúng
+  từ từng câu); **(3) gợi lệnh tinh tế** — khi chưa nói gì, banner xoay vòng
+  5 lệnh THẬT khớp matcher registry (mở pdf / ôn từ / mở nhanh / nghe / luyện
+  nói) mỗi 4 giây, người dùng bắt đầu nói ⇒ transcript thay gợi ý; **(4) FIX
+  icon tìm kiếm «chết»** — nút tìm kiếm trong header sheet Sara giờ mở palette
+  qua ShellActionHub (registry tool `mascot_palette` → `_handleTool`) thay vì
+  callback: lối vào từ WordActionsSheet (gia sư) truyền callback rỗng trước
+  đây ⇒ nút không mở được gì; **(5) hướng dẫn quan trọng** — FAQ offline thêm
+  mục «Sara hiểu những lệnh nào?» (khớp 'huong dan', 'goi lenh', 'sara hieu
+  lenh nao'…) trả lời liền danh sách lệnh + tour onboarding 3 bước, pattern
+  'ghi am' thêm vào mục giọng nói (cập nhật câu trả lời có bước huỷ lượt); i18n 6 chuỗi
+  mới đủ 8 locale (json 4346 keys); test loop thêm 2 case cancelTurn (thinking
+  huỷ + stale bị bỏ; ngoài thinking no-op). KANBAN rows giữ doing.
+- 2026-11-29 | MASCOT-002/004 | doing→doing | agent `arena/e479e840-in4up` |
+  fix 2 bug máy thật (phản hồi owner sau nghiệm thu 1.31):
+  **(1) «Mở nhanh» trong Tools bấm vô bị đơ/lag/không ra gì** — 3 lớp chống
+  đơ trong `_openMascotPalette` + `_openQuickActions`: đợi `endOfFrame` sau
+  khi route overlay tools/chat sheet pop xong mới push dialog palette (push-
+  during-pop trên Android treo được route mới — không render gì, barrier
+  nuốt chạm ⇒ đúng triệu chứng «đưng, không ra gì»); nạp dữ liệu phụ có
+  timeout 800 ms (tệp gần đây/âm thanh kho lớn trên máy thật không được
+  phép giữ palette ngoài màn hình — quá hạn mở thiếu mục phụ); try/catch
+  toàn phần + snack fallback «Không mở được «Mở nhanh»» — không bao giờ
+  bấm xong im lặng; **(2) «Ẩn linh vật» rồi không biết mở lại** — trạng
+  thái bong bóng chuyển sang SINGLETON `MascotBubbleVisibility` (prefs key
+  `mascot_bubble_visible_v1` giữ nguyên): sheet «Ẩn linh vật» ghi false,
+  Cài đặt → Giao diện shell có toggle MỚI «Hiện linh vật Sara» đọc/ghi
+  singleton (bung lại NGAY không restart, listener main_shell setState);
+  box chưa mở/lỗi lưu trữ ⇒ lỗi an toàn về phía HIỆN (không bao giờ mất
+  Sara vì dữ liệu); FAQ offline thêm «Sara biến mất — cách mở lại?» (mẫu
+  dài thắng 'linh vat') hướng dẫn đường khôi phục; i18n 5 chuỗi mới đủ 8
+  locale (json 4351 keys); test mới `mascot_bubble_visibility_test.dart`
+  6 case (Hive temp thật: mặc định hiện · ẩn+bền · bật lại+bền · load()
+  đọc đúng prefs · box chưa mở ⇒ hiện · no-notify cùng giá trị).
+- 2026-11-24 | HIG-SPRINT-5C & LIQUID-GLASS-V2 | doing→done | agent `arena/73050ed9-in4up` |
+  Rebase sạch từ `arena/01a0251e-in4up` (`a2ae9bb`, sau REL-1.31.0, PRON-DIFF/SHADOW/WORD,
+  PLAN-054 & MASCOT 1.31 fixes), hoàn tất **HIG-SPRINT-5C** (60 tệp) + **nâng cấp
+  Hiệu ứng gương Apple (Liquid Glass V2)**:
+  1. **Liquid Glass V2 (`app_glass.dart`, `main_shell.dart`, `shell_ui_settings_screen.dart`,
+     `home_screen.dart`, `continue_learning_card.dart`, `focus_streak_card.dart`,
+     `memory_garden_card.dart`, `knowledge_graph_preview.dart`, `mascot_chat_sheet.dart`)**:
+     khắc phục phản hồi chủ dự án *«chọn hiệu ứng gương nhưng không thấy khác biệt nhiều»*
+     do trước đó (a) AppBar & BottomNav nằm trong `Column` đặc không chồng đè lên nội dung
+     cuộn nên `BackdropFilter` chỉ làm mờ nền đen trơn `bgBase`, (b) độ đục `0.74–0.84` quá đặc,
+     (c) các thẻ Bento ở Home/Settings chưa nối `AppleBentoCard`:
+     - Chuyển AppBar & BottomNav sang chế độ **translucent floating over-scroll** khi bật
+       Liquid Glass (kèm hào quang khúc xạ ambient sau vùng cuộn) để nội dung cuộn bên dưới
+       thực sự ánh xuyên qua lớp kính mờ `sigma=24`.
+     - Tinh chỉnh công thức quang học gương Apple: lớp kính trong trẻo hơn (`0.42–0.56`),
+       viền phản quang đỉnh sáng rõ (`0.34`), ánh chéo thuỷ tinh (diagonal sheen) + viền sáng
+       nội thất mảnh.
+     - Thêm **Khung xem trước trực tiếp (Live Glass Preview)** ngay trong màn Cài đặt giao diện
+       shell để bấm công tắc thấy sự khác biệt tức thì, đồng thời áp dụng kính mờ đồng bộ lên
+       các thẻ Bento trên Trang chủ, các thẻ cài đặt và khung chat Sara.
+  2. **Mascot P3/P4 & Main Shell (`main_shell.dart`, `mascot_chat_sheet.dart`,
+     `mascot_proactive_chip.dart`)**: nâng cấp đích bấm mic / gửi / dừng đọc /
+     đóng sheet & nút bỏ qua chip gợi ý của Sara lên chuẩn **44×44pt**
+     (`AppSpacing.minTouchTarget`), bọc `SafeArea(top: false)` cho
+     `MascotChatSheet` & sheet lộ trình hướng dẫn, chuẩn hóa bề mặt
+     `AppColors.surfaceElevated`.
+  3. **Đồng bộ `AppColors` (`bgBase` / `surfaceElevated` / `surfaceModal`) &
+     `SafeArea(top: false)` cho Modal Bottom Sheets / Dialogs xuyên suốt 14
+     phân hệ**: Home Widgets & Quick Capture, STT Settings, Understand Mode & AI Coach,
+     Remember / Memory Mode, Learn-by-Heart, Listen & Speak Mode, Text Library & Drawer,
+     Shared Widgets, Dictionary, Grammar, Translation & Glossary, TTS & Voice Picker,
+     OCR, Live Cabin, Shadowing, Screen Translate & Dharma Library.
+  4. **Bảo toàn 100% bất biến kiểm thử & Rule #5**: `0` vi phạm `fontSize < 11`
+     trên toàn bộ `lib/`; giữ nguyên các màu/khóa neo trong bộ test tương tác
+     (`vocabulary_tools_interaction_test`, `pdf_reader_theme_test`,
+     `speak_mode_layout_test`, `mascot/*`).
+
+
+### DICT-VI-PHRASE-001 — Tra từ ghép tiếng Việt theo ngữ cảnh
+- Nguồn: người dùng yêu cầu chạm “hội” hoặc “thoại” và tra được “hội thoại”.
+- Trạng thái: proposed — gợi ý ở tab Đọc và tra lựa chọn PDF/Web/PROCESS_TEXT đang thử nghiệm; còn CI, review và QA dữ liệu/máy thật.
+- Thiết kế/giới hạn: ADR-0051; gợi ý được kiểm bằng index từ điển và người dùng chọn, không tự thay nghĩa tiếng đã chạm.
+- Lịch sử:
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 12fb224; thử gợi ý cụm 2–3 tiếng ở tab Đọc và giữ nguyên lựa chọn tra cụm dài; chờ kiểm chứng.
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 5285d7e; nối tra nguyên lựa chọn PDF/Web và tùy chọn từ điển trong sheet PROCESS_TEXT, giữ đường dịch; ADR-0049. Chờ CI và máy thật.
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | thêm fallback chữ hoa có dấu → chữ thường có kiểm index và giữ khóa tra, test synthetic; ADR-0050. Unicode normalization và đo độ trễ còn mở.
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 4479ce5; ADR tra lựa chọn đổi số 0049 → 0052 để tránh trùng với ADR video; chờ CI sau rebase.

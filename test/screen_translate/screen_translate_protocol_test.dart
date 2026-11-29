@@ -277,6 +277,12 @@ void main() {
       );
       expect(ScreenTranslateProtocol.methodStart, 'start');
       expect(ScreenTranslateProtocol.methodOnFrame, 'onFrame');
+      // D1 (ADR-0049) — công tắc + đường lưu thu hoạch (khớp Kotlin).
+      expect(ScreenTranslateProtocol.methodSetHarvestMode, 'setHarvestMode');
+      expect(
+        ScreenTranslateProtocol.methodSaveHarvestWord,
+        'saveHarvestWord',
+      );
     });
 
     test('desktop/host VM: mọi lệnh trả false, không ném', () async {

@@ -132,6 +132,15 @@ enum ScreenTranslateStatus {
 
   /// Lỗi khác (OCR fail, timeout, engine dịch hỏng).
   error,
+
+  /// B4 (P1): màn hình bảo mật (FLAG_SECURE: mật khẩu, ngân hàng, ví) — hệ
+  /// thống không cho chụp, MediaProjection trả ảnh đen/đồng nhất. Phải nói RÕ
+  /// thay vì im lặng (triệu chứng XLAT-SCR-003).
+  secureContent,
+
+  /// B5 (P1): ứng dụng đang ở foreground nằm trong danh sách LOẠI TRỪ (bàn
+  /// phím, app mật khẩu, chính app In4Up). Không dịch, báo rõ để user hiểu.
+  screenExcluded,
 }
 
 /// Kết quả một lượt dịch màn hình trả về native.
@@ -270,6 +279,26 @@ class ScreenTranslateProtocol {
 
   /// Bật/tắt "mỗi lần bấm bong bóng = kéo chọn vùng" khi service đang chạy.
   static const String methodSetCaptureMode = 'setCaptureMode';
+
+  /// D1 (ADR-0049) — bật/tắt "Thu hoạch từ vựng" khi service đang chạy.
+  static const String methodSetHarvestMode = 'setHarvestMode';
+
+  /// D1 — popup thu hoạch (native) yêu cầu engine UI lưu từ vào Wordlist.
+  ///
+  /// Native gửi {word (chữ gốc), meaning (bản dịch), example, language};
+  /// Dart trả {saved, exists, word, reason?}. Engine UI còn sống mới lưu được
+  /// (VocabularyBridge chỉ init trong isolate UI — xem ADR-0049).
+  static const String methodSaveHarvestWord = 'saveHarvestWord';
+
+  // Khoá payload / kết quả của saveHarvestWord.
+  static const String argWord = 'word';
+  static const String argMeaning = 'meaning';
+  static const String argExample = 'example';
+  static const String argLanguage = 'language';
+  static const String resultSaved = 'saved';
+  static const String resultExists = 'exists';
+  static const String resultWord = 'word';
+  static const String resultReason = 'reason';
 
   // XLAT-SCR-003 — tự kiểm tra quyền trước khi hiện bong bóng.
   /// Trả Map trạng thái quyền (khoá xem [ScreenTranslateNativeStatus]).

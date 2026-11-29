@@ -20,6 +20,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/language/app_language.dart';
+import '../../../features/dictionary/widgets/dictionary_selection_action.dart';
 import '../../../features/grammar/models/grammar_category.dart';
 import '../../../features/grammar/models/grammar_palette.dart';
 import '../../../features/grammar/models/grammar_token.dart';
@@ -101,11 +102,15 @@ class ReadSelectionTranslateSheet extends StatefulWidget {
     required this.targetCode,
     this.sourceCode,
     this.service,
+    this.showDictionaryAction = false,
     this.titleText = 'Dịch đoạn đang chọn',
   });
 
   final String text;
   final String titleText;
+
+  /// Explicit alternative for ACTION_PROCESS_TEXT; never starts a lookup automatically.
+  final bool showDictionaryAction;
 
   /// Mã ngôn ngữ đích (`VI`, `EN`…) — lấy từ TextProvider để đúng lựa chọn
   /// của người dùng trong toolbar dịch.
@@ -122,6 +127,7 @@ class ReadSelectionTranslateSheet extends StatefulWidget {
     required String text,
     required String targetCode,
     String? sourceCode,
+    bool showDictionaryAction = false,
     String titleText = 'Dịch đoạn đang chọn',
   }) {
     return showModalBottomSheet<void>(
@@ -135,6 +141,7 @@ class ReadSelectionTranslateSheet extends StatefulWidget {
         text: text,
         targetCode: targetCode,
         sourceCode: sourceCode,
+        showDictionaryAction: showDictionaryAction,
         titleText: titleText,
       ),
     );
@@ -189,7 +196,8 @@ class _ReadSelectionTranslateSheetState
 
     return _sheetFrame(
       context: context,
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -212,6 +220,13 @@ class _ReadSelectionTranslateSheetState
           ),
           const SizedBox(height: 12),
           _sourceBlock(context, widget.text),
+          if (widget.showDictionaryAction)
+            TextButton.icon(
+              onPressed: () => openDictionarySelection(context, widget.text,
+                  source: 'process_text'),
+              icon: const Icon(Icons.menu_book),
+              label: Text(context.uiText('Tra từ điển')),
+            ),
           const SizedBox(height: 12),
           if (_loading)
             const Padding(
@@ -298,6 +313,7 @@ class _ReadSelectionTranslateSheetState
             ),
           ],
         ],
+        ),
       ),
     );
   }

@@ -159,6 +159,7 @@ class ProcessTextRouter {
         context,
         text: text,
         targetCode: service.targetLang,
+        showDictionaryAction: true,
       ),
     );
   }

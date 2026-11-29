@@ -114,3 +114,24 @@ WAV hiện tại mặc định PCM 16 kHz, mono, 16-bit: khoảng 32.000 byte/gi
 - Content-sync chỉ phần chênh PLAN-055 giữa nền tích hợp `5aa716fe` và head nguồn; áp dụng ba chiều để giữ các cập nhật mới của nền, gồm bản dịch Tipiṭaka. Không mang merge commit của PR cũ vào lịch sử nhánh mới, không rewrite hay force-push nhánh nguồn.
 - Giữ nguyên yêu cầu **rebase and merge** cho PR kế tiếp; không thay bằng squash/merge commit. Chưa cho phép merge: CI nhánh mới và review/QA thiết bị vẫn là các cổng riêng.
 - Giới hạn và phần chưa triển khai trong các mục trên vẫn có hiệu lực; việc chuyển nhánh không đồng nghĩa hoàn tất P0–P3 hay đã nghiệm thu thiết bị.
+
+
+## 9. Sau PR #243 — snapshot ôn tập và an toàn playback (đang review)
+
+Nhánh `arena/0596a382-in4up`, nền `88e82430`. Từ màn xem lại hoặc bài luyện,
+người dùng chủ động xác nhận tạo bản sao văn bản vào Thuộc Lòng; không sao chép
+âm thanh và không tự đánh giá. Ngôn ngữ theo từng câu được giữ; mở lại bản sao
+đã có không ghi đè chỉnh sửa hay lịch FSRS. Xóa phiên nguồn không xóa bản sao.
+Nút về nguồn trong Active Recall mở đúng phiên và câu (ID, hoặc mốc cho journal
+cũ không ID), không tự phát. Có thể xem lại toàn bộ phiên. Thiếu phiên/câu trên
+thiết bị thì báo rõ, không mở nhầm câu gần đó. Anchor được lưu cùng item khi sync;
+âm thanh Cabin không tự đồng bộ. Xem ADR-0053 (đề xuất chờ review).
+
+Hàng đợi playback cho review/practice vô hiệu hóa load cũ ngay khi có yêu cầu
+mới/dừng/chuyển câu/rời màn; kiểm tra sau các await, reset clip cũ trước lần phát
+mới. Không hứa hủy được native call đang chạy hay dừng mọi TTS của toàn app.
+
+Kiểm thử mới: queue với load giả bị trì hoãn, stop/dispose/lỗi; snapshot idempotent,
+JSON/copyWith, giữ lịch ôn, journal thật với tombstone/câu cùng mốc/nguồn bị xóa.
+Chưa có SDK Flutter local; cần CI xác nhận. QA thiết bị, shadowing ghi âm, chuyển
+từ riêng lẻ sang kho từ, isolation TTS, cache/low-storage và accessibility vẫn mở.

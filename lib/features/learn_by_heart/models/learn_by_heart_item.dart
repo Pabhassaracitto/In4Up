@@ -1,5 +1,7 @@
 // lib/features/learn_by_heart/models/learn_by_heart_item.dart
 
+import 'package:in4up/models/cabin_source_anchor.dart';
+
 import 'chunk.dart';
 import 'fsrs_models.dart';
 import 'line_timestamp.dart';
@@ -37,6 +39,7 @@ class LearnByHeartItem {
   final List<String> keywords;
   final String shortMeaning;
   final TipitakaSourceAnchor? sourceAnchor;
+  final CabinSourceAnchor? cabinSource;
   final TipitakaContextSnapshot? contextSnapshot;
   final String lifeConnection;
   final String? cueImageUrl;
@@ -78,6 +81,7 @@ class LearnByHeartItem {
     this.keywords = const [],
     this.shortMeaning = '',
     this.sourceAnchor,
+    this.cabinSource,
     this.contextSnapshot,
     this.lifeConnection = '',
     this.cueImageUrl,
@@ -175,6 +179,7 @@ class LearnByHeartItem {
     List<String>? keywords,
     String? shortMeaning,
     TipitakaSourceAnchor? sourceAnchor,
+    CabinSourceAnchor? cabinSource,
     TipitakaContextSnapshot? contextSnapshot,
     String? lifeConnection,
     String? cueImageUrl,
@@ -211,6 +216,7 @@ class LearnByHeartItem {
       keywords: keywords ?? this.keywords,
       shortMeaning: shortMeaning ?? this.shortMeaning,
       sourceAnchor: sourceAnchor ?? this.sourceAnchor,
+      cabinSource: cabinSource ?? this.cabinSource,
       contextSnapshot: contextSnapshot ?? this.contextSnapshot,
       lifeConnection: lifeConnection ?? this.lifeConnection,
       cueImageUrl: cueImageUrl ?? this.cueImageUrl,
@@ -289,6 +295,7 @@ class LearnByHeartItem {
       'keywords': keywords,
       'shortMeaning': shortMeaning,
       'sourceAnchor': sourceAnchor?.toJson(),
+      if (cabinSource != null) 'cabinSource': cabinSource!.toJson(),
       'contextSnapshot': contextSnapshot?.toJson(),
       'lifeConnection': lifeConnection,
       'cueImageUrl': cueImageUrl,
@@ -345,6 +352,7 @@ class LearnByHeartItem {
               .toList() ??
           const [],
       shortMeaning: json['shortMeaning'] as String? ?? '',
+      cabinSource: CabinSourceAnchor.tryParse(json['cabinSource']),
       sourceAnchor: json['sourceAnchor'] is Map
           ? TipitakaSourceAnchor.fromJson(
               Map<String, dynamic>.from(json['sourceAnchor'] as Map),

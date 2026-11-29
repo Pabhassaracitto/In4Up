@@ -141,6 +141,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
       title: _titleCtrl.text.trim(),
       subtitle: _subtitleCtrl.text.trim(),
       category: _category,
+      cabinSource: widget.initialItem?.cabinSource,
       paliText: paliText,
       vietnameseText: viText,
       sourceLang: _sourceLang,

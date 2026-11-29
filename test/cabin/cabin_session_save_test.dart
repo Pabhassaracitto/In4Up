@@ -247,6 +247,17 @@ void main() {
       expect(await File(active.audioPath).exists(), isTrue);
     });
 
+    test('audio deletion failure does not claim the audio was removed', () async {
+      final session = await makeSession(status: CabinSessionStatus.unsaved);
+      await File(session.audioPath).delete();
+      await Directory(session.audioPath).create();
+      await expectLater(store.save(session, title: 'Fail',
+          textMode: CabinTextMode.bilingual, keepAudio: false), throwsA(isA<FileSystemException>()));
+      expect((await store.readMeta(Directory(session.dirPath)))!.hasAudio, isTrue);
+      await expectLater(store.removeAudio(session), throwsA(isA<FileSystemException>()));
+      expect((await store.readMeta(Directory(session.dirPath)))!.hasAudio, isTrue);
+    });
+
     test('save bỏ cả audio lẫn text ⇒ xoá phiên', () async {
       final s = await makeSession(status: CabinSessionStatus.unsaved);
       final saved = await store.save(s,

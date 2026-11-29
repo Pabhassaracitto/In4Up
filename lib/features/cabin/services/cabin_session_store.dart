@@ -339,9 +339,7 @@ class CabinSessionStore {
       status: CabinSessionStatus.saved,
     );
     if (s.hasAudio && !keepAudio) {
-      try {
-        await File(s.audioPath).delete();
-      } catch (_) {}
+      await _deleteFileIfPresent(s.audioPath);
     }
     if (keepText) {
       await writeTranscripts(next, await loadEntries(next), textMode);
@@ -349,12 +347,22 @@ class CabinSessionStore {
       // The journal contains the same text as the exports, including edits.
       // Respect "do not keep text" for all three, not just visible sidecars.
       for (final p in [next.lrcPath, next.txtPath, next.journalPath]) {
-        final file = File(p);
-        if (await file.exists()) await file.delete();
+        await _deleteFileIfPresent(p);
       }
     }
     await writeMeta(next);
     return next;
+  }
+
+  Future<void> _deleteFileIfPresent(String path) async {
+    final type = await FileSystemEntity.type(path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return;
+    if (type != FileSystemEntityType.file && type != FileSystemEntityType.link) {
+      throw FileSystemException('Expected a file', path);
+    }
+    // Do not swallow failures: metadata must not claim audio/text was removed
+    // if the filesystem still retains it.
+    await File(path).delete();
   }
 
   /// Size of files owned by this session only, excluding Listen/export copies.
@@ -377,8 +385,7 @@ class CabinSessionStore {
       final current = await readMeta(Directory(session.dirPath));
       if (current == null || current.status == CabinSessionStatus.recording ||
           !current.hasAudio || (await loadEntries(current)).isEmpty) return null;
-      final audio = File(current.audioPath);
-      if (await audio.exists()) await audio.delete();
+      await _deleteFileIfPresent(current.audioPath);
       final next = current.copyWith(hasAudio: false);
       await writeMeta(next);
       return next;

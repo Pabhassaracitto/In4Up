@@ -338,6 +338,8 @@ class AiServiceFacade extends ChangeNotifier {
   /// Gọi từ UI trước khi mở dialog tải; `lastModelFitVerdict` được cập nhật
   /// để UI phân biệt "quá ngưỡng" / "cần xác nhận".
   Future<AiDownloadSizeProbe> probeModelDownloadFit(String url) async {
+    // P1-1 (OPT-001): init lazy (idempotent).
+    await initializeAsync();
     final uri = Uri.tryParse(url.trim());
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       lastModelFitVerdict = null;
@@ -508,6 +510,11 @@ class AiServiceFacade extends ChangeNotifier {
   /// native vốn xử lý tuần tự nên đây chính là hành vi đúng (DoD AI-CHAT-01 #3:
   /// "hai tin liên tiếp được queue đúng, không trả 'engine not ready' giả").
   Future<void> sendMessage(String message, {String? oneShotContext}) async {
+    // P1-1 (OPT-001): init lazy — lần đầu dùng AI thì chờ init (idempotent:
+    // no-op nếu đã init ở startup hoặc trước đó). Hành vi không đổi — op chỉ
+    // chạy sau khi init xong, nhưng chi phí init chuyển từ khởi động sang
+    // lần dùng AI đầu tiên.
+    await initializeAsync();
     final text = message.trim();
     final contextText = (oneShotContext ?? '').trim();
     if (text.isEmpty && contextText.isEmpty) return;
@@ -1494,6 +1501,8 @@ class AiServiceFacade extends ChangeNotifier {
   // ── Sentence Analysis — named param to match WriteStudio usage (issue 3) ──
 
   Future<void> analyzeSentence({required String sentence}) async {
+    // P1-1 (OPT-001): init lazy (idempotent).
+    await initializeAsync();
     _retryCount = 0;
     _setFacadeState(AiFacadeState.loading);
     _currentAnalysis = null;
@@ -1600,6 +1609,10 @@ class AiServiceFacade extends ChangeNotifier {
     required Duration localTimeout,
     Duration remoteTimeout = const Duration(seconds: 90),
   }) async {
+    // P1-1 (OPT-001): init lazy (idempotent) — phủ summarize/extractTerms/
+    // generatePao: lần đầu dùng analysis thì chờ init, chi phí chuyển sang
+    // lần dùng AI đầu tiên thay vì khởi động.
+    await initializeAsync();
     final plan = _chatRoutePlan();
 
     Future<AiAnalysis?> tryRemote() => _tryRemoteAnalysis(
@@ -1651,6 +1664,8 @@ class AiServiceFacade extends ChangeNotifier {
   // ── Legacy 3-tier API for word_analysis_sheet ──
 
   Future<void> analyzeWord({required String word, String? sentenceContext, required String? Function(String) localDictLookup, required List<String>? Function(String) ipaPhoneLookup}) async {
+    // P1-1 (OPT-001): init lazy (idempotent).
+    await initializeAsync();
     _retryCount = 0;
     _setFacadeState(AiFacadeState.loading);
     _currentAnalysis = null;
@@ -1723,6 +1738,8 @@ class AiServiceFacade extends ChangeNotifier {
 
   /// Import a GGUF model, keeping the current model until transfer succeeds.
   Future<bool> importModelFromUser({bool userConfirmedRisk = false}) async {
+    // P1-1 (OPT-001): init lazy (idempotent) — restore profile trước khi import.
+    await initializeAsync();
     if (isImportActive) return false;
     final token = ModelCopyCancelToken();
     _activeImportToken = token;

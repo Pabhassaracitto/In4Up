@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'package:in4up/core/language/app_ui_translations.dart';
@@ -46,6 +48,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   void initState() {
     super.initState();
+    // P1-1 (OPT-001): AI init lazy — kích hoạt khi mở màn AI Chat (trước đây
+    // chạy eager ở main.dart). initializeAsync() idempotent — no-op nếu đã
+    // init; sendMessage cũng tự await init nếu người dùng gửi ngay.
+    unawaited(AiServiceFacade().initializeAsync());
     // Nháp từ quick action: hiển thị lại đúng những gì sẽ gửi — người dùng
     // có thể sửa/xoá trước khi bấm gửi (không tự động gửi).
     final draft = widget.initialDraft;

@@ -9,6 +9,8 @@
 //    Pāḷi) KHÔNG dịch — giữ nguyên nguồn.
 //  * Màn hẹp 360×640: danh sách dùng ListView, không cột cố định, không tràn.
 
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:in4up/core/language/localized_material.dart';
@@ -34,6 +36,14 @@ class DharmaLibraryScreen extends StatefulWidget {
 class _DharmaLibraryScreenState extends State<DharmaLibraryScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 3, vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    // P1-1 (OPT-001): load lazy — trước đây load() chạy eager ở main.dart.
+    // load() guard `_loaded` ⇒ idempotent; build đã có spinner cho !isLoaded.
+    unawaited(context.read<DharmaProvider>().load());
+  }
 
   @override
   void dispose() {

@@ -8,6 +8,8 @@ import '../features/ocr/ocr_service.dart';
 import '../features/pdf_reader/pdf_reader_screen.dart';
 import '../features/web_reader/web_reader_screen.dart';
 import '../models/vocab_context.dart';
+import '../features/cabin/widgets/cabin_source_button.dart';
+import '../features/cabin/services/cabin_vocab_bridge.dart';
 import '../models/word_entry.dart';
 import '../providers/text_provider.dart';
 import '../providers/vocabulary_provider.dart';
@@ -689,7 +691,10 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton.icon(
+                      child: CabinVocabBridge.source(entry) != null
+                          ? CabinSourceButton(source: CabinVocabBridge.source(entry)!,
+                              beforeOpen: () async {})
+                          : TextButton.icon(
                         onPressed: entry.canReopenSource
                             ? () => _openContextSource(entry, word)
                             : null,
@@ -718,6 +723,14 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final ref = contextEntry.sourceRef!;
     final type = contextEntry.sourceRefType!;
+
+    if (type == CabinVocabBridge.sourceRefType) {
+      // Valid anchors use CabinSourceButton above. Malformed synchronized
+      // references must not fall through silently or be treated as file paths.
+      messenger.showSnackBar(SnackBar(content: Text(context.uiText(
+          'Không tìm thấy câu nguồn trên thiết bị này. Bản sao ôn tập vẫn được giữ.'))));
+      return;
+    }
 
     if (type == 'pdfPath') {
       final pageHint = contextEntry.pageIndexHint ??

@@ -47,6 +47,8 @@ void main() {
     expect(entries.map((e) => e.translatedText), ['xin chào', 'tạm biệt']);
     expect(entries.last.offset, const Duration(milliseconds: 600));
     expect(entries.last.targetLang, 'vi');
+    expect(entries.first.endOffset, const Duration(milliseconds: 500));
+    expect(entries.last.endOffset, const Duration(seconds: 1));
     expect((await store.list()).single.id, result.session.id);
     expect(await source.exists(), isTrue);
   });
@@ -194,6 +196,32 @@ void main() {
     expect(screen, contains('SttServiceFacade.fileSession()'));
     expect(screen, contains('cancellation.setListener(stt.cancelTranscription)'));
     expect(screen, contains('await progress?.cancel()'));
+  });
+
+  test('invalid later segment bounds are rejected before any network translation', () async {
+    for (final invalid in [
+      const CabinImportSegment(start: Duration(milliseconds: 600), end: Duration(seconds: 2), text: 'bad'),
+      const CabinImportSegment(start: Duration(milliseconds: 600), end: Duration(milliseconds: 500), text: 'bad'),
+      const CabinImportSegment(start: Duration(seconds: 1), end: Duration(seconds: 1), text: 'bad'),
+    ]) {
+      var translations = 0;
+      final service = CabinAudioImport(transcribe: (_, __) async => [segments.first, invalid],
+          translate: (_, __, ___) async { translations++; return 'translation'; }, store: store);
+      await expectLater(service.run(path: source.path, sourceLang: 'en', targetLang: 'ja',
+          keepAudio: true, cancellation: CabinImportCancellation()), throwsFormatException);
+      expect(translations, 0);
+      expect(await store.list(), isEmpty);
+      expect(await source.exists(), isTrue);
+    }
+  });
+
+  test('zero-width STT segments do not invent a precise end', () async {
+    final service = CabinAudioImport(transcribe: (_, __) async => [
+      const CabinImportSegment(start: Duration.zero, end: Duration.zero, text: 'hello')],
+      translate: (_, __, ___) async => 'translation', store: store);
+    final result = await service.run(path: source.path, sourceLang: 'en', targetLang: 'ja',
+        keepAudio: false, cancellation: CabinImportCancellation());
+    expect((await store.loadEntries(result.session)).single.endOffset, isNull);
   });
 
 }

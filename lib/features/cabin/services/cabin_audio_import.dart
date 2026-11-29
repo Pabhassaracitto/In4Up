@@ -147,19 +147,24 @@ class CabinAudioImport {
     final segments = await transcribe(path, sourceLang);
     cancellation.check();
     if (segments.isEmpty) throw const FormatException('No transcript segments');
+    // Validate every nonempty segment before translating any text or publishing
+    // files. Never attach an out-of-file end to an otherwise valid transcript.
+    var previousStart = Duration.zero;
+    for (final segment in segments) {
+      if (segment.text.trim().isEmpty) continue;
+      if (segment.start.isNegative || segment.start < previousStart ||
+          segment.start >= duration || segment.end < segment.start || segment.end > duration) {
+        throw const FormatException('Invalid transcript timestamps');
+      }
+      previousStart = segment.start;
+    }
     final entries = <CabinTranscriptEntry>[];
     var missing = 0;
-    var previous = Duration.zero;
     for (var i = 0; i < segments.length; i++) {
       cancellation.check();
       final segment = segments[i];
       final text = segment.text.trim();
       if (text.isEmpty) continue;
-      if (segment.start.isNegative || segment.start < previous ||
-          segment.start > duration || segment.end < segment.start) {
-        throw const FormatException('Invalid transcript timestamps');
-      }
-      previous = segment.start;
       String? translated;
       try {
         translated = await translate(text, sourceLang, targetLang);
@@ -170,6 +175,7 @@ class CabinAudioImport {
       if (translated == null || translated.trim().isEmpty) missing++;
       entries.add(CabinTranscriptEntry(
         id: 'import_$i', offset: segment.start, sourceText: text,
+        endOffset: segment.end > segment.start ? segment.end : null,
         translatedText: translated?.trim() ?? '',
         sourceLang: sourceLang, targetLang: targetLang,
       ));

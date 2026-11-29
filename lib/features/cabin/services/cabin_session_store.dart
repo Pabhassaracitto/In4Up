@@ -94,6 +94,7 @@ class CabinSessionStore {
             out[index] = CabinTranscriptEntry(
               id: old.id,
               offset: old.offset,
+              endOffset: old.endOffset,
               sourceLang: old.sourceLang,
               targetLang: old.targetLang,
               sourceText: (j['src'] as String?) ?? old.sourceText,
@@ -179,6 +180,7 @@ class CabinSessionStore {
         yield CabinTranscriptEntry(
           id: entry.id,
           offset: entry.offset,
+          endOffset: entry.endOffset,
           sourceText: patch.source ?? entry.sourceText,
           translatedText: patch.target ?? entry.translatedText,
           sourceLang: entry.sourceLang,

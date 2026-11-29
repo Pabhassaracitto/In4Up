@@ -83,6 +83,8 @@ class VocabContext {
         return '📖';
       case 'tipitaka':
         return '📜';
+      case 'cabin':
+        return '🎧';
       case 'ocr':
         // Nguồn ảnh đã quét chữ (ADR-0009 · OCR-001).
         return '📷';

@@ -4391,5 +4391,11 @@
   "Đánh dấu mốc hiện tại": "Bookmark current position",
   "Tạo & sửa lời AI": "Generate & edit AI transcript",
   "Lặp lại bài nghe": "Repeat track",
-  "Điều khiển bằng giọng nói": "Voice control"
+  "Điều khiển bằng giọng nói": "Voice control",
+  "Lưu từ/cụm từ từ Cabin": "Save Cabin word/phrase",
+  "Từ/cụm từ trong câu nguồn": "Word/phrase in source sentence",
+  "Nhập đúng một từ/cụm có trong câu nguồn.": "Enter a word/phrase exactly as it appears in the source.",
+  "Bản sao văn bản được lưu riêng; xóa phiên Cabin không xóa từ đã lưu.": "The text copy is stored separately; deleting the Cabin session will not delete saved vocabulary.",
+  "Đã lưu từ/cụm từ kèm nguồn Cabin.": "Word/phrase saved with its Cabin source.",
+  "Lặp theo mốc cuối do STT cung cấp; ranh giới câu vẫn là ước lượng.": "Repeat to the STT-reported end; sentence boundaries are still estimates."
 }

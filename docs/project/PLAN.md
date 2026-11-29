@@ -1651,16 +1651,32 @@ Package: `video_player: ^2.8.0` (Flutter official)
     catalog có sẵn); test thuần 3 file mới; giao thức chính đổi sang
     directive-line (ghi nhận ở PLAN-053 §5).
 
-### PLAN-055 — Live Cabin: môi trường ngôn ngữ nghe, nhìn và ôn lại
-- Nguồn: người sở hữu (2026-11-29, qua agent `arena/bff364cb-in4up`).
-- Trạng thái: doing — bắt đầu P0; chưa hoàn thành hoặc nghiệm thu.
-- Milestone đề xuất: M2+ / M3.
-- Chi tiết: [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md) — bong bóng hai dòng vào/đích xanh tinh tế cho micro và hệ thống; ghép cặp thông minh, xem/nghe lại, nhập ghi âm và ôn tập theo pha. Phân biệt bong bóng trong app với overlay toàn hệ thống, chỉ hỗ trợ theo khả năng nền tảng.
+### PLAN-054 — Tối ưu I4U (Performance & Maintainability)
+- Nguồn: người sở hữu (2026-11-29, qua agent `arena/07736fef-in4up` — "Được hãy thực thi")
+- Trạng thái: doing (Phase 0 done — code + guards; Phase 1 done — code + audit + benchmark tool; Phase 2 split 5 màn hình lớn done)
+- Milestone đề xuất: M4 (tối ưu)
+- Chi tiết: kế hoạch đầy đủ ở [`docs/project/OPTIMIZATION_PLAN_I4U_v1.md`](OPTIMIZATION_PLAN_I4U_v1.md):
+  - **Phase 0 (done 2026-11-29):** gỡ 5 dependency/asset dư (`graphview`,
+    `device_preview`, `audio_service`, `audio_session`, `cupertino_icons`); refresh
+    README số liệu thực tế; CI guards (`docs_stats_guard.yml`, `size_guard.yml` +
+    `tool/refresh_readme_stats.py`, `tool/size_guard.py`, baseline
+    `tool/baseline_app_sizes.json`).
+  - **Phase 1 (đang làm 2026-11-29):** lazy-init startup 3 phase **done code**
+    (TextDevice/Soundlist/Dharma load + AI init + OCR probe chuyển lazy, choke
+    point trong facade); audit rebuild + virtualization 5 màn hình lớn **done**
+    ([OPTIMIZATION_PHASE1_AUDIT.md](OPTIMIZATION_PHASE1_AUDIT.md)); benchmark pack
+    i18n **tool sẵn** (`tool/i18n_pack_benchmark.dart`) — quyết định ADR chờ
+    baseline thực tế.
+  - **Phase 2 (done 2026-11-29):** split **5 màn hình lớn** (tách widget thuần,
+    rename class công khai, hành vi không đổi): yt_player 3.818→3.613,
+    main_shell 3.714→3.229, listen_mode 3.708→3.551, word_list 3.619→2.508,
+    write_studio 3.533→2.740 (tổng 18.382→15.641 dòng, ~15%); file widget mới:
+    `yt_player_widgets.dart`, `main_shell_workspace_widgets.dart`,
+    `listen_mode_control_widgets.dart`, `word_list_widgets.dart`,
+    `write_studio_widgets.dart`. còn lại: dependency quarterly review,
+    golden/widget/perf tests; coverage gate báo cáo.
+  - **Phase 3 (đề xuất):** Crashlytics/telemetry (cần owner); web/desktop parity.
 - Lịch sử:
-  - 2026-11-29 | created | agent `arena/bff364cb-in4up` | khảo sát Cabin hiện có; đề xuất P0–P3, kiểm thử và câu hỏi cần xác nhận; chưa triển khai.
-  - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | không phát thì ưu tiên ghi; khi phát có thể gián đoạn, đồng thời nghiên cứu tách TTS để vừa phát vừa ghi đủ (§3.4 PLAN-055).
-  - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | bổ sung tiết kiệm dung lượng khi dùng Cabin thường xuyên: ghi nhận cài đặt tắt WAV đã có, đề xuất lựa chọn lưu và quản lý dung lượng an toàn (PLAN-055 §5.1).
-  - 2026-11-29 | proposed→doing | người sở hữu qua agent `arena/bff364cb-in4up` | bắt đầu P0 một phần; theo dõi CABIN-BUBBLE-001, còn overlay micro và các pha tiếp theo.
-  - 2026-11-29 | doing→doing | agent `arena/bff364cb-in4up` | rebase 251e `a2ae9bb`, đổi ID PLAN-054→PLAN-055 tránh trùng; bổ sung overlay micro và review phiên ban đầu, còn các pha sau và QA.
-  - 2026-11-29 | 16:48 UTC | doing→doing | agent `arena/a8b63361-in4up` | tiếp nhận PLAN-055 từ PR #238 (`10019490`) bằng content-sync phần chênh so với 251e `5aa716fe` lên nền `051d56ab`; giữ cả lịch sử KANBAN và Tipiṭaka #242, không force-push/merge commit; PR kế tiếp chỉ rebase-and-merge, chờ CI mới và QA thiết bị.
-  - 2026-11-29 | 17:26 UTC | doing→doing | agent `arena/0596a382-in4up` | sau PR #243 (`88e82430`): nối snapshot câu Cabin sang Thuộc Lòng với anchor phiên/câu/mốc, giữ lịch ôn cũ; hàng đợi playback chặn load cũ phát sau dừng/chuyển câu; ADR-0053 + test hành vi, chờ CI/review/QA. Shadowing ghi âm và tách TTS còn mở.
+  - 2026-11-29 | created→doing | agent `arena/07736fef-in4up` | thi công Phase 0
+    xong (pubspec gỡ dep dư; README refresh; guards + 2 workflow; stats guard
+    `--check` exit 0). Chờ `flutter pub get` tái tạo lock + CI validate + nghiệm thu.

@@ -335,24 +335,67 @@ class CabinSessionStore {
       title: title.trim().isEmpty ? s.title : title.trim(),
       textMode: textMode,
       hasAudio: hasAudio,
+      entryCount: keepText ? s.entryCount : 0,
       status: CabinSessionStatus.saved,
     );
     if (s.hasAudio && !keepAudio) {
-      try {
-        await File(s.audioPath).delete();
-      } catch (_) {}
+      await _deleteFileIfPresent(s.audioPath);
     }
     if (keepText) {
       await writeTranscripts(next, await loadEntries(next), textMode);
     } else {
-      for (final p in [next.lrcPath, next.txtPath]) {
-        try {
-          await File(p).delete();
-        } catch (_) {}
+      // The journal contains the same text as the exports, including edits.
+      // Respect "do not keep text" for all three, not just visible sidecars.
+      for (final p in [next.lrcPath, next.txtPath, next.journalPath]) {
+        await _deleteFileIfPresent(p);
       }
     }
     await writeMeta(next);
     return next;
+  }
+
+  Future<void> _deleteFileIfPresent(String path) async {
+    final type = await FileSystemEntity.type(path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return;
+    if (type != FileSystemEntityType.file && type != FileSystemEntityType.link) {
+      throw FileSystemException('Expected a file', path);
+    }
+    // Do not swallow failures: metadata must not claim audio/text was removed
+    // if the filesystem still retains it.
+    await File(path).delete();
+  }
+
+  /// Size of files owned by this session only, excluding Listen/export copies.
+  Future<int> sessionBytes(CabinSession session) async {
+    var total = 0;
+    for (final path in [session.metaPath, session.journalPath, session.audioPath,
+        session.lrcPath, session.txtPath]) {
+      final stat = await File(path).stat();
+      if (stat.type == FileSystemEntityType.file) total += stat.size;
+    }
+    return total;
+  }
+
+  /// Remove only the Cabin WAV, keeping the transcript. Explicit user action;
+  /// independent Listen exports are not touched. Serialize with journal edits.
+  Future<CabinSession?> removeAudio(CabinSession session) {
+    final key = session.dirPath;
+    final previous = _mutationTails[key] ?? Future<void>.value();
+    final result = previous.then((_) async {
+      final current = await readMeta(Directory(session.dirPath));
+      if (current == null || current.status == CabinSessionStatus.recording ||
+          !current.hasAudio || (await loadEntries(current)).isEmpty) return null;
+      await _deleteFileIfPresent(current.audioPath);
+      final next = current.copyWith(hasAudio: false);
+      await writeMeta(next);
+      return next;
+    });
+    final tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _mutationTails[key] = tail;
+    tail.whenComplete(() {
+      if (identical(_mutationTails[key], tail)) _mutationTails.remove(key);
+    });
+    return result;
   }
 
   Future<CabinSession> rename(CabinSession s, String title) async {
@@ -365,12 +408,14 @@ class CabinSessionStore {
   }
 
   Future<void> delete(CabinSession s) async {
-    try {
-      final dir = Directory(s.dirPath);
-      if (await dir.exists()) await dir.delete(recursive: true);
-    } catch (e) {
-      debugPrint('⚠️ CabinSessionStore delete ${s.id}: $e');
+    final type = await FileSystemEntity.type(s.dirPath, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return;
+    if (type != FileSystemEntityType.directory) {
+      throw FileSystemException('Expected a session directory', s.dirPath);
     }
+    // A failed deletion must remain visible to the caller; otherwise a
+    // retention decision can appear successful while sensitive files remain.
+    await Directory(s.dirPath).delete(recursive: true);
   }
 }
 

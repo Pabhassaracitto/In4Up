@@ -864,6 +864,9 @@ class SttEngineWhisper {
     // PSRC-198: sổ chunk của job này — một chunk hỏng không được giết cả job
     // (xem utils/src/whisper_chunk_guard.dart).
     final chunkBudget = WhisperChunkFailureBudget();
+    // Track only files returned by this job; a directory-wide basename sweep
+    // can delete an input WAV or another job's files with a similar name.
+    final jobChunks = <String>{};
 
     try {
       for (var i = 0; i < effectiveTotal; i++) {
@@ -894,6 +897,8 @@ class SttEngineWhisper {
           chunkBudget.recordSkipped();
           continue;
         }
+
+        jobChunks.add(chunkPath);
 
         // ── Pre-flight TRƯỚC khi vào C++ (fix crash SIGSEGV) ──────────────
         // (a) Chunk WAV hỏng / RỖNG / quá ngắn → bỏ qua chunk thay vì ném
@@ -1032,16 +1037,13 @@ class SttEngineWhisper {
       if (isFullConverted) {
         await AudioConverter.cleanupConvertedFile(wavPath);
       }
-      // Don bat ky chunk file con sot
-      try {
-        final tempDir = Directory.systemTemp;
-        final files = tempDir.listSync().where((f) => f.path.contains(baseName) && f.path.contains('_chunk_'));
-        for (final f in files) {
-          try {
-            await (f as File).delete();
-          } catch (_) {}
-        }
-      } catch (_) {}
+      // Retry cleanup only for chunk paths created by this transcription.
+      for (final chunkPath in jobChunks) {
+        try {
+          final file = File(chunkPath);
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
     }
 
     // PSRC-198: không chunk nào ra chữ mà CÓ chunk native báo lỗi ⇒ đó là

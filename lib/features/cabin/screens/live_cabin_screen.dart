@@ -116,8 +116,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     return Tooltip(
       message: audio
           ? context.uiText('Đang ghi âm')
-          : context.uiText(
-              'Chỉ lưu được văn bản — chuyển sang engine Offline để ghi âm'),
+          : context.uiText(!_service.canRecordAudio
+              ? 'Chỉ lưu được văn bản — chuyển sang engine Offline để ghi âm'
+              : CabinSessionSettings.instance.recordAudio
+                  ? 'Không thể bắt đầu hoặc lưu bản ghi âm. Hãy thử lại.'
+                  : 'Chỉ lưu văn bản; ghi âm đang tắt'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
@@ -193,7 +196,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
 
   Future<bool> _ensureOverlayPermission() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android ||
-        _service.audioSource != CabinAudioSource.systemAudio || !_service.systemOverlay) {
+        !_service.systemOverlay) {
       return true;
     }
     try {
@@ -581,8 +584,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                   onSelected: _service.isListening || _service.isPaused || _service.isStartingSystemAudio
                       ? null : (_) => _chooseAudioSource(CabinAudioSource.systemAudio),
                 ),
-                if (_service.audioSource == CabinAudioSource.systemAudio)
-                  FilterChip(
+                FilterChip(
                     label: Text(context.uiText('Bong bóng toàn hệ thống')),
                     selected: _service.systemOverlay,
                     onSelected: _service.isListening || _service.isPaused || _service.isStartingSystemAudio
@@ -954,6 +956,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       );
       if (fallback == null) return base;
       return '$base ${context.uiText('Hoặc dùng $fallback (đã cài) sau khi xác nhận.')}';
+    }
+    if (_service.lastError == 'Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.') {
+      return context.uiText('Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.');
     }
     if (_service.audioSource == CabinAudioSource.systemAudio && _service.lastError != null) {
       if (_service.lastError == 'Cần cấp quyền micro để thu âm thanh hệ thống') {

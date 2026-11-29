@@ -170,8 +170,16 @@ class CabinSessionRecorder {
       entryCount: _entries.length,
     );
     if (_session.isEmpty) {
-      await store.delete(_session);
-      return null;
+      try {
+        await store.delete(_session);
+        return null;
+      } catch (e) {
+        // Keep a discoverable unsaved session instead of claiming cleanup
+        // succeeded when its files could not be removed.
+        debugPrint('⚠️ CabinSessionRecorder delete: $e');
+        try { await store.writeMeta(_session); } catch (_) {}
+        return _session;
+      }
     }
     try {
       await store.writeTranscripts(_session, _entries, _session.textMode);

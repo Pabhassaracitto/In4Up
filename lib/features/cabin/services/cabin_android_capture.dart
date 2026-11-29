@@ -38,6 +38,10 @@ class CabinAndroidCapture {
       await _methods.invokeMethod<bool>('hasOverlayPermission') ?? false;
   static Future<bool> requestOverlayPermission() async =>
       await _methods.invokeMethod<bool>('requestOverlayPermission') ?? false;
+  static Future<bool> showMicOverlay() async =>
+      await _methods.invokeMethod<bool>('showMicOverlay') ?? false;
+  static Future<void> hideMicOverlay() =>
+      _methods.invokeMethod<void>('hideMicOverlay');
   static Future<void> updateCaption(String text) =>
       _methods.invokeMethod<void>('updateCaption', {'text': text});
 

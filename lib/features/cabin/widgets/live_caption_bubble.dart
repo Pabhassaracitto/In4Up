@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -9,6 +8,7 @@ import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 
 import '../screens/live_cabin_screen.dart';
+import '../services/cabin_caption_pair.dart';
 import '../services/stts_cabin_service.dart';
 
 const Key liveCaptionBubbleCloseKey = Key('live_caption_bubble_close');
@@ -22,66 +22,30 @@ class LiveCaptionBubble extends StatefulWidget {
   State<LiveCaptionBubble> createState() => _LiveCaptionBubbleState();
 }
 
-class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
-    with SingleTickerProviderStateMixin {
+class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
   final SttsCabinService _service = SttsCabinService();
 
   Offset _position = const Offset(20, 190);
-  bool _isDragging = false;
-  bool _isExpanded = true;
-  Timer? _autoHideTimer;
-  late AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
     _service.addListener(_onServiceChanged);
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1000),
-    )..repeat(reverse: true);
-    _scheduleAutoHide();
   }
 
   @override
   void dispose() {
-    _autoHideTimer?.cancel();
     _service.removeListener(_onServiceChanged);
-    _pulseController.dispose();
     super.dispose();
   }
 
   void _onServiceChanged() {
     if (!mounted) return;
     setState(() {});
-    if (_service.isListening) {
-      _scheduleAutoHide();
-      if (!_isExpanded) {
-        setState(() => _isExpanded = true);
-      }
-    }
-  }
-
-  void _scheduleAutoHide() {
-    _autoHideTimer?.cancel();
-    if (!_service.isListening) return;
-    _autoHideTimer = Timer(const Duration(seconds: 5), () {
-      if (!mounted) return;
-      if (_isDragging) {
-        _scheduleAutoHide();
-        return;
-      }
-      setState(() => _isExpanded = false);
-    });
   }
 
   void _handleTap() {
     HapticFeedback.selectionClick();
-    if (!_isExpanded) {
-      setState(() => _isExpanded = true);
-      _scheduleAutoHide();
-      return;
-    }
     _service.togglePause();
   }
 
@@ -94,17 +58,21 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
 
   @override
   Widget build(BuildContext context) {
-    if (!_service.shouldShowBubble) {
+    if (!_service.shouldShowBubble || _service.isSystemOverlayVisible) {
       return const SizedBox.shrink();
     }
 
     final active = _service.activeCaption;
-    final textToShow = active?.translatedText.isNotEmpty == true
-        ? active!.translatedText
-        : (active?.sourceText ?? context.uiText('Đang nghe cabin...'));
+    final pair = CabinCaptionPair.fromCaption(active);
+    final source = pair.source.isEmpty
+        ? context.uiText('Đang nghe cabin...')
+        : pair.source;
+    final target = pair.target.isEmpty ? '…' : pair.target;
+    final languages = '${(active?.sourceLang ?? _service.sourceLanguage).toUpperCase()} → '
+        '${(active?.targetLang ?? _service.targetLanguage).toUpperCase()}';
 
     final screenSize = MediaQuery.of(context).size;
-    final bubbleWidth = _isExpanded ? 240.0 : 56.0;
+    final bubbleWidth = math.min(264.0, math.max(0.0, screenSize.width - 20));
     final maxX = math.max(10.0, screenSize.width - bubbleWidth - 10);
     final maxY = math.max(80.0, screenSize.height - 180);
     final pos = Offset(
@@ -116,18 +84,10 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
       left: pos.dx,
       top: pos.dy,
       child: GestureDetector(
-        onPanStart: (_) {
-          setState(() => _isDragging = true);
-          _autoHideTimer?.cancel();
-        },
         onPanUpdate: (details) {
           setState(() {
             _position += details.delta;
           });
-        },
-        onPanEnd: (_) {
-          setState(() => _isDragging = false);
-          _scheduleAutoHide();
         },
         onTap: _handleTap,
         onLongPress: _handleLongPress,
@@ -135,19 +95,19 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
           width: bubbleWidth,
-          height: 56,
+          constraints: const BoxConstraints(minHeight: 78),
           decoration: BoxDecoration(
             color: AppColors.surfaceModal.withValues(
-              alpha: _isExpanded ? 0.96 : 0.9,
+              alpha: 0.96,
             ),
-            borderRadius: BorderRadius.circular(_isExpanded ? 16 : 28),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: const Color(0xFF00E676).withValues(alpha: 0.5),
+              color: const Color(0xFF8DBBFF).withValues(alpha: 0.5),
               width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF00E676).withValues(alpha: 0.28),
+                color: const Color(0xFF8DBBFF).withValues(alpha: 0.28),
                 blurRadius: 14,
                 offset: const Offset(0, 4),
               ),
@@ -158,40 +118,13 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
               ),
             ],
           ),
-          child: _isExpanded ? _buildExpanded(textToShow) : _buildCollapsed(),
+          child: _buildExpanded(source, target, languages),
         ),
       ),
     );
   }
 
-  Widget _buildCollapsed() {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        if (_service.isListening)
-          FadeTransition(
-            opacity: Tween(begin: 0.4, end: 1.0).animate(_pulseController),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF00E676).withValues(alpha: 0.2),
-              ),
-            ),
-          ),
-        Icon(
-          _service.isPaused
-              ? Icons.pause_rounded
-              : Icons.interpreter_mode_rounded,
-          color: const Color(0xFF00E676),
-          size: 24,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildExpanded(String text) {
+  Widget _buildExpanded(String source, String target, String languages) {
     return Padding(
       padding: const EdgeInsets.only(left: 10, right: 4, top: 4, bottom: 4),
       child: Row(
@@ -200,20 +133,21 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFF00E676).withValues(alpha: 0.18),
+              color: const Color(0xFF8DBBFF).withValues(alpha: 0.18),
               shape: BoxShape.circle,
             ),
             child: Icon(
               _service.isPaused
                   ? Icons.pause_rounded
                   : Icons.interpreter_mode_rounded,
-              color: const Color(0xFF00E676),
+              color: const Color(0xFF8DBBFF),
               size: 18,
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -221,11 +155,11 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
                   children: [
                     Flexible(
                       child: Text(
-                        '${_service.sourceLanguage.toUpperCase()} → ${_service.targetLanguage.toUpperCase()}',
+                        languages,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFF00E676),
+                          color: Color(0xFF8DBBFF),
                           fontSize: AppTypography.captionSize,
                           fontWeight: FontWeight.w700,
                         ),
@@ -235,7 +169,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
                       const SizedBox(width: 4),
                       const Icon(
                         Icons.volume_up_rounded,
-                        color: Color(0xFF00E676),
+                        color: Color(0xFF8DBBFF),
                         size: 12,
                       ),
                     ],
@@ -243,11 +177,21 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble>
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  text,
+                  source,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: AppColors.textPrimary,
+                    color: Color(0xFFB6D2FF),
+                    fontSize: AppTypography.captionSize,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                Text(
+                  target,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF8DBBFF),
                     fontSize: AppTypography.footnoteSize,
                     fontWeight: FontWeight.w600,
                   ),

@@ -1650,3 +1650,16 @@ Package: `video_player: ^2.8.0` (Flutter official)
     main.dart sau facade; i18n 10 chuỗi T2 mới («Mở AI Chat»/«Gửi» dùng lại
     catalog có sẵn); test thuần 3 file mới; giao thức chính đổi sang
     directive-line (ghi nhận ở PLAN-053 §5).
+
+### PLAN-055 — Live Cabin: môi trường ngôn ngữ nghe, nhìn và ôn lại
+- Nguồn: người sở hữu (2026-11-29, qua agent `arena/bff364cb-in4up`).
+- Trạng thái: doing — bắt đầu P0; chưa hoàn thành hoặc nghiệm thu.
+- Milestone đề xuất: M2+ / M3.
+- Chi tiết: [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md) — bong bóng hai dòng vào/đích xanh tinh tế cho micro và hệ thống; ghép cặp thông minh, xem/nghe lại, nhập ghi âm và ôn tập theo pha. Phân biệt bong bóng trong app với overlay toàn hệ thống, chỉ hỗ trợ theo khả năng nền tảng.
+- Lịch sử:
+  - 2026-11-29 | created | agent `arena/bff364cb-in4up` | khảo sát Cabin hiện có; đề xuất P0–P3, kiểm thử và câu hỏi cần xác nhận; chưa triển khai.
+  - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | không phát thì ưu tiên ghi; khi phát có thể gián đoạn, đồng thời nghiên cứu tách TTS để vừa phát vừa ghi đủ (§3.4 PLAN-055).
+  - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | bổ sung tiết kiệm dung lượng khi dùng Cabin thường xuyên: ghi nhận cài đặt tắt WAV đã có, đề xuất lựa chọn lưu và quản lý dung lượng an toàn (PLAN-055 §5.1).
+  - 2026-11-29 | proposed→doing | người sở hữu qua agent `arena/bff364cb-in4up` | bắt đầu P0 một phần; theo dõi CABIN-BUBBLE-001, còn overlay micro và các pha tiếp theo.
+  - 2026-11-29 | doing→doing | agent `arena/bff364cb-in4up` | rebase 251e `a2ae9bb`, đổi ID PLAN-054→PLAN-055 tránh trùng; bổ sung overlay micro và review phiên ban đầu, còn các pha sau và QA.
+  - 2026-11-29 | 16:48 UTC | doing→doing | agent `arena/a8b63361-in4up` | tiếp nhận PLAN-055 từ PR #238 (`10019490`) bằng content-sync phần chênh so với 251e `5aa716fe` lên nền `051d56ab`; giữ cả lịch sử KANBAN và Tipiṭaka #242, không force-push/merge commit; PR kế tiếp chỉ rebase-and-merge, chờ CI mới và QA thiết bị.

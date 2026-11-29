@@ -1,4 +1,4 @@
-# PLAN-054 — Live Cabin: tạo môi trường ngôn ngữ có thể xem và nghe lại
+# PLAN-055 — Live Cabin: tạo môi trường ngôn ngữ có thể xem và nghe lại
 
 - **Trạng thái:** doing — bước đầu P0, chưa nghiệm thu. PR nháp chỉ gồm bong bóng trong app hai dòng, cặp caption và thay đổi hiển thị overlay nguồn hệ thống; chưa có overlay micro ngoài app, chống nhân đôi, tách TTS, P1–P3 hay quản lý dung lượng mới. Không coi P0 là hoàn tất.
 - **Nguồn:** người sở hữu, 2026-11-29; khảo sát mã trên nhánh `arena/bff364cb-in4up`, nền `12fb224`.

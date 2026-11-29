@@ -59,7 +59,7 @@ Trong thời gian đọc bản dịch, cả nhận dạng lẫn WAV không chứ
 UI cảnh báo rõ. Chưa xác nhận thực tế trên thiết bị hoặc khắc phục aliasing
 trên Windows. Kế hoạch nghiệm thu: `docs/ci/cabin-system-audio-manual-qa.md`.
 
-### Cập nhật 2026-11-29 — P0 PLAN-054 (đang thực hiện)
+### Cập nhật 2026-11-29 — P0 PLAN-055 (đang thực hiện)
 
 Bản nháp đổi caption overlay hệ thống từ ưu tiên dịch sang cặp nguồn → đích,
 chỉ cập nhật bản dịch khi caption gốc đang hiển thị vẫn cùng ID. Hai dòng dùng

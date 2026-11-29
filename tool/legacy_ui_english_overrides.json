@@ -4353,5 +4353,14 @@
   "Nghe bản gốc từ mốc này (tiếp tục phát)": "Play original from here (continues playing)",
   "WAV không nén: khoảng 115 MB mỗi giờ ghi âm. Tắt để tiết kiệm dung lượng.": "Uncompressed WAV: about 115 MB per recorded hour. Turn off to save space.",
   "Chỉ lưu văn bản; ghi âm đang tắt": "Text only; audio recording is off",
-  "Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.": "Stop the Cabin session before replaying the recording to avoid capturing it again."
+  "Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.": "Stop the Cabin session before replaying the recording to avoid capturing it again.",
+  "Nhập ghi âm WAV": "Import WAV recording",
+  "Hỗ trợ WAV PCM 16-bit mono hoặc stereo, tối đa 512 MiB. Cần model Whisper offline.": "Supports 16-bit PCM WAV mono or stereo, up to 512 MiB. An offline Whisper model is required.",
+  "Nhận dạng dùng Whisper offline. Văn bản nhận dạng có thể được gửi tới dịch vụ dịch trực tuyến theo cài đặt của bạn. Tiếp tục?": "Recognition uses offline Whisper. Recognized text may be sent to an online translation service according to your settings. Continue?",
+  "Không thể xử lý tệp WAV. Kiểm tra định dạng và model Whisper offline.": "Could not process the WAV file. Check its format and your offline Whisper model.",
+  "Một số dòng chưa dịch. Bạn có thể xem và sửa sau.": "Some lines were not translated. You can review and edit them later.",
+  "Tắt để chỉ lưu văn bản; không thể nghe lại bản ghi gốc.": "Turn off to keep text only; the original recording cannot be replayed.",
+  "Đang dừng; chờ tác vụ hiện tại kết thúc.": "Stopping; waiting for the current task to finish.",
+  "Dừng phiên Cabin trước khi nhập ghi âm.": "Stop the Cabin session before importing a recording.",
+  "Chọn tệp": "Choose file"
 }

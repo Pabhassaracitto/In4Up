@@ -1,0 +1,173 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up_stt/in4up_stt.dart';
+
+import '../../translation/translation_service.dart';
+import '../services/cabin_audio_import.dart';
+import '../services/stts_cabin_service.dart';
+import '../widgets/cabin_save_sheet.dart';
+
+/// Imports a user-selected WAV using the configured languages and offline STT.
+class CabinAudioImportScreen extends StatefulWidget {
+  const CabinAudioImportScreen({super.key});
+
+  @override
+  State<CabinAudioImportScreen> createState() => _CabinAudioImportScreenState();
+}
+
+class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
+  String? _path;
+  String? _name;
+  bool _keepAudio = false;
+  bool _working = false;
+  bool _cancelling = false;
+  int _done = 0;
+  int _total = 0;
+  CabinImportCancellation? _cancellation;
+
+  Future<void> _choose() async {
+    try {
+      final result = await FilePicker.pickFiles(
+          type: FileType.custom, allowedExtensions: ['wav']);
+      if (!mounted || result == null || result.files.single.path == null) return;
+      setState(() {
+        _path = result.files.single.path;
+        _name = result.files.single.name;
+      });
+    } catch (_) {
+      if (mounted) _error();
+    }
+  }
+
+  void _error() {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(context.uiText('Không thể xử lý tệp WAV. Kiểm tra định dạng và model Whisper offline.')),
+    ));
+  }
+
+  Future<List<CabinImportSegment>> _transcribe(String path, String language) async {
+    final stt = SttServiceFacade();
+    await stt.initialize();
+    if (stt.isWhisperBusy || stt.currentProgress.isActive) {
+      throw StateError('STT busy');
+    }
+    final level = stt.bestWhisperLevel(language: language);
+    if (level == null) throw StateError('No offline Whisper model');
+    final result = await stt.transcribeFile(path, config: SttConfig(
+      preferredEngine: SttEngineType.whisper,
+      language: language,
+      whisperModel: level,
+      autoFallback: false,
+      cacheResults: false,
+      generateLrc: false,
+    ));
+    if (!result.success) throw StateError('Transcription failed');
+    return [
+      for (final segment in result.result.segments)
+        CabinImportSegment(start: segment.startDuration,
+            end: segment.endDuration, text: segment.text),
+    ];
+  }
+
+  Future<void> _start() async {
+    final path = _path;
+    final cabin = SttsCabinService();
+    if (path == null || _working) return;
+    if (cabin.isListening || cabin.isStartingSystemAudio) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
+          'Dừng phiên Cabin trước khi nhập ghi âm.'))));
+      return;
+    }
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Nhập ghi âm WAV')),
+        content: Text(dialogContext.uiText(
+            'Nhận dạng dùng Whisper offline. Văn bản nhận dạng có thể được gửi tới dịch vụ dịch trực tuyến theo cài đặt của bạn. Tiếp tục?')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(dialogContext.uiText('Huỷ'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(dialogContext.uiText('Tiếp tục'))),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted || _working) return;
+    final cancellation = CabinImportCancellation();
+    final sourceLang = cabin.sourceLanguage;
+    final targetLang = cabin.targetLanguage;
+    _cancellation = cancellation;
+    setState(() { _working = true; _cancelling = false; _done = 0; _total = 0; });
+    final service = CabinAudioImport(
+      transcribe: _transcribe,
+      translate: (text, source, target) async {
+        final result = await TranslationService().translateText(text,
+            sourceLang: source, targetLang: target, recordActivity: false);
+        return result.isSuccess ? result.translatedText : null;
+      },
+    );
+    try {
+      final result = await service.run(path: path, sourceLang: sourceLang,
+          targetLang: targetLang, keepAudio: _keepAudio, cancellation: cancellation,
+          onProgress: (done, total) {
+        if (mounted) setState(() { _done = done; _total = total; });
+      });
+      if (!mounted) return;
+      setState(() => _working = false);
+      if (result.untranslatedCount > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
+            'Một số dòng chưa dịch. Bạn có thể xem và sửa sau.'))));
+      }
+      await handleFinishedCabinSession(context, result.session);
+      if (mounted) Navigator.of(context).pop();
+    } on CabinImportCancelled {
+      if (mounted) setState(() => _working = false);
+    } catch (_) {
+      if (mounted) { setState(() => _working = false); _error(); }
+    } finally {
+      _cancellation = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cabin = SttsCabinService();
+    return PopScope(
+      canPop: !_working,
+      child: Scaffold(
+        appBar: AppBar(title: Text(context.uiText('Nhập ghi âm WAV'))),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          Text(context.uiText('Hỗ trợ WAV PCM 16-bit mono hoặc stereo, tối đa 512 MiB. Cần model Whisper offline.')),
+          const SizedBox(height: 12),
+          Text('${cabin.sourceLanguage.toUpperCase()} → ${cabin.targetLanguage.toUpperCase()}'),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _working || kIsWeb ? null : _choose,
+            icon: const Icon(Icons.folder_open),
+            label: Text(context.uiText('Chọn tệp')),
+          ),
+          if (_name != null) Text(_name!),
+          SwitchListTile(
+            value: _keepAudio,
+            onChanged: _working ? null : (value) => setState(() => _keepAudio = value),
+            title: Text(context.uiText('Giữ ghi âm')),
+          ),
+          Text(context.uiText('Tắt để chỉ lưu văn bản; không thể nghe lại bản ghi gốc.')),
+          const SizedBox(height: 12),
+          if (_working) ...[
+            LinearProgressIndicator(value: _total > 0 ? _done / _total : null),
+            if (_total > 0) Text('$_done / $_total'),
+            if (_cancelling) Text(context.uiText('Đang dừng; chờ tác vụ hiện tại kết thúc.')),
+            TextButton(onPressed: _cancelling ? null : () {
+              _cancellation?.cancel();
+              setState(() => _cancelling = true);
+            }, child: Text(context.uiText('Huỷ'))),
+          ] else
+            FilledButton(onPressed: _path == null ? null : _start,
+                child: Text(context.uiText('Tiếp tục'))),
+        ]),
+      ),
+    );
+  }
+}

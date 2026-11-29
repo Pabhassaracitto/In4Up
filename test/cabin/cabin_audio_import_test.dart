@@ -1,0 +1,109 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/cabin/services/cabin_audio_import.dart';
+import 'package:in4up/features/cabin/services/cabin_session_store.dart';
+import 'package:in4up/features/cabin/services/cabin_wav_writer.dart';
+
+void main() {
+  late Directory root;
+  late File source;
+  final store = CabinSessionStore.instance;
+  final segments = [
+    const CabinImportSegment(start: Duration.zero, end: Duration(milliseconds: 500), text: 'hello'),
+    const CabinImportSegment(start: Duration(milliseconds: 600), end: Duration(seconds: 1), text: 'bye'),
+  ];
+
+  setUp(() async {
+    root = await Directory.systemTemp.createTemp('cabin-import-test-');
+    store.debugRootOverride = '${root.path}/sessions';
+    source = File('${root.path}/original.wav');
+    await source.writeAsBytes([
+      ...CabinWavWriter.buildHeader(32000),
+      ...Uint8List(32000),
+    ]);
+  });
+
+  tearDown(() async {
+    store.debugRootOverride = null;
+    if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  CabinAudioImport importer({CabinTextTranslator? translate}) => CabinAudioImport(
+    transcribe: (_, __) async => segments,
+    translate: translate ?? (text, _, __) async => text == 'hello' ? 'xin chào' : 'tạm biệt',
+    store: store,
+  );
+
+  test('text-only import preserves direction, offsets and avoids copying audio', () async {
+    final result = await importer().run(path: source.path, sourceLang: 'en', targetLang: 'vi',
+        keepAudio: false, cancellation: CabinImportCancellation());
+    expect(result.session.hasAudio, isFalse);
+    expect(await File(result.session.audioPath).exists(), isFalse);
+    expect(result.session.duration, const Duration(seconds: 1));
+    final entries = await store.loadEntries(result.session);
+    expect(entries.map((e) => e.sourceText), ['hello', 'bye']);
+    expect(entries.map((e) => e.translatedText), ['xin chào', 'tạm biệt']);
+    expect(entries.last.offset, const Duration(milliseconds: 600));
+    expect(entries.last.targetLang, 'vi');
+    expect((await store.list()).single.id, result.session.id);
+    expect(await source.exists(), isTrue);
+  });
+
+  test('copying audio is explicit and preserves the original bytes', () async {
+    final result = await importer().run(path: source.path, sourceLang: 'en', targetLang: 'vi',
+        keepAudio: true, cancellation: CabinImportCancellation());
+    expect(result.session.hasAudio, isTrue);
+    expect(await File(result.session.audioPath).readAsBytes(), await source.readAsBytes());
+    expect(await source.exists(), isTrue);
+  });
+
+  test('translation failures remain visible as untranslated text', () async {
+    final result = await importer(translate: (_, __, ___) async => null).run(
+        path: source.path, sourceLang: 'en', targetLang: 'vi', keepAudio: false,
+        cancellation: CabinImportCancellation());
+    expect(result.untranslatedCount, 2);
+    expect((await store.loadEntries(result.session)).first.translatedText, isEmpty);
+  });
+
+  test('cancellation never publishes a session or deletes source', () async {
+    final cancel = CabinImportCancellation();
+    final result = importer(translate: (text, _, __) async {
+      cancel.cancel();
+      return 'dịch';
+    }).run(path: source.path, sourceLang: 'en', targetLang: 'vi', keepAudio: true,
+        cancellation: cancel);
+    await expectLater(result, throwsA(isA<CabinImportCancelled>()));
+    expect(await store.list(), isEmpty);
+    expect(await source.exists(), isTrue);
+  });
+
+  test('rejects invalid WAV before invoking an engine', () async {
+    await source.writeAsBytes(List.filled(80, 0));
+    var invoked = false;
+    final service = CabinAudioImport(
+      transcribe: (_, __) async { invoked = true; return segments; },
+      translate: (_, __, ___) async => '', store: store,
+    );
+    await expectLater(service.run(path: source.path, sourceLang: 'en', targetLang: 'vi',
+        keepAudio: false, cancellation: CabinImportCancellation()), throwsFormatException);
+    expect(invoked, isFalse);
+    expect(await store.list(), isEmpty);
+  });
+
+  test('source mutation during transcription cannot publish misaligned audio', () async {
+    final service = CabinAudioImport(
+      transcribe: (_, __) async {
+        final bytes = await source.readAsBytes();
+        bytes[50] = 1;
+        await source.writeAsBytes(bytes);
+        return segments;
+      },
+      translate: (_, __, ___) async => 'dịch', store: store,
+    );
+    await expectLater(service.run(path: source.path, sourceLang: 'en', targetLang: 'vi',
+        keepAudio: true, cancellation: CabinImportCancellation()), throwsA(isA<FileSystemException>()));
+    expect(await store.list(), isEmpty);
+  });
+}

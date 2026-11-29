@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../models/cabin_session.dart';
 import 'cabin_session_review_screen.dart';
+import 'cabin_audio_import_screen.dart';
 import '../services/cabin_read_bridge.dart';
 import '../services/cabin_listen_bridge.dart';
 import '../services/cabin_session_store.dart';
@@ -170,6 +171,18 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF141A32),
         title: Text(context.uiText('Phiên đã lưu')),
+        actions: [
+          IconButton(
+            tooltip: context.uiText('Nhập ghi âm WAV'),
+            icon: const Icon(Icons.audio_file_outlined),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const CabinAudioImportScreen(),
+              ));
+              if (mounted) await _reload();
+            },
+          ),
+        ],
       ),
       body: sessions == null
           ? const Center(child: CircularProgressIndicator())

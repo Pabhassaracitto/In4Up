@@ -1,6 +1,6 @@
 # ADR-0049 — Tra nguyên đoạn được chọn trong PDF, Web và từ app khác
 
-Trạng thái: thử nghiệm, chờ CI và QA thiết bị; bổ sung ADR-0048.
+Trạng thái: thử nghiệm, chờ CI và QA thiết bị; bổ sung ADR-0051.
 
 Không thể suy ra “hội thoại” chỉ từ chuỗi “hội” mà app khác gửi: Android
 PROCESS_TEXT chỉ có phần người dùng chọn, không có câu xung quanh. Không đọc

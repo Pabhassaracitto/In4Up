@@ -17,6 +17,7 @@ class FakeSession implements VideoTranscriptionSession {
   bool initialized = false;
   bool cancelled = false;
   bool disposed = false;
+  void Function()? onDispose;
   SttConfig? config;
   final started = Completer<void>();
   final result = Completer<SttTranscribeOutput>();
@@ -40,7 +41,10 @@ class FakeSession implements VideoTranscriptionSession {
   @override
   void cancel() => cancelled = true;
   @override
-  void dispose() => disposed = true;
+  void dispose() {
+    disposed = true;
+    onDispose?.call();
+  }
 }
 
 SttTranscribeOutput recognized() => SttTranscribeOutput(
@@ -100,6 +104,24 @@ void main() {
     expect(await input.readAsString(), 'original');
   });
 
+  test('cancellation during final cleanup cannot publish the result', () async {
+    final session = FakeSession();
+    late final VideoTranscriptionJob job;
+    job = VideoTranscriptionJob(
+      session: session, temporaryDirectory: () async => root, freeSpaceProbe: (_) => null,
+      exportAudio: ({required source, required directory, required token, required onProgress}) async =>
+          MediaExportResult(outputPaths: [p.join(directory.path, 'audio.m4a')], sizeBytes: 1),
+    );
+    session.onDispose = () => unawaited(job.cancel());
+    final running = job.run(video('/source'), language: 'en');
+    final expectation = expectLater(running, throwsA(isA<VideoTranscriptionException>().having(
+      (e) => e.kind, 'kind', VideoTranscriptionError.cancelled)));
+    await session.started.future;
+    session.result.complete(recognized());
+    await expectation;
+    expect(session.disposed, isTrue);
+  });
+
   test('missing model fails before materializing video and disposes session', () async {
     final session = FakeSession()..available = false;
     var exported = false;
@@ -113,6 +135,25 @@ void main() {
     await expectLater(job.run(video('content://provider/video'), language: 'vi'),
         throwsA(isA<VideoTranscriptionException>().having(
           (e) => e.kind, 'kind', VideoTranscriptionError.modelMissing)));
+    expect(exported, isFalse);
+    expect(session.disposed, isTrue);
+  });
+
+  test('English-only model cannot run with auto or another language', () async {
+    final session = FakeSession();
+    var exported = false;
+    final job = VideoTranscriptionJob(
+      session: session, temporaryDirectory: () async => root,
+      exportAudio: ({required source, required directory, required token, required onProgress}) async {
+        exported = true;
+        return const MediaExportResult(outputPaths: [], sizeBytes: 0);
+      },
+    );
+    await expectLater(
+      job.run(video('/source'), language: 'auto', model: WhisperModelLevel.tinyEn),
+      throwsA(isA<VideoTranscriptionException>().having(
+        (e) => e.kind, 'kind', VideoTranscriptionError.modelLanguage)),
+    );
     expect(exported, isFalse);
     expect(session.disposed, isTrue);
   });
@@ -168,6 +209,26 @@ void main() {
     expect(cues.single.text, 'hello');
     expect(session.disposed, isTrue);
     expect(await work!.exists(), isFalse);
+  });
+
+  test('local video modified while transcribing cannot publish stale cues', () async {
+    final input = File(p.join(root.path, 'original.mp4'));
+    await input.writeAsString('original');
+    final session = FakeSession();
+    final job = VideoTranscriptionJob(
+      session: session, temporaryDirectory: () async => root, freeSpaceProbe: (_) => null,
+      exportAudio: ({required source, required directory, required token, required onProgress}) async =>
+          MediaExportResult(outputPaths: [p.join(directory.path, 'audio.m4a')], sizeBytes: 1),
+    );
+    final running = job.run(video(input.path), language: 'en');
+    final expectation = expectLater(running, throwsA(isA<VideoTranscriptionException>().having(
+      (e) => e.kind, 'kind', VideoTranscriptionError.sourceChanged)));
+    await session.started.future;
+    await input.writeAsString('replacement with a different size');
+    session.result.complete(recognized());
+    await expectation;
+    expect(session.disposed, isTrue);
+    expect(await input.readAsString(), 'replacement with a different size');
   });
 
   test('cancel before run does not initialize or export', () async {

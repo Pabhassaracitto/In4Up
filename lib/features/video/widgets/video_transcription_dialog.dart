@@ -113,10 +113,11 @@ class _VideoTranscriptionProgressState extends State<_VideoTranscriptionProgress
         setState(() { _phase = phase; _fraction = fraction; });
       });
       if (!mounted) return;
+      final accepted = !_cancelling;
       setState(() => _running = false);
       // PopScope observes the rebuilt canPop before the route is dismissed.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.pop(context, cues);
+        if (mounted) Navigator.pop(context, accepted ? cues : null);
       });
     } catch (error) {
       if (!mounted) return;
@@ -141,6 +142,7 @@ class _VideoTranscriptionProgressState extends State<_VideoTranscriptionProgress
         case VideoTranscriptionError.modelMissing: return 'Chưa có model';
         case VideoTranscriptionError.modelLanguage: return 'Model này chỉ nhận tiếng Anh. Hãy chọn English hoặc model đa ngữ.';
         case VideoTranscriptionError.inputUnreadable: return 'Không đọc được file nguồn';
+        case VideoTranscriptionError.sourceChanged: return 'Video đã thay đổi trong khi tạo lời. Hãy thử lại.';
         case VideoTranscriptionError.noSpace: return 'Không đủ dung lượng trống';
         case VideoTranscriptionError.empty: return 'Không nhận diện được lời nói';
         case VideoTranscriptionError.cancelled: return 'Đang hủy...';

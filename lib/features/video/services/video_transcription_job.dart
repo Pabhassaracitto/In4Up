@@ -99,6 +99,7 @@ class VideoTranscriptionJob {
     _started = true;
     Directory? work;
     StreamSubscription<SttProgress>? subscription;
+    late final List<SubtitleCue> cues;
     try {
       _checkCancelled();
       onProgress?.call(VideoTranscriptionPhase.preparing, null);
@@ -130,11 +131,15 @@ class VideoTranscriptionJob {
         throw const VideoTranscriptionException(VideoTranscriptionError.noSpace);
       }
       MediaExportResult? exported;
+      String? localSource;
+      FileStat? originalStat;
       // The library may know multiple URIs for the same video. Try alternatives
       // if access was revoked, but never reuse a previous result or source path.
       for (final source in <String>{video.filePath, ...video.effectiveSourceUris.values}) {
         _checkCancelled();
         try {
+          final before = source.startsWith('content://') ? null : await File(source).stat();
+          _checkCancelled();
           exported = await _exportAudio(
             source: source,
             directory: directory,
@@ -144,6 +149,10 @@ class VideoTranscriptionJob {
               progress.totalMs > 0 ? progress.fraction : null,
             ),
           );
+          if (before != null && before.type == FileSystemEntityType.file) {
+            localSource = source;
+            originalStat = before;
+          }
           break;
         } on MediaExportException catch (error) {
           _checkCancelled();
@@ -155,6 +164,7 @@ class VideoTranscriptionJob {
         throw const VideoTranscriptionException(VideoTranscriptionError.inputUnreadable);
       }
       onProgress?.call(VideoTranscriptionPhase.transcribing, null);
+      _checkCancelled();
       subscription = _stt.progress.listen((progress) {
         if (progress.status == SttFacadeStatus.processingWhisper) {
           onProgress?.call(VideoTranscriptionPhase.transcribing, progress.progress);
@@ -174,9 +184,17 @@ class VideoTranscriptionJob {
       );
       _checkCancelled();
       if (!result.success) throw const VideoTranscriptionException(VideoTranscriptionError.failed);
-      final cues = cuesFromSegments(result.result.segments, video.duration);
+      if (localSource != null && originalStat != null) {
+        final after = await File(localSource).stat();
+        _checkCancelled();
+        if (after.type != FileSystemEntityType.file ||
+            after.size != originalStat.size ||
+            after.modified != originalStat.modified) {
+          throw const VideoTranscriptionException(VideoTranscriptionError.sourceChanged);
+        }
+      }
+      cues = cuesFromSegments(result.result.segments, video.duration);
       if (cues.isEmpty) throw const VideoTranscriptionException(VideoTranscriptionError.empty);
-      return cues;
     } finally {
       try {
         await subscription?.cancel();
@@ -191,6 +209,10 @@ class VideoTranscriptionJob {
         }
       }
     }
+    // Cancellation may arrive while subscription/temp cleanup is awaiting.
+    // Never return a completed transcript after the user has cancelled it.
+    _checkCancelled();
+    return cues;
   }
 
   static Future<MediaExportResult> _exportToTemporaryDirectory({
@@ -241,7 +263,7 @@ class VideoTranscriptionJob {
 }
 
 enum VideoTranscriptionPhase { preparing, extracting, transcribing }
-enum VideoTranscriptionError { cancelled, modelMissing, modelLanguage, inputUnreadable, noSpace, empty, failed }
+enum VideoTranscriptionError { cancelled, modelMissing, modelLanguage, inputUnreadable, sourceChanged, noSpace, empty, failed }
 
 class VideoTranscriptionException implements Exception {
   const VideoTranscriptionException(this.kind);

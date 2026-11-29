@@ -24,6 +24,7 @@ void main() {
       'Kiểm tra nội dung và thời gian câu.',
       'Không lưu được lời tạo tự động',
       'Model này chỉ nhận tiếng Anh. Hãy chọn English hoặc model đa ngữ.',
+      'Video đã thay đổi trong khi tạo lời. Hãy thử lại.',
     ];
     for (final key in keys) {
       for (final locale in ['en', 'hi', 'zh', 'zh_TW', 'si', 'my', 'th', 'ja', 'de']) {

@@ -1,8 +1,11 @@
 // P1 (củng cố tin cậy) — test thuần cho B4 (nội dung bảo mật), B5 (loại trừ
 // ứng dụng) và B7 (cutout/insets). Chạy trên host VM, không cần thiết bị.
 //
-// Các test "short-circuit" chứng minh controller trả đúng trạng thái MÀ KHÔNG
-// gọi OCR/dịch — đúng hợp đồng "báo rõ thay vì im lặng" của XLAT-SCR-003.
+// B4 có hai đường: (a) cờ `secureDetected` từ native ⇒ short-circuit TRƯỚC
+// OCR; (b) heuristic frame đồng nhất tối ⇒ chỉ tham vấn KHI OCR không thấy
+// chữ (chống false-positive trên màn hình tối có ít chữ). Test "short-circuit"
+// chứng minh controller trả đúng trạng thái — đúng hợp đồng "báo rõ thay vì
+// im lặng" của XLAT-SCR-003.
 
 import 'dart:typed_data';
 
@@ -126,6 +129,40 @@ void main() {
       expect(isUniformCaptureFrame(Uint8List(4), 10, 10), isFalse);
       expect(isUniformCaptureFrame(solid(10, 10, 0, 0, 0), 0, 0), isFalse);
     });
+
+    test('maxLightSum: đồng nhất TỐI mới là secure, đồng nhất SÁNG thì không',
+        () {
+      // Đen tuyệt đối (FLAG_SECURE) ⇒ qua ngưỡng tối.
+      expect(
+        isUniformCaptureFrame(
+          solid(10, 10, 0, 0, 0),
+          10,
+          10,
+          maxLightSum: kSecureCaptureMaxLightSum,
+        ),
+        isTrue,
+      );
+      // Trang trắng trống: đồng nhất nhưng SÁNG ⇒ không phải secure (noText).
+      expect(
+        isUniformCaptureFrame(
+          solid(10, 10, 255, 255, 255),
+          10,
+          10,
+          maxLightSum: kSecureCaptureMaxLightSum,
+        ),
+        isFalse,
+      );
+      // Nền tối app (#121212 ⇒ tổng 54) vượt ngưỡng 48 ⇒ không secure.
+      expect(
+        isUniformCaptureFrame(
+          solid(10, 10, 18, 18, 18),
+          10,
+          10,
+          maxLightSum: kSecureCaptureMaxLightSum,
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('B5 — isScreenTranslatePackageBlocked (loại trừ ứng dụng)', () {
@@ -182,6 +219,7 @@ void main() {
       int screenHeight = 8,
       String? topPackageName,
       bool alreadyBgra = false,
+      bool secureDetected = false,
     }) =>
         <Object?, Object?>{
           'pixels': pixels,
@@ -195,6 +233,7 @@ void main() {
           'locale': 'en',
           if (alreadyBgra) 'alreadyBgra': true,
           if (topPackageName != null) 'topPackageName': topPackageName,
+          if (secureDetected) 'secureDetected': true,
         };
 
     test('B5 — gói loại trừ ⇒ screenExcluded, KHÔNG gọi OCR', () async {
@@ -211,7 +250,35 @@ void main() {
       expect(ocrCalled, isFalse);
     });
 
-    test('B4 — frame đồng nhất (secure) ⇒ secureContent, KHÔNG gọi OCR', () async {
+    test('B4 — native báo secureDetected ⇒ secureContent, KHÔNG gọi OCR',
+        () async {
+      var ocrCalled = false;
+      final c = ScreenTranslateController(
+        localeCode: 'en',
+        ocrRunner: fakeOcr(onCall: () => ocrCalled = true),
+      );
+      // Frame CÓ nội dung (chứng minh short-circuit do CỜ, không do heuristic).
+      final w = 40;
+      final h = 40;
+      final buf = Uint8List(w * h * 4);
+      for (var i = 0; i < buf.length; i += 4) {
+        buf[i] = (i ~/ 4) % 251; // gradients ⇒ không đồng nhất
+      }
+      final r = await c.handleFrame(
+        frame(
+          pixels: buf,
+          width: w,
+          height: h,
+          alreadyBgra: true,
+          secureDetected: true,
+        ),
+      );
+      expect(r.status, ScreenTranslateStatus.secureContent);
+      expect(ocrCalled, isFalse);
+    });
+
+    test('B4 — frame đồng nhất tối + OCR rỗng ⇒ secureContent (sau OCR)',
+        () async {
       var ocrCalled = false;
       final c = ScreenTranslateController(
         localeCode: 'en',
@@ -221,7 +288,23 @@ void main() {
         frame(pixels: Uint8List(4 * 4 * 4), alreadyBgra: true),
       );
       expect(r.status, ScreenTranslateStatus.secureContent);
-      expect(ocrCalled, isFalse);
+      // Heuristic chạy SAU OCR (chỉ khi OCR không thấy chữ).
+      expect(ocrCalled, isTrue);
+    });
+
+    test('B4 — frame đồng nhất SÁNG + OCR rỗng ⇒ noText, KHÔNG báo secure',
+        () async {
+      var ocrCalled = false;
+      final c = ScreenTranslateController(
+        localeCode: 'en',
+        ocrRunner: fakeOcr(onCall: () => ocrCalled = true),
+      );
+      final white = Uint8List.fromList(List<int>.filled(4 * 4 * 4, 255));
+      final r = await c.handleFrame(
+        frame(pixels: white, alreadyBgra: true),
+      );
+      expect(ocrCalled, isTrue);
+      expect(r.status, ScreenTranslateStatus.noText);
     });
 
     test('frame bình thường (có nội dung) ⇒ đi tiếp vào OCR, đúng trạng thái',

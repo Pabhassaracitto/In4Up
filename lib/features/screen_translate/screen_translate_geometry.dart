@@ -331,23 +331,35 @@ Uint8List normalizeCaptureFrame(
   return swapRedBlue(packed);
 }
 
+/// Ngưỡng "tối" cho [isUniformCaptureFrame] khi dùng làm tín hiệu secure:
+/// tổng R+G+B ≤ 48 (trung bình ≤ 16/kênh). `FLAG_SECURE` cho ảnh ĐEN tuyệt đối
+/// (0); nền app tối (#121212 ⇒ 54) được coi là "không tối" để trang trắng/ tối
+/// trống không bị báo nhầm là màn hình bảo mật.
+const int kSecureCaptureMaxLightSum = 48;
+
 /// Phát hiện frame chụp bị "đồng nhất" (gần như một màu) — triệu chứng của
 /// màn hình bảo mật (`FLAG_SECURE`: mật khẩu, ngân hàng, ví) hoặc cửa sổ mà
 /// MediaProjection không được phép chụp (trả ảnh đen / đơn sắc).
 ///
-/// Thuần Dart (test host VM được). Dùng phát hiện SỚM để báo rõ "không thể
-/// dịch màn hình bảo mật" thay vì OCR rác rồi overlay trống (im lặng — đúng
-/// lỗi XLAT-SCR-003). Kết hợp với cờ `secureDetected` native gửi kèm (xem
-/// `ScreenTranslateController._run`).
+/// Thuần Dart (test host VM được). Kết hợp với cờ `secureDetected` native gửi
+/// kèm. **Chỉ tham vấn khi OCR không thấy chữ** (xem
+/// `ScreenTranslateController._run`, nhánh `ocr.blocks.isEmpty`) — màn hình
+/// bình thường có chữ thì OCR đã tìm thấy và không bao giờ tới nhánh này,
+/// nên false-positive "báo nhầm secure trên màn hình tối có ít chữ" bị loại
+/// khỏi đường đi chung.
 ///
 /// [pixels] là BGRA đặc (4 byte/px, giống đầu ra `normalizeCaptureFrame`).
 /// [sampleStride] nhảy cách vài pixel để không duyệt ~10 triệu byte mỗi lần.
+/// [maxLightSum] — khi truyền vào (vd [kSecureCaptureMaxLightSum]), frame
+/// đồng nhất nhưng SÁNG hơn ngưỡng này trả `false` (đồng nhất ≠ bảo mật:
+/// trang trắng trống là `noText`, không phải "màn hình bảo mật").
 bool isUniformCaptureFrame(
   Uint8List pixels,
   int width,
   int height, {
   int sampleStride = 17,
   int tolerance = 10,
+  int? maxLightSum,
 }) {
   if (width <= 0 || height <= 0) return false;
   if (pixels.lengthInBytes < width * height * 4) return false;
@@ -364,12 +376,16 @@ bool isUniformCaptureFrame(
   if (samples.isEmpty) return false;
   final first = samples.first;
   var diff = 0;
+  var maxSeen = first;
   for (final s in samples) {
     if ((s - first).abs() > tolerance) diff++;
+    if (s > maxSeen) maxSeen = s;
   }
   // > 2% mẫu khác biệt ⇒ màn hình có nội dung thực ⇒ KHÔNG đồng nhất. Ngưỡng
   // thấp để tránh báo nhầm màn hình tối có ít chữ (sẽ có vài % pixel sáng).
-  return (diff / samples.length) <= 0.02;
+  if ((diff / samples.length) > 0.02) return false;
+  if (maxLightSum != null && maxSeen > maxLightSum) return false;
+  return true;
 }
 
 // ─────────────────── KÉO CHỌN VÙNG DỊCH (XLAT-SCR-005) ───────────────────

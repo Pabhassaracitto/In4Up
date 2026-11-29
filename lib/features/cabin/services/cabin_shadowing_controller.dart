@@ -50,6 +50,7 @@ class CabinShadowingController extends ChangeNotifier {
   bool _closing = false;
   bool _recorderBroken = false;
   bool _hasTake = false;
+  bool _takeStarted = false;
   CabinShadowingState _state = CabinShadowingState.idle;
   CabinShadowingFailure? _failure;
 
@@ -92,6 +93,7 @@ class CabinShadowingController extends ChangeNotifier {
           return;
         }
         _hasTake = false; // Explicit re-record replaces this job's previous take.
+        _takeStarted = false;
         await _files?.delete();
         _files = null;
         if (!current()) return;
@@ -102,6 +104,7 @@ class CabinShadowingController extends ChangeNotifier {
           await _stopNative();
           return;
         }
+        _takeStarted = true;
         _publish(CabinShadowingState.recording);
         _limit = Timer(recordingLimit, () => unawaited(stop()));
       } catch (_) {
@@ -139,7 +142,7 @@ class CabinShadowingController extends ChangeNotifier {
       var failed = false;
       try { await _playback.stop(); } catch (_) { failed = true; }
       try { await _stopNative(); } catch (_) { failed = true; }
-      try { _hasTake = await _files?.hasTake() ?? false; } catch (_) { failed = true; }
+      try { _hasTake = _takeStarted && (await _files?.hasTake() ?? false); } catch (_) { failed = true; }
       if (failed) _hasTake = false;
       if (!_closing && ticket == _generation) {
         _publish(CabinShadowingState.idle, interrupted

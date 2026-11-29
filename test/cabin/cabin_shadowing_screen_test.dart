@@ -69,7 +69,7 @@ void main() {
     expect(find.byType(CabinShadowingScreen), findsNothing);
     expect(tester.takeException(), isNull);
     controller.dispose();
-  });
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets('backgrounding stops capture without automatically resuming it', (tester) async {
     final recorder = _Recorder();
@@ -90,5 +90,5 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await controller.close();
     controller.dispose();
-  });
+  }, timeout: const Timeout(Duration(seconds: 30)));
 }

@@ -80,6 +80,7 @@ jobs:
                   fun notImplemented()
               }
               fun setMethodCallHandler(handler: ((MethodCall, Result) -> Unit)?) {}
+              fun invokeMethod(method: String, arguments: Any?, callback: Result? = null) {}
           }
           KOTLIN
 

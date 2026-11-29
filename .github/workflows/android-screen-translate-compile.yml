@@ -1,0 +1,171 @@
+name: Android screen-translate Kotlin compile
+
+# C4 (P1 — củng cố tin cậy): máy bắt lỗi Kotlin THẬT cho lane "dịch màn hình
+# toàn hệ thống" mà không cần build cả APK (nhanh ~1–2 phút).
+#
+# Bối cảnh: `build.yml` / `build_final_complete.yml` chỉ chạy khi push tag hoặc
+# dispatch tay, và `app_analyze.yml` lọc path loại trừ `android/**` ⇒ TỪ TRƯỚC
+# job này, mọi lỗi cú pháp/logic Kotlin (Service/Plugin/Activity/Views) CHỈ lộ ra
+# khi build APK (10 phút, và chỉ ở tag). Đây là "máy bắt" nhẹ chạy mỗi khi sửa
+# code Kotlin của screentranslate.
+#
+# Cách làm (giống `cabin-android-native.yml` đã chạy xanh trong CI): biên dịch
+# bằng `kotlinc` với `android.jar` làm classpath, và STUB các dependency Flutter
+# (`io.flutter.*`) + `com.in4up.R` (tự sinh từ danh sách R.* thực tế). Stub chỉ
+# bắt lỗi KIỂU / CÚ PHÁP, không thay thế build APK thật — oracle tối hậu vẫn là
+# `flutter build apk --flavor stable` (chạy ở build_final_complete.yml khi tag).
+
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'android/app/src/main/kotlin/com/in4up/screentranslate/**'
+      - '.github/workflows/android-screen-translate-compile.yml'
+  pull_request:
+    paths:
+      - 'android/app/src/main/kotlin/com/in4up/screentranslate/**'
+      - '.github/workflows/android-screen-translate-compile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android API 36 + Kotlin compiler
+        run: |
+          set -e
+          if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
+            # Đảm bảo có sdkmanager (setup-android thường đã có trên runner).
+            if ! command -v sdkmanager >/dev/null 2>&1; then
+              sudo apt-get update
+              sudo apt-get install -y android-sdk
+            fi
+            sdkmanager 'platforms;android-36'
+          fi
+          if ! command -v kotlinc >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y kotlin
+          fi
+          kotlinc -version
+
+      - name: Compile screen-translate Kotlin (stub Flutter + R)
+        run: |
+          set -e
+          SDK="$ANDROID_HOME"
+          test -f "$SDK/platforms/android-36/android.jar"
+          SRC=android/app/src/main/kotlin/com/in4up/screentranslate
+          STUBS="$RUNNER_TEMP/stubs"
+          mkdir -p "$STUBS/io/flutter/plugin/common"
+          mkdir -p "$STUBS/io/flutter/embedding/engine/loader"
+          mkdir -p "$STUBS/io/flutter/embedding/engine/dart"
+          mkdir -p "$STUBS/com/in4up"
+
+          # --- Stub io.flutter.plugin.common (dùng bởi Plugin + Service) ---
+          cat > "$STUBS/io/flutter/plugin/common/FlutterCommon.kt" <<'KOTLIN'
+          package io.flutter.plugin.common
+          interface BinaryMessenger
+          class MethodCall(val method: String, val arguments: Any? = null) {
+              fun <T> argument(key: String): T? = null
+          }
+          class MethodChannel(val messenger: BinaryMessenger?, val name: String) {
+              interface Result {
+                  fun success(result: Any?)
+                  fun error(errorCode: String, errorMessage: String?, errorDetails: Any?)
+                  fun notImplemented()
+              }
+              fun setMethodCallHandler(handler: ((MethodCall, Result) -> Unit)?) {}
+              fun invokeMethod(method: String, arguments: Any?, callback: Result? = null) {}
+          }
+          KOTLIN
+
+          # --- Stub io.flutter.embedding.engine (FlutterEngineGroup / Engine) ---
+          cat > "$STUBS/io/flutter/embedding/engine/FlutterEngineStub.kt" <<'KOTLIN'
+          package io.flutter.embedding.engine
+          import io.flutter.plugin.common.BinaryMessenger
+          import io.flutter.embedding.engine.dart.DartExecutor
+          class FlutterEngine {
+              val dartExecutor: DartExecutor = DartExecutor()
+              fun destroy() {}
+          }
+          class FlutterEngineGroup(val context: Any?) {
+              fun createAndRunEngine(context: Any?, entrypoint: DartExecutor.DartEntrypoint): FlutterEngine = FlutterEngine()
+          }
+          KOTLIN
+
+          cat > "$STUBS/io/flutter/embedding/engine/dart/DartExecutor.kt" <<'KOTLIN'
+          package io.flutter.embedding.engine.dart
+          import io.flutter.plugin.common.BinaryMessenger
+          class DartExecutor {
+              val binaryMessenger: BinaryMessenger = object : BinaryMessenger {}
+              class DartEntrypoint(vararg args: Any?)
+          }
+          KOTLIN
+
+          # --- Stub io.flutter.embedding.engine.loader.FlutterLoader ---
+          cat > "$STUBS/io/flutter/embedding/engine/loader/FlutterLoader.kt" <<'KOTLIN'
+          package io.flutter.embedding.engine.loader
+          class FlutterLoader {
+              fun startInitialization(context: Any?) {}
+              fun ensureInitializationComplete(context: Any?, args: Any?) {}
+              fun findAppBundlePath(): String = ""
+          }
+          KOTLIN
+
+          # --- Stub io.flutter.FlutterInjector (package io.flutter) ---
+          cat > "$STUBS/io/flutter/FlutterInjector.kt" <<'KOTLIN'
+          package io.flutter
+          import io.flutter.embedding.engine.loader.FlutterLoader
+          object FlutterInjector {
+              fun instance(): FlutterInjector = this
+              fun flutterLoader(): FlutterLoader = FlutterLoader()
+          }
+          KOTLIN
+
+          # --- Stub com.in4up.R — tự sinh từ danh sách R.* thực tế ---
+          {
+            echo "package com.in4up"
+            echo "object R {"
+            for TYPE in string drawable id layout color style; do
+              MEMBERS=$(grep -rhoE "R\.$TYPE\.[A-Za-z0-9_]+" "$SRC" \
+                | sed -E "s/R\.$TYPE\.//" | sort -u)
+              if [ -n "$MEMBERS" ]; then
+                echo "    object $TYPE {"
+                for m in $MEMBERS; do echo "        const val $m = 0"; done
+                echo "    }"
+              fi
+            done
+            echo "}"
+          } > "$STUBS/com/in4up/R.kt"
+
+          echo "--- auto-generated R.kt ---"
+          cat "$STUBS/com/in4up/R.kt"
+
+          # --- Biên dịch cả 5 file Kotlin + stubs ---
+          FILES="$SRC/ScreenTranslateService.kt \
+            $SRC/ScreenTranslatePlugin.kt \
+            $SRC/ScreenCaptureRequestActivity.kt \
+            $SRC/RegionSelectView.kt \
+            $SRC/TranslationOverlayView.kt"
+          set +e
+          kotlinc -classpath "$SDK/platforms/android-36/android.jar" \
+            "$STUBS/io/flutter/plugin/common/FlutterCommon.kt" \
+            "$STUBS/io/flutter/FlutterInjector.kt" \
+            "$STUBS/io/flutter/embedding/engine/FlutterEngineStub.kt" \
+            "$STUBS/io/flutter/embedding/engine/dart/DartExecutor.kt" \
+            "$STUBS/io/flutter/embedding/engine/loader/FlutterLoader.kt" \
+            "$STUBS/com/in4up/R.kt" \
+            $FILES -d "$RUNNER_TEMP/in4up-screentranslate.jar" \
+            > kotlin_compile.log 2>&1
+          code=$?
+          cat kotlin_compile.log
+          if [ "$code" -ne 0 ]; then
+            msg=$(head -c 6000 kotlin_compile.log | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Screen-translate Kotlin compile::$msg"
+          fi
+          exit $code

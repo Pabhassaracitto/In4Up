@@ -444,6 +444,7 @@ jobs:
                    test/dictionary/dict_mdd_worker_test.dart \
                    test/dictionary/dict_text_cleaner_test.dart \
                    test/dictionary/dict_result_sheet_test.dart \
+                   test/dictionary/dictionary_selection_action_test.dart \
                    test/dictionary/dict_cleaner_noise_test.dart \
                    test/dictionary/dict_multilang_pos_test.dart \
                    test/dictionary/dict_state_and_title_test.dart \
@@ -1089,7 +1090,8 @@ jobs:
         run: |
           set +e
           files=""
-          for f in test/read_mode/read_text_action_runner_test.dart \
+          for f in test/read_mode/dictionary_phrase_candidates_test.dart \
+                   test/read_mode/read_text_action_runner_test.dart \
                    test/read_mode/word_range_selection_test.dart \
                    test/read_mode/focus_title_and_scroll_test.dart \
                    test/read_mode/line_edit_gesture_test.dart \

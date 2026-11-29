@@ -60,6 +60,21 @@ class DictDbService {
     return entries.length;
   }
 
+  /// Index-only presence check for contextual phrase suggestions. It does not
+  /// materialize definitions or follow redirects; the full lookup does that
+  /// after the user chooses a suggestion.
+  static Future<bool> containsHeadword(String dbPath, String word) async {
+    ensureDictionaryDatabaseFactory();
+    final db = await openDatabase(dbPath, readOnly: true);
+    try {
+      final rows = await db.query('dict_entries', columns: ['headword'],
+          where: 'headword = ? COLLATE NOCASE', whereArgs: [word], limit: 1);
+      return rows.isNotEmpty;
+    } finally {
+      await db.close();
+    }
+  }
+
   static Future<List<DictEntry>> lookup(String dbPath, String word, {int limit = 10}) async {
     ensureDictionaryDatabaseFactory();
     final db = await openDatabase(dbPath, readOnly: true);

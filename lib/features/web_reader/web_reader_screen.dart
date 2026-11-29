@@ -19,6 +19,7 @@ import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_win_floating/webview_win_floating.dart';
 
+import '../../features/dictionary/widgets/dictionary_selection_action.dart';
 import '../../features/grammar/grammar.dart';
 import '../../features/writing/models/writing_source_request.dart';
 import '../../screens/read_mode/sheets/read_selection_sheets.dart';
@@ -1507,6 +1508,8 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
           ),
           const SizedBox(width: 6),
           _SelectionMoreButton(
+            onLookupDictionary: () => openDictionarySelection(
+                context, _selectionText, source: 'web'),
             onSaveToWordList: _saveSelectionToWordList,
             onSaveToMemory: _saveSelectionToMemory,
             onCreateBatch: _openBatchFromSelection,
@@ -1579,11 +1582,13 @@ class _WritingSourceBanner extends StatelessWidget {
 }
 
 class _SelectionMoreButton extends StatelessWidget {
+  final VoidCallback onLookupDictionary;
   final VoidCallback onSaveToWordList;
   final VoidCallback onSaveToMemory;
   final VoidCallback onCreateBatch;
 
   const _SelectionMoreButton({
+    required this.onLookupDictionary,
     required this.onSaveToWordList,
     required this.onSaveToMemory,
     required this.onCreateBatch,
@@ -1606,6 +1611,9 @@ class _SelectionMoreButton extends StatelessWidget {
         ),
         onSelected: (value) {
           switch (value) {
+            case 'dictionary':
+              onLookupDictionary();
+              break;
             case 'wordlist':
               onSaveToWordList();
               break;
@@ -1618,6 +1626,10 @@ class _SelectionMoreButton extends StatelessWidget {
           }
         },
         itemBuilder: (context) => const [
+          PopupMenuItem(
+            value: 'dictionary',
+            child: Text('Tra từ điển'),
+          ),
           PopupMenuItem(
             value: 'wordlist',
             child: Text('Lưu đoạn chọn vào WordList'),

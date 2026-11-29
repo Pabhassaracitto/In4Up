@@ -30,6 +30,16 @@ class ScreenTranslatePlugin(
     companion object {
         const val CHANNEL = "in4up/screentranslate"
 
+        /**
+         * D1 (ADR-0049) — channel của engine UI, để [ScreenTranslateService]
+         * gửi `saveHarvestWord` khi người dùng bấm "Lưu" trong popup thu hoạch.
+         * `null` = engine UI chưa sống (app bị kill) ⇒ service phải báo rõ
+         * "mở In4Up rồi thử lại", KHÔNG lưu ngầm.
+         */
+        @Volatile
+        var activeChannel: MethodChannel? = null
+            private set
+
         /** API 23+ mới có SYSTEM_ALERT_WINDOW kiểu "Settings bật tay". */
         fun hasOverlayPermission(context: Context): Boolean =
             ScreenTranslateService.hasOverlayPermission(context)
@@ -41,11 +51,14 @@ class ScreenTranslatePlugin(
         val ch = MethodChannel(messenger, CHANNEL)
         ch.setMethodCallHandler { call, result -> onMethodCall(call, result) }
         channel = ch
+        activeChannel = ch
     }
 
     fun detach() {
-        channel?.setMethodCallHandler(null)
+        val ch = channel
+        ch?.setMethodCallHandler(null)
         channel = null
+        if (activeChannel === ch) activeChannel = null
     }
 
     private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -85,12 +98,14 @@ class ScreenTranslatePlugin(
                 val target = call.argument<String>("targetLanguage") ?: "VI"
                 val source = call.argument<String>("sourceLanguage") ?: "AUTO"
                 val selectRegion = call.argument<Boolean>("selectRegion") ?: false
+                val harvestMode = call.argument<Boolean>("harvestMode") ?: false
                 val locale = call.argument<String>("locale") ?: "vi"
                 val intent = Intent(activity, ScreenTranslateService::class.java).apply {
                     action = ScreenTranslateService.ACTION_START
                     putExtra(ScreenTranslateService.EXTRA_TARGET_LANGUAGE, target)
                     putExtra(ScreenTranslateService.EXTRA_SOURCE_LANGUAGE, source)
                     putExtra(ScreenTranslateService.EXTRA_SELECT_REGION, selectRegion)
+                    putExtra(ScreenTranslateService.EXTRA_HARVEST_MODE, harvestMode)
                     putExtra(ScreenTranslateService.EXTRA_LOCALE, locale)
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -166,6 +181,23 @@ class ScreenTranslatePlugin(
                 val intent = Intent(activity, ScreenTranslateService::class.java).apply {
                     action = ScreenTranslateService.ACTION_SET_CAPTURE_MODE
                     putExtra(ScreenTranslateService.EXTRA_SELECT_REGION, selectRegion)
+                }
+                try {
+                    activity.startService(intent)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    result.success(false)
+                    return
+                }
+                result.success(true)
+            }
+
+            /** D1 (ADR-0049) — công tắc "Thu hoạch từ vựng" có hiệu lực ngay. */
+            "setHarvestMode" -> {
+                val enabled = call.argument<Boolean>("harvestMode") ?: false
+                val intent = Intent(activity, ScreenTranslateService::class.java).apply {
+                    action = ScreenTranslateService.ACTION_SET_HARVEST_MODE
+                    putExtra(ScreenTranslateService.EXTRA_HARVEST_MODE, enabled)
                 }
                 try {
                     activity.startService(intent)

@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 import 'package:provider/provider.dart';
 
+import '../../features/dictionary/widgets/dictionary_selection_action.dart';
 import '../../features/grammar/grammar.dart';
 import '../../features/ocr/ocr_service.dart';
 import '../../features/writing/models/writing_source_request.dart';
@@ -1624,85 +1625,103 @@ class _SelectionBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          if (existing != null)
-            _SelectionIconButton(
-              icon: Icons.history_edu_outlined,
-              color: const Color(0xFFB9F6CA),
-              tooltip: context.uiText('Xem ghi chú đã lưu trước đó'),
-              onTap: () => showModalBottomSheet<void>(
-                    context: context,
-                    backgroundColor: AppColors.surfaceModal,
-                    // isScrollControlled = TẮT: sheet tự co theo nội dung,
-                    // không trôi lấp toàn màn hình và không che nội dung sách.
-                    isScrollControlled: false,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                    ),
-                    builder: (_) => SafeArea(
-                      top: false,
-                      child: _SavedWordRecallSheet(entry: existing),
-                    ),
+          Flexible(
+            flex: 3,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _SelectionIconButton(
+                    icon: Icons.menu_book,
+                    color: Colors.lightBlueAccent,
+                    tooltip: context.uiText('Tra từ điển'),
+                    onTap: () => openDictionarySelection(context,
+                        controller.selectedText ?? '', source: 'pdf'),
                   ),
+                  if (existing != null)
+                    _SelectionIconButton(
+                      icon: Icons.history_edu_outlined,
+                      color: const Color(0xFFB9F6CA),
+                      tooltip: context.uiText('Xem ghi chú đã lưu trước đó'),
+                      onTap: () => showModalBottomSheet<void>(
+                            context: context,
+                            backgroundColor: AppColors.surfaceModal,
+                            // isScrollControlled = TẮT: sheet tự co theo nội dung,
+                            // không trôi lấp toàn màn hình và không che nội dung sách.
+                            isScrollControlled: false,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                            ),
+                            builder: (_) => SafeArea(
+                              top: false,
+                              child: _SavedWordRecallSheet(entry: existing),
+                            ),
+                          ),
+                    ),
+                  if (existing != null) const SizedBox(width: 2),
+                  _SelectionIconButton(
+                    icon: Icons.format_paint,
+                    color: const Color(0xFFFFD54F),
+                    tooltip: context.uiText('Tô sáng đoạn chọn'),
+                    onTap: onHighlight,
+                  ),
+                  _SelectionIconButton(
+                    icon: Icons.note_add_outlined,
+                    color: Colors.amber,
+                    tooltip: context.uiText('Ghi chú đoạn chọn'),
+                    onTap: onSaveNote,
+                  ),
+                  _SelectionIconButton(
+                    icon: writingMode ? Icons.edit_square : Icons.text_snippet_outlined,
+                    color: Colors.cyan,
+                    tooltip: writingMode
+                        ? 'Dùng đoạn này cho bài Viết lại ý'
+                        : 'Mở trong Text Studio',
+                    onTap: onOpenTextStudio,
+                  ),
+                  _SelectionIconButton(
+                    icon: Icons.bookmark_add,
+                    color: const Color(0xFF4CAF50),
+                    tooltip: context.uiText('Lưu vào WordList (chủ đề + ngôn ngữ)'),
+                    onTap: () {
+                      final text = controller.selectedText?.trim() ?? '';
+                      if (text.isEmpty) return;
+                      SelectionSaveSheet.show(
+                        context,
+                        text: text,
+                        sourceLabel: pdfBaseName(controller.pdfPath),
+                        sourceDetail: 'trang ${controller.currentPage + 1}',
+                        contextBuilder: (sample) =>
+                            controller.buildSelectionContext(sample),
+                      );
+                    },
+                  ),
+                  _SelectionIconButton(
+                    icon: Icons.volume_up,
+                    color: Colors.blue,
+                    tooltip: context.uiText('Đọc'),
+                    onTap: controller.speakSelectedText,
+                  ),
+                  _SelectionIconButton(
+                    icon: Icons.psychology,
+                    color: Colors.purple,
+                    tooltip: context.uiText('Lưu vào Vườn Nhớ'),
+                    onTap: () {
+                      controller.saveSelectedTextToMemory();
+                      controller.clearSelection();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('✅ Đã lưu vào Vườn Nhớ'),
+                          behavior: SnackBarBehavior.floating,
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-          if (existing != null) const SizedBox(width: 2),
-          _SelectionIconButton(
-            icon: Icons.format_paint,
-            color: const Color(0xFFFFD54F),
-            tooltip: context.uiText('Tô sáng đoạn chọn'),
-            onTap: onHighlight,
-          ),
-          _SelectionIconButton(
-            icon: Icons.note_add_outlined,
-            color: Colors.amber,
-            tooltip: context.uiText('Ghi chú đoạn chọn'),
-            onTap: onSaveNote,
-          ),
-          _SelectionIconButton(
-            icon: writingMode ? Icons.edit_square : Icons.text_snippet_outlined,
-            color: Colors.cyan,
-            tooltip: writingMode
-                ? 'Dùng đoạn này cho bài Viết lại ý'
-                : 'Mở trong Text Studio',
-            onTap: onOpenTextStudio,
-          ),
-          _SelectionIconButton(
-            icon: Icons.bookmark_add,
-            color: const Color(0xFF4CAF50),
-            tooltip: context.uiText('Lưu vào WordList (chủ đề + ngôn ngữ)'),
-            onTap: () {
-              final text = controller.selectedText?.trim() ?? '';
-              if (text.isEmpty) return;
-              SelectionSaveSheet.show(
-                context,
-                text: text,
-                sourceLabel: pdfBaseName(controller.pdfPath),
-                sourceDetail: 'trang ${controller.currentPage + 1}',
-                contextBuilder: (sample) =>
-                    controller.buildSelectionContext(sample),
-              );
-            },
-          ),
-          _SelectionIconButton(
-            icon: Icons.volume_up,
-            color: Colors.blue,
-            tooltip: context.uiText('Đọc'),
-            onTap: controller.speakSelectedText,
-          ),
-          _SelectionIconButton(
-            icon: Icons.psychology,
-            color: Colors.purple,
-            tooltip: context.uiText('Lưu vào Vườn Nhớ'),
-            onTap: () {
-              controller.saveSelectedTextToMemory();
-              controller.clearSelection();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('✅ Đã lưu vào Vườn Nhớ'),
-                  behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
           ),
           _SelectionIconButton(
             icon: Icons.close,

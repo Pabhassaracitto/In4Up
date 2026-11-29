@@ -22,12 +22,16 @@
 // UI i18n: mọi widget chữ phải dùng `Text` của localized_material (KHÔNG
 // import thêm `material.dart` rồi `hide Text`) — xem AGENTS.md.
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../../features/dictionary/services/dict_text_cleaner.dart';
+import '../../../features/dictionary/services/dictionary_service.dart';
+import '../../../features/dictionary/services/dict_db_service.dart';
+import '../../../features/dictionary/widgets/dictionary_screen.dart';
 import '../../../features/dictionary/widgets/dict_definition_view.dart';
 import '../../../features/dictionary/widgets/dict_lookup_notice.dart';
 import '../../../features/shadowing/widgets/word_speak_check.dart';
@@ -40,6 +44,7 @@ import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/ipa_resolver.dart';
 import '../services/word_pop_layout.dart';
+import '../services/dictionary_phrase_candidates.dart';
 import '../sheets/word_actions_sheet.dart';
 
 /// Key của "rèm" (kéo lên để bung thông tin đầy đủ).
@@ -93,12 +98,14 @@ class WordMiniPop extends StatefulWidget {
     required this.lineIndex,
     required this.wordIndex,
     this.onSelectMore,
+    this.phraseCandidates = const [],
     this.anchorRect,
   });
 
   final AnalyzedWord word;
   final int lineIndex;
   final int wordIndex;
+  final List<String> phraseCandidates;
 
   /// Nếu khác null ⇒ hiện nút "Bôi nhiều chữ" (bật chế độ chọn nhiều từ
   /// của READ-SELECT-002). Bấm ⇒ đóng pop và bắt đầu bôi từ.
@@ -144,6 +151,7 @@ class WordMiniPop extends StatefulWidget {
     required int wordIndex,
     Rect? anchorRect,
     VoidCallback? onSelectMore,
+    List<String> phraseCandidates = const [],
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -181,6 +189,7 @@ class WordMiniPop extends StatefulWidget {
           lineIndex: lineIndex,
           wordIndex: wordIndex,
           onSelectMore: onSelectMore,
+          phraseCandidates: phraseCandidates,
           anchorRect: anchor,
         ),
       ),
@@ -233,6 +242,70 @@ class _WordMiniPopState extends State<WordMiniPop> {
     super.initState();
     _difficulty = widget.word.userDifficulty;
     _loadInsight();
+    if (widget.phraseCandidates.isNotEmpty) {
+      _phraseDictionary = DictionaryService.instance;
+      _phraseDictionary!.resourceRevision.addListener(_invalidatePhrases);
+      _loadPhrases();
+    }
+  }
+
+  DictionaryService? _phraseDictionary;
+  List<String> _phrases = const [];
+  Map<String, String> _phraseQueries = const {};
+
+  void _invalidatePhrases() {
+    if (mounted && _phrases.isNotEmpty) {
+      setState(() { _phrases = const []; _phraseQueries = const {}; });
+    }
+  }
+
+  Future<void> _loadPhrases() async {
+    final dictionary = _phraseDictionary;
+    if (dictionary == null) return;
+    try {
+      await dictionary.ensureInitialized();
+      if (!mounted) return;
+      final revision = dictionary.resourceRevision.value;
+      final sources = dictionary.enabledDictionaries.take(8).toList();
+      if (sources.isEmpty) return;
+      final queries = <String, String>{};
+      bool isCurrent() => mounted && dictionary.resourceRevision.value == revision;
+      final matches = await DictionaryPhraseScanner.scan(
+        widget.phraseCandidates,
+        isCurrent: isCurrent,
+        exists: (phrase) async {
+          final query = await findDictionaryPhraseQuery(phrase,
+            isCurrent: isCurrent,
+            exists: (variant) async {
+              for (final source in sources) {
+                if (!isCurrent()) return false;
+                try {
+                  if (await DictDbService.containsHeadword(source.dbPath, variant)) return true;
+                } catch (_) {
+                  // Continue with other indexes; an error is not a hit.
+                }
+              }
+              return false;
+            },
+          );
+          if (query == null) return false;
+          queries[phrase] = query;
+          return true;
+        },
+      );
+      if (mounted && dictionary.resourceRevision.value == revision && matches.isNotEmpty) {
+        setState(() { _phrases = matches; _phraseQueries = queries; });
+      }
+    } catch (_) {
+      // Suggestions are optional; a failed index must not prevent normal lookup.
+    }
+  }
+
+  void _openPhrase(String phrase) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final query = _phraseQueries[phrase] ?? phrase;
+    WordMiniPop.dismiss();
+    navigator.push(DictionaryScreen.route(query: query, source: 'read'));
   }
 
   @override
@@ -243,6 +316,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
 
   @override
   void dispose() {
+    _phraseDictionary?.resourceRevision.removeListener(_invalidatePhrases);
     _speakCheck.dispose();
     super.dispose();
   }
@@ -545,6 +619,20 @@ class _WordMiniPopState extends State<WordMiniPop> {
                         children: [
                           _buildHeader(context, type),
                           WordSpeakCheckResultView(controller: _speakCheck),
+                          if (_phrases.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(context.uiText('Cụm từ trong từ điển')),
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                for (final phrase in _phrases)
+                                  ActionChip(
+                                    label: material.Text(phrase),
+                                    onPressed: () => _openPhrase(phrase),
+                                  ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 8),
                           _buildBadges(type),
                           const SizedBox(height: 10),

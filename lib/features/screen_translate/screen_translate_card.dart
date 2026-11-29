@@ -57,6 +57,10 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
   String _target = kScreenTranslateDefaultTarget;
   String _source = kScreenTranslateDefaultSource;
   bool _selectRegion = false;
+
+  /// D1 (ADR-0049) — "Thu hoạch từ vựng": chạm khối dịch ⇒ lưu từ. Tắt mặc
+  /// định để overlay giữ nguyên hành vi không chặn thao tác app bên dưới.
+  bool _harvestMode = false;
   ScreenTranslateNativeStatus _status = ScreenTranslateNativeStatus.fallback;
 
   /// Máy trạng thái quyền — nguồn duy nhất quyết định UI.
@@ -119,12 +123,14 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
     );
     final source = await loadScreenTranslateSource();
     final selectRegion = await loadScreenTranslateSelectRegion();
+    final harvestMode = await loadScreenTranslateHarvestMode();
     if (!mounted) return;
     setState(() {
       _status = status;
       _target = target;
       _source = source;
       _selectRegion = selectRegion;
+      _harvestMode = harvestMode;
     });
   }
 
@@ -153,6 +159,7 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
         targetLanguage: _target,
         sourceLanguage: _source,
         selectRegion: _selectRegion,
+        harvestMode: _harvestMode,
         locale: _appLocaleCode,
       );
       if (!mounted) return;
@@ -362,6 +369,17 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
     }
   }
 
+  /// D1 (ADR-0049) — công tắc thu hoạch có hiệu lực ngay cả khi service đang
+  /// chạy (native đồng bộ lại touch target của overlay đang hiện).
+  Future<void> _onHarvestModeChanged(bool value) async {
+    await saveScreenTranslateHarvestMode(value);
+    if (!mounted) return;
+    setState(() => _harvestMode = value);
+    if (_state.status.running) {
+      await _channel.setHarvestMode(enabled: value);
+    }
+  }
+
   /// Chuỗi nguồn tiếng Việt (đi qua `uiText` ⇒ có đủ en/hi/zh/zh_TW/si).
   /// Rỗng = không có gì cần báo.
   String _statusMessage() {
@@ -553,6 +571,22 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
               ),
               value: _selectRegion,
               onChanged: _busy || androidOnly ? null : _onSelectRegionChanged,
+            ),
+            // ── D1: thu hoạch từ vựng (ADR-0049) ──────────────────────
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                context.uiText('Thu hoạch từ vựng khi chạm bản dịch'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              subtitle: Text(
+                context.uiText(
+                  'Bật rồi chạm một bong bóng bản dịch để xem chữ gốc + bản dịch và lưu từ vào Wordlist. Tắt để bong bóng không chặn thao tác app bên dưới.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              value: _harvestMode,
+              onChanged: _busy || androidOnly ? null : _onHarvestModeChanged,
             ),
             const SizedBox(height: 4),
             if (message.isNotEmpty)

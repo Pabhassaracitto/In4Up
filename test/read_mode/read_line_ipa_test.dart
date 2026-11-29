@@ -308,6 +308,8 @@ void main() {
         expect(tp.spoken, ['cat']);
         var pop = tester.widget<WordMiniPop>(find.byType(WordMiniPop));
         expect(pop.wordIndex, _repeatedWordIndex);
+        expect(pop.phraseCandidates, contains('orange cat'));
+        expect(pop.phraseCandidates, contains('cat walks'));
         expect(pop.anchorRect!.contains(wordRect.center), isTrue);
         expect(pop.anchorRect!.contains(ipaRect.center), isTrue);
         WordMiniPop.dismiss();

@@ -557,4 +557,20 @@ void main() {
     expect(result.databaseError, isFalse);
   });
 
+  test('index-only phrase detection uses enabled dictionary without loading definitions', () async {
+    final mdx = await writeMdx('vietnamese-phrases.mdx', {
+      'hội thoại': 'conversation',
+      'đối thoại': 'dialogue',
+      'thoại': 'speech',
+    });
+    final dict = (await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    expect(await DictDbService.containsHeadword(dict.dbPath, 'hội thoại'), isTrue);
+    expect(await DictDbService.containsHeadword(dict.dbPath, 'hội'), isFalse);
+    expect(await DictDbService.containsHeadword(dict.dbPath, 'đối thoại'), isTrue);
+    expect(await DictDbService.containsHeadword(dict.dbPath, 'Đối thoại'), isFalse);
+    final report = await DictionaryService.instance.lookupWithReport('hội thoại');
+    expect(report.entries.single.definition, contains('conversation'));
+  });
+
 }

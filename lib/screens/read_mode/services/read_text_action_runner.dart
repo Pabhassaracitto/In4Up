@@ -178,6 +178,7 @@ class ReadTextActionRunner {
         await _lookupDictionary(
           context,
           target.text,
+          fromSelection: target.fromSelection,
           onOpenDictionaryManager: onOpenDictionaryManager,
         );
         return;
@@ -189,9 +190,10 @@ class ReadTextActionRunner {
   static Future<void> _lookupDictionary(
     BuildContext context,
     String text, {
+    required bool fromSelection,
     VoidCallback? onOpenDictionaryManager,
   }) async {
-    final query = _dictionaryQuery(text);
+    final query = readDictionaryQuery(text, fromSelection: fromSelection);
     DictLookupReport report;
     try {
       report = await DictionaryService.instance.lookupWithReport(query);
@@ -223,17 +225,6 @@ class ReadTextActionRunner {
     );
   }
 
-  /// Từ khoá tra cứu: từ đầu tiên của đoạn (MDX đánh index theo từ/cụm, tra
-  /// nguyên câu luôn trượt).
-  static String _dictionaryQuery(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return trimmed;
-    final words = trimmed.split(RegExp(r'\s+'));
-    if (words.length <= 3) return trimmed;
-    return words.first.replaceAll(RegExp(r'''^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$''',
-        unicode: true), '');
-  }
-
   static void _snack(BuildContext context, String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
@@ -246,4 +237,17 @@ class ReadTextActionRunner {
       ),
     );
   }
+}
+
+/// An explicit selection is the user's exact query, including long multi-word
+/// headwords. Only the legacy whole-line fallback uses its first token.
+String readDictionaryQuery(String text, {required bool fromSelection}) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty || fromSelection) return trimmed;
+  final words = trimmed.split(RegExp(r'\s+'));
+  if (words.length <= 3) return trimmed;
+  return words.first.replaceAll(
+    RegExp(r'^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$', unicode: true),
+    '',
+  );
 }

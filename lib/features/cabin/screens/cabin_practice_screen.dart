@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../models/cabin_caption.dart';
 import '../widgets/cabin_study_action.dart';
+import '../widgets/cabin_vocab_action.dart';
 import '../models/cabin_practice_deck.dart';
 import '../models/cabin_session.dart';
 import '../services/stts_cabin_service.dart';
@@ -138,7 +139,9 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(context.uiText('Lặp lại')),
-                  subtitle: Text(context.uiText('Lặp từ mốc này đến mốc tiếp theo hoặc hết bản ghi; ranh giới câu chỉ gần đúng.')),
+                  subtitle: Text(context.uiText(_deck.hasReportedEnd(widget.session.duration)
+                      ? 'Lặp theo mốc cuối do STT cung cấp; ranh giới câu vẫn là ước lượng.'
+                      : 'Lặp từ mốc này đến mốc tiếp theo hoặc hết bản ghi; ranh giới câu chỉ gần đúng.')),
                   value: _repeat && repeatEnd != null,
                   onChanged: repeatEnd == null ? null : (value) {
                     unawaited(_stopPlayback());
@@ -172,6 +175,8 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
                 ),
               ],
               CabinStudyAction(session: widget.session, entry: entry,
+                  beforeOpen: _stopPlayback),
+              CabinVocabAction(session: widget.session, entry: entry,
                   beforeOpen: _stopPlayback),
               Text(context.uiText('Khuyên dùng tai nghe khi bật phát âm để tránh tiếng dịch lọt ngược vào micro!')),
               const SizedBox(height: 12),

@@ -125,6 +125,7 @@ class CabinSessionRecorder {
       _entries[index] = CabinTranscriptEntry(
         id: old.id,
         offset: old.offset,
+              endOffset: old.endOffset,
         sourceLang: old.sourceLang,
         targetLang: old.targetLang,
         sourceText: sourceText ?? old.sourceText,

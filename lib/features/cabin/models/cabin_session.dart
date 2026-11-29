@@ -8,6 +8,10 @@ class CabinTranscriptEntry {
   /// Stable identity for edits; absent in journals created by older versions.
   final String? id;
   final Duration offset;
+
+  /// Optional STT-reported end in the original file, not a guaranteed sentence
+  /// boundary. Legacy/live journals may only have a start timestamp.
+  final Duration? endOffset;
   final String sourceText;
   final String translatedText;
 
@@ -19,6 +23,7 @@ class CabinTranscriptEntry {
   const CabinTranscriptEntry({
     this.id,
     required this.offset,
+    this.endOffset,
     required this.sourceText,
     this.translatedText = '',
     this.sourceLang,
@@ -28,21 +33,25 @@ class CabinTranscriptEntry {
   Map<String, dynamic> toJson() => {
         if (id != null) 'id': id,
         'ms': offset.inMilliseconds,
+        if (endOffset != null) 'endMs': endOffset!.inMilliseconds,
         'src': sourceText,
         'tgt': translatedText,
         if (sourceLang != null) 'sourceLang': sourceLang,
         if (targetLang != null) 'targetLang': targetLang,
       };
 
-  factory CabinTranscriptEntry.fromJson(Map<String, dynamic> json) =>
-      CabinTranscriptEntry(
-        id: json['id'] as String?,
-        offset: Duration(milliseconds: (json['ms'] as num?)?.toInt() ?? 0),
-        sourceText: (json['src'] as String?) ?? '',
-        translatedText: (json['tgt'] as String?) ?? '',
-        sourceLang: json['sourceLang'] as String?,
-        targetLang: json['targetLang'] as String?,
-      );
+  factory CabinTranscriptEntry.fromJson(Map<String, dynamic> json) {
+    final offset = Duration(milliseconds: (json['ms'] as num?)?.toInt() ?? 0);
+    final rawEnd = json['endMs'];
+    final end = rawEnd is int && rawEnd > offset.inMilliseconds && rawEnd >= 0
+        ? Duration(milliseconds: rawEnd) : null;
+    return CabinTranscriptEntry(
+      id: json['id'] as String?, offset: offset, endOffset: end,
+      sourceText: (json['src'] as String?) ?? '',
+      translatedText: (json['tgt'] as String?) ?? '',
+      sourceLang: json['sourceLang'] as String?, targetLang: json['targetLang'] as String?,
+    );
+  }
 }
 
 /// Nội dung text xuất ra khi lưu phiên.

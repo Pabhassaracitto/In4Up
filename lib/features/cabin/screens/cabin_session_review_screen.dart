@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import 'cabin_practice_screen.dart';
 import 'package:in4up/models/cabin_source_anchor.dart';
 import '../widgets/cabin_study_action.dart';
+import '../widgets/cabin_vocab_action.dart';
 import '../models/cabin_caption.dart';
 import '../models/cabin_session.dart';
 import '../services/cabin_session_store.dart';
@@ -181,6 +182,48 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
     ));
   }
 
+  Future<void> _showEntryActions(CabinTranscriptEntry entry) async {
+    await _stopPlayback();
+    if (!mounted) return;
+    final session = widget.session;
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => SafeArea(top: false, child: SingleChildScrollView(
+        child: Padding(padding: const EdgeInsets.all(16), child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CabinStudyAction(session: session, entry: entry,
+                beforeOpen: _stopPlayback),
+            TextButton.icon(
+              onPressed: entry.id == null ? null : () => _edit(entry),
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(context.uiText('Chỉnh sửa')),
+            ),
+            TextButton.icon(
+              onPressed: entry.id == null ? null : () => _deleteEntry(entry),
+              icon: const Icon(Icons.delete_outline),
+              label: Text(context.uiText('Xoá')),
+            ),
+            TextButton.icon(
+              onPressed: () => Clipboard.setData(ClipboardData(
+                  text: '${entry.sourceText}\n${entry.translatedText}')),
+              icon: const Icon(Icons.copy),
+              label: Text(context.uiText('Sao chép')),
+            ),
+            TextButton.icon(
+              onPressed: entry.translatedText.trim().isEmpty
+                  ? null : () => _readTranslation(entry),
+              icon: const Icon(Icons.volume_up),
+              label: Text('${context.uiText('Bản dịch')} · ${context.uiText('Giọng máy')}'),
+            ),
+            CabinVocabAction(session: session, entry: entry, beforeOpen: _stopPlayback),
+          ],
+        )),
+      )),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
@@ -251,34 +294,15 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                                     Text(entry.translatedText,
                                         style: const TextStyle(color: Color(0xFF5486D9))),
                                   Wrap(children: [
-                                    CabinStudyAction(session: session, entry: entry,
-                                        beforeOpen: _stopPlayback),
                                     TextButton.icon(
                                       onPressed: hasAudio ? () => _playSource(entry) : null,
                                       icon: const Icon(Icons.play_arrow),
                                       label: Text(context.uiText('Nghe bản gốc từ mốc này (tiếp tục phát)')),
                                     ),
                                     TextButton.icon(
-                                      onPressed: entry.id == null ? null : () => _edit(entry),
-                                      icon: const Icon(Icons.edit_outlined),
-                                      label: Text(context.uiText('Chỉnh sửa')),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: entry.id == null ? null : () => _deleteEntry(entry),
-                                      icon: const Icon(Icons.delete_outline),
-                                      label: Text(context.uiText('Xoá')),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: () => Clipboard.setData(ClipboardData(
-                                          text: '${entry.sourceText}\n${entry.translatedText}')),
-                                      icon: const Icon(Icons.copy),
-                                      label: Text(context.uiText('Sao chép')),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: entry.translatedText.trim().isEmpty
-                                          ? null : () => _readTranslation(entry),
-                                      icon: const Icon(Icons.volume_up),
-                                      label: Text('${context.uiText('Bản dịch')} · ${context.uiText('Giọng máy')}'),
+                                      onPressed: () => _showEntryActions(entry),
+                                      icon: const Icon(Icons.more_horiz),
+                                      label: Text(context.uiText('Thêm')),
                                     ),
                                   ]),
                                 ],

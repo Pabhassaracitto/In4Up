@@ -19,11 +19,20 @@ class CabinPracticeDeck {
   bool get canGoBack => _index > 0;
   bool get canGoForward => _index + 1 < entries.length;
 
-  /// The next start is only an approximate end, not a sentence boundary.
+  bool hasReportedEnd(Duration duration) {
+    final entry = current;
+    final end = entry?.endOffset;
+    return entry != null && !entry.offset.isNegative && end != null &&
+        end <= duration && end - entry.offset >= const Duration(milliseconds: 50);
+  }
+
+  /// Prefer an STT-reported end if usable; it is still an engine estimate.
+  /// Otherwise the next start is only an approximate end, not a sentence boundary.
   /// Search the full timeline, not the filtered practice subset.
   Duration? repeatEnd(Iterable<CabinTranscriptEntry> timeline, Duration duration) {
     final start = current?.offset;
     if (start == null || start.isNegative || duration <= start) return null;
+    if (hasReportedEnd(duration)) return current!.endOffset;
     var end = duration;
     for (final entry in timeline) {
       if (entry.offset > start && entry.offset < end) end = entry.offset;

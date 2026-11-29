@@ -135,3 +135,29 @@ Kiểm thử mới: queue với load giả bị trì hoãn, stop/dispose/lỗi; 
 JSON/copyWith, giữ lịch ôn, journal thật với tombstone/câu cùng mốc/nguồn bị xóa.
 Chưa có SDK Flutter local; cần CI xác nhận. QA thiết bị, shadowing ghi âm, chuyển
 từ riêng lẻ sang kho từ, isolation TTS, cache/low-storage và accessibility vẫn mở.
+
+
+## 10. Sau PR #244 — từ/cụm từ và mốc cuối STT (đang review)
+
+Nhánh `arena/8f353863-in4up`, nền `f2c66992`. Từ màn xem lại (menu Thêm) hoặc
+bài luyện, người dùng mở hộp lưu từ/cụm, xem/copy câu nguồn và nhập đúng đoạn cần
+lưu (tối đa 120 UTF-16 code unit; hỗ trợ CJK/RTL). Chỉ sau khi xác nhận ở sheet
+chi tiết mới lưu qua VocabularyProvider hiện có. Không tự dùng bản dịch cả câu
+làm nghĩa của từ, không tự chấm/ghép ba kỹ năng. Lưu ngôn ngữ từng câu, văn cảnh,
+range của từ và anchor phiên/câu/mốc. Nút về nguồn trong UnifiedKnowledgeSheet
+mở lại đúng câu; chưa highlight riêng range từ. Từ và văn cảnh được giữ độc lập
+khi xóa Cabin, tuân theo cấu hình đồng bộ từ vựng hiện có, không sao chép audio.
+
+Nhập WAV giữ endMs từ STT nếu hợp lệ, kiểm tra mọi đoạn không rỗng trước khi dịch.
+Journal cũ không cần migrate; mốc cuối tùy chọn được giữ qua edit và stream export.
+Bài luyện ưu tiên endMs dùng được; câu cũ hoặc mốc không dùng được vẫn lấy mốc kế
+tiếp trong toàn timeline/hết tệp. UI phân biệt hai trường hợp và vẫn gọi ranh giới
+là ước lượng, không phải câu đã được người kiểm chứng. Đoạn zero-width không tạo
+mốc cuối giả. Xem ADR-0054 (đề xuất chờ review).
+
+18 test mới: real Hive/provider, JSON/sync-shaped context, giữ 3 điểm kỹ năng và
+nghĩa/IPA/ví dụ, UTF-16 CJK/RTL, anchor lỗi/nguồn thiếu; widget cancel/validation;
+endMs cũ/lỗi, recorder/journal mutation/export, preflight timestamp và fallback.
+Bản dịch mới đủ 8 locale; Flutter chỉ xác minh qua CI vì sandbox không có SDK.
+PLAN-055 vẫn doing: còn shadowing ghi âm, highlight riêng từ, tách TTS, cache /
+đồng thời STT, low-storage, accessibility và nghiệm thu Android/Windows thực tế.

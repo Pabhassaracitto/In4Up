@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up_stt/models/stt_config.dart';
 import 'package:in4up_stt/models/stt_model_info.dart';
+import 'package:in4up_stt/models/stt_result.dart';
 import 'package:in4up_stt/stt_model_manager.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -63,6 +65,50 @@ void main() {
       PathProviderPlatform.instance = previousProvider;
       // The manager is app-scoped; keep its temp root until this test process
       // exits because its background bundled-model scan may still be running.
+    }
+  });
+
+  test('Whisper sessions queue, and cancelling a waiter does not cancel its neighbors', () async {
+    final root = await Directory.systemTemp.createTemp('stt-queue-');
+    final oldPaths = PathProviderPlatform.instance;
+    final paths = BlockingDocuments(root.path);
+    paths.release.complete();
+    PathProviderPlatform.instance = paths;
+    final started = Completer<void>();
+    final releaseFirst = Completer<SttResult>();
+    final executed = <String>[];
+    Future<SttResult> runFake(String path, SttConfig _) async {
+      executed.add(path);
+      if (path == 'first') {
+        started.complete();
+        return releaseFirst.future;
+      }
+      return SttResult.empty(SttEngineType.whisper);
+    }
+    final first = SttServiceFacade.testFileSession(runFake);
+    final cancelled = SttServiceFacade.testFileSession(runFake);
+    final last = SttServiceFacade.testFileSession(runFake);
+    const config = SttConfig(preferredEngine: SttEngineType.whisper,
+        autoFallback: false, cacheResults: false);
+    try {
+      await Future.wait([first.initialize(), cancelled.initialize(), last.initialize()]);
+      final a = first.transcribeFile('first', config: config);
+      await started.future;
+      final b = cancelled.transcribeFile('cancelled', config: config);
+      final c = last.transcribeFile('last', config: config);
+      expect(first.isWhisperBusy, isTrue);
+      cancelled.cancelTranscription();
+      releaseFirst.complete(SttResult.empty(SttEngineType.whisper));
+      expect((await a).success, isTrue);
+      expect((await b).success, isFalse);
+      expect((await c).success, isTrue);
+      expect(executed, ['first', 'last']);
+      expect(first.isWhisperBusy, isFalse);
+    } finally {
+      first.dispose();
+      cancelled.dispose();
+      last.dispose();
+      PathProviderPlatform.instance = oldPaths;
     }
   });
 

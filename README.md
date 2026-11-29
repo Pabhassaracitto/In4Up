@@ -4,6 +4,20 @@
 
 # In4Up
 
+## Combined-tree measurements for PR #246 — 2026-11-29
+
+These are the current measurements for this branch. They supersede the inherited
+target-branch snapshot numbers in the overview below; they are not device acceptance.
+
+- Kanban: **266** rows; **138** done, **104** in flight, **20** proposed, **4** blocked.
+- **981** Dart files; **400,617** lines in `lib/`; **451** `*_test.dart` files.
+- **81** ADR files; **55** PLAN entries; **26** ARB catalogues; **634** message keys.
+- **29** self-contained domain modules; **569 files** in features; **7,515** lines native; 15 workflows.
+- Roadmap: **104** cards in flight; CI/review/device gates remain per card.
+
+
+---
+
 ### Listen · Speak · Watch · Read · Write · Understand · Remember
 
 **An offline-first study studio for deep listening and language learning**, built on the

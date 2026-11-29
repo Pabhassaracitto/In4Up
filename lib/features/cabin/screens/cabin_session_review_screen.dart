@@ -253,6 +253,10 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
           }).toList();
           return Column(
             children: [
+              if (session.storageIncomplete) Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(context.uiText(cabinStorageWarning)),
+              ),
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: TextField(

@@ -186,6 +186,7 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
                 _Stat(icon: Icons.notes_rounded, text: '${s.entryCount}'),
               ],
             ),
+            if (s.storageIncomplete) Text(context.uiText(cabinStorageWarning)),
             if (s.recovered) ...[
               const SizedBox(height: 8),
               Text(

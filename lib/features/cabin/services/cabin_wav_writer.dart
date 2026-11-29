@@ -1,28 +1,76 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// CABIN-SAVE-001 — ghi PCM16 streaming xuống WAV trên đĩa (không giữ trong
-/// RAM). Header được ghi placeholder lúc mở và vá kích thước lúc đóng; nếu
-/// app bị tắt ngang, [repairHeader] vá lại theo độ dài file thật.
+/// Narrow disk boundary for deterministic full-disk/stalled-write tests.
+abstract interface class CabinWavSink {
+  void add(List<int> bytes);
+  Future<void> flush();
+  Future<void> close();
+  Future<void> get done;
+}
+
+class _IoWavSink implements CabinWavSink {
+  _IoWavSink(this.sink);
+  final IOSink sink;
+  @override
+  void add(List<int> bytes) => sink.add(bytes);
+  @override
+  Future<void> flush() => sink.flush();
+  @override
+  Future<void> close() async { await sink.close(); }
+  @override
+  Future<void> get done => sink.done;
+}
+
+/// Streaming PCM with bounded buffering and observable, sticky storage failure.
+/// A failed sink is never treated as a complete recording. ASR owns its stream;
+/// this writer reports failure to its owner instead of throwing from PCM.map.
 class CabinWavWriter {
-  CabinWavWriter._(this.path, this._sink, this.sampleRate, this.channels);
+  CabinWavWriter.forSink(this.path, CabinWavSink sink, {
+    this.sampleRate = 16000, this.channels = 1, int? maxBufferedBytes,
+  }) : _sink = sink,
+       maxBufferedBytes = maxBufferedBytes ?? sampleRate * channels * 4 {
+    unawaited(sink.done.then<void>((_) {}, onError: (Object error, StackTrace _) {
+      _fail(error);
+    }));
+  }
 
   static const headerBytes = 44;
   static const bitsPerSample = 16;
-
   final String path;
   final int sampleRate;
   final int channels;
-  IOSink? _sink;
+  final int maxBufferedBytes;
+  CabinWavSink? _sink;
   Future<void>? _flushInProgress;
+  Future<void>? _closeFuture;
   final List<List<int>> _duringFlush = [];
+  int _bufferedBytes = 0;
+  int _unflushedBytes = 0;
   int _dataBytes = 0;
+  Object? _failure;
+  void Function()? _onFailure;
 
   int get dataBytes => _dataBytes;
+  int get bufferedBytes => _bufferedBytes;
+  bool get failed => _failure != null;
   int get bytesPerSecond => sampleRate * channels * bitsPerSample ~/ 8;
-
   Duration get duration => durationForBytes(_dataBytes,
       sampleRate: sampleRate, channels: channels);
+
+  set onFailure(void Function()? callback) {
+    _onFailure = callback;
+    if (failed) callback?.call();
+  }
+
+  void _fail(Object error) {
+    if (failed) return;
+    _failure = error;
+    _duringFlush.clear();
+    _bufferedBytes = 0;
+    _onFailure?.call();
+  }
 
   static Duration durationForBytes(int dataBytes,
       {int sampleRate = 16000, int channels = 1}) {
@@ -31,82 +79,111 @@ class CabinWavWriter {
     return Duration(microseconds: (dataBytes * 1000000) ~/ bps);
   }
 
-  /// Mở file mới (ghi đè) hoặc nối tiếp file cũ nếu [append] (phiên khôi phục).
-  static Future<CabinWavWriter> open(
-    String path, {
-    int sampleRate = 16000,
-    int channels = 1,
+  static Future<CabinWavWriter> open(String path, {
+    int sampleRate = 16000, int channels = 1,
   }) async {
     final file = File(path);
     await file.parent.create(recursive: true);
-    final sink = file.openWrite(mode: FileMode.writeOnly);
-    sink.add(buildHeader(0, sampleRate: sampleRate, channels: channels));
-    return CabinWavWriter._(path, sink, sampleRate, channels);
+    final sink = _IoWavSink(file.openWrite(mode: FileMode.writeOnly));
+    final writer = CabinWavWriter.forSink(path, sink,
+        sampleRate: sampleRate, channels: channels);
+    try {
+      sink.add(buildHeader(0, sampleRate: sampleRate, channels: channels));
+      await sink.flush(); // Fail before claiming that audio recording opened.
+      if (writer.failed) throw FileSystemException('Cannot open Cabin audio', path);
+      return writer;
+    } catch (_) {
+      try { await sink.close(); } catch (_) {}
+      rethrow;
+    }
   }
 
-  /// Nhận một chunk PCM16 LE. Đồng bộ (IOSink tự đệm) để dùng được trong
-  /// `Stream.map` mà không chặn luồng đưa vào ASR.
   void add(List<int> pcm) {
     final sink = _sink;
-    if (sink == null || pcm.isEmpty) return;
-    // IOSink does not accept add() while flush() is in flight. Buffer only
-    // during that interval, and copy because callers may reuse PCM buffers.
-    if (_flushInProgress != null) {
-      _duringFlush.add(List<int>.of(pcm));
-    } else {
-      sink.add(pcm);
+    if (sink == null || _closeFuture != null || failed || pcm.isEmpty) return;
+    if (pcm.length > maxBufferedBytes ||
+        _bufferedBytes + pcm.length > maxBufferedBytes) {
+      _fail(StateError('Cabin audio buffer limit exceeded'));
+      return;
     }
-    _dataBytes += pcm.length;
+    try {
+      if (_flushInProgress != null) {
+        _duringFlush.add(List<int>.of(pcm));
+        _bufferedBytes += pcm.length;
+      } else {
+        sink.add(pcm);
+        _unflushedBytes += pcm.length;
+      }
+      _dataBytes += pcm.length;
+      // Bound even the first outstanding disk batch, not just periodic flushes.
+      if (_unflushedBytes >= bytesPerSecond && _flushInProgress == null) {
+        unawaited(flush());
+      }
+    } catch (error) {
+      _fail(error);
+    }
   }
 
   Future<void> flush() {
-    final pending = _flushInProgress;
-    if (pending != null) return pending;
+    if (_flushInProgress != null) return _flushInProgress!;
     final sink = _sink;
-    if (sink == null) return Future<void>.value();
-
-    final flush = _flushAndDrain(sink);
-    _flushInProgress = flush;
-    return flush;
+    if (sink == null || failed) return Future<void>.value();
+    return _flushInProgress = _flushAndDrain(sink);
   }
 
-  Future<void> _flushAndDrain(IOSink sink) async {
+  Future<void> _flushAndDrain(CabinWavSink sink) async {
     try {
-      await sink.flush();
-    } catch (_) {
-      // Preserve the existing best-effort flush behavior; still drain PCM so
-      // that a flush error cannot strand the stream in the buffering state.
-    }
-    try {
-      for (final chunk in _duringFlush) {
-        sink.add(chunk);
-      }
+      do {
+        await sink.flush();
+        _unflushedBytes = 0;
+        if (failed) break;
+        final batch = List<List<int>>.of(_duringFlush);
+        _duringFlush.clear();
+        _bufferedBytes = 0;
+        for (final chunk in batch) {
+          sink.add(chunk);
+          _unflushedBytes += chunk.length;
+        }
+        // Drain bursts before accepting an unbounded new native write batch.
+      } while (_unflushedBytes > 0 && !failed);
+    } catch (error) {
+      _fail(error);
     } finally {
       _duringFlush.clear();
+      _bufferedBytes = 0;
       _flushInProgress = null;
     }
   }
 
-  /// Đóng file và vá header theo số byte đã ghi.
-  Future<void> close() async {
+  /// Always attempt close even after flush failure. Repair from actual file
+  /// length, not the number of bytes optimistically accepted into an IOSink.
+  Future<void> close() => _closeFuture ??= _close();
+
+  Future<void> _close() async {
     final sink = _sink;
-    _sink = null;
     if (sink == null) return;
     try {
-      // A timer flush may still be draining captured PCM to this sink.
       await _flushInProgress;
-      await sink.flush();
-      await sink.close();
-    } catch (_) {}
-    await repairHeader(path, sampleRate: sampleRate, channels: channels);
+      if (!failed) await sink.flush();
+    } catch (error) {
+      _fail(error);
+    } finally {
+      try { await sink.close(); } catch (error) { _fail(error); }
+      _sink = null;
+    }
+    try {
+      if (!await File(path).exists() || await File(path).length() < headerBytes) {
+        throw FileSystemException('Missing Cabin audio header', path);
+      }
+      _dataBytes = await repairHeader(path, sampleRate: sampleRate, channels: channels);
+    } catch (error) {
+      _fail(error);
+    }
+    if (failed) throw FileSystemException('Cabin audio storage is incomplete', path);
   }
 
-  /// Vá RIFF/data size theo độ dài file thật. Trả về số byte PCM (0 nếu file
-  /// không hợp lệ). Bỏ byte lẻ cuối (PCM16 phải chẵn).
-  static Future<int> repairHeader(
-    String path, {
-    int sampleRate = 16000,
-    int channels = 1,
+  static Future<int> repairHeader(String path, {
+    int sampleRate = 16000, int channels = 1,
   }) async {
     final file = File(path);
     if (!await file.exists()) return 0;
@@ -117,22 +194,16 @@ class CabinWavWriter {
     final raf = await file.open(mode: FileMode.append);
     try {
       await raf.setPosition(0);
-      await raf.writeFrom(
-          buildHeader(dataBytes, sampleRate: sampleRate, channels: channels));
-      if (length - headerBytes != dataBytes) {
-        await raf.truncate(headerBytes + dataBytes);
-      }
+      await raf.writeFrom(buildHeader(dataBytes, sampleRate: sampleRate, channels: channels));
+      if (length - headerBytes != dataBytes) await raf.truncate(headerBytes + dataBytes);
     } finally {
       await raf.close();
     }
     return dataBytes;
   }
 
-  /// Header WAV PCM chuẩn 44 byte (little-endian).
-  static Uint8List buildHeader(
-    int dataBytes, {
-    int sampleRate = 16000,
-    int channels = 1,
+  static Uint8List buildHeader(int dataBytes, {
+    int sampleRate = 16000, int channels = 1,
   }) {
     final byteRate = sampleRate * channels * bitsPerSample ~/ 8;
     final blockAlign = channels * bitsPerSample ~/ 8;
@@ -142,13 +213,12 @@ class CabinWavWriter {
         h.setUint8(offset + i, s.codeUnitAt(i));
       }
     }
-
     ascii(0, 'RIFF');
     h.setUint32(4, 36 + dataBytes, Endian.little);
     ascii(8, 'WAVE');
     ascii(12, 'fmt ');
     h.setUint32(16, 16, Endian.little);
-    h.setUint16(20, 1, Endian.little); // PCM
+    h.setUint16(20, 1, Endian.little);
     h.setUint16(22, channels, Endian.little);
     h.setUint32(24, sampleRate, Endian.little);
     h.setUint32(28, byteRate, Endian.little);

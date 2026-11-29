@@ -146,11 +146,20 @@ class ShadowingResult {
                 'recognizedWord': w.recognizedWord,
                 'status': w.status.name,
                 'scorePercent': w.scorePercent,
-                'phonemeIssues': w.phonemeScores
-                    .where((p) => p.score < 0.7)
-                    .take(3)
-                    .map((p) => '${p.phoneme}:${p.scorePercent}%')
-                    .toList(),
+                // PRON-DIFF-001: lưu lỗi âm vị dạng trung lập ngôn ngữ
+                // (`/θ/→/s/`, `/t/→∅`, `/i/≈/ɪ/`) — chỉ khi máy nghe ra một
+                // từ KHÁC; từ bị bỏ sót cả từ thì liệt kê âm vị là nhiễu.
+                'phonemeIssues': w.recognizedWord == null
+                    ? const <String>[]
+                    : w.phonemeScores
+                        .where((p) => p.status != PhonemeStatus.correct)
+                        .take(3)
+                        .map((p) => p.heard == null
+                            ? '/${p.phoneme}/→∅'
+                            : p.status == PhonemeStatus.acceptable
+                                ? '/${p.phoneme}/≈/${p.heard}/'
+                                : '/${p.phoneme}/→/${p.heard}/')
+                        .toList(),
               },
             )
             .toList(),

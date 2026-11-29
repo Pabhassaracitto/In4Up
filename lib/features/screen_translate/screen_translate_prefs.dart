@@ -28,6 +28,14 @@ const String kScreenTranslateSourcePrefKey = 'screen_translate_source_lang';
 const String kScreenTranslateSelectRegionPrefKey =
     'screen_translate_select_region';
 
+/// Khoá "Thu hoạch từ vựng" (D1 · XLAT-SCR-006 · ADR-0049) — chạm một bong
+/// bóng bản dịch ⇒ popup chữ gốc + dịch + nút "Lưu vào Wordlist".
+///
+/// **Mặc định TẮT**: chỉ khi người dùng bật thì overlay mới nhận chạm trên
+/// khung các khối (tắt = giữ nguyên hành vi `FLAG_NOT_TOUCHABLE` như cũ).
+const String kScreenTranslateHarvestModePrefKey =
+    'screen_translate_harvest_mode';
+
 /// Mã ngôn ngữ đích mặc định khi user chưa chọn gì.
 const String kScreenTranslateDefaultTarget = 'VI';
 
@@ -239,5 +247,26 @@ Future<void> saveScreenTranslateSelectRegion(bool value) async {
     await prefs.setBool(kScreenTranslateSelectRegionPrefKey, value);
   } catch (e) {
     debugPrint('⚠️ screen translate: lưu chế độ chọn vùng lỗi: $e');
+  }
+}
+
+/// Đọc chế độ "Thu hoạch từ vựng" (mặc định tắt — ADR-0049).
+Future<bool> loadScreenTranslateHarvestMode() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(kScreenTranslateHarvestModePrefKey) ?? false;
+  } catch (e) {
+    debugPrint('⚠️ screen translate: đọc chế độ thu hoạch lỗi: $e');
+    return false;
+  }
+}
+
+/// Lưu chế độ "Thu hoạch từ vựng".
+Future<void> saveScreenTranslateHarvestMode(bool value) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kScreenTranslateHarvestModePrefKey, value);
+  } catch (e) {
+    debugPrint('⚠️ screen translate: lưu chế độ thu hoạch lỗi: $e');
   }
 }

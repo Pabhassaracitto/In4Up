@@ -9977,4 +9977,26 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '排除的應用程式',
     'si': 'ඉවත් කළ යෙදුම්',
   },
+
+  // D1 (ADR-0049) — thu hoạch từ vựng từ bong bóng dịch.
+  'Thu hoạch từ vựng khi chạm bản dịch': {
+    'en': 'Harvest words by tapping a translation bubble',
+    'hi': 'अनुवाद बुलबुले पर टैप करके शब्द इकट्ठा करें',
+    'zh': '点按翻译气泡收藏生词',
+    'zh_TW': '點按翻譯氣泡收藏生詞',
+    'si': 'පරිවර්තන බුබුල ඔබා වචන එකතු කරන්න',
+  },
+  'Bật rồi chạm một bong bóng bản dịch để xem chữ gốc + bản dịch và lưu từ vào Wordlist. Tắt để bong bóng không chặn thao tác app bên dưới.':
+      {
+    'en':
+        'Turn on, then tap a translation bubble to see the original + translation and save the word to your Wordlist. Turn off so bubbles never block the app underneath.',
+    'hi':
+        'चालू करें, फिर मूल + अनुवाद देखने और शब्द को वर्डलिस्ट में सहेजने के लिए अनुवाद बुलबुले पर टैप करें। बंद करने पर बुलबुले नीचे के ऐप को नहीं रोकेंगे।',
+    'zh':
+        '开启后点按翻译气泡即可查看原文 + 译文并把生词存入词表；关闭后气泡不会遮挡下方应用的操作。',
+    'zh_TW':
+        '開啟後點按翻譯氣泡即可查看原文 + 譯文並把生詞存入詞表；關閉後氣泡不會擋住下方應用程式的操作。',
+    'si':
+        'සක්‍රීය කර, මුල් පිටපත + පරිවර්තනය බලා වචනය ශබ්ද ලැයිස්තුවට සුරැකීමට පරිවර්තන බුබුල ඔබන්න. නිවා කළ විට බුබුල පහළ යෙදුමේ ක්‍රියා අවහිර නොකරයි.',
+  },
 };

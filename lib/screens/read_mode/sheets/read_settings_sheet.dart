@@ -18,6 +18,7 @@ import '../../../services/ipa_styling.dart';
 import '../../../services/storage_service.dart';
 import '../controllers/read_mode_controller.dart';
 import '../services/playback_controller.dart';
+import '../services/unified_read_import_service.dart';
 import '../widgets/read_settings_group.dart';
 import 'read_voice_settings_page.dart';
 
@@ -287,6 +288,8 @@ class _SettingsContentState extends State<_SettingsContent> {
                     summary: 'Thứ tự engine, giọng theo ngôn ngữ, model, cache',
                     onTap: () => ReadVoiceSettingsPage.open(context),
                   ),
+
+                  const _PdfDefaultIntentRow(),
 
                   // Chỉ đường cho người quen bảng cũ: thứ đã rời bảng này
                   // nằm ở đâu (tránh cảm giác «nút biến mất» — ADR-0024).
@@ -2394,3 +2397,104 @@ class _FocusTitlePositionSelectorState
     );
   }
 }
+
+class _PdfDefaultIntentRow extends StatefulWidget {
+  const _PdfDefaultIntentRow();
+
+  @override
+  State<_PdfDefaultIntentRow> createState() => _PdfDefaultIntentRowState();
+}
+
+class _PdfDefaultIntentRowState extends State<_PdfDefaultIntentRow> {
+  PdfDefaultOpenIntent _intent = PdfDefaultOpenIntent.askEveryTime;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final loaded = await PdfImportPreferenceStore.load();
+    if (!mounted) return;
+    setState(() => _intent = loaded);
+  }
+
+  String _summaryFor(PdfDefaultOpenIntent intent) {
+    switch (intent) {
+      case PdfDefaultOpenIntent.askEveryTime:
+        return 'Luôn hỏi khi mở tệp PDF';
+      case PdfDefaultOpenIntent.pdfViewer:
+        return 'Luôn mở nguyên bản trang PDF';
+      case PdfDefaultOpenIntent.extractToReadMode:
+        return 'Tự trích xuất sang Văn bản học sâu';
+    }
+  }
+
+  Future<void> _cycleOrPick() async {
+    final chosen = await showModalBottomSheet<PdfDefaultOpenIntent>(
+      context: context,
+      backgroundColor: AppColors.surfaceModal,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  sheetCtx.uiText('Khi mở tệp PDF mới'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (final option in PdfDefaultOpenIntent.values)
+                ListTile(
+                  leading: Icon(
+                    _intent == option
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
+                    color: _intent == option
+                        ? const Color(0xFF2196F3)
+                        : Colors.white54,
+                  ),
+                  title: Text(
+                    sheetCtx.uiText(_summaryFor(option)),
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                  ),
+                  onTap: () => Navigator.of(sheetCtx).pop(option),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    await PdfImportPreferenceStore.save(chosen);
+    if (!mounted) return;
+    setState(() => _intent = chosen);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ReadSettingsLinkRow(
+      tapKey: const Key('read-settings-pdf-default-intent'),
+      icon: Icons.picture_as_pdf_outlined,
+      title: 'Khi mở tệp PDF mới',
+      summary: _summaryFor(_intent),
+      onTap: _cycleOrPick,
+    );
+  }
+}
+

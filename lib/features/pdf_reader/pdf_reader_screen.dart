@@ -75,6 +75,11 @@ class PdfReaderScreen extends StatefulWidget {
   /// Biến PDF Reader thành màn hình chọn nguồn cho Writing Studio.
   final bool writingMode;
 
+  /// READ-IMPORT-001 (ADR-0053): mở thẳng bảng quét OCR hàng loạt ngay khi
+  /// tài liệu tải xong (khi người dùng chọn «Quét OCR sang Văn bản học sâu»
+  /// từ bảng hỏi ý định mở PDF scan).
+  final bool autoPromptOcrOnLoad;
+
   const PdfReaderScreen({
     super.key,
     required this.pdfPath,
@@ -82,6 +87,7 @@ class PdfReaderScreen extends StatefulWidget {
     this.initialFocusWord,
     this.initialFocusContext,
     this.writingMode = false,
+    this.autoPromptOcrOnLoad = false,
   });
 
   @override
@@ -110,6 +116,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   bool _searchOpen = false;
   String _searchQuery = '';
   bool _searchIgnoreTones = false;
+  bool _autoPromptedOcr = false;
 
   @override
   void initState() {
@@ -250,6 +257,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       _searcher = null;
     }
     await _loadOutline(document);
+    if (widget.autoPromptOcrOnLoad && !_autoPromptedOcr && mounted) {
+      _autoPromptedOcr = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_openOcrSheet(initialScope: PdfOcrScope.all));
+      });
+    }
   }
 
   Future<void> _loadOutline(PdfDocument document) async {

@@ -2,7 +2,6 @@
 // FIX 1: Thêm tab YouTube (3 tabs: Thiết bị / Drive / YouTube)
 // FIX 2: Chọn nhiều file → hiển thị playlist, phát được từng bài
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
@@ -11,24 +10,11 @@ import 'package:provider/provider.dart';
 
 import '../../../features/dharma/screens/dharma_library_screen.dart';
 import '../../../features/youtube/youtube_sheet.dart';
-import '../../../models/audio_queue_item.dart';
 import '../../../providers/player_provider.dart';
-import '../../../services/audio_import_service.dart';
+import '../services/unified_audio_import_service.dart';
 import 'google_drive_browser.dart';
-import 'playback_problem_snack.dart';
+import 'listen_library_screen.dart';
 import 'playback_queue_sheet.dart';
-
-/// Một file đã chọn & đã đảm bảo path persistent (SHADOW-FILE-001):
-/// file_picker trả path trong cache — đã copy sang audio_imports/ trước khi
-/// đưa vào playlist, nên item này không chết khi hệ thống dọn cache.
-class _ImportedAudioItem {
-  final String path;
-  final String name;
-  const _ImportedAudioItem({
-    required this.path,
-    required this.name,
-  });
-}
 
 class AudioLibraryDrawer extends StatefulWidget {
   /// True when this drawer is attached to Scaffold.drawer (left edge).
@@ -221,137 +207,32 @@ class _LocalAudioTab extends StatefulWidget {
 class _LocalAudioTabState extends State<_LocalAudioTab> {
   bool _importing = false;
 
-  /// Copy file vừa chọn vào audio_imports/ (persistent, dedup an toàn).
-  /// Trả null khi không đọc được nguồn — caller hiện thông báo, không crash.
-  Future<_ImportedAudioItem?> _importOne(PlatformFile file) async {
-    final path = file.path;
-    if (path == null) return null;
-    try {
-      final res = await AudioImportService.instance.ensurePersistent(
-        sourcePath: path,
-        displayName: file.name,
-      );
-      return _ImportedAudioItem(
-        path: res.path,
-        name: file.name,
-      );
-    } catch (e) {
-      debugPrint('[Drawer] Import audio thất bại (${file.name}): $e');
-      return null;
-    }
+  Future<void> _pickAudioFiles() async {
+    await UnifiedAudioImportService.instance.pickAndPlayAudio(
+      context,
+      allowMultiple: true,
+      onImportingChanged: (busy) {
+        if (mounted) setState(() => _importing = busy);
+      },
+      onSingleTrackLoaded: widget.onClose,
+    );
   }
 
-  void _showSnack(String message, {Color color = Colors.orange}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.uiText(message)),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 3),
+  void _openFullListenLibrary() {
+    final nav = Navigator.of(context);
+    widget.onClose();
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ListenLibraryScreen(showBackButton: true),
       ),
     );
-  }
-
-  Future<void> _pickSingleFile() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.audio,
-      allowMultiple: false,
-    );
-    if (result == null || result.files.single.path == null) return;
-
-    final file = result.files.single;
-    setState(() => _importing = true);
-    final item = await _importOne(file);
-    if (!mounted) return;
-    setState(() => _importing = false);
-    if (item == null) {
-      _showSnack(
-          'Không lưu được file audio vào thư viện — vui lòng thử lại.');
-      return;
-    }
-
-    await context.read<PlayerProvider>().loadSong(
-          path: item.path,
-          title: item.name,
-          autoPlay: true,
-        );
-    if (!mounted) return;
-    final player = context.read<PlayerProvider>();
-    // PSRC-219: mọi lỗi nạp có KIỂU riêng ⇒ nói đúng nguyên nhân (file bị dọn
-    // cache / codec hỏng / nền tảng không có bộ phát) và, với ca cuối, mời mở
-    // bằng trình phát của hệ thống.
-    if (player.lastLoadError != AudioLoadErrorKind.none) {
-      showPlaybackProblemSnack(
-        context,
-        player.lastLoadError,
-        path: item.path,
-      );
-      return;
-    }
-    widget.onClose();
-  }
-
-  Future<void> _pickMultipleFiles() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.audio,
-      allowMultiple: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-
-    // Lọc file có path hợp lệ
-    final valid = result.files.where((f) => f.path != null).toList();
-    if (valid.isEmpty) return;
-
-    // Import từng file vào thư mục persistent (dedup nếu đã import trước).
-    setState(() => _importing = true);
-    final items = <_ImportedAudioItem>[];
-    var failed = 0;
-    for (final f in valid) {
-      final item = await _importOne(f);
-      if (item != null) {
-        items.add(item);
-      } else {
-        failed++;
-      }
-    }
-    if (!mounted) return;
-    if (items.isEmpty) {
-      setState(() => _importing = false);
-      _showSnack(
-          'Không lưu được file audio vào thư viện — vui lòng thử lại.');
-      return;
-    }
-
-    setState(() => _importing = false);
-    if (failed > 0) {
-      _showSnack('Một số file không lưu được — danh sách phát chỉ gồm các file đã lưu.');
-    }
-
-    final loaded = await context.read<PlayerProvider>().startQueue(
-      items.map((item) => AudioQueueItem(
-        source: item.path,
-        title: item.name,
-      )).toList(growable: false),
-      skipFailures: true,
-    );
-    if (!mounted) return;
-    if (!loaded) {
-      showPlaybackProblemSnack(
-        context,
-        context.read<PlayerProvider>().lastLoadError,
-        path: valid.first.path,
-      );
-    }
-    // Keep the drawer open so the shared queue remains visible.
   }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Buttons chọn file
+        // Buttons chọn file + mở Thư viện nghe đầy đủ
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
           child: Column(
@@ -359,17 +240,17 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
               _ActionTile(
                 icon: Icons.audio_file_outlined,
                 label: 'Chọn file âm thanh',
-                subtitle: 'MP3, M4A, WAV, FLAC...',
+                subtitle: 'Một hoặc nhiều file · Tự gắn lời .LRC/.SRT',
                 color: const Color(0xFF6C63FF),
-                onTap: _importing ? () {} : _pickSingleFile,
+                onTap: _importing ? () {} : _pickAudioFiles,
               ),
               const SizedBox(height: 8),
               _ActionTile(
-                icon: Icons.playlist_add,
-                label: 'Chọn nhiều file',
-                subtitle: 'Tạo playlist từ nhiều file',
+                icon: Icons.library_music_outlined,
+                label: 'Mở Thư viện nghe',
+                subtitle: 'Gần đây · Thiết bị · Playlist',
                 color: const Color(0xFF4CAF50),
-                onTap: _importing ? () {} : _pickMultipleFiles,
+                onTap: _openFullListenLibrary,
               ),
             ],
           ),

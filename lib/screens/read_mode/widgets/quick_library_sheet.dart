@@ -18,6 +18,7 @@ import '../../../services/text_source_loader.dart';
 import '../models/recent_file.dart';
 import '../services/recent_files_service.dart';
 import 'cloud_picker_sheet.dart';
+import 'library_screen.dart';
 
 class QuickLibrarySheet extends StatefulWidget {
   const QuickLibrarySheet({super.key});
@@ -168,12 +169,15 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
     }
   }
 
-  // ── Về thư viện đầy đủ ──────────────────────────────────────
+  // ── Về thư viện đầy đủ (không xóa văn bản đang đọc — ADR-0053) ──
   void _openFullLibrary() {
-    final tp = context.read<TextProvider>();
-    Navigator.pop(context); // đóng sheet
-    // Clear text → ReadModeScreen sẽ tự hiện ReadLibraryScreen
-    tp.clearText();
+    final nav = Navigator.of(context);
+    nav.pop(); // đóng sheet
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ReadLibraryScreen(showBackButton: true),
+      ),
+    );
   }
 
   @override

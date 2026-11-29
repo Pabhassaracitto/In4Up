@@ -67,6 +67,7 @@ import '../providers/player_provider.dart';
 import '../providers/text_provider.dart';
 import '../providers/vocabulary_bridge.dart';
 import '../providers/vocabulary_provider.dart';
+import '../services/audio_import_service.dart';
 import '../services/battery_optimization_service.dart';
 import '../services/read_chrome_layout_store.dart';
 import '../services/storage_service.dart';
@@ -77,12 +78,14 @@ import 'listen_mode/listen_mode_screen.dart';
 import 'listen_mode/services/recent_audio_service.dart';
 import 'listen_mode/speak_mode_screen.dart';
 import 'listen_mode/widgets/audio_library_drawer.dart';
+import 'listen_mode/widgets/listen_library_screen.dart';
 import 'listen_mode/widgets/mini_player.dart';
 import 'memory_mode/memory_provider.dart';
 import 'memory_mode/remember_workspace_screen.dart';
 import 'read_mode/read_mode_screen.dart';
 import 'read_mode/models/recent_file.dart';
 import 'read_mode/services/recent_files_service.dart';
+import 'read_mode/services/unified_read_import_service.dart';
 import 'read_mode/sheets/read_settings_sheet.dart';
 import 'read_mode/services/read_text_action_runner.dart';
 import 'read_mode/widgets/read_source_picker.dart';
@@ -669,7 +672,12 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openIncomingPdf(String localPath) async {
     if (!mounted) return;
-    await RecentFilesService().addOrUpdate(RecentFile.fromLocalPdf(localPath));
+    final persisted =
+        await UnifiedReadImportService.instance.persistImportedFile(
+      localPath,
+      forcePdfDir: true,
+    );
+    await RecentFilesService().addOrUpdate(RecentFile.fromLocalPdf(persisted));
     if (!mounted) return;
     _popOverlaysToShellRoot();
     setState(() {
@@ -680,7 +688,7 @@ class _MainShellState extends State<MainShell> {
     });
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PdfReaderScreen(pdfPath: localPath),
+        builder: (_) => PdfReaderScreen(pdfPath: persisted),
       ),
     );
   }
@@ -690,6 +698,13 @@ class _MainShellState extends State<MainShell> {
     String displayName,
   ) async {
     if (!mounted) return;
+    final persisted =
+        await UnifiedReadImportService.instance.persistImportedFile(
+      localPath,
+      preferredName: displayName,
+      forcePdfDir: false,
+    );
+    if (!mounted) return;
     _popOverlaysToShellRoot();
     setState(() {
       _currentTab = _PrimaryTab.read;
@@ -698,14 +713,14 @@ class _MainShellState extends State<MainShell> {
       _syncModeSwitchVisibility();
     });
     final textProvider = context.read<TextProvider>();
-    final loaded = await textProvider.loadTextFile(localPath);
+    final loaded = await textProvider.loadTextFile(persisted);
     if (!mounted) return;
     if (!loaded) {
       _showIncomingSnack('Không mở được tệp: $displayName');
       return;
     }
     await RecentFilesService().addOrUpdate(
-      RecentFile.fromLocalText(localPath).copyWith(
+      RecentFile.fromLocalText(persisted).copyWith(
         totalLines: textProvider.lines.length,
       ),
     );
@@ -713,11 +728,22 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openIncomingAudio(String localPath, String displayName) async {
     if (!mounted) return;
+    var resolvedPath = localPath;
+    try {
+      final imported = await AudioImportService.instance.ensurePersistent(
+        sourcePath: localPath,
+        displayName: displayName,
+      );
+      resolvedPath = imported.path;
+    } catch (_) {
+      resolvedPath = localPath;
+    }
+    if (!mounted) return;
     _popOverlaysToShellRoot();
     _setListenMode(0);
     final title = p.basenameWithoutExtension(displayName).trim();
     final loaded = await context.read<PlayerProvider>().loadSong(
-          path: localPath,
+          path: resolvedPath,
           title: title.isEmpty ? displayName : title,
           autoPlay: true,
         );
@@ -1265,6 +1291,20 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.language,
         color: const Color(0xFF26A69A),
       ),
+      'read_library': tools.ToolItem(
+        id: 'read_library',
+        title: context.uiText('Thư viện đọc'),
+        subtitle: context.uiText('Gần đây · Cloud · Thiết bị'),
+        icon: Icons.local_library_rounded,
+        color: const Color(0xFF42A5F5),
+      ),
+      'listen_library': tools.ToolItem(
+        id: 'listen_library',
+        title: context.uiText('Thư viện nghe'),
+        subtitle: context.uiText('Gần đây · Thiết bị · Drive · Pháp thoại'),
+        icon: Icons.library_music_rounded,
+        color: const Color(0xFF6C63FF),
+      ),
       'pdf_reader': tools.ToolItem(
         id: 'pdf_reader',
         title: l10n.pdfReader,
@@ -1480,6 +1520,7 @@ class _MainShellState extends State<MainShell> {
         ]),
       _PrimaryTab.listen => take([
           'mascot_palette',
+          'listen_library',
           'media_tools',
           'youtube_downloader',
           'video_library',
@@ -1488,6 +1529,7 @@ class _MainShellState extends State<MainShell> {
         ]),
       _PrimaryTab.read => take([
           'mascot_palette',
+          'read_library',
           'web_reader',
           'pdf_reader',
           'tipitaka',
@@ -1789,23 +1831,44 @@ class _MainShellState extends State<MainShell> {
         );
         return;
       case 'pdf_reader':
-        final result = await FilePicker.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['pdf'],
-        );
-        if (!mounted) return;
-        if (result != null && result.files.single.path != null) {
-          final openForWriting =
-              _currentTab == _PrimaryTab.read && _readModeIndex == 1;
-          nav.push(
-            MaterialPageRoute(
-              builder: (_) => PdfReaderScreen(
-                pdfPath: result.files.single.path!,
-                writingMode: openForWriting,
-              ),
-            ),
+        final openForWriting =
+            _currentTab == _PrimaryTab.read && _readModeIndex == 1;
+        if (openForWriting) {
+          final result = await FilePicker.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: ['pdf'],
           );
+          if (!mounted) return;
+          if (result != null && result.files.single.path != null) {
+            final persisted = await UnifiedReadImportService.instance
+                .persistImportedFile(
+              result.files.single.path!,
+              preferredName: result.files.single.name,
+              forcePdfDir: true,
+            );
+            if (!mounted) return;
+            nav.push(
+              MaterialPageRoute(
+                builder: (_) => PdfReaderScreen(
+                  pdfPath: persisted,
+                  writingMode: true,
+                ),
+              ),
+            );
+          }
+          return;
         }
+        await UnifiedReadImportService.instance.pickAndImportDocument(
+          context,
+          allowedExtensions: const ['pdf'],
+          forceAskPdfIntent: true,
+          onCompleted: () async {
+            if (!mounted) return;
+            if (context.read<TextProvider>().hasLyrics) {
+              _setReadMode(0);
+            }
+          },
+        );
         return;
       case 'youglish':
         nav.push(MaterialPageRoute(builder: (_) => const YouGlishScreen()));
@@ -1880,6 +1943,16 @@ class _MainShellState extends State<MainShell> {
       case 'great_library':
         nav.push(
           MaterialPageRoute(builder: (_) => const GreatLibraryScreen()),
+        );
+        return;
+      case 'read_library':
+        _openReadLibrary();
+        return;
+      case 'listen_library':
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const ListenLibraryScreen(showBackButton: true),
+          ),
         );
         return;
       case 'video_library':
@@ -2574,7 +2647,13 @@ class _MainShellState extends State<MainShell> {
                 ? context.uiText('Thư viện văn bản')
                 : _leadingTooltip,
             onTap: () {
-              if (isReader || isWatch) {
+              if (isReader) {
+                if (context.read<TextProvider>().hasLyrics) {
+                  _openReadLibrary();
+                } else {
+                  _openTextLibrary();
+                }
+              } else if (isWatch) {
                 _openTextLibrary();
               } else if (showCabin) {
                 _openTextLibrary();

@@ -70,6 +70,8 @@ void main() {
         File('lib/screens/home/home_screen.dart').readAsStringSync();
     final writeScreen =
         File('lib/screens/read_mode/write_studio_screen.dart').readAsStringSync();
+    final writeWidgets =
+        File('lib/screens/read_mode/write_studio_widgets.dart').readAsStringSync();
     final toolsOverlay =
         File('lib/screens/tools/tools_overlay_v2.dart').readAsStringSync();
 
@@ -80,7 +82,7 @@ void main() {
 
     // WriteStudio dùng thanh cuộn ngang có icon thay cho lưới Wrap 2 cột.
     expect(writeScreen, isNot(contains('Widget _buildLineNavigator')));
-    expect(writeScreen, contains('final IconData icon;'));
+    expect(writeWidgets, contains('final IconData icon;'));
 
     // ToolsOverlayV2 dùng PopScope + tìm kiếm + đóng nhanh không chờ stagger.
     expect(toolsOverlay, isNot(contains('WillPopScope(')));

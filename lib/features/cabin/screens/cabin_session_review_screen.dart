@@ -11,6 +11,8 @@ import '../widgets/cabin_study_action.dart';
 import '../widgets/cabin_vocab_action.dart';
 import '../models/cabin_caption.dart';
 import '../models/cabin_session.dart';
+import '../models/cabin_text_focus.dart';
+import '../widgets/cabin_source_text.dart';
 import '../services/cabin_session_store.dart';
 import '../services/cabin_playback_queue.dart';
 import '../services/stts_cabin_service.dart';
@@ -18,10 +20,11 @@ import '../widgets/cabin_save_sheet.dart';
 
 /// Review a finished journal without making a second audio copy.
 class CabinSessionReviewScreen extends StatefulWidget {
-  const CabinSessionReviewScreen({super.key, required this.session, this.focusSource});
+  const CabinSessionReviewScreen({super.key, required this.session, this.focusSource, this.focusText});
 
   final CabinSession session;
   final CabinSourceAnchor? focusSource;
+  final CabinTextFocus? focusText;
 
   @override
   State<CabinSessionReviewScreen> createState() => _CabinSessionReviewScreenState();
@@ -295,7 +298,10 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(cabinFmtDuration(entry.offset)),
-                                  Text(entry.sourceText),
+                                  CabinSourceText(text: entry.sourceText,
+                                      focus: widget.focusSource?.matches(id: entry.id,
+                                          milliseconds: entry.offset.inMilliseconds) == true
+                                          ? widget.focusText : null),
                                   if (entry.translatedText.isNotEmpty)
                                     Text(entry.translatedText,
                                         style: const TextStyle(color: Color(0xFF5486D9))),

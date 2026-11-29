@@ -211,3 +211,20 @@ ADR-0055 ghi/nghe lại vẫn giữ số. Các dòng lịch sử cũ không sử
 Phải chạy lại CI sau đồng bộ. Vẫn chưa hoàn tất các mục còn thiếu trong §10–11,
 chưa nghiệm thu thiết bị và chưa cho phép merge. Chủ yêu cầu sửa tiếp trên nhánh
 này, chỉ báo khi thực sự bị chặn.
+
+
+## 13. Trở lại đúng từ đã lưu — đang chờ CI/review
+
+Từ UnifiedKnowledgeSheet, context từ vựng Cabin truyền snapshot/range đã kiểm tra
+qua nút về nguồn tới review. Chỉ tô đúng occurrence đã lưu khi toàn bộ câu nguồn
+hiện tại vẫn bằng snapshot và hai biên UTF-16 đều ở ranh giới grapheme. Không tìm
+lại từ gần giống, không cắt đôi emoji/surrogate, dấu tổ hợp hay ZWJ. Câu đã sửa
+(kể cả Unicode normalization) hoặc metadata thiếu/lỗi chỉ hiện chữ gốc có thể
+chọn; anchor phiên/câu thiếu hoặc mơ hồ vẫn báo không tìm thấy như PR #244.
+
+Dùng màu semantic của theme, chữ đậm và gạch chân, không đổi nội dung user,
+không autoplay, không chấm điểm/lịch ôn, không migrate schema. ADR-0057 chờ review.
+10 test mới cho occurrence lặp, metadata cũ/lỗi, CJK/RTL, emoji/tổ hợp, JSON context
+và widget large-text/fallback; phải chờ CI xác nhận. Không coi highlight đã nghiệm
+thu screen reader/contrast trên thiết bị thật. Các cổng TTS isolation, low-storage,
+cache/đồng thời STT, quyền/vòng đời Android/Windows vẫn còn mở.

@@ -7,6 +7,7 @@ import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 
 import '../models/cabin_session.dart';
+import '../models/cabin_text_focus.dart';
 import 'cabin_study_bridge.dart';
 
 /// Text provenance for the existing vocabulary store, not a new word database.
@@ -52,6 +53,15 @@ class CabinVocabBridge {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Keep word focus separate from the portable row anchor. Old/malformed
+  /// contexts still reopen the exact sentence, without guessing a word range.
+  static CabinTextFocus? textFocus(VocabContext context) {
+    if (source(context) == null) return null;
+    return CabinTextFocus.tryCreate(snapshot: context.surroundingText,
+        text: context.anchorText, start: context.textStartOffset,
+        end: context.textEndOffset);
   }
 
   /// Reuse the provider's additive, non-rating save path. Existing definitions,

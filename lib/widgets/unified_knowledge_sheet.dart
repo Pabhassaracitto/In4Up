@@ -693,6 +693,7 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
                       alignment: Alignment.centerRight,
                       child: CabinVocabBridge.source(entry) != null
                           ? CabinSourceButton(source: CabinVocabBridge.source(entry)!,
+                              textFocus: CabinVocabBridge.textFocus(entry),
                               beforeOpen: () async {})
                           : TextButton.icon(
                         onPressed: entry.canReopenSource

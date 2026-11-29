@@ -3,6 +3,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
+import '../../features/mascot/mascot_bubble_visibility.dart';
 import '../../features/mascot/mascot_proactive_service.dart';
 import '../../features/youtube/services/yt_dlp_sidecar.dart';
 import '../../models/read_chrome_layout.dart';
@@ -27,6 +28,8 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   late bool _rememberLastSubMode;
   // MASCOT-006: gợi ý chủ động của Sara (bật mặc định).
   late bool _mascotProactive;
+  // MASCOT-004 nâng cấp: khôi phục linh vật sau khi «Ẩn linh vật».
+  late bool _mascotBubbleVisible;
   late ShellContentOrder _contentOrder;
   late ReadContentSource _defaultReadSource;
   late ListenContentSource _defaultListenSource;
@@ -44,6 +47,9 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
         _storage.getSetting<bool>('mascot_proactive_enabled_v1',
                 defaultValue: true) ??
             true;
+    // MASCOT-004 nâng cấp (bug máy thật 2026-11-29: ẩn linh vật rồi không
+    // biết mở lại) — đọc singleton, KHÔI PHỤC được ngay tại đây.
+    _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
     _rememberLastSubMode = _storage.getShellRememberLastSubMode();
     _contentOrder = _storage.getShellContentOrder();
     _defaultReadSource = _storage.getDefaultReadContentSource();
@@ -84,6 +90,13 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   Future<void> _updateMascotProactive(bool value) async {
     setState(() => _mascotProactive = value);
     await MascotProactiveService.instance.setEnabled(value);
+  }
+
+  // MASCOT-004 nâng cấp: bung lại lá bồ đề NGAY khi bật (singleton notify
+  // → main_shell setState listener), prefs key `mascot_bubble_visible_v1`.
+  Future<void> _updateMascotBubbleVisible(bool value) async {
+    setState(() => _mascotBubbleVisible = value);
+    await MascotBubbleVisibility.instance.setVisible(value);
   }
 
   Future<void> _updateRememberLastSubMode(bool value) async {
@@ -253,6 +266,18 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             onChanged: _updateRememberLastSubMode,
             icon: Icons.history_toggle_off,
             color: const Color(0xFF66BB6A),
+          ),
+          const SizedBox(height: 12),
+          // MASCOT-004 nâng cấp (bug máy thật 2026-11-29): khôi phục linh
+          // vật sau khi đã bấm «Ẩn linh vật» trong sheet chat.
+          _ToggleCard(
+            title: context.uiText('Hiện linh vật Sara'),
+            subtitle: context.uiText(
+                'Lá bồ đề bị ẩn trước đó? Bật lại để Sara hiện ở mọi tab.'),
+            value: _mascotBubbleVisible,
+            onChanged: _updateMascotBubbleVisible,
+            icon: Icons.eco_outlined,
+            color: const Color(0xFFF4C95D),
           ),
           const SizedBox(height: 12),
           // MASCOT-006 (PLAN-053): bật/tắt gợi ý chủ động của linh vật Sara.

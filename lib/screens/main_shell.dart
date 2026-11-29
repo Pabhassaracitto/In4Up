@@ -36,6 +36,7 @@ import '../features/video/widgets/video_library_screen.dart';
 import '../features/media_tools/screens/media_tools_screen.dart';
 import '../features/great_library/ui/great_library_screen.dart';
 import '../core/navigation/shell_navigation_request.dart';
+import '../features/mascot/mascot_bubble_visibility.dart';
 import '../features/mascot/mascot_context_builder.dart';
 import '../features/mascot/mascot_controller.dart';
 import '../features/mascot/mascot_intent_registry.dart';
@@ -260,10 +261,12 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _loadShellUiSettings();
-    // MASCOT-004: khôi phục lựa chọn hiển thị bong bóng Sara (sync pref).
-    _mascotBubbleVisible =
-        _storage.getSetting<bool>('mascot_bubble_visible_v1', defaultValue: true) ??
-            true;
+    // MASCOT-004 nâng cấp: khôi phục hiển thị bong bóng Sara qua SINGLETON
+    // (nguồn duy nhất — Cài đặt → «Hiện linh vật Sara» ghi lại được khi đã
+    // ẩn từ sheet; prefs key `mascot_bubble_visible_v1` giữ nguyên).
+    MascotBubbleVisibility.instance.load();
+    _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
+    MascotBubbleVisibility.instance.addListener(_onMascotVisibilityChanged);
     // READ-UI-120: cùng một nguồn cấu hình cho app bar, workspace header và
     // dock đáy. Đổi trong «Giao diện shell» ⇒ setState tức thì, không cần
     // restart app.
@@ -293,8 +296,18 @@ class _MainShellState extends State<MainShell> {
     if (mounted) setState(() {});
   }
 
+  /// MASCOT-004 nâng cấp: «Hiện linh vật Sara» trong Cài đặt đổi singleton
+  /// ⇒ bong bóng bung lại NGAY, không cần restart.
+  void _onMascotVisibilityChanged() {
+    if (!mounted) return;
+    setState(
+        () => _mascotBubbleVisible = MascotBubbleVisibility.instance.visible);
+  }
+
   @override
   void dispose() {
+    MascotBubbleVisibility.instance
+        .removeListener(_onMascotVisibilityChanged);
     _homeWidgetSync.dispose();
     WidgetActionRouter.instance.detachHost(_widgetActionHost);
     IncomingFileRouter.instance.detachHost(_incomingFileHost);
@@ -1200,6 +1213,11 @@ class _MainShellState extends State<MainShell> {
 
     if (!mounted || toolId == null) return;
     await _storage.recordQuickActionUsage(toolId);
+    // MASCOT-002 nâng cấp (máy thật 2026-11-29): đợi route overlay tools gỡ
+    // bỏ hẳn (frame hiện tại flush xong) rồi mới mở màn đích — push ngay
+    // khi pop có thể treo route mới trên Android («Mở nhanh» bị đơ).
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     await _handleTool(toolId);
   }
 
@@ -1879,10 +1897,34 @@ class _MainShellState extends State<MainShell> {
 
   /// Mở palette «Mở nhanh»: tìm kiếm hợp nhất tab/mode/tool + tệp gần đây +
   /// âm thanh; thực thi qua cùng cơ chế quick actions (hub/_handleTool).
+  ///
+  /// MASCOT-002 nâng cấp (báo lỗi máy thật 2026-11-29: bấm «Mở nhanh» trong
+  /// Tools bị đơ/không ra gì): (a) đợi frame hiện tại flush xong — route
+  /// tools overlay/chat sheet đã gỡ bỏ HẲN trước khi push dialog palette
+  /// (push-during-pop trên Android có thể treo route mới); (b) nạp dữ liệu
+  /// phụ (tệp gần đây/âm thanh) có timeout — kho lớn trên máy thật không
+  /// được phép giữ palette ngoài màn hình; (c) lỗi nào cũng có fallback
+  /// (palette vẫn mở với mục lõi) — không bao giờ bấm xong im lặng.
   Future<void> _openMascotPalette() async {
-    final entries = await _buildPaletteEntries();
+    await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    final actionId = await showMascotPalette(context, entries: entries);
+    List<MascotSearchEntry>? entries;
+    try {
+      entries = await _buildPaletteEntries();
+    } catch (e) {
+      debugPrint('MASCOT-002: nạp mục palette lỗi — mở với mục lõi ($e)');
+      entries = null;
+    }
+    if (!mounted) return;
+    String? actionId;
+    try {
+      actionId = await showMascotPalette(context, entries: entries ?? const []);
+    } catch (e) {
+      debugPrint('MASCOT-002: mở palette lỗi ($e)');
+      if (!mounted) return;
+      _showWorkspaceSnack(context.uiText('Không mở được «Mở nhanh»'));
+      return;
+    }
     if (!mounted || actionId == null || actionId.isEmpty) return;
     await _executeMascotAction(actionId);
   }
@@ -1965,9 +2007,14 @@ class _MainShellState extends State<MainShell> {
           ),
     ];
 
-    // Tệp gần đây (tab Đọc) — chỉ mục local có đường dẫn thật.
+    // Tệp gần đây (tab Đọc) — chỉ mục local có đường dẫn thật. Timeout 800
+    // ms: kho lớn trên máy thật không được phép giữ palette ngoài màn hình
+    // (báo lỗi «bấm vô bị đưng, lag» 2026-11-29) — quá hạn thì palette mở
+    // thiếu mục phụ, không treo.
     try {
-      final recents = await RecentFilesService().getAll();
+      final recents = await RecentFilesService()
+          .getAll()
+          .timeout(const Duration(milliseconds: 800));
       for (final file in recents) {
         final path = file.localPath;
         if (path == null || path.isEmpty) continue;
@@ -2169,10 +2216,11 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  /// «Ẩn linh vật» trong sheet: lưu prefs + gỡ bong bóng khỏi shell.
+  /// «Ẩn linh vật» trong sheet: ghi qua singleton (prefs + notify) — Cài
+  /// đặt → Giao diện shell đọc lại được để KHÔI PHỤC (bug máy thật
+  /// 2026-11-29: ẩn xong không còn đường mở lại).
   void _hideMascotBubble() {
-    setState(() => _mascotBubbleVisible = false);
-    _storage.saveSetting('mascot_bubble_visible_v1', false);
+    unawaited(MascotBubbleVisibility.instance.setVisible(false));
   }
 
   // ═════════════════════════════════════════════════════════════════════════

@@ -153,7 +153,7 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
       child: Scaffold(
         appBar: AppBar(title: Text(context.uiText('Nhập ghi âm WAV'))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          Text(context.uiText('Hỗ trợ WAV PCM 16-bit mono hoặc stereo, tối đa 512 MiB. Cần model Whisper offline.')),
+          Text(context.uiText('Hỗ trợ WAV PCM 16-bit, 16 kHz mono, tối đa 1 giờ và 512 MiB. Cần model Whisper offline.')),
           const SizedBox(height: 12),
           Text('${cabin.sourceLanguage.toUpperCase()} → ${cabin.targetLanguage.toUpperCase()}'),
           const SizedBox(height: 12),

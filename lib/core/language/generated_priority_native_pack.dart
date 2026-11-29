@@ -11996,6 +11996,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'รองรับ WAV PCM 16 บิต โมโนหรือสเตอริโอ สูงสุด 512 MiB ต้องมีโมเดล Whisper ออฟไลน์',
     'ja': '16ビット PCM WAV のモノラルまたはステレオ、最大512 MiBに対応。オフライン Whisper モデルが必要です。',
   },
+  'Hỗ trợ WAV PCM 16-bit, 16 kHz mono, tối đa 1 giờ và 512 MiB. Cần model Whisper offline.': {
+    'en': 'Supports 16-bit PCM WAV, 16 kHz mono, up to 1 hour and 512 MiB. An offline Whisper model is required.',
+    'zh': '支持 16 位 PCM WAV、16 kHz 单声道，最长 1 小时且不超过 512 MiB。需要离线 Whisper 模型。',
+    'zh_TW': '支援 16 位元 PCM WAV、16 kHz 單聲道，最長 1 小時且不超過 512 MiB。需要離線 Whisper 模型。',
+    'hi': '16-बिट PCM WAV, 16 kHz मोनो, अधिकतम 1 घंटा और 512 MiB समर्थित है। ऑफ़लाइन Whisper मॉडल चाहिए।',
+    'si': '16-bit PCM WAV, 16 kHz මොනෝ, උපරිම පැය 1 සහ 512 MiB සඳහා සහාය දක්වයි. නොබැඳි Whisper ආකෘතියක් අවශ්‍යයි.',
+    'my': '16-bit PCM WAV၊ 16 kHz မိုနို၊ ၁ နာရီနှင့် 512 MiB အထိ အသုံးပြုနိုင်သည်။ အော့ဖ်လိုင်း Whisper မော်ဒယ် လိုအပ်သည်။',
+    'th': 'รองรับ WAV PCM 16 บิต 16 kHz โมโน สูงสุด 1 ชั่วโมงและ 512 MiB ต้องมีโมเดล Whisper ออฟไลน์',
+    'ja': '16ビット PCM WAV、16 kHz モノラル、最大1時間かつ512 MiBに対応。オフライン Whisper モデルが必要です。',
+  },
   'Hỗn hợp': {
     'en': 'Mixed',
     'zh': '混合',

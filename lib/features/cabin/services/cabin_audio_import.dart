@@ -146,8 +146,9 @@ class CabinAudioImport {
     }
   }
 
-  /// Checks the RIFF container before any engine touches it. PCM16 only for
-  /// the first import iteration; byte rate is used for the file's duration.
+  /// The desktop Whisper backend expects 16 kHz mono WAV. Its converter
+  /// currently passes all WAV files through unchanged, so reject other WAV
+  /// formats rather than silently misrecognizing or failing in native code.
   static Future<Duration> _wavDuration(File file) async {
     final size = await file.length();
     if (size < 44 || size > maxBytes) throw const FormatException('Invalid WAV size');
@@ -187,8 +188,7 @@ class CabinAudioImport {
           final byteRate = fmt.getUint32(8, Endian.little);
           final align = fmt.getUint16(12, Endian.little);
           final bits = fmt.getUint16(14, Endian.little);
-          if (format != 1 || bits != 16 || channels < 1 || channels > 2 ||
-              sampleRate < 8000 || sampleRate > 96000 ||
+          if (format != 1 || bits != 16 || channels != 1 || sampleRate != 16000 ||
               align != channels * 2 || byteRate != sampleRate * align) {
             throw const FormatException('Unsupported WAV format');
           }
@@ -204,7 +204,12 @@ class CabinAudioImport {
           audioBytes == null || audioBytes == 0 || audioBytes % blockAlign != 0) {
         throw const FormatException('WAV data missing');
       }
-      return Duration(microseconds: audioBytes * 1000000 ~/ bytesPerSecond);
+      final duration = Duration(microseconds: audioBytes * 1000000 ~/ bytesPerSecond);
+      // The desktop backend may load the entire file into native memory.
+      if (duration > const Duration(hours: 1)) {
+        throw const FormatException('WAV exceeds one hour');
+      }
+      return duration;
     } finally {
       await input.close();
     }

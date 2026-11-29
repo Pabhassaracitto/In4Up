@@ -133,4 +133,15 @@ void main() {
     expect(engine, isNot(contains("f.path.contains(baseName) && f.path.contains('_chunk_')")));
   });
 
+  test('rejects WAV formats the desktop Whisper backend cannot safely consume', () async {
+    await source.writeAsBytes([
+      ...CabinWavWriter.buildHeader(64000, sampleRate: 16000, channels: 2),
+      ...Uint8List(64000),
+    ]);
+    await expectLater(importer().run(path: source.path, sourceLang: 'en', targetLang: 'vi',
+        keepAudio: false, cancellation: CabinImportCancellation()), throwsFormatException);
+    expect(await store.list(), isEmpty);
+    expect(await source.exists(), isTrue);
+  });
+
 }

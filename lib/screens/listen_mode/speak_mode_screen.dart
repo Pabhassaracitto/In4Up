@@ -7,7 +7,9 @@ import '../../features/shadowing/models/shadowing_preset.dart';
 import '../../features/shadowing/models/shadowing_result.dart';
 import '../../features/shadowing/providers/shadowing_provider.dart';
 import '../../features/shadowing/widgets/shadowing_widget.dart';
+import '../../features/shadowing/widgets/word_feedback_view.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/text_provider.dart';
 
 class SpeakModeScreen extends StatefulWidget {
   final VoidCallback onOpenYouGlish;
@@ -963,7 +965,16 @@ class _HistoryTile extends StatelessWidget {
                 height: 1.35,
               ),
             ),
-            if (entry.recognizedText != null &&
+            // PRON-DIFF-001: câu tô màu từng từ (đúng/gần đúng/sai/bỏ sót) —
+            // cùng widget với kết quả ngay sau khi ghi.
+            if (entry.wordBreakdown.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              WordFeedbackView(
+                items: WordFeedbackItem.fromHistory(entry),
+                phonemeMode: false,
+                compact: true,
+              ),
+            ] else if (entry.recognizedText != null &&
                 entry.recognizedText!.trim().isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
@@ -1114,59 +1125,13 @@ class _HistoryTile extends StatelessWidget {
                   ],
                   if (entry.wordBreakdown.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Text(
-                      'Từng từ / điểm rơi',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...entry.wordBreakdown.map(
-                      (word) => Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.06)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    context.uiText('${word.expectedWord} → ${word.recognizedWord ?? '∅'}'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  '${word.scorePercent}% · ${context.uiText(word.shortStatus)}',
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 12),
-                                ),
-                              ],
-                            ),
-                            if (word.phonemeIssues.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                context.uiText(
-                                  'Âm cần chú ý: ${word.phonemeIssues.join(', ')}',
-                                ),
-                                style: const TextStyle(
-                                    color: Colors.white70, fontSize: 12),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                    // PRON-DIFF-001: chạm từng từ để xem lỗi ký tự/âm vị,
+                    // nghe mẫu và ghi âm luyện lại riêng từ đó.
+                    WordFeedbackView(
+                      items: WordFeedbackItem.fromHistory(entry),
+                      phonemeMode: historyPhonemeMode(entry),
+                      onSpeakWord: (word) =>
+                          context.read<TextProvider>().speak(word),
                     ),
                   ],
                   const SizedBox(height: 12),

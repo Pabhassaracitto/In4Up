@@ -4,6 +4,7 @@
 /// Kept as source literals so `tool/generate_legacy_ui_fallbacks.py`
 /// can classify them and emit English fallbacks.
 const List<String> reviewedRuntimeUiLabels = [
+  'Giọng đọc tạm dừng trong khi luyện ghi âm.',
   'Chậm và nhiều vòng để bắt chước kỹ từng âm.',
   'Tập trung vào độ rõ âm và độ chính xác phát âm.',
   'Cân bằng giữa phát âm, trí nhớ và nhịp phản xạ.',

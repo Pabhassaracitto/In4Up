@@ -8,6 +8,9 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
+import '../widgets/collapsible_action_bar.dart';
+import '../widgets/workspace_navigation/workspace_action_button.dart';
+
 class WorkspaceHeaderAction {
   const WorkspaceHeaderAction({
     required this.label,

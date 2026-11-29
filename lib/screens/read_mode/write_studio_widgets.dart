@@ -8,6 +8,8 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
+import '../../features/writing/models/writing_source_request.dart';
+
 class HeroCard extends StatelessWidget {
   final bool hasText;
   final String? source;

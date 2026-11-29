@@ -3,11 +3,13 @@ import 'package:in4up/models/cabin_source_anchor.dart';
 
 import '../screens/cabin_session_review_screen.dart';
 import '../models/cabin_session.dart';
+import '../models/cabin_text_focus.dart';
 import '../services/cabin_study_bridge.dart';
 
 class CabinSourceButton extends StatefulWidget {
-  const CabinSourceButton({super.key, required this.source, required this.beforeOpen, this.resolve});
+  const CabinSourceButton({super.key, required this.source, required this.beforeOpen, this.resolve, this.textFocus});
   final CabinSourceAnchor source;
+  final CabinTextFocus? textFocus;
   final Future<CabinSession?> Function(CabinSourceAnchor)? resolve;
   final Future<void> Function() beforeOpen;
 
@@ -30,7 +32,8 @@ class _CabinSourceButtonState extends State<CabinSourceButton> {
         return;
       }
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-          CabinSessionReviewScreen(session: session, focusSource: widget.source)));
+          CabinSessionReviewScreen(session: session, focusSource: widget.source,
+              focusText: widget.textFocus)));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.uiText('Lỗi'))));

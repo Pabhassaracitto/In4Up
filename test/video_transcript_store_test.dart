@@ -94,6 +94,17 @@ void main() {
     await expectLater(store.load(source), throwsFormatException);
   });
 
+  test('different store instances serialize writes to the same video', () async {
+    final source = video('a');
+    final other = VideoTranscriptStore(directory: () async => dir);
+    await store.save(source, first);
+    await Future.wait([store.save(source, edited), other.save(source, first)]);
+    final current = await other.load(source);
+    expect(current!.cues.single.text, 'hello');
+    expect(current.hasPrevious, isTrue);
+    expect((await store.restorePrevious(source)).cues.single.text, 'corrected');
+  });
+
   test('invalid and simultaneous writes never erase a valid prior result', () async {
     final source = video('a');
     await store.save(source, first);

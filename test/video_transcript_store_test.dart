@@ -78,6 +78,14 @@ void main() {
     expect((await store.load(video('a')))?.cues.single.text, 'hello');
   });
 
+  test('same source timestamp survives MediaStore second precision', () async {
+    final source = video('a').copyWith(dateModified: DateTime.fromMillisecondsSinceEpoch(123456));
+    await store.save(source, first);
+    final coarser = source.copyWith(dateModified: DateTime.fromMillisecondsSinceEpoch(123000));
+    expect((await store.load(coarser))!.cues.single.text, 'hello');
+    expect(await store.load(source.copyWith(dateModified: DateTime.fromMillisecondsSinceEpoch(125000))), isNull);
+  });
+
   test('malformed revision pointer cannot read outside the store', () async {
     final source = video('a');
     await store.save(source, first);

@@ -53,8 +53,11 @@ class VideoTranscriptStore {
     final size = data['sourceSize'] as int? ?? 0;
     final modified = data['sourceModified'] as int?;
     if (size > 0 && video.sizeBytes > 0 && size != video.sizeBytes) return null;
+    // Android MediaStore truncates timestamps to seconds while SAF may expose
+    // milliseconds for the same file. Treat differences below a second as
+    // equivalent; this is only a weak metadata check, never a fingerprint.
     if (modified != null && video.dateModified != null &&
-        modified != video.dateModified!.millisecondsSinceEpoch) return null;
+        (modified - video.dateModified!.millisecondsSinceEpoch).abs() >= 1000) return null;
     final raw = data['cues'] as List<dynamic>;
     final cues = raw.map((item) {
       final cue = item as Map<String, dynamic>;

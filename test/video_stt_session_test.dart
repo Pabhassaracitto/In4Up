@@ -66,6 +66,12 @@ void main() {
     }
   });
 
+  test('disposed file session cannot be initialized again', () async {
+    final session = SttServiceFacade.fileSession();
+    session.dispose();
+    await expectLater(session.initialize(), throwsStateError);
+  });
+
   test('disposing a separate video session does not replace the Listen facade', () {
     final listen = SttServiceFacade();
     final video = SttServiceFacade.fileSession();

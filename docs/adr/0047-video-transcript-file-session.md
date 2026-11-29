@@ -31,7 +31,8 @@ hủy và stream progress dùng chung; hủy video không được hủy việc 
   thử lấy size/ngày sửa hiện thời của URI player thực sự đã mở, hoặc stat file,
   trước khi tải transcript. Với URI Android, thử query provider trước và sau
   tác vụ; nếu giá trị đã biết thay đổi hoặc không còn đọc được sau đó, bỏ kết
-  quả. Provider không bắt buộc trả metadata. Metadata không phải fingerprint
+  quả. Do MediaStore có độ chính xác giây, chênh lệch timestamp dưới một giây
+  được xem là cùng mốc. Provider không bắt buộc trả metadata. Metadata không phải fingerprint
   nội dung đầy đủ: nếu nguồn bị thay thế mà metadata không có hoặc không đổi,
   vẫn có rủi ro nhận nhầm và cần identity mạnh hơn trong giai đoạn sau.
 - Kết quả do người dùng chủ động tạo mới, là lời tự động không đảm bảo đúng. UI

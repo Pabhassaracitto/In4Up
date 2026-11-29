@@ -1,6 +1,6 @@
 // lib/screens/read_mode/services/unified_read_import_service.dart
 //
-// READ-IMPORT-001 (PLAN-055 · ADR-0053) — Cổng nhập tài liệu thống nhất cho
+// READ-IMPORT-001 (PLAN-056 · ADR-0054) — Cổng nhập tài liệu thống nhất cho
 // toàn bộ bề mặt Đọc (ReadLibraryScreen, LibraryAddSheet, Thiết bị,
 // TextLibraryDrawer).
 //

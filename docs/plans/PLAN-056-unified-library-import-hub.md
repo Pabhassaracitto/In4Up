@@ -1,8 +1,8 @@
-# PLAN-055 — Hợp nhất Thư viện & Luồng Nhập tài liệu / Âm thanh (Apple HIG Hub)
+# PLAN-056 — Hợp nhất Thư viện & Luồng Nhập tài liệu / Âm thanh (Apple HIG Hub)
 
 Trạng thái: Đang thực thi (`READ-IMPORT-001` · `LISTEN-LIB-UNIFY-001` · `MEDIA-HUB-003`)
 Ngày lập: 2026-11-24
-ADR liên quan: `docs/adr/0053-unified-library-and-pdf-intent-import.md`
+ADR liên quan: `docs/adr/0054-unified-library-and-pdf-intent-import.md`
 
 ## 1. Bối cảnh & Vấn đề cốt lõi
 

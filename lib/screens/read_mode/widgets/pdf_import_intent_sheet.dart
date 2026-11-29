@@ -1,6 +1,6 @@
 // lib/screens/read_mode/widgets/pdf_import_intent_sheet.dart
 //
-// READ-IMPORT-001 (PLAN-055 · ADR-0053) — Bảng hỏi ý định thông minh khi
+// READ-IMPORT-001 (PLAN-056 · ADR-0054) — Bảng hỏi ý định thông minh khi
 // người dùng nhập tệp PDF.
 //
 // Cho phép chọn rõ ràng giữa:

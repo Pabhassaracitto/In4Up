@@ -1,7 +1,7 @@
-# ADR-0053 — Hợp nhất luồng nhập tài liệu/âm thanh, Smart PDF Intent và điều hướng thư viện không phá hủy
+# ADR-0054 — Hợp nhất luồng nhập tài liệu/âm thanh, Smart PDF Intent và điều hướng thư viện không phá hủy
 
 Trạng thái: Đã chấp thuận (2026-11-24)
-Tham chiếu: `docs/plans/PLAN-055-unified-library-import-hub.md`, ADR-0002 (i18n), ADR-0009 (OCR), ADR-0030 (Read Settings)
+Tham chiếu: `docs/plans/PLAN-056-unified-library-import-hub.md`, ADR-0002 (i18n), ADR-0009 (OCR), ADR-0030 (Read Settings)
 
 ## Bối cảnh
 

@@ -30,6 +30,7 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 import '../../../features/dictionary/services/dict_text_cleaner.dart';
 import '../../../features/dictionary/widgets/dict_definition_view.dart';
 import '../../../features/dictionary/widgets/dict_lookup_notice.dart';
+import '../../../features/shadowing/widgets/word_speak_check.dart';
 import '../../../features/vocab_image/vocab_image_picker.dart';
 import '../../../features/word_lookup/services/word_insight_service.dart';
 import '../../../features/word_lookup/widgets/word_pronunciation_row.dart';
@@ -62,6 +63,10 @@ const Key wordMiniPopSelectMoreKey = Key('word_mini_pop_select_more');
 /// Key của nút 🎧 YouGlish trong pop (PRON-002 — affordance phát âm thứ hai,
 /// dense, dựng WebView CHỈ khi bấm).
 const Key wordMiniPopYouGlishKey = Key('word_mini_pop_youglish');
+
+/// Key của nút 🎙 ghi âm kiểm tra phát âm trong pop (PRON-WORD-001 — gọn
+/// kiểu Eudic: chạm ghi, chạm dừng, tô màu từng ký tự/âm vị ngay trong pop).
+const Key wordMiniPopSpeakCheckKey = Key('word_mini_pop_speak_check');
 
 /// Key của cả thẻ pop (dùng cho test + để biết vùng "trong pop").
 const Key wordMiniPopCardKey = Key('word_mini_pop_card');
@@ -219,11 +224,27 @@ class _WordMiniPopState extends State<WordMiniPop> {
   /// theo `TextProvider` như `ColoredTextWidget`).
   DifficultyLevel? _difficulty;
 
+  /// PRON-WORD-001: ghi âm kiểm tra phát âm từ đang tra. Recorder chỉ được
+  /// tạo khi bấm 🎙; pop bị đóng (chạm ngoài/cuộn) ⇒ dispose dừng ghi.
+  final WordSpeakCheckController _speakCheck = WordSpeakCheckController();
+
   @override
   void initState() {
     super.initState();
     _difficulty = widget.word.userDifficulty;
     _loadInsight();
+  }
+
+  @override
+  void didUpdateWidget(covariant WordMiniPop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.word.word != widget.word.word) _speakCheck.reset();
+  }
+
+  @override
+  void dispose() {
+    _speakCheck.dispose();
+    super.dispose();
   }
 
   /// WORD-INSIGHT-001: hiện nghĩa NGAY từ nguồn cục bộ (MDX → offline), rồi
@@ -523,6 +544,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildHeader(context, type),
+                          WordSpeakCheckResultView(controller: _speakCheck),
                           const SizedBox(height: 8),
                           _buildBadges(type),
                           const SizedBox(height: 10),
@@ -630,7 +652,13 @@ class _WordMiniPopState extends State<WordMiniPop> {
             tp.speak(widget.word.word, lineIndex: widget.lineIndex);
           },
         ),
-        const SizedBox(width: 4),
+        // PRON-WORD-001: 🎙 ghi âm → chấm từng ký tự/âm vị (kiểu Eudic).
+        WordSpeakCheckButton(
+          key: wordMiniPopSpeakCheckKey,
+          controller: _speakCheck,
+          word: widget.word.word,
+          beforeRecord: () => context.read<TextProvider>().stopSpeaking(),
+        ),
         // PRON-002: một affordance YouGlish DUY NHẤT, dense. Row tự lo
         // kill-switch (`youglish.enabled` → ẩn hẳn), khả dụng mạng, nguồn nhớ
         // được, dismiss-before-open và pause/restore đọc bài.

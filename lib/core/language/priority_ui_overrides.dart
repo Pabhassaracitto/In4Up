@@ -9834,4 +9834,27 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'th': 'Sara — มาสคอต In4Up',
     'ja': 'Sara — In4Upマスコット',
   },
+
+  // P1 (củng cố tin cậy) — B4 nội dung bảo mật / B5 loại trừ ứng dụng.
+  'Màn hình bảo mật — không thể dịch': {
+    'en': 'Secure screen — cannot translate',
+    'hi': 'सुरक्षित स्क्रीन — अनुवाद नहीं किया जा सकता',
+    'zh': '安全屏幕 — 无法翻译',
+    'zh_TW': '安全螢幕 — 無法翻譯',
+    'si': 'ආරක්ෂිත තිරය — පරිවර්තනය කළ නොහැක',
+  },
+  'Đã loại trừ ứng dụng này khỏi dịch màn hình': {
+    'en': 'This app is excluded from screen translation',
+    'hi': 'इस ऐप को स्क्रीन अनुवाद से बाहर रखा गया है',
+    'zh': '此应用已排除在屏幕翻译之外',
+    'zh_TW': '此應用程式已排除在螢幕翻譯之外',
+    'si': 'මෙම යෙදුම තිර පරිවර්තනයෙන් ඉවත් කර ඇත',
+  },
+  'Ứng dụng loại trừ': {
+    'en': 'Excluded apps',
+    'hi': 'बहिष्कृत ऐप',
+    'zh': '排除的应用',
+    'zh_TW': '排除的應用程式',
+    'si': 'ඉවත් කළ යෙදුම්',
+  },
 };

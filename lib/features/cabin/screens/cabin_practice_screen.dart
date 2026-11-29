@@ -5,9 +5,11 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../models/cabin_caption.dart';
+import '../widgets/cabin_study_action.dart';
 import '../models/cabin_practice_deck.dart';
 import '../models/cabin_session.dart';
 import '../services/stts_cabin_service.dart';
+import '../services/cabin_playback_queue.dart';
 import '../widgets/cabin_save_sheet.dart';
 
 /// Listen, recall, and reveal; playback is optional and is never scored.
@@ -27,11 +29,13 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
   final AudioPlayer _player = AudioPlayer();
   bool _showSource = true;
   bool _repeat = false;
-  int _playGeneration = 0;
+  final _playback = CabinPlaybackQueue();
+
+  Future<void> _stopPlayback() => _playback.run((_) => _player.stop());
 
   @override
   void dispose() {
-    _playGeneration++;
+    _playback.close();
     unawaited(_player.dispose());
     super.dispose();
   }
@@ -43,30 +47,34 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
           'Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.'))));
       return;
     }
-    final generation = ++_playGeneration;
-    bool current() => mounted && generation == _playGeneration;
     try {
-      await _player.stop();
-      if (!current()) return;
-      await _player.setFilePath(widget.session.audioPath);
-      if (!current()) return;
-      final end = _deck.repeatEnd(widget.timeline, widget.session.duration);
-      if (_repeat && end != null) {
-        await _player.setClip(start: entry.offset, end: end);
+      await _playback.run((current) async {
+        await _player.stop();
         if (!current()) return;
-        await _player.setLoopMode(LoopMode.one);
+        await _player.setFilePath(widget.session.audioPath);
         if (!current()) return;
-        await _player.seek(Duration.zero);
-      } else {
-        await _player.setLoopMode(LoopMode.off);
+        // setFilePath can retain a previous clip; always clear it before seek.
+        await _player.setClip();
         if (!current()) return;
-        await _player.seek(entry.offset);
-      }
-      if (!current()) return;
-      unawaited(_player.play().catchError((Object _) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.uiText('Lỗi'))));
-      }));
+        final end = _deck.repeatEnd(widget.timeline, widget.session.duration);
+        if (_repeat && end != null) {
+          await _player.setClip(start: entry.offset, end: end);
+          if (!current()) return;
+          await _player.setLoopMode(LoopMode.one);
+          if (!current()) return;
+          await _player.seek(Duration.zero);
+        } else {
+          await _player.setLoopMode(LoopMode.off);
+          if (!current()) return;
+          await _player.seek(entry.offset);
+        }
+        if (!current() || SttsCabinService().isListening ||
+            SttsCabinService().isPaused || SttsCabinService().isStartingSystemAudio) return;
+        unawaited(_player.play().catchError((Object _) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.uiText('Lỗi'))));
+        }));
+      });
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.uiText('Lỗi'))));
@@ -74,22 +82,28 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
   }
 
   Future<void> _playTranslation(CabinTranscriptEntry entry) async {
-    _playGeneration++;
-    await _player.stop();
-    final session = widget.session;
-    final played = await SttsCabinService().replayCaption(CabinCaption(
-      id: entry.id ?? '', timestamp: session.createdAt,
-      sourceText: entry.sourceText, translatedText: entry.translatedText,
-      sourceLang: entry.sourceLang ?? session.sourceLang,
-      targetLang: entry.targetLang ?? session.targetLang,
-    ));
-    if (!played && mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.uiText('Lỗi'))));
+    try {
+      await _playback.run((current) async {
+          await _player.stop();
+          if (!current()) return;
+        final session = widget.session;
+        final played = await SttsCabinService().replayCaption(CabinCaption(
+          id: entry.id ?? '', timestamp: session.createdAt,
+          sourceText: entry.sourceText, translatedText: entry.translatedText,
+          sourceLang: entry.sourceLang ?? session.sourceLang,
+          targetLang: entry.targetLang ?? session.targetLang,
+        ));
+        if (!played && mounted) ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.uiText('Lỗi'))));
+      });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    }
   }
 
   void _move(bool forward) {
-    _playGeneration++;
-    unawaited(_player.stop());
+    unawaited(_stopPlayback());
     setState(() {
       if (forward) {
         _deck.next();
@@ -127,8 +141,7 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
                   subtitle: Text(context.uiText('Lặp từ mốc này đến mốc tiếp theo hoặc hết bản ghi; ranh giới câu chỉ gần đúng.')),
                   value: _repeat && repeatEnd != null,
                   onChanged: repeatEnd == null ? null : (value) {
-                    _playGeneration++;
-                    unawaited(_player.stop());
+                    unawaited(_stopPlayback());
                     setState(() => _repeat = value);
                   },
                 ),
@@ -142,7 +155,7 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
                     ? 'Nghe lại' : 'Nghe bản gốc từ mốc này (tiếp tục phát)')),
               ),
               if (hasAudio) TextButton.icon(
-                onPressed: () { _playGeneration++; unawaited(_player.stop()); },
+                onPressed: _stopPlayback,
                 icon: const Icon(Icons.stop),
                 label: Text(context.uiText('Dừng nghe')),
               ),
@@ -158,6 +171,8 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
                   label: Text('${context.uiText('Bản dịch')} · ${context.uiText('Giọng máy')}'),
                 ),
               ],
+              CabinStudyAction(session: widget.session, entry: entry,
+                  beforeOpen: _stopPlayback),
               Text(context.uiText('Khuyên dùng tai nghe khi bật phát âm để tránh tiếng dịch lọt ngược vào micro!')),
               const SizedBox(height: 12),
               Row(children: [

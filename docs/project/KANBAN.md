@@ -10863,6 +10863,8 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 
 - 2026-11-29 | 16:48 UTC | doing→doing | agent `arena/a8b63361-in4up` | tiếp nhận PLAN-055 từ PR #238 (`10019490`) bằng content-sync phần chênh so với 251e `5aa716fe` lên nền `051d56ab`; giữ cả lịch sử KANBAN và Tipiṭaka #242, không force-push/merge commit; PR kế tiếp chỉ rebase-and-merge, chờ CI mới và QA thiết bị.
 
+- 2026-11-29 | 17:26 UTC | doing→doing | agent `arena/0596a382-in4up` | sau PR #243 (`88e82430`): nối snapshot câu Cabin sang Thuộc Lòng với anchor phiên/câu/mốc, giữ lịch ôn cũ; hàng đợi playback chặn load cũ phát sau dừng/chuyển câu; ADR-0053 + test hành vi, chờ CI/review/QA. Shadowing ghi âm và tách TTS còn mở.
+
 ### DICT-VI-PHRASE-001 — Tra từ ghép tiếng Việt theo ngữ cảnh
 - Nguồn: người dùng yêu cầu chạm “hội” hoặc “thoại” và tra được “hội thoại”.
 - Trạng thái: proposed — gợi ý ở tab Đọc và tra lựa chọn PDF/Web/PROCESS_TEXT đang thử nghiệm; còn CI, review và QA dữ liệu/máy thật.

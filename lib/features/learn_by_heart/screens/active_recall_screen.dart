@@ -16,6 +16,7 @@ import '../widgets/cloze_interactive_text.dart';
 import '../widgets/fsrs_rating_bar.dart';
 import '../widgets/voice_recitation_sheet.dart';
 import 'assessment_screen.dart';
+import '../../cabin/widgets/cabin_source_button.dart';
 
 enum RecallModeType {
   cloze, // Dạng 1: Điền khuyết (Cloze Deletion 4 tầng)
@@ -180,6 +181,9 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         actions: [
+          if (item.cabinSource != null)
+            CabinSourceButton(source: item.cabinSource!,
+                beforeOpen: () async { await _audioService.stop(); }),
           // Voice Recall Button
           IconButton(
             icon: const Icon(Icons.mic_rounded, color: Color(0xFF6C63FF)),

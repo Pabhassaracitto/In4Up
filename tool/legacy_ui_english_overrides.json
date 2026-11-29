@@ -4375,5 +4375,10 @@
   "Trình chọn tệp và nhận dạng có thể tạo bản sao tạm; tệp gốc không bị xoá.": "The file picker and recognition may create temporary copies; the original file is not deleted.",
   "Xoá câu này?": "Delete this line?",
   "Câu sẽ bị ẩn khỏi phiên và bản xuất lại; journal vẫn có thể chứa nội dung cũ. Bản sao đã đồng bộ hoặc xuất không thay đổi.": "The line will be hidden from the session and regenerated exports; the journal may still contain the old text. Synced or exported copies are unchanged.",
-  "Lặp từ mốc này đến mốc tiếp theo hoặc hết bản ghi; ranh giới câu chỉ gần đúng.": "Repeat from this point to the next marker or the end of the recording; sentence boundaries are approximate."
+  "Lặp từ mốc này đến mốc tiếp theo hoặc hết bản ghi; ranh giới câu chỉ gần đúng.": "Repeat from this point to the next marker or the end of the recording; sentence boundaries are approximate.",
+  "Thêm vào Thuộc Lòng": "Add to Learn by Heart",
+  "Về câu nguồn Cabin": "Return to Cabin source",
+  "Xem toàn bộ phiên": "View full session",
+  "Tạo bản sao văn bản để ôn tập; không sao chép âm thanh. Xóa phiên Cabin không xóa bản sao này.": "Create a text copy for review; audio is not copied. Deleting the Cabin session will not delete this copy.",
+  "Không tìm thấy câu nguồn trên thiết bị này. Bản sao ôn tập vẫn được giữ.": "The source sentence was not found on this device. Your review copy is still available."
 }

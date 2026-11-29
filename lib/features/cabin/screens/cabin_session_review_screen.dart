@@ -6,17 +6,21 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'cabin_practice_screen.dart';
+import 'package:in4up/models/cabin_source_anchor.dart';
+import '../widgets/cabin_study_action.dart';
 import '../models/cabin_caption.dart';
 import '../models/cabin_session.dart';
 import '../services/cabin_session_store.dart';
+import '../services/cabin_playback_queue.dart';
 import '../services/stts_cabin_service.dart';
 import '../widgets/cabin_save_sheet.dart';
 
 /// Review a finished journal without making a second audio copy.
 class CabinSessionReviewScreen extends StatefulWidget {
-  const CabinSessionReviewScreen({super.key, required this.session});
+  const CabinSessionReviewScreen({super.key, required this.session, this.focusSource});
 
   final CabinSession session;
+  final CabinSourceAnchor? focusSource;
 
   @override
   State<CabinSessionReviewScreen> createState() => _CabinSessionReviewScreenState();
@@ -24,12 +28,17 @@ class CabinSessionReviewScreen extends StatefulWidget {
 
 class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
   final _player = AudioPlayer();
+  final _playback = CabinPlaybackQueue();
+
+  Future<void> _stopPlayback() => _playback.run((_) => _player.stop());
   late Future<List<CabinTranscriptEntry>> _entries =
       CabinSessionStore.instance.loadEntries(widget.session);
   String _query = '';
+  late bool _focusSource = widget.focusSource != null;
 
   @override
   void dispose() {
+    _playback.close();
     unawaited(_player.dispose());
     super.dispose();
   }
@@ -44,13 +53,19 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
       return;
     }
     try {
-      await _player.stop();
-      await _player.setFilePath(widget.session.audioPath);
-      await _player.seek(entry.offset);
-      unawaited(_player.play().catchError((Object _) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.uiText('Lỗi'))));
-      }));
+      await _playback.run((current) async {
+        await _player.stop();
+        if (!current()) return;
+        await _player.setFilePath(widget.session.audioPath);
+        if (!current()) return;
+        await _player.seek(entry.offset);
+        if (!current() || SttsCabinService().isListening ||
+            SttsCabinService().isPaused || SttsCabinService().isStartingSystemAudio) return;
+        unawaited(_player.play().catchError((Object _) {
+          if (mounted && current()) ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.uiText('Lỗi'))));
+        }));
+      });
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -61,19 +76,26 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
   }
 
   Future<void> _readTranslation(CabinTranscriptEntry entry) async {
-    await _player.stop();
-    if (!mounted) return;
-    final session = widget.session;
-    final played = await SttsCabinService().replayCaption(CabinCaption(
-      id: entry.id ?? '',
-      timestamp: session.createdAt,
-      sourceText: entry.sourceText,
-      translatedText: entry.translatedText,
-      sourceLang: entry.sourceLang ?? session.sourceLang,
-      targetLang: entry.targetLang ?? session.targetLang,
-    ));
-    if (!played && mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.uiText('Lỗi'))));
+    try {
+      await _playback.run((current) async {
+          await _player.stop();
+          if (!current()) return;
+        final session = widget.session;
+        final played = await SttsCabinService().replayCaption(CabinCaption(
+          id: entry.id ?? '',
+          timestamp: session.createdAt,
+          sourceText: entry.sourceText,
+          translatedText: entry.translatedText,
+          sourceLang: entry.sourceLang ?? session.sourceLang,
+          targetLang: entry.targetLang ?? session.targetLang,
+        ));
+        if (!played && mounted) ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.uiText('Lỗi'))));
+      });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    }
   }
 
   Future<void> _edit(CabinTranscriptEntry entry) async {
@@ -151,7 +173,7 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
 
   Future<void> _openPractice(List<CabinTranscriptEntry> entries,
       List<CabinTranscriptEntry> timeline) async {
-    await _player.stop();
+    await _stopPlayback();
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CabinPracticeScreen(session: widget.session, entries: entries,
@@ -171,6 +193,8 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
           if (snapshot.hasError) return Center(child: Text(context.uiText('Lỗi')));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
           final entries = snapshot.data!.where((entry) {
+            if (_focusSource && !widget.focusSource!.matches(id: entry.id,
+                milliseconds: entry.offset.inMilliseconds)) return false;
             final query = _query.trim().toLowerCase();
             return query.isEmpty || entry.sourceText.toLowerCase().contains(query) ||
                 entry.translatedText.toLowerCase().contains(query);
@@ -192,6 +216,9 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                 child: Text(context.uiText(
                     'Khuyên dùng tai nghe khi bật phát âm để tránh tiếng dịch lọt ngược vào micro!')),
               ),
+              if (_focusSource)
+                TextButton(onPressed: () => setState(() => _focusSource = false),
+                    child: Text(context.uiText('Xem toàn bộ phiên'))),
               if (entries.any((entry) => entry.sourceText.trim().isNotEmpty &&
                   entry.translatedText.trim().isNotEmpty))
                 TextButton.icon(
@@ -201,7 +228,7 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                 ),
               if (hasAudio)
                 TextButton.icon(
-                  onPressed: () => _player.stop(),
+                  onPressed: _stopPlayback,
                   icon: const Icon(Icons.stop),
                   label: Text(context.uiText('Dừng nghe')),
                 ),
@@ -224,6 +251,8 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                                     Text(entry.translatedText,
                                         style: const TextStyle(color: Color(0xFF5486D9))),
                                   Wrap(children: [
+                                    CabinStudyAction(session: session, entry: entry,
+                                        beforeOpen: _stopPlayback),
                                     TextButton.icon(
                                       onPressed: hasAudio ? () => _playSource(entry) : null,
                                       icon: const Icon(Icons.play_arrow),

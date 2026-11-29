@@ -62,11 +62,12 @@ class SpotlightSelector {
     final fadingBucket = <WordEntry>[];
 
     for (final w in eligible) {
+      final hasLapsedReviews = w.totalReviews > 0 && w.accuracy < 0.55;
       final isFresh =
           clock.difference(w.createdAt).inHours.abs() <= 48 &&
-          w.totalReviews <= 2;
-      final isLapse = w.zone == MasteryZone.blindSpot ||
-          (w.totalReviews > 0 && w.accuracy < 0.55);
+          !hasLapsedReviews;
+      final isLapse =
+          hasLapsedReviews || (!isFresh && w.zone == MasteryZone.blindSpot);
       if (isLapse) {
         lapseBucket.add(w);
       } else if (isFresh) {
@@ -91,8 +92,8 @@ class SpotlightSelector {
 
     final targetTotal =
         eligible.length < maxItems ? eligible.length : maxItems;
-    final lapseQuota = ((targetTotal * 0.45).round()).clamp(1, targetTotal);
-    final freshQuota = ((targetTotal * 0.30).round()).clamp(0, targetTotal);
+    final lapseQuota = ((targetTotal * 45 + 50) ~/ 100).clamp(1, targetTotal);
+    final freshQuota = ((targetTotal * 30 + 50) ~/ 100).clamp(0, targetTotal);
     final fadingQuota =
         (targetTotal - lapseQuota - freshQuota).clamp(0, targetTotal);
 

@@ -19,6 +19,7 @@ import '../../media_tools/services/media_export_service.dart';
 import '../../media_tools/services/media_ffmpeg_engine.dart';
 import '../models/video_info.dart';
 import 'subtitle_parser.dart';
+import 'video_device_channel.dart';
 
 /// Port for an isolated file session, allowing lifecycle and cancellation tests
 /// without loading a native Whisper model.
@@ -66,16 +67,19 @@ class VideoTranscriptionJob {
     Future<Directory> Function()? temporaryDirectory,
     VideoAudioExport? exportAudio,
     int? Function(String)? freeSpaceProbe,
+    Future<Map<String, int>?> Function(String)? contentMetadata,
   })  : _stt = session ?? _WhisperFileSession(),
         _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
         _exportAudio = exportAudio ?? _exportToTemporaryDirectory,
-        _freeSpaceProbe = freeSpaceProbe ?? probeFreeSpaceMB;
+        _freeSpaceProbe = freeSpaceProbe ?? probeFreeSpaceMB,
+        _contentMetadata = contentMetadata ?? VideoDeviceChannel.sourceMetadata;
 
   final FfmpegCancelToken _token = FfmpegCancelToken();
   final VideoTranscriptionSession _stt;
   final Future<Directory> Function() _temporaryDirectory;
   final VideoAudioExport _exportAudio;
   final int? Function(String) _freeSpaceProbe;
+  final Future<Map<String, int>?> Function(String) _contentMetadata;
   bool _cancelled = false;
   bool _started = false;
 
@@ -133,15 +137,27 @@ class VideoTranscriptionJob {
       MediaExportResult? exported;
       String? localSource;
       FileStat? originalStat;
+      String? contentSource;
+      Map<String, int>? originalContentMetadata;
       // The library may know multiple URIs for the same video. Try alternatives
       // if access was revoked, but never reuse a previous result or source path.
       for (final source in <String>{video.filePath, ...video.effectiveSourceUris.values}) {
         _checkCancelled();
         try {
-          final before = source.startsWith('content://') ? null : await File(source).stat();
+          final isContent = source.startsWith('content://');
+          final before = isContent ? null : await File(source).stat();
+          final contentBefore = isContent ? await _contentMetadata(source) : null;
           _checkCancelled();
-          if (before != null && before.type == FileSystemEntityType.file &&
-              video.sizeBytes > 0 && video.sizeBytes != before.size) {
+          final knownSize = before?.type == FileSystemEntityType.file ? before!.size : contentBefore?['sizeBytes'];
+          if (knownSize != null && video.sizeBytes > 0 && video.sizeBytes != knownSize) {
+            throw const VideoTranscriptionException(VideoTranscriptionError.sourceChanged);
+          }
+          final knownModified = before?.type == FileSystemEntityType.file
+              ? before!.modified.millisecondsSinceEpoch : contentBefore?['modifiedMs'];
+          final expectedModified = video.dateModified?.millisecondsSinceEpoch;
+          // MediaStore reports seconds; SAF and file timestamps are usually ms.
+          if (knownModified != null && expectedModified != null &&
+              (knownModified - expectedModified).abs() >= 1000) {
             throw const VideoTranscriptionException(VideoTranscriptionError.sourceChanged);
           }
           exported = await _exportAudio(
@@ -156,6 +172,9 @@ class VideoTranscriptionJob {
           if (before != null && before.type == FileSystemEntityType.file) {
             localSource = source;
             originalStat = before;
+          } else if (isContent) {
+            contentSource = source;
+            originalContentMetadata = contentBefore;
           }
           break;
         } on MediaExportException catch (error) {
@@ -195,6 +214,17 @@ class VideoTranscriptionJob {
             after.size != originalStat.size ||
             after.modified != originalStat.modified) {
           throw const VideoTranscriptionException(VideoTranscriptionError.sourceChanged);
+        }
+      }
+      if (contentSource != null && originalContentMetadata != null && originalContentMetadata.isNotEmpty) {
+        final after = await _contentMetadata(contentSource);
+        _checkCancelled();
+        // Unknown values are not evidence of equality. If a provider stops
+        // reporting a field it supplied initially, discard rather than publish.
+        for (final entry in originalContentMetadata.entries) {
+          if (after?[entry.key] != entry.value) {
+            throw const VideoTranscriptionException(VideoTranscriptionError.sourceChanged);
+          }
         }
       }
       cues = cuesFromSegments(result.result.segments, video.duration);

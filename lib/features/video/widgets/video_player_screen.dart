@@ -55,6 +55,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   VideoTranscript? _generatedTranscript;
   bool _usingGenerated = false;
   late final Future<void> _subtitleLoad;
+  late final Future<void> _playerInit;
+  late VideoInfo _transcriptVideo;
+  String? _activeSource;
   SubtitleCue? _currentCue;
   VideoAbLoopState _abLoop = VideoAbLoopState.empty;
   bool _loopRewindPending = false;
@@ -70,10 +73,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     // plugin ⇒ `VideoPlayerController.initialize()` ném `UnimplementedError`
     // và màn hình chỉ hiện "Không phát được video này". Biết trước điều đó để
     // KHÔNG đi vào nhánh lỗi và đưa ra đường xem được thật.
+    _transcriptVideo = widget.video;
     if (!VideoPlaybackSupport.supportsInAppPlayback) {
       _externalOnly = true;
+      _playerInit = Future.value();
     } else {
-      _initPlayer();
+      _playerInit = _initPlayer();
     }
     _subtitleLoad = _loadSubtitle();
   }
@@ -108,6 +113,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         try {
           await candidate.initialize();
           selected = candidate;
+          _activeSource = path;
           break;
         } catch (_) {
           await candidate.dispose();
@@ -157,7 +163,32 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     }
     VideoTranscript? generated;
     try {
-      generated = await VideoTranscriptStore.instance.load(widget.video);
+      // Inspect the same URI that actually opened, not merely a stale library
+      // scan. Unknown metadata remains best-effort, not a fingerprint.
+      await _playerInit;
+      final source = _activeSource;
+      if (source != null) {
+        var size = 0;
+        DateTime? modified;
+        if (source.startsWith('content://')) {
+          final metadata = await VideoDeviceChannel.sourceMetadata(source);
+          size = metadata?['sizeBytes'] ?? 0;
+          final ms = metadata?['modifiedMs'];
+          if (ms != null) modified = DateTime.fromMillisecondsSinceEpoch(ms);
+        } else {
+          final stat = await File(source).stat();
+          if (stat.type == FileSystemEntityType.file) {
+            size = stat.size;
+            modified = stat.modified;
+          }
+        }
+        _transcriptVideo = widget.video.copyWith(
+          filePath: source,
+          sizeBytes: size > 0 ? size : widget.video.sizeBytes,
+          dateModified: modified,
+        );
+      }
+      generated = await VideoTranscriptStore.instance.load(_transcriptVideo);
     } catch (error) {
       debugPrint('[Video] saved transcript unavailable: $error');
     }
@@ -310,7 +341,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         await controller.pause();
         if (!mounted) return;
         final cues = await showVideoTranscriptionDialog(
-          context, widget.video.copyWith(duration: controller.value.duration),
+          context, _transcriptVideo.copyWith(duration: controller.value.duration),
         );
         if (!mounted) return;
         if (cues != null) await _saveGeneratedTranscript(cues);
@@ -325,7 +356,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         }
       } else if (action == 'restore') {
         try {
-          final restored = await VideoTranscriptStore.instance.restorePrevious(widget.video);
+          final restored = await VideoTranscriptStore.instance.restorePrevious(_transcriptVideo);
           if (!mounted) return;
           setState(() {
             _generatedTranscript = restored;
@@ -340,7 +371,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       } else if (action == 'toggle') {
         try {
           final enabled = !_usingGenerated;
-          await VideoTranscriptStore.instance.setEnabled(widget.video, enabled);
+          await VideoTranscriptStore.instance.setEnabled(_transcriptVideo, enabled);
           if (!mounted) return;
           setState(() {
             _usingGenerated = enabled;
@@ -362,8 +393,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   Future<void> _saveGeneratedTranscript(List<SubtitleCue> cues) async {
     try {
-      await VideoTranscriptStore.instance.save(widget.video, cues);
-      final saved = await VideoTranscriptStore.instance.load(widget.video);
+      await VideoTranscriptStore.instance.save(_transcriptVideo, cues);
+      final saved = await VideoTranscriptStore.instance.load(_transcriptVideo);
       if (saved == null) throw StateError('Saved transcript unavailable');
       if (!mounted) return;
       setState(() {

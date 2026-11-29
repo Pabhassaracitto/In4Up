@@ -231,6 +231,62 @@ void main() {
     expect(session.disposed, isTrue);
   });
 
+  test('stale content metadata is rejected before extraction', () async {
+    final session = FakeSession();
+    var exported = false;
+    final job = VideoTranscriptionJob(
+      session: session, temporaryDirectory: () async => root, freeSpaceProbe: (_) => null,
+      contentMetadata: (_) async => {'sizeBytes': 123, 'modifiedMs': 10000},
+      exportAudio: ({required source, required directory, required token, required onProgress}) async {
+        exported = true;
+        return const MediaExportResult(outputPaths: [], sizeBytes: 0);
+      },
+    );
+    final stale = video('content://provider/video').copyWith(
+        sizeBytes: 123, dateModified: DateTime.fromMillisecondsSinceEpoch(5000));
+    await expectLater(job.run(stale, language: 'en'),
+        throwsA(isA<VideoTranscriptionException>().having(
+          (e) => e.kind, 'kind', VideoTranscriptionError.sourceChanged)));
+    expect(exported, isFalse);
+  });
+
+  test('content URI metadata change while transcribing discards cues', () async {
+    final session = FakeSession();
+    var modified = 1000;
+    final job = VideoTranscriptionJob(
+      session: session, temporaryDirectory: () async => root, freeSpaceProbe: (_) => null,
+      contentMetadata: (_) async => {'sizeBytes': 123, 'modifiedMs': modified},
+      exportAudio: ({required source, required directory, required token, required onProgress}) async =>
+          MediaExportResult(outputPaths: [p.join(directory.path, 'audio.m4a')], sizeBytes: 1),
+    );
+    final running = job.run(video('content://provider/video').copyWith(sizeBytes: 123), language: 'en');
+    final expectation = expectLater(running, throwsA(isA<VideoTranscriptionException>().having(
+      (e) => e.kind, 'kind', VideoTranscriptionError.sourceChanged)));
+    await session.started.future;
+    modified = 2000;
+    session.result.complete(recognized());
+    await expectation;
+    expect(session.disposed, isTrue);
+  });
+
+  test('content metadata becoming unavailable after extraction discards cues', () async {
+    final session = FakeSession();
+    var readable = true;
+    final job = VideoTranscriptionJob(
+      session: session, temporaryDirectory: () async => root, freeSpaceProbe: (_) => null,
+      contentMetadata: (_) async => readable ? {'sizeBytes': 123} : null,
+      exportAudio: ({required source, required directory, required token, required onProgress}) async =>
+          MediaExportResult(outputPaths: [p.join(directory.path, 'audio.m4a')], sizeBytes: 1),
+    );
+    final running = job.run(video('content://provider/video'), language: 'en');
+    final expectation = expectLater(running, throwsA(isA<VideoTranscriptionException>().having(
+      (e) => e.kind, 'kind', VideoTranscriptionError.sourceChanged)));
+    await session.started.future;
+    readable = false;
+    session.result.complete(recognized());
+    await expectation;
+  });
+
   test('local video modified while transcribing cannot publish stale cues', () async {
     final input = File(p.join(root.path, 'original.mp4'));
     await input.writeAsString('original');

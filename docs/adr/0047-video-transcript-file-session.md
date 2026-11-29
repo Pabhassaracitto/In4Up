@@ -27,9 +27,13 @@ hủy và stream progress dùng chung; hủy video không được hủy việc 
   bất biến rồi chuyển con trỏ; video và phụ đề ngoài không bị ghi đè. Người dùng
   có thể chuyển về phụ đề gốc và hoán đổi với revision tự tạo liền trước (không
   phải giao diện duyệt toàn bộ lịch sử). Các revision cũ từ trước phiên bản hỗ
-  trợ con trỏ trước đó chưa tự xuất hiện trong nút khôi phục. Metadata không phải fingerprint nội dung đầy đủ:
-  nếu nguồn bị thay thế mà metadata không có hoặc không đổi, vẫn có rủi ro nhận
-  nhầm và cần thiết kế identity mạnh hơn trong giai đoạn sau.
+  trợ con trỏ trước đó chưa tự xuất hiện trong nút khôi phục. Khi mở player,
+  thử lấy size/ngày sửa hiện thời của URI player thực sự đã mở, hoặc stat file,
+  trước khi tải transcript. Với URI Android, thử query provider trước và sau
+  tác vụ; nếu giá trị đã biết thay đổi hoặc không còn đọc được sau đó, bỏ kết
+  quả. Provider không bắt buộc trả metadata. Metadata không phải fingerprint
+  nội dung đầy đủ: nếu nguồn bị thay thế mà metadata không có hoặc không đổi,
+  vẫn có rủi ro nhận nhầm và cần identity mạnh hơn trong giai đoạn sau.
 - Kết quả do người dùng chủ động tạo mới, là lời tự động không đảm bảo đúng. UI
   chọn ngôn ngữ và model Whisper; lựa chọn tự động ưu tiên model đã cài phù hợp
   ngôn ngữ. Model Sherpa, remote STT và tạo LRC tương tác Nghe chưa nằm trong

@@ -140,6 +140,10 @@ class VideoTranscriptionJob {
         try {
           final before = source.startsWith('content://') ? null : await File(source).stat();
           _checkCancelled();
+          if (before != null && before.type == FileSystemEntityType.file &&
+              video.sizeBytes > 0 && video.sizeBytes != before.size) {
+            throw const VideoTranscriptionException(VideoTranscriptionError.sourceChanged);
+          }
           exported = await _exportAudio(
             source: source,
             directory: directory,

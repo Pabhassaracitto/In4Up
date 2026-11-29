@@ -73,7 +73,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | App version in `pubspec.yaml` | `1.31.0+34` (`versionCode 34` ⇒ in-place update over 1.30.1-Beta) |
 | Architecture decisions | **72** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0046 (46 numbered decisions) |
 | Accepted plans | **54** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Code size | **957** Dart files · **394,527** lines in `lib/` · **429** `*_test.dart` files |
+| Code size | **957** Dart files · **394,706** lines in `lib/` · **429** `*_test.dart` files |
 | Hand-written native code | **7,515** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **634** message keys in `app_en.arb` |
 | CI oracles (15 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `size_guard.yml` (release size budget) |

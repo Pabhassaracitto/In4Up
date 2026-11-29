@@ -204,10 +204,22 @@ OverlayRect mapCaptureRectToOverlay(
   int clampX(num v) => v.round().clamp(minX, maxX);
   int clampY(num v) => v.round().clamp(minY, maxY);
 
-  final left = clampX(rect.left * sx);
-  final top = clampY(rect.top * sy);
-  final right = math.max(left + 1, clampX(rect.right * sx));
-  final bottom = math.max(top + 1, clampY(rect.bottom * sy));
+  var left = clampX(rect.left * sx);
+  var top = clampY(rect.top * sy);
+  var right = math.max(left + 1, clampX(rect.right * sx));
+  var bottom = math.max(top + 1, clampY(rect.bottom * sy));
+  // `max(+1)` giữ khung ≥ 1px nhưng có thể vượt mép [min,max] khi khung nằm
+  // HẲN trong vùng bị inset (top đã chạm maxY ⇒ bottom = maxY+1). Kéo lại vào
+  // trong: chiếm 1px CUỐI của vùng an toàn, không bao giờ đè thanh điều hướng
+  // (tiêu chí B7 — test bắt được case này).
+  if (right > maxX) {
+    right = maxX;
+    left = math.max(minX, right - 1);
+  }
+  if (bottom > maxY) {
+    bottom = maxY;
+    top = math.max(minY, bottom - 1);
+  }
   return OverlayRect(left: left, top: top, right: right, bottom: bottom);
 }
 

@@ -47,6 +47,28 @@ void main() {
       expect(rect.bottom, lessThanOrEqualTo(2400 - 120));
     });
 
+    test('khung nằm HẲN trong vùng inset ⇒ bị kéo về, không vượt mép an toàn',
+        () {
+      // Khối dưới cùng (top=2300 đã > maxY=2280): clamp hai đầu đều ra 2280,
+      // `max(top+1, …)` từng đẩy bottom lên 2281 — đè 1px vào thanh điều hướng.
+      // B7 bắt buộc: bottom ≤ 2280 VÀ khung vẫn ≥ 1px.
+      const geometry = ScreenCaptureGeometry(
+        captureWidth: 1080,
+        captureHeight: 2400,
+        screenWidth: 1080,
+        screenHeight: 2400,
+        safeInsetBottom: 120,
+      );
+      final rect = mapCaptureRectToOverlay(
+        const OcrBlockRect(left: 100, top: 2350, right: 500, bottom: 2399),
+        geometry,
+      );
+      expect(rect.bottom, lessThanOrEqualTo(2280));
+      expect(rect.top, lessThanOrEqualTo(rect.bottom - 1),
+          reason: 'khung vẫn phải ≥ 1px');
+      expect(rect.top, greaterThanOrEqualTo(0));
+    });
+
     test('inset lỡn xỡn (>= kích thước màn hình) không đảo ngược khoảng', () {
       const geometry = ScreenCaptureGeometry(
         captureWidth: 100,

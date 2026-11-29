@@ -175,4 +175,25 @@ void main() {
     expect(await dir.exists(), isTrue);
   });
 
+  test('import cancellation notifies only its registered file session', () {
+    final cancellation = CabinImportCancellation();
+    var calls = 0;
+    cancellation.setListener(() => calls++);
+    cancellation.cancel();
+    cancellation.cancel();
+    expect(calls, 1);
+    cancellation.setListener(null);
+    expect(cancellation.check, throwsA(isA<CabinImportCancelled>()));
+    final cancelledBeforeBinding = CabinImportCancellation()..cancel();
+    cancelledBeforeBinding.setListener(() => calls++);
+    expect(calls, 2);
+  });
+
+  test('import UI uses an isolated file session rather than singleton cancellation', () {
+    final screen = File('lib/features/cabin/screens/cabin_audio_import_screen.dart').readAsStringSync();
+    expect(screen, contains('SttServiceFacade.fileSession()'));
+    expect(screen, contains('cancellation.setListener(stt.cancelTranscription)'));
+    expect(screen, contains('await progress?.cancel()'));
+  });
+
 }

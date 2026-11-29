@@ -1,6 +1,6 @@
 # PLAN-055 — Live Cabin: tạo môi trường ngôn ngữ có thể xem và nghe lại
 
-- **Trạng thái:** doing — P0–P3 có các lát cắt triển khai nhưng chưa nghiệm thu thiết bị. Có overlay micro/hệ thống, xem lại, bản thử nhập WAV, bài luyện tự hiện đáp án và quản lý bản ghi từng phiên. Vẫn thiếu kiểm chứng thiết bị, khả năng tiếp cận, một số tính năng P1/P3, xử lý cache/đồng thời và spike tách TTS; không coi kế hoạch là hoàn tất.
+- **Trạng thái:** doing — P0–P3 có các lát cắt triển khai nhưng chưa nghiệm thu thiết bị. Có overlay micro/hệ thống, xem lại, bản thử nhập WAV, bài luyện tự hiện đáp án và quản lý bản ghi từng phiên. Vẫn thiếu kiểm chứng thiết bị, khả năng tiếp cận, một số tính năng P1/P3, kiểm chứng cache/đồng thời và spike tách TTS; không coi kế hoạch là hoàn tất.
 - **Nguồn:** người sở hữu, 2026-11-29; khảo sát mã trên nhánh `arena/bff364cb-in4up`, nền `12fb224`.
 - **Mục tiêu:** đưa âm thanh từ micro, âm thanh hệ thống và về sau tệp ghi âm vào một vòng học: nghe → thấy câu nguồn và câu đích → nghe lại → chủ động ôn tập. Người học chọn ngôn ngữ nguồn và đích; không mặc định tiếng bản xứ là ngôn ngữ nguồn hay ngôn ngữ đích.
 
@@ -63,7 +63,7 @@
 
 Từ danh sách phiên có thể chọn WAV PCM 16-bit, 16 kHz mono, tối đa một giờ và 512 MiB; định dạng chặt hơn vì bộ chuyển đổi STT hiện không chuyển WAV trước khi gọi backend desktop. Dùng Whisper offline theo ngôn ngữ nguồn và dịch theo cấu hình hiện tại sau hộp thoại cảnh báo văn bản có thể gửi trực tuyến. Giữ WAV mặc định tắt cho thao tác nhập; bật mới sao chép vào phiên. Transcript ghi theo mốc bắt đầu, câu dịch lỗi để trống để sửa lại. Hủy hợp tác, có thể chờ tác vụ đang chạy. Tệp gốc không bị sửa hoặc xóa; kiểm tra SHA-256 trước khi công bố phiên.
 
-Có lựa chọn **xóa thủ công sau xác nhận** đối với thư mục nhập dở có marker và chưa có metadata; loại trừ các import đang chạy trong tiến trình và phiên đã công bố. Trước khi thêm marker, nếu app chết ngay sau khi tạo thư mục có thể để lại thư mục rỗng. Picker, bộ cắt chunk và pipeline STT vẫn có thể tạo cache ở nơi khác: cần kiểm chứng trên từng nền tảng và không xóa cache dùng chung một cách mù quáng. Không suy ra transcript đầy đủ vì engine có thể bỏ qua chunk lỗi hoặc trả kết quả từng phần. STT singleton vẫn có trạng thái hủy dùng chung; cần kiểm thử các tác vụ khác chạy đồng thời và thiết bị thật.
+Có lựa chọn **xóa thủ công sau xác nhận** đối với thư mục nhập dở có marker và chưa có metadata; loại trừ các import đang chạy trong tiến trình và phiên đã công bố. Trước khi thêm marker, nếu app chết ngay sau khi tạo thư mục có thể để lại thư mục rỗng. Picker, bộ cắt chunk và pipeline STT vẫn có thể tạo cache ở nơi khác: cần kiểm chứng trên từng nền tảng và không xóa cache dùng chung một cách mù quáng. Không suy ra transcript đầy đủ vì engine có thể bỏ qua chunk lỗi hoặc trả kết quả từng phần. Sau rebase lên `4479ce5`, import dùng file session STT độc lập (hàng đợi Whisper vẫn dùng mutex chung); hủy tác vụ chờ/giữa chunk không gửi lệnh hủy tới singleton Nghe. Vẫn cần thử đồng thời và hủy trên thiết bị thật; native đang chạy có thể phải chờ hoàn tất.
 
 ### P3 — bài luyện cơ bản (chưa nghiệm thu)
 

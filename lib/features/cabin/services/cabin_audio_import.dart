@@ -26,11 +26,23 @@ class CabinImportCancelled implements Exception {
   const CabinImportCancelled();
 }
 
-/// Cancellation is cooperative: it never cancels the app-wide STT singleton.
-/// A running native transcription may need to return before cleanup completes.
+/// Cancellation belongs to this import. A registered file session can stop
+/// queued/chunked STT, but an already-running native operation may finish first.
 class CabinImportCancellation {
   bool _cancelled = false;
-  void cancel() => _cancelled = true;
+  void Function()? _listener;
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    _listener?.call();
+  }
+
+  void setListener(void Function()? listener) {
+    _listener = listener;
+    if (_cancelled && listener != null) listener();
+  }
+
   void check() {
     if (_cancelled) throw const CabinImportCancelled();
   }

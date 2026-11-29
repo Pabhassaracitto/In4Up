@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -10,7 +11,7 @@ import '../services/cabin_audio_import.dart';
 import '../services/stts_cabin_service.dart';
 import '../widgets/cabin_save_sheet.dart';
 
-enum _ImportFailure { noModel, busy, activeSession, transcription }
+enum _ImportFailure { noModel, activeSession, transcription }
 
 class _ImportException implements Exception {
   const _ImportException(this.reason);
@@ -33,6 +34,7 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
   bool _cancelling = false;
   int _done = 0;
   int _total = 0;
+  double? _recognitionProgress;
   CabinImportCancellation? _cancellation;
 
   @override
@@ -59,8 +61,6 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
     final message = switch (error) {
       _ImportException(reason: _ImportFailure.noModel) =>
         'Chưa có model Whisper offline phù hợp với ngôn ngữ nguồn.',
-      _ImportException(reason: _ImportFailure.busy) =>
-        'Nhận dạng đang bận. Hãy đợi tác vụ hiện tại kết thúc.',
       _ImportException(reason: _ImportFailure.activeSession) =>
         'Dừng phiên Cabin trước khi nhập ghi âm.',
       FormatException() => 'Tệp WAV không hợp lệ hoặc vượt giới hạn được hỗ trợ.',
@@ -73,31 +73,50 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
   }
 
   Future<List<CabinImportSegment>> _transcribe(String path, String language) async {
-    final stt = SttServiceFacade();
-    await stt.initialize();
-    final cabin = SttsCabinService();
-    if (cabin.isListening || cabin.isPaused || cabin.isStartingSystemAudio) {
-      throw const _ImportException(_ImportFailure.activeSession);
+    final cancellation = _cancellation;
+    if (cancellation == null) throw StateError('Import is not active');
+    // A per-job facade has an independent cancellation flag and progress, but
+    // shares the process-wide Whisper mutex with other file sessions.
+    final stt = SttServiceFacade.fileSession();
+    StreamSubscription<SttProgress>? progress;
+    cancellation.setListener(stt.cancelTranscription);
+    try {
+      cancellation.check();
+      await stt.initialize();
+      cancellation.check();
+      final cabin = SttsCabinService();
+      if (cabin.isListening || cabin.isPaused || cabin.isStartingSystemAudio) {
+        throw const _ImportException(_ImportFailure.activeSession);
+      }
+      final level = stt.bestWhisperLevel(language: language);
+      if (level == null) throw const _ImportException(_ImportFailure.noModel);
+      progress = stt.progressStream.listen((status) {
+        if (mounted && _working && status.status == SttFacadeStatus.processingWhisper) {
+          setState(() => _recognitionProgress = status.progress);
+        }
+      });
+      cancellation.check();
+      final result = await stt.transcribeFile(path, config: SttConfig(
+        preferredEngine: SttEngineType.whisper,
+        language: language,
+        whisperModel: level,
+        autoFallback: false,
+        cacheResults: false,
+        generateLrc: false,
+      ));
+      cancellation.check();
+      if (!result.success) throw const _ImportException(_ImportFailure.transcription);
+      return [
+        for (final segment in result.result.segments)
+          CabinImportSegment(start: segment.startDuration,
+              end: segment.endDuration, text: segment.text),
+      ];
+    } finally {
+      cancellation.setListener(null);
+      await progress?.cancel();
+      // Dispose only after the file transcription has actually returned.
+      stt.dispose();
     }
-    if (stt.isWhisperBusy || stt.currentProgress.isActive) {
-      throw const _ImportException(_ImportFailure.busy);
-    }
-    final level = stt.bestWhisperLevel(language: language);
-    if (level == null) throw const _ImportException(_ImportFailure.noModel);
-    final result = await stt.transcribeFile(path, config: SttConfig(
-      preferredEngine: SttEngineType.whisper,
-      language: language,
-      whisperModel: level,
-      autoFallback: false,
-      cacheResults: false,
-      generateLrc: false,
-    ));
-    if (!result.success) throw const _ImportException(_ImportFailure.transcription);
-    return [
-      for (final segment in result.result.segments)
-        CabinImportSegment(start: segment.startDuration,
-            end: segment.endDuration, text: segment.text),
-    ];
   }
 
   Future<void> _start() async {
@@ -133,7 +152,7 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
     final sourceLang = cabin.sourceLanguage;
     final targetLang = cabin.targetLanguage;
     _cancellation = cancellation;
-    setState(() { _working = true; _cancelling = false; _done = 0; _total = 0; });
+    setState(() { _working = true; _cancelling = false; _done = 0; _total = 0; _recognitionProgress = null; });
     final service = CabinAudioImport(
       transcribe: _transcribe,
       translate: (text, source, target) async {
@@ -192,7 +211,7 @@ class _CabinAudioImportScreenState extends State<CabinAudioImportScreen> {
           Text(context.uiText('Tắt để chỉ lưu văn bản; không thể nghe lại bản ghi gốc.')),
           const SizedBox(height: 12),
           if (_working) ...[
-            LinearProgressIndicator(value: _total > 0 ? _done / _total : null),
+            LinearProgressIndicator(value: _total > 0 ? _done / _total : _recognitionProgress),
             if (_total > 0) Text('$_done / $_total'),
             if (_cancelling) Text(context.uiText('Đang dừng; chờ tác vụ hiện tại kết thúc.')),
             TextButton(onPressed: _cancelling ? null : () {

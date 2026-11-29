@@ -137,6 +137,17 @@ Finder _sourceWord(String text) => find.descendant(
       matching: find.text(text, findRichText: true),
     );
 
+Future<void> _setLineHeight(
+    WidgetTester tester, _ReaderText tp, double height) async {
+  // Hive writes must finish on the real async clock; otherwise closing the
+  // box in tearDownAll can wait forever on I/O created inside fake async.
+  await tester.runAsync(() async {
+    tp.setReaderLineHeight(height);
+    await Hive.box('settings').flush();
+  });
+  await tester.pumpAndSettle();
+}
+
 Future<void> _mount(WidgetTester tester, _ReaderText tp) async {
   final pp = _Player();
   final playback = _Playback();
@@ -242,22 +253,20 @@ void main() {
 
         // Exercise the real setter -> Selector -> renderer, not just the
         // slider preview. Inline IPA and word boxes have separate layouts.
-        tp.setReaderLineHeight(2.6);
-        await tester.pumpAndSettle();
+        await _setLineHeight(tester, tp, 2.6);
         final expandedHeight = tester.getSize(line).height;
         expect(expandedHeight, greaterThan(initialHeight));
 
-        tp.setReaderLineHeight(1.2);
-        await tester.pumpAndSettle();
+        await _setLineHeight(tester, tp, 1.2);
         expect(tester.getSize(line).height, lessThan(initialHeight));
 
         // Leaving the reader and rendering a fresh tree must also use the
         // saved setting, rather than returning to a hard-coded 1.6.
-        tp.setReaderLineHeight(2.6);
-        await tester.pumpAndSettle();
+        await _setLineHeight(tester, tp, 2.6);
         await tester.pumpWidget(const SizedBox.shrink());
         final reopened = _ReaderText(ipa, boxes, TranslationDisplayMode.hidden);
-        reopened.setReaderLineHeight(StorageService().getReaderLineHeight());
+        await _setLineHeight(
+            tester, reopened, StorageService().getReaderLineHeight());
         await _mount(tester, reopened);
         await tester.pumpAndSettle();
         expect(tester.getSize(line).height, closeTo(expandedHeight, 0.01));

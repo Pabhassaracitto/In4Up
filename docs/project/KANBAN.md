@@ -10767,3 +10767,25 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
 - **Chưa kiểm (máy thật):** cài đè 1.29.2/1.30.1-Beta → 1.31.0 · toàn bộ Apple HIG Sprint 1–5B (màu/chữ/vùng chạm/SafeArea) · Thư Viện Chung import pack · Home Screen Widget Android + iOS WidgetKit · linh vật Sara (chat, giọng nói, tour, FAQ offline) · Live Cabin system audio · dictionary bubble · PSRC-275 lặp câu tiếp.
 - **Lịch sử:**
   - 2026-11-28 | created→done | agent `arena/01a0251e-in4up` | tip `226c4e5f` (338 commit từ beta cuối, 185 từ stable 1.29.2, **0 merge**) → bump `1.31.0+34` (`53827b91`) → CI 🟢 4 workflow → tag `1.31.0` → build **46194564862** 🟢 4/4
+- 2026-11-29 | MASCOT-005/006/008 | doing→doing | agent `arena/e479e840-in4up` |
+  nâng cấp 1.31 theo phản hồi owner («AI suy nghĩ lâu gây lag khi ghi âm ·
+  icon tìm kiếm chưa hoạt động · ghi âm dạng quản gia nên có gợi lệnh tinh
+  tế»): **(1) thoát khỏi suy nghĩ lâu** — seam tuỳ chọn `cancelGenerate`
+  (wiring nối `controller.stop()` — facade epoch guard) + `cancelTurn()` trong
+  loop: bấm mic khi thinking ⇒ huỷ lượt + mở lại mic NGAY, kết quả stale bị
+  `_turnSeq` chặn không TTS (trước đây thinking chỉ có thể tắt cả phiên);
+  banner thinking đếm giây thực (`Sara đang suy nghĩ… {s}s`) + nhắc «chạm mic
+  để huỷ lượt này»; **(2) hết cảm giác lag khi ghi âm** — banner listening
+  hiện TRANSCRIPT LIVE («Đang nghe: «{text}»» — người dùng thấy máy bắt đúng
+  từ từng câu); **(3) gợi lệnh tinh tế** — khi chưa nói gì, banner xoay vòng
+  5 lệnh THẬT khớp matcher registry (mở pdf / ôn từ / mở nhanh / nghe / luyện
+  nói) mỗi 4 giây, người dùng bắt đầu nói ⇒ transcript thay gợi ý; **(4) FIX
+  icon tìm kiếm «chết»** — nút tìm kiếm trong header sheet Sara giờ mở palette
+  qua ShellActionHub (registry tool `mascot_palette` → `_handleTool`) thay vì
+  callback: lối vào từ WordActionsSheet (gia sư) truyền callback rỗng trước
+  đây ⇒ nút không mở được gì; **(5) hướng dẫn quan trọng** — FAQ offline thêm
+  mục «Sara hiểu những lệnh nào?» (khớp 'huong dan', 'goi lenh', 'sara hieu
+  lenh nao'…) trả lời liền danh sách lệnh + tour onboarding 3 bước, pattern
+  'ghi am' thêm vào mục giọng nói (cập nhật câu trả lời có bước huỷ lượt); i18n 6 chuỗi
+  mới đủ 8 locale (json 4346 keys); test loop thêm 2 case cancelTurn (thinking
+  huỷ + stale bị bỏ; ngoài thinking no-op). KANBAN rows giữ doing.

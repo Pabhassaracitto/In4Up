@@ -37,6 +37,9 @@ class MascotVoiceWiring {
       generateReply: _generateReply,
       speak: _speak,
       stopSpeaking: _stopSpeaking,
+      // Huỷ lượt đang thinking (AI suy nghĩ lâu — người dùng bấm mic để
+      // hỏi lại): facade epoch guard dừng stream an toàn.
+      cancelGenerate: () async => _controller.stop(),
     ));
     _controller = controller;
     _player = player;

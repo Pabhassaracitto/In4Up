@@ -2505,4 +2505,14 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Quyền riêng tư & nguyên tắc BYOK': 'Privacy & BYOK principles',
   'Nhà cung cấp AI': 'AI Providers',
   'Model theo năng lực': 'Models by capability',
+
+
+  // MASCOT-005/006/008 nâng cấp 1.31 — banner giọng nói + FAQ lệnh
+
+  'Thử nói: «{cmd}»': 'Try saying: “{cmd}”',
+  'Sara đang suy nghĩ… {s}s': 'Sara is thinking… {s}s',
+  'Chạm mic để huỷ lượt này': 'Tap the mic to cancel this turn',
+  'Đang nghe: «{text}»': 'Hearing: “{text}”',
+  'Sara hiểu những lệnh nào?': 'Which commands does Sara understand?',
+  'Sara hiểu các lệnh ngắn: «mở pdf», «ôn từ», «mở nhanh», «nghe», «luyện nói», «doc», «cabin», «youtube»… Hoặc hỏi tự nhiên — dừng ~2 giây là Sara trả lời. Chạm «Xem hướng dẫn» để đi tour 3 bước làm quen app.': 'Sara understands short commands: “open pdf”, “review words”, “quick open”, “listen”, “speaking practice”, “read”, “cabin”, “youtube”… Or just ask naturally — pause ~2 s and Sara replies. Tap “View guide” for the 3-step get-to-know tour.',
 };

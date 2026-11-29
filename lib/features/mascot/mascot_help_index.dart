@@ -115,11 +115,34 @@ const List<_HelpEntry> _kHelpEntries = [
     tourId: 'tour_review_garden',
   ),
   _HelpEntry(
-    patterns: ['noi chuyen giong noi', 'hoi bang giong', 'voice', 'mic'],
+    patterns: ['noi chuyen giong noi', 'hoi bang giong', 'voice', 'mic', 'ghi am'],
     question: 'Cách nói chuyện với Sara bằng giọng nói?',
     answer:
         'Mở hội thoại Sara rồi bấm nút mic — nói tự nhiên, dừng ~2 giây là '
-        'Sara trả lời; đang nghe Sara nói thì bấm mic để nói đè.',
+        'Sara trả lời; đang nghe Sara nói thì bấm mic để nói đè; AI suy nghĩ '
+        'lâu thì bấm mic để huỷ lượt.',
+  ),
+  // MASCOT-006/008 (nâng cấp 1.31) — «người dùng đâu biết gọi lệnh ra sao»:
+  // hỏi offline được danh sách lệnh — trả lời liền, kèm tour onboarding.
+  _HelpEntry(
+    patterns: [
+      'sara hieu lenh nao',
+      'lenh giong noi',
+      'gloi lenh',
+      'goi lenh',
+      'huong dan dung app',
+      'huong dan su dung',
+      'huong dan',
+      'cach dung app',
+      'help',
+    ],
+    question: 'Sara hiểu những lệnh nào?',
+    answer:
+        'Sara hiểu các lệnh ngắn: «mở pdf», «ôn từ», «mở nhanh», «nghe», '
+        '«luyện nói», «doc», «cabin», «youtube»… Hoặc hỏi tự nhiên — dừng '
+        '~2 giây là Sara trả lời. Chạm «Xem hướng dẫn» để đi tour 3 bước '
+        'làm quen app.',
+    tourId: 'onboarding',
   ),
 ];
 

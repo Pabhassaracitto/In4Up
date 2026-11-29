@@ -21,6 +21,9 @@ class _FakeSeams implements MascotVoiceSeams {
   Completer<void>? speakGate;
   String? replyText = 'Sara trả lời giả.';
 
+  /// MASCOT-005 nâng cấp: seam huỷ lượt thinking (đếm lời gọi).
+  int cancelGenerateCalls = 0;
+
   @override
   Future<bool> Function() get startListening => _startListening;
 
@@ -35,6 +38,14 @@ class _FakeSeams implements MascotVoiceSeams {
 
   @override
   Future<void> Function() get stopSpeaking => _stopSpeaking;
+
+  @override
+  Future<void> Function()? get cancelGenerate => _cancelGenerate;
+
+  Future<void> _cancelGenerate() async {
+    calls.add('cancelGenerate');
+    cancelGenerateCalls++;
+  }
 
   Future<bool> _startListening() async {
     calls.add('startListening');
@@ -208,6 +219,54 @@ void main() {
       expect(loop.phase, MascotVoicePhase.listening);
       expect(seams.calls, ['startListening'],
           reason: 'không dừng TTS/mở lại mic khi không hề đang nói');
+    });
+
+    test('cancelTurn khi thinking → huỷ AI + mở lại mic, stale bị bỏ',
+        () async {
+      final seams = _FakeSeams();
+      final gate = Completer<String?>();
+      seams.replyGate = gate;
+      final loop = MascotVoiceLoop(seams: seams);
+      addTearDown(loop.dispose);
+      await loop.startSession();
+      loop.onPartial('câu hỏi bị treo lâu');
+      final turn = loop.finalizeTurn();
+      expect(loop.phase, MascotVoicePhase.thinking);
+
+      await loop.cancelTurn();
+      expect(loop.phase, MascotVoicePhase.listening,
+          reason: 'huỷ lượt xong mở lại mic NGAY để hỏi lại');
+      expect(seams.cancelGenerateCalls, 1);
+      expect(loop.liveTranscript, isEmpty);
+
+      // Lượt cũ hoàn tất muộn (facade trả phần streaming dở) → bị _turnSeq
+      // chặn: không TTS, không đổi pha.
+      gate.complete('Trả lời của lượt bị huỷ');
+      await turn;
+      expect(loop.phase, MascotVoicePhase.listening);
+      expect(seams.calls.any((c) => c.startsWith('speak:')), isFalse,
+          reason: 'lượt đã bị huỷ không được phát TTS');
+
+      // Lượt mới chạy bình thường sau khi huỷ.
+      loop.onPartial('câu mới');
+      await loop.finalizeTurn();
+      expect(loop.phase, MascotVoicePhase.listening);
+      expect(seams.calls.any((c) => c.startsWith('speak:')), isTrue);
+    });
+
+    test('cancelTurn ngoài thinking → no-op (guard)', () async {
+      final seams = _FakeSeams();
+      final loop = MascotVoiceLoop(seams: seams);
+      addTearDown(loop.dispose);
+      await loop.cancelTurn(); // idle
+      expect(loop.phase, MascotVoicePhase.idle);
+      expect(seams.calls, isEmpty);
+      await loop.startSession();
+      await loop.cancelTurn(); // listening
+      expect(loop.phase, MascotVoicePhase.listening);
+      expect(seams.cancelGenerateCalls, 0);
+      expect(seams.calls, ['startListening'],
+          reason: 'listening không phải thinking — không đụng mic/AI');
     });
 
     test('reply trả về null → không TTS, mở lại mic', () async {

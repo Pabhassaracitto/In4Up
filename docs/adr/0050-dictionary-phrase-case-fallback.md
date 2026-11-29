@@ -1,6 +1,6 @@
 # ADR-0050 — Tra cụm chữ hoa có dấu trong tab Đọc
 
-Bổ sung ADR-0048. SQLite NOCASE mặc định không gập chữ hoa Unicode, nên
+Bổ sung ADR-0051. SQLite NOCASE mặc định không gập chữ hoa Unicode, nên
 “Đối thoại” có thể không khớp mục “đối thoại” mặc dù trong từ điển có. Lượt
 kiểm tra ứng viên thử trước nguyên văn, sau đó thử `toLowerCase()` khi khác;
 hiển thị nguyên văn trong câu nhưng mở màn Từ điển bằng chính khóa đã khớp.

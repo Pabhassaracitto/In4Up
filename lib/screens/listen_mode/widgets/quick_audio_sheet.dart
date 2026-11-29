@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/player_provider.dart';
 import '../models/recent_audio.dart';
 import '../services/recent_audio_service.dart';
+import 'listen_library_screen.dart';
 
 class QuickAudioSheet extends StatefulWidget {
   const QuickAudioSheet({super.key});
@@ -69,15 +70,15 @@ class _QuickAudioSheetState extends State<QuickAudioSheet> {
     }
   }
 
-  // ── Về thư viện đầy đủ ──────────────────────────────────────
+  // ── Về thư viện đầy đủ (không cắt nhạc đang phát — ADR-0053) ──
   void _openFullLibrary() {
-    final player = context.read<PlayerProvider>();
-    Navigator.pop(context);
-    // ★ Dùng clearCurrentSong() thay vì stop()
-    // clearCurrentSong() set currentSongPath = null
-    // → ListenModeScreen.build() thấy currentPath == null
-    // → hiện ListenLibraryScreen
-    player.clearCurrentSong();
+    final nav = Navigator.of(context);
+    nav.pop();
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ListenLibraryScreen(showBackButton: true),
+      ),
+    );
   }
 
   @override

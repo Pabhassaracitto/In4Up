@@ -5,7 +5,6 @@
 //
 // Khi chọn bất kỳ văn bản nào → load vào TextProvider → đóng drawer
 
-import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:in4up/core/language/localized_material.dart';
@@ -15,14 +14,13 @@ import 'package:provider/provider.dart';
 
 import '../features/ocr/ocr_flow.dart';
 import '../features/ocr/ocr_service.dart';
-import '../features/pdf_reader/pdf_reader_screen.dart';
 import '../features/youtube/youtube_explorer_screen.dart';
 import '../providers/text_provider.dart';
 import '../services/text_library_service.dart';
-import '../services/text_source_loader.dart';
-//news
 import 'read_mode/models/recent_file.dart';
 import 'read_mode/services/recent_files_service.dart';
+import 'read_mode/services/unified_read_import_service.dart';
+import 'read_mode/widgets/library_screen.dart';
 import 'text_library/local_text_entry_dialog.dart';
 import 'text_library/text_entry_dialog.dart';
 
@@ -137,6 +135,24 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
               ],
             ),
           ),
+          IconButton(
+            key: const Key('text-drawer-open-full-library'),
+            tooltip: context.uiText('Mở Thư viện đọc đầy đủ'),
+            onPressed: () {
+              final nav = Navigator.of(context);
+              nav.pop();
+              nav.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ReadLibraryScreen(showBackButton: true),
+                ),
+              );
+            },
+            icon: const Icon(
+              Icons.open_in_full_rounded,
+              color: Color(0xFF64B5F6),
+              size: 19,
+            ),
+          ),
         ],
       ),
     );
@@ -240,10 +256,26 @@ class _LocalTab extends StatelessWidget {
                       final compact = constraints.maxWidth < 430;
                       final tiles = [
                         _ActionButton(
-                          icon: Icons.upload_file,
-                          label: 'Import',
+                          icon: Icons.upload_file_rounded,
+                          label: 'Chọn tệp',
                           color: const Color(0xFF2196F3),
-                          onTap: () => _importTextFile(context),
+                          onTap: () => _importUnifiedDocument(context),
+                        ),
+                        _ActionButton(
+                          icon: Icons.local_library_outlined,
+                          label: 'Thư viện đọc',
+                          color: const Color(0xFF42A5F5),
+                          onTap: () {
+                            final nav = Navigator.of(context);
+                            onClose();
+                            nav.push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const ReadLibraryScreen(
+                                  showBackButton: true,
+                                ),
+                              ),
+                            );
+                          },
                         ),
                         _ActionButton(
                           icon: Icons.content_paste_rounded,
@@ -365,28 +397,12 @@ class _LocalTab extends StatelessWidget {
   }
 
   Future<void> _importPdfFile(BuildContext context) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf'],
+    await UnifiedReadImportService.instance.pickAndImportDocument(
+      context,
+      allowedExtensions: const ['pdf'],
+      forceAskPdfIntent: true,
+      onBeforeNavigateOrLoad: onClose,
     );
-    if (result == null || result.files.single.path == null) return;
-
-    final path = result.files.single.path!;
-    if (!context.mounted) return;
-
-    // ★ THÊM: Lưu vào recent trước khi navigate
-    final file = RecentFile.fromLocalPdf(path);
-    await RecentFilesService().addOrUpdate(file);
-
-    if (context.mounted) {
-      onClose();
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PdfReaderScreen(pdfPath: path),
-        ),
-      );
-    }
   }
 
   /// OCR: ảnh trang sách / sách scan → văn bản (ADR-0009 · KANBAN OCR-001).
@@ -401,42 +417,12 @@ class _LocalTab extends StatelessWidget {
     onClose();
   }
 
-  Future<void> _importTextFile(BuildContext context) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const [
-        'txt', 'lrc', 'srt', 'md', 'markdown', 'json', 'docx',
-      ],
+  Future<void> _importUnifiedDocument(BuildContext context) async {
+    await UnifiedReadImportService.instance.pickAndImportDocument(
+      context,
+      allowedExtensions: kUnifiedReadExtensions,
+      onBeforeNavigateOrLoad: onClose,
     );
-    if (result == null || result.files.single.path == null) return;
-
-    final pickedFile = result.files.single;
-    final path = pickedFile.path!;
-    if (!context.mounted) return;
-
-    final tp = context.read<TextProvider>();
-    final loaded = await tp.loadTextFile(
-      path,
-      title: pickedFile.name.isNotEmpty ? pickedFile.name : null,
-    );
-    if (!loaded && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tp.lastLoadError ?? TextSourceLoader.openFailedHint),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    if (context.mounted) {
-      final file = RecentFile.fromLocalText(path).copyWith(
-        totalLines: tp.lines.length,
-      );
-      await RecentFilesService().addOrUpdate(file);
-    }
-
-    onClose();
   }
 
   bool _isFirebaseLoggedInSafe() {

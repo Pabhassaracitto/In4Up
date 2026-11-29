@@ -37,6 +37,7 @@ import '../controllers/read_mode_controller.dart';
 import '../services/line_word_hit.dart';
 import '../services/read_text_action_runner.dart';
 import '../services/word_range_selection.dart';
+import '../services/dictionary_phrase_candidates.dart';
 import 'floating_text_actions.dart';
 import 'read_text_action_hooks.dart';
 import 'read_word_ipa.dart';
@@ -363,6 +364,11 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
       lineIndex: widget.lineIndex,
       wordIndex: wordIndex,
       anchorRect: _wordRect(wordIndex),
+      phraseCandidates: dictionaryPhraseCandidates(
+        content: widget.content,
+        words: widget.words.map((w) => w.word).toList(growable: false),
+        wordIndex: wordIndex,
+      ),
       onSelectMore: () => _startSelectionAt(context, wordIndex),
     );
   }

@@ -19,6 +19,18 @@ class CabinPracticeDeck {
   bool get canGoBack => _index > 0;
   bool get canGoForward => _index + 1 < entries.length;
 
+  /// The next start is only an approximate end, not a sentence boundary.
+  /// Search the full timeline, not the filtered practice subset.
+  Duration? repeatEnd(Iterable<CabinTranscriptEntry> timeline, Duration duration) {
+    final start = current?.offset;
+    if (start == null || start.isNegative || duration <= start) return null;
+    var end = duration;
+    for (final entry in timeline) {
+      if (entry.offset > start && entry.offset < end) end = entry.offset;
+    }
+    return end - start >= const Duration(milliseconds: 50) ? end : null;
+  }
+
   void toggleAnswer() => _revealed = !_revealed;
 
   void previous() {

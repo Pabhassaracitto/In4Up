@@ -37,4 +37,16 @@ void main() {
     deck.previous();
     expect(deck.current, isNull);
   });
+  test('repeat uses the full timeline, even when practice is filtered', () {
+    final deck = CabinPracticeDeck([first, second]);
+    const omitted = CabinTranscriptEntry(id: 'hidden', offset: Duration(seconds: 5),
+        sourceText: 'hidden', translatedText: 'dịch');
+    expect(deck.repeatEnd([first, omitted, second], const Duration(seconds: 10)),
+        const Duration(seconds: 5));
+    deck.next();
+    expect(deck.repeatEnd([first, omitted, second], const Duration(seconds: 10)),
+        const Duration(seconds: 10));
+    expect(deck.repeatEnd([first, second], const Duration(seconds: 7)), isNull);
+  });
+
 }

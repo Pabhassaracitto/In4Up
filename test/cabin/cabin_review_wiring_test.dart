@@ -19,7 +19,7 @@ void main() {
     expect(review, contains('Giọng máy'));
     expect(review, contains('mutateEntry(widget.session, id'));
     expect(review, contains('mutateEntry(widget.session, id, delete: true)'));
-    expect(review, contains('CabinPracticeScreen(session: widget.session, entries: entries)'));
+    expect(review, contains('CabinPracticeScreen(session: widget.session, entries: entries,'));
     expect(review, contains('entry.id == null ? null'));
     expect(review, contains('SttsCabinService().isListening'));
     expect(review, contains('Clipboard.setData'));

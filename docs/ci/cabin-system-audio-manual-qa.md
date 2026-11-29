@@ -53,7 +53,8 @@ thay cho nghiệm thu. Cần review mã, xem ADR-0039.
     TTS, so mốc nguồn liên tục với WAV; khi bật TTS, ghi rõ mọi đoạn bị gate.
 11. Mở phiên có audio/text, tìm/sửa/sao chép và nghe từ mốc; dừng phát rồi
     nghe TTS dịch bằng tai nghe. Bài luyện thử ẩn nguồn, hiện đáp án, chuyển câu
-    và quay lại xem mốc. Kiểm tra giọng máy và hành vi khi thiếu audio/text.
+    và quay lại xem mốc; bật/tắt lặp, thử khoảng cuối, lọc câu, stop và
+    chuyển câu nhanh (mốc là gần đúng). Kiểm tra giọng máy và thiếu audio/text.
 12. Nhập WAV 16 kHz mono một file ngắn và file gần giới hạn; thử định dạng sai,
     model thiếu, đĩa đầy, hủy giữa STT/dịch/sao chép, giết app và dọn import dở
     sau xác nhận. Kiểm tra file gốc còn nguyên, chỉ lưu audio khi chọn và cảnh

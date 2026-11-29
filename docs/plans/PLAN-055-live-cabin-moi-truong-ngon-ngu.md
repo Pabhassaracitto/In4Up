@@ -67,7 +67,7 @@ Có lựa chọn **xóa thủ công sau xác nhận** đối với thư mục nh
 
 ### P3 — bài luyện cơ bản (chưa nghiệm thu)
 
-Từ kết quả tìm trong màn xem lại, mở bài luyện với từng câu có cả nguồn và dịch, ẩn/hiện nguồn, chủ động hiện/ẩn đáp án, chuyển câu trước/sau, phát lại WAV từ mốc (tiếp tục phát cho đến khi dừng) và đọc bản dịch bằng TTS giọng máy. Không có chấm điểm hay ghi lịch SM-2; dữ liệu và mốc gốc không bị thay đổi. Chưa nối chuyển câu/từ vào công cụ ôn, chưa có shadowing/lặp tự động hoặc thử nghiệm người học.
+Từ kết quả tìm trong màn xem lại, mở bài luyện với từng câu có cả nguồn và dịch, ẩn/hiện nguồn, chủ động hiện/ẩn đáp án, chuyển câu trước/sau, phát lại WAV từ mốc (tiếp tục phát cho đến khi dừng) và đọc bản dịch bằng TTS giọng máy. Có tùy chọn lặp từ mốc tới mốc kế tiếp trong toàn timeline hoặc hết bản ghi; đây chỉ là ranh giới gần đúng, cần QA playback trên thiết bị. Không có chấm điểm hay ghi lịch SM-2; dữ liệu và mốc gốc không bị thay đổi. Chưa nối chuyển câu/từ vào công cụ ôn, chưa tích hợp shadowing ghi âm hay thử nghiệm người học.
 
 ## 5. Dữ liệu, riêng tư và an toàn
 

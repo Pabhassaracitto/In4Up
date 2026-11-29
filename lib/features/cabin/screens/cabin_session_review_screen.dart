@@ -149,11 +149,13 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
     }
   }
 
-  Future<void> _openPractice(List<CabinTranscriptEntry> entries) async {
+  Future<void> _openPractice(List<CabinTranscriptEntry> entries,
+      List<CabinTranscriptEntry> timeline) async {
     await _player.stop();
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CabinPracticeScreen(session: widget.session, entries: entries),
+      builder: (_) => CabinPracticeScreen(session: widget.session, entries: entries,
+          timeline: timeline),
     ));
   }
 
@@ -193,7 +195,7 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
               if (entries.any((entry) => entry.sourceText.trim().isNotEmpty &&
                   entry.translatedText.trim().isNotEmpty))
                 TextButton.icon(
-                  onPressed: () => _openPractice(entries),
+                  onPressed: () => _openPractice(entries, snapshot.data!),
                   icon: const Icon(Icons.school_outlined),
                   label: Text(context.uiText('Luyện tập')),
                 ),

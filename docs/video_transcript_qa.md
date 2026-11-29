@@ -26,7 +26,7 @@
 | 7 | Video câm, mất quyền URI, codec không hỗ trợ, thiếu FFmpeg hoặc hết dung lượng | Báo lỗi; không có transcript mới; không xóa video/nguồn cũ. |
 | 8 | Hủy khi copy, xuất audio, đang chờ Whisper, đang xử lý | Không lưu kết quả bị hủy; có thể phải đợi thao tác native hiện tại kết thúc; sau đó tệp tạm của job được dọn. |
 | 9 | Trong lúc video tạo lời, đồng thời dùng hoặc hủy STT ở Nghe | Các phiên không hủy nhau; Whisper không chạy chồng qua facade; không đổi audio đang nghe. Kiểm thử cả khi đóng player Nghe. |
-| 10 | Video local bị thay/đổi kích thước trong khi STT chạy | Kết quả bị từ chối. Với `content://`, đây chưa phải bảo đảm đầy đủ: xem rủi ro identity ở ADR-0047. |
+| 10 | Video local hoặc `content://` bị thay/đổi metadata trong khi STT chạy; rồi mở lại video sau khi đổi | Nếu size hoặc thời gian sửa được provider cung cấp và thay đổi, kết quả bị từ chối hoặc lời cũ không được nạp. Provider thiếu metadata hoặc thay nội dung giữ nguyên metadata vẫn chưa được bảo đảm: xem ADR-0047. |
 | 11 | Quét lại thư viện hoặc mở qua URI thứ hai của cùng video | Video giữ ID thư viện thì tìm lại lời đúng; file khác tên giống nhau không dùng nhầm lời. |
 | 12 | Video dài, máy ít RAM, thoát app giữa chừng | Không mất dữ liệu gốc; đo thời gian/RAM/nhiệt. Cache có thể còn sau khi app bị kill và được OS dọn sau. |
 | 13 | Linux/Windows/Web | Chỉ nghiệm thu chức năng phù hợp backend thực tế; trình phát ngoài không có các điều khiển học trong app. |

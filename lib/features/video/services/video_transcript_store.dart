@@ -16,7 +16,9 @@ class VideoTranscriptStore {
 
   static final VideoTranscriptStore instance = VideoTranscriptStore();
   final Future<Directory> Function() _directory;
-  final Map<String, Future<void>> _tails = {};
+  // Serialize all store instances in this isolate, not only the singleton.
+  // This also protects revision temp names if two screens/services share a root.
+  static final Map<String, Future<void>> _tails = {};
 
   static Future<Directory> _defaultDirectory() async =>
       Directory(p.join((await getApplicationDocumentsDirectory()).path, 'video_transcripts'));

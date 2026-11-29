@@ -46,6 +46,22 @@ thay cho nghiệm thu. Cần review mã, xem ADR-0039.
 9. Đổi sang Micro và kiểm tra luồng mic/engine hệ thống cũ vẫn hoạt động; thử
    chọn model thiếu, chuyển ngôn ngữ khi nghe, lưu phiên và dừng bình thường.
 
+
+10. Với **micro** và **âm thanh hệ thống**, bật/tắt overlay độc lập; kiểm tra
+    đúng hai hàng nguồn/đích màu xanh, bản dịch trả muộn không ghép câu mới,
+    quyền overlay bị từ chối, kéo/thu gọn/mở lại và chuyển app. Khi không bật
+    TTS, so mốc nguồn liên tục với WAV; khi bật TTS, ghi rõ mọi đoạn bị gate.
+11. Mở phiên có audio/text, tìm/sửa/sao chép và nghe từ mốc; dừng phát rồi
+    nghe TTS dịch bằng tai nghe. Bài luyện thử ẩn nguồn, hiện đáp án, chuyển câu
+    và quay lại xem mốc. Kiểm tra giọng máy và hành vi khi thiếu audio/text.
+12. Nhập WAV 16 kHz mono một file ngắn và file gần giới hạn; thử định dạng sai,
+    model thiếu, đĩa đầy, hủy giữa STT/dịch/sao chép, giết app và dọn import dở
+    sau xác nhận. Kiểm tra file gốc còn nguyên, chỉ lưu audio khi chọn và cảnh
+    báo dịch online. Kiểm tra picker/cache, không xóa file thuộc tác vụ khác.
+13. Kiểm tra dung lượng từng phiên, xóa riêng WAV giữ journal, lưu audio-only
+    không giữ journal/TXT/LRC; xác minh bản sao trong Nghe/đã xuất không bị xóa
+    và không nhầm tổng dung lượng của thư mục phiên với các bản sao đó.
+
 Ghi lại phiên bản app, OS, loại nguồn phát, model, engine dịch, từng bước và
 kết quả, log lỗi đã loại dữ liệu riêng tư. Chỉ đánh dấu nghiệm thu sau khi
 cả hai nền tảng đạt và các giới hạn còn lại được owner chấp nhận.

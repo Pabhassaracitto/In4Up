@@ -1,6 +1,6 @@
 # PLAN-055 — Live Cabin: tạo môi trường ngôn ngữ có thể xem và nghe lại
 
-- **Trạng thái:** doing — P0/P1 đang thực hiện, chưa nghiệm thu thiết bị. Đã nối overlay micro Android/Windows và hiển thị cặp 2 dòng; thêm màn xem lại phiên đã lưu (tìm, sửa câu có ID, sao chép, nghe bản gốc từ mốc và TTS bản dịch) cùng hướng dẫn dung lượng WAV. Vẫn cần QA thực tế, xử lý quyền/lỗi/khả năng tiếp cận, P1 hoàn chỉnh, P2 chưa nghiệm thu, P3 và spike tách TTS; không coi kế hoạch là hoàn tất.
+- **Trạng thái:** doing — P0–P3 có các lát cắt triển khai nhưng chưa nghiệm thu thiết bị. Có overlay micro/hệ thống, xem lại, bản thử nhập WAV, bài luyện tự hiện đáp án và quản lý bản ghi từng phiên. Vẫn thiếu kiểm chứng thiết bị, khả năng tiếp cận, một số tính năng P1/P3, xử lý cache/đồng thời và spike tách TTS; không coi kế hoạch là hoàn tất.
 - **Nguồn:** người sở hữu, 2026-11-29; khảo sát mã trên nhánh `arena/bff364cb-in4up`, nền `12fb224`.
 - **Mục tiêu:** đưa âm thanh từ micro, âm thanh hệ thống và về sau tệp ghi âm vào một vòng học: nghe → thấy câu nguồn và câu đích → nghe lại → chủ động ôn tập. Người học chọn ngôn ngữ nguồn và đích; không mặc định tiếng bản xứ là ngôn ngữ nguồn hay ngôn ngữ đích.
 
@@ -45,6 +45,7 @@
 - **Âm thanh hệ thống Android:** khảo sát `AudioPlaybackCaptureConfiguration` loại UID của In4Up hoặc chính sách không cho capture đối với luồng TTS; xác minh giọng TTS phát từ UID/tiến trình nào trên từng engine. Loại UID In4Up cũng có thể loại âm thanh người dùng muốn thu nếu chính In4Up phát nó; TTS chạy ở dịch vụ bên ngoài có thể không bị loại. Capture còn phụ thuộc usage, chính sách của app nguồn và phiên bản/thiết bị. Cần đo thực tế, không khẳng định API này luôn tách được mọi giọng.
 - **Âm thanh hệ thống Windows:** khảo sát process loopback có khả năng loại tiến trình phát TTS, khi phiên bản Windows và cấu trúc tiến trình cho phép; hoặc định tuyến TTS sang endpoint khác với endpoint loopback. TTS qua dịch vụ/tiến trình khác, app nguồn cùng tiến trình bị loại, cấu hình thiết bị và khả năng nghe cả hai luồng là những giới hạn phải đo. Không hứa WASAPI loopback theo endpoint hiện tại tự tách được TTS.
 - Khi tách nguồn được xác minh, recorder nhận PCM nguồn liên tục trong lúc phát TTS; STT cũng không được bỏ mất âm trong khoảng đó. Nếu không tách tin cậy, giữ fallback chống vòng lặp hiện có: khi TTS được bật, có thể mute đầu vào, báo và đánh dấu đoạn mất; khi không phát, không chủ động mute vì TTS. Không âm thầm cho âm TTS vào bản thu rồi nói là ghi trọn nguồn. Có thể cho người học chủ động nghe câu dịch sau khi dừng phiên để tránh gián đoạn.
+- **Nguồn kỹ thuật đã rà (chưa phải kết quả thiết bị):** [Android playback capture](https://developer.android.com/media/platform/av-capture) và [Builder](https://developer.android.com/reference/android/media/AudioPlaybackCaptureConfiguration.Builder) cho phép lọc UID/usage, nhưng không thể kết hợp matching và exclude trong cùng nhóm; policy của player/ứng dụng và usage quyết định có được thu. [Microsoft Application Loopback sample](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) mô tả exclude cây process trên Windows build 20348+ và capture không ràng buộc endpoint như loopback hiện tại. Cần xác minh TTS thực sự thuộc UID/PID nào và tránh loại nguồn In4Up cần thu; không tự thay capture path khi chưa đo và code review.
 - **Kiểm chứng spike:** phát một nguồn thử có tín hiệu/mốc liên tục đồng thời TTS; đối chiếu waveform/thời lượng bản thu với nguồn tham chiếu, kiểm tra transcript có bỏ sót/ghi lặp TTS, thử headphone/loa và từng engine, app nguồn, endpoint; ghi kết quả + giới hạn thiết bị, sau đó mới chọn kiến trúc và làm ADR/review. Không dùng tai nghe như bảo đảm loại trừ hoàn toàn phản hồi.
 
 ## 4. Lộ trình thực hiện đề xuất
@@ -60,9 +61,13 @@
 
 ### P2 — bản thử đang phát triển (chưa nghiệm thu)
 
-Từ danh sách phiên có thể chọn WAV PCM 16-bit mono/stereo, tối đa 512 MiB, dùng Whisper offline theo ngôn ngữ nguồn và dịch theo cấu hình hiện tại sau hộp thoại cảnh báo văn bản có thể gửi trực tuyến. Giữ WAV mặc định tắt cho thao tác nhập; bật mới sao chép vào phiên. Transcript được ghi theo mốc bắt đầu, câu dịch lỗi để trống để sửa lại. Hủy theo cơ chế hợp tác, có thể phải chờ tác vụ nhận dạng hoặc dịch đang chạy. Không sửa hoặc xóa tệp người dùng chọn.
+Từ danh sách phiên có thể chọn WAV PCM 16-bit, 16 kHz mono, tối đa một giờ và 512 MiB; định dạng chặt hơn vì bộ chuyển đổi STT hiện không chuyển WAV trước khi gọi backend desktop. Dùng Whisper offline theo ngôn ngữ nguồn và dịch theo cấu hình hiện tại sau hộp thoại cảnh báo văn bản có thể gửi trực tuyến. Giữ WAV mặc định tắt cho thao tác nhập; bật mới sao chép vào phiên. Transcript ghi theo mốc bắt đầu, câu dịch lỗi để trống để sửa lại. Hủy hợp tác, có thể chờ tác vụ đang chạy. Tệp gốc không bị sửa hoặc xóa; kiểm tra SHA-256 trước khi công bố phiên.
 
-Giới hạn cần xử lý/kiểm chứng trước nghiệm thu: chưa chạy trên thiết bị thật, lỗi/model/dung lượng chưa phân loại cụ thể; picker hoặc pipeline STT có thể tạo bản sao/cache ngoài phiên, cần xác minh vòng đời và xóa an toàn; đóng app đột ngột có thể để thư mục import dở không có metadata, cần cơ chế khôi phục/dọn dẹp an toàn; STT singleton có trạng thái hủy dùng chung, cần kiểm thử cạnh tranh với tác vụ khác; hiển thị tiến trình chưa chi tiết ở giai đoạn nhận dạng. Không suy ra bản thu hay transcript đầy đủ chỉ vì tác vụ trả về thành công. Kiểm thử quyền, dung lượng, nguồn dài và các định dạng trên Android/Windows trước khi mở rộng.
+Có lựa chọn **xóa thủ công sau xác nhận** đối với thư mục nhập dở có marker và chưa có metadata; loại trừ các import đang chạy trong tiến trình và phiên đã công bố. Trước khi thêm marker, nếu app chết ngay sau khi tạo thư mục có thể để lại thư mục rỗng. Picker, bộ cắt chunk và pipeline STT vẫn có thể tạo cache ở nơi khác: cần kiểm chứng trên từng nền tảng và không xóa cache dùng chung một cách mù quáng. Không suy ra transcript đầy đủ vì engine có thể bỏ qua chunk lỗi hoặc trả kết quả từng phần. STT singleton vẫn có trạng thái hủy dùng chung; cần kiểm thử các tác vụ khác chạy đồng thời và thiết bị thật.
+
+### P3 — bài luyện cơ bản (chưa nghiệm thu)
+
+Từ kết quả tìm trong màn xem lại, mở bài luyện với từng câu có cả nguồn và dịch, ẩn/hiện nguồn, chủ động hiện/ẩn đáp án, chuyển câu trước/sau, phát lại WAV từ mốc (tiếp tục phát cho đến khi dừng) và đọc bản dịch bằng TTS giọng máy. Không có chấm điểm hay ghi lịch SM-2; dữ liệu và mốc gốc không bị thay đổi. Chưa nối chuyển câu/từ vào công cụ ôn, chưa có shadowing/lặp tự động hoặc thử nghiệm người học.
 
 ## 5. Dữ liệu, riêng tư và an toàn
 
@@ -72,7 +77,9 @@ Giới hạn cần xử lý/kiểm chứng trước nghiệm thu: chưa chạy t
 
 WAV hiện tại mặc định PCM 16 kHz, mono, 16-bit: khoảng 32.000 byte/giây, **115,2 MB/giờ** (chưa tính metadata, transcript, bản sao), tùy thời gian thực sự được ghi. Định dạng nén trong cài đặt chưa khả dụng. Tắt ghi âm không xóa các phiên cũ, không đồng nghĩa không ghi transcript, và không thể nghe lại **bản gốc đã không thu**; vẫn có thể dùng TTS cho chữ nếu engine/giọng khả dụng.
 
-**Đề xuất cho các pha sau, chưa triển khai (ngoài hướng dẫn dung lượng trong cài đặt hiện đã thêm):**
+**Đã thêm:** danh sách phiên hiển thị dung lượng các file trong thư mục phiên và cho xóa riêng WAV sau xác nhận khi vẫn có journal; bản sao trong Nghe hoặc đã xuất không bị xóa. Tùy chọn không giữ văn bản nay xóa cả journal lẫn TXT/LRC; không thay đổi mặc định cài đặt.
+
+**Đề xuất cho các pha sau, chưa triển khai:**
 - Cho chọn rõ trước phiên: `Chỉ nghe/dịch` (không lưu âm, chính sách text giải thích riêng), `Lưu chữ` và `Lưu cả âm + chữ`; hiển thị trạng thái đang ghi và dung lượng ước tính/còn trống. Không thay đổi mặc định đã chốt hoặc thiết lập hiện có của người dùng khi chưa được chủ duyệt.
 - Trường hợp cần giữ vài khoảnh khắc: khảo sát nút lưu đoạn từ khi bấm, hoặc bộ đệm vòng có giới hạn thời gian/dung lượng và chỉ lưu khi chủ động bấm. Cần giải thích sẽ không khôi phục được thời điểm trước phạm vi bộ đệm; không âm thầm lưu lâu dài, quy định rõ RAM/đĩa, quyền riêng tư và xử lý khi app đóng.
 - Trang quản lý hiển thị dung lượng từng phiên, cho người dùng lọc và xóa có xác nhận, kiểm tra cả phiên gián đoạn và các bản sao đồng bộ sang Nghe. Không tự xóa phiên đã lưu; nếu đề xuất dọn tệp tạm theo tuổi/hạn mức thì phải có đồng ý, xem trước, bảo vệ phiên khôi phục/chưa quyết định và cơ chế an toàn khi app đang ghi.

@@ -8,6 +8,7 @@ class _Recorder implements CabinShadowingRecorder {
   bool granted = true;
   bool failStart = false;
   bool failStop = false;
+  bool failDispose = false;
   Completer<bool>? permission;
   Completer<void>? starting;
   @override
@@ -27,7 +28,10 @@ class _Recorder implements CabinShadowingRecorder {
     if (failStop) throw StateError('stop');
   }
   @override
-  Future<void> dispose() async { events.add('dispose'); }
+  Future<void> dispose() async {
+    events.add('dispose');
+    if (failDispose) throw StateError('dispose');
+  }
 }
 
 class _Playback implements CabinShadowingPlayback {
@@ -254,6 +258,14 @@ void main() {
     expect(identical(first, controller.close()), isTrue);
     expect(await first, isFalse);
     expect(controller.failure, CabinShadowingFailure.cleanup);
+    expect(files.deletes, 1);
+  });
+
+  test('native disposal failure is reported even when file cleanup succeeds', () async {
+    await controller.startRecording();
+    recorder.failDispose = true;
+    expect(await controller.close(), isFalse);
+    expect(controller.failure, CabinShadowingFailure.recording);
     expect(files.deletes, 1);
   });
 

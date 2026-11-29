@@ -115,7 +115,7 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
       return;
     }
     CabinShadowingController? controller;
-    var cleaned = true;
+    var closedSafely = true;
     try {
       await _stopPlayback();
       await TtsService().stop();
@@ -137,12 +137,14 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
           SnackBar(content: Text(context.uiText('Lỗi'))));
     } finally {
       if (controller != null) {
-        cleaned = await controller.close();
+        closedSafely = await controller.close();
         controller.dispose();
       }
       cabin.releasePracticeAudio();
-      if (!cleaned && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.uiText('Không thể xóa bản thu tạm. Hãy kiểm tra bộ nhớ đệm của ứng dụng.'))));
+      if (!closedSafely && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.uiText(controller?.failure == CabinShadowingFailure.cleanup
+              ? 'Không thể xóa bản thu tạm. Hãy kiểm tra bộ nhớ đệm của ứng dụng.'
+              : 'Không thể hoàn tất. Hãy dừng phiên Cabin, kiểm tra micro và thử lại.'))));
     }
   }
 

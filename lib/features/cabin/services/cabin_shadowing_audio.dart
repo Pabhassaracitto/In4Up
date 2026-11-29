@@ -34,9 +34,9 @@ class CabinLocalShadowingRecorder implements CabinShadowingRecorder {
   @override
   Future<void> dispose() async {
     final recorder = _recorder;
+    await recorder?.dispose();
     _recorder = null;
     _started = false;
-    await recorder?.dispose();
   }
 }
 

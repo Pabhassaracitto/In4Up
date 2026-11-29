@@ -19,7 +19,7 @@ import 'package:in4up/providers/vocabulary_provider.dart';
 
 import '../../../models/vocabulary_type.dart';
 import '../../../widgets/sync_status_badge.dart';
-import 'word_list_models.dart';
+import 'word_list_models.dart' hide WordEntry;
 
 class ActiveFilterBadge extends StatelessWidget {
   final String label;

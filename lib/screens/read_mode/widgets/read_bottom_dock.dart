@@ -39,6 +39,7 @@ import '../sheets/auto_split_sheet.dart';
 import '../sheets/segments_list_sheet.dart';
 import 'read_display_controls.dart';
 import 'read_text_action_hooks.dart';
+import 'read_top_bar.dart';
 import 'smart_playback_bar.dart';
 
 class ReadBottomDock extends StatelessWidget {

@@ -84,8 +84,8 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
   Future<void> _playTranslation(CabinTranscriptEntry entry) async {
     try {
       await _playback.run((current) async {
-          await _player.stop();
-          if (!current()) return;
+        await _player.stop();
+        if (!current()) return;
         final session = widget.session;
         final played = await SttsCabinService().replayCaption(CabinCaption(
           id: entry.id ?? '', timestamp: session.createdAt,

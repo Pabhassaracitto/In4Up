@@ -82,6 +82,13 @@ void main() {
     expect(await bridge.resolve(anchor), isNull);
   });
 
+  test('ambiguous legacy timestamps are not silently resolved', () async {
+    const legacy = CabinTranscriptEntry(offset: Duration(seconds: 1), sourceText: 'One');
+    await File(session.journalPath).writeAsString(
+        '${jsonEncode(legacy.toJson())}\n${jsonEncode(legacy.toJson())}\n');
+    expect(await bridge.resolve(bridge.anchor(session, legacy)), isNull);
+  });
+
   test('missing local session preserves recall snapshot and reports unresolved', () async {
     final item = bridge.prepare(session: session, entry: entry);
     await Directory(session.dirPath).delete(recursive: true);

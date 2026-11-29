@@ -59,8 +59,9 @@ class CabinStudyBridge {
     for (final session in await repository.list()) {
       if (session.id != source.sessionId) continue;
       final entries = await repository.loadEntries(session);
-      if (entries.any((entry) => source.matches(id: entry.id,
-          milliseconds: entry.offset.inMilliseconds))) return session;
+      final matches = entries.where((entry) => source.matches(id: entry.id,
+          milliseconds: entry.offset.inMilliseconds));
+      if (matches.length == 1) return session;
       return null;
     }
     return null;

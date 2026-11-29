@@ -2,11 +2,13 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/models/cabin_source_anchor.dart';
 
 import '../screens/cabin_session_review_screen.dart';
+import '../models/cabin_session.dart';
 import '../services/cabin_study_bridge.dart';
 
 class CabinSourceButton extends StatefulWidget {
-  const CabinSourceButton({super.key, required this.source, required this.beforeOpen});
+  const CabinSourceButton({super.key, required this.source, required this.beforeOpen, this.resolve});
   final CabinSourceAnchor source;
+  final Future<CabinSession?> Function(CabinSourceAnchor)? resolve;
   final Future<void> Function() beforeOpen;
 
   @override
@@ -20,7 +22,7 @@ class _CabinSourceButtonState extends State<CabinSourceButton> {
     setState(() => _busy = true);
     try {
       await widget.beforeOpen();
-      final session = await const CabinStudyBridge().resolve(widget.source);
+      final session = await (widget.resolve ?? const CabinStudyBridge().resolve)(widget.source);
       if (!mounted) return;
       if (session == null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(

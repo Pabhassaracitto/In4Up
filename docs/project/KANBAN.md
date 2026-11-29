@@ -10857,3 +10857,4 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 12fb224; thử gợi ý cụm 2–3 tiếng ở tab Đọc và giữ nguyên lựa chọn tra cụm dài; chờ kiểm chứng.
   - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 5285d7e; nối tra nguyên lựa chọn PDF/Web và tùy chọn từ điển trong sheet PROCESS_TEXT, giữ đường dịch; ADR-0049. Chờ CI và máy thật.
   - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | thêm fallback chữ hoa có dấu → chữ thường có kiểm index và giữ khóa tra, test synthetic; ADR-0050. Unicode normalization và đo độ trễ còn mở.
+  - 2026-11-09 | proposed→proposed | agent arena/af9c8e78-in4up | đồng bộ 251e 4479ce5; ADR tra lựa chọn đổi số 0049 → 0052 để tránh trùng với ADR video; chờ CI sau rebase.

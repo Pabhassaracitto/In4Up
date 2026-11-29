@@ -1,4 +1,4 @@
-# ADR-0049 — Tra nguyên đoạn được chọn trong PDF, Web và từ app khác
+# ADR-0052 — Tra nguyên đoạn được chọn trong PDF, Web và từ app khác
 
 Trạng thái: thử nghiệm, chờ CI và QA thiết bị; bổ sung ADR-0051.
 

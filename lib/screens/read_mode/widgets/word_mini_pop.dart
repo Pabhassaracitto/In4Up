@@ -251,9 +251,12 @@ class _WordMiniPopState extends State<WordMiniPop> {
 
   DictionaryService? _phraseDictionary;
   List<String> _phrases = const [];
+  Map<String, String> _phraseQueries = const {};
 
   void _invalidatePhrases() {
-    if (mounted && _phrases.isNotEmpty) setState(() => _phrases = const []);
+    if (mounted && _phrases.isNotEmpty) {
+      setState(() { _phrases = const []; _phraseQueries = const {}; });
+    }
   }
 
   Future<void> _loadPhrases() async {
@@ -265,23 +268,33 @@ class _WordMiniPopState extends State<WordMiniPop> {
       final revision = dictionary.resourceRevision.value;
       final sources = dictionary.enabledDictionaries.take(8).toList();
       if (sources.isEmpty) return;
+      final queries = <String, String>{};
+      bool isCurrent() => mounted && dictionary.resourceRevision.value == revision;
       final matches = await DictionaryPhraseScanner.scan(
         widget.phraseCandidates,
-        isCurrent: () => mounted && dictionary.resourceRevision.value == revision,
+        isCurrent: isCurrent,
         exists: (phrase) async {
-          for (final source in sources) {
-            if (!mounted || dictionary.resourceRevision.value != revision) return false;
-            try {
-              if (await DictDbService.containsHeadword(source.dbPath, phrase)) return true;
-            } catch (_) {
-              // Continue with other indexes; do not mistake an error for a hit.
-            }
-          }
-          return false;
+          final query = await findDictionaryPhraseQuery(phrase,
+            isCurrent: isCurrent,
+            exists: (variant) async {
+              for (final source in sources) {
+                if (!isCurrent()) return false;
+                try {
+                  if (await DictDbService.containsHeadword(source.dbPath, variant)) return true;
+                } catch (_) {
+                  // Continue with other indexes; an error is not a hit.
+                }
+              }
+              return false;
+            },
+          );
+          if (query == null) return false;
+          queries[phrase] = query;
+          return true;
         },
       );
       if (mounted && dictionary.resourceRevision.value == revision && matches.isNotEmpty) {
-        setState(() => _phrases = matches);
+        setState(() { _phrases = matches; _phraseQueries = queries; });
       }
     } catch (_) {
       // Suggestions are optional; a failed index must not prevent normal lookup.
@@ -290,8 +303,9 @@ class _WordMiniPopState extends State<WordMiniPop> {
 
   void _openPhrase(String phrase) {
     final navigator = Navigator.of(context, rootNavigator: true);
+    final query = _phraseQueries[phrase] ?? phrase;
     WordMiniPop.dismiss();
-    navigator.push(DictionaryScreen.route(query: phrase, source: 'read'));
+    navigator.push(DictionaryScreen.route(query: query, source: 'read'));
   }
 
   @override

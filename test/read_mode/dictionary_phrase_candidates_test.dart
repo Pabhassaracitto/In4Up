@@ -70,4 +70,20 @@ void main() {
         'a long English phrase');
     expect(readDictionaryQuery('a long English phrase', fromSelection: false), 'a');
   });
+  test('Vietnamese uppercase falls back to a lowercase index query', () async {
+    final seen = <String>[];
+    final key = await findDictionaryPhraseQuery('Đối thoại',
+      isCurrent: () => true,
+      exists: (query) async { seen.add(query); return query == 'đối thoại'; });
+    expect(key, 'đối thoại');
+    expect(seen, ['Đối thoại', 'đối thoại']);
+    seen.clear();
+    expect(await findDictionaryPhraseQuery('hội thoại',
+      isCurrent: () => true,
+      exists: (query) async { seen.add(query); return true; }), 'hội thoại');
+    expect(seen, ['hội thoại']);
+    expect(await findDictionaryPhraseQuery('Đối thoại',
+      isCurrent: () => false, exists: (_) async => true), isNull);
+  });
+
 }

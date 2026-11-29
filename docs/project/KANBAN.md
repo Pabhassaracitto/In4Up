@@ -10945,3 +10945,30 @@ rename class công khai vì private identifier là library-scoped:
     **P1-3** — tool benchmark `tool/i18n_pack_benchmark.dart` sẵn (quyết định ADR
     chờ baseline thực tế). Chờ CI validate + nghiệm thu (AI chat/phân tích từ/
     import model/tab Thiết bị/Âm mục/Pháp thoại).
+
+### REL-1.32.0 — (2026-11-29) Release 1.32.0 đủ 4 nền tảng (Cabin record/replay, PLAN-055/057, HIG 5C)
+- **Trạng thái:** ✅ done (build 4/4 🟢) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-11-29 — *"Hãy tạo bản release với version phù hợp"*.
+- **Tag/commit:** `1.32.0` → **`1d875540`** (bump `1.32.0+35`).
+- **Vì sao MINOR:** 99 commit kể từ `1.31.0` có **7 `feat`** mới (không chỉ sửa lỗi).
+- **`versionCode 34 → 35`** ⇒ Android cài đè được 1.31.0 (34), dữ liệu giữ nguyên.
+- **Nội dung chính:**
+  * **Cabin record/replay**: ghi + phát lại bài tập tại chỗ (`b754eded`), nguồn từ vựng + giữ điểm kết thúc đoạn nhập (`94c57eef`), mở lại từ vựng đúng khoảng từ đã kiểm (`798a30dc`), lỗi lưu trữ hiện rõ + giới hạn PCM đang chờ (`40d28e85`), giành quyền phát TTS toàn cục khi luyện ghi (`344fa841`), STT scratch riêng + từ chối job file đã huỷ (`53188038`), yêu cầu dừng TTS native thành công trước khi ghi (`22d195ce`), báo lỗi teardown native (`977bc431`).
+  * **PLAN-055**: hợp nhất hub nhập Read/Listen, smart PDF intent, điều hướng thư viện không phá huỷ (`032c9b84`).
+  * **PLAN-057 + HIG-SPRINT-5C & Liquid Glass V2**: 5-slot studio controls cho Read & Listen (`f42c7aea`), surface tokens + SafeArea + 44pt mascot + khúc xạ gương thật (`56bb3e75`).
+  * **PLAN-054**: micro-SRS ngay trong widget, undo 1 bước, Word Spotlight (`d01751a5`).
+  * **Video**: luồng học phụ đề cục bộ + xác nhận thay thế/khôi phục bản cũ (`f61ac978`, `f59112e6`).
+  * **OPT-001 Phase 0-2**: tách 5 màn hình lớn thành widget thuần (`6b94ab33`), lazy-init khởi động + benchmark pack i18n (`514a521c`).
+- **Dọn màu nền cũ theo hợp đồng HIG:** `video_library_screen.dart` và `main_web.dart` còn hardcode `0xFF080B1A` ⇒ nay dùng `AppColors.bgBase` (0xFF090D16). **Trước: 2 chỗ · sau: 0.**
+- **Cổng HIG trên toàn `lib/` trước khi bump:** `fontSize<11` = **0** · `BoxConstraints<40` = **0** · `tooltip/labelText/hintText` tiếng Việt chưa bọc `context.uiText` = **0** · màu nền tím-đen cũ = **0**.
+- **CI trên `1d875540`:** `App Analyze + Locale` **46311298326** 🟢 · `Read translation regression` **46311298400** 🟢 · `Listen queue` **46311298357** 🟢 · `Deploy web` **46311298375** 🟢.
+- **🔴 `Docs stats guard` đỏ (đã sửa `e458fe4d`):** run **46312196209** fail vì version bump làm README lệch số liệu đo (`1.32.0+35`, `400,619` dòng). Chạy `tool/refresh_readme_stats.py` (chỉ IN số, **không tự ghi**) rồi sửa tay `README.md` + `README.vi.md`: dòng, badge version, dòng "Latest release", versionCode và dải "1.22.0 through 1.32.0". `--check` sau đó **OK**.
+- **Bằng chứng build:** `build_final_complete.yml` run **46312196203** — **4/4 job success** (iOS ✅ · Windows ✅ · Android ✅ · Linux ✅). https://github.com/Pabhassaracitto/In4Up/releases/tag/1.32.0
+  - `in4up-Android-arm64-v8a-1.32.0-1d875.apk` — 205.487.832 B
+  - `in4up-iOS-1.32.0.ipa` — 96.152.797 B
+  - `in4up-Linux-1.32.0.tar.gz` — 52.289.654 B
+  - `in4up-Windows-1.32.0.zip` — 54.899.111 B
+  - APK 205,3 → **205,5 MB** (+0,15 MB) · IPA 95,9 → 96,2 MB (+0,29 MB).
+- **Chưa kiểm (máy thật):** cài đè 1.31.0 → 1.32.0 · Cabin ghi/phát lại bài tập + teardown native · PLAN-055 hub nhập Read/Listen · PLAN-057 5-slot controls · Liquid Glass V2 khúc xạ gương · PLAN-054 micro-SRS trong widget · video transcript learning · tối ưu khởi động OPT-001.
+- **Lịch sử:**
+  - 2026-11-29 | created→done | agent `arena/01a0251e-in4up` | tip `54305c75` (99 commit từ 1.31.0, **0 merge**) → bump `1.32.0+35` (`1d875540`) → CI 🟢 4 workflow → tag `1.32.0` → build **46312196203** 🟢 4/4 → sửa Docs stats guard (`e458fe4d`)

@@ -177,6 +177,7 @@ class SttServiceFacade extends ChangeNotifier {
   }) : _fileOnly = fileOnly, _testWhisperRunner = testWhisperRunner;
 
   final bool _fileOnly;
+  bool _fileJobRunning = false;
   final Future<SttResult> Function(String, SttConfig)? _testWhisperRunner;
   static final AsyncMutex _whisperMutex = AsyncMutex();
 
@@ -323,6 +324,26 @@ class SttServiceFacade extends ChangeNotifier {
     bool generateLrc = false,
     String audioFingerprint = '',
   }) async {
+    if (_fileOnly && _fileJobRunning) {
+      return SttTranscribeOutput.failure('File session already has an active job');
+    }
+    if (_fileOnly) _fileJobRunning = true;
+    try {
+      return await _transcribeFileJob(audioPath, config: config,
+          lrcOutputPath: lrcOutputPath, generateLrc: generateLrc,
+          audioFingerprint: audioFingerprint);
+    } finally {
+      if (_fileOnly) _fileJobRunning = false;
+    }
+  }
+
+  Future<SttTranscribeOutput> _transcribeFileJob(
+    String audioPath, {
+    SttConfig? config,
+    String? lrcOutputPath,
+    bool generateLrc = false,
+    String audioFingerprint = '',
+  }) async {
     _ensureInitialized();
 
     // Reset cờ hủy + partial từ lần trước khi bắt đầu lần mới.
@@ -405,6 +426,12 @@ class SttServiceFacade extends ChangeNotifier {
           );
         }
         result = nativeResult;
+      }
+
+      // File imports cancelled during a non-interruptible native call must not
+      // publish success/cache/LRC after that call eventually returns.
+      if (_fileOnly && (_disposed || _cancelRequested)) {
+        throw StateError('Transcription cancelled');
       }
 
       // ── Đảm bảo fingerprint được gán ─────────────────────────────────

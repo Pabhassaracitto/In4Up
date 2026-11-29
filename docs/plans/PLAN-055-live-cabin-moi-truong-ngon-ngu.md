@@ -275,3 +275,19 @@ ghi đè khi begin đồng thời. ADR-0059 và 6 test mới, chờ CI/review.
 Chỉ phủ TtsService, không phải mọi player/engine trực tiếp hay app khác. Không
 đóng spike lossless system-loopback: live dubbing vẫn gate bằng silence và có
 thể bỏ phần nguồn trùng lúc TTS. Cache/STT, native focus và nghiệm thu vẫn mở.
+
+
+## 16. STT scratch ownership và cancellation của file job
+
+AudioConverter nay tạo thư mục tạm riêng nguyên tử cho mỗi conversion/chunk;
+cleanup chỉ nhận đúng path do owner hiện tại cấp, không xóa theo tên chứa
+_converted.wav/_chunk_. WAV passthrough là nguồn gốc và không có ownership tạm.
+Lỗi/mất output chỉ dọn thư mục tác vụ tương ứng. File session không nhận 2 job
+cùng lúc để tránh reset cancellation; job bị hủy khi native đang chạy được kiểm
+tra lại trước success/cache/LRC, không hủy singleton Nghe hay job bên cạnh.
+ADR-0060 có 6 test scratch thực + 2 test facade/mutex/cancel bổ sung, chờ CI.
+
+Không sweep cache chung hay tự dọn orphan sau crash; ownership thuộc isolate tạo
+output. Picker cache, CLI sidecar, invalidation persistent cache khi nguồn thay
+đổi, native memory và đo trước dung lượng trống vẫn cần audit/QA riêng. Chưa
+khẳng định concurrent native Whisper/Nghe hay low-storage trên thiết bị đạt.

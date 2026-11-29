@@ -1,14 +1,14 @@
 # PLAN-055 — Live Cabin: tạo môi trường ngôn ngữ có thể xem và nghe lại
 
-- **Trạng thái:** doing — bước đầu P0, chưa nghiệm thu. PR nháp chỉ gồm bong bóng trong app hai dòng, cặp caption và thay đổi hiển thị overlay nguồn hệ thống; chưa có overlay micro ngoài app, chống nhân đôi, tách TTS, P1–P3 hay quản lý dung lượng mới. Không coi P0 là hoàn tất.
+- **Trạng thái:** doing — P0/P1 đang thực hiện, chưa nghiệm thu thiết bị. Đã nối overlay micro Android/Windows và hiển thị cặp 2 dòng; thêm màn xem lại phiên đã lưu (tìm, sửa câu có ID, sao chép, nghe bản gốc từ mốc và TTS bản dịch) cùng hướng dẫn dung lượng WAV. Vẫn cần QA thực tế, xử lý quyền/lỗi/khả năng tiếp cận, P1 hoàn chỉnh, P2–P3 và spike tách TTS; không coi kế hoạch là hoàn tất.
 - **Nguồn:** người sở hữu, 2026-11-29; khảo sát mã trên nhánh `arena/bff364cb-in4up`, nền `12fb224`.
 - **Mục tiêu:** đưa âm thanh từ micro, âm thanh hệ thống và về sau tệp ghi âm vào một vòng học: nghe → thấy câu nguồn và câu đích → nghe lại → chủ động ôn tập. Người học chọn ngôn ngữ nguồn và đích; không mặc định tiếng bản xứ là ngôn ngữ nguồn hay ngôn ngữ đích.
 
 ## 1. Khảo sát hiện trạng và khoảng trống
 
-- `live_caption_bubble.dart` là bong bóng **trong ứng dụng**, dùng `shouldShowBubble` cho phiên đang nghe hoặc tạm dừng, không riêng nguồn hệ thống. Hiện chỉ chọn một đoạn để hiển thị (ưu tiên bản dịch), viền xanh lá và tự thu gọn sau 5 giây. Không nên nhầm nó với cửa sổ nổi trên ứng dụng khác.
-- `live_cabin_screen.dart` có lựa chọn nguồn hệ thống và chip bong bóng toàn hệ thống cho nguồn đó; `_ensureOverlayPermission` hiện chỉ xét nguồn hệ thống. Cần mở đường điều khiển overlay tương ứng cho micro, không chỉ bỏ điều kiện trong UI.
-- `stts_cabin_service.dart` nối nguồn hệ thống với Sherpa, overlay Android/Windows, lịch sử và `replayCaption` (TTS câu dịch; nếu chưa có dịch thì đọc nguồn). Logic overlay hiện ưu tiên dòng dịch trước dòng nguồn và có thể ghép bản dịch vừa hoàn tất với partial mới hơn — cần thiết kế lại ghép cặp. Android overlay hiện gắn vào service thu hệ thống; Windows có adapter cửa sổ nổi. Xem thêm ADR-0039 và phần cập nhật tích hợp của ADR; không dựa vào các câu trạng thái cũ trong ADR đã được cập nhật sau đó.
+- Tại nền `12fb224`, `live_caption_bubble.dart` là bong bóng **trong ứng dụng**, dùng `shouldShowBubble` cho phiên đang nghe hoặc tạm dừng, không riêng nguồn hệ thống. Hiện chỉ chọn một đoạn để hiển thị (ưu tiên bản dịch), viền xanh lá và tự thu gọn sau 5 giây. Không nên nhầm nó với cửa sổ nổi trên ứng dụng khác.
+- Tại nền `12fb224`, `live_cabin_screen.dart` có lựa chọn nguồn hệ thống và chip bong bóng toàn hệ thống cho nguồn đó; `_ensureOverlayPermission` hiện chỉ xét nguồn hệ thống. Cần mở đường điều khiển overlay tương ứng cho micro, không chỉ bỏ điều kiện trong UI.
+- Tại nền `12fb224`, `stts_cabin_service.dart` nối nguồn hệ thống với Sherpa, overlay Android/Windows, lịch sử và `replayCaption` (TTS câu dịch; nếu chưa có dịch thì đọc nguồn). Logic overlay hiện ưu tiên dòng dịch trước dòng nguồn và có thể ghép bản dịch vừa hoàn tất với partial mới hơn — cần thiết kế lại ghép cặp. Android overlay hiện gắn vào service thu hệ thống; Windows có adapter cửa sổ nổi. Xem thêm ADR-0039 và phần cập nhật tích hợp của ADR; không dựa vào các câu trạng thái cũ trong ADR đã được cập nhật sau đó.
 - Phiên đã lưu (`cabin_session.dart`, `cabin_sessions_screen.dart`, recorder/save sheet) đã có câu nguồn, câu dịch, mốc bắt đầu và ngôn ngữ theo câu tùy chọn; mốc kết thúc chưa có trong `CabinTranscriptEntry`. Có thể tận dụng nhưng không được hứa phát chính xác trọn một câu chỉ từ mốc bắt đầu. Màn live đã có nút đọc lại; kiểm tra và mở rộng trải nghiệm phiên đã lưu thay vì xây kho trùng lặp.
 - Có cảnh báo khuyên dùng tai nghe. Với nguồn hệ thống, cơ chế chặn phản hồi TTS đang làm im đầu vào/ghi âm trong lúc đọc: sẽ có khoảng mất nội dung, không phải loại bỏ phản hồi mà vẫn giữ nguyên mọi âm thanh.
 
@@ -66,7 +66,7 @@
 
 WAV hiện tại mặc định PCM 16 kHz, mono, 16-bit: khoảng 32.000 byte/giây, **115,2 MB/giờ** (chưa tính metadata, transcript, bản sao), tùy thời gian thực sự được ghi. Định dạng nén trong cài đặt chưa khả dụng. Tắt ghi âm không xóa các phiên cũ, không đồng nghĩa không ghi transcript, và không thể nghe lại **bản gốc đã không thu**; vẫn có thể dùng TTS cho chữ nếu engine/giọng khả dụng.
 
-**Đề xuất cho các pha sau, chưa triển khai:**
+**Đề xuất cho các pha sau, chưa triển khai (ngoài hướng dẫn dung lượng trong cài đặt hiện đã thêm):**
 - Cho chọn rõ trước phiên: `Chỉ nghe/dịch` (không lưu âm, chính sách text giải thích riêng), `Lưu chữ` và `Lưu cả âm + chữ`; hiển thị trạng thái đang ghi và dung lượng ước tính/còn trống. Không thay đổi mặc định đã chốt hoặc thiết lập hiện có của người dùng khi chưa được chủ duyệt.
 - Trường hợp cần giữ vài khoảnh khắc: khảo sát nút lưu đoạn từ khi bấm, hoặc bộ đệm vòng có giới hạn thời gian/dung lượng và chỉ lưu khi chủ động bấm. Cần giải thích sẽ không khôi phục được thời điểm trước phạm vi bộ đệm; không âm thầm lưu lâu dài, quy định rõ RAM/đĩa, quyền riêng tư và xử lý khi app đóng.
 - Trang quản lý hiển thị dung lượng từng phiên, cho người dùng lọc và xóa có xác nhận, kiểm tra cả phiên gián đoạn và các bản sao đồng bộ sang Nghe. Không tự xóa phiên đã lưu; nếu đề xuất dọn tệp tạm theo tuổi/hạn mức thì phải có đồng ý, xem trước, bảo vệ phiên khôi phục/chưa quyết định và cơ chế an toàn khi app đang ghi.

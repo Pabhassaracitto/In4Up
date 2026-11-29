@@ -1661,3 +1661,4 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | không phát thì ưu tiên ghi; khi phát có thể gián đoạn, đồng thời nghiên cứu tách TTS để vừa phát vừa ghi đủ (§3.4 PLAN-055).
   - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | bổ sung tiết kiệm dung lượng khi dùng Cabin thường xuyên: ghi nhận cài đặt tắt WAV đã có, đề xuất lựa chọn lưu và quản lý dung lượng an toàn (PLAN-055 §5.1).
   - 2026-11-29 | proposed→doing | người sở hữu qua agent `arena/bff364cb-in4up` | bắt đầu P0 một phần; theo dõi CABIN-BUBBLE-001, còn overlay micro và các pha tiếp theo.
+  - 2026-11-29 | doing→doing | agent `arena/bff364cb-in4up` | rebase 251e `a2ae9bb`, đổi ID PLAN-054→PLAN-055 tránh trùng; bổ sung overlay micro và review phiên ban đầu, còn các pha sau và QA.

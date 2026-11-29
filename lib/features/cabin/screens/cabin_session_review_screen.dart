@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../models/cabin_caption.dart';
@@ -10,7 +11,7 @@ import '../services/cabin_session_store.dart';
 import '../services/stts_cabin_service.dart';
 import '../widgets/cabin_save_sheet.dart';
 
-/// Review a finished journal without changing its data or copying its audio.
+/// Review a finished journal without making a second audio copy.
 class CabinSessionReviewScreen extends StatefulWidget {
   const CabinSessionReviewScreen({super.key, required this.session});
 
@@ -22,7 +23,7 @@ class CabinSessionReviewScreen extends StatefulWidget {
 
 class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
   final _player = AudioPlayer();
-  late final Future<List<CabinTranscriptEntry>> _entries =
+  late Future<List<CabinTranscriptEntry>> _entries =
       CabinSessionStore.instance.loadEntries(widget.session);
   String _query = '';
 
@@ -33,11 +34,21 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
   }
 
   Future<void> _playSource(CabinTranscriptEntry entry) async {
+    // Playback through speakers/loopback can become a new captured sentence.
+    // Do not silently contaminate an active session with its own recording.
+    if (SttsCabinService().isListening) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
+          'Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.'))));
+      return;
+    }
     try {
       await _player.stop();
       await _player.setFilePath(widget.session.audioPath);
       await _player.seek(entry.offset);
-      unawaited(_player.play());
+      unawaited(_player.play().catchError((Object _) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.uiText('Lỗi'))));
+      }));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -59,6 +70,53 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
       sourceLang: entry.sourceLang ?? session.sourceLang,
       targetLang: entry.targetLang ?? session.targetLang,
     ));
+  }
+
+  Future<void> _edit(CabinTranscriptEntry entry) async {
+    final id = entry.id;
+    if (id == null) return; // Legacy entries have no stable identity.
+    final source = TextEditingController(text: entry.sourceText);
+    final target = TextEditingController(text: entry.translatedText);
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Chỉnh sửa')),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: source, maxLines: null,
+                decoration: InputDecoration(labelText: dialogContext.uiText('Bản gốc'))),
+            TextField(controller: target, maxLines: null,
+                decoration: InputDecoration(labelText: dialogContext.uiText('Bản dịch'))),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(dialogContext.uiText('Huỷ'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(dialogContext.uiText('Lưu'))),
+        ],
+      ),
+    );
+    final sourceText = source.text;
+    final targetText = target.text;
+    source.dispose();
+    target.dispose();
+    if (save != true || !mounted) return;
+    try {
+      final saved = await CabinSessionStore.instance.mutateEntry(widget.session, id,
+          sourceText: sourceText, translatedText: targetText);
+      if (!mounted) return;
+      if (saved) {
+        setState(() => _entries = CabinSessionStore.instance.loadEntries(widget.session));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.uiText('Lỗi'))));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    }
   }
 
   @override
@@ -123,6 +181,17 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                                       onPressed: hasAudio ? () => _playSource(entry) : null,
                                       icon: const Icon(Icons.play_arrow),
                                       label: Text(context.uiText('Nghe bản gốc từ mốc này (tiếp tục phát)')),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: entry.id == null ? null : () => _edit(entry),
+                                      icon: const Icon(Icons.edit_outlined),
+                                      label: Text(context.uiText('Chỉnh sửa')),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: () => Clipboard.setData(ClipboardData(
+                                          text: '${entry.sourceText}\n${entry.translatedText}')),
+                                      icon: const Icon(Icons.copy),
+                                      label: Text(context.uiText('Sao chép')),
                                     ),
                                     TextButton.icon(
                                       onPressed: entry.translatedText.trim().isEmpty

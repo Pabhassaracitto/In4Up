@@ -66,3 +66,13 @@ chỉ cập nhật bản dịch khi caption gốc đang hiển thị vẫn cùng
 màu xanh; chưa xác nhận hiển thị thực tế trên Android/Windows. Overlay ngoài
 app cho micro, chống nhân đôi cửa sổ, tách âm TTS khỏi bản thu và nghiệm thu
 thiết bị vẫn chưa hoàn tất. Cơ chế gate TTS hiện tại không thay đổi.
+
+### Cập nhật 2026-11-29 — overlay micro (chờ nghiệm thu)
+
+Overlay Android được tách thành thành phần dùng chung; plugin quản lý cửa sổ
+độc lập cho micro và đóng khi detach. Windows dùng handle overlay riêng cho
+micro. Dart tuần tự hóa đóng/mở, vô hiệu hóa lần mở về trễ và chỉ ẩn widget
+trong app khi đã mở thành công. Hai hàng Android là hai TextView riêng để câu
+dài không che hàng dịch. Không đổi chính sách gate PCM: phát TTS trong lúc thu
+hệ thống vẫn có thể tạo khoảng mất tiếng nguồn. Cần kiểm tra quyền, vòng đời,
+chuyển app, accessibility và PCM trên máy Android/Windows thực trước nghiệm thu.

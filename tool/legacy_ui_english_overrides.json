@@ -4350,5 +4350,8 @@
   "Sara biến mất — cách mở lại?": "Sara disappeared — how to bring it back?",
   "Sara bị ẩn khi bạn bấm «Ẩn linh vật» trong sheet chat. Vào Công cụ nhanh (tia sét) → «Giao diện shell» → bật «Hiện linh vật Sara» — lá bồ đề trở lại ở mọi tab ngay lập tức.": "Sara hides when you tap “Hide mascot” in the chat sheet. Open Quick actions (lightning) → “Shell UI settings” → turn on “Show Sara the mascot” — the bodhi leaf returns on every tab instantly.",
   "Không mở được «Mở nhanh»": "Could not open “Quick open”",
-  "Nghe bản gốc từ mốc này (tiếp tục phát)": "Play original from here (continues playing)"
+  "Nghe bản gốc từ mốc này (tiếp tục phát)": "Play original from here (continues playing)",
+  "WAV không nén: khoảng 115 MB mỗi giờ ghi âm. Tắt để tiết kiệm dung lượng.": "Uncompressed WAV: about 115 MB per recorded hour. Turn off to save space.",
+  "Chỉ lưu văn bản; ghi âm đang tắt": "Text only; audio recording is off",
+  "Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.": "Stop the Cabin session before replaying the recording to avoid capturing it again."
 }

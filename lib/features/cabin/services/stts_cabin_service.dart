@@ -1242,7 +1242,8 @@ class SttsCabinService extends ChangeNotifier {
     // "nhận diện thiếu". Chỉ gán khi chưa có gì mới hơn.
     // A later STT event receives a new ID even if its text is identical.
     // Only the exact partial submitted above may be replaced by this result.
-    if (CabinCaptionPair.isCurrent(_activeCaption, submittedId)) {
+    if (CabinCaptionPair.isCurrent(_activeCaption, submittedId) &&
+        sourceLanguage == chunkSourceLang && _targetLanguage == chunkTargetLang) {
       _activeCaption = finalizedCaption;
       _pushSystemCaption(finalizedCaption);
     }

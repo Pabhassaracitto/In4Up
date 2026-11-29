@@ -405,6 +405,9 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
               onChanged: settings.setRecordAudio,
               title: Text(ctx.uiText('Ghi âm khi dịch (engine Offline)'),
                   style: const TextStyle(color: Colors.white)),
+              subtitle: Text(ctx.uiText(
+                  'WAV không nén: khoảng 115 MB mỗi giờ ghi âm. Tắt để tiết kiệm dung lượng.'),
+                  style: const TextStyle(color: Colors.white70)),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

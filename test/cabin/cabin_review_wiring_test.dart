@@ -17,5 +17,9 @@ void main() {
     expect(review, contains('entry.translatedText.trim().isEmpty'));
     expect(review, contains('session.hasAudio && File(session.audioPath).existsSync()'));
     expect(review, contains('Giọng máy'));
+    expect(review, contains('mutateEntry(widget.session, id'));
+    expect(review, contains('entry.id == null ? null'));
+    expect(review, contains('SttsCabinService().isListening'));
+    expect(review, contains('Clipboard.setData'));
   });
 }

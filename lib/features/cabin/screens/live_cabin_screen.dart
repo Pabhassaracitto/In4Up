@@ -116,8 +116,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     return Tooltip(
       message: audio
           ? context.uiText('Đang ghi âm')
-          : context.uiText(
-              'Chỉ lưu được văn bản — chuyển sang engine Offline để ghi âm'),
+          : context.uiText(_service.canRecordAudio
+              ? 'Chỉ lưu văn bản; ghi âm đang tắt'
+              : 'Chỉ lưu được văn bản — chuyển sang engine Offline để ghi âm'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(

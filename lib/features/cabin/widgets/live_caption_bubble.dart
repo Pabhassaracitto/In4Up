@@ -62,11 +62,14 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
       return const SizedBox.shrink();
     }
 
-    final pair = CabinCaptionPair.fromCaption(_service.activeCaption);
+    final active = _service.activeCaption;
+    final pair = CabinCaptionPair.fromCaption(active);
     final source = pair.source.isEmpty
         ? context.uiText('Đang nghe cabin...')
         : pair.source;
     final target = pair.target.isEmpty ? '…' : pair.target;
+    final languages = '${(active?.sourceLang ?? _service.sourceLanguage).toUpperCase()} → '
+        '${(active?.targetLang ?? _service.targetLanguage).toUpperCase()}';
 
     final screenSize = MediaQuery.of(context).size;
     final bubbleWidth = math.min(264.0, math.max(0.0, screenSize.width - 20));
@@ -115,13 +118,13 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
               ),
             ],
           ),
-          child: _buildExpanded(source, target),
+          child: _buildExpanded(source, target, languages),
         ),
       ),
     );
   }
 
-  Widget _buildExpanded(String source, String target) {
+  Widget _buildExpanded(String source, String target, String languages) {
     return Padding(
       padding: const EdgeInsets.only(left: 10, right: 4, top: 4, bottom: 4),
       child: Row(
@@ -152,7 +155,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
                   children: [
                     Flexible(
                       child: Text(
-                        '${_service.sourceLanguage.toUpperCase()} → ${_service.targetLanguage.toUpperCase()}',
+                        languages,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

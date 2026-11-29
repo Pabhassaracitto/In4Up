@@ -36,6 +36,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/features/web_core/web_audio_playback.dart';
 import 'package:in4up/features/web_core/web_cloud_service.dart';
 import 'package:in4up/features/web_core/web_content_fetcher.dart';
@@ -159,7 +160,7 @@ class In4UpWebApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(
         seedColor: const Color(0xFF6C63FF),
         brightness: Brightness.dark,
-        surface: const Color(0xFF080B1A),
+        surface: AppColors.bgBase,
         surfaceTint: const Color(0xFF6C63FF).withValues(alpha: 0.1),
       ),
       appBarTheme: const AppBarTheme(

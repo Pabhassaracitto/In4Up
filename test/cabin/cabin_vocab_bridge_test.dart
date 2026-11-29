@@ -122,10 +122,19 @@ void main() {
     final store = CabinSessionStore.instance;
     store.debugRootOverride = '${root.path}/sessions';
     try {
-      final capture = bridge.capture(session: session, entry: entry, selectedText: 'world');
+      final dir = await Directory('${root.path}/sessions/${session.id}').create(recursive: true);
+      final localSession = CabinSession(id: session.id, dirPath: dir.path, title: session.title,
+          createdAt: session.createdAt, sourceLang: 'en', targetLang: 'ja',
+          status: CabinSessionStatus.saved, entryCount: 1);
+      await store.writeMeta(localSession);
+      await File(localSession.journalPath).writeAsString('${jsonEncode(entry.toJson())}\n');
+      final capture = bridge.capture(session: localSession, entry: entry, selectedText: 'world');
       final provider = VocabularyProvider();
       final word = bridge.save(provider: provider, capture: capture, meaning: 'Definition');
-      expect(await const CabinStudyBridge().resolve(CabinVocabBridge.source(capture.context)!), isNull);
+      final anchor = CabinVocabBridge.source(capture.context)!;
+      expect((await const CabinStudyBridge().resolve(anchor))?.id, session.id);
+      await dir.delete(recursive: true);
+      expect(await const CabinStudyBridge().resolve(anchor), isNull);
       expect(word.meaning, 'Definition');
       expect(word.contexts.single.surroundingText, entry.sourceText);
       provider.dispose();

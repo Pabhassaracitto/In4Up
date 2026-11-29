@@ -188,7 +188,7 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
     final session = widget.session;
     await showModalBottomSheet<void>(context: context, isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => SafeArea(top: false, child: SingleChildScrollView(
+      builder: (sheetContext) => SafeArea(top: false, child: SingleChildScrollView(
         child: Padding(padding: const EdgeInsets.all(16), child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,12 +196,18 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
             CabinStudyAction(session: session, entry: entry,
                 beforeOpen: _stopPlayback),
             TextButton.icon(
-              onPressed: entry.id == null ? null : () => _edit(entry),
+              onPressed: entry.id == null ? null : () {
+                Navigator.pop(sheetContext);
+                unawaited(_edit(entry));
+              },
               icon: const Icon(Icons.edit_outlined),
               label: Text(context.uiText('Chỉnh sửa')),
             ),
             TextButton.icon(
-              onPressed: entry.id == null ? null : () => _deleteEntry(entry),
+              onPressed: entry.id == null ? null : () {
+                Navigator.pop(sheetContext);
+                unawaited(_deleteEntry(entry));
+              },
               icon: const Icon(Icons.delete_outline),
               label: Text(context.uiText('Xoá')),
             ),
@@ -302,7 +308,7 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                                     TextButton.icon(
                                       onPressed: () => _showEntryActions(entry),
                                       icon: const Icon(Icons.more_horiz),
-                                      label: Text(context.uiText('Thêm')),
+                                      label: Text(context.uiText('Tùy chọn')),
                                     ),
                                   ]),
                                 ],

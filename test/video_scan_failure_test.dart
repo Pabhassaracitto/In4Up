@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,18 @@ void main() {
     });
     await expectLater(VideoDeviceChannel.scanTree('content://test/tree/root'),
         throwsA(isA<VideoScanException>()));
+  });
+
+  test('native metadata handler is registered on textlib, not dictionary', () {
+    final source = File('android/app/src/main/kotlin/com/in4up/MainActivity.kt').readAsStringSync();
+    final textHandler = source.indexOf('textChannel!!.setMethodCallHandler');
+    final dictionaryHandler = source.indexOf('MethodChannel(flutterEngine.dartExecutor.binaryMessenger, dictionaryChannelName)', textHandler);
+    final metadataHandler = source.indexOf('"videoSourceMetadata" ->');
+    expect(textHandler, greaterThanOrEqualTo(0));
+    expect(dictionaryHandler, greaterThan(textHandler));
+    expect(metadataHandler, greaterThan(textHandler));
+    expect(metadataHandler, lessThan(dictionaryHandler));
+    expect(source.indexOf('"videoSourceMetadata" ->', metadataHandler + 1), -1);
   });
 
   test('content metadata preserves known values and treats errors as unknown', () async {

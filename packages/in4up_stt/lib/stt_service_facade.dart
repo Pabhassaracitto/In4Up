@@ -233,6 +233,7 @@ class SttServiceFacade extends ChangeNotifier {
     Map<WhisperModelLevel, List<String>>? modelUrls,
     Map<WhisperModelLevel, List<String>>? acceptedModelNames,
   }) {
+    if (_disposed) return Future.error(StateError('STT session is disposed'));
     if (_initialized) return Future.value();
     return _initFuture ??= _initializeInternal(
       config: config,

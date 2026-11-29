@@ -594,6 +594,17 @@ class MainActivity : FlutterActivity() {
                         val treeUri = call.argument<String>("treeUri")
                         result.success(treeUri?.let { keepTreePermission(it) } ?: false)
                     }
+                    "videoSourceMetadata" -> {
+                        val uri = call.argument<String>("uri")
+                        if (uri.isNullOrBlank()) {
+                            result.success(null)
+                        } else {
+                            Thread {
+                                val metadata = queryVideoSourceMetadata(uri)
+                                runOnUiThread { result.success(metadata) }
+                            }.start()
+                        }
+                    }
                     // M4U-IMPORT-002 — copy 1 file SAF (content://) ra đường dẫn
                     // thật (model .onnx nặng hàng trăm MB ⇒ copy nền, KHÔNG
                     // chạy trên luồng chính để tránh ANR).
@@ -733,17 +744,6 @@ class MainActivity : FlutterActivity() {
                         val id = call.argument<String>("id")
                         if (id != null) closeDictionaryDocument(id)
                         result.success(null)
-                    }
-                    "videoSourceMetadata" -> {
-                        val uri = call.argument<String>("uri")
-                        if (uri.isNullOrBlank()) {
-                            result.success(null)
-                        } else {
-                            Thread {
-                                val metadata = queryVideoSourceMetadata(uri)
-                                runOnUiThread { result.success(metadata) }
-                            }.start()
-                        }
                     }
                     "copyDocumentToPath" -> {
                         val uri = call.argument<String>("uri")

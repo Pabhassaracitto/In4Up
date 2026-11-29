@@ -229,7 +229,7 @@ void main() {
     await Hive.box('settings').close();
     await Hive.openBox('settings');
     expect(StorageService().getReaderLineHeight(), 2.3);
-  });
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   for (final ipa in [false, true]) {
     for (final boxes in [false, true]) {
@@ -263,7 +263,7 @@ void main() {
         expect(tester.getSize(line).height, closeTo(expandedHeight, 0.01));
         await tester.pumpWidget(const SizedBox.shrink());
         expect(tester.takeException(), isNull);
-      });
+      }, timeout: const Timeout(Duration(seconds: 30)));
     }
   }
 

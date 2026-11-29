@@ -75,7 +75,7 @@ class PdfReaderScreen extends StatefulWidget {
   /// Biến PDF Reader thành màn hình chọn nguồn cho Writing Studio.
   final bool writingMode;
 
-  /// READ-IMPORT-001 (ADR-0053): mở thẳng bảng quét OCR hàng loạt ngay khi
+  /// READ-IMPORT-001 (ADR-0054): mở thẳng bảng quét OCR hàng loạt ngay khi
   /// tài liệu tải xong (khi người dùng chọn «Quét OCR sang Văn bản học sâu»
   /// từ bảng hỏi ý định mở PDF scan).
   final bool autoPromptOcrOnLoad;

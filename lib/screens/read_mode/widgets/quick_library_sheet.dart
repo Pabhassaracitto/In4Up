@@ -169,7 +169,7 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
     }
   }
 
-  // ── Về thư viện đầy đủ (không xóa văn bản đang đọc — ADR-0053) ──
+  // ── Về thư viện đầy đủ (không xóa văn bản đang đọc — ADR-0054) ──
   void _openFullLibrary() {
     final nav = Navigator.of(context);
     nav.pop(); // đóng sheet

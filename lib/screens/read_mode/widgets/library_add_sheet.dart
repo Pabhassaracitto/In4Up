@@ -1,6 +1,6 @@
 // lib/screens/read_mode/widgets/library_add_sheet.dart
 //
-// READ-IMPORT-001 (PLAN-055 · ADR-0053):
+// READ-IMPORT-001 (PLAN-056 · ADR-0054):
 //   - Sửa lỗi lặp 2 mục «Thư viện Cloud» và mất mục «Nhập văn bản» trước đây.
 //   - Nút «Chọn tệp từ thiết bị» mở trình chọn tệp thống nhất hỗ trợ đồng thời
 //     cả PDF lẫn mọi định dạng văn bản (.pdf · .txt · .docx · .md · .srt · .lrc).

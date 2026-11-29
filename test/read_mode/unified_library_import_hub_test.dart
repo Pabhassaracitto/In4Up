@@ -1,6 +1,6 @@
 // test/read_mode/unified_library_import_hub_test.dart
 //
-// PLAN-055 · ADR-0053 (`READ-IMPORT-001` · `LISTEN-LIB-UNIFY-001` · `MEDIA-HUB-003`):
+// PLAN-056 · ADR-0054 (`READ-IMPORT-001` · `LISTEN-LIB-UNIFY-001` · `MEDIA-HUB-003`):
 // Kiểm thử đơn vị, widget và hợp đồng kiến trúc cho:
 //   1. `UnifiedReadImportService` & `PdfImportPreferenceStore` + `PdfImportIntentSheet`
 //   2. `UnifiedAudioImportService` (phát hiện `.lrc/.srt` đi kèm + chuyển đổi SRT→LRC)

@@ -70,7 +70,7 @@ class _QuickAudioSheetState extends State<QuickAudioSheet> {
     }
   }
 
-  // ── Về thư viện đầy đủ (không cắt nhạc đang phát — ADR-0053) ──
+  // ── Về thư viện đầy đủ (không cắt nhạc đang phát — ADR-0054) ──
   void _openFullLibrary() {
     final nav = Navigator.of(context);
     nav.pop();

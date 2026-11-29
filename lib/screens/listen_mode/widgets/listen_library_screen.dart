@@ -23,7 +23,7 @@ import 'recent_audio_card.dart';
 class ListenLibraryScreen extends StatefulWidget {
   const ListenLibraryScreen({super.key, this.showBackButton});
 
-  /// LISTEN-LIB-UNIFY-001 (ADR-0053) — khi mở như một route đè lên trình phát
+  /// LISTEN-LIB-UNIFY-001 (ADR-0054) — khi mở như một route đè lên trình phát
   /// âm thanh (thay vì xóa bài đang phát) thì hiện nút quay lại + thẻ tiếp tục
   /// phát. `null` = tự quyết theo `canPop`.
   final bool? showBackButton;

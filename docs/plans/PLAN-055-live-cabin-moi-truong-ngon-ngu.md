@@ -291,3 +291,13 @@ Không sweep cache chung hay tự dọn orphan sau crash; ownership thuộc isol
 output. Picker cache, CLI sidecar, invalidation persistent cache khi nguồn thay
 đổi, native memory và đo trước dung lượng trống vẫn cần audit/QA riêng. Chưa
 khẳng định concurrent native Whisper/Nghe hay low-storage trên thiết bị đạt.
+
+
+### 15a. Native stop failure trước khi luyện ghi âm
+
+Sau lệnh Stop thông thường (best-effort), chuẩn bị luyện ghi âm xác nhận Stop
+cả global AudioPlayer và offline TTS không nuốt lỗi. Chỉ trả lease khi 2 lệnh
+native hoàn tất; nếu lỗi, release đúng lease của tác vụ và không mở route/mic.
+Hai test pure-policy bổ sung kiểm delayed stop, failure và owner lồng nhau.
+Không thay thế kiểm tra audible silence/focus trên thiết bị. Tổng đợt storage,
+TTS, scratch và cancellation có 28 test mới; chờ CI head mới.

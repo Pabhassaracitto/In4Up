@@ -223,6 +223,16 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
     ));
   }
 
+  Future<void> _review(CabinSession session) async {
+    await _player.stop();
+    if (!mounted) return;
+    setState(() => _playingId = null);
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CabinSessionReviewScreen(session: session),
+    ));
+    if (mounted) await _reload();
+  }
+
   Future<void> _finishUnsaved(CabinSession s) async {
     await handleFinishedCabinSession(context, s);
     await _reload();
@@ -365,9 +375,7 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
               children: [
                 if (s.entryCount > 0 && (unsaved || hasText))
                   TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => CabinSessionReviewScreen(session: s),
-                    )),
+                    onPressed: () => _review(s),
                     icon: const Icon(Icons.notes_rounded),
                     label: Text(context.uiText('Văn bản')),
                   ),

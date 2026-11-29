@@ -120,6 +120,32 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
     }
   }
 
+  Future<void> _deleteEntry(CabinTranscriptEntry entry) async {
+    final id = entry.id;
+    if (id == null) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text(dialogContext.uiText('Xoá câu này?')),
+      content: Text(dialogContext.uiText(
+          'Câu sẽ bị ẩn khỏi phiên và bản xuất lại; journal vẫn có thể chứa nội dung cũ. Bản sao đã đồng bộ hoặc xuất không thay đổi.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.uiText('Huỷ'))),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(dialogContext.uiText('Xoá'))),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    try {
+      final removed = await CabinSessionStore.instance.mutateEntry(widget.session, id, delete: true);
+      if (!mounted) return;
+      if (!removed) throw StateError('Caption not found');
+      setState(() => _entries = CabinSessionStore.instance.loadEntries(widget.session));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    }
+  }
+
   Future<void> _openPractice(List<CabinTranscriptEntry> entries) async {
     await _player.stop();
     if (!mounted) return;
@@ -202,6 +228,11 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                                       onPressed: entry.id == null ? null : () => _edit(entry),
                                       icon: const Icon(Icons.edit_outlined),
                                       label: Text(context.uiText('Chỉnh sửa')),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: entry.id == null ? null : () => _deleteEntry(entry),
+                                      icon: const Icon(Icons.delete_outline),
+                                      label: Text(context.uiText('Xoá')),
                                     ),
                                     TextButton.icon(
                                       onPressed: () => Clipboard.setData(ClipboardData(

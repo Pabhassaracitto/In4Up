@@ -15,8 +15,9 @@ hủy và stream progress dùng chung; hủy video không được hủy việc 
 - Dùng một `SttServiceFacade.fileSession` riêng cho tác vụ file offline Whisper.
   Progress/hủy/cache thuộc phiên, nhưng mutex Whisper dùng chung giữa mọi facade.
   Phiên không khởi tạo native mic, không fallback remote; chỉ dispose sau khi
-  công việc kết thúc. Không để phiên file tự dispose kho model singleton; khi
-  facade Nghe đóng, trì hoãn dispose kho tới khi phiên file cuối giải phóng.
+  công việc kết thúc. Kho model là singleton vòng đời ứng dụng và tự gộp các
+  lượt initialize đồng thời, kể cả từ màn quản lý; facade Nghe và phiên file
+  không dispose kho, vì các màn khác có thể đang theo dõi hoặc tải model.
 - Dùng `MediaExportService` với host thư mục tạm riêng, không đăng ký thư viện,
   không xuất công khai. `content://` được copy vào đường dẫn tạm duy nhất. Dọn
   sau khi công việc kết thúc; hủy đang copy hoặc đang chạy một lượt native là

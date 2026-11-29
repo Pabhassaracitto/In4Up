@@ -169,9 +169,6 @@ class SttServiceFacade extends ChangeNotifier {
 
   final bool _fileOnly;
   static final AsyncMutex _whisperMutex = AsyncMutex();
-  static int _modelManagerUsers = 0;
-  static bool _disposeModelManagerWhenUnused = false;
-  static Future<void>? _modelManagerInitialization;
 
   // ── Fields ────────────────────────────────────────────────────────────────
   late final SttEngineNative _nativeEngine;
@@ -260,7 +257,6 @@ class SttServiceFacade extends ChangeNotifier {
       if (!_modelManagerCreated) {
         _modelManager = SttModelManager();
         _modelManagerCreated = true;
-        _modelManagerUsers++;
       }
       _lrcConverter = SttLrcConverter();
       _diarizationService = const HeuristicDiarizationService();
@@ -270,13 +266,7 @@ class SttServiceFacade extends ChangeNotifier {
         acceptedFileNames: acceptedModelNames,
       );
 
-      _modelManagerInitialization ??= _modelManager.initialize();
-      try {
-        await _modelManagerInitialization!;
-      } catch (_) {
-        _modelManagerInitialization = null;
-        rethrow;
-      }
+      await _modelManager.initialize();
       if (_disposed) return;
       // Cấu hình model dir cho WhisperSttEngine (registry).
       SttEngineRegistry.configureWhisperModelDir(
@@ -1410,19 +1400,9 @@ class SttServiceFacade extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     if (_nativeEngineCreated) _nativeEngine.dispose();
-    if (_modelManagerCreated) {
-      _modelManagerUsers--;
-      // Other screens can use SttModelManager directly without a facade.
-      // A short-lived file session must never dispose that shared singleton.
-      // Preserve the legacy singleton's disposal, deferring it while a file
-      // session still holds a lease.
-      if (!_fileOnly) _disposeModelManagerWhenUnused = true;
-      if (_modelManagerUsers == 0 && _disposeModelManagerWhenUnused) {
-        _modelManager.dispose();
-        _modelManagerInitialization = null;
-        _disposeModelManagerWhenUnused = false;
-      }
-    }
+    // SttModelManager is app-scoped: settings and other consumers can hold
+    // its streams or downloads without a facade lease. Disposing a screen or
+    // file session must not close or replace it underneath those consumers.
     _progressSubject.close();
     _partialSubject.close();
     if (identical(_instance, this)) _instance = null;

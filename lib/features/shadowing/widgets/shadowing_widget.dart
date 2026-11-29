@@ -6,13 +6,17 @@ import 'package:provider/provider.dart';
 import 'package:in4up_stt/stt_lrc_converter.dart' show LrcLine;
 
 import '../../../providers/player_provider.dart';
+import '../../../providers/text_provider.dart';
 import '../../../screens/understand_mode/understand_provider.dart';
 import '../../shadowing/models/shadowing_result.dart';
 import '../providers/shadowing_provider.dart';
 import '../services/lrc_ab_suggestions.dart';
+import 'pronunciation_diff_view.dart';
 import 'shadowing_analysis_notice.dart';
+import 'shadowing_prompt_card.dart';
 import 'shadowing_sentence_picker.dart';
 import 'waveform_comparison_painter.dart';
+import 'word_feedback_view.dart';
 
 /// Widget chính cho Shadowing Mode
 class ShadowingWidget extends StatefulWidget {
@@ -222,17 +226,53 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
       case ShadowingState.idle:
         return _buildIdleState(shadowing, player, understand);
       case ShadowingState.playingOriginal:
-        return _buildWaitingState(shadowing); // Đang nghe mẫu
+        return _withPrompt(
+          shadowing,
+          _buildWaitingState(shadowing), // Đang nghe mẫu
+          caption: 'Nghe và nhẩm theo câu này',
+        );
       case ShadowingState.countdown:
-        return _buildCountdownState(shadowing);
+        return _withPrompt(
+          shadowing,
+          _buildCountdownState(shadowing),
+          caption: 'Chuẩn bị đọc câu này',
+        );
       case ShadowingState.recording:
-        return _buildRecordingState(shadowing);
+        return _withPrompt(
+          shadowing,
+          _buildRecordingState(shadowing),
+          caption: 'Đọc to, rõ theo câu này',
+          active: true,
+        );
       case ShadowingState.analyzing:
-        return _buildProcessingState();
+        return _withPrompt(
+          shadowing,
+          _buildProcessingState(),
+          caption: 'Câu bạn vừa đọc',
+        );
       case ShadowingState.showingResults:
         return _buildResultState(shadowing);
     }
     //return const SizedBox.shrink();
+  }
+
+  /// PRON-SHADOW-UX-001: câu mẫu KHÔNG bị ẩn khi nghe mẫu/ghi âm/chấm — người
+  /// học shadowing cần nhìn chữ để đọc theo (tab Hiểu vốn đã giữ chữ).
+  Widget _withPrompt(
+    ShadowingProvider shadowing,
+    Widget child, {
+    required String caption,
+    bool active = false,
+  }) {
+    final text = shadowing.practiceText;
+    if (text.trim().isEmpty) return child;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ShadowingPromptCard(text: text, caption: caption, active: active),
+        child,
+      ],
+    );
   }
 
   // ────────────────────────────────────────────────────────────
@@ -347,6 +387,15 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
               trackDuration: trackDuration,
               shadowing: shadowing,
               player: player,
+            ),
+          ],
+
+          // Câu đang luyện hiển thị ĐỦ chữ (picker chỉ 1 dòng, bị cắt).
+          if (hasAudio && shadowing.practiceText.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ShadowingPromptCard(
+              text: shadowing.practiceText,
+              caption: 'Câu đang luyện',
             ),
           ],
 
@@ -721,10 +770,10 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           SizedBox(
-            width: 100,
-            height: 100,
+            width: 64,
+            height: 64,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -737,8 +786,8 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
                   ),
                 ),
                 const Icon(
-                  Icons.hourglass_empty,
-                  size: 32,
+                  Icons.hearing_rounded,
+                  size: 26,
                   color: Color(0xFF2196F3),
                 ),
               ],
@@ -844,7 +893,7 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
             _formatDuration(shadowing.recordedDuration),
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 32,
+              fontSize: 24,
               fontWeight: FontWeight.bold,
               fontFamily: 'monospace',
             ),
@@ -879,6 +928,10 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
     );
   }
 
+  /// PRON-DIFF-001: kết quả ngay sau khi ghi phải trả lời câu người học hỏi
+  /// đầu tiên — "mình sai TỪ nào, ÂM nào?" — chứ không chỉ một chữ cái điểm.
+  /// Thứ tự: điểm gọn → câu tô màu từng từ (chạm để xem từng âm) → nghe mẫu /
+  /// nghe lại mình (so A/B) → sóng âm + chỉ số tham khảo.
   Widget _buildResultState(ShadowingProvider shadowing) {
     final result = shadowing.currentResult;
     if (result == null) return const SizedBox.shrink();
@@ -888,21 +941,43 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
       _revealController.forward();
     }
 
+    final items = WordFeedbackItem.fromResult(result);
+    final phonemeMode =
+        WordFeedbackAnalysis.phonemeModeFor(result.originalText);
+
     return AnimatedBuilder(
       animation: _revealAnimation,
       builder: (context, child) {
         return Opacity(
           opacity: _revealAnimation.value,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Grade display
               _buildGradeDisplay(result),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
+
+              KeyedSubtree(
+                key: const Key('speak-result-word-feedback'),
+                child: WordFeedbackView(
+                  items: items,
+                  phonemeMode: phonemeMode,
+                  extraWordCount: result.extraWordCount,
+                  recognizedText: result.recognizedText,
+                  onSpeakWord: (word) =>
+                      context.read<TextProvider>().speak(word),
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              _buildCompareRow(shadowing),
+
+              const SizedBox(height: 14),
 
               // Waveform comparison
               Container(
-                height: 120,
+                height: 90,
                 decoration: BoxDecoration(
                   color: Colors.black26,
                   borderRadius: BorderRadius.circular(12),
@@ -910,7 +985,7 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: CustomPaint(
-                    size: const Size(double.infinity, 120),
+                    size: const Size(double.infinity, 90),
                     painter: WaveformComparisonPainter(
                       originalWaveform: result.originalWaveform,
                       recordedWaveform: result.userWaveform,
@@ -922,16 +997,9 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-              // Score breakdown
               _buildScoreBreakdown(result),
-
-              const SizedBox(height: 16),
-
-              // Feedbacks
-              // if (result.feedbacks.isNotEmpty)
-              //   _buildFeedbacks(result.feedbacks),
             ],
           ),
         );
@@ -939,41 +1007,113 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
     );
   }
 
+  /// So A/B: nghe mẫu câu ↔ nghe lại chính mình — kỹ thuật cốt lõi của
+  /// shadowing (tự nghe ra khác biệt trước khi nhìn điểm).
+  Widget _buildCompareRow(ShadowingProvider shadowing) {
+    final index = shadowing.selectedSentenceIndex;
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: index >= 0 ? () => shadowing.speakSentence(index) : null,
+            icon: const Icon(Icons.headphones, size: 18),
+            label: const Text('Nghe mẫu'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF64B5F6),
+              side: BorderSide(
+                color: const Color(0xFF64B5F6).withValues(alpha: 0.5),
+              ),
+              minimumSize: const Size(0, 44),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: shadowing.userRecordingPath != null
+                ? () => shadowing.playUserRecording()
+                : null,
+            icon: const Icon(Icons.play_circle_outline, size: 18),
+            label: const Text('Nghe lại bản ghi'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: kDiffCorrect,
+              side: BorderSide(color: kDiffCorrect.withValues(alpha: 0.5)),
+              minimumSize: const Size(0, 44),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildGradeDisplay(ShadowingResult result) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            result.scoreColor.withValues(alpha: 0.3),
-            result.scoreColor.withValues(alpha: 0.1),
+            result.scoreColor.withValues(alpha: 0.25),
+            result.scoreColor.withValues(alpha: 0.08),
           ],
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: result.scoreColor.withValues(alpha: 0.5)),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Text(
-            result.overallGrade, // Sử dụng overallGrade string
-            style: const TextStyle(fontSize: 48),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Grade', // Hoặc mapping từ overallGrade
-            style: TextStyle(
-              color: result.scoreColor,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+          Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: result.scoreColor.withValues(alpha: 0.2),
+              border: Border.all(color: result.scoreColor, width: 2),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${result.overallScorePercent}%',
+                  style: TextStyle(
+                    color: result.scoreColor,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  result.overallGrade,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            context.uiText('${(result.overallScore * 100).round()}%'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.uiText(result.feedbackMessage),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.uiText(
+                    '${result.correctWordCount}/${result.totalWordCount} từ đúng',
+                  ),
+                  style: const TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+              ],
             ),
           ),
         ],
@@ -981,34 +1121,28 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
     );
   }
 
+  /// Chỉ số âm học hiện có chỉ là MỘT độ tương đồng đường bao sóng âm (cao
+  /// độ/năng lượng/nhịp trước đây đều bằng cùng giá trị ⇒ gây hiểu nhầm). Hiện
+  /// đúng một chỉ số "tham khảo" + tempo — trung thực với người học.
   Widget _buildScoreBreakdown(ShadowingResult result) {
     final acoustic = result.acousticAnalysis;
     return Row(
       children: [
         Expanded(
           child: _ScoreItem(
-            label: 'Nhịp điệu',
-            score: acoustic?.rhythmScore ?? 0.0,
-            icon: Icons.music_note,
+            label: 'Độ khớp sóng âm',
+            score: acoustic?.overallScore ?? 0.0,
+            icon: Icons.graphic_eq,
             color: Colors.purple,
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: _ScoreItem(
-            label: 'Cao độ',
-            score: acoustic?.pitchScore ?? 0.0,
-            icon: Icons.timer,
+            label: 'Tempo',
+            score: result.tempoRatio,
+            icon: Icons.speed,
             color: Colors.blue,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _ScoreItem(
-            label: 'Năng lượng',
-            score: acoustic?.energyScore ?? 0.0,
-            icon: Icons.graphic_eq,
-            color: Colors.green,
           ),
         ),
       ],

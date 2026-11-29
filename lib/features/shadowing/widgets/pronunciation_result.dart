@@ -3,8 +3,10 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 
+import '../../../providers/text_provider.dart';
 import '../../shadowing/models/shadowing_result.dart';
-import 'phoneme_display.dart';
+import 'package:provider/provider.dart';
+import 'word_feedback_view.dart';
 
 class PronunciationResultView extends StatelessWidget {
   final ShadowingResult result;
@@ -25,18 +27,20 @@ class PronunciationResultView extends StatelessWidget {
       child: Column(
         children: [
           // Overall Score Card
-          _buildScoreCard(),
+          _buildScoreCard(context),
 
           const SizedBox(height: 20),
 
-          // Word-by-word results
-          ...result.wordResults.map((wordResult) => Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: PhonemeDisplay(
-                  phonemeScores: wordResult.phonemeScores,
-                  word: wordResult.expectedWord,
-                ),
-              )),
+          // PRON-DIFF-001: cùng khối "từng từ / từng âm" với tab Nói (kế thừa
+          // một widget) — trước đây mỗi từ một thẻ PhonemeDisplay mà mọi âm vị
+          // cùng một điểm, không chỉ ra âm nào sai.
+          WordFeedbackView(
+            items: WordFeedbackItem.fromResult(result),
+            phonemeMode: WordFeedbackAnalysis.phonemeModeFor(result.originalText),
+            extraWordCount: result.extraWordCount,
+            recognizedText: result.recognizedText,
+            onSpeakWord: (word) => context.read<TextProvider>().speak(word),
+          ),
 
           const SizedBox(height: 20),
 
@@ -47,7 +51,7 @@ class PronunciationResultView extends StatelessWidget {
     );
   }
 
-  Widget _buildScoreCard() {
+  Widget _buildScoreCard(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -141,7 +145,7 @@ class PronunciationResultView extends StatelessWidget {
             children: [
               _StatItem(
                 icon: Icons.check_circle,
-                label: 'Words',
+                label: 'Từ đúng',
                 value: '${result.correctWordCount}/${result.totalWordCount}',
                 color: const Color(0xFF4CAF50),
               ),
@@ -173,7 +177,7 @@ class PronunciationResultView extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    result.feedbackMessage,
+                    context.uiText(result.feedbackMessage),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 14,
@@ -196,7 +200,7 @@ class PronunciationResultView extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onPlayRecording,
               icon: const Icon(Icons.play_circle_outline),
-              label: const Text('Play Recording'),
+              label: const Text('Nghe lại bản ghi'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.green,
                 side: const BorderSide(color: Colors.green),
@@ -211,7 +215,7 @@ class PronunciationResultView extends StatelessWidget {
             child: ElevatedButton.icon(
               onPressed: onTryAgain,
               icon: const Icon(Icons.refresh),
-              label: const Text('Try Again'),
+              label: const Text('Thử lại'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF9C27B0),
                 padding: const EdgeInsets.symmetric(vertical: 14),

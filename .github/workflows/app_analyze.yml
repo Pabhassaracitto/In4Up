@@ -1089,7 +1089,8 @@ jobs:
         run: |
           set +e
           files=""
-          for f in test/read_mode/read_text_action_runner_test.dart \
+          for f in test/read_mode/dictionary_phrase_candidates_test.dart \
+                   test/read_mode/read_text_action_runner_test.dart \
                    test/read_mode/word_range_selection_test.dart \
                    test/read_mode/focus_title_and_scroll_test.dart \
                    test/read_mode/line_edit_gesture_test.dart \

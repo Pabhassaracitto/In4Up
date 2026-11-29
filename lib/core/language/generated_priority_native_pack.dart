@@ -7826,6 +7826,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'วลี',
     'ja': '句',
   },
+  'Cụm từ trong từ điển': {
+    'en': 'Phrases in your dictionaries',
+    'zh': '词典中的词组',
+    'zh_TW': '字典中的詞組',
+    'hi': 'आपके शब्दकोशों में वाक्यांश',
+    'si': 'ඔබේ ශබ්දකෝෂවල වාක්‍ය ඛණ්ඩ',
+    'my': 'သင့်အဘိဓာန်များရှိ စကားစုများ',
+    'th': 'วลีในพจนานุกรมของคุณ',
+    'ja': '辞書にある語句',
+  },
   'Cụm từ:': {
     'en': 'Phrases:',
     'zh': '短语：',

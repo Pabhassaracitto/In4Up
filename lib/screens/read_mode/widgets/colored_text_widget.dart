@@ -16,6 +16,7 @@ import '../../../models/word_color_style.dart';
 import '../../../providers/text_provider.dart';
 import '../services/read_text_action_runner.dart';
 import '../services/word_range_selection.dart';
+import '../services/dictionary_phrase_candidates.dart';
 import '../sheets/word_actions_sheet.dart';
 import 'read_text_action_hooks.dart';
 import 'read_word_ipa.dart';
@@ -319,6 +320,13 @@ class _ColoredTextWidgetState extends State<ColoredTextWidget> {
       lineIndex: widget.lineIndex,
       wordIndex: index,
       anchorRect: _wordRect(index),
+      phraseCandidates: dictionaryPhraseCandidates(
+        content: widget.lineIndex >= 0 && widget.lineIndex < context.read<TextProvider>().lines.length
+            ? context.read<TextProvider>().lines[widget.lineIndex].content
+            : '',
+        words: widget.words.map((w) => w.word).toList(growable: false),
+        wordIndex: index,
+      ),
       onSelectMore: () => _startSelection(index),
     );
   }

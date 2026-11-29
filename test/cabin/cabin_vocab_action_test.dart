@@ -39,6 +39,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: CabinVocabAction(
         session: session, entry: const CabinTranscriptEntry(offset: Duration.zero, sourceText: ' '),
         beforeOpen: () async {}))));
-    expect(tester.widget<TextButton>(find.byType(TextButton)).onPressed, isNull);
+    expect(tester.widget<TextButton>(find.byWidgetPredicate((widget) => widget is TextButton)).onPressed, isNull);
   });
 }

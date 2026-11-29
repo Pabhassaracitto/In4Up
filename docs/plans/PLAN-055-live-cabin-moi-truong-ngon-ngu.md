@@ -161,3 +161,30 @@ endMs cũ/lỗi, recorder/journal mutation/export, preflight timestamp và fallb
 Bản dịch mới đủ 8 locale; Flutter chỉ xác minh qua CI vì sandbox không có SDK.
 PLAN-055 vẫn doing: còn shadowing ghi âm, highlight riêng từ, tách TTS, cache /
 đồng thời STT, low-storage, accessibility và nghiệm thu Android/Windows thực tế.
+
+
+## 11. PR #246 — luyện nói ghi/nghe lại cục bộ (đang review)
+
+Nối từ bài luyện tới một màn cho câu nguồn cố định: nghe mẫu một lần theo mốc
+cuối STT/mốc kế tiếp ước lượng (nếu có WAV), chủ động ghi tối đa 30 giây và nghe
+bản thu của mình. Phiên chỉ có chữ vẫn ghi/nghe lại được. Không gọi STT, TTS,
+chấm phát âm, history hay đổi lịch ôn. Không hiển thị waveform giả. Dùng `record`,
+`just_audio` và CabinPlaybackQueue hiện có, không nhúng ShadowingProvider tự chấm.
+
+Quyền micro chỉ hỏi khi nhấn Ghi âm. Bản WAV trong thư mục cache riêng từng lần
+thu; ghi lại thay bản cũ. Thoát bình thường chờ dừng/dispose/xóa; báo nếu xóa lỗi.
+Không đụng WAV phiên gốc hay thư mục thu khác, không dùng đường dẫn native trả về
+để xóa. Crash/kill có thể để lại cache, chưa có chính sách dọn orphan tự động.
+
+Reservation đồng bộ chặn cả hai chiều giữa màn luyện và Cabin đang chạy/tạm dừng/
+đang khởi động; giữ reservation tới khi teardown xong. Dừng player và TTS hiện tại
+trước khi mở màn. Lifecycle ra nền dừng ghi/phát, không tự resume. Hàng đợi và
+invalidation chặn grant/load/start cũ khởi động lại sau stop/close. Đây chưa phải
+tách TTS hay bộ phân xử âm thanh toàn ứng dụng. Xem ADR-0055 chờ review.
+
+23 test mới (controller, gate, đĩa thật và widget) được bổ sung vào `test/cabin/`
+đã có trong CI; chưa coi là đã chạy cho tới CI mới xác nhận. Pack 4.139 × 8 và
+sàn locale kiểm tra tại sandbox; không có Flutter SDK local. Generator legacy
+fallback còn lỗi stale override từ nền, không hạ guard hoặc xóa catalog để né.
+PLAN-055 vẫn doing: highlight riêng từ, TTS isolation, cache/đồng thời STT,
+low-storage, orphan cache, accessibility và QA Android/Windows còn mở.

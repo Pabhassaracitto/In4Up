@@ -4,6 +4,10 @@ import 'dart:io';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../tts/tts_service.dart';
+import 'cabin_shadowing_screen.dart';
+import '../services/cabin_shadowing_audio.dart';
+import '../services/cabin_shadowing_controller.dart';
 import '../models/cabin_caption.dart';
 import '../widgets/cabin_study_action.dart';
 import '../widgets/cabin_vocab_action.dart';
@@ -103,6 +107,45 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
     }
   }
 
+  Future<void> _shadow(CabinTranscriptEntry entry) async {
+    final cabin = SttsCabinService();
+    if (!cabin.reservePracticeAudio()) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
+          'Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.'))));
+      return;
+    }
+    CabinShadowingController? controller;
+    var cleaned = true;
+    try {
+      await _stopPlayback();
+      await TtsService().stop();
+      if (!mounted) return;
+      controller = CabinShadowingController(
+        recorder: CabinLocalShadowingRecorder(),
+        playback: CabinLocalShadowingPlayback(),
+        createFiles: CabinLocalShadowingFiles.create,
+        captureBusy: () => cabin.captureBusy,
+      );
+      final end = _deck.repeatEnd(widget.timeline, widget.session.duration);
+      final hasAudio = widget.session.hasAudio && File(widget.session.audioPath).existsSync();
+      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
+          CabinShadowingScreen(controller: controller!, sourceText: entry.sourceText,
+              audioPath: hasAudio && end != null ? widget.session.audioPath : null,
+              start: entry.offset, end: end)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    } finally {
+      if (controller != null) {
+        cleaned = await controller.close();
+        controller.dispose();
+      }
+      cabin.releasePracticeAudio();
+      if (!cleaned && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.uiText('Không thể xóa bản thu tạm. Hãy kiểm tra bộ nhớ đệm của ứng dụng.'))));
+    }
+  }
+
   void _move(bool forward) {
     unawaited(_stopPlayback());
     setState(() {
@@ -174,6 +217,11 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
                   label: Text('${context.uiText('Bản dịch')} · ${context.uiText('Giọng máy')}'),
                 ),
               ],
+              TextButton.icon(
+                onPressed: () => _shadow(entry),
+                icon: const Icon(Icons.mic),
+                label: Text(context.uiText('Luyện nói và nghe lại')),
+              ),
               CabinStudyAction(session: widget.session, entry: entry,
                   beforeOpen: _stopPlayback),
               CabinVocabAction(session: widget.session, entry: entry,

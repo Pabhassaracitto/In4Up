@@ -10829,6 +10829,8 @@ rename class công khai vì private identifier là library-scoped:
 
 - 2026-11-29 | 17:57 UTC | doing→doing | agent `arena/8f353863-in4up` | sau PR #244 (`f2c66992`): lưu từ/cụm vào VocabularyProvider với anchor Cabin, giữ 3 kỹ năng; bảo toàn endMs STT qua journal/edit/export và dùng khi lặp; gom thao tác phụ; ADR-0054 + 18 test mới, chờ CI/review/QA. Shadowing ghi âm, TTS isolation và low-storage còn mở.
 
+- 2026-11-29 | 18:26 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: thêm ghi/nghe lại Cabin cục bộ tối đa 30 giây, reservation loại trừ live capture, teardown/xóa cache thuộc sở hữu; không STT/chấm điểm/lịch ôn. ADR-0055 + 23 test mới, chờ CI/review/QA; PLAN-055 chưa hoàn tất.
+
 ### DICT-VI-PHRASE-001 — Tra từ ghép tiếng Việt theo ngữ cảnh
 - Nguồn: người dùng yêu cầu chạm “hội” hoặc “thoại” và tra được “hội thoại”.
 - Trạng thái: proposed — gợi ý ở tab Đọc và tra lựa chọn PDF/Web/PROCESS_TEXT đang thử nghiệm; còn CI, review và QA dữ liệu/máy thật.

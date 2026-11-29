@@ -4397,5 +4397,13 @@
   "Nhập đúng một từ/cụm có trong câu nguồn.": "Enter a word/phrase exactly as it appears in the source.",
   "Bản sao văn bản được lưu riêng; xóa phiên Cabin không xóa từ đã lưu.": "The text copy is stored separately; deleting the Cabin session will not delete saved vocabulary.",
   "Đã lưu từ/cụm từ kèm nguồn Cabin.": "Word/phrase saved with its Cabin source.",
-  "Lặp theo mốc cuối do STT cung cấp; ranh giới câu vẫn là ước lượng.": "Repeat to the STT-reported end; sentence boundaries are still estimates."
+  "Lặp theo mốc cuối do STT cung cấp; ranh giới câu vẫn là ước lượng.": "Repeat to the STT-reported end; sentence boundaries are still estimates.",
+  "Luyện nói và nghe lại": "Record and replay practice",
+  "Ghi tối đa 30 giây. Bản thu tạm sẽ bị xóa khi đóng; không chấm điểm.": "Record up to 30 seconds. The temporary take is deleted on close; no scoring.",
+  "Cần quyền micro để ghi âm. Hãy kiểm tra quyền và thử lại.": "Microphone permission is needed to record. Check permissions and try again.",
+  "Không thể hoàn tất. Hãy dừng phiên Cabin, kiểm tra micro và thử lại.": "Could not finish. Stop the Cabin session, check your microphone and try again.",
+  "Nghe bản thu của tôi": "Listen to my recording",
+  "Không thể xóa bản thu tạm. Hãy kiểm tra bộ nhớ đệm của ứng dụng.": "Could not delete the temporary recording. Please check the app cache.",
+  "Đóng luyện nói trước khi bắt đầu phiên Cabin.": "Close speaking practice before starting a Cabin session.",
+  "Ranh giới đoạn mẫu chỉ là ước lượng.": "Sample boundaries are estimates only."
 }

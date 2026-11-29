@@ -25,6 +25,7 @@ import '../services/video_library_service.dart';
 import '../services/video_transcript_store.dart';
 import 'video_subtitle_edit_dialog.dart';
 import 'video_subtitle_sheet.dart';
+import 'video_transcript_confirmation.dart';
 import 'video_transcription_dialog.dart';
 
 class VideoPlayerScreen extends StatefulWidget {
@@ -291,6 +292,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             onEdit: _usingGenerated ? (index) => Navigator.pop(sheetContext, index) : null,
             onToggleSource: _generatedTranscript == null || _originalCues.isEmpty
                 ? null : () => Navigator.pop(sheetContext, 'toggle'),
+            onRestorePrevious: _generatedTranscript?.hasPrevious == true
+                ? () => Navigator.pop(sheetContext, 'restore') : null,
             usingGenerated: _usingGenerated,
             onCreateInListen: widget.onOpenAudioInListen == null
                 ? null : () => Navigator.pop(sheetContext, 'listen'),
@@ -299,6 +302,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       );
       if (!mounted || action == null) return;
       if (action == 'generate') {
+        if (_generatedTranscript != null || _originalCues.isNotEmpty) {
+          final confirmed = await confirmVideoTranscriptReplacement(context);
+          if (!mounted) return;
+          if (!confirmed) continue;
+        }
         await controller.pause();
         if (!mounted) return;
         final cues = await showVideoTranscriptionDialog(
@@ -314,6 +322,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           final cues = [..._cues]..[action] = edited;
           cues.sort((a, b) => a.start.compareTo(b.start));
           await _saveGeneratedTranscript(cues);
+        }
+      } else if (action == 'restore') {
+        try {
+          final restored = await VideoTranscriptStore.instance.restorePrevious(widget.video);
+          if (!mounted) return;
+          setState(() {
+            _generatedTranscript = restored;
+            _usingGenerated = true;
+            _cues = restored.cues;
+            _currentCue = SubtitleParser.cueAt(_cues, controller.value.position);
+          });
+        } catch (error) {
+          debugPrint('[Video] restore transcript failed: $error');
+          if (mounted) _subtitleSaveError();
         }
       } else if (action == 'toggle') {
         try {
@@ -341,9 +363,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   Future<void> _saveGeneratedTranscript(List<SubtitleCue> cues) async {
     try {
       await VideoTranscriptStore.instance.save(widget.video, cues);
+      final saved = await VideoTranscriptStore.instance.load(widget.video);
+      if (saved == null) throw StateError('Saved transcript unavailable');
       if (!mounted) return;
       setState(() {
-        _generatedTranscript = VideoTranscript(cues: cues, enabled: true);
+        _generatedTranscript = saved;
         _usingGenerated = true;
         _cues = cues;
         _currentCue = SubtitleParser.cueAt(cues, _controller?.value.position ?? Duration.zero);

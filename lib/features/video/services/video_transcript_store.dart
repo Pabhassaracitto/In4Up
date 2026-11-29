@@ -33,9 +33,15 @@ class VideoTranscriptStore {
     final pointer = File(p.join(directory.path, 'current.json'));
     if (!await pointer.exists()) return null;
     final index = jsonDecode(await pointer.readAsString()) as Map<String, dynamic>;
-    final revision = index['revision'];
+    return _readRevision(video, directory, index['revision'],
+        enabled: index['enabled'] == true,
+        hasPrevious: index['previous'] is String && index['previous'] != index['revision']);
+  }
+
+  Future<VideoTranscript?> _readRevision(VideoInfo video, Directory directory, Object? revision,
+      {required bool enabled, bool hasPrevious = false}) async {
     // Never let an index escape the app-owned directory.
-    if (revision is! String || !RegExp(r'^[a-f0-9-]+\.json$').hasMatch(revision)) {
+    if (revision is! String || !RegExp(r'^[a-f0-9]{64}\.json$').hasMatch(revision)) {
       throw const FormatException('Invalid transcript revision');
     }
     final content = await File(p.join(directory.path, revision)).readAsString();
@@ -59,7 +65,7 @@ class VideoTranscriptStore {
       );
     }).toList();
     _validate(cues);
-    return VideoTranscript(cues: cues, enabled: index['enabled'] == true);
+    return VideoTranscript(cues: cues, enabled: enabled, hasPrevious: hasPrevious);
   }
 
   Future<void> save(VideoInfo video, List<SubtitleCue> cues, {bool enabled = true}) =>
@@ -89,7 +95,18 @@ class VideoTranscriptStore {
             if (await temporary.exists()) await temporary.delete();
           }
         }
-        await _writePointer(dir, revision, enabled);
+        String? previous;
+        final pointer = File(p.join(dir.path, 'current.json'));
+        if (await pointer.exists()) {
+          final oldIndex = jsonDecode(await pointer.readAsString()) as Map<String, dynamic>;
+          final oldRevision = oldIndex['revision'];
+          // Preserve only a verified revision belonging to this version of the video.
+          final old = await _readRevision(video, dir, oldRevision, enabled: true);
+          if (old != null) {
+            previous = oldRevision == revision ? oldIndex['previous'] as String? : oldRevision as String;
+          }
+        }
+        await _writePointer(dir, revision, enabled, previous: previous);
       });
 
   Future<void> setEnabled(VideoInfo video, bool enabled) =>
@@ -99,13 +116,36 @@ class VideoTranscriptStore {
         final dir = await _videoDirectory(video.id);
         final pointer = File(p.join(dir.path, 'current.json'));
         final index = jsonDecode(await pointer.readAsString()) as Map<String, dynamic>;
-        await _writePointer(dir, index['revision'] as String, enabled);
+        await _writePointer(dir, index['revision'] as String, enabled,
+            previous: index['previous'] as String?);
       });
 
-  Future<void> _writePointer(Directory dir, String revision, bool enabled) async {
+  /// Atomically swap the current and previous revisions after validating both.
+  Future<VideoTranscript> restorePrevious(VideoInfo video) {
+    late VideoTranscript restored;
+    return _serialized(video.id, () async {
+      final dir = await _videoDirectory(video.id);
+      final pointer = File(p.join(dir.path, 'current.json'));
+      final index = jsonDecode(await pointer.readAsString()) as Map<String, dynamic>;
+      final current = index['revision'];
+      final previous = index['previous'];
+      if (current == previous ||
+          await _readRevision(video, dir, current, enabled: true) == null) {
+        throw StateError('Current transcript unavailable');
+      }
+      final result = await _readRevision(video, dir, previous, enabled: true, hasPrevious: true);
+      if (result == null) throw StateError('Previous transcript unavailable');
+      await _writePointer(dir, previous as String, true, previous: current as String);
+      restored = result;
+    }).then((_) => restored);
+  }
+
+  Future<void> _writePointer(Directory dir, String revision, bool enabled, {String? previous}) async {
     final temp = File(p.join(dir.path, 'current-${DateTime.now().microsecondsSinceEpoch}.tmp'));
     try {
-      await temp.writeAsString(jsonEncode({'revision': revision, 'enabled': enabled}), flush: true);
+      await temp.writeAsString(jsonEncode({
+        'revision': revision, 'enabled': enabled, if (previous != null) 'previous': previous,
+      }), flush: true);
       await temp.rename(p.join(dir.path, 'current.json'));
     } finally {
       if (await temp.exists()) await temp.delete();
@@ -131,7 +171,8 @@ class VideoTranscriptStore {
 }
 
 class VideoTranscript {
-  const VideoTranscript({required this.cues, required this.enabled});
+  const VideoTranscript({required this.cues, required this.enabled, this.hasPrevious = false});
   final List<SubtitleCue> cues;
   final bool enabled;
+  final bool hasPrevious;
 }

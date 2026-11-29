@@ -24,7 +24,9 @@ hủy và stream progress dùng chung; hủy video không được hủy việc 
 - Lưu cue start/end/text ở thư mục app theo SHA-256 của `VideoInfo.id`, xác minh
   lại id và metadata kích thước/ngày sửa khi biết. Mỗi lần tạo/chỉnh ghi revision
   bất biến rồi chuyển con trỏ; video và phụ đề ngoài không bị ghi đè. Người dùng
-  có thể chuyển về phụ đề gốc. Metadata không phải fingerprint nội dung đầy đủ:
+  có thể chuyển về phụ đề gốc và hoán đổi với revision tự tạo liền trước (không
+  phải giao diện duyệt toàn bộ lịch sử). Các revision cũ từ trước phiên bản hỗ
+  trợ con trỏ trước đó chưa tự xuất hiện trong nút khôi phục. Metadata không phải fingerprint nội dung đầy đủ:
   nếu nguồn bị thay thế mà metadata không có hoặc không đổi, vẫn có rủi ro nhận
   nhầm và cần thiết kế identity mạnh hơn trong giai đoạn sau.
 - Kết quả do người dùng chủ động tạo mới, là lời tự động không đảm bảo đúng. UI

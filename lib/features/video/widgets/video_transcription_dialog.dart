@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up_stt/models/stt_model_info.dart';
+import 'package:in4up/screens/settings/stt_model_settings_screen.dart';
 
 import '../../media_tools/models/media_export_models.dart';
 import '../../media_tools/services/media_ffmpeg_engine.dart';
@@ -12,8 +13,10 @@ import '../services/video_transcription_job.dart';
 /// Explicit offline-only settings. No remote fallback is used.
 Future<List<SubtitleCue>?> showVideoTranscriptionDialog(
   BuildContext context,
-  VideoInfo video,
-) async {
+  VideoInfo video, {
+  VideoTranscriptionJob Function()? jobFactory,
+  WidgetBuilder? modelManagerBuilder,
+}) async {
   String language = 'auto';
   WhisperModelLevel? model;
   final selected = await showDialog<_TranscriptionOptions>(
@@ -68,11 +71,22 @@ Future<List<SubtitleCue>?> showVideoTranscriptionDialog(
     ),
   );
   if (selected == null || !context.mounted) return null;
-  return showDialog<List<SubtitleCue>>(
+  final result = await showDialog<_TranscriptionResult>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _VideoTranscriptionProgress(video: video, language: selected.language, model: selected.model),
+    builder: (_) => _VideoTranscriptionProgress(
+      video: video, language: selected.language, model: selected.model,
+      job: jobFactory?.call() ?? VideoTranscriptionJob(),
+    ),
   );
+  if (!context.mounted) return null;
+  if (result?.openModels == true) {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: modelManagerBuilder ?? (_) => const SttModelSettingsScreen(),
+    ));
+    return null;
+  }
+  return result?.cues;
 }
 
 class _TranscriptionOptions {
@@ -81,18 +95,25 @@ class _TranscriptionOptions {
   final WhisperModelLevel? model;
 }
 
+class _TranscriptionResult {
+  const _TranscriptionResult({this.cues, this.openModels = false});
+  final List<SubtitleCue>? cues;
+  final bool openModels;
+}
+
 class _VideoTranscriptionProgress extends StatefulWidget {
-  const _VideoTranscriptionProgress({required this.video, required this.language, this.model});
+  const _VideoTranscriptionProgress({required this.video, required this.language, required this.job, this.model});
   final VideoInfo video;
   final String language;
   final WhisperModelLevel? model;
+  final VideoTranscriptionJob job;
 
   @override
   State<_VideoTranscriptionProgress> createState() => _VideoTranscriptionProgressState();
 }
 
 class _VideoTranscriptionProgressState extends State<_VideoTranscriptionProgress> {
-  final _job = VideoTranscriptionJob();
+  VideoTranscriptionJob get _job => widget.job;
   VideoTranscriptionPhase _phase = VideoTranscriptionPhase.preparing;
   double? _fraction;
   bool _running = true;
@@ -117,7 +138,7 @@ class _VideoTranscriptionProgressState extends State<_VideoTranscriptionProgress
       setState(() => _running = false);
       // PopScope observes the rebuilt canPop before the route is dismissed.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.pop(context, accepted ? cues : null);
+        if (mounted) Navigator.pop(context, accepted ? _TranscriptionResult(cues: cues) : null);
       });
     } catch (error) {
       if (!mounted) return;
@@ -186,10 +207,6 @@ class _VideoTranscriptionProgressState extends State<_VideoTranscriptionProgress
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(context.uiText(_errorKey ?? (_cancelling ? 'Đang hủy...' : phaseKey))),
-            if (_errorKey == 'Chưa có model') ...[
-              const SizedBox(height: 8),
-              Text(context.uiText('Mở Quản lý Model AI')),
-            ],
             if (_running) ...[
               const SizedBox(height: 16),
               LinearProgressIndicator(value: _cancelling ? null : _fraction),
@@ -197,6 +214,11 @@ class _VideoTranscriptionProgressState extends State<_VideoTranscriptionProgress
           ],
         ),
         actions: [
+          if (!_running && _errorKey == 'Chưa có model')
+            TextButton(
+              onPressed: () => Navigator.pop(context, const _TranscriptionResult(openModels: true)),
+              child: Text(context.uiText('Mở Quản lý Model AI')),
+            ),
           if (_running)
             TextButton(
               onPressed: _cancelling ? null : () {

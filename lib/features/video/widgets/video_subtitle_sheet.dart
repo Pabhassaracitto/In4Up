@@ -17,6 +17,7 @@ class VideoSubtitleSheet extends StatelessWidget {
     this.onGenerate,
     this.onEdit,
     this.onToggleSource,
+    this.onRestorePrevious,
     this.usingGenerated = false,
   });
 
@@ -27,6 +28,7 @@ class VideoSubtitleSheet extends StatelessWidget {
   final VoidCallback? onGenerate;
   final ValueChanged<int>? onEdit;
   final VoidCallback? onToggleSource;
+  final VoidCallback? onRestorePrevious;
   final bool usingGenerated;
 
   static String _time(Duration value) {
@@ -65,6 +67,11 @@ class VideoSubtitleSheet extends StatelessWidget {
                   TextButton(
                     onPressed: onToggleSource,
                     child: Text(context.uiText(usingGenerated ? 'Bản gốc' : 'Lời tạo tự động')),
+                  ),
+                if (onRestorePrevious != null)
+                  TextButton(
+                    onPressed: onRestorePrevious,
+                    child: Text(context.uiText('Khôi phục lời trước')),
                   ),
                 if (onCreateInListen != null)
                   TextButton.icon(

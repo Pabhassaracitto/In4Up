@@ -21,7 +21,7 @@
 | 2 | Tạo lời, chọn ngôn ngữ + model đã cài | Tách audio và nhận diện có trạng thái; kết quả có mốc start/end hợp lý; video/phụ đề gốc không đổi. Lời có thể sai, phải kiểm bằng tai. |
 | 3 | Chỉnh nội dung + mốc một câu; đóng và mở lại video | Bản chỉnh vẫn hiển thị; tua vào câu và lặp câu khớp khoảng đã chỉnh. |
 | 4 | Video có phụ đề gốc: đổi qua lại giữa bản gốc và bản tự tạo; mở lại | Nguồn được chọn vẫn giữ; file phụ đề gốc không bị ghi đè. |
-| 5 | Tạo lại khi đã có bản tự tạo | Không mất revision trước; nếu tạo thất bại hoặc hủy, bản đang dùng không đổi. |
+| 5 | Tạo lại khi đã có bản tự tạo; hủy xác nhận, rồi xác nhận tạo và dùng Khôi phục lời trước | Hủy xác nhận không bắt đầu tạo; sau thành công có thể hoán đổi giữa bản mới và revision liền trước, kể cả sau mở lại. Nếu tạo thất bại hoặc hủy, bản đang dùng không đổi. |
 | 6 | Chọn model chưa cài, model EN với ngôn ngữ không phải English | Báo thiếu model/sai ngôn ngữ, không chạy STT hay ghi lời giả. |
 | 7 | Video câm, mất quyền URI, codec không hỗ trợ, thiếu FFmpeg hoặc hết dung lượng | Báo lỗi; không có transcript mới; không xóa video/nguồn cũ. |
 | 8 | Hủy khi copy, xuất audio, đang chờ Whisper, đang xử lý | Không lưu kết quả bị hủy; có thể phải đợi thao tác native hiện tại kết thúc; sau đó tệp tạm của job được dọn. |

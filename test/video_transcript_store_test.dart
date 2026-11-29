@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,34 @@ void main() {
     expect((await store.load(source))!.enabled, isFalse);
     await store.setEnabled(source, true);
     expect((await store.load(source))!.enabled, isTrue);
+  });
+
+  test('restore swaps verified previous revision and persists across reopen and toggle', () async {
+    final source = video('a');
+    await store.save(source, first);
+    expect((await store.load(source))!.hasPrevious, isFalse);
+    await store.save(source, edited);
+    expect((await store.load(source))!.hasPrevious, isTrue);
+    await store.setEnabled(source, false);
+    final restored = await store.restorePrevious(source);
+    expect(restored.enabled, isTrue);
+    expect(restored.cues.single.text, 'hello');
+    final reopened = VideoTranscriptStore(directory: () async => dir);
+    expect((await reopened.load(source))!.cues.single.text, 'hello');
+    expect((await reopened.restorePrevious(source)).cues.single.text, 'corrected');
+    await reopened.save(source, edited);
+    expect((await reopened.load(source))!.hasPrevious, isTrue);
+  });
+
+  test('invalid previous pointer leaves current transcript intact', () async {
+    final source = video('a');
+    await store.save(source, first);
+    final pointer = await dir.list(recursive: true).where((f) => f.path.endsWith('current.json')).first;
+    final data = jsonDecode(await File(pointer.path).readAsString()) as Map<String, dynamic>;
+    data['previous'] = '../secret.json';
+    await File(pointer.path).writeAsString(jsonEncode(data));
+    await expectLater(store.restorePrevious(source), throwsFormatException);
+    expect((await store.load(source))!.cues.single.text, 'hello');
   });
 
   test('identity uses video id and refuses known replacement', () async {

@@ -25,6 +25,9 @@ void main() {
       'Không lưu được lời tạo tự động',
       'Model này chỉ nhận tiếng Anh. Hãy chọn English hoặc model đa ngữ.',
       'Video đã thay đổi trong khi tạo lời. Hãy thử lại.',
+      'Tạo lời mới?',
+      'Lời mới sẽ thay phần phụ đề đang hiển thị sau khi tạo thành công. Phụ đề gốc không bị thay đổi; bản lời tạo trước đó có thể khôi phục.',
+      'Khôi phục lời trước',
     ];
     for (final key in keys) {
       for (final locale in ['en', 'hi', 'zh', 'zh_TW', 'si', 'my', 'th', 'ja', 'de']) {
@@ -67,6 +70,7 @@ void main() {
     addTearDown(player.dispose);
     int? edited;
     var toggled = false;
+    var restored = false;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: VideoSubtitleSheet(
       cues: cues,
       player: player,
@@ -74,12 +78,15 @@ void main() {
       usingGenerated: true,
       onEdit: (index) => edited = index,
       onToggleSource: () => toggled = true,
+      onRestorePrevious: () => restored = true,
     ))));
     expect(find.text('Auto-generated transcript'), findsOneWidget);
     await tester.tap(find.byTooltip('Edit').first);
     expect(edited, 0);
     await tester.tap(find.text('Original'));
     expect(toggled, isTrue);
+    await tester.tap(find.text('Restore previous transcript'));
+    expect(restored, isTrue);
   });
 
   testWidgets('empty subtitles show an empty state and optional Listen action',

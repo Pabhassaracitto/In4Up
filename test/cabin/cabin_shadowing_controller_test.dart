@@ -90,7 +90,7 @@ void main() {
   tearDown(() async {
     recorder.failStop = false;
     files.failDelete = false;
-    await controller.close();
+    await controller.close().timeout(const Duration(seconds: 5));
     controller.dispose();
   });
 
@@ -272,12 +272,24 @@ void main() {
     expect(files.deletes, 1);
   });
 
-  testWidgets('recording limit stops automatically but does not score', (tester) async {
+  test('recording limit stops automatically but does not score', () async {
+    expect(controller.recordingLimit, const Duration(seconds: 30));
+    await controller.close();
+    controller.dispose();
+    controller = CabinShadowingController(recorder: recorder, playback: playback,
+        createFiles: () async => files, captureBusy: () => false,
+        recordingLimit: const Duration(milliseconds: 10));
+    final stopped = Completer<void>();
+    controller.addListener(() {
+      if (controller.state == CabinShadowingState.idle && !stopped.isCompleted) {
+        stopped.complete();
+      }
+    });
+    final previousStops = recorder.events.where((e) => e == 'stop').length;
     await controller.startRecording();
-    await tester.pump(const Duration(seconds: 30));
-    await tester.pump();
+    await stopped.future.timeout(const Duration(seconds: 2));
     expect(controller.state, CabinShadowingState.idle);
     expect(controller.hasTake, isTrue);
-    expect(recorder.events.where((e) => e == 'stop'), hasLength(1));
-  }, timeout: const Timeout(Duration(seconds: 30)));
+    expect(recorder.events.where((e) => e == 'stop').length, previousStops + 1);
+  });
 }

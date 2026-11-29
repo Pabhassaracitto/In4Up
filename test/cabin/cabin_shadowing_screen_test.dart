@@ -53,8 +53,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(recorder.permissions, 0);
     expect(find.text('Original source'), findsOneWidget);
-    await controller.startRecording();
+    final starting = controller.startRecording();
     await tester.pump();
+    await starting;
     await tester.tap(find.byType(BackButton));
     // An indeterminate recording indicator is still animating, so use bounded pumps.
     await tester.pump();
@@ -79,8 +80,9 @@ void main() {
         playback: _Playback(), captureBusy: () => false, createFiles: () async => files);
     await tester.pumpWidget(MaterialApp(home: CabinShadowingScreen(
         controller: controller, sourceText: 'Original source')));
-    await controller.startRecording();
+    final starting = controller.startRecording();
     await tester.pump();
+    await starting;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump();
     expect(controller.state, CabinShadowingState.idle);
@@ -88,7 +90,9 @@ void main() {
     await tester.pump();
     expect(controller.state, CabinShadowingState.idle);
     await tester.pumpWidget(const SizedBox.shrink());
-    await controller.close();
+    final closing = controller.close();
+    await tester.pump();
+    await closing;
     controller.dispose();
   }, timeout: const Timeout(Duration(seconds: 30)));
 }

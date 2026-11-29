@@ -165,9 +165,19 @@ class SttServiceFacade extends ChangeNotifier {
   /// Call dispose only after the session's in-flight work has completed.
   factory SttServiceFacade.fileSession() => SttServiceFacade._internal(fileOnly: true);
 
-  SttServiceFacade._internal({bool fileOnly = false}) : _fileOnly = fileOnly;
+  /// Exercise the real queue and cancellation without loading a native model.
+  @visibleForTesting
+  factory SttServiceFacade.testFileSession(
+    Future<SttResult> Function(String, SttConfig) runner,
+  ) => SttServiceFacade._internal(fileOnly: true, testWhisperRunner: runner);
+
+  SttServiceFacade._internal({
+    bool fileOnly = false,
+    Future<SttResult> Function(String, SttConfig)? testWhisperRunner,
+  }) : _fileOnly = fileOnly, _testWhisperRunner = testWhisperRunner;
 
   final bool _fileOnly;
+  final Future<SttResult> Function(String, SttConfig)? _testWhisperRunner;
   static final AsyncMutex _whisperMutex = AsyncMutex();
 
   // ── Fields ────────────────────────────────────────────────────────────────
@@ -645,7 +655,9 @@ class SttServiceFacade extends ChangeNotifier {
         }
         return HeavyTaskMonitor.instance.track(
           HeavyTaskKind.sttWhisper,
-          () => _runWhisperViaIsolate(
+          () => _testWhisperRunner != null
+              ? _testWhisperRunner(audioPath, config)
+              : _runWhisperViaIsolate(
             audioPath: audioPath,
             config: config,
             lrcOutputPath: lrcOutputPath,

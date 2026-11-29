@@ -301,3 +301,27 @@ native hoàn tất; nếu lỗi, release đúng lease của tác vụ và không
 Hai test pure-policy bổ sung kiểm delayed stop, failure và owner lồng nhau.
 Không thay thế kiểm tra audible silence/focus trên thiết bị. Tổng đợt storage,
 TTS, scratch và cancellation có 28 test mới; chờ CI head mới.
+
+
+## 17. Checkpoint kiểm chứng storage / TTS / STT — 2026-11-29
+
+- Code `01c3d13`: workflow **46304788044 PASS 4/4 job**, gồm full analyze,
+  locale, toàn Cabin và video/file-session regression. **28 test mới PASS**
+  (26 trong Cabin + 2 test facade/mutex ở video_stt_session_test).
+- Nghe **46303912726 PASS 19/19 job** trên `1a870de`; thay đổi runtime sau đó
+  chỉ là siết chuẩn bị TTS Stop, đã qua full oracle/code `01c3d13`.
+- Đọc **46303723791 PASS**; head `ad231e2` chỉ chuyển vị trí 2 nhãn JSON và
+  cập nhật governance, mapping bằng tuyệt đối với code đã test. Web build
+  **46304900170 PASS**, docs **46304900156 PASS** trên head đó.
+- Cả **4.177** mapping kế thừa giữ nguyên, pack **4.179 × 8** khớp generated,
+  README guard/diff check xanh, 15 YAML/162 bash block đúng cú pháp. Legacy
+  generator vẫn **1.018 stale override** như baseline target, không hạ guard.
+- Native Android **46304788071 đang chạy**, chưa nhận kết quả PASS. Hợp thử
+  với target `fbc9e8c` còn đúng add/add size_guard.yml do sửa YAML thật; không
+  khôi phục mã lỗi để giấu xung đột. Chưa merge/rebase/force-push.
+
+Chưa nghiệm thu Android/Windows về quyền, thiếu dung lượng, focus, lifecycle,
+accessibility hoặc nguồn liên tục khi tách TTS khỏi system-loopback. Không có
+thiết bị trong sandbox để cung cấp bằng chứng đó; CI không thay thế thử thực.
+Policy dọn orphan/picker/CLI cache và lựa chọn kiến trúc lossless capture cần
+review/QA như §4–7 và ADR; không tự sweep hoặc thay capture path khi chưa đo.

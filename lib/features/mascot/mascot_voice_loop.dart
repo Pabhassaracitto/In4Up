@@ -55,12 +55,18 @@ class MascotVoiceSeams {
   /// Nói đè: dừng TTS ngay (epoch guard) — `speak` đang chờ sẽ hoàn tất sớm.
   final Future<void> Function() stopSpeaking;
 
+  /// (Tuỳ chọn) Huỷ lượt AI đang suy nghĩ — wiring nối vào
+  /// `MascotController.stop()` (facade epoch guard). Null = seam cũ không
+  /// hỗ trợ huỷ (test/lượt không cần).
+  final Future<void> Function()? cancelGenerate;
+
   const MascotVoiceSeams({
     required this.startListening,
     required this.stopListening,
     required this.generateReply,
     required this.speak,
     required this.stopSpeaking,
+    this.cancelGenerate,
   });
 }
 
@@ -182,6 +188,35 @@ class MascotVoiceLoop extends ChangeNotifier {
 
     // Phát xong (hoặc bị nói đè) → nghe tiếp vòng sau.
     await _restartListening(seq);
+  }
+
+  /// HUỶ LỢT đang thinking (AI suy nghĩ lâu — người dùng muốn hỏi lại):
+  /// dừng facade qua seam `cancelGenerate` + mở lại mic NGAY; kết quả đến
+  /// muộn của lượt cũ bị `_turnSeq` chặn (không TTS, không đổi pha).
+  Future<void> cancelTurn() async {
+    if (_phase != MascotVoicePhase.thinking) return;
+    _turnSeq++;
+    final cancel = _seams.cancelGenerate;
+    if (cancel != null) {
+      try {
+        await cancel();
+      } catch (_) {}
+    }
+    var ok = false;
+    try {
+      ok = await _seams.startListening();
+    } catch (_) {
+      ok = false;
+    }
+    if (ok) {
+      _phase = MascotVoicePhase.listening;
+      _liveTranscript = '';
+    } else {
+      _phase = MascotVoicePhase.unavailable;
+      _lastError = 'mic-unavailable';
+      _sessionActive = false;
+    }
+    notifyListeners();
   }
 
   /// NÓI ĐÈ khi đang speaking: dừng TTS bằng epoch + mở lại mic NGAY (không

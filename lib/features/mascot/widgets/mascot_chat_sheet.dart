@@ -292,7 +292,18 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
             tooltip: context.uiText('Mở nhanh'),
             onPressed: () {
               Navigator.of(context).pop();
-              widget.onOpenPalette();
+              // MASCOT-002/005 nâng cấp 1.31: mở palette qua HUB — đường
+              // chắc chắn hoạt động từ MỌI lối vào sheet (trước đây lối vào
+              // từ WordActionsSheet truyền callback rỗng ⇒ nút tìm kiếm
+              // «chết» — không mở được gì).
+              final def = MascotIntentRegistry.byId('mascot_palette');
+              if (def != null && ShellActionHub.instance.isAttached) {
+                ShellActionHub.instance.execute(def).then((_) {
+                  StorageService().recordQuickActionUsage(def.id);
+                });
+              } else {
+                widget.onOpenPalette();
+              }
             },
             icon: Icon(Icons.manage_search_rounded,
                 color: Colors.white.withValues(alpha: 0.7)),
@@ -585,87 +596,30 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   Widget _buildVoiceBanner() {
     final wiring = _voiceWiring;
     if (wiring == null) return const SizedBox.shrink();
-    final loop = wiring.loop;
-    return AnimatedBuilder(
-      animation: loop,
-      builder: (context, _) {
-        final phase = loop.phase;
-        final bannerText = switch (phase) {
-          MascotVoicePhase.listening => context.uiText('Đang nghe — nói tự nhiên, dừng ~2 giây là Sara trả lời'),
-          MascotVoicePhase.thinking => context.uiText('Sara đang suy nghĩ…'),
-          MascotVoicePhase.speaking => context.uiText('Sara đang nói — nhấn mic để nói đè'),
-          MascotVoicePhase.unavailable =>
-              context.uiText('Không mở được mic trên máy này'),
-          MascotVoicePhase.idle => '',
-        };
-        final visible =
-            phase != MascotVoicePhase.idle && bannerText.isNotEmpty;
-        if (!visible) return const SizedBox.shrink();
-        final accent = switch (phase) {
-          MascotVoicePhase.listening => _kJade,
-          MascotVoicePhase.thinking => const Color(0xFFFFB74D),
-          MascotVoicePhase.speaking => const Color(0xFF64B5F6),
-          MascotVoicePhase.unavailable => const Color(0xFFEF5350),
-          // Idle: banner không bao giờ hiện (guard !visible phía trên) —
-          // màu placeholder để switch đầy đủ, analyzer bắt buộc exhaustive.
-          MascotVoicePhase.idle => _kJade,
-        };
-        return Container(
-          key: ValueKey('mascot-voice-banner-$phase'),
-          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: accent.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            children: [
-              if (phase == MascotVoicePhase.listening)
-                _PulsingDot(color: accent)
-              else ...[
-                Icon(
-                  switch (phase) {
-                    MascotVoicePhase.thinking => Icons.hourglass_top_rounded,
-                    MascotVoicePhase.speaking => Icons.volume_up_rounded,
-                    _ => Icons.mic_off_rounded,
-                  },
-                  size: 16,
-                  color: accent,
-                ),
-              ],
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  bannerText,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    return _VoiceBanner(loop: wiring.loop);
   }
 
   Future<void> _toggleVoiceSession() async {
     final wiring = _voiceWiring;
     if (wiring == null) return;
     final loop = wiring.loop;
-    if (loop.phase == MascotVoicePhase.speaking) {
-      // Nói đè: dừng TTS ngay + mở lại mic (MASCOT-005 barge-in).
-      await loop.interrupt();
-    } else if (loop.isSessionActive) {
-      // Đang nghe/thinking → tắt phiên (mic button = công tắc phiên).
-      await loop.stopSession();
-    } else {
-      await loop.startSession();
+    switch (loop.phase) {
+      case MascotVoicePhase.speaking:
+        // Nói đè: dừng TTS ngay + mở lại mic (MASCOT-005 barge-in).
+        await loop.interrupt();
+        break;
+      case MascotVoicePhase.thinking:
+        // AI suy nghĩ lâu — bấm mic = HUỶ LỢT + mở lại mic để hỏi lại
+        // (không tắt phiên: người dùng chỉ muốn đổi câu hỏi).
+        await loop.cancelTurn();
+        break;
+      case MascotVoicePhase.listening:
+      case MascotVoicePhase.unavailable:
+        await loop.stopSession();
+        break;
+      case MascotVoicePhase.idle:
+        await loop.startSession();
+        break;
     }
     if (mounted && loop.phase == MascotVoicePhase.listening) {
       FocusScope.of(context).unfocus();
@@ -687,8 +641,10 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
         final tooltip = switch (phase) {
           MascotVoicePhase.speaking =>
             context.uiText('Sara đang nói — nhấn mic để nói đè'),
-          MascotVoicePhase.listening ||
           MascotVoicePhase.thinking =>
+            // AI suy nghĩ lâu — mic = huỷ lượt (không tắt phiên).
+            context.uiText('Chạm mic để huỷ lượt này'),
+          MascotVoicePhase.listening =>
             context.uiText('Dừng hội thoại giọng nói'),
           _ => context.uiText('Nói chuyện với Sara'),
         };
@@ -1191,6 +1147,185 @@ class _CloseIcon extends StatelessWidget {
         child: Icon(Icons.close_rounded,
             size: 15, color: Colors.white.withValues(alpha: 0.6)),
       ),
+    );
+  }
+}
+
+/// Gợi lệnh giọng nói (MASCOT-006 tinh thần quản gia) — ĐỀU LÀ LỆNH THẬT
+/// khớp matcher của `MascotIntentRegistry` (mo pdf / on tu / mo nhanh / nghe
+/// / luyen noi). Chuỗi lệnh là NỘI DUNG giọng nói vi+en (DQ2) — KHÔNG dịch.
+const List<String> _kMascotVoiceCommandHints = [
+  'mở pdf',
+  'ôn từ',
+  'mở nhanh',
+  'nghe',
+  'luyện nói',
+];
+
+/// MASCOT-005 (nâng cấp 1.31) — banner giọng nói "có sống":
+/// • listening: dòng chính + TRANSCRIPT LIVE (người dùng thấy máy nghe bắt
+///   đúng từ — hết cảm giác đơ khi ghi âm) + GỢI LỆNH xoay vòng ~4 giây
+///   khi chưa nói gì (người dùng không biết gọi lệnh ra sao).
+/// • thinking: đếm giây thực + nhắc «chạm mic để huỷ» — AI suy nghĩ lâu
+///   người dùng vẫn thấy app còn sống và luôn có lối thoát (cancelTurn).
+class _VoiceBanner extends StatefulWidget {
+  final MascotVoiceLoop loop;
+
+  const _VoiceBanner({required this.loop});
+
+  @override
+  State<_VoiceBanner> createState() => _VoiceBannerState();
+}
+
+class _VoiceBannerState extends State<_VoiceBanner> {
+  Timer? _ticker;
+  int _tick = 0;
+  DateTime? _thinkingSince;
+
+  @override
+  void initState() {
+    super.initState();
+    // Nhịp 1 giây: chỉ setState khi banner đang hiện (thinking đếm giây,
+    // listening xoay gợi lệnh) — không tốn tài nguyên khi idle/speaking.
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final phase = widget.loop.phase;
+      if (phase == MascotVoicePhase.thinking ||
+          phase == MascotVoicePhase.listening) {
+        setState(() => _tick++);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.loop,
+      builder: (context, _) {
+        final loop = widget.loop;
+        final phase = loop.phase;
+
+        // Theo dõi mốc bắt đầu thinking (idempotent giữa các frame build).
+        if (phase == MascotVoicePhase.thinking) {
+          _thinkingSince ??= DateTime.now();
+        } else {
+          _thinkingSince = null;
+        }
+        final elapsed = _thinkingSince == null
+            ? 0
+            : DateTime.now().difference(_thinkingSince!).inSeconds;
+
+        final bannerText = switch (phase) {
+          MascotVoicePhase.listening =>
+            context.uiText('Đang nghe — nói tự nhiên, dừng ~2 giây là Sara trả lời'),
+          MascotVoicePhase.thinking => context
+              .uiText('Sara đang suy nghĩ… {s}s')
+              .replaceAll('{s}', '$elapsed'),
+          MascotVoicePhase.speaking =>
+            context.uiText('Sara đang nói — nhấn mic để nói đè'),
+          MascotVoicePhase.unavailable =>
+            context.uiText('Không mở được mic trên máy này'),
+          MascotVoicePhase.idle => '',
+        };
+        final visible =
+            phase != MascotVoicePhase.idle && bannerText.isNotEmpty;
+        if (!visible) return const SizedBox.shrink();
+        final accent = switch (phase) {
+          MascotVoicePhase.listening => _kJade,
+          MascotVoicePhase.thinking => const Color(0xFFFFB74D),
+          MascotVoicePhase.speaking => const Color(0xFF64B5F6),
+          MascotVoicePhase.unavailable => const Color(0xFFEF5350),
+          // Idle: banner không bao giờ hiện (guard !visible phía trên) —
+          // màu placeholder để switch đầy đủ, analyzer bắt buộc exhaustive.
+          MascotVoicePhase.idle => _kJade,
+        };
+
+        // Dòng phụ "tinh tế" theo pha:
+        // • listening + chưa nói gì → gợi lệnh xoay vòng (mỗi 4 giây).
+        // • listening + đang nói → transcript live (thấy máy bắt đúng từ).
+        // • thinking → nhắc lối thoát (chạm mic = huỷ lượt).
+        String? subLine;
+        if (phase == MascotVoicePhase.listening) {
+          final transcript = loop.liveTranscript.trim();
+          if (transcript.isNotEmpty) {
+            subLine = context
+                .uiText('Đang nghe: «{text}»')
+                .replaceAll('{text}', transcript);
+          } else {
+            final cmd = _kMascotVoiceCommandHints[
+                (_tick ~/ 4) % _kMascotVoiceCommandHints.length];
+            subLine =
+                context.uiText('Thử nói: «{cmd}»').replaceAll('{cmd}', cmd);
+          }
+        } else if (phase == MascotVoicePhase.thinking) {
+          subLine = context.uiText('Chạm mic để huỷ lượt này');
+        }
+
+        return Container(
+          key: ValueKey('mascot-voice-banner-$phase'),
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: accent.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              if (phase == MascotVoicePhase.listening)
+                _PulsingDot(color: accent)
+              else
+                Icon(
+                  switch (phase) {
+                    MascotVoicePhase.thinking => Icons.hourglass_top_rounded,
+                    MascotVoicePhase.speaking => Icons.volume_up_rounded,
+                    _ => Icons.mic_off_rounded,
+                  },
+                  size: 16,
+                  color: accent,
+                ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      bannerText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (subLine != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: accent.withValues(alpha: 0.75),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

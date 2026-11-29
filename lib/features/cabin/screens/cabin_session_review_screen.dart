@@ -37,7 +37,8 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
   Future<void> _playSource(CabinTranscriptEntry entry) async {
     // Playback through speakers/loopback can become a new captured sentence.
     // Do not silently contaminate an active session with its own recording.
-    if (SttsCabinService().isListening) {
+    if (SttsCabinService().isListening || SttsCabinService().isPaused ||
+        SttsCabinService().isStartingSystemAudio) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
           'Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.'))));
       return;

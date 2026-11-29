@@ -32,7 +32,8 @@ class _CabinPracticeScreenState extends State<CabinPracticeScreen> {
   }
 
   Future<void> _playSource(CabinTranscriptEntry entry) async {
-    if (SttsCabinService().isListening) {
+    if (SttsCabinService().isListening || SttsCabinService().isPaused ||
+        SttsCabinService().isStartingSystemAudio) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
           'Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.'))));
       return;

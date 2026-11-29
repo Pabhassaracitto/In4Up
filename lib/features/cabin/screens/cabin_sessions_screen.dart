@@ -70,7 +70,8 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
       setState(() => _playingId = null);
       return;
     }
-    if (SttsCabinService().isListening) {
+    if (SttsCabinService().isListening || SttsCabinService().isPaused ||
+        SttsCabinService().isStartingSystemAudio) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
           'Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.'))));
       return;

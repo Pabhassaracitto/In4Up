@@ -1,0 +1,35 @@
+import 'cabin_session.dart';
+
+/// Explicit, non-scoring practice of translated lines from one session.
+/// The original entry (including its timestamp and language direction) stays
+/// attached; this does not change or merge any of the user's SRS schedules.
+class CabinPracticeDeck {
+  CabinPracticeDeck(Iterable<CabinTranscriptEntry> entries)
+      : entries = List.unmodifiable(entries.where((entry) =>
+            entry.sourceText.trim().isNotEmpty &&
+            entry.translatedText.trim().isNotEmpty));
+
+  final List<CabinTranscriptEntry> entries;
+  int _index = 0;
+  bool _revealed = false;
+
+  int get index => _index;
+  bool get revealed => _revealed;
+  CabinTranscriptEntry? get current => entries.isEmpty ? null : entries[_index];
+  bool get canGoBack => _index > 0;
+  bool get canGoForward => _index + 1 < entries.length;
+
+  void toggleAnswer() => _revealed = !_revealed;
+
+  void previous() {
+    if (!canGoBack) return;
+    _index--;
+    _revealed = false;
+  }
+
+  void next() {
+    if (!canGoForward) return;
+    _index++;
+    _revealed = false;
+  }
+}

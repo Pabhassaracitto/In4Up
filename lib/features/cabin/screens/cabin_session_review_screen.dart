@@ -5,6 +5,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
+import 'cabin_practice_screen.dart';
 import '../models/cabin_caption.dart';
 import '../models/cabin_session.dart';
 import '../services/cabin_session_store.dart';
@@ -119,6 +120,14 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
     }
   }
 
+  Future<void> _openPractice(List<CabinTranscriptEntry> entries) async {
+    await _player.stop();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CabinPracticeScreen(session: widget.session, entries: entries),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
@@ -152,6 +161,13 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
                 child: Text(context.uiText(
                     'Khuyên dùng tai nghe khi bật phát âm để tránh tiếng dịch lọt ngược vào micro!')),
               ),
+              if (entries.any((entry) => entry.sourceText.trim().isNotEmpty &&
+                  entry.translatedText.trim().isNotEmpty))
+                TextButton.icon(
+                  onPressed: () => _openPractice(entries),
+                  icon: const Icon(Icons.school_outlined),
+                  label: Text(context.uiText('Luyện tập')),
+                ),
               if (hasAudio)
                 TextButton.icon(
                   onPressed: () => _player.stop(),

@@ -30,6 +30,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.LinearLayout
 import kotlin.math.abs
 import com.in4up.R
 
@@ -76,10 +77,7 @@ class CabinSystemAudioService : Service() {
     private var worker: Thread? = null
     private var active = false
     private var ownerListener: Listener? = null
-    private var overlay: TextView? = null
-    private var overlayParams: WindowManager.LayoutParams? = null
-    private var expanded = true
-    private var caption = ""
+    private val overlay = CabinCaptionOverlay(this)
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
             if (!stopping) fail("projection_stopped")
@@ -200,22 +198,59 @@ class CabinSystemAudioService : Service() {
         }
     }
 
-    private fun showOverlay() {
-        if (!Settings.canDrawOverlays(this)) throw SecurityException("Overlay permission denied")
-        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val density = resources.displayMetrics.density
+    private fun showOverlay() = overlay.show()
+    private fun setCaption(value: String) = overlay.setCaption(value)
+
+    override fun onDestroy() {
+        stopping = true
+        if (runningService === this) runningService = null
+        overlay.hide()
+        try { record?.stop() } catch (_: Exception) {}
+        try { worker?.join(1000) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        try { record?.release() } catch (_: Exception) {}
+        record = null
+        projection?.unregisterCallback(projectionCallback)
+        projection?.stop()
+        projection = null
+        active = false
+        ownerListener?.onStopped()
+        ownerListener = null
+        super.onDestroy()
+    }
+}
+
+/** Independent caption window shared by playback capture and microphone mode.
+ * All calls must occur on the main thread. */
+internal class CabinCaptionOverlay(private val context: Context) {
+    private var root: LinearLayout? = null
+    private var source: TextView? = null
+    private var target: TextView? = null
+    private var expanded = true
+    private var caption = "…\n…"
+
+    fun show() {
+        if (root != null) return
+        if (!Settings.canDrawOverlays(context)) throw SecurityException("Overlay permission denied")
+        val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val density = context.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
-        val view = TextView(this).apply {
-            text = "In4Up"
-            setTextColor(Color.WHITE)
+        fun line(color: Int) = TextView(context).apply {
+            setTextColor(color)
             textSize = 15f
-            maxLines = 5
+            maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+        }
+        val first = line(Color.rgb(182, 210, 255))
+        val second = line(Color.rgb(141, 187, 255))
+        val window = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
+            addView(first)
+            addView(second)
             background = GradientDrawable().apply {
                 setColor(Color.rgb(30, 37, 65))
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(0, 230, 118))
+                setStroke(dp(1), Color.rgb(141, 187, 255))
             }
         }
         val params = WindowManager.LayoutParams(
@@ -230,7 +265,7 @@ class CabinSystemAudioService : Service() {
         var downX = 0f
         var downY = 0f
         var moved = false
-        view.setOnTouchListener { _, event ->
+        window.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = params.x; startY = params.y
@@ -242,7 +277,7 @@ class CabinSystemAudioService : Service() {
                     if (abs(dx) + abs(dy) > dp(8)) moved = true
                     if (moved) {
                         params.x = startX + dx.toInt(); params.y = startY + dy.toInt()
-                        try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
+                        try { wm.updateViewLayout(window, params) } catch (_: Exception) {}
                     }
                     true
                 }
@@ -250,43 +285,40 @@ class CabinSystemAudioService : Service() {
                     if (!moved) {
                         expanded = !expanded
                         params.width = dp(if (expanded) 260 else 60)
-                        setCaption(caption)
-                        try { wm.updateViewLayout(view, params) } catch (_: Exception) {}
+                        render()
+                        try { wm.updateViewLayout(window, params) } catch (_: Exception) {}
                     }
                     true
                 }
                 else -> false
             }
         }
-        wm.addView(view, params)
-        overlay = view
-        overlayParams = params
+        wm.addView(window, params)
+        root = window
+        source = first
+        target = second
+        render()
     }
 
-    private fun setCaption(value: String) {
+    fun setCaption(value: String) {
         caption = value
-        overlay?.text = if (!expanded || value.isBlank()) "In4Up" else value
+        render()
     }
 
-    override fun onDestroy() {
-        stopping = true
-        if (runningService === this) runningService = null
-        overlay?.let {
-            try { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(it) }
+    private fun render() {
+        val parts = caption.split('\n', limit = 2)
+        source?.text = if (expanded) parts[0].ifBlank { "…" } else "In4Up"
+        target?.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+        target?.text = parts.getOrNull(1)?.ifBlank { "…" } ?: "…"
+    }
+
+    fun hide() {
+        root?.let {
+            try { (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(it) }
             catch (_: Exception) {}
         }
-        overlay = null
-        overlayParams = null
-        try { record?.stop() } catch (_: Exception) {}
-        try { worker?.join(1000) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
-        try { record?.release() } catch (_: Exception) {}
-        record = null
-        projection?.unregisterCallback(projectionCallback)
-        projection?.stop()
-        projection = null
-        active = false
-        ownerListener?.onStopped()
-        ownerListener = null
-        super.onDestroy()
+        root = null
+        source = null
+        target = null
     }
 }

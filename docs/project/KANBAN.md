@@ -8,6 +8,7 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| CABIN-BUBBLE-001 | PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng | 🔨 doing — overlay micro + review ban đầu, còn CI/QA và P2–P3 | [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md) |
 | VOCAB-MASTERY-001 | Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn | 🔨 doing (CI sau rebase xanh; chờ review/thiết bị và output) | ADR-0025, [PR #149](https://github.com/Pabhassaracitto/In4Up/pull/149), [run 42413018969](https://github.com/Pabhassaracitto/In4Up/actions/runs/42413018969) trên `fde949a` |
 | READ-UI-121 | Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA | 🔨 doing (code + ADR-0024 + test pin; chờ CI + nghiệm thu máy 360×640) | [ADR-0024](../adr/0024-doc-tab-khoi-phuc-thanh-cong-cu-va-tu-cuon.md), PLAN-044, rebase 251e `95f9e2f` |
 | PLAN-039 | Tab Nghe: queue phiên, chuyển bài và phát liên tiếp | 🔨 doing — CI code tích hợp xanh, chờ CI PR, review và nghiệm thu thiết bị | [review](PLAN-039-review.md), nền 251e `de52915` |
@@ -10849,6 +10850,18 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
      (`vocabulary_tools_interaction_test`, `pdf_reader_theme_test`,
      `speak_mode_layout_test`, `mascot/*`).
 
+
+### CABIN-BUBBLE-001 — Live Cabin: môi trường ngôn ngữ
+- Nguồn: người sở hữu, 2026-11-29; [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md).
+- Trạng thái: doing — P0/P1 một phần; chưa nghiệm thu.
+- Còn lại: kiểm chứng vòng đời/quyền và trải nghiệm overlay trên máy thật; hoàn thiện xem lại, nhập tệp, ôn tập và quản lý dung lượng; spike tách TTS.
+- Lịch sử:
+  - 2026-11-29 | 04:30 UTC | created→doing | agent `arena/bff364cb-in4up` | owner duyệt tiến hành; bong bóng trong app 2 dòng, cặp caption và chỉnh hiển thị overlay hệ thống; cần CI và QA.
+
+- 2026-11-29 | 06:10 UTC | doing→doing | agent `arena/bff364cb-in4up` | rebase lên 251e `a2ae9bb`; nối overlay micro và lifecycle; thêm tìm/sửa/sao chép, nghe theo mốc và TTS phiên đã lưu; cảnh báo dung lượng WAV. CI/QA và P2–P3 còn chờ.
+- 2026-11-29 | 12:00 UTC | doing→doing | agent `arena/bff364cb-in4up` | thêm bản thử WAV 16 kHz mono, dọn import dở có xác nhận, giữ văn bản khi xóa riêng WAV, bài luyện tự hiện đáp án; bảo vệ file WAV nguồn và không giữ journal nếu bỏ text. Chưa nghiệm thu thiết bị, QA/STT cache/đồng thời, P3 mở rộng và spike tách TTS còn lại; xem PLAN-055.
+
+- 2026-11-29 | 16:48 UTC | doing→doing | agent `arena/a8b63361-in4up` | tiếp nhận PLAN-055 từ PR #238 (`10019490`) bằng content-sync phần chênh so với 251e `5aa716fe` lên nền `051d56ab`; giữ cả lịch sử KANBAN và Tipiṭaka #242, không force-push/merge commit; PR kế tiếp chỉ rebase-and-merge, chờ CI mới và QA thiết bị.
 
 ### DICT-VI-PHRASE-001 — Tra từ ghép tiếng Việt theo ngữ cảnh
 - Nguồn: người dùng yêu cầu chạm “hội” hoặc “thoại” và tra được “hội thoại”.

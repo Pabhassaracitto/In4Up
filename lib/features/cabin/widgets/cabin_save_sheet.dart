@@ -219,8 +219,9 @@ class _CabinSaveSheetState extends State<CabinSaveSheet> {
               subtitle: s.hasAudio
                   ? null
                   : Text(
-                      context.uiText(
-                          'Phiên này không có ghi âm (engine hệ thống không cho ghi song song).'),
+                      context.uiText(s.engine == 'file'
+                          ? 'Tắt để chỉ lưu văn bản; không thể nghe lại bản ghi gốc.'
+                          : 'Phiên này không có ghi âm (engine hệ thống không cho ghi song song).'),
                       style:
                           const TextStyle(color: Colors.white54, fontSize: 12),
                     ),
@@ -405,6 +406,9 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
               onChanged: settings.setRecordAudio,
               title: Text(ctx.uiText('Ghi âm khi dịch (engine Offline)'),
                   style: const TextStyle(color: Colors.white)),
+              subtitle: Text(ctx.uiText(
+                  'WAV không nén: khoảng 115 MB mỗi giờ ghi âm. Tắt để tiết kiệm dung lượng.'),
+                  style: const TextStyle(color: Colors.white70)),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

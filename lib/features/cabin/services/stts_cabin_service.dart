@@ -8,6 +8,8 @@ import 'package:record/record.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/cabin/models/cabin_caption.dart';
+import 'package:in4up/features/cabin/services/cabin_caption_pair.dart';
+import 'package:in4up/features/cabin/services/cabin_overlay_lifecycle.dart';
 import 'package:in4up/features/cabin/services/cabin_asr_plan.dart';
 import 'package:in4up/features/cabin/services/cabin_record_config.dart';
 import 'package:in4up/features/cabin/services/cabin_finalization_dedup.dart';
@@ -68,11 +70,15 @@ class SttsCabinService extends ChangeNotifier {
   int _systemGeneration = 0;
   bool _systemStreamFailed = false;
   int _systemTtsDepth = 0;
-  int _overlaySequence = 0;
-  int _overlayLastSequence = -1;
-  String _overlayLastTranslation = '';
   CabinAndroidCapture? _androidCapture;
   CabinWindowsOverlay? _windowsOverlay;
+  CabinWindowsOverlay? _micWindowsOverlay;
+  bool _captureOverlayVisible = false;
+  int _micStartGeneration = 0;
+  late final CabinOverlayLifecycle _micOverlay = CabinOverlayLifecycle(
+    openNative: _showMicOverlay,
+    closeNative: _hideMicOverlay,
+  );
 
 
   /// Ngôn ngữ nguồn user chọn tay; `null` = còn dùng mặc định theo model đã cài.
@@ -204,6 +210,7 @@ class SttsCabinService extends ChangeNotifier {
   Stream<CabinCaption> get captionStream => _captionStreamController.stream;
 
   bool get shouldShowBubble => isListening || isPaused;
+  bool get isSystemOverlayVisible => _captureOverlayVisible || _micOverlay.visible;
 
   // ── Model ASR (Zipformer) ─────────────────────────────────────────────────
 
@@ -301,13 +308,25 @@ class SttsCabinService extends ChangeNotifier {
     bool? dubbing,
   }) async {
     if (_audioSource != CabinAudioSource.systemAudio) {
-      return _startCabin(sourceLang: sourceLang, targetLang: targetLang, dubbing: dubbing);
+      final generation = ++_micStartGeneration;
+      final started = await _startCabin(
+          sourceLang: sourceLang, targetLang: targetLang, dubbing: dubbing);
+      if (started && generation == _micStartGeneration && _systemOverlay &&
+          supportsSystemAudio) {
+        final shown = await _micOverlay.open();
+        if (generation != _micStartGeneration) return started;
+        if (!shown) {
+          _lastError = 'Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.';
+        } else {
+          _pushSystemCaption(_activeCaption);
+        }
+        notifyListeners();
+      }
+      return started;
     }
     if (_systemStarting) return false;
     _systemStarting = true;
     _systemStreamFailed = false;
-    _overlayLastTranslation = '';
-    _overlayLastSequence = -1;
     final generation = ++_systemGeneration;
     notifyListeners();
     try {
@@ -389,6 +408,8 @@ class SttsCabinService extends ChangeNotifier {
     }
 
     if (!current()) return false;
+    // A new session must not display a caption retained from the previous one.
+    if (_recorder == null) _activeCaption = null;
     // CABIN-SAVE-001: mở phiên ghi (giữ nguyên qua pause/đổi ngôn ngữ).
     await _ensureSession();
     if (!current()) { await _endSession(); return false; }
@@ -497,6 +518,10 @@ class SttsCabinService extends ChangeNotifier {
             debugPrint('❌ SttsCabinService Sherpa stream error: $e');
             _lastError = '$e';
             _state = CabinState.error;
+            if (_audioSource == CabinAudioSource.microphone) {
+              ++_micStartGeneration;
+              unawaited(_micOverlay.close());
+            }
             notifyListeners();
           },
         );
@@ -577,12 +602,21 @@ class SttsCabinService extends ChangeNotifier {
       if (generation != _systemGeneration) throw StateError('Capture cancelled');
       final capture = CabinAndroidCapture();
       _androidCapture = capture;
-      return capture.open(overlay: _systemOverlay);
+      final stream = await capture.open(overlay: _systemOverlay);
+      if (generation != _systemGeneration) {
+        await capture.close();
+        throw StateError('Capture cancelled');
+      }
+      _captureOverlayVisible = _systemOverlay;
+      if (_captureOverlayVisible) _pushSystemCaption(_activeCaption);
+      return stream;
     }
     if (_systemOverlay) {
       final overlay = CabinWindowsOverlay();
       overlay.show();
       _windowsOverlay = overlay;
+      _captureOverlayVisible = true;
+      _pushSystemCaption(_activeCaption);
     }
     return cabinLoopbackStream(CabinWindowsLoopback.new);
   }
@@ -622,6 +656,7 @@ class SttsCabinService extends ChangeNotifier {
 
   Future<void> _closeSystemAudio() async {
     ++_systemGeneration; // invalidate late consent and stream callbacks
+    _captureOverlayVisible = false;
     final capture = _androidCapture;
     _androidCapture = null;
     if (capture != null) await capture.close();
@@ -630,15 +665,45 @@ class SttsCabinService extends ChangeNotifier {
     overlay?.close();
   }
 
-  void _pushSystemCaption(CabinCaption caption, {String? translation}) {
-    if (_audioSource != CabinAudioSource.systemAudio || !_systemOverlay) return;
-    if (translation != null) _overlayLastTranslation = translation;
-    final text = _overlayLastTranslation.isEmpty
-        ? caption.sourceText : '$_overlayLastTranslation\n${caption.sourceText}';
+  Future<bool> _showMicOverlay() async {
+    if (kIsWeb) return false;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return CabinAndroidCapture.showMicOverlay();
+    }
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      if (_micWindowsOverlay != null) return true;
+      final overlay = CabinWindowsOverlay();
+      overlay.show();
+      _micWindowsOverlay = overlay;
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _hideMicOverlay() async {
+    if (kIsWeb) return;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await CabinAndroidCapture.hideMicOverlay();
+    } else if (defaultTargetPlatform == TargetPlatform.windows) {
+      final overlay = _micWindowsOverlay;
+      _micWindowsOverlay = null;
+      overlay?.close();
+    }
+  }
+
+  void _pushSystemCaption(CabinCaption? caption) {
+    if (!_systemOverlay) return;
+    final text = CabinCaptionPair.fromCaption(caption).overlayText;
     if (defaultTargetPlatform == TargetPlatform.android) {
       unawaited(CabinAndroidCapture.updateCaption(text).catchError((_) {}));
     } else if (defaultTargetPlatform == TargetPlatform.windows) {
-      try { _windowsOverlay?.setCaption(text); } catch (_) {}
+      try {
+        if (_audioSource == CabinAudioSource.microphone) {
+          _micWindowsOverlay?.setCaption(text);
+        } else {
+          _windowsOverlay?.setCaption(text);
+        }
+      } catch (_) {}
     }
   }
 
@@ -672,6 +737,10 @@ class SttsCabinService extends ChangeNotifier {
             debugPrint('❌ SttsCabinService STT stream error: $e');
             _lastError = '$e';
             _state = CabinState.error;
+            if (_audioSource == CabinAudioSource.microphone) {
+              ++_micStartGeneration;
+              unawaited(_micOverlay.close());
+            }
             notifyListeners();
           },
         );
@@ -755,6 +824,8 @@ class SttsCabinService extends ChangeNotifier {
   }
 
   Future<void> stopCabin() async {
+    ++_micStartGeneration;
+    if (_audioSource == CabinAudioSource.microphone) await _micOverlay.close();
     if (_audioSource == CabinAudioSource.systemAudio) {
       await _closeSystemAudio();
     }
@@ -807,6 +878,8 @@ class SttsCabinService extends ChangeNotifier {
     if (_state == CabinState.paused) {
       await startCabin();
     } else if (isListening) {
+      ++_micStartGeneration;
+      if (_audioSource == CabinAudioSource.microphone) await _micOverlay.close();
       if (_audioSource == CabinAudioSource.systemAudio) {
         await _closeSystemAudio();
       }
@@ -962,7 +1035,7 @@ class SttsCabinService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> replayCaption(CabinCaption caption) async {
+  Future<bool> replayCaption(CabinCaption caption) async {
     final textToSpeak = caption.translatedText.isNotEmpty
         ? caption.translatedText
         : caption.sourceText;
@@ -970,18 +1043,21 @@ class SttsCabinService extends ChangeNotifier {
         ? caption.targetLang
         : caption.sourceLang;
 
-    if (textToSpeak.trim().isEmpty) return;
+    if (textToSpeak.trim().isEmpty) return false;
 
     final muteCapture = _audioSource == CabinAudioSource.systemAudio && isListening;
     if (muteCapture) _systemTtsDepth++;
     try {
-      await _tts.speak(textToSpeak, language: langToSpeak);
+      await _tts.speak(textToSpeak, language: langToSpeak, matchVoiceLanguage: true);
+      if (_tts.playbackUnavailable) return false;
       if (muteCapture) {
         await _tts.waitForCompletion();
         await Future.delayed(const Duration(milliseconds: 300));
       }
+      return true;
     } catch (e) {
       debugPrint('⚠️ Replay caption TTS error: $e');
+      return false;
     } finally {
       if (muteCapture) _systemTtsDepth--;
     }
@@ -1119,6 +1195,7 @@ class SttsCabinService extends ChangeNotifier {
 
     // Freeze the direction before the translation await. The user may swap
     // languages while an earlier sentence is still being translated.
+    final submittedId = _activeCaption?.id;
     final chunkSourceLang = sourceLanguage;
     final chunkTargetLang = _targetLanguage;
     final recorder = _recorder;
@@ -1129,7 +1206,6 @@ class SttsCabinService extends ChangeNotifier {
     notifyListeners();
 
     final captionId = _newCaptionId();
-    final overlaySequence = _overlaySequence++;
     String translated = '';
     String engine = 'Auto';
 
@@ -1167,20 +1243,12 @@ class SttsCabinService extends ChangeNotifier {
     // tiếp ⇒ `_activeCaption` đã là câu MỚI. Nếu gán đè bằng câu vừa dịch xong
     // thì câu mới **biến mất** (không caption, không kịp chốt) — đúng kiểu
     // "nhận diện thiếu". Chỉ gán khi chưa có gì mới hơn.
-    final current = _activeCaption;
-    final hasNewerPartial = current != null &&
-        !current.isFinal &&
-        current.sourceText.trim().isNotEmpty &&
-        current.sourceText.trim() != trimmed;
-    if (!hasNewerPartial) {
+    // A later STT event receives a new ID even if its text is identical.
+    // Only the exact partial submitted above may be replaced by this result.
+    if (CabinCaptionPair.isCurrent(_activeCaption, submittedId) &&
+        sourceLanguage == chunkSourceLang && _targetLanguage == chunkTargetLang) {
       _activeCaption = finalizedCaption;
-    }
-    // Translation is asynchronous: keep the newest completed translation even
-    // when a newer partial is on screen, and ignore late older completions.
-    if (overlaySequence > _overlayLastSequence) {
-      _overlayLastSequence = overlaySequence;
-      _pushSystemCaption(hasNewerPartial ? current! : finalizedCaption,
-          translation: translated);
+      _pushSystemCaption(finalizedCaption);
     }
     _history.add(finalizedCaption);
     // AUDIT-1.21.0 #3: điểm "không thể quay lại" — caption ĐÃ được tạo, nên

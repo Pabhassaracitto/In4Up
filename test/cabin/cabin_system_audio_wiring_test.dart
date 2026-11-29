@@ -18,11 +18,10 @@ void main() {
     expect(service, contains('_systemStreamFailed'));
   });
   test('system overlay gets captions and TTS input is muted', () {
-    expect(service, contains('_pushSystemCaption(hasNewerPartial ? current! : finalizedCaption'));
+    expect(service, contains('_pushSystemCaption(finalizedCaption)'));
     expect(service, contains('CabinAndroidCapture.updateCaption(text)'));
     expect(service, contains('_windowsOverlay?.setCaption(text)'));
-    // Translation comes first so truncation cannot hide it behind a long source.
-    expect(service, contains(r"'$_overlayLastTranslation\n${caption.sourceText}'"));
+    expect(service, contains('CabinCaptionPair.fromCaption(caption).overlayText'));
     expect(service, contains('gateCabinSystemPcm(data, mute: _systemTtsDepth > 0)'));
   });
 }

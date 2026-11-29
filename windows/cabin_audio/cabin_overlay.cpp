@@ -57,7 +57,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
       FillRect(dc, &rect, background);
       DeleteObject(background);
       SetBkMode(dc, TRANSPARENT);
-      SetTextColor(dc, RGB(255, 255, 255));
+      SetTextColor(dc, RGB(182, 210, 255));
       SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
       InflateRect(&rect, -12, -10);
       std::wstring text;
@@ -65,8 +65,25 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
         std::lock_guard<std::mutex> lock(overlay->mutex);
         text = (overlay->collapsed || overlay->caption.empty()) ? L"In4Up" : overlay->caption;
       }
-      DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rect,
-                DT_LEFT | DT_TOP | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX);
+      // Draw each row separately so a long source cannot hide the target.
+      const auto split = text.find(L'\n');
+      if (split == std::wstring::npos) {
+        DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rect,
+                  DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+      } else {
+        const std::wstring source = text.substr(0, split);
+        const std::wstring target = text.substr(split + 1);
+        RECT first = rect;
+        RECT second = rect;
+        const int half = (rect.bottom - rect.top) / 2;
+        first.bottom = first.top + half;
+        second.top += half;
+        DrawTextW(dc, source.c_str(), static_cast<int>(source.size()), &first,
+                  DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        SetTextColor(dc, RGB(141, 187, 255));
+        DrawTextW(dc, target.c_str(), static_cast<int>(target.size()), &second,
+                  DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+      }
       EndPaint(hwnd, &ps);
       return 0;
     }

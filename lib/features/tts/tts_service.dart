@@ -24,6 +24,7 @@ import 'engines/piper_tts_engine.dart';
 import 'engines/zalo_tts_engine.dart';
 import 'engines/vieneu_tts_engine.dart';
 import 'package:in4up_stt/tts/vieneu_model_files.dart';
+import 'package:in4up_stt/tts/vieneu_voice_import.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
 import 'language_detector.dart';
@@ -1018,7 +1019,11 @@ class TtsService extends ChangeNotifier {
     }
 
     final target = File(p.join(vieneuDir.path, effectiveVariant.fileName));
-    await file.copy(target.path);
+    if (!p.equals(p.normalize(file.absolute.path), p.normalize(target.absolute.path))) {
+      final staged = File('${target.path}.part');
+      await file.copy(staged.path);
+      await staged.rename(target.path);
+    }
     // Ghi biến thể THẬT vào prefs ⇒ lần mở app sau engine nạp đúng file vừa
     // import, không phải biến thể người dùng bấm nhầm (PSRC-214/183).
     await setSelectedVieneuModelVariant(effectiveVariant);
@@ -1076,69 +1081,21 @@ class TtsService extends ChangeNotifier {
     return imported;
   }
 
-  /// Một thư mục giọng phải có ít nhất một file dữ liệu có NỘI DUNG THỰC —
-  /// placeholder comment `# VieNeu-TTS default` không được tính.
-  ///
-  /// PSRC-217: logic này nằm ở `vieneu_model_files.dart` để đường import
-  /// giọng (thư mục / nhiều tệp) và engine dùng CÙNG một định nghĩa "giọng
-  /// hợp lệ" — trước 1.29 mỗi nơi tự viết một bản, lệch nhau.
-  Future<bool> _folderHasValidVoiceData(Directory folder) =>
-      folderHasVieneuVoiceData(folder);
-
   /// Copy các thư mục giọng con của [sourceDir] (hoặc chính [sourceDir] nếu
   /// nó là một giọng đơn lẻ) vào [targetVoicesDir].
   Future<List<String>> _importVoiceFoldersFromDirectory(
     Directory sourceDir,
     String targetVoicesDir,
   ) async {
-    final imported = <String>[];
-    if (await _folderHasValidVoiceData(sourceDir)) {
-      final id = p.basename(sourceDir.path);
-      if (!id.startsWith('_')) {
-        final ok = await _copyVoiceFolder(sourceDir, Directory(p.join(targetVoicesDir, id)));
-        if (ok) imported.add(id);
-      }
-      return imported;
-    }
-    await for (final entity in sourceDir.list()) {
-      if (entity is! Directory) continue;
-      final id = p.basename(entity.path);
-      if (id.startsWith('_') || id == vieneuTempSamplesDirName) continue;
-      if (!await _folderHasValidVoiceData(entity)) continue;
-      final ok = await _copyVoiceFolder(entity, Directory(p.join(targetVoicesDir, id)));
-      if (ok) imported.add(id);
-    }
-    return imported;
-  }
-
-  /// Copy một giọng; bỏ qua nếu đích đã có dữ liệu thật, nhưng THAY THẾ nếu
-  /// đích chỉ là placeholder (lỗi import đời đầu — PSRC-186).
-  Future<bool> _copyVoiceFolder(Directory source, Directory target) async {
-    if (await _folderHasValidVoiceData(target)) return false;
-    if (await target.exists()) {
-      await target.delete(recursive: true);
-    }
-    await _copyDirectoryRecursively(source, target);
-    return true;
-  }
-
-  Future<void> _copyDirectoryRecursively(Directory source, Directory target) async {
-    await target.create(recursive: true);
-    await for (final entity in source.list(recursive: false)) {
-      final newPath = p.join(target.path, p.basename(entity.path));
-      if (entity is File) {
-        await entity.copy(newPath);
-      } else if (entity is Directory) {
-        await _copyDirectoryRecursively(entity, Directory(newPath));
-      }
-    }
+    final result = await importVieneuVoiceTree(sourceDir, Directory(targetVoicesDir));
+    return result.imported.toList();
   }
 
   /// PSRC-186 — import TRỌN BỘ từ thư mục người dùng chọn: mọi file .gguf
   /// (Q8_0/bf16) + mọi thư mục `voices/`. Cần cho Android/SAF nếu file
   /// GGUF bị copy vào cache và tự động dò cạnh file không đủ.
   Future<VieneuImportResult> importVieneuBundleFromDirectory(
-      String sourceDirPath) async {
+      String sourceDirPath, {String? sourceName}) async {
     final sourceDir = Directory(sourceDirPath);
     if (!await sourceDir.exists()) {
       throw FileSystemException('Thư mục không tồn tại', sourceDirPath);
@@ -1198,31 +1155,17 @@ class TtsService extends ChangeNotifier {
         }
       }
     }
-    final voiceFolders = <Directory>[];
-    await _collectVoiceFolders(sourceDir, 4, voiceFolders);
-    for (final folder in voiceFolders) {
-      final id = p.basename(folder.path);
-      if (id.startsWith('_') || id == vieneuTempSamplesDirName) continue;
-      final ok = await _copyVoiceFolder(
-        folder,
-        Directory(p.join(targetVoicesDir.path, id)),
-      );
-      if (ok && !voiceIds.contains(id)) voiceIds.add(id);
-    }
-    debugPrint(
-      '📁 VieNeu trọn bộ: ${voiceFolders.length} thư mục giọng tìm thấy, '
-      '${voiceIds.length} giọng nạp được',
-    );
-    if (modelPath == null && voiceIds.isEmpty) {
-      throw FileSystemException(
-          'Không tìm thấy file .gguf hoặc giọng hợp lệ trong thư mục',
-          sourceDirPath);
+    final voiceReport = await importVieneuVoiceTree(sourceDir, targetVoicesDir,
+        rootName: sourceName);
+    voiceIds.addAll(voiceReport.imported.where((id) => !voiceIds.contains(id)));
+    if (modelPath == null && voiceReport.found.isEmpty && voiceIds.isEmpty) {
+      throw const VieneuVoiceImportException(VieneuVoiceImportProblem.noVoiceData);
     }
     await VieneuTtsEngine.instance.invalidate();
     // PSRC-215: trạng thái engine sau khi import trọn bộ — cùng một câu trả
     // lời như import một tệp, không có "đường tắt báo thành công".
-    final readiness = lastModelImport?.readiness ??
-        await VieneuTtsEngine.instance.probe();
+    final readiness = await VieneuTtsEngine.instance.probe(
+        modelVariant: lastModelImport?.variant);
     notifyVoicesChanged();
     return VieneuImportResult(
       modelPath: modelPath ?? '',
@@ -1232,37 +1175,6 @@ class TtsService extends ChangeNotifier {
       bytes: lastModelImport?.bytes ?? 0,
       readiness: readiness,
     );
-  }
-
-  /// PSRC-249-A — gom mọi thư mục là MỘT GIỌNG (theo nội dung) trong
-  /// [dir]; gặp thư mục giọng thì dừng nhánh đó. [depth] ≤ 0 thì thôi.
-  Future<void> _collectVoiceFolders(
-    Directory dir,
-    int depth,
-    List<Directory> out,
-  ) async {
-    if (depth < 0) return;
-    var isVoice = false;
-    try {
-      isVoice = await folderHasVieneuVoiceData(dir);
-    } catch (e) {
-      debugPrint('⚠️ không đọc được ${dir.path}: $e');
-      return;
-    }
-    if (isVoice) {
-      out.add(dir);
-      return;
-    }
-    try {
-      await for (final entity in dir.list(followLinks: false)) {
-        if (entity is! Directory) continue;
-        final name = p.basename(entity.path);
-        if (name.startsWith('.') || name.startsWith('_')) continue;
-        await _collectVoiceFolders(entity, depth - 1, out);
-      }
-    } catch (e) {
-      debugPrint('⚠️ không đọc được ${dir.path}: $e');
-    }
   }
 
   /// Duyệt file có giới hạn độ sâu (tránh `list(recursive: true)` đi vào
@@ -1294,40 +1206,25 @@ class TtsService extends ChangeNotifier {
   ///     lỗi ("Không tìm thấy giọng hợp lệ") dù không có gì sai. Nay trả 0
   ///     (UI báo "đã có, không có giọng mới") và chỉ ném khi thư mục THẬT SỰ
   ///     không có dữ liệu giọng.
-  Future<int> importVieneuVoicesFromDirectory(String sourceVoicesDirPath) async {
+  Future<int> importVieneuVoicesFromDirectory(String sourceVoicesDirPath,
+      {String? sourceName}) async {
     final sourceDir = Directory(sourceVoicesDirPath);
     final nested = Directory(p.join(sourceDir.path, 'voices'));
     final chosen = await nested.exists() ? nested : sourceDir;
 
-    final folders = await findVieneuVoiceFolders(chosen);
-    if (folders.isEmpty) {
-      final detail = await describeVieneuFolderContents(chosen);
-      throw VieneuVoiceImportException(
-        VieneuVoiceImportProblem.noVoiceData,
-        detail: detail,
-      );
-    }
-
     final dir = await getApplicationDocumentsDirectory();
     final targetVoicesDir = Directory(p.join(dir.path, 'vieneu_tts', 'voices'));
-    if (!await targetVoicesDir.exists()) {
-      await targetVoicesDir.create(recursive: true);
-    }
-
-    var imported = 0;
-    for (final folder in folders) {
-      final id = sanitizeVieneuVoiceId(p.basename(folder.path));
-      if (id.isEmpty) continue;
-      final ok = await _copyVoiceFolder(
-        folder,
-        Directory(p.join(targetVoicesDir.path, id)),
+    final report = await importVieneuVoiceTree(chosen, targetVoicesDir,
+        rootName: sourceName);
+    if (report.found.isEmpty) {
+      final detail = await describeVieneuFolderContents(chosen);
+      throw VieneuVoiceImportException(
+        VieneuVoiceImportProblem.noVoiceData, detail: detail,
       );
-      if (ok) imported++;
     }
-
     await VieneuTtsEngine.instance.invalidate();
     notifyVoicesChanged();
-    return imported;
+    return report.imported.length;
   }
 
   /// PSRC-186 — fallback khi platform không hỗ trợ chọn thư mục
@@ -1338,54 +1235,26 @@ class TtsService extends ChangeNotifier {
   /// mục cache của file_picker (không còn cấu trúc) thì gom tất cả vào một
   /// giọng `imported_voice`.
   Future<int> importVieneuVoiceFiles(List<String> sourcePaths) async {
-    const genericDirs = <String>{'cache', 'file_picker', 'tmp', 'temp', ''};
-    final groups = <String, List<String>>{};
-    for (final path in sourcePaths) {
-      if (!isVieneuVoiceDataFile(path)) continue;
-      if (!await File(path).exists()) continue;
-      var voiceId = sanitizeVieneuVoiceId(p.basename(p.dirname(path)));
-      if (genericDirs.contains(voiceId.toLowerCase())) voiceId = '';
-      final key = voiceId.isEmpty ? 'imported_voice' : voiceId;
-      groups.putIfAbsent(key, () => <String>[]).add(path);
-    }
-    if (groups.isEmpty) {
-      // PSRC-217: lý do có kiểu để UI dịch được (xem
-      // `vieneuVoiceImportProblemMessage`), thay vì FileSystemException chung.
-      throw const VieneuVoiceImportException(
-        VieneuVoiceImportProblem.noVoiceData,
-      );
-    }
     final dir = await getApplicationDocumentsDirectory();
-    final targetRoot = Directory(p.join(dir.path, 'vieneu_tts', 'voices'));
-    if (!await targetRoot.exists()) {
-      await targetRoot.create(recursive: true);
-    }
-    var imported = 0;
-    for (final entry in groups.entries) {
-      var voiceId = entry.key;
-      var suffix = 0;
-      var target = Directory(p.join(targetRoot.path, voiceId));
-      while (await target.exists() && await _folderHasValidVoiceData(target)) {
-        suffix++;
-        voiceId = '${entry.key}_$suffix';
-        target = Directory(p.join(targetRoot.path, voiceId));
-      }
-      await target.create(recursive: true);
-      for (final path in entry.value) {
-        final fileName = p.basename(path);
-        var sequence = 0;
-        var dest = File(uniqueVieneuCopyPath(target.path, fileName, sequence));
-        while (await dest.exists()) {
-          sequence++;
-          dest = File(uniqueVieneuCopyPath(target.path, fileName, sequence));
+    final staging = await Directory(p.join((await getTemporaryDirectory()).path,
+        'vieneu_files')).createTemp();
+    try {
+      // Preserve original names, not file_picker's timestamp parent folder.
+      for (final path in sourcePaths) {
+        final source = File(path);
+        if (!await source.exists()) continue;
+        final target = File(p.join(staging.path, p.basename(path)));
+        if (await target.exists()) {
+          throw const VieneuVoiceImportException(VieneuVoiceImportProblem.noVoiceData,
+              detail: 'Ambiguous duplicate filenames; import the containing folder instead');
         }
-        await File(path).copy(dest.path);
+        await source.copy(target.path);
       }
-      imported++;
+      return await importVieneuVoicesFromDirectory(staging.path,
+          sourceName: 'imported_voice');
+    } finally {
+      await staging.delete(recursive: true);
     }
-    await VieneuTtsEngine.instance.invalidate();
-    notifyVoicesChanged();
-    return imported;
   }
 
   /// PSRC-185 — import các file mẫu WAV từ thư mục có sẵn vào vùng tạm của

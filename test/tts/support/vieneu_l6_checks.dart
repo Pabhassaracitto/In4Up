@@ -351,7 +351,7 @@ void registerVieneuL6Checks() {
       expect(start, greaterThan(-1));
       expect(end, greaterThan(start));
       final body = service.substring(start, end);
-      expect(body.contains('findVieneuVoiceFolders(chosen)'), isTrue);
+      expect(body.contains('importVieneuVoiceTree(chosen, targetVoicesDir,'), isTrue);
       expect(body.contains('VieneuVoiceImportProblem.noVoiceData'), isTrue);
       expect(body.contains('Không tìm thấy giọng hợp lệ trong thư mục'), isFalse,
           reason: 'Câu chung cho mọi trường hợp là gốc của PSRC-217');

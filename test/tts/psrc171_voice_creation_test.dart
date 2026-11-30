@@ -294,12 +294,12 @@ void main() {
       expect(vieneuRefCodeFrames('1 2\n3 4\n5 6\n'), 3);
     });
 
-    test('native chỉ đặt speaker_embedding_file khi KHÔNG có ref codes', () {
+    test('native accepts validated speaker embedding together with ref codes', () {
       final wrapper = _codeOnly(_read('native/tts_vieneu/vieneu_tts.cpp'));
       expect(wrapper.contains('const bool has_ref_codes ='), isTrue);
-      expect(wrapper.contains('!has_ref_codes && !ctx->speaker_embedding_file.empty()'),
-          isTrue,
-          reason: 'Giọng có ref codes không được kéo theo embedding cũ/hỏng');
+      expect(wrapper.contains('is_valid_speaker_embedding_file('), isTrue);
+      expect(wrapper.contains('if (has_embedding)'), isTrue,
+          reason: 'Keep valid 192-dimensional identity; only reject malformed placeholders');
     });
   });
 }

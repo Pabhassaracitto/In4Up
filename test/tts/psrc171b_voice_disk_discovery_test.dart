@@ -70,9 +70,10 @@ void main() {
       await clone.create(recursive: true);
       await File(p.join(clone.path, 'ref_codes.txt')).writeAsString(_refCodes());
       final voices = await engine.getAvailableVoices('vi-VN');
-      expect(voices.map((voice) => voice.id).toList(), ['An', 'Binh']);
-      expect(voices.last.origin, 'preset');
-      expect(voices.first.origin, 'cloned');
+      expect(voices.map((voice) => voice.id), containsAll(['An', 'Binh']));
+      expect(voices.length, 27);
+      expect(voices.firstWhere((voice) => voice.id == 'Binh').origin, 'preset');
+      expect(voices.firstWhere((voice) => voice.id == 'An').origin, 'cloned');
       expect(await engine.resolveVoiceId(null), voices.first.id);
       expect(await engine.resolveVoiceId('Binh'), 'Binh');
       expect(await engine.resolveVoiceId('removed'), voices.first.id);
@@ -82,8 +83,9 @@ void main() {
     });
     test('model-only default stays available without spawning a worker', () async {
       final voices = await engine.getAvailableVoices('vi-VN');
-      expect(voices.single.origin, 'default');
-      expect(await engine.resolveVoiceId(null), voices.single.id);
+      expect(voices.length, 25);
+      expect(voices.first.name, 'Hải Đăng');
+      expect(await engine.resolveVoiceId(null), voices.first.id);
       expect(engine.isInitialized, isFalse);
       expect(await engine.getAvailableVoices('en-US'), isEmpty);
     });
@@ -256,7 +258,7 @@ void main() {
     test('selectVoice mã hoá mẫu trước khi nạp giọng', () {
       expect(engine.contains('_materializeSample('), isTrue);
       expect(
-        engine.contains('final files = await _materializeSample(_voiceIndex[voiceId]);'),
+        engine.contains('var files = await _materializeSample(_voiceIndex[voiceId]);'),
         isTrue,
         reason: 'Không mã hoá thì giọng wav-only sẽ đọc bằng giọng mặc định',
       );

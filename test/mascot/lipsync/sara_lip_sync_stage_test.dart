@@ -65,10 +65,9 @@ void main() {
 
   late Directory tempDir;
 
-  setUpAll(() async {
-    tempDir = await Directory.systemTemp.createTemp('sara_lipsync_p05_');
+  setUpAll(() {
+    tempDir = Directory.systemTemp.createTempSync('sara_lipsync_p05_');
     Hive.init(tempDir.path);
-    await Hive.openBox<dynamic>('settings');
   });
 
   tearDownAll(() {
@@ -116,16 +115,21 @@ void main() {
     });
 
     test('lưu và đọc lại bền từ Hive', () async {
-      final s = MascotLipSyncSettings.instance;
-      await s.setReadingEnabled(true);
-      await s.setChatEnabled(false);
-      await s.setPracticeEnabled(false);
+      final box = await Hive.openBox<dynamic>('settings');
+      try {
+        final s = MascotLipSyncSettings.instance;
+        await s.setReadingEnabled(true);
+        await s.setChatEnabled(false);
+        await s.setPracticeEnabled(false);
 
-      s.debugReset(reading: false, chat: true, practice: true);
-      s.load();
-      expect(s.readingEnabled, isTrue);
-      expect(s.chatEnabled, isFalse);
-      expect(s.practiceEnabled, isFalse);
+        s.debugReset(reading: false, chat: true, practice: true);
+        s.load();
+        expect(s.readingEnabled, isTrue);
+        expect(s.chatEnabled, isFalse);
+        expect(s.practiceEnabled, isFalse);
+      } finally {
+        await box.close();
+      }
     });
   });
 

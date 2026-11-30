@@ -64,6 +64,13 @@ class _SpyHttpOverrides extends HttpOverrides {
   }
 }
 
+class _RealHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context);
+  }
+}
+
 bool _isR0Paint(Widget w) =>
     w is CustomPaint && w.painter is SaraArticulatoryPainter;
 
@@ -72,8 +79,8 @@ void main() {
 
   late Directory tempDir;
 
-  setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('sara_r1_gate_');
+  setUp(() {
+    tempDir = Directory.systemTemp.createTempSync('sara_r1_gate_');
     MascotBubbleVisibility.instance.debugReset(visible: true);
     MascotLipSyncSettings.instance.debugReset(
       reading: false,
@@ -138,6 +145,7 @@ void main() {
         detectNetwork: () async => currentNet,
         platformSupportsWebViewOverride: true,
         readRamBytes: () => 6 * 1024 * 1024 * 1024,
+        httpClientFactory: () => _RealHttpOverrides().createHttpClient(null),
       );
 
       // 1) Offline → giữ R0, 0 hit lên server
@@ -214,7 +222,7 @@ void main() {
         'Push-Once đẩy timeline đúng 1 lần/câu; didHaveMemoryPressure hạ nóng về R0-Vector',
         (tester) async {
       final glbFile = File('${tempDir.path}/$kSaraBodhiGlbFileName');
-      await glbFile.writeAsBytes(_buildMinimalValidGlb());
+      glbFile.writeAsBytesSync(_buildMinimalValidGlb());
 
       final gate = MascotModelGate(
         resolveModelDir: () async => tempDir,
@@ -238,7 +246,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
       expect(
         find.byKey(const ValueKey('sara-r1-3d-stage-active')),

@@ -391,7 +391,7 @@ class _Sara3dWebViewStageState extends State<Sara3dWebViewStage>
 
   Future<void> _injectGlbIfPresent(String path) async {
     try {
-      final bytes = await File(path).readAsBytes();
+      final bytes = File(path).readAsBytesSync();
       if (!isValidGlbBytes(bytes)) {
         _teardownR1ToR0();
         return;

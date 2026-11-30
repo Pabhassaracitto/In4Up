@@ -190,6 +190,11 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        tooltip: context.uiText('Xoá tìm kiếm'),
                         icon: const Icon(Icons.close,
                             size: 16, color: Colors.white38),
                         onPressed: () => setState(() {

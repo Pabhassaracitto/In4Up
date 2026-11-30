@@ -1,14 +1,14 @@
 // lib/screens/read_mode/sheets/read_voice_settings_page.dart
 //
-// PSRC-236 / ADR-0030 D2 — trang «Giọng đọc & engine».
+// PSRC-236 / ADR-0030 D2 / ADR-0062 — trang «Giọng đọc & engine».
 //
 // Trước đây `TtsSettingsSection` (thứ tự engine, giọng theo ngôn ngữ, import
 // model VieNeu, tạo giọng, cache, giấy phép) bị nhúng nguyên khối vào CUỐI
 // bảng «Cài đặt Text Studio» ⇒ một trang cuộn rất dài, và thứ chỉnh MỘT LẦN
 // nằm chung cột với thứ chỉnh hằng ngày (cỡ chữ, màu, IPA).
 //
-// Nay là một trang riêng, mở bằng một dòng trong Cài đặt. Không đổi nội dung,
-// không tạo state mới: vẫn đúng widget `TtsSettingsSection` đọc/ghi
+// Nay là một trang riêng chuẩn Apple HIG Spoken Content Studio, mở bằng một
+// dòng trong Cài đặt. Vẫn đúng widget `TtsSettingsSection` đọc/ghi
 // `TtsService`. Trang có `Scaffold` riêng ⇒ SnackBar của các thao tác import
 // hiện NGAY trên trang (trước đây nằm dưới bottom sheet).
 
@@ -35,19 +35,38 @@ class ReadVoiceSettingsPage extends StatelessWidget {
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
         backgroundColor: AppColors.surfaceElevated,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.textPrimary,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        centerTitle: true,
         title: Text(
           context.uiText('Giọng đọc & engine'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: ColoredBox(
+            color: AppColors.borderSubtle,
+            child: SizedBox(height: 1, width: double.infinity),
+          ),
         ),
       ),
-      body: const SafeArea(
-        child: SingleChildScrollView(
-          key: Key('read-voice-settings-scroll'),
-          padding: EdgeInsets.all(20),
-          child: TtsSettingsSection(
-            primaryColor: Color(0xFF6C63FF),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: const SingleChildScrollView(
+              key: Key('read-voice-settings-scroll'),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 36),
+              child: TtsSettingsSection(
+                primaryColor: AppColors.accentRead,
+              ),
+            ),
           ),
         ),
       ),

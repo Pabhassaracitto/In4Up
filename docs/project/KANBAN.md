@@ -10972,3 +10972,30 @@ rename class công khai vì private identifier là library-scoped:
 - **Chưa kiểm (máy thật):** cài đè 1.31.0 → 1.32.0 · Cabin ghi/phát lại bài tập + teardown native · PLAN-055 hub nhập Read/Listen · PLAN-057 5-slot controls · Liquid Glass V2 khúc xạ gương · PLAN-054 micro-SRS trong widget · video transcript learning · tối ưu khởi động OPT-001.
 - **Lịch sử:**
   - 2026-11-29 | created→done | agent `arena/01a0251e-in4up` | tip `54305c75` (99 commit từ 1.31.0, **0 merge**) → bump `1.32.0+35` (`1d875540`) → CI 🟢 4 workflow → tag `1.32.0` → build **46312196203** 🟢 4/4 → sửa Docs stats guard (`e458fe4d`)
+
+### REL-1.33.0 — (2026-11-30) Release 1.33.0 đủ 4 nền tảng + **SHA256SUMS.txt** (Voice Studio HIG, review/memory)
+- **Trạng thái:** ✅ done (5/5 job 🟢) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-11-30 — *"Hãy chạy bản release với phiên bản phù hợp"* (sau khi gặp `INSTALL_PARSE_FAILED_NOT_APK` do tải APK gián đoạn).
+- **Tag/commit:** `1.33.0` → **`40aa8002`** (bump `1.33.0+36`).
+- **Vì sao MINOR:** 16 commit kể từ `1.32.0` có **4 `feat`** mới.
+- **`versionCode 35 → 36`** ⇒ Android cài đè được 1.32.0 (35), dữ liệu giữ nguyên.
+- **Nội dung chính:**
+  * **PLAN-058 / ADR-0062**: thiết kế lại **Voice & Engine Studio** theo chuẩn Apple HIG Spoken Content (`b2ff97c7`).
+  * **Review**: luyện phát âm + nghe thử giọng (`0e88cd1e`); **Memory**: sửa flashcard + nghe lại khi ôn (`e836e811`).
+  * **VieNeu**: nhập pack giọng SAF từng cái + giữ điều kiện native thật (`0b39abe4`), giữ mẫu tham chiếu + sửa placeholder legacy hỏng (`ec243e5d`), test phủ import mẫu cũ + tên giọng SAF (`8ac5b8e2`).
+  * `fix(stt)` giữ audio live + quản lý phiên nhận dạng (`f85298ec`) · `fix(quiz)` ổn định Sara review + chấm điểm đa ngữ (`40635b58`) · `fix(cabin)` caption dài đọc được + trợ năng (`70d03306`) + i18n 8 locale cho điều khiển review/caption (`54ccb82e`) · giải phóng thư mục chunk Whisper (`5c540006`).
+- **🆕 Job `checksums` (`Publish SHA256SUMS.txt`) thêm vào `build_final_complete.yml`:** chạy sau khi cả 4 nền tảng build xong (`needs: [build-android, build-linux, build-windows, build-ios]`), tải lại asset **đã publish** rồi ghi sha256 + kích thước byte vào `SHA256SUMS.txt` và đính kèm release. **Lý do:** owner gặp `INSTALL_PARSE_FAILED_NOT_APK` vì tải APK đứt rồi chọn "tiếp tục" — không có checksum thì không phân biệt được "file tải hỏng" với "build hỏng". Không chạy với tag `-diag`.
+- **⚠️ Flake đã gặp (không phải lỗi code):** trên tip `5c540006`, 2 job `test (listen_queue_widget_test)` + `test (listen_recent_queue_test)` đỏ vì `package:sqlite3` hook không tải được `libsqlite3.x64.linux.so` từ GitHub — lỗi `Unexpected response code: 618 jwt:expired` (phía CDN GitHub). Commit bump đã làm CI chạy lại và **xanh hết**.
+- **Cổng HIG trên toàn `lib/` trước khi bump:** `fontSize<11` = **0** · `BoxConstraints<40` = **0** · `tooltip/labelText/hintText` tiếng Việt = **0** · màu nền tím-đen cũ = **0**.
+- **CI trên `40aa8002`:** `App Analyze + Locale` 🟢 · `Docs stats guard` **46534975562** 🟢 · `Listen queue` 🟢 · `Read translation regression` 🟢 · `Deploy web` 🟢 — **5/5**.
+- **Bằng chứng build:** `build_final_complete.yml` run **46534975491** — **5/5 job success** (iOS ✅ · Windows ✅ · Android ✅ · Linux ✅ · **Publish SHA256SUMS.txt ✅**). https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0
+  - `in4up-Android-arm64-v8a-1.33.0-40aa8.apk` — 205.620.634 B
+  - `in4up-iOS-1.33.0.ipa` — 96.264.593 B
+  - `in4up-Linux-1.33.0.tar.gz` — 52.424.851 B
+  - `in4up-Windows-1.33.0.zip` — 55.040.368 B
+  - `SHA256SUMS.txt` — 827 B
+  - APK 205,5 → **205,6 MB** (+0,13 MB) · IPA 96,2 → 96,3 MB (+0,11 MB).
+  - ⚠️ **Chưa đọc được nội dung `SHA256SUMS.txt` từ sandbox** (egress tới `release-assets.githubusercontent.com` bị chặn). Tin cậy gián tiếp: job 🟢 + script có `set -euo pipefail` và `cat` ra log, asset `state: uploaded`, 827 B.
+- **Chưa kiểm (máy thật):** cài đè 1.32.0 → 1.33.0 · Voice & Engine Studio HIG · review luyện phát âm + nghe thử giọng · memory flashcard + nghe lại · VieNeu import pack SAF · caption dài/trợ năng · giải phóng chunk Whisper.
+- **Lịch sử:**
+  - 2026-11-30 | created→done | agent `arena/01a0251e-in4up` | tip `5c540006` (16 commit từ 1.32.0, **0 merge**) → bump `1.33.0+36` + job checksums (`40aa8002`) → CI 🟢 5 workflow → tag `1.33.0` → build **46534975491** 🟢 5/5

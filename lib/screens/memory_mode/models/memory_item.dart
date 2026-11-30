@@ -302,6 +302,9 @@ class MemoryItem {
   }
 
   MemoryItem _copyWith({
+    String? meaning,
+    String? phonetic,
+    String? example,
     MemoryStage? stage,
     int? correctCount,
     int? totalReviews,
@@ -317,9 +320,9 @@ class MemoryItem {
     return MemoryItem(
       id: id,
       word: word,
-      meaning: meaning,
-      phonetic: phonetic,
-      example: example,
+      meaning: meaning ?? this.meaning,
+      phonetic: phonetic ?? this.phonetic,
+      example: example ?? this.example,
       context: context,
       imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
       imageUrl2: clearImageUrl2 ? null : (imageUrl2 ?? this.imageUrl2),
@@ -341,6 +344,10 @@ class MemoryItem {
       tags: tags,
     );
   }
+
+  /// Update card text without changing review history or media.
+  MemoryItem withDetails({required String meaning, required String phonetic, required String example}) =>
+      _copyWith(meaning: meaning, phonetic: phonetic, example: example);
 
   /// LOTTIE-001 — đổi/bỏ minh họa của thẻ (null = bỏ hẳn).
   MemoryItem withImageUrl(String? url) =>

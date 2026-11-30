@@ -266,6 +266,21 @@ class MemoryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Edit the memory card itself; keep scheduling and the active queue intact.
+  void updateDetails(String id, {required String meaning, required String phonetic, required String example}) {
+    final index = _allItems.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final updated = _allItems[index].withDetails(
+      meaning: meaning, phonetic: phonetic, example: example,
+    );
+    _allItems[index] = updated;
+    for (var i = 0; i < _reviewQueue.length; i++) {
+      if (_reviewQueue[i].id == id) _reviewQueue[i] = updated;
+    }
+    _persist();
+    notifyListeners();
+  }
+
   /// LOTTIE-001 — ghi đè/bỏ minh họa (ảnh hoặc Lottie) của một thẻ.
   /// Cập nhật cả phần tử trong reviewQueue đang mở (nếu có) để flashcard
   /// hiển thị mới ngay, không cần thoát phiên ôn tập.

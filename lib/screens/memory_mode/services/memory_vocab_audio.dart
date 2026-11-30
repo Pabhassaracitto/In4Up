@@ -60,50 +60,103 @@ Future<void> speakMemoryVocab(String word) async {
 /// xuyên tab (bấm loa ở vườn → mở danh sách vẫn còn bật) và chỉ tốn một
 /// SharedPreferences read lúc khởi động.
 class MemoryVocabAudio {
-  MemoryVocabAudio._();
+  MemoryVocabAudio._()
+      : _readPreference = _readSavedAutoRead,
+        _writePreference = _writeSavedAutoRead,
+        _stopPlayback = _stopTts,
+        _speakWord = speakMemoryVocab;
+
+  @visibleForTesting
+  MemoryVocabAudio.test({
+    required Future<bool> Function() readPreference,
+    required Future<void> Function(bool) writePreference,
+    required Future<void> Function() stopPlayback,
+    required Future<void> Function(String) speakWord,
+  })  : _readPreference = readPreference,
+        _writePreference = writePreference,
+        _stopPlayback = stopPlayback,
+        _speakWord = speakWord;
 
   static final MemoryVocabAudio instance = MemoryVocabAudio._();
 
+  final Future<bool> Function() _readPreference;
+  final Future<void> Function(bool) _writePreference;
+  final Future<void> Function() _stopPlayback;
+  final Future<void> Function(String) _speakWord;
+
+  static Future<bool> _readSavedAutoRead() async =>
+      (await SharedPreferences.getInstance()).getBool(kMemoryVocabAutoReadPrefKey) ?? false;
+
+  static Future<void> _writeSavedAutoRead(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kMemoryVocabAutoReadPrefKey, value);
+  }
+
+  static Future<void> _stopTts() => TtsService().stop();
+
   final ValueNotifier<bool> autoRead = ValueNotifier<bool>(false);
 
-  bool _loaded = false;
+  Future<void>? _loadFuture;
+  Future<void> _saveFuture = Future<void>.value();
+  Future<void> _stopFuture = Future<void>.value();
+  int _revision = 0;
 
-  /// Đọc trạng thái đã lưu (gọi 1 lần khi màn Nhớ dựng).
-  Future<void> ensureLoaded() async {
-    if (_loaded) return;
-    _loaded = true;
+  /// Allows a view awaiting preference storage to discard an obsolete action.
+  int get revision => _revision;
+
+  /// Share an in-flight load between the garden and an opening review session.
+  Future<void> ensureLoaded() => _loadFuture ??= _load();
+
+  Future<void> _load() async {
+    final revision = _revision;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      autoRead.value = prefs.getBool(kMemoryVocabAutoReadPrefKey) ?? false;
+      final saved = await _readPreference();
+      // A user action that happened while preferences were loading wins.
+      if (revision == _revision) autoRead.value = saved;
     } catch (e) {
       debugPrint('MemoryVocabAudio load: $e');
+      _loadFuture = null;
     }
   }
 
-  /// Bật/tắt tự đọc. Tắt ⇒ dừng luôn audio đang phát.
+  /// Turn off audio immediately, rather than waiting for preference storage.
+  /// Serialize writes so a slow earlier write cannot restore an obsolete value.
   Future<void> setAutoRead(bool value) async {
     if (autoRead.value == value) return;
     autoRead.value = value;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(kMemoryVocabAutoReadPrefKey, value);
-    } catch (e) {
-      debugPrint('MemoryVocabAudio save: $e');
-    }
+    _revision++;
     if (!value) {
+      // Stops themselves are serialized too; otherwise an older slow stop can
+      // silence playback started after a newer stop has completed.
+      _stopFuture = _stopFuture.then((_) => _stopNow());
+    }
+    _saveFuture = _saveFuture.then((_) async {
       try {
-        await TtsService().stop();
-      } catch (_) {
-        // Engine chưa sẵn sàng — không có gì đang phát.
+        await _writePreference(value);
+      } catch (e) {
+        debugPrint('MemoryVocabAudio save: $e');
       }
+    });
+    await Future.wait([_saveFuture, _stopFuture]);
+  }
+
+  Future<void> _stopNow() async {
+    try {
+      await _stopPlayback();
+    } catch (_) {
+      // An engine that has not initialized has nothing to stop.
     }
   }
 
-  /// Bấm icon loa: bật/tắt tự đọc, và khi BẬT thì đọc ngay [word] để phản hồi
-  /// tức thì (một lần chạm phải nghe được gì đó).
+  /// Toggle and read immediately only if this is still the latest action.
   Future<void> toggleFor({required String word}) async {
+    await ensureLoaded();
     final next = !autoRead.value;
-    await setAutoRead(next);
-    if (next) await speakMemoryVocab(word);
+    final saving = setAutoRead(next);
+    final revision = _revision;
+    await saving;
+    if (next && autoRead.value && revision == _revision) {
+      await _speakWord(word);
+    }
   }
 }

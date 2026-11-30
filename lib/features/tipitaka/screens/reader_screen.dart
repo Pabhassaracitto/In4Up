@@ -23,6 +23,7 @@ import 'package:in4up/features/tipitaka/services/tipitaka_tts.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_worklist_service.dart';
 import 'package:in4up/models/vocabulary_type.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/features/mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import 'package:in4up/features/tipitaka/screens/download_screen.dart';
 import 'package:in4up/features/tipitaka/services/db_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
@@ -1599,6 +1600,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                         onPressed: _openTableOfContents,
                         icon: const Icon(Icons.format_list_numbered),
                       ),
+                      if (_readingArticle || _speakingSegmentId != null)
+                        const SaraInlineDockedSlot(),
                       IconButton(
                         tooltip: _readingArticle
                             ? context.uiText('Dừng đọc bài')

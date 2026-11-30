@@ -11,6 +11,10 @@
 //                                + nghe mẫu từ + ghi âm luyện riêng từ đó.
 import 'package:in4up/core/language/localized_material.dart';
 
+import '../../mascot/lipsync/services/mascot_lip_sync_settings.dart';
+import '../../mascot/lipsync/services/tts_lip_sync_coordinator.dart';
+import '../../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
+import '../../mascot/lipsync/widgets/sara_mic_vad_cue.dart';
 import '../models/phoneme_models.dart';
 import '../models/shadowing_result.dart';
 import '../services/pronunciation_diff.dart';
@@ -453,11 +457,54 @@ class _WordDetailPanelState extends State<WordDetailPanel> {
             const SizedBox(height: 8),
             PhonemeDiffStrip(segments: phonemes),
           ],
+          ListenableBuilder(
+            listenable: MascotLipSyncSettings.instance,
+            builder: (context, _) {
+              if (!MascotLipSyncSettings.instance
+                  .shouldShow(MascotLipSyncSurface.practice)) {
+                return const SizedBox.shrink();
+              }
+              final mismatched = !item.isCorrect && phonemes.isNotEmpty
+                  ? SaraTargetPhonemeReplay.extractMismatchedTargets(phonemes)
+                  : const [];
+              final mapped =
+                  TtsLipSyncCoordinator.instance.previewPhonemes(item.expected);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (mismatched.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: SaraTargetPhonemeReplay(
+                        segments: phonemes,
+                        targetWord: item.expected,
+                        onSpeakTargetWord: widget.onSpeakWord,
+                      ),
+                    ),
+                  if (mapped.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: SaraLipSyncStage(
+                        surface: MascotLipSyncSurface.practice,
+                        size: 52,
+                        allowModeToggle: true,
+                        showScrubber: true,
+                        staticPhonemes: mapped,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
           for (final tip in tips) ...[
             const SizedBox(height: 8),
             PronunciationTipLine(tip: tip),
           ],
-          WordSpeakCheckResultView(controller: _drill),
+          WordSpeakCheckResultView(
+            controller: _drill,
+            onSpeakTargetWord: widget.onSpeakWord,
+          ),
         ],
       ),
     );

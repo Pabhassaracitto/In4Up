@@ -29,6 +29,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../services/storage_service.dart';
+import '../lipsync/services/mascot_lip_sync_settings.dart';
+import '../lipsync/widgets/sara_lip_sync_stage.dart';
+import '../lipsync/widgets/sara_mic_vad_cue.dart';
 import '../mascot_help_index.dart';
 import '../mascot_intent_registry.dart';
 import '../mascot_controller.dart';
@@ -241,19 +244,24 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF163148), Color(0xFF06121E)],
+          SaraLipSyncStage(
+            surface: MascotLipSyncSurface.chat,
+            size: 40,
+            allowModeToggle: true,
+            fallbackWhenHidden: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF163148), Color(0xFF06121E)],
+                ),
+                border: Border.all(color: _kGold.withValues(alpha: 0.75)),
               ),
-              border: Border.all(color: _kGold.withValues(alpha: 0.75)),
+              child: const Icon(Icons.eco_outlined, color: _kGold, size: 22),
             ),
-            child: const Icon(Icons.eco_outlined, color: _kGold, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -333,6 +341,26 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                 },
                 icon: Icon(Icons.delete_outline_rounded,
                     color: Colors.white.withValues(alpha: 0.7)),
+              );
+            },
+          ),
+          ListenableBuilder(
+            listenable: MascotLipSyncSettings.instance,
+            builder: (context, _) {
+              final enabled = MascotLipSyncSettings.instance.chatEnabled;
+              return IconButton(
+                tooltip: context.uiText(
+                  enabled ? 'Tắt khẩu hình Sara' : 'Bật khẩu hình Sara',
+                ),
+                onPressed: () {
+                  MascotLipSyncSettings.instance.setChatEnabled(!enabled);
+                },
+                icon: Icon(
+                  enabled ? Icons.face_rounded : Icons.face_retouching_off,
+                  color: enabled
+                      ? _kJade
+                      : Colors.white.withValues(alpha: 0.55),
+                ),
               );
             },
           ),
@@ -1357,6 +1385,14 @@ class _VoiceBannerState extends State<_VoiceBanner> {
                           fontSize: 11,
                           fontWeight: FontWeight.w400,
                         ),
+                      ),
+                    ],
+                    if (phase == MascotVoicePhase.listening) ...[
+                      const SizedBox(height: 6),
+                      SaraMicVadCue(
+                        amplitude:
+                            loop.liveTranscript.trim().isNotEmpty ? 0.65 : 0.08,
+                        voiceDetected: loop.liveTranscript.trim().isNotEmpty,
                       ),
                     ],
                   ],

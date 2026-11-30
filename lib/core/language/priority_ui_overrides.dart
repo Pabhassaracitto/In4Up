@@ -10079,4 +10079,142 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'th': 'คำที่ให้คะแนนในหนังสือเล่มนี้',
     'ja': 'この本で評価した単語',
   },
+
+  // LS-P0-4 / LS-P0-5 (PLAN-062) — Khẩu hình Sara (R0-Vector + 3 công tắc ngữ cảnh).
+  'Âm trước': {
+    'en': 'Previous phoneme',
+    'hi': 'पिछली ध्वनि',
+    'zh': '上一个音素',
+    'zh_TW': '上一個音素',
+    'si': 'පෙර ශබ්දය',
+  },
+  'Âm sau': {
+    'en': 'Next phoneme',
+    'hi': 'अगली ध्वनि',
+    'zh': '下一个音素',
+    'zh_TW': '下一個音素',
+    'si': 'ඊළඟ ශබ්දය',
+  },
+  'Xem mặt cắt lưỡi – răng': {
+    'en': 'Show tongue & teeth cross-section',
+    'hi': 'जीभ और दाँत का अनुप्रस्थ दृश्य दिखाएँ',
+    'zh': '查看舌齿剖面',
+    'zh_TW': '查看舌齒剖面',
+    'si': 'දිව සහ දත් හරස්කඩ පෙන්වන්න',
+  },
+  'Xem chính diện': {
+    'en': 'Show front view',
+    'hi': 'सामने का दृश्य दिखाएँ',
+    'zh': '查看正面口型',
+    'zh_TW': '查看正面口型',
+    'si': 'ඉදිරිපස දසුන පෙන්වන්න',
+  },
+  'Bật khẩu hình Sara': {
+    'en': 'Turn on Sara lip-sync',
+    'hi': 'Sara के होंठों की गति चालू करें',
+    'zh': '开启 Sara 口型同步',
+    'zh_TW': '開啟 Sara 口型同步',
+    'si': 'Sara තොල් චලනය සක්‍රීය කරන්න',
+  },
+  'Tắt khẩu hình Sara': {
+    'en': 'Turn off Sara lip-sync',
+    'hi': 'Sara के होंठों की गति बंद करें',
+    'zh': '关闭 Sara 口型同步',
+    'zh_TW': '關閉 Sara 口型同步',
+    'si': 'Sara තොල් චලනය අක්‍රීය කරන්න',
+  },
+  'Hiện khẩu hình Sara khi đọc': {
+    'en': 'Show Sara lip-sync while reading',
+    'hi': 'पढ़ते समय Sara के होंठों की गति दिखाएँ',
+    'zh': '朗读时显示 Sara 口型',
+    'zh_TW': '朗讀時顯示 Sara 口型',
+    'si': 'කියවන විට Sara තොල් චලනය පෙන්වන්න',
+  },
+  'Khẩu hình Sara trong trò chuyện': {
+    'en': 'Sara lip-sync in chat',
+    'hi': 'चैट में Sara के होंठों की गति',
+    'zh': '对话中显示 Sara 口型',
+    'zh_TW': '對話中顯示 Sara 口型',
+    'si': 'සංවාදයේදී Sara තොල් චලනය',
+  },
+  'Hiển thị miệng Sara khớp giọng nói trong bảng chat. Tắt hình vẫn phát tiếng bình thường.':
+      {
+    'en':
+        'Animate Sara’s mouth in sync with speech in the chat sheet. Turning visuals off keeps audio playing normally.',
+    'hi':
+        'चैट शीट में आवाज़ के साथ Sara के मुँह की गति दिखाएँ। दृश्य बंद करने पर भी आवाज़ सामान्य रूप से चलती रहेगी।',
+    'zh': '在对话面板中让 Sara 口型随语音同步律动。关闭画面不影响正常播放语音。',
+    'zh_TW': '在對話面板中讓 Sara 口型隨語音同步律動。關閉畫面不影響正常播放語音。',
+    'si':
+        'සංවාද පත්‍රයේදී හඬට අනුරූපව Sara ගේ මුඛ චලනය පෙන්වයි. දසුන නිවා දැමුවද හඬ සාමාන්‍ය පරිදි වාදනය වේ.',
+  },
+  'Khẩu hình Sara khi luyện phát âm': {
+    'en': 'Sara lip-sync in pronunciation practice',
+    'hi': 'उच्चारण अभ्यास में Sara के होंठों की गति',
+    'zh': '发音练习时显示 Sara 口型',
+    'zh_TW': '發音練習時顯示 Sara 口型',
+    'si': 'උච්චාරණ පුහුණුවේදී Sara තොල් චලනය',
+  },
+  'Xem khẩu hình và mặt cắt lưỡi – răng từng âm khi luyện từ và Shadowing.': {
+    'en':
+        'Inspect mouth shapes and tongue-teeth cross-sections phoneme by phoneme during word drills and Shadowing.',
+    'hi':
+        'शब्द अभ्यास और Shadowing के दौरान प्रत्येक ध्वनि के लिए मुँह का आकार और जीभ-दाँत का अनुप्रस्थ दृश्य देखें।',
+    'zh': '在单词跟读与 Shadowing 练习中逐音查看口型与舌齿剖面。',
+    'zh_TW': '在單字跟讀與 Shadowing 練習中逐音查看口型與舌齒剖面。',
+    'si':
+        'වචන පුහුණුව සහ Shadowing අතරතුර එක් එක් ශබ්දය සඳහා මුඛ හැඩය සහ දිව-දත් හරස්කඩ බලන්න.',
+  },
+  'Gắn ô khẩu hình gọn trên thanh đọc PDF, Web và Tipiṭaka (mặc định tắt để không phân tâm).':
+      {
+    'en':
+        'Dock a compact mouth-shape slot on the PDF, Web, and Tipiṭaka TTS bars (off by default to avoid distraction).',
+    'hi':
+        'PDF, Web और Tipiṭaka के TTS बार पर छोटा मुँह-आकार स्लॉट जोड़ें (ध्यान न भटकाने के लिए डिफ़ॉल्ट रूप से बंद)।',
+    'zh': '在 PDF、网页与 Tipiṭaka 朗读栏内嵌精简口型窗（默认关闭以免分心）。',
+    'zh_TW': '在 PDF、網頁與 Tipiṭaka 朗讀列內嵌精簡口型窗（預設關閉以免分心）。',
+    'si':
+        'PDF, Web සහ Tipiṭaka කියවීම් තීරුවේ කුඩා මුඛ හැඩ කවුළුවක් අමුණන්න (අවධානය බිඳ නොවැටීමට පෙරනිමියෙන් අක්‍රීයයි).',
+  },
+
+  // LS-P1-1 (PLAN-062 / ADR-0047) — Mic VAD cue + Replay khẩu hình mẫu tại âm sai.
+  'Đang bắt giọng nói (VAD)': {
+    'en': 'Voice detected (VAD)',
+    'hi': 'आवाज़ पहचानी गई (VAD)',
+    'zh': '已检测到语音 (VAD)',
+    'zh_TW': '已偵測到語音 (VAD)',
+    'si': 'හඬ හඳුනා ගැනිණි (VAD)',
+  },
+  'Đang chờ giọng nói…': {
+    'en': 'Waiting for speech…',
+    'hi': 'आवाज़ की प्रतीक्षा…',
+    'zh': '等待说话…',
+    'zh_TW': '等待說話…',
+    'si': 'හඬ බලාපොරොත්තුවෙන්…',
+  },
+  'Khẩu hình mẫu tại âm cần sửa': {
+    'en': 'Target mouth shape for mismatched sound',
+    'hi': 'सुधार योग्य ध्वनि के लिए आदर्श मुँह-आकार',
+    'zh': '需纠正音素的标准口型',
+    'zh_TW': '需糾正音素的標準口型',
+    'si': 'නිවැරදි කළ යුතු ශබ්දය සඳහා ආදර්ශ මුඛ හැඩය',
+  },
+  'Xem lại khẩu hình mẫu': {
+    'en': 'Replay target mouth shape',
+    'hi': 'आदर्श मुँह-आकार फिर देखें',
+    'zh': '重播标准口型',
+    'zh_TW': '重播標準口型',
+    'si': 'ආදර්ශ මුඛ හැඩය නැවත බලන්න',
+  },
+  'Chẩn đoán từ bản chép lời STT — khẩu hình mẫu để đối chiếu, không chấm điểm âm học (GOP).':
+      {
+    'en':
+        'Inferred from STT transcript — target mouth shape is for visual reference only, not acoustic GOP scoring.',
+    'hi':
+        'STT प्रतिलेख से अनुमानित — आदर्श मुँह-आकार केवल दृश्य तुलना के लिए है, ध्वनिक GOP स्कोरिंग नहीं।',
+    'zh': '基于语音识别文本推断——标准口型仅供对照参考，非声学发音评分 (GOP)。',
+    'zh_TW': '基於語音辨識文字推斷——標準口型僅供對照參考，非聲學發音評分 (GOP)。',
+    'si':
+        'STT පිටපතෙන් අනුමාන කරන ලදී — ආදර්ශ මුඛ හැඩය දෘශ්‍ය සැසඳීමට පමණි, ධ්වනි GOP ලකුණු කිරීමක් නොවේ.',
+  },
 };

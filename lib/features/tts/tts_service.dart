@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/language/app_language.dart';
+import '../mascot/lipsync/services/tts_lip_sync_coordinator.dart';
 import 'cache/tts_cache.dart';
 import 'edge_voice_prefs.dart';
 import 'engines/edge_tts_engine.dart';
@@ -232,6 +233,7 @@ class TtsService extends ChangeNotifier {
       final wasPlaying = _isSpeaking;
       if (state.processingState == ProcessingState.completed) {
         _isSpeaking = false;
+        TtsLipSyncCoordinator.instance.onStopped();
       } else if (state.playing) {
         _isSpeaking = true;
       }
@@ -732,12 +734,23 @@ class TtsService extends ChangeNotifier {
       }
     }
 
-    Future<bool> play(_PreparedChunk chunk) {
+    Future<bool> play(_PreparedChunk chunk, String spokenText) {
       final path = chunk.path;
       if (path != null) {
-        return _playFile(path, epoch, chunk.label, playbackSpeed: playbackSpeed);
+        return _playFile(
+          path,
+          epoch,
+          chunk.label,
+          playbackSpeed: playbackSpeed,
+          spokenText: spokenText,
+        );
       }
-      return _playUrl(chunk.url!, epoch, chunk.label);
+      return _playUrl(
+        chunk.url!,
+        epoch,
+        chunk.label,
+        spokenText: spokenText,
+      );
     }
 
     Future<bool> tryNextEngine(int from) async {
@@ -780,7 +793,7 @@ class TtsService extends ChangeNotifier {
 
       _isLoading = false;
       _safeNotify();
-      var ok = await play(prepared);
+      var ok = await play(prepared, chunks[i]);
       if (!ok && prepared.fromCache && !cancelled()) {
         // File cache hỏng ⇒ xoá và tổng hợp lại ĐÚNG MỘT lần. Bị Dừng thì
         // không phải cache hỏng: không xoá file hợp lệ.
@@ -791,7 +804,7 @@ class TtsService extends ChangeNotifier {
         if (cancelled()) return i > 0;
         if (prepared != null && !prepared.fromCache) {
           _safeNotify();
-          ok = await play(prepared);
+          ok = await play(prepared, chunks[i]);
         }
       }
       if (!ok) {
@@ -1493,6 +1506,13 @@ class TtsService extends ChangeNotifier {
 
     try {
       if (isStaleEpoch(epoch)) return false;
+      TtsLipSyncCoordinator.instance.startTimerUtterance(
+        text: text,
+        language: lang,
+        epoch: epoch,
+        isEpochValid: () => !isStaleEpoch(epoch) && !_stopRequested,
+        speed: _speed,
+      );
       await _offlineEngine.speakDirect(
         voiceId: voice,
         voiceLocale: voiceLocale,
@@ -1512,6 +1532,7 @@ class TtsService extends ChangeNotifier {
       if (_offlineResumeFuture == null) {
         _usingOfflineEngine = false;
         _isSpeaking = false;
+        TtsLipSyncCoordinator.instance.onStopped();
         _safeNotify();
       }
     }
@@ -1842,6 +1863,7 @@ class TtsService extends ChangeNotifier {
   /// Dừng hẳn: chặn MỌI callback phát tiếp bằng cách tăng thế hệ phát.
   Future<void> stop() async {
     _playbackEpoch++; // vô hiệu hoá mọi tác vụ đang bay (F3)
+    TtsLipSyncCoordinator.instance.onStopped();
     _isSpeaking = false;
     _isLoading = false;
     _stopRequested = true;
@@ -1857,6 +1879,7 @@ class TtsService extends ChangeNotifier {
   ///
   /// Dùng khi chuyển câu trong cùng một phiên đọc.
   Future<void> _silenceCurrentAudio() async {
+    TtsLipSyncCoordinator.instance.onStopped();
     try {
       await _audioPlayer.stop();
     } catch (_) {}
@@ -1875,6 +1898,7 @@ class TtsService extends ChangeNotifier {
     _pausedOfflineEngine =
         _usingOfflineEngine || _offlineResumeFuture != null;
     _paused = true;
+    TtsLipSyncCoordinator.instance.onPaused();
     try {
       await _audioPlayer.pause();
     } catch (_) {}
@@ -1890,6 +1914,7 @@ class TtsService extends ChangeNotifier {
     if (!_paused) return;
     _paused = false;
     _isSpeaking = true;
+    TtsLipSyncCoordinator.instance.onResumed();
     if (_pausedOfflineEngine) {
       _usingOfflineEngine = true;
       final replay = _offlineEngine.restartPausedSpeech().catchError((error) {
@@ -1901,6 +1926,7 @@ class TtsService extends ChangeNotifier {
         _offlineResumeFuture = null;
         _usingOfflineEngine = false;
         _isSpeaking = false;
+        TtsLipSyncCoordinator.instance.onStopped();
         _safeNotify();
       }));
       _pausedOfflineEngine = false;
@@ -2194,19 +2220,32 @@ class TtsService extends ChangeNotifier {
   // ═══════════════════════════════════════
 
   Future<bool> _playFile(String filePath, int epoch, String label,
-      {double? playbackSpeed}) async {
+      {double? playbackSpeed, String? spokenText}) async {
     try {
       _usingOfflineEngine = false; // ★ Đang dùng AudioPlayer
       if (isStaleEpoch(epoch)) return false;
-      await _audioPlayer.setFilePath(filePath);
+      final loadedDuration = await _audioPlayer.setFilePath(filePath);
       if (isStaleEpoch(epoch)) return false;
-      await _audioPlayer.setSpeed(playbackSpeed ?? _speed);
+      final effectiveSpeed = playbackSpeed ?? _speed;
+      await _audioPlayer.setSpeed(effectiveSpeed);
       if (isStaleEpoch(epoch)) return false;
       _lastUsedEngine = label;
       _error = null;
       _isSpeaking = true;
       _safeNotify();
       if (isStaleEpoch(epoch)) return false;
+      if (spokenText != null && spokenText.trim().isNotEmpty) {
+        unawaited(TtsLipSyncCoordinator.instance.startMediaUtterance(
+          text: spokenText,
+          language: _detectedLanguage,
+          epoch: epoch,
+          isEpochValid: () => !isStaleEpoch(epoch) && !_stopRequested,
+          positionStream: _audioPlayer.positionStream,
+          filePath: filePath,
+          mediaDurationMs: loadedDuration?.inMilliseconds,
+          speed: effectiveSpeed,
+        ));
+      }
       await _audioPlayer.play();
       // PSRC-187: KHÔNG clear _isSpeaking ở đây — audio đang phát bất đồng bộ.
       // Trạng thái sẽ được tắt khi AudioPlayer báo completed qua
@@ -2215,6 +2254,7 @@ class TtsService extends ChangeNotifier {
       return !isStaleEpoch(epoch);
     } catch (e) {
       if (isStaleEpoch(epoch)) return false;
+      TtsLipSyncCoordinator.instance.onStopped();
       _error = 'Lỗi phát: $e';
       _isSpeaking = false;
       _safeNotify();
@@ -2222,11 +2262,12 @@ class TtsService extends ChangeNotifier {
     }
   }
 
-  Future<bool> _playUrl(String url, int epoch, String label) async {
+  Future<bool> _playUrl(String url, int epoch, String label,
+      {String? spokenText}) async {
     try {
       _usingOfflineEngine = false; // ★ Đang dùng AudioPlayer
       if (isStaleEpoch(epoch)) return false;
-      await _audioPlayer.setUrl(url);
+      final loadedDuration = await _audioPlayer.setUrl(url);
       if (isStaleEpoch(epoch)) return false;
       await _audioPlayer.setSpeed(_speed);
       if (isStaleEpoch(epoch)) return false;
@@ -2235,11 +2276,24 @@ class TtsService extends ChangeNotifier {
       _isSpeaking = true;
       _safeNotify();
       if (isStaleEpoch(epoch)) return false;
+      if (spokenText != null && spokenText.trim().isNotEmpty) {
+        unawaited(TtsLipSyncCoordinator.instance.startMediaUtterance(
+          text: spokenText,
+          language: _detectedLanguage,
+          epoch: epoch,
+          isEpochValid: () => !isStaleEpoch(epoch) && !_stopRequested,
+          positionStream: _audioPlayer.positionStream,
+          mediaDurationMs: loadedDuration?.inMilliseconds,
+          speed: _speed,
+          audioId: url,
+        ));
+      }
       await _audioPlayer.play();
       // PSRC-187: tương tự _playFile — không clear _isSpeaking ngay.
       return !isStaleEpoch(epoch);
     } catch (e) {
       if (isStaleEpoch(epoch)) return false;
+      TtsLipSyncCoordinator.instance.onStopped();
       _error = 'Lỗi stream: $e';
       _isSpeaking = false;
       _safeNotify();

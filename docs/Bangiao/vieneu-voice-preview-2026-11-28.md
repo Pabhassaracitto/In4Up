@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-28. Bản vá picker trước đây đã land qua PR #229.
 
-**Audit v1.32 tiếp nối:** xem [ADR-0062](../adr/0062-vieneu-v132-voice-data-and-saf.md).
+**Audit v1.32 tiếp nối:** xem [ADR-0063](../adr/0063-vieneu-v132-voice-data-and-saf.md).
 Đã sửa thêm native conditioning, nhập SAF và đóng gói 25 preset thật; các
 mục bên dưới mô tả bản vá picker trước đó, không thay cho kết quả audit mới.
 

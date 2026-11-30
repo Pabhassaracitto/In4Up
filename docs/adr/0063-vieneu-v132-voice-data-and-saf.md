@@ -1,4 +1,4 @@
-# ADR-0062 — VieNeu v1.32: giữ dữ liệu từng giọng, preset thật và import SAF
+# ADR-0063 — VieNeu v1.32: giữ dữ liệu từng giọng, preset thật và import SAF
 
 - Ngày: 2026-11-28
 - Trạng thái: triển khai trên nhánh audit; chưa nghiệm thu âm thanh thiết bị thật.

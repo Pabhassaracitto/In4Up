@@ -989,7 +989,7 @@ class SherpaModelManager {
     ].join(' ').toLowerCase();
     final looksVi = asrTokensLookVietnamese(tokensPath) ||
         _nameLooksLanguage(nameHaystack, 'vi');
-    final looksEn = _nameLooksLanguage(nameHaystack, 'en');
+    final looksEn = _nameLooksLanguage(leafHaystack, 'en');
 
     final parakeet = AsrModelRouter.parakeetProfile;
 
@@ -1009,15 +1009,20 @@ class SherpaModelManager {
     final neMoFamily = encoderPath != null &&
         !nameLooksStreamingModel(nameHaystack) &&
         isNeMoTransducerEncoder(encoderPath);
-    if (parakeet != null &&
+    if (!isStreaming && parakeet != null &&
         (neMoFamily || _leafHasStrongParakeetMarker(leafHaystack))) {
       return parakeet;
     }
 
     if (isStreaming) {
-      // App chỉ có 1 profile streaming (EN) và KHÔNG có VI streaming — nếu
-      // tên nói tiếng Việt thì đây không phải profile nào của app.
-      if (looksVi && !looksEn) return null;
+      // Streaming alone says nothing about language. In particular upstream
+      // also publishes streaming ZH/FR. Unknown or contradictory bundles
+      // must never be silently installed as the English profile.
+      if (asrTokensLookVietnamese(tokensPath) ||
+          _nonEnglishStreamingHint(leafHaystack) != null ||
+          !looksEn) {
+        return null;
+      }
       return AsrModelRouter.profileForLanguage('en');
     }
 
@@ -1027,6 +1032,19 @@ class SherpaModelManager {
     }
     if (parakeet != null && _leafLooksParakeet(leafHaystack, parakeet)) {
       return parakeet;
+    }
+    return null;
+  }
+
+  // Only leaf names are used: parent directories such as /fr/downloads or
+  // /en/cache must not be mistaken for the model language.
+  static String? _nonEnglishStreamingHint(String text) {
+    const codes = [
+      'vi', 'zh', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk',
+      'ja', 'ko', 'th', 'hi', 'si', 'my', 'ar', 'bn', 'id', 'tr',
+    ];
+    for (final code in codes) {
+      if (_nameLooksLanguage(text, code)) return code;
     }
     return null;
   }
@@ -1660,6 +1678,25 @@ class SherpaModelManager {
         encoderKind: encoderKind,
         contentRecognized: false,
         sourceFileCount: listing.length,
+      );
+    }
+    // Explicitly selecting English cannot override a clearly named ZH/FR/…
+    // streaming model. With unnamed files keep the existing explicit-import
+    // escape hatch, but do not infer a language from the streaming flag.
+    final streamingLeafNames = [
+      if (encoderPath != null) p.basename(encoderPath),
+      if (sourceLabel.isNotEmpty) _leafName(sourceLabel),
+      if (report.zipformerDir != null) _leafName(report.zipformerDir!),
+    ].join(' ').toLowerCase();
+    final foreignLanguage = _nonEnglishStreamingHint(streamingLeafNames);
+    if (streamingEvidence && target.isStreaming && foreignLanguage != null) {
+      return SherpaAsrImportResult(
+        status: SherpaAsrImportStatus.profileMismatch,
+        profile: target,
+        encoderKind: encoderKind,
+        contentRecognized: false,
+        sourceFileCount: listing.length,
+        detail: 'streaming-language:$foreignLanguage',
       );
     }
     if (streamingEvidence && !target.isStreaming) {

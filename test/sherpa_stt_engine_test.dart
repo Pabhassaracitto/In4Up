@@ -60,6 +60,30 @@ void main() {
       expect(paths.isStreaming, isTrue);
     });
 
+    test('online recognizer identity changes with every model component', () {
+      SherpaModelPaths make({
+        String encoder = 'enc',
+        String decoder = 'dec',
+        String joiner = 'join',
+        String tokens = 'tokens',
+        int threads = 2,
+      }) => SherpaModelPaths(
+            encoder: encoder,
+            decoder: decoder,
+            joiner: joiner,
+            tokens: tokens,
+            numThreads: threads,
+            isStreaming: true,
+          );
+      final identity = make().onlineIdentity;
+      expect(make().onlineIdentity, identity);
+      expect(make(encoder: 'other').onlineIdentity, isNot(identity));
+      expect(make(decoder: 'other').onlineIdentity, isNot(identity));
+      expect(make(joiner: 'other').onlineIdentity, isNot(identity));
+      expect(make(tokens: 'other').onlineIdentity, isNot(identity));
+      expect(make(threads: 4).onlineIdentity, isNot(identity));
+    });
+
     test('SherpaModelPaths returns null on incomplete options', () {
       final options = {
         'sherpaModels': {

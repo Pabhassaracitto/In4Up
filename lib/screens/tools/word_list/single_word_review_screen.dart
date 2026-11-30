@@ -78,7 +78,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
               IconButton(
                 icon: const Icon(Icons.volume_up,
                     color: Colors.white54, size: 20),
-                onPressed: () => _tts.speak(word.word),
+                onPressed: () => _tts.speak(word.word, language: word.language, matchVoiceLanguage: true),
               ),
             ],
           ),
@@ -209,7 +209,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
         return Column(
           children: [
             GestureDetector(
-              onTap: () => _tts.speak(w.word),
+              onTap: () => _tts.speak(w.word, language: w.language, matchVoiceLanguage: true),
               child: Container(
                 width: 80,
                 height: 80,

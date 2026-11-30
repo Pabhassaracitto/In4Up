@@ -67,6 +67,8 @@ void main() {
       expect(v.hfOnnxRel.endsWith('.onnx'), isTrue);
       expect(v.hfOnnxUrl.contains('rhasspy/piper-voices'), isTrue);
       expect(v.hfJsonUrl.endsWith('.onnx.json'), isTrue);
+      expect(v.hfSampleUrl, startsWith('https://huggingface.co/rhasspy/piper-voices/resolve/main/'));
+      expect(v.hfSampleUrl, endsWith('/samples/speaker_0.mp3'));
       expect(PiperVoiceCatalog.byId(v.id), same(v));
     }
   });

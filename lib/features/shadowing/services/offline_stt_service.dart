@@ -98,7 +98,10 @@ class OfflineSTTService {
     debugPrint('✅ OfflineSTTService (via SttFacade) initialized');
   }
 
-  static Future<ShadowingTranscription> transcribe(String audioPath) async {
+  static Future<ShadowingTranscription> transcribe(
+    String audioPath, {
+    String language = 'auto',
+  }) async {
     try {
       final signal = await RecordedAudioInspector.inspect(audioPath);
       if (signal == RecordedAudioSignal.missing || signal == RecordedAudioSignal.silent) {
@@ -114,6 +117,7 @@ class OfflineSTTService {
         config: SttConfig.quickNote.copyWith(
           autoFallback: true,
           cacheResults: false,
+          language: language.trim().isEmpty ? 'auto' : language,
         ),
       );
 

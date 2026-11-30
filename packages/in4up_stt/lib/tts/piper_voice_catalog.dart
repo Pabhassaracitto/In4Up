@@ -46,6 +46,14 @@ class PiperVoiceOffer {
 
   String get hfJsonUrl => '$hfOnnxUrl.json';
 
+  /// Piper's published speaker-zero sample, when present. Some upstream
+  /// voices have no sample; callers must handle network/404 errors.
+  String get hfSampleUrl {
+    final dir = hfOnnxRel.substring(0, hfOnnxRel.lastIndexOf('/'));
+    return 'https://huggingface.co/rhasspy/piper-voices/resolve/main/$dir/samples/speaker_0.mp3';
+  }
+
+
   static const hfTreeUrl =
       'https://huggingface.co/rhasspy/piper-voices/tree/main';
 }

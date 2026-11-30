@@ -3,9 +3,11 @@
 // ensurePluginModelFile align ggml-<level>.bin với model manager đã verify
 // (packages/in4up_stt — ngoài paths của app_analyze.yml).
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:just_audio/just_audio.dart';
 import 'package:file_picker/file_picker.dart' as fp; // cho FilePicker
 import 'package:path_provider/path_provider.dart';
 // FIX nghiệm thu 251e (2026-08-25): bỏ import googleapis/analytics (auto-import
@@ -1555,6 +1557,32 @@ class _PiperVoiceDownloadSheet extends StatefulWidget {
 /// không bị dội ~40 dòng model ngay lần đầu mở Cài đặt.
 class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
   bool _showMore = false;
+  final AudioPlayer _previewPlayer = AudioPlayer();
+  int _previewRequest = 0;
+
+  @override
+  void dispose() {
+    _previewRequest++;
+    unawaited(_previewPlayer.dispose());
+    super.dispose();
+  }
+
+  Future<void> _preview(PiperVoiceOffer voice) async {
+    final request = ++_previewRequest;
+    try {
+      await _previewPlayer.stop();
+      if (!mounted || request != _previewRequest) return;
+      await _previewPlayer.setUrl(voice.hfSampleUrl);
+      if (!mounted || request != _previewRequest) return;
+      await _previewPlayer.play();
+    } catch (_) {
+      if (!mounted || request != _previewRequest) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.uiText('Không có mẫu nghe hoặc không kết nối được.')),
+      ));
+    }
+  }
+
   final Map<String, ExpansionTileController> _languageTiles = {};
   String? _sriLankaChoice;
 
@@ -1596,6 +1624,13 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
                 context.uiText(_priorityNote),
                 style: TextStyle(fontSize: 12, color: Colors.grey[500]),
               ),
+              TextButton.icon(
+                onPressed: () { _previewRequest++; _previewPlayer.stop(); },
+                icon: const Icon(Icons.stop),
+                label: Text(context.uiText('Dừng mẫu nghe')),
+              ),
+              Text(context.uiText('Nghe thử cần mạng; một số giọng không có mẫu.'),
+                  style: TextStyle(fontSize: 11, color: Colors.grey[500])),
               const SizedBox(height: 12),
               _buildSriLankaChooser(context),
               const SizedBox(height: 4),
@@ -1784,7 +1819,12 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
                   ),
                   style: TextStyle(fontSize: 11, color: Colors.grey[500]),
                 ),
-                trailing: const Icon(Icons.download, size: 18),
+                trailing: IconButton(
+                  key: Key('piper-preview-${v.id}'),
+                  tooltip: context.uiText('Nghe thử giọng'),
+                  icon: const Icon(Icons.play_circle_outline, size: 22),
+                  onPressed: () => _preview(v),
+                ),
                 onTap: () => Navigator.pop(context, v.id),
               ),
           ],

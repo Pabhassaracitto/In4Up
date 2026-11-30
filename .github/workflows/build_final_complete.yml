@@ -807,3 +807,68 @@ jobs:
           # không chiếm nhãn "Latest" của bản phát hành chính thức.
           prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  # =============================================================================
+  # JOB 5: CHECKSUM — đính kèm SHA256SUMS.txt để người dùng kiểm file tải về.
+  #
+  # VÌ SAO CẦN: owner gặp INSTALL_PARSE_FAILED_NOT_APK (Android không thấy
+  # AndroidManifest.xml) sau khi tải APK bị gián đoạn rồi chọn "tiếp tục" —
+  # file cụt đúng bằng chỗ đứt. Không có checksum thì không phân biệt được
+  # "file tải hỏng" với "build hỏng". Job này tải lại đúng các asset ĐÃ PUBLISH
+  # và in sha256 + kích thước thật, để đối chiếu được bằng một lệnh.
+  #
+  # Chỉ chạy sau khi cả 4 job build xong (needs) và không chạy với tag -diag.
+  # =============================================================================
+  checksums:
+    name: Publish SHA256SUMS.txt
+    needs: [build-android, build-linux, build-windows, build-ios]
+    if: ${{ !contains(github.ref_name, '-diag') && (github.event_name == 'push' || inputs.build_android == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download published assets and hash them
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p checksums && cd checksums
+          gh release download "$TAG" \
+            --repo "${{ github.repository }}" \
+            --pattern 'in4up-*' --dir . || true
+          ls -la
+          # Bỏ qua chính file sums nếu lần chạy trước đã đẩy lên.
+          rm -f SHA256SUMS.txt
+          if ! ls in4up-* >/dev/null 2>&1; then
+            echo "::error::[in4up-sums] Không tải được asset nào của release $TAG"
+            exit 1
+          fi
+          sha256sum in4up-* > SHA256SUMS.txt
+          # Kèm kích thước byte để người dùng so nhanh trên điện thoại.
+          {
+            echo "# in4up $TAG — kiểm tra trước khi cài:"
+            echo "#   sha256sum -c SHA256SUMS.txt            (Linux/macOS)"
+            echo "#   certutil -hashfile <file> SHA256       (Windows)"
+            echo "# Kích thước (byte):"
+            for f in in4up-*; do
+              printf '#   %-52s %s\n' "$f" "$(stat -c%s "$f")"
+            done
+            echo
+            cat SHA256SUMS.txt
+          } > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Push SHA256SUMS.txt to GitHub Release
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "checksums/SHA256SUMS.txt"
+          tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+          name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
+          allowUpdates: true
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
+          token: ${{ secrets.GITHUB_TOKEN }}

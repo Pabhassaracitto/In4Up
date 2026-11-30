@@ -24,7 +24,7 @@ target-branch snapshot numbers in the overview below; they are not device accept
 **UltraTimeStretch V2** native audio engine — playback from **0.05× to 10×** with a voice that still sounds human.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![App version](https://img.shields.io/badge/pubspec-1.32.0%2B35-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![App version](https://img.shields.io/badge/pubspec-1.33.0%2B36-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#platform-support)
 [![Languages](https://img.shields.io/badge/UI%20locales-26-F4C95D?style=flat-square&labelColor=06121E)](#status-at-a-glance)
@@ -83,8 +83,8 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Signal | Value |
 |---|---|
 | Work cards on the board | **264** rows — ✅ **138** done · 🔨 **102** in flight · 📋 **20** proposed · 🚫 **4** blocked |
-| Latest release | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.32.0)** — **4/4 platform jobs green** (Android · iOS · Windows · Linux) |
-| App version in `pubspec.yaml` | `1.32.0+35` (`versionCode 35` ⇒ in-place update over 1.31.0) |
+| Latest release | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0)** — **4/4 platform jobs green** (Android · iOS · Windows · Linux) |
+| App version in `pubspec.yaml` | `1.33.0+36` (`versionCode 36` ⇒ in-place update over 1.32.0) |
 | Architecture decisions | **75** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Accepted plans | **54** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Code size | **982** Dart files · **402,566** lines in `lib/` · **464** `*_test.dart` files |
@@ -179,7 +179,7 @@ Highlights from the current development cycle. Each line maps to a Kanban card I
 - ✅ **UI-ORDER-001 — Read before Listen** everywhere (bottom bar, both library drawers, Studio grid), with a
   one-shot migration flag for existing installs.
 - ✅ **1.19 → 1.31 releases** are cut from this trunk by `build_final_complete.yml` and ship **all four**
-  platform artefacts (APK · IPA · Linux tarball · Windows zip) — 4/4 green on every release from 1.22.0 through 1.32.0.
+  platform artefacts (APK · IPA · Linux tarball · Windows zip) — 4/4 green on every release from 1.22.0 through 1.33.0.
 
 </details>
 

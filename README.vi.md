@@ -24,7 +24,7 @@ nhánh đích trong phần giới thiệu bên dưới. Không coi đây là ngh
 native **UltraTimeStretch V2** — tốc độ **0.05× đến 10×** mà giọng nói vẫn tự nhiên.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![Phiên bản app](https://img.shields.io/badge/pubspec-1.32.0%2B35-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![Phiên bản app](https://img.shields.io/badge/pubspec-1.33.0%2B36-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Nền tảng](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#hỗ-trợ-nền-tảng)
 [![Ngôn ngữ](https://img.shields.io/badge/giao%20diện-26%20ngôn%20ngữ-F4C95D?style=flat-square&labelColor=06121E)](#bức-tranh-tiến-độ)
@@ -83,8 +83,8 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Chỉ dấu | Giá trị |
 |---|---|
 | Thẻ việc trên bảng | **264** dòng — ✅ **138** xong · 🔨 **102** đang làm · 📋 **20** đề xuất · 🚫 **4** nghẽn |
-| Bản phát hành mới nhất | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.32.0)** — **4/4 job nền tảng xanh** (Android · iOS · Windows · Linux) |
-| Phiên bản trong `pubspec.yaml` | `1.32.0+35` (`versionCode 35` ⇒ cài đè được lên 1.31.0) |
+| Bản phát hành mới nhất | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0)** — **4/4 job nền tảng xanh** (Android · iOS · Windows · Linux) |
+| Phiên bản trong `pubspec.yaml` | `1.33.0+36` (`versionCode 36` ⇒ cài đè được lên 1.32.0) |
 | Quyết định kiến trúc | **75** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Kế hoạch đã tiếp nhận | **54** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Quy mô mã nguồn | **982** file Dart · **402.566** dòng trong `lib/` · **464** file `*_test.dart` |
@@ -176,7 +176,7 @@ Hai nguyên tắc sản phẩm bảo vệ vòng học này và được soi tron
 - ✅ **UI-ORDER-001 — Đọc trước Nghe** ở mọi nơi (thanh dưới, hai ngăn kéo thư viện, lưới Studio), kèm cờ
   migration một lần cho máy đã cài trước đó.
 - ✅ **Các bản 1.19 → 1.31** đều cắt từ nhánh này bằng `build_final_complete.yml` và phát hành **đủ bốn**
-  artefact nền tảng (APK · IPA · Linux tarball · Windows zip) — 4/4 xanh ở mọi bản từ 1.22.0 đến 1.32.0.
+  artefact nền tảng (APK · IPA · Linux tarball · Windows zip) — 4/4 xanh ở mọi bản từ 1.22.0 đến 1.33.0.
 
 </details>
 

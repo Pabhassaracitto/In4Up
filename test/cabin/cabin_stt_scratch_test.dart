@@ -75,6 +75,39 @@ void main() {
     expect(File(path).existsSync(), isFalse);
   });
 
+  test('repeated chunks release private directories and ownership', () async {
+    final sibling = File('${root.path}/keep')..writeAsStringSync('source');
+    for (var i = 0; i < 30; i++) {
+      final path = await owner.produce('chunk_$i.wav', (path) async {
+        await File(path).writeAsString('chunk');
+      });
+      final directory = File(path).parent;
+      await owner.cleanup(path);
+      expect(directory.existsSync(), isFalse);
+      // A completed owner must forget the path, not delete a later occupant.
+      await directory.create();
+      await File(path).writeAsString('replacement');
+      await owner.cleanup(path);
+      expect(File(path).readAsStringSync(), 'replacement');
+      await directory.delete(recursive: true);
+    }
+    expect(root.listSync().map((entry) => entry.path), [sibling.path]);
+    expect(sibling.readAsStringSync(), 'source');
+  });
+
+  test('mobile Whisper cleans owned chunks on skip, completion and finally', () {
+    final code = File('packages/in4up_stt/lib/stt_engine_whisper.dart')
+        .readAsStringSync();
+    final start = code.indexOf('transcribeMobileChunked(');
+    final end = code.indexOf('static Future<WhisperChunkVerdict> inspectChunkFile', start);
+    expect(start, greaterThanOrEqualTo(0));
+    expect(end, greaterThan(start));
+    final body = code.substring(start, end);
+    expect(RegExp(r'AudioConverter\.cleanupChunkFile\(chunkPath\)').allMatches(body).length, 3);
+    expect(RegExp(r'\.delete\s*\(').hasMatch(body), isFalse);
+    expect(RegExp(r'jobChunks\.remove\(chunkPath\)').allMatches(body).length, 2);
+  });
+
   test('basenames cannot escape the owned scratch directory', () async {
     for (final name in ['', '.', '..', '../outside.wav', r'..\outside.wav']) {
       await expectLater(owner.produce(name, (_) async {}), throwsArgumentError);

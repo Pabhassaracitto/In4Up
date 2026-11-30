@@ -189,9 +189,15 @@ class AudioConverter {
     return (chunkPaths: chunkPaths, durationMs: durationMs);
   }
 
+  /// Remove an owned chunk and its private directory, releasing the owner's
+  /// bookkeeping too. Propagate failures so a caller can retry in its finally.
+  /// Unknown paths are ignored; source audio must never be deleted.
+  static Future<void> cleanupChunkFile(String chunkPath) =>
+      _scratch.cleanup(chunkPath);
+
   static Future<void> cleanupChunkFiles(List<String> chunkPaths) async {
     for (final output in chunkPaths) {
-      try { await _scratch.cleanup(output); } catch (_) {
+      try { await cleanupChunkFile(output); } catch (_) {
         debugPrint('[AudioConverter] owned chunk cleanup failed');
       }
     }

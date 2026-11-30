@@ -916,9 +916,11 @@ class SttEngineWhisper {
           );
           chunkBudget.recordSkipped();
           try {
-            final skipped = File(chunkPath);
-            if (await skipped.exists()) await skipped.delete();
-          } catch (_) {}
+            await AudioConverter.cleanupChunkFile(chunkPath);
+            jobChunks.remove(chunkPath);
+          } catch (_) {
+            // The outer finally retries any owned chunk that could not be removed.
+          }
           continue;
         }
         // (b) Model file bi mat/hong GIUA job (Android thuong xoa file app
@@ -1011,13 +1013,11 @@ class SttEngineWhisper {
           );
           if (!mayContinue) chunkBudget.throwFirstError();
         } finally {
-          // Giai phong file chunk ngay lap tuc - quan trong de tranh OOM
+          // Release the owned directory and its bookkeeping, not just the WAV.
+          // On failure retain the path so the outer finally can retry.
           try {
-            final f = File(chunkPath);
-            if (await f.exists()) {
-              await f.delete();
-              debugPrint('[Whisper] Da xoa chunk file: $chunkPath');
-            }
+            await AudioConverter.cleanupChunkFile(chunkPath);
+            jobChunks.remove(chunkPath);
           } catch (e) {
             debugPrint('[Whisper] Khong xoa duoc chunk $chunkPath: $e');
           }
@@ -1040,9 +1040,10 @@ class SttEngineWhisper {
       // Retry cleanup only for chunk paths created by this transcription.
       for (final chunkPath in jobChunks) {
         try {
-          final file = File(chunkPath);
-          if (await file.exists()) await file.delete();
-        } catch (_) {}
+          await AudioConverter.cleanupChunkFile(chunkPath);
+        } catch (e) {
+          debugPrint('[Whisper] Khong xoa duoc chunk $chunkPath: $e');
+        }
       }
     }
 

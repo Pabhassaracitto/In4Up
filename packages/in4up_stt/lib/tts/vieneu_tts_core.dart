@@ -140,7 +140,8 @@ class VieneuTtsCore {
   static const String modelFileName = 'vieneu-v3-turbo-q8_0.gguf';
   static const String _voicesDirName = 'voices';
 
-  /// Giọng mặc định của gói GGUF (xem voices/manifest.json của nhà phát hành).
+  /// Legacy preference ID, now mapped to the bundled Hải Đăng preset.
+  /// GGUF itself does not contain a selectable default speaker.
   static const String defaultVoiceId = 'minh_quan_pro';
 
   /// Đường dẫn file model của [variant] trong documents của app, hoặc null nếu

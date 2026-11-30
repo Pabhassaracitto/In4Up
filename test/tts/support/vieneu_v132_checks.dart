@@ -124,6 +124,18 @@ void registerVieneuV132Checks() {
       expect(parseVieneuPresets('{"presets":{"fake":{"speaker_emb":[0,0]}}}'), isEmpty);
     });
 
+    _test('real import repairs placeholders but does not replace an existing valid voice', () async {
+      final target = Directory(p.join(temp.path, 'Alice'));
+      await target.create();
+      await File(p.join(target.path, 'ref_codes.txt')).writeAsString('# placeholder');
+      final input = VieneuImportVoice('Alice', 'Alice')..codes = _codes();
+      expect(await writeVieneuImportVoice(input, target), isTrue);
+      expect(await File(p.join(target.path, 'ref_codes.txt')).readAsString(), _codes());
+      input.codes = _codes().replaceAll('16', '17');
+      expect(await writeVieneuImportVoice(input, target), isFalse);
+      expect(await File(p.join(target.path, 'ref_codes.txt')).readAsString(), _codes());
+    });
+
     _test('native synthesis errors survive the worker response boundary', () async {
       expect(() => decodeVieneuSynthesisResponse({'ok': false,
         'error': 'VieNeu speaker encoder requires non-empty audio'}),

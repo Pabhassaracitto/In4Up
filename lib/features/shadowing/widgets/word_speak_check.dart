@@ -548,7 +548,7 @@ class WordSpeakCheckResultCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: SaraTargetPhonemeReplay(
                     segments: phonemes,
-                    targetWord: result.expected,
+                    targetWord: result.target,
                     onSpeakTargetWord: onSpeakTargetWord,
                   ),
                 );

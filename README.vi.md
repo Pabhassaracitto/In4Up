@@ -10,9 +10,9 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **266** dòng; **138** xong, **104** đang làm, **20** đề xuất, **4** nghẽn.
-- **982** file Dart; **402.566** dòng trong `lib/`; **464** file `*_test.dart`.
-- **83** file ADR; **55** mục trong PLAN; **26** bộ ARB; **634** key.
-- **29** module nghiệp vụ; **569 file** trong features; **7.573** dòng native; 15 workflow.
+- **1002** file Dart; **407.735** dòng trong `lib/`; **474** file `*_test.dart`.
+- **87** file ADR; **55** mục trong PLAN; **26** bộ ARB; **634** key.
+- **29** module nghiệp vụ; **589 file** trong features; **7.573** dòng native; 15 workflow.
 - Lộ trình: **104** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 

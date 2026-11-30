@@ -2524,4 +2524,23 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Sara biến mất — cách mở lại?': 'Sara disappeared — how to bring it back?',
   'Sara bị ẩn khi bạn bấm «Ẩn linh vật» trong sheet chat. Vào Công cụ nhanh (tia sét) → «Giao diện shell» → bật «Hiện linh vật Sara» — lá bồ đề trở lại ở mọi tab ngay lập tức.': 'Sara hides when you tap “Hide mascot” in the chat sheet. Open Quick actions (lightning) → “Shell UI settings” → turn on “Show Sara the mascot” — the bodhi leaf returns on every tab instantly.',
   'Không mở được «Mở nhanh»': 'Could not open “Quick open”',
+
+  // LS-P0-4 / LS-P0-5 (PLAN-062) — Khẩu hình Sara
+  'Âm trước': 'Previous phoneme',
+  'Âm sau': 'Next phoneme',
+  'Xem mặt cắt lưỡi – răng': 'Show tongue & teeth cross-section',
+  'Xem chính diện': 'Show front view',
+  'Bật khẩu hình Sara': 'Turn on Sara lip-sync',
+  'Tắt khẩu hình Sara': 'Turn off Sara lip-sync',
+  'Hiện khẩu hình Sara khi đọc': 'Show Sara lip-sync while reading',
+  'Khẩu hình Sara trong trò chuyện': 'Sara lip-sync in chat',
+  'Hiển thị miệng Sara khớp giọng nói trong bảng chat. Tắt hình vẫn phát tiếng bình thường.': 'Animate Sara’s mouth in sync with speech in the chat sheet. Turning visuals off keeps audio playing normally.',
+  'Khẩu hình Sara khi luyện phát âm': 'Sara lip-sync in pronunciation practice',
+  'Xem khẩu hình và mặt cắt lưỡi – răng từng âm khi luyện từ và Shadowing.': 'Inspect mouth shapes and tongue-teeth cross-sections phoneme by phoneme during word drills and Shadowing.',
+  'Gắn ô khẩu hình gọn trên thanh đọc PDF, Web và Tipiṭaka (mặc định tắt để không phân tâm).': 'Dock a compact mouth-shape slot on the PDF, Web, and Tipiṭaka TTS bars (off by default to avoid distraction).',
+  'Đang bắt giọng nói (VAD)': 'Voice detected (VAD)',
+  'Đang chờ giọng nói…': 'Waiting for speech…',
+  'Khẩu hình mẫu tại âm cần sửa': 'Target mouth shape for mismatched sound',
+  'Xem lại khẩu hình mẫu': 'Replay target mouth shape',
+  'Chẩn đoán từ bản chép lời STT — khẩu hình mẫu để đối chiếu, không chấm điểm âm học (GOP).': 'Inferred from STT transcript — target mouth shape is for visual reference only, not acoustic GOP scoring.',
 };

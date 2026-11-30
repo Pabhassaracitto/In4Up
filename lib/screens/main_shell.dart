@@ -38,6 +38,7 @@ import '../features/media_tools/screens/media_tools_screen.dart';
 import '../features/great_library/ui/great_library_screen.dart';
 import '../core/navigation/shell_navigation_request.dart';
 import '../features/mascot/mascot_bubble_visibility.dart';
+import '../features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
 import '../features/mascot/mascot_context_builder.dart';
 import '../features/mascot/mascot_controller.dart';
 import '../features/mascot/mascot_intent_registry.dart';
@@ -271,6 +272,7 @@ class _MainShellState extends State<MainShell> {
     MascotBubbleVisibility.instance.load();
     _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
     MascotBubbleVisibility.instance.addListener(_onMascotVisibilityChanged);
+    MascotLipSyncSettings.instance.load();
     // READ-UI-120: cùng một nguồn cấu hình cho app bar, workspace header và
     // dock đáy. Đổi trong «Giao diện shell» ⇒ setState tức thì, không cần
     // restart app.

@@ -18,6 +18,9 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
+import '../../mascot/mascot_bubble_visibility.dart';
+import '../../mascot/lipsync/services/mascot_lip_sync_settings.dart';
+import '../../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import '../../ocr/ocr_service.dart';
 import '../pdf_reader_controller.dart';
 import '../services/reader_speed.dart';
@@ -43,6 +46,7 @@ class PdfTtsBar extends StatelessWidget {
     final paused = controller.ttsState == PdfTtsState.paused;
     final loading = controller.ttsState == PdfTtsState.loading;
     final active = controller.isReadingActive;
+    final compactWidth = MediaQuery.sizeOf(context).width < 400;
 
     return Container(
       padding: EdgeInsets.only(
@@ -77,6 +81,7 @@ class PdfTtsBar extends StatelessWidget {
             ),
             const SizedBox(width: 10),
           ],
+          const SaraInlineDockedSlot(),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,18 +128,20 @@ class PdfTtsBar extends StatelessWidget {
             ),
             const SizedBox(width: 4),
           ],
-          _BarBtn(
-            icon: Icons.skip_previous_rounded,
-            tooltip: context.uiText('Trang trước'),
-            onTap: controller.currentPage > 0
-                ? () {
-                    onUserInteraction?.call();
-                    HapticFeedback.selectionClick();
-                    controller.previousPage();
-                  }
-                : null,
-          ),
-          const SizedBox(width: 4),
+          if (!compactWidth) ...[
+            _BarBtn(
+              icon: Icons.skip_previous_rounded,
+              tooltip: context.uiText('Trang trước'),
+              onTap: controller.currentPage > 0
+                  ? () {
+                      onUserInteraction?.call();
+                      HapticFeedback.selectionClick();
+                      controller.previousPage();
+                    }
+                  : null,
+            ),
+            const SizedBox(width: 4),
+          ],
           _BarBtn(
             icon: Icons.undo_rounded,
             tooltip: context.uiText('Câu trước'),
@@ -217,23 +224,36 @@ class PdfTtsBar extends StatelessWidget {
                   }
                 : null,
           ),
-          const SizedBox(width: 4),
-          _BarBtn(
-            icon: Icons.skip_next_rounded,
-            tooltip: context.uiText('Trang kế'),
-            onTap: controller.currentPage < controller.totalPages - 1
-                ? () {
-                    onUserInteraction?.call();
-                    HapticFeedback.selectionClick();
-                    controller.nextPage();
-                  }
-                : null,
-          ),
+          if (!compactWidth) ...[
+            const SizedBox(width: 4),
+            _BarBtn(
+              icon: Icons.skip_next_rounded,
+              tooltip: context.uiText('Trang kế'),
+              onTap: controller.currentPage < controller.totalPages - 1
+                  ? () {
+                      onUserInteraction?.call();
+                      HapticFeedback.selectionClick();
+                      controller.nextPage();
+                    }
+                  : null,
+            ),
+          ],
           const SizedBox(width: 6),
           PopupMenuButton<int>(
             icon: const Icon(Icons.tune, color: Colors.white70),
-            onSelected: (value) => value == 0
-                ? controller.toggleKaraoke() : controller.toggleFollow(),
+            onSelected: (value) {
+              if (value == 0) {
+                controller.toggleKaraoke();
+              } else if (value == 1) {
+                controller.toggleFollow();
+              } else if (value == 2) {
+                MascotLipSyncSettings.instance.setReadingEnabled(
+                  !MascotLipSyncSettings.instance.readingEnabled,
+                );
+              } else if (value == 3) {
+                controller.setTtsAutoAdvance(!controller.ttsAutoAdvance);
+              }
+            },
             itemBuilder: (context) => [
               CheckedPopupMenuItem(value: 0,
                 checked: controller.followPolicy.karaoke,
@@ -241,22 +261,36 @@ class PdfTtsBar extends StatelessWidget {
               CheckedPopupMenuItem(value: 1,
                 checked: controller.followPolicy.autoScroll,
                 child: Text(context.uiText('Tự cuộn theo câu đọc'))),
+              if (compactWidth)
+                CheckedPopupMenuItem(
+                  value: 3,
+                  checked: controller.ttsAutoAdvance,
+                  child: Text(context.uiText('Tự lật trang khi đọc xong')),
+                ),
+              if (MascotBubbleVisibility.instance.visible)
+                CheckedPopupMenuItem(
+                  value: 2,
+                  checked: MascotLipSyncSettings.instance.readingEnabled,
+                  child: Text(context.uiText('Hiện khẩu hình Sara khi đọc')),
+                ),
             ],
           ),
-          // Auto-advance trang — đọc liên tục như audiobook.
-          _BarBtn(
-            icon: controller.ttsAutoAdvance
-                ? Icons.auto_awesome_motion_rounded
-                : Icons.radio_button_unchecked_rounded,
-            tooltip: context.uiText('Tự lật trang khi đọc xong'),
-            active: controller.ttsAutoAdvance,
-            onTap: () {
-              onUserInteraction?.call();
-              HapticFeedback.selectionClick();
-              controller.setTtsAutoAdvance(!controller.ttsAutoAdvance);
-            },
-          ),
-          const SizedBox(width: 4),
+          // Auto-advance trang — đọc liên tục như audiobook (ở màn hẹp < 400 dp nằm trong menu tune).
+          if (!compactWidth) ...[
+            _BarBtn(
+              icon: controller.ttsAutoAdvance
+                  ? Icons.auto_awesome_motion_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              tooltip: context.uiText('Tự lật trang khi đọc xong'),
+              active: controller.ttsAutoAdvance,
+              onTap: () {
+                onUserInteraction?.call();
+                HapticFeedback.selectionClick();
+                controller.setTtsAutoAdvance(!controller.ttsAutoAdvance);
+              },
+            ),
+            const SizedBox(width: 4),
+          ],
           GestureDetector(
             onTap: () {
               onUserInteraction?.call();

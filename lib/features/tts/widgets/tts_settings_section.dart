@@ -54,6 +54,15 @@ class TtsSettingsSection extends StatefulWidget {
 
 class _TtsSettingsSectionState extends State<TtsSettingsSection> {
   final _ttsService = TtsService();
+  bool _edgeOpen = true;
+  bool _vieneuOpen = false;
+  bool _vieneuModelSetupOpen = false;
+  bool _vieneuCloneOpen = false;
+  bool _piperOpen = false;
+  bool _readerOverridesOpen = false;
+  bool _diagnosticsOpen = false;
+  bool _licensesOpen = false;
+  int _cacheRefreshToken = 0;
 
   @override
   void initState() {
@@ -75,6 +84,7 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: _ttsService,
       builder: (context, _) {
@@ -84,99 +94,745 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
         final hiddenEngines = _ttsService.engineOrder
             .where(_isLegacyHiddenEngine)
             .toList(growable: false);
+        final enabledEngines =
+            visibleEngines.where((e) => e.isEnabled).toList(growable: false);
+        final primaryEngine =
+            enabledEngines.isNotEmpty ? enabledEngines.first : null;
+        final overrideCount = TtsReader.values
+            .where((r) => _ttsService.preferenceFor(r) != null)
+            .length;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── HEADER ──
-            _SectionHeader(
-              icon: Icons.record_voice_over,
-              title: 'Text-to-Speech',
+            // ── TẦNG 1: TỔNG QUAN NGUỒN PHÁT & CHẾ ĐỘ MẠNG (ADR-0062) ──
+            _AppleSectionCaption(
+              icon: Icons.graphic_eq_rounded,
+              title: l10n.ttsSharedSettings,
               color: widget.primaryColor,
+            ),
+            const SizedBox(height: 8),
+            _ActiveRoutingSummaryCard(
+              key: const Key('tts-active-routing-card'),
+              primaryEngine: primaryEngine,
+              enabledCount: enabledEngines.length,
+              totalCount: visibleEngines.length,
+              priority: _ttsService.priority,
+              lastUsedEngine: _ttsService.lastUsedEngine,
+              accentColor: widget.primaryColor,
             ),
             const SizedBox(height: 12),
-
-            ExpansionTile(
-              title: Text(AppLocalizations.of(context).ttsReaderOverrides),
-              children: [for (final reader in TtsReader.values) ReaderVoiceTile(reader)],
+            _AppleInsetCard(
+              child: _PrioritySelector(
+                current: _ttsService.priority,
+                color: widget.primaryColor,
+                onChanged: (p) {
+                  _ttsService.setPriority(p);
+                },
+              ),
             ),
-            Text(AppLocalizations.of(context).ttsSharedSettings),
-            // ── PRIORITY MODE ──
-            _PrioritySelector(
-              current: _ttsService.priority,
+            const SizedBox(height: 20),
+
+            // ── TẦNG 2: THỨ TỰ NGUỒN PHÁT & DỰ PHÒNG ──
+            _AppleSectionCaption(
+              icon: Icons.swap_vert_rounded,
+              title: context.uiText('Thứ tự nguồn phát & dự phòng'),
               color: widget.primaryColor,
-              onChanged: (p) {
-                _ttsService.setPriority(p);
-              },
             ),
-            const SizedBox(height: 16),
-
-            const _PiperVoicePicker(),
-            const SizedBox(height: 16),
-
-            // Keep the voice control above the long model setup section.
-            const _VieneuVoicePicker(),
-            const SizedBox(height: 16),
-
-            // ── VIENEU MODEL IMPORT (TTS-VIENEU-IMPORT-001) ──
-            // PSRC-183: không dùng const — cần rebuild khi TtsService notify sau import
-            _VieneuModelImportSection(
-              // Khi import xong, picker bên dưới phải reload danh sách giọng.
-              onVoicesChanged: () => _ttsService.notifyVoicesChanged(),
+            const SizedBox(height: 8),
+            _AppleInsetCard(
+              child: _EngineOrderSection(
+                engines: visibleEngines,
+                color: widget.primaryColor,
+                onReorder: (engines) {
+                  _ttsService.reorderEngines([...engines, ...hiddenEngines]);
+                },
+                onToggle: (id, enabled) {
+                  _ttsService.toggleEngine(id, enabled);
+                },
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            // ── VIENEU VOICE CLONE (TTS-CLONE-001) ──
-            VoiceCloneSection(
-              primaryColor: widget.primaryColor,
-            ),
-            const SizedBox(height: 16),
-
-            // ── EDGE NEURAL VOICE (TTS-EDGE-VOICE-001 / PSRC-18) ──
-            EdgeVoicePicker(
-              onVoiceChanged: () async {
-                if (_ttsService.isSpeaking) {
-                  await _ttsService.stop();
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // ── ENGINE ORDER ──
-            _EngineOrderSection(
-              engines: visibleEngines,
+            // ── TẦNG 3: GIỌNG ĐỌC & MÔ HÌNH THEO BỘ MÁY (PROGRESSIVE DISCLOSURE) ──
+            _AppleSectionCaption(
+              icon: Icons.record_voice_over_rounded,
+              title: context.uiText('Giọng đọc & mô hình theo bộ máy'),
               color: widget.primaryColor,
-              onReorder: (engines) {
-                _ttsService.reorderEngines([...engines, ...hiddenEngines]);
-              },
-              onToggle: (id, enabled) {
-                _ttsService.toggleEngine(id, enabled);
-              },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
 
-            // ── SERVER & API (PSRC-18: đồng bộ 1 nơi với Home Server & API) ──
-            ServerApiSyncSection(
+            // 3A. Microsoft Edge Neural (mở sẵn mặc định — đa ngôn ngữ, không cần cài model)
+            _AppleDisclosureCard(
+              tapKey: const Key('tts-group-edge'),
+              icon: Icons.cloud_done_rounded,
+              accentColor: widget.primaryColor,
+              title: 'Microsoft Edge Neural',
+              summary: context.uiText(
+                'Đa ngôn ngữ tự nhiên · Chọn giọng riêng hoặc ghim giọng',
+              ),
+              open: _edgeOpen,
+              onToggle: () => setState(() => _edgeOpen = !_edgeOpen),
+              child: EdgeVoicePicker(
+                onVoiceChanged: () async {
+                  if (_ttsService.isSpeaking) {
+                    await _ttsService.stop();
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // 3B. VieNeu-TTS (Tiếng Việt Neural On-Device + Model GGUF + Voice Clone)
+            _AppleDisclosureCard(
+              tapKey: const Key('tts-group-vieneu'),
+              icon: Icons.memory_rounded,
+              accentColor: widget.primaryColor,
+              title: 'VieNeu-TTS (On-Device)',
+              summary: context.uiText(
+                'Giọng Việt neural ngoại tuyến · Nghe thử, model .gguf & tạo giọng',
+              ),
+              open: _vieneuOpen,
+              onToggle: () => setState(() => _vieneuOpen = !_vieneuOpen),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Keep the voice control above the long model setup section.
+                  const _VieneuVoicePicker(),
+                  const SizedBox(height: 14),
+                  _AppleSubDisclosureBar(
+                    tapKey: const Key('tts-sub-vieneu-model'),
+                    icon: Icons.downloading_rounded,
+                    title: context.uiText('Mô hình .gguf & Từ điển phát âm'),
+                    subtitle: context.uiText(
+                      'Import Q8_0 / bf16, tải sea_g2p.bin & nạp giọng mẫu',
+                    ),
+                    open: _vieneuModelSetupOpen,
+                    onTap: () => setState(
+                      () => _vieneuModelSetupOpen = !_vieneuModelSetupOpen,
+                    ),
+                  ),
+                  if (_vieneuModelSetupOpen) ...[
+                    const SizedBox(height: 10),
+                    // PSRC-183: không dùng const — cần rebuild khi TtsService notify sau import
+                    _VieneuModelImportSection(
+                      // Khi import xong, picker bên trên phải reload danh sách giọng.
+                      onVoicesChanged: () => _ttsService.notifyVoicesChanged(),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  _AppleSubDisclosureBar(
+                    tapKey: const Key('tts-sub-vieneu-clone'),
+                    icon: Icons.mic_external_on_rounded,
+                    title: context.uiText('Tạo giọng cá nhân (Voice Clone)'),
+                    subtitle: context.uiText(
+                      'Thu âm hoặc nhập WAV để nhân bản giọng đọc tiếng Việt',
+                    ),
+                    open: _vieneuCloneOpen,
+                    onTap: () => setState(
+                      () => _vieneuCloneOpen = !_vieneuCloneOpen,
+                    ),
+                  ),
+                  if (_vieneuCloneOpen) ...[
+                    const SizedBox(height: 10),
+                    VoiceCloneSection(
+                      primaryColor: widget.primaryColor,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // 3C. Piper / Sherpa Offline Neural
+            _AppleDisclosureCard(
+              tapKey: const Key('tts-group-piper'),
+              icon: Icons.offline_bolt_rounded,
+              accentColor: widget.primaryColor,
+              title: 'Piper Neural (Sherpa Offline)',
+              summary: context.uiText(
+                'Giọng đọc ngoại tuyến đa ngôn ngữ đã import trong máy',
+              ),
+              open: _piperOpen,
+              onToggle: () => setState(() => _piperOpen = !_piperOpen),
+              child: const _PiperVoicePicker(),
+            ),
+            const SizedBox(height: 20),
+
+            // ── TẦNG 4: GHI ĐÈ THEO NƠI ĐỌC (READ · TIPIṬAKA · WEB · PDF) ──
+            _AppleSectionCaption(
+              icon: Icons.tune_rounded,
+              title: l10n.ttsReaderOverrides,
               color: widget.primaryColor,
-              onConfiguredChanged: () {
-                if (mounted) setState(() {});
-              },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            _AppleDisclosureCard(
+              tapKey: const Key('tts-group-reader-overrides'),
+              icon: Icons.auto_stories_rounded,
+              accentColor: widget.primaryColor,
+              title: l10n.ttsReaderOverrides,
+              summary: overrideCount == 0
+                  ? l10n.ttsInherit
+                  : context.uiText(
+                      'Đang ghi đè $overrideCount / ${TtsReader.values.length} trình đọc',
+                    ),
+              badgeText: overrideCount > 0 ? '$overrideCount' : null,
+              open: _readerOverridesOpen,
+              onToggle: () => setState(
+                () => _readerOverridesOpen = !_readerOverridesOpen,
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < TtsReader.values.length; i++) ...[
+                    if (i > 0)
+                      const Divider(
+                        color: AppColors.borderSubtle,
+                        height: 1,
+                        indent: 54,
+                      ),
+                    ReaderVoiceTile(TtsReader.values[i]),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
 
-            // ── ENGINE STATUS ──
-            _EngineStatusSection(color: widget.primaryColor),
-            const SizedBox(height: 16),
-
-            // ── CACHE INFO ──
-            _CacheSection(color: widget.primaryColor),
-            const SizedBox(height: 16),
-
-            // ── LICENSES ──
-            _LicenseSection(color: widget.primaryColor),
+            // ── TẦNG 5: MÁY CHỦ API, BỘ NHỚ ĐỆM & CHẨN ĐOÁN ──
+            _AppleSectionCaption(
+              icon: Icons.cloud_sync_rounded,
+              title: context.uiText('Máy chủ API, Bộ nhớ đệm & Chẩn đoán'),
+              color: widget.primaryColor,
+            ),
+            const SizedBox(height: 8),
+            _AppleInsetCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── SERVER & API (PSRC-18: đồng bộ 1 nơi với Home Server & API) ──
+                  ServerApiSyncSection(
+                    color: widget.primaryColor,
+                    onConfiguredChanged: () {
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Divider(color: AppColors.borderSubtle, height: 1),
+                  ),
+                  _CacheSection(
+                    key: ValueKey('tts-cache-$_cacheRefreshToken'),
+                    color: widget.primaryColor,
+                    onCleared: () {
+                      if (mounted) {
+                        setState(() => _cacheRefreshToken++);
+                      }
+                    },
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Divider(color: AppColors.borderSubtle, height: 1),
+                  ),
+                  _AppleSubDisclosureBar(
+                    tapKey: const Key('tts-sub-engine-diagnostics'),
+                    icon: Icons.monitor_heart_outlined,
+                    title: context.uiText('Kiểm tra trạng thái nguồn phát'),
+                    subtitle: context.uiText(
+                      'Xác minh kết nối mạng, giọng máy và mô hình offline',
+                    ),
+                    open: _diagnosticsOpen,
+                    onTap: () =>
+                        setState(() => _diagnosticsOpen = !_diagnosticsOpen),
+                  ),
+                  if (_diagnosticsOpen) ...[
+                    const SizedBox(height: 10),
+                    _EngineStatusSection(color: widget.primaryColor),
+                  ],
+                  const SizedBox(height: 8),
+                  _AppleSubDisclosureBar(
+                    tapKey: const Key('tts-sub-licenses'),
+                    icon: Icons.verified_user_outlined,
+                    title: l10n.ttsLicenseSection,
+                    subtitle: 'audio.cpp · VieNeu-TTS (Apache 2.0)',
+                    open: _licensesOpen,
+                    onTap: () => setState(() => _licensesOpen = !_licensesOpen),
+                  ),
+                  if (_licensesOpen) ...[
+                    const SizedBox(height: 8),
+                    _LicenseSection(color: widget.primaryColor),
+                  ],
+                ],
+              ),
+            ),
           ],
         );
       },
+    );
+  }
+}
+
+// ═══════════════════════════════════════════
+// APPLE HIG SPOKEN CONTENT CHROME (ADR-0062)
+// ═══════════════════════════════════════════
+
+class _AppleSectionCaption extends StatelessWidget {
+  const _AppleSectionCaption({
+    required this.icon,
+    required this.title,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, right: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: color.withValues(alpha: 0.9)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppleInsetCard extends StatelessWidget {
+  const _AppleInsetCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _ActiveRoutingSummaryCard extends StatelessWidget {
+  const _ActiveRoutingSummaryCard({
+    super.key,
+    required this.primaryEngine,
+    required this.enabledCount,
+    required this.totalCount,
+    required this.priority,
+    required this.lastUsedEngine,
+    required this.accentColor,
+  });
+
+  final TtsEngineInfo? primaryEngine;
+  final int enabledCount;
+  final int totalCount;
+  final TtsPriority priority;
+  final String lastUsedEngine;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeTitle = primaryEngine == null
+        ? context.uiText('Chưa bật nguồn phát nào')
+        : context.uiText(primaryEngine!.name);
+    final isOffline = primaryEngine != null && !primaryEngine!.isOnline;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accentColor.withValues(alpha: 0.16),
+            AppColors.surfaceElevated,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isOffline
+                      ? Icons.memory_rounded
+                      : Icons.spatial_audio_off_rounded,
+                  size: 20,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.uiText('Nguồn phát ưu tiên #1'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      activeTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  context.uiText('$enabledCount/$totalCount bật'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _SummaryPill(
+                icon: priority.icon,
+                label: context.uiText(priority.label),
+                color: accentColor,
+              ),
+              if (primaryEngine != null)
+                _SummaryPill(
+                  icon: isOffline ? Icons.offline_pin_outlined : Icons.wifi,
+                  label: context.uiText(
+                    isOffline ? 'Ngoại tuyến (On-device)' : 'Trực tuyến',
+                  ),
+                  color: isOffline ? AppColors.success : accentColor,
+                ),
+              if (lastUsedEngine.trim().isNotEmpty)
+                _SummaryPill(
+                  icon: Icons.history_rounded,
+                  label:
+                      '${AppLocalizations.of(context).ttsLastPlayback}: $lastUsedEngine',
+                  color: AppColors.textMuted,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryPill extends StatelessWidget {
+  const _SummaryPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Conditional-build Apple HIG disclosure card (no AnimatedSize / ExpansionTile
+/// to guarantee zero Mali/Adreno black-surface artifacts).
+class _AppleDisclosureCard extends StatelessWidget {
+  const _AppleDisclosureCard({
+    required this.tapKey,
+    required this.icon,
+    required this.accentColor,
+    required this.title,
+    required this.summary,
+    required this.open,
+    required this.onToggle,
+    required this.child,
+    this.badgeText,
+  });
+
+  final Key tapKey;
+  final IconData icon;
+  final Color accentColor;
+  final String title;
+  final String summary;
+  final bool open;
+  final VoidCallback onToggle;
+  final Widget child;
+  final String? badgeText;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: open
+              ? accentColor.withValues(alpha: 0.45)
+              : AppColors.borderSubtle,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: tapKey,
+              borderRadius: BorderRadius.circular(16),
+              onTap: onToggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 58),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(icon, size: 19, color: accentColor),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (badgeText != null) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          accentColor.withValues(alpha: 0.22),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      badgeText!,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              summary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        open
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: Colors.white54,
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (open) ...[
+            const Divider(color: AppColors.borderSubtle, height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: child,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AppleSubDisclosureBar extends StatelessWidget {
+  const _AppleSubDisclosureBar({
+    required this.tapKey,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.open,
+    required this.onTap,
+  });
+
+  final Key tapKey;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: open ? 0.06 : 0.03),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        key: tapKey,
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  open
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                  color: Colors.white54,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -202,68 +858,76 @@ class _PrioritySelector extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Chế độ phát',
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey[400],
+          context.uiText('Chế độ phát'),
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
+        Text(
+          context.uiText(current.description),
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: TtsPriority.values.map((p) {
             final isSelected = p == current;
-            return GestureDetector(
-              onTap: () => onChanged(p),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? color.withValues(alpha: 0.2)
-                      : Colors.white.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color:
-                        isSelected ? color : Colors.grey.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
+            return Material(
+              color: isSelected
+                  ? color.withValues(alpha: 0.2)
+                  : Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                key: Key('tts-priority-${p.name}'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onChanged(p),
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minWidth: 44, minHeight: 44),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected
+                            ? color.withValues(alpha: 0.8)
+                            : AppColors.borderSubtle,
+                      ),
+                    ),
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           p.icon,
-                          size: 14,
-                          color: isSelected ? color : Colors.grey,
+                          size: 15,
+                          color: isSelected ? color : AppColors.textMuted,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 6),
                         Text(
-                          p.label,
+                          context.uiText(p.label),
                           style: TextStyle(
-                            fontSize: 11,
-                            color: isSelected ? color : Colors.grey[300],
+                            fontSize: 12,
+                            color: isSelected
+                                ? AppColors.textPrimary
+                                : AppColors.textSecondary,
                             fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      p.description,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -298,22 +962,26 @@ class _EngineOrderSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              'Thứ tự nguồn phát',
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey[400],
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                context.uiText('Thứ tự nguồn phát'),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            const Spacer(),
+            Icon(Icons.drag_indicator_rounded,
+                size: 14, color: Colors.grey[500]),
+            const SizedBox(width: 3),
             Text(
-              'Kéo để sắp xếp',
-              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              context.uiText('Nhấn giữ & kéo để đổi thứ tự'),
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -329,73 +997,101 @@ class _EngineOrderSection extends StatelessWidget {
             final engine = engines[index];
             return Container(
               key: ValueKey(engine.id),
-              margin: const EdgeInsets.only(bottom: 4),
+              margin: const EdgeInsets.only(bottom: 6),
               decoration: BoxDecoration(
                 color: engine.isEnabled
                     ? Colors.white.withValues(alpha: 0.05)
                     : Colors.white.withValues(alpha: 0.02),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: engine.isEnabled
-                      ? color.withValues(alpha: 0.3)
-                      : Colors.grey.withValues(alpha: 0.1),
+                      ? color.withValues(alpha: 0.28)
+                      : AppColors.borderSubtle,
                 ),
               ),
               child: ListTile(
                 dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                 leading: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.drag_handle,
-                      size: 16,
-                      color: Colors.grey[600],
+                      Icons.drag_handle_rounded,
+                      size: 18,
+                      color: Colors.grey[500],
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      context.uiText('${index + 1}'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: color,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: engine.isEnabled
+                            ? color.withValues(alpha: 0.18)
+                            : Colors.white.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        context.uiText('${index + 1}'),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: engine.isEnabled ? color : Colors.white38,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                title: Text(
-                  engine.name,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: engine.isEnabled ? Colors.white : Colors.grey[600],
-                  ),
-                ),
-                subtitle: Row(
+                title: Row(
                   children: [
-                    Text(
-                      engine.description,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey[600],
+                    Flexible(
+                      child: Text(
+                        context.uiText(engine.name),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: engine.isEnabled
+                              ? AppColors.textPrimary
+                              : Colors.white38,
+                        ),
                       ),
                     ),
-                    if (engine.needsApiKey) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.key,
-                        size: 10,
-                        color: Colors.orange[300],
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
                       ),
-                    ],
-                    if (!engine.isOnline) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.cloud_off,
-                        size: 10,
-                        color: Colors.grey[500],
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(5),
                       ),
-                    ],
+                      child: Text(
+                        context.uiText(engine.isOnline ? 'Online' : 'Offline'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: engine.isOnline
+                              ? const Color(0xFF90CAF9)
+                              : AppColors.success,
+                        ),
+                      ),
+                    ),
                   ],
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    context.uiText(engine.description),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
                 ),
                 trailing: Switch(
                   value: engine.isEnabled,
@@ -625,7 +1321,13 @@ class _EngineStatusSection extends StatelessWidget {
 
 class _CacheSection extends StatelessWidget {
   final Color color;
-  const _CacheSection({required this.color});
+  final VoidCallback? onCleared;
+
+  const _CacheSection({
+    super.key,
+    required this.color,
+    this.onCleared,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -640,65 +1342,66 @@ class _CacheSection extends StatelessWidget {
         final sizeMB = snap.data?[0] as double? ?? 0;
         final count = snap.data?[1] as int? ?? 0;
 
-        return Row(
-          children: [
-            Icon(Icons.storage, size: 14, color: Colors.grey[500]),
-            const SizedBox(width: 6),
-            Text(
-              context.uiText('Cache: $count files (${sizeMB.toStringAsFixed(1)} MB)'),
-              style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-            ),
-            const Spacer(),
-            if (count > 0)
-              GestureDetector(
-                onTap: () async {
-                  await service.clearCache();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Đã xóa cache TTS!')),
-                  );
-                },
-                child: Text(
-                  'Xóa',
-                  style: TextStyle(fontSize: 11, color: Colors.red[300]),
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Row(
+            children: [
+              Icon(Icons.storage_rounded, size: 17, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.uiText('Bộ nhớ đệm âm thanh'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      context.uiText(
+                        'Cache: $count files (${sizeMB.toStringAsFixed(1)} MB)',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
+              if (count > 0)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    foregroundColor: AppColors.danger,
+                  ),
+                  onPressed: () async {
+                    await service.clearCache();
+                    onCleared?.call();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(context.uiText('Đã xóa cache TTS!')),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    context.uiText('Xóa'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       },
-    );
-  }
-}
-
-// ═══════════════════════════════════════════
-// HEADER
-// ═══════════════════════════════════════════
-
-class _SectionHeader extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final Color color;
-
-  const _SectionHeader({
-    required this.icon,
-    required this.title,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 16,
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -2902,31 +3605,28 @@ class _LicenseSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ExpansionTile(
-      title: Text(
-        // Dùng ĐÚNG key ARB: bản PR #133 gọi `uiText('ttsLicenseSection')` —
-        // uiText() nhận câu tiếng Việt nguồn, nên nó sẽ hiện nguyên văn chuỗi
-        // "ttsLicenseSection" trên UI ở mọi ngôn ngữ.
-        AppLocalizations.of(context).ttsLicenseSection,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderSubtle),
       ),
-      children: const [
-        _LicenseTile(
-          title: 'audio.cpp',
-          subtitle: 'Runtime TTS GGUF (CPU), github.com/0xShug0/audio.cpp',
-          license: 'Apache License 2.0',
-        ),
-        _LicenseTile(
-          title: 'VieNeu-TTS v3 Turbo',
-          subtitle:
-              'Giọng đọc Tiếng Việt (GGUF), pnnbao-ump/VieNeu-TTS-v3-Turbo',
-          license: 'Apache License 2.0',
-        ),
-      ],
+      child: const Column(
+        children: [
+          _LicenseTile(
+            title: 'audio.cpp',
+            subtitle: 'Runtime TTS GGUF (CPU), github.com/0xShug0/audio.cpp',
+            license: 'Apache License 2.0',
+          ),
+          Divider(color: AppColors.borderSubtle, height: 1, indent: 14),
+          _LicenseTile(
+            title: 'VieNeu-TTS v3 Turbo',
+            subtitle:
+                'Giọng đọc Tiếng Việt (GGUF), pnnbao-ump/VieNeu-TTS-v3-Turbo',
+            license: 'Apache License 2.0',
+          ),
+        ],
+      ),
     );
   }
 }

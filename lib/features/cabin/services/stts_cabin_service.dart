@@ -508,6 +508,7 @@ class SttsCabinService extends ChangeNotifier {
         return false;
       }
 
+      StreamSubscription<SttResult>? startupSubscription;
       try {
         Stream<Uint8List> rawPcm;
         if (systemGeneration != null) {
@@ -539,6 +540,28 @@ class SttsCabinService extends ChangeNotifier {
         // `plan.profile` là getter ⇒ không promote được ⇒ gán vào biến cục
         // bộ trước (biến cục bộ final mới promote được).
         final planProfile = plan.profile;
+        // Results from buffered startup PCM may arrive before startLive
+        // returns. Attach first so the first caption is not lost.
+        final previousSubscription = _sttSubscription;
+        await previousSubscription?.cancel();
+        if (identical(_sttSubscription, previousSubscription)) {
+          _sttSubscription = null;
+        }
+        if (!current()) { await _closeSystemAudio(); return false; }
+        startupSubscription = _sherpaStt.liveResultStream.listen(
+          _onLiveSttResult,
+          onError: (e) {
+            debugPrint('❌ SttsCabinService Sherpa stream error: $e');
+            _lastError = '$e';
+            _state = CabinState.error;
+            if (_audioSource == CabinAudioSource.microphone) {
+              ++_micStartGeneration;
+              unawaited(_micOverlay.close());
+            }
+            notifyListeners();
+          },
+        );
+        _sttSubscription = startupSubscription;
         final ok = await _sherpaStt.startLive(
           language: plan.requestedLanguage,
           pcmStream: pcmStream,
@@ -548,11 +571,19 @@ class SttsCabinService extends ChangeNotifier {
         );
 
         if (!current()) {
+          if (identical(_sttSubscription, startupSubscription)) {
+            await startupSubscription?.cancel();
+            _sttSubscription = null;
+          }
           await _sherpaStt.stopListening();
           await _closeSystemAudio();
           return false;
         }
         if (!ok || (systemGeneration != null && _systemStreamFailed)) {
+          if (identical(_sttSubscription, startupSubscription)) {
+            await startupSubscription?.cancel();
+            _sttSubscription = null;
+          }
           _state = CabinState.error;
           _lastError = _sherpaStt.lastError ??
               'Không khởi động được model offline cho '
@@ -571,21 +602,6 @@ class SttsCabinService extends ChangeNotifier {
           return false;
         }
 
-        await _sttSubscription?.cancel();
-        _sttSubscription = _sherpaStt.liveResultStream.listen(
-          _onLiveSttResult,
-          onError: (e) {
-            debugPrint('❌ SttsCabinService Sherpa stream error: $e');
-            _lastError = '$e';
-            _state = CabinState.error;
-            if (_audioSource == CabinAudioSource.microphone) {
-              ++_micStartGeneration;
-              unawaited(_micOverlay.close());
-            }
-            notifyListeners();
-          },
-        );
-
         _state = CabinState.listening;
         _consecutiveStartFails = 0;
         _recorder?.resumeClock();
@@ -596,6 +612,11 @@ class SttsCabinService extends ChangeNotifier {
             '($sourceLanguage ➔ $_targetLanguage)');
         return true;
       } catch (e) {
+        if (startupSubscription != null &&
+            identical(_sttSubscription, startupSubscription)) {
+          await startupSubscription.cancel();
+          _sttSubscription = null;
+        }
         if (!current()) return false;
         _state = CabinState.error;
         _lastError = systemGeneration != null

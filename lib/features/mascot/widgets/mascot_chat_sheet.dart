@@ -112,6 +112,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
 
   /// MASCOT-007: quiz từ đến hạn đang mở trong sheet.
   bool _quizOpen = false;
+  List<MascotTutorWord> _quizWords = const [];
 
   @override
   void initState() {
@@ -372,7 +373,10 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
               _chip(
                 icon: Icons.quiz_outlined,
                 label: context.uiText('Quiz từ đến hạn'),
-                onTap: () => setState(() => _quizOpen = !_quizOpen),
+                onTap: () => setState(() {
+                  _quizOpen = !_quizOpen;
+                  _quizWords = _quizOpen ? List.unmodifiable(_pickQuizWords()) : const [];
+                }),
               ),
             if (dueCount > 0) const SizedBox(width: 8),
             _chip(
@@ -497,7 +501,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     return Consumer2<MascotController, AiServiceFacade>(
       builder: (context, mascot, facade, _) {
         final help = mascot.lastHelpAnswer;
-        final quizWords = _quizOpen ? _pickQuizWords() : const <MascotTutorWord>[];
+        final quizWords = _quizOpen ? _quizWords : const <MascotTutorWord>[];
         return Column(
           children: [
             // MASCOT-008 — card FAQ offline: trả lời «cách làm X» KHÔNG qua
@@ -511,7 +515,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
             // MASCOT-007 — quiz từ đến hạn: chấm SM-2 quality qua
             // VocabularyProvider.reviewWord đúng một lần/từ.
             if (quizWords.isNotEmpty)
-              _MascotQuizCard(
+              MascotQuizCard(
                 words: quizWords,
                 onGraded: (word, grade) {
                   context
@@ -939,29 +943,38 @@ class _MascotHelpCard extends StatelessWidget {
 /// MASCOT-007 — Quiz từ đến hạn: hỏi–đáp chữ DETERMINISTIC (offline, không
 /// LLM). Chấm qua `gradeMascotQuizAnswer` (SM-2 quality 0–5) và callback ghi
 /// `VocabularyProvider.reviewWord` ĐÚNG MỘT LẦN/từ — không gộp SM-2.
-class _MascotQuizCard extends StatefulWidget {
+class MascotQuizCard extends StatefulWidget {
   final List<MascotTutorWord> words;
   final void Function(MascotTutorWord word, MascotQuizGrade grade) onGraded;
   final VoidCallback onClose;
 
-  const _MascotQuizCard({
+  const MascotQuizCard({
+    super.key,
     required this.words,
     required this.onGraded,
     required this.onClose,
   });
 
   @override
-  State<_MascotQuizCard> createState() => _MascotQuizCardState();
+  State<MascotQuizCard> createState() => _MascotQuizCardState();
 }
 
-class _MascotQuizCardState extends State<_MascotQuizCard> {
+class _MascotQuizCardState extends State<MascotQuizCard> {
+  late final List<MascotTutorWord> _words;
+
+  @override
+  void initState() {
+    super.initState();
+    _words = List.unmodifiable(widget.words);
+  }
+
   int _index = 0;
   String _answer = '';
   MascotQuizGrade? _grade;
 
-  MascotTutorWord get _current => widget.words[_index];
+  MascotTutorWord get _current => _words[_index];
 
-  bool get _finished => _index >= widget.words.length;
+  bool get _finished => _index >= _words.length;
 
   void _submit() {
     if (_grade != null || _answer.trim().isEmpty) return;
@@ -1048,7 +1061,7 @@ class _MascotQuizCardState extends State<_MascotQuizCard> {
             ),
             const Spacer(),
             Text(
-              '${_index + 1}/${widget.words.length}',
+              '${_index + 1}/${_words.length}',
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.55),
                 fontSize: 12,

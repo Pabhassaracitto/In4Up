@@ -73,7 +73,8 @@ class MascotActionMatch {
 /// Chuẩn hoá lệnh: bỏ dấu tiếng Việt (kể cả đ→d), thường hoá, chỉ giữ
 /// `[a-z0-9 ]`. Cùng phương pháp với `_normalize` của voice_command_parser
 /// (người Việt gõ/nói không dấu vẫn khớp).
-String mascotNormalizeCommand(String value) {
+/// Fold Vietnamese accents without removing characters from other scripts.
+String mascotFoldVietnameseAccents(String value) {
   const from =
       'áàảãạăắằẳẵặâấầẩẫậéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđ';
   const to = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
@@ -87,7 +88,11 @@ String mascotNormalizeCommand(String value) {
   for (var i = 0; i < from.length; i++) {
     result = result.replaceAll(from[i], to[i]);
   }
-  return result
+  return result;
+}
+
+String mascotNormalizeCommand(String value) {
+  return mascotFoldVietnameseAccents(value)
       .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();

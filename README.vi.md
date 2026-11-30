@@ -9,11 +9,11 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **266** dòng; **138** xong, **104** đang làm, **20** đề xuất, **4** nghẽn.
+- Kanban: **268** dòng; **138** xong, **106** đang làm, **20** đề xuất, **4** nghẽn.
 - **1002** file Dart; **407.735** dòng trong `lib/`; **474** file `*_test.dart`.
-- **87** file ADR; **55** mục trong PLAN; **26** bộ ARB; **634** key.
+- **87** file ADR; **57** mục trong PLAN; **26** bộ ARB; **634** key.
 - **29** module nghiệp vụ; **589 file** trong features; **7.573** dòng native; 15 workflow.
-- Lộ trình: **104** thẻ đang làm; CI/review/QA theo từng thẻ.
+- Lộ trình: **106** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
 ---
@@ -24,7 +24,7 @@ nhánh đích trong phần giới thiệu bên dưới. Không coi đây là ngh
 native **UltraTimeStretch V2** — tốc độ **0.05× đến 10×** mà giọng nói vẫn tự nhiên.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![Phiên bản app](https://img.shields.io/badge/pubspec-1.33.0%2B36-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![Phiên bản app](https://img.shields.io/badge/pubspec-1.34.0%2B37-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Nền tảng](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#hỗ-trợ-nền-tảng)
 [![Ngôn ngữ](https://img.shields.io/badge/giao%20diện-26%20ngôn%20ngữ-F4C95D?style=flat-square&labelColor=06121E)](#bức-tranh-tiến-độ)
@@ -84,7 +84,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 |---|---|
 | Thẻ việc trên bảng | **264** dòng — ✅ **138** xong · 🔨 **102** đang làm · 📋 **20** đề xuất · 🚫 **4** nghẽn |
 | Bản phát hành mới nhất | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0)** — **4/4 job nền tảng xanh** (Android · iOS · Windows · Linux) |
-| Phiên bản trong `pubspec.yaml` | `1.33.0+36` (`versionCode 36` ⇒ cài đè được lên 1.32.0) |
+| Phiên bản trong `pubspec.yaml` | `1.34.0+37` (`versionCode 37` ⇒ cài đè được lên 1.33.0 / 1.32.0) |
 | Quyết định kiến trúc | **75** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Kế hoạch đã tiếp nhận | **54** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Quy mô mã nguồn | **982** file Dart · **402.566** dòng trong `lib/` · **464** file `*_test.dart` |

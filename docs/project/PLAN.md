@@ -1710,3 +1710,22 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-11-29 | created→doing | agent `arena/07736fef-in4up` | thi công Phase 0
     xong (pubspec gỡ dep dư; README refresh; guards + 2 workflow; stats guard
     `--check` exit 0). Chờ `flutter pub get` tái tạo lock + CI validate + nghiệm thu.
+
+### PLAN-062 — Khẩu hình Linh vật Sara (Lip-Sync P0 & P1 — ADR-0064..0067)
+- Nguồn: người sở hữu (2026-11-30, qua agent `arena/b88f963c-in4up`)
+- Trạng thái: doing (S0 + P0 `LS-P0-1..LS-P0-6` + P1 `LS-P1-1..LS-P1-2` xong code + 10 suite test; chờ nghiệm thu máy thật)
+- Milestone đề xuất: M4 (linh vật học tập & phát âm trực quan)
+- Chi tiết: xem [`docs/plans/PLAN-062-lipsync-sara.md`](../plans/PLAN-062-lipsync-sara.md), [`docs/plans/PLAN-062-S0-audit.md`](../plans/PLAN-062-S0-audit.md) và các ADR `0064`–`0067`:
+  - **S0 (`LS-S0-1`)**: kiểm kê 6 engine TTS + 4 bề mặt gắn không đè nội dung, tu chính ADR-0041 D7 (`ADR-0064`).
+  - **P0 (`LS-P0-1..LS-P0-6`)**: schema `i4u.viseme.v1` 15 Viseme × 7 kênh cơ mặt + mặt cắt lưỡi–răng (`ADR-0065`), mapper âm vị EN (CMUdict/ARPAbet) + VI 6 thanh & âm đầu/vần/coda (`p/m`, `n/t/c`, `k/ng/nh`), bộ định thời 3 tầng A/B/C + đồng hồ `LipSyncClock` khóa `playbackEpoch` (barge-in ≤1 frame), renderer `R0-Vector` 0 KB asset + 0 Ticker khi rảnh + thanh `PhonemeScrubber`, điều phối `TtsLipSyncCoordinator` + 3 công tắc ngữ cảnh độc lập (`chat=true`, `practice=true`, `reading=false` — `ADR-0067`), CLI `tools/gen_viseme_sidecar.dart` & Eval Gate tự động.
+  - **P1 (`LS-P1-1`, `LS-P1-2`)**: cue sóng thu âm `SaraMicVadCue` + thẻ replay khẩu hình mẫu `SaraTargetPhonemeReplay` tại âm lệch (kèm nhãn minh bạch ADR-0047, 0 đụng SM-2); Spike `S0-4` renderer `R1-3D` trên WebView sẵn có với giao thức **Push-Once Timeline** + cổng tải on-demand `MascotModelGate` (0 byte cài đặt gốc, hỏi xác nhận Wi-Fi/4G, khóa `<3 GB` RAM & Linux/Web, tự lùi nóng về `R0-Vector` — `ADR-0066`).
+- Lịch sử:
+  - 2026-11-30 | created→doing | agent `arena/b88f963c-in4up` | hoàn thành S0 + P0 (`LS-P0-1..6`) + P1 (`LS-P1-1..2`), i18n đủ 8 locale ưu tiên, rebase tuyến tính lên tip `arena/01a0251e-in4up` (`40aa8002` / `1.33.0`).
+
+### PLAN-063 — Beta 1.34.0: phát hành thử nghiệm khẩu hình Sara P0 & P1 trên nền 1.33.0
+- Nguồn: người sở hữu (2026-11-30 — *"Hãy rebase từ 251e sau đó tạo bản release beta với version phù hợp."*)
+- Trạng thái: doing (rebase tuyến tính lên `1.33.0` + bump `1.34.0+37` + cắt prerelease `1.34.0-Beta`)
+- Milestone đề xuất: Release Beta `1.34.0-Beta`
+- Chi tiết: rebase tuyến tính `arena/b88f963c-in4up` lên `40aa8002` (`1.33.0+36` trên `251e`), nâng MINOR lên `1.34.0+37` (`versionCode 36 → 37` để cài đè `1.33.0`/`1.32.0` trên Android), phát hành tag `1.34.0-Beta` (`prerelease: true` đủ 4 nền tảng + `SHA256SUMS.txt`).
+- Lịch sử:
+  - 2026-11-30 | created→doing | agent `arena/b88f963c-in4up` | rebase sạch từ `251e` (`40aa8002`), chuẩn bị bump `1.34.0+37` và tag `1.34.0-Beta`.

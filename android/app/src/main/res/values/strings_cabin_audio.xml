@@ -4,4 +4,6 @@
     <string name="cabin_audio_notification_title">Live Cabin is capturing system audio</string>
     <string name="cabin_audio_notification_body">Tap Stop to end capture.</string>
     <string name="cabin_audio_stop">Stop</string>
+    <string name="cabin_caption_collapse">Collapse captions</string>
+    <string name="cabin_caption_expand">Expand captions</string>
 </resources>

@@ -36,6 +36,28 @@ void main() {
     }
   });
 
+  test('caption overlay separates drag controls from the scrollable text', () {
+    expect(service, contains('class CaptionScrollView'));
+    expect(service, contains('View.MeasureSpec.AT_MOST'));
+    expect(service, contains('header.setOnTouchListener'));
+    expect(service, contains('header.performClick()'));
+    expect(service, contains('scroll.visibility = if (expanded) View.VISIBLE else View.GONE'));
+    expect(service, isNot(contains('window.setOnTouchListener')));
+    expect(service, contains('applyExpanded()'));
+  });
+
+  test('caption toggle accessibility labels cover priority locales', () {
+    for (final locale in [
+      'values', 'values-vi', 'values-hi', 'values-zh', 'values-zh-rCN',
+      'values-zh-rTW', 'values-si', 'values-my', 'values-th', 'values-ja',
+    ]) {
+      final text = File('android/app/src/main/res/$locale/strings_cabin_audio.xml')
+          .readAsStringSync();
+      expect(text, contains('name="cabin_caption_expand"'), reason: locale);
+      expect(text, contains('name="cabin_caption_collapse"'), reason: locale);
+    }
+  });
+
   test('starts projection FGS before consuming consent and cleans up', () {
     expect(service.indexOf('startCaptureForeground()'),
         lessThan(service.indexOf('manager.getMediaProjection(resultCode, data)')));

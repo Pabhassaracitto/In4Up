@@ -10,7 +10,7 @@ These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
 - Kanban: **266** rows; **138** done, **104** in flight, **20** proposed, **4** blocked.
-- **981** Dart files; **401,948** lines in `lib/`; **452** `*_test.dart` files.
+- **982** Dart files; **402,680** lines in `lib/`; **464** `*_test.dart` files.
 - **82** ADR files; **55** PLAN entries; **26** ARB catalogues; **634** message keys.
 - **29** self-contained domain modules; **569 files** in features; **7,515** lines native; 15 workflows.
 - Roadmap: **104** cards in flight; CI/review/device gates remain per card.
@@ -87,7 +87,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | App version in `pubspec.yaml` | `1.32.0+35` (`versionCode 35` ⇒ in-place update over 1.31.0) |
 | Architecture decisions | **75** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Accepted plans | **54** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Code size | **972** Dart files · **399,266** lines in `lib/` · **439** `*_test.dart` files |
+| Code size | **982** Dart files · **402,680** lines in `lib/` · **464** `*_test.dart` files |
 | Hand-written native code | **7,515** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **634** message keys in `app_en.arb` |
 | CI oracles (15 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `size_guard.yml` (release size budget) |
@@ -454,7 +454,7 @@ flowchart TB
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
 | `docs/` | Governance, Kanban, **54** plans, **75** ADR files, agent skills, handovers, user guide |
-| `test/`, `tool/`, `scripts/` | **439** `*_test.dart` files, i18n tooling, CI helpers, importers |
+| `test/`, `tool/`, `scripts/` | **464** `*_test.dart` files, i18n tooling, CI helpers, importers |
 
 ---
 
@@ -509,7 +509,7 @@ non-colour partner (icon, label, or legend) so no information is lost to colour 
 - **iOS**: Xcode with deployment target **15.5+** · **Linux**: `webkit2gtk` + CMake · **Windows**: Visual
   Studio C++ toolchain + CMake (all needed for the native engines)
 - **Git submodules** — the native AI/audio engines live in `third_party/`:
-  `git submodule update --init --depth 1 third_party/llama.cpp third_party/audio.cpp`
+  `git submodule update --init --depth 1 third_party/llama.cpp third_party/audio.cpp third_party/sea-g2p`
 - Optional: a Firebase project — without it the app still runs, sync is simply disabled
 
 ### Clone & run

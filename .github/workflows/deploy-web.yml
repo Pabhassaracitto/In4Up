@@ -29,6 +29,8 @@ on:
       # 1.28.0 — KHÔNG tự publish bản chưa kiểm lên Pages. Cần xem web của beta:
       # chạy workflow_dispatch trên nhánh này (dispatch không bị luật này chặn).
       - '!arena/60e35d65-in4up'
+      # Review/audio work is unverified; never publish it on push.
+      - '!arena/ec2914b6-in4up'
   workflow_dispatch:
 
 permissions:

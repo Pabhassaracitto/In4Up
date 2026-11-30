@@ -675,6 +675,13 @@ class VieneuTtsEngine implements TtsEngine {
         voiceId: files.id,
         samplesDir: tempDir.path,
       );
+      // cloneVoice writes codes under cloned_voices/<id>, not beside the
+      // imported sample. Keep a real WAV there for the speaker encoder after
+      // the temporary encoding folder is removed.
+      final originals = Directory(p.join(p.dirname(out), 'samples'));
+      await originals.create(recursive: true);
+      final original = File(p.join(originals.path, 'sample.wav'));
+      if (!await original.exists()) await File(sample).copy(original.path);
       final resolved = _voiceIndex[files.id];
       if (resolved != null) _voiceIndex[files.id] = resolved.withRefCodes(out);
       debugPrint('✅ VieNeu: đã mã hoá mẫu của giọng "${files.id}" → $out');

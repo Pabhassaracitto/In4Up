@@ -1231,13 +1231,10 @@ class TtsService extends ChangeNotifier {
   /// (`getDirectoryPath` trên Android/SAF): người dùng chọn nhiều file
   /// `ref_codes.txt` / `speaker.emb.txt` / `ref_codes.bin` trực tiếp.
   ///
-  /// Các file cùng thư mục nguồn được gom thành MỘT giọng; nếu nguồn là thư
-  /// mục cache của file_picker (không còn cấu trúc) thì gom tất cả vào một
-  /// giọng `imported_voice`.
+  /// Tên file/preset quyết định từng giọng; không dùng thư mục timestamp
+  /// của file_picker làm danh tính. Tên chuẩn generic dùng `imported_voice`.
   Future<int> importVieneuVoiceFiles(List<String> sourcePaths) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final staging = await Directory(p.join((await getTemporaryDirectory()).path,
-        'vieneu_files')).createTemp();
+    final staging = await (await getTemporaryDirectory()).createTemp('vieneu_files_');
     try {
       // Preserve original names, not file_picker's timestamp parent folder.
       for (final path in sourcePaths) {

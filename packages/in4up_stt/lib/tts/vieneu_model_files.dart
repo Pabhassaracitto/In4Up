@@ -304,6 +304,7 @@ Future<List<VieneuVoiceFolderDiagnosis>> diagnoseVieneuVoiceFolders(
       // `_temp_samples` (mẫu thu âm chưa tạo giọng) và thư mục hệ thống không
       // phải giọng — đừng làm rối bảng chẩn đoán.
       if (p.basename(entity.path).startsWith('_')) continue;
+      if (await File(p.join(entity.path, '.vieneu_split')).exists()) continue;
       final resolved = await resolveVieneuVoiceFiles(entity);
       VieneuVoiceFolderStatus status;
       if (resolved.usable) {

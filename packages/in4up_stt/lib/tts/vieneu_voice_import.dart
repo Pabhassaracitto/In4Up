@@ -49,7 +49,10 @@ String? _embedding(Object? raw) {
     if (raw.length != 192 || raw.any((v) => v is! num || !v.isFinite)) return null;
     return '${raw.join(',')}\n';
   }
-  if (raw is String && isUsableVieneuSpeakerEmbedding(raw)) return raw;
+  if (raw is String && isUsableVieneuSpeakerEmbedding(raw)) {
+    if (raw.trim().split(',').any((v) => !(double.tryParse(v.trim())?.isFinite ?? false))) return null;
+    return '${raw.trim()}\n';
+  }
   return null;
 }
 
@@ -101,12 +104,16 @@ Future<List<VieneuImportVoice>> readVieneuVoiceFolder(Directory folder) async {
     final ext = p.extension(file.path).toLowerCase();
     if (ext == '.json') {
       if (await file.length() > 8 * 1024 * 1024) continue;
-      for (final voice in parseVieneuPresets(await file.readAsString())) {
-        voices[voice.id] = voice;
+      try {
+        for (final voice in parseVieneuPresets(await file.readAsString())) {
+          voices[voice.id] = voice;
+        }
+      } on FormatException {
+        // An unrelated binary file with a .json suffix is not a voice pack.
       }
       continue;
     }
-    if (!{'.wav', '.txt', '.csv', '.emb'}.contains(ext)) continue;
+    if (!{'.wav', '.txt', '.csv', '.emb', '.bin'}.contains(ext)) continue;
     final id = _fileVoiceId(file.path, folderId);
     if (id.isEmpty || id.startsWith('_')) continue;
     final voice = voices.putIfAbsent(id, () => VieneuImportVoice(id, id));
@@ -114,12 +121,35 @@ Future<List<VieneuImportVoice>> readVieneuVoiceFolder(Directory folder) async {
       if (await file.length() > 1024) voice.sample = file.path;
     } else {
       if (await file.length() > 8 * 1024 * 1024) continue;
-      final text = await file.readAsString();
+      final String text;
+      try {
+        text = await file.readAsString();
+      } on FormatException {
+        continue; // binary/pickle is not an audio.cpp text reference file
+      }
       voice.embedding ??= _embedding(text);
       voice.codes ??= normalizeVieneuCodes(text);
     }
   }
-  return voices.values.where((v) => v.usable).toList();
+  final result = voices.values.where((v) => v.usable).toList();
+  // Older clones retain originals under samples/. They belong to this voice,
+  // and must survive a folder import for speaker-encoder conditioning.
+  if (result.length == 1 && result.single.sample == null) {
+    final samples = Directory(p.join(folder.path, 'samples'));
+    if (await samples.exists()) {
+      final wavs = await samples.list(followLinks: false)
+          .where((e) => e is File && p.extension(e.path).toLowerCase() == '.wav')
+          .cast<File>().toList();
+      wavs.sort((a, b) => a.path.compareTo(b.path));
+      for (final wav in wavs) {
+        if (await wav.length() > 1024) {
+          result.single.sample = wav.path;
+          break;
+        }
+      }
+    }
+  }
+  return result;
 }
 
 /// Persist normalized files. Do not overwrite an existing user's voice.
@@ -129,7 +159,16 @@ Future<bool> writeVieneuImportVoice(VieneuImportVoice voice, Directory target) a
   var changed = false;
   Future<void> write(String name, String text) async {
     final out = File(p.join(target.path, name));
-    if (await out.exists() && await out.length() > 0) return;
+    if (await out.exists()) {
+      try {
+        final current = await out.readAsString();
+        final valid = name == 'ref_codes.txt'
+            ? normalizeVieneuCodes(current) != null : _embedding(current) != null;
+        if (valid) return;
+      } on FormatException {
+        // Repair old binary/placeholder data only, never replace a real voice.
+      }
+    }
     final partial = File('${out.path}.part');
     await partial.writeAsString(text, flush: true);
     await partial.rename(out.path);
@@ -166,7 +205,7 @@ Future<VieneuVoiceImportSummary> importVieneuVoiceTree(
     if (depth > 6 || p.equals(p.normalize(dir.path), p.normalize(target.path))) return;
     final voices = await readVieneuVoiceFolder(dir);
     for (final voice in voices) {
-      final id = dir.path == source.path && voice.id == p.basename(source.path) && rootName != null
+      final id = dir.path == source.path && voice.id == sanitizeVieneuVoiceId(p.basename(source.path)) && rootName != null
           ? sanitizeVieneuVoiceId(rootName)
           : voice.id;
       if (id.isEmpty) continue;

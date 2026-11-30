@@ -27,9 +27,19 @@ import 'shadowing_analysis_notice.dart';
 enum WordSpeakCheckPhase { idle, recording, analyzing, result, error }
 
 class WordSpeakCheckController extends ChangeNotifier {
-  WordSpeakCheckController({this.maxDuration = const Duration(seconds: 6)});
+  WordSpeakCheckController({
+    this.maxDuration = const Duration(seconds: 6),
+    this.transcriptOnly = false,
+    this.language = 'auto',
+  });
 
   final Duration maxDuration;
+
+  /// Do not derive phoneme or numerical scores from recognized words.
+  final bool transcriptOnly;
+  final String language;
+  String? _transcript;
+  String? get transcript => _transcript;
 
   WordSpeakCheckPhase _phase = WordSpeakCheckPhase.idle;
   WordSpeakCheckPhase get phase => _phase;
@@ -49,9 +59,11 @@ class WordSpeakCheckController extends ChangeNotifier {
   Timer? _autoStop;
   int _attempt = 0;
   bool _disposed = false;
+  bool _starting = false;
 
   bool get isRecording => _phase == WordSpeakCheckPhase.recording;
   bool get isBusy =>
+      _starting ||
       _phase == WordSpeakCheckPhase.recording ||
       _phase == WordSpeakCheckPhase.analyzing;
 
@@ -64,7 +76,7 @@ class WordSpeakCheckController extends ChangeNotifier {
       await stop();
       return;
     }
-    if (_phase == WordSpeakCheckPhase.analyzing) return;
+    if (_starting || _phase == WordSpeakCheckPhase.analyzing) return;
     await start(word, beforeRecord: beforeRecord);
   }
 
@@ -72,10 +84,13 @@ class WordSpeakCheckController extends ChangeNotifier {
     String word, {
     Future<void> Function()? beforeRecord,
   }) async {
+    if (_disposed || isBusy) return;
+    _starting = true;
     final attempt = ++_attempt;
     bool current() => !_disposed && attempt == _attempt;
     _target = word;
     _result = null;
+    _transcript = null;
     _errorCode = null;
     try {
       await _player?.stop();
@@ -116,6 +131,8 @@ class WordSpeakCheckController extends ChangeNotifier {
     } catch (e) {
       debugPrint('WordSpeakCheck start error: $e');
       if (current()) _fail('recording_failed');
+    } finally {
+      _starting = false;
     }
   }
 
@@ -133,15 +150,18 @@ class WordSpeakCheckController extends ChangeNotifier {
         return;
       }
       _recordingPath = path;
-      final transcription = await OfflineSTTService.transcribe(path);
+      final transcription = await OfflineSTTService.transcribe(path, language: language);
       if (!current()) return;
       if (!transcription.hasText) {
         _fail(transcription.errorCode ?? 'recognition_error');
         return;
       }
-      await PhonemeAnalyzer.initialize();
-      if (!current()) return;
-      _result = WordSpeakCheck.evaluate(_target ?? '', transcription.text!);
+      _transcript = transcription.text;
+      if (!transcriptOnly) {
+        await PhonemeAnalyzer.initialize();
+        if (!current()) return;
+        _result = WordSpeakCheck.evaluate(_target ?? '', transcription.text!);
+      }
       HapticFeedback.selectionClick();
       _setPhase(WordSpeakCheckPhase.result);
     } catch (e) {
@@ -171,6 +191,7 @@ class WordSpeakCheckController extends ChangeNotifier {
       unawaited(_recorder?.stop());
     }
     _result = null;
+    _transcript = null;
     _errorCode = null;
     _recordingPath = null;
     _setPhase(WordSpeakCheckPhase.idle);

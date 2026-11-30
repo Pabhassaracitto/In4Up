@@ -27,6 +27,7 @@ import 'reader_voice_tile.dart';
 import '../engines/tts_engine.dart';
 import '../piper_voice_prefs.dart';
 import '../tts_service.dart';
+import '../../../services/saf_model_folder_service.dart';
 import '../tts_settings.dart';
 
 /// PSRC-187 (audit 1.27.0) — câu báo khi bản cài KHÔNG đóng gói thư viện
@@ -2153,6 +2154,7 @@ class _VieneuModelImportSectionState
   VieneuModelVariant? _importingVariant;
   _ImportStatus? _status;
   bool _statusIsError = false;
+  String? _importErrorDetails;
   final Map<VieneuModelVariant, String?> _variantModelPaths = {};
   bool _engineReady = false;
 
@@ -2522,66 +2524,72 @@ class _VieneuModelImportSectionState
   /// PSRC-186 — import TRỌN BỘ (GGUF + voices/) từ thư mục gốc. Cần khi
   /// file_picker trả bản copy trong cache (Android/SAF) và không thể tự dò
   /// thư mục voices cạnh file GGUF.
-  Future<void> _pickBundleFolder() async {
-    String? dirPath;
-    try {
-      dirPath = await FilePicker.getDirectoryPath(
-        dialogTitle: context.uiText('Chọn thư mục chứa bộ model VieNeu-TTS'),
-      );
-    } catch (_) {}
+  Future<void> _pickBundleFolder() => _pickVieneuFolder(bundle: true);
+
+  Future<void> _pickVieneuFolder({required bool bundle}) async {
+    if (_importing) return;
+    SafModelFolderPick? staged;
     setState(() {
       _importing = true;
       _status = null;
+      _importErrorDetails = null;
     });
     try {
-      if (dirPath != null) {
-        final result =
-            await TtsService().importVieneuBundleFromDirectory(dirPath);
-        await _afterBundleImport(
-          result.modelPath,
-          result.importedVoices,
-          readiness: result.readiness,
+      String? path;
+      if (Platform.isAndroid) {
+        staged = await SafModelFolderService.pickAndStage(
+          extensions: const ['gguf', 'json', 'txt', 'csv', 'emb', 'wav', 'bin', 'pt'],
         );
-        return;
+        if (!mounted || staged.outcome == SafModelFolderOutcome.cancelled) return;
+        if (staged.outcome == SafModelFolderOutcome.failed) {
+          throw VieneuVoiceImportException(VieneuVoiceImportProblem.unreadable,
+              detail: staged.error);
+        }
+        if (staged.isStaged) path = staged.stagingDir!.path;
       }
-      // Android/iOS: fallback chọn nhiều file .gguf; giọng mẫu import qua
-      // nút "Import giọng từ thư mục" (có fallback chọn nhiều file).
-      final picked = await FilePicker.pickFiles(
-        allowMultiple: true,
-        type: FileType.custom,
-        allowedExtensions: const ['gguf'],
-        dialogTitle: context.uiText('Chọn file model VieNeu-TTS (.gguf)'),
-      );
-      if (picked == null || picked.files.isEmpty) {
-        if (!mounted) return;
-        setState(() => _importing = false);
-        return;
+      if (path == null) {
+        path = await FilePicker.getDirectoryPath(
+          dialogTitle: context.uiText(bundle
+              ? 'Chọn thư mục chứa bộ model VieNeu-TTS'
+              : 'Chọn thư mục chứa giọng VieNeu-TTS'),
+        );
       }
-      var voices = 0;
-      String firstPath = '';
-      VieneuEngineProbe? readiness;
-      for (final file in picked.files) {
-        final path = file.path;
-        if (path == null) continue;
-        final name = file.name.toLowerCase();
-        final variant = name.contains('bf16') || name.contains('f16')
-            ? VieneuModelVariant.bf16
-            : VieneuModelVariant.q8_0;
-        // PSRC-214: biến thể thật do service tự nhận từ tên tệp.
-        final result =
-            await TtsService().importVieneuModel(File(path), variant: variant);
-        if (firstPath.isEmpty) firstPath = result.modelPath;
-        readiness ??= result.readiness;
-        voices += result.importedVoices;
+      // Cancel means cancel, not a second file chooser over the first one.
+      if (!mounted || path == null) return;
+      if (bundle) {
+        final result = await TtsService().importVieneuBundleFromDirectory(path,
+            sourceName: staged?.folderName);
+        await _afterBundleImport(result.modelPath, result.importedVoices,
+            readiness: result.readiness);
+      } else {
+        final count = await TtsService().importVieneuVoicesFromDirectory(path,
+            sourceName: staged?.folderName);
+        await _afterVoicesImport(count);
       }
-      await _afterBundleImport(firstPath, voices, readiness: readiness);
+    } on VieneuModelImportException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _status = _ImportStatus(e.message);
+        _statusIsError = true;
+        _importErrorDetails = e.toString();
+      });
+    } on VieneuVoiceImportException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _status = _ImportStatus(vieneuVoiceImportProblemMessage(e.problem));
+        _statusIsError = true;
+        _importErrorDetails = e.toString();
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _importing = false;
-        _status = _ImportStatus('Lỗi import bộ model');
+        _status = _ImportStatus(bundle ? 'Lỗi import bộ model' : 'Lỗi import giọng');
         _statusIsError = true;
+        _importErrorDetails = e.toString();
       });
+    } finally {
+      await SafModelFolderService.deleteStaging(staged?.stagingDir);
+      if (mounted) setState(() => _importing = false);
     }
   }
 
@@ -2625,64 +2633,7 @@ class _VieneuModelImportSectionState
   }
 
   /// PSRC-185/186 — import giọng từ thư mục có sẵn (chứa các subfolder voice).
-  Future<void> _pickVoicesFolder() async {
-    String? dirPath;
-    try {
-      dirPath = await FilePicker.getDirectoryPath(
-        dialogTitle: context.uiText('Chọn thư mục chứa giọng VieNeu-TTS'),
-      );
-    } catch (_) {}
-    setState(() {
-      _importing = true;
-      _status = null;
-    });
-    try {
-      if (dirPath == null) {
-        // Fallback platform không có directory picker: chọn nhiều file dữ
-        // liệu giọng (ref_codes.txt / speaker.emb.txt / ref_codes.bin).
-        final picked = await FilePicker.pickFiles(
-          allowMultiple: true,
-          type: FileType.custom,
-          allowedExtensions: const ['txt', 'bin'],
-          dialogTitle: context.uiText('Chọn file dữ liệu giọng VieNeu-TTS'),
-        );
-        if (picked == null || picked.files.isEmpty) {
-          if (!mounted) return;
-          setState(() => _importing = false);
-          return;
-        }
-        final paths = picked.files
-            .map((f) => f.path)
-            .whereType<String>()
-            .toList();
-        final count = await TtsService().importVieneuVoiceFiles(paths);
-        await _afterVoicesImport(count);
-        return;
-      }
-      final count = await TtsService().importVieneuVoicesFromDirectory(dirPath);
-      await _afterVoicesImport(count);
-    } on VieneuVoiceImportException catch (e) {
-      // PSRC-217: nói đúng lý do (không có dữ liệu giọng / không đọc được thư
-      // mục) thay vì câu chung "Lỗi import giọng" mà người dùng không hiểu.
-      debugPrint('⚠️ VieNeu import giọng lỗi: $e');
-      if (!mounted) return;
-      setState(() {
-        _importing = false;
-        _status = _ImportStatus(
-          vieneuVoiceImportProblemMessage(e.problem),
-        );
-        _statusIsError = true;
-      });
-    } catch (e) {
-      debugPrint('⚠️ VieNeu import giọng lỗi: $e');
-      if (!mounted) return;
-      setState(() {
-        _importing = false;
-        _status = _ImportStatus('Lỗi import giọng');
-        _statusIsError = true;
-      });
-    }
-  }
+  Future<void> _pickVoicesFolder() => _pickVieneuFolder(bundle: false);
 
   Future<void> _afterVoicesImport(int count) async {
     if (!mounted) return;
@@ -3005,6 +2956,11 @@ class _VieneuModelImportSectionState
             ],
           ],
         ),
+        if (_importErrorDetails != null)
+          ExpansionTile(
+            title: Text(context.uiText('Chi tiết')),
+            children: [SelectableText(_importErrorDetails!)],
+          ),
         if (_status != null) ...[
           const SizedBox(height: 8),
           Container(
@@ -3220,7 +3176,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
       final files = d.fileNames.isEmpty ? '(không có file)' : d.fileNames.join(', ');
       switch (d.status) {
         case VieneuVoiceFolderStatus.usable:
-          return '✅ ${d.name} — dùng được${d.resolvedByContent ? ' (nhận theo nội dung)' : ''}';
+          return '${d.name} — ${context.uiText('Có dữ liệu giọng — cần nghe thử để kiểm tra')}';
         case VieneuVoiceFolderStatus.sampleOnly:
           return '🎙️ ${d.name} — chỉ có mẫu WAV, mã hoá khi đọc lần đầu';
         case VieneuVoiceFolderStatus.emptyFolder:
@@ -3236,6 +3192,9 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
       'Gốc: ${diag.root}',
       'Model: ${diag.modelPath == null ? 'chưa import .gguf' : p.basename(diag.modelPath!)}',
       'sea_g2p.bin: ${hasG2p ? 'có' : 'THIẾU (engine không đọc được câu nào)'}',
+      '',
+      '_builtin_voices/ (${diag.builtin.length})',
+      ...diag.builtin.map((d) => '  ${verdictLine(d)}'),
       '',
       'voices/ (${diag.preset.length} thư mục)',
       if (!diag.presetsDirExists) '  (chưa có thư mục voices/)',

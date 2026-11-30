@@ -192,6 +192,7 @@ flutter:
         - asset: assets/fonts/noto_serif/NotoSerif-Bold.ttf
           weight: 700
   assets:
+    - assets/tts/vieneu/
     - assets/dictionary/ 
     - assets/icons/   
     - assets/whisper_models/

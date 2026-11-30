@@ -17,6 +17,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <sstream>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -92,6 +93,28 @@ bool is_valid_voice_file(const char * path) {
     }
     in.close();
     return nonCommentLines >= 1;
+}
+
+// The v3 speaker encoder consumes real audio when no embedding is supplied.
+// Never discard a valid embedding merely because acoustic codes also exist.
+// Conversely old 256-zero placeholders must still be rejected.
+bool is_valid_speaker_embedding_file(const char * path) {
+    if (!path || !*path) return false;
+    std::ifstream in(path);
+    std::string line;
+    if (!std::getline(in, line)) return false;
+    std::istringstream stream(line);
+    std::string token;
+    size_t count = 0;
+    while (std::getline(stream, token, ',')) {
+        try {
+            size_t consumed = 0;
+            const float value = std::stof(token, &consumed);
+            if (!std::isfinite(value) || token.find_first_not_of(" \t\r", consumed) != std::string::npos) return false;
+            ++count;
+        } catch (...) { return false; }
+    }
+    return count == 192;
 }
 
 // ============================================================================
@@ -582,11 +605,8 @@ extern "C" VIENEU_TTS_API vieneu_tts_status vieneu_tts_synthesize(
     // `ref_codes.txt` chỉ chứa `# VieNeu-TTS default` sẽ crash native nếu
     // truyền vào audio.cpp. Dùng is_valid_voice_file thay vì file_exists.
     //
-    // PSRC-171: khi ĐÃ có `ref_codes.txt` thì KHÔNG truyền `speaker_embedding_file`
-    // nữa. Bản cũ của `vieneu_tts_clone_voice` ghi một file embedding 256 số 0
-    // (placeholder) vào cùng thư mục giọng; audio.cpp đọc file đó trước và
-    // ném "must contain exactly 192 float values" ⇒ giọng vừa tạo không bao
-    // giờ đọc được. Ref codes đã đủ mô tả giọng (xem prompt builder).
+    // Acoustic codes and speaker identity are complementary. Passing both is
+    // supported by upstream; only malformed legacy embeddings are ignored.
     const bool has_ref_codes = !ctx->ref_codes_file.empty() &&
                                is_valid_voice_file(ctx->ref_codes_file.c_str());
     if (has_ref_codes) {
@@ -601,8 +621,9 @@ extern "C" VIENEU_TTS_API vieneu_tts_status vieneu_tts_synthesize(
             return VIENEU_TTS_ERR_RUNTIME;
         }
     }
-    if (!has_ref_codes && !ctx->speaker_embedding_file.empty() &&
-        is_valid_voice_file(ctx->speaker_embedding_file.c_str())) {
+    const bool has_embedding = is_valid_speaker_embedding_file(
+        ctx->speaker_embedding_file.c_str());
+    if (has_embedding) {
         if (audiocpp_request_set_option(request, "speaker_embedding_file",
                                         ctx->speaker_embedding_file.c_str()) !=
             AUDIOCPP_OK) {
@@ -612,6 +633,43 @@ extern "C" VIENEU_TTS_API vieneu_tts_status vieneu_tts_synthesize(
             g_last_error = ctx->last_error;
             audiocpp_request_free(request);
             return VIENEU_TTS_ERR_RUNTIME;
+        }
+    }
+
+    // Older clones contain codes + samples/ but no speaker embedding. Give
+    // the original WAV to upstream so its speaker encoder does not receive an
+    // empty buffer. The prompt cache avoids repeated encoder work.
+    DecodedWav reference;
+    if (has_ref_codes && !has_embedding) {
+        const auto voice_folder = fs::path(ctx->ref_codes_file).parent_path();
+        for (const auto & folder : {voice_folder / "samples", voice_folder}) {
+            std::error_code ec;
+            if (!fs::is_directory(folder, ec)) continue;
+            std::vector<fs::path> candidates;
+            for (const auto & entry : fs::directory_iterator(folder, ec)) {
+                if (!entry.is_regular_file(ec)) continue;
+                auto ext = entry.path().extension().string();
+                std::transform(ext.begin(), ext.end(), ext.begin(),
+                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (ext == ".wav") candidates.push_back(entry.path());
+            }
+            std::sort(candidates.begin(), candidates.end());
+            for (const auto & candidate : candidates) {
+                std::string error;
+                if (decode_wav_mono(candidate, reference, error)) break;
+            }
+            if (!reference.samples.empty()) break;
+        }
+        if (!reference.samples.empty()) {
+            const auto cap = static_cast<size_t>(8.0 * reference.sample_rate);
+            if (reference.samples.size() > cap) reference.samples.resize(cap);
+            if (audiocpp_request_set_voice_audio(request, reference.samples.data(),
+                    reference.samples.size(), reference.sample_rate, 1) != AUDIOCPP_OK) {
+                ctx->last_error = std::string("VieNeu reference audio: ") + audiocpp_last_error();
+                g_last_error = ctx->last_error;
+                audiocpp_request_free(request);
+                return VIENEU_TTS_ERR_RUNTIME;
+            }
         }
     }
 

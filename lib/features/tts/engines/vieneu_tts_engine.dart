@@ -12,6 +12,8 @@
 //     mẫu đi kèm GGUF VÀ giọng clone đều được nạp đúng file.
 
 import 'dart:io';
+import 'dart:convert';
+import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 
 import './tts_engine.dart';
 import 'package:in4up_stt/tts/vieneu_model_files.dart';
+import 'package:in4up_stt/tts/vieneu_voice_import.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
 
@@ -40,6 +43,7 @@ class VieneuVoicesDiagnostics {
     required this.preset,
     required this.cloned,
     required this.presetsDirExists,
+    this.builtin = const [],
   });
 
   final String root;
@@ -49,6 +53,7 @@ class VieneuVoicesDiagnostics {
   final Future<bool> hasPhonemeDictionary;
   final List<VieneuVoiceFolderDiagnosis> preset;
   final List<VieneuVoiceFolderDiagnosis> cloned;
+  final List<VieneuVoiceFolderDiagnosis> builtin;
   final bool presetsDirExists;
 
   int get usableCount =>
@@ -307,6 +312,38 @@ class VieneuTtsEngine implements TtsEngine {
     }
   }
 
+  Future<String>? _presetAsset;
+  final Map<String, Future<void>> _presetInstalls = {};
+
+  Future<void> _installPresets(String root) async {
+    final existing = _presetInstalls[root];
+    if (existing != null) return existing;
+    final future = _installPresetsOnce(root);
+    _presetInstalls[root] = future;
+    try {
+      await future;
+    } catch (_) {
+      _presetInstalls.remove(root);
+      rethrow;
+    }
+  }
+
+  Future<void> _installPresetsOnce(String root) async {
+    final text = await (_presetAsset ??= rootBundle.loadString(
+        'assets/tts/vieneu/voices_v3_turbo.json'));
+    final metadata = jsonDecode(text) as Map;
+    final names = <String, String>{};
+    final target = Directory(p.join(root, '_builtin_voices'));
+    for (final preset in parseVieneuPresets(text)) {
+      final id = preset.name == metadata['default_voice']
+          ? VieneuTtsCore.defaultVoiceId : 'preset_${preset.id}';
+      names[id] = preset.name;
+      await writeVieneuImportVoice(preset, Directory(p.join(target.path, id)));
+    }
+    await File(p.join(target.path, 'manifest.json'))
+        .writeAsString(jsonEncode({'voices': names}), flush: true);
+  }
+
   Future<void> _scanVoiceDirectory(
     Directory parent,
     Map<String, _VoiceFiles> index,
@@ -317,6 +354,7 @@ class VieneuTtsEngine implements TtsEngine {
     await for (final entity in parent.list()) {
       if (entity is! Directory) continue;
       final voiceId = p.basename(entity.path);
+      if (await File(p.join(entity.path, '.vieneu_split')).exists()) continue;
       if (voiceId.startsWith('_') ||
           voiceId == vieneuTempSamplesDirName ||
           index.containsKey(voiceId)) {
@@ -346,7 +384,7 @@ class VieneuTtsEngine implements TtsEngine {
       }
       index[voiceId] = _VoiceFiles(
         id: voiceId,
-        name: names[voiceId] ?? voiceId.replaceAll('_', ' '),
+        name: names[voiceId] ?? voiceId.split('__').last.replaceAll('_', ' '),
         origin: origin,
         refCodesPath: resolved.refCodesPath ?? '',
         speakerEmbeddingPath: resolved.speakerEmbeddingPath,
@@ -367,6 +405,12 @@ class VieneuTtsEngine implements TtsEngine {
     final voicesDir = Directory(p.join(root, 'voices'));
     final clonedDir = Directory(p.join(root, 'cloned_voices'));
     final index = <String, _VoiceFiles>{};
+    await _installPresets(root);
+    await splitLegacyVieneuVoices(voicesDir);
+    final builtinDir = Directory(p.join(root, '_builtin_voices'));
+    await _scanVoiceDirectory(
+      builtinDir, index, await _readManifest(builtinDir), origin: 'preset',
+    );
 
     await _scanVoiceDirectory(
       voicesDir,
@@ -380,18 +424,6 @@ class VieneuTtsEngine implements TtsEngine {
       const <String, String>{},
       origin: 'cloned',
     );
-
-    // Chưa có giọng nào (chỉ import .gguf): vẫn hiện giọng mặc định embed
-    // trong GGUF. audio.cpp nhận refCodes=nullptr và dùng giọng của model.
-    if (index.isEmpty) {
-      index[VieneuTtsCore.defaultVoiceId] = _VoiceFiles(
-        id: VieneuTtsCore.defaultVoiceId,
-        name: VieneuTtsCore.defaultVoiceId.replaceAll('_', ' '),
-        origin: 'default',
-        refCodesPath: '',
-        speakerEmbeddingPath: null,
-      );
-    }
 
     _voiceIndex
       ..clear()
@@ -438,6 +470,7 @@ class VieneuTtsEngine implements TtsEngine {
     final clonedDir = Directory(p.join(root, 'cloned_voices'));
     return VieneuVoicesDiagnostics(
       root: root,
+      builtin: await diagnoseVieneuVoiceFolders(Directory(p.join(root, '_builtin_voices'))),
       modelPath: _modelPath,
       hasPhonemeDictionary: _dictionaryExistsIn(root),
       preset: await diagnoseVieneuVoiceFolders(presetDir),
@@ -667,7 +700,26 @@ class VieneuTtsEngine implements TtsEngine {
     if (!_core.isInitialized) return;
     final root = await _voicesRoot();
     if (_voiceIndex.isEmpty) await getAvailableVoices('vi-VN');
-    final files = await _materializeSample(_voiceIndex[voiceId]);
+    var files = await _materializeSample(_voiceIndex[voiceId]);
+    if (files != null && files.refCodesPath.isNotEmpty) {
+      final normalized = normalizeVieneuCodes(
+          await File(files.refCodesPath).readAsString());
+      if (normalized == null) {
+        if (files.speakerEmbeddingPath == null) {
+          throw StateError('Invalid VieNeu reference codes for $voiceId: expected 16 integer codebooks per frame');
+        }
+        files = files.withRefCodes('');
+      } else {
+        final original = await File(files.refCodesPath).readAsString();
+        if (normalized.trim() != original.trim()) {
+          // Keep the normalized file beside samples/ so native can recover
+          // speaker identity for older clones without an embedding.
+          final path = p.join(p.dirname(files.refCodesPath), '_vieneu_normalized_codes.txt');
+          await File(path).writeAsString(normalized, flush: true);
+          files = files.withRefCodes(path);
+        }
+      }
+    }
     try {
       await _core.selectVoice(
         voiceId,

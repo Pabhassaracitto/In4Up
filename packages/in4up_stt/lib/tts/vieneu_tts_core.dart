@@ -111,6 +111,22 @@ extension VieneuModelVariantExt on VieneuModelVariant {
   }
 }
 
+/// Preserve native failures across the isolate boundary (do not turn them into
+/// null and lose the only useful diagnostic on a user's device).
+VieneuTtsResult decodeVieneuSynthesisResponse(Map<dynamic, dynamic> response) {
+  if (response['ok'] != true) {
+    throw StateError('VieNeu-TTS native synthesis failed: ${response['error'] ?? 'no native diagnostic'}');
+  }
+  final b64 = response['wav'] as String?;
+  if (b64 == null || b64.isEmpty) {
+    throw StateError('VieNeu-TTS worker returned an empty WAV payload');
+  }
+  return VieneuTtsResult(
+    wavBytes: base64Decode(b64),
+    sampleRate: (response['sampleRate'] as num? ?? 48000).toInt(),
+  );
+}
+
 /// Bridge FFI + worker isolate dành cho audio.cpp VieNeu-TTS engine.
 ///
 /// Main isolate chỉ nhận lệnh và chuyển tiếp qua port; toàn bộ native
@@ -402,8 +418,8 @@ class VieneuTtsCore {
 
   /// Tổng hợp [text] (tiếng Việt) thành WAV bytes.
   ///
-  /// Trả null nếu engine chưa init hoặc synthesis thất bại — caller (TTS
-  /// engine/service) tự fallback sang engine khác, không crash.
+  /// Returns null only when the worker is not initialized. A failed native
+  /// request throws with its original diagnostic; callers may then fallback.
   Future<VieneuTtsResult?> synthesize({
     required String text,
     required String language,
@@ -423,13 +439,7 @@ class VieneuTtsCore {
       'pitch': pitch,
     }, timeout: const Duration(minutes: 3));
 
-    if (response['ok'] != true) return null;
-    final b64 = response['wav'] as String?;
-    if (b64 == null || b64.isEmpty) return null;
-    return VieneuTtsResult(
-      wavBytes: base64Decode(b64),
-      sampleRate: (response['sampleRate'] as num? ?? 48000).toInt(),
-    );
+    return decodeVieneuSynthesisResponse(response);
   }
 
   /// TTS-CLONE-001 / PSRC-171 — Tạo giọng đọc từ các file mẫu WAV.

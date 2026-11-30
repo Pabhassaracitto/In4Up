@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/vieneu_l6_checks.dart';
+import 'support/vieneu_v132_checks.dart';
 
 String _read(String path) => File(path).readAsStringSync();
 
@@ -26,6 +27,7 @@ final RegExp _viOnly = RegExp(
 );
 
 void main() {
+  registerVieneuV132Checks();
   group('VieNeu direct preview regression', () {
     final service = _codeOnly(_read('lib/features/tts/tts_service.dart'));
     final settings = _codeOnly(_read('lib/features/tts/widgets/tts_settings_section.dart'));

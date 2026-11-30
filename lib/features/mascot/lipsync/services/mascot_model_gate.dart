@@ -253,12 +253,12 @@ class MascotModelGate extends ChangeNotifier {
     try {
       final dir = await _modelDir();
       final file = File(p.join(dir.path, kSaraBodhiGlbFileName));
-      if (!await file.exists()) {
+      if (!file.existsSync()) {
         _lastVerdict = const MascotModelVerdict(MascotModelIssue.notInstalled);
         notifyListeners();
         return _lastVerdict;
       }
-      final bytes = await file.readAsBytes();
+      final bytes = file.readAsBytesSync();
       final valid = isValidGlbBytes(bytes);
       _lastVerdict = assessMascot3dEligibility(
         platformSupportsWebView: true,

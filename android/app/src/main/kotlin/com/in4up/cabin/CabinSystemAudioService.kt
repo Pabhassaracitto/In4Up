@@ -25,12 +25,13 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import kotlin.math.abs
 import com.in4up.R
 
@@ -219,6 +220,20 @@ class CabinSystemAudioService : Service() {
     }
 }
 
+/** A short caption wraps naturally; a long one scrolls within the height cap. */
+private class CaptionScrollView(context: Context, private val heightCap: Int) : ScrollView(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val parentMode = View.MeasureSpec.getMode(heightMeasureSpec)
+        val parentSize = View.MeasureSpec.getSize(heightMeasureSpec)
+        val limit = if (parentMode == View.MeasureSpec.UNSPECIFIED) {
+            heightCap
+        } else {
+            minOf(heightCap, parentSize)
+        }
+        super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.AT_MOST))
+    }
+}
+
 /** Independent caption window shared by playback capture and microphone mode.
  * All calls must occur on the main thread. */
 internal class CabinCaptionOverlay(private val context: Context) {
@@ -237,16 +252,33 @@ internal class CabinCaptionOverlay(private val context: Context) {
         fun line(color: Int) = TextView(context).apply {
             setTextColor(color)
             textSize = 15f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
         }
         val first = line(Color.rgb(182, 210, 255))
         val second = line(Color.rgb(141, 187, 255))
-        val window = LinearLayout(context).apply {
+        val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
             addView(first)
             addView(second)
+        }
+        // The header owns drag/collapse; caption gestures belong to ScrollView.
+        // A fixed 160dp height made even a one-line caption cover other apps.
+        val scroll = CaptionScrollView(context, dp(160)).apply {
+            addView(content)
+            isFillViewport = false
+        }
+        val header = TextView(context).apply {
+            setTextColor(Color.rgb(182, 210, 255))
+            textSize = 15f
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(44)
+        }
+        val window = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(12), dp(8))
+            addView(header, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(scroll, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             background = GradientDrawable().apply {
                 setColor(Color.rgb(30, 37, 65))
                 cornerRadius = dp(16).toFloat()
@@ -265,7 +297,21 @@ internal class CabinCaptionOverlay(private val context: Context) {
         var downX = 0f
         var downY = 0f
         var moved = false
-        window.setOnTouchListener { _, event ->
+        fun applyExpanded() {
+            params.width = dp(if (expanded) 260 else 100)
+            scroll.visibility = if (expanded) View.VISIBLE else View.GONE
+            header.text = if (expanded) "In4Up  ▴" else "In4Up  ▾"
+            header.contentDescription = context.getString(
+                if (expanded) R.string.cabin_caption_collapse else R.string.cabin_caption_expand
+            )
+            render()
+        }
+        header.setOnClickListener {
+            expanded = !expanded
+            applyExpanded()
+            try { wm.updateViewLayout(window, params) } catch (_: Exception) {}
+        }
+        header.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = params.x; startY = params.y
@@ -282,22 +328,24 @@ internal class CabinCaptionOverlay(private val context: Context) {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        expanded = !expanded
-                        params.width = dp(if (expanded) 260 else 60)
-                        render()
-                        try { wm.updateViewLayout(window, params) } catch (_: Exception) {}
-                    }
+                    if (!moved) header.performClick()
                     true
                 }
                 else -> false
             }
         }
-        wm.addView(window, params)
         root = window
         source = first
         target = second
-        render()
+        applyExpanded()
+        try {
+            wm.addView(window, params)
+        } catch (error: Exception) {
+            root = null
+            source = null
+            target = null
+            throw error
+        }
     }
 
     fun setCaption(value: String) {

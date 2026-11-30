@@ -56,6 +56,31 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
     );
   }
 
+  void _showFullCaption(String source, String target) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: 0.6,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(sheetContext.uiText('Phụ đề Cabin'),
+                  style: Theme.of(sheetContext).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              SelectableText(source),
+              const Divider(height: 32),
+              SelectableText(target),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_service.shouldShowBubble || _service.isSystemOverlayVisible) {
@@ -198,6 +223,14 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            key: const Key('live-caption-full-text'),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
+            padding: EdgeInsets.zero,
+            tooltip: context.uiText('Xem toàn bộ phụ đề'),
+            onPressed: () => _showFullCaption(source, target),
+            icon: const Icon(Icons.open_in_full, size: 18, color: Color(0xFF8DBBFF)),
           ),
           Tooltip(
             message: context.uiText('Đóng cabin'),

@@ -442,7 +442,7 @@ flowchart TB
 | `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **16 file** |
 | `lib/core/` | Danh mục 26 ngôn ngữ, hệ responsive, runtime i18n — **13 file** |
 | `lib/l10n/` | 26 bộ ARB × **634** key + bản localizations sinh ra |
-| `lib/ffi/`, `lib/native/`, `native/` | Binding và mã C++ UltraTimeStretch (**vùng bảo vệ**) · **7.515** dòng C/C++ tự viết |
+| `lib/ffi/`, `lib/native/`, `native/` | Binding và mã C++ UltraTimeStretch (**vùng bảo vệ**) · **7.573** dòng C/C++ tự viết |
 | `packages/` | `in4up_core`, `in4up_stt`, `in4up_ai` — cộng hai package `vipsound_*` legacy đã loại khỏi analyze |
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |

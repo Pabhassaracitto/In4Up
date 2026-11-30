@@ -1124,16 +1124,8 @@ class TtsService extends ChangeNotifier {
       }
     }
 
-    // PSRC-249-A — trước 1.29 bước này chỉ nhận thư mục có TÊN đúng
-    // `voices`, nên ba trường hợp rất thường gặp đều import 0 giọng:
-    //   * người dùng chọn THẲNG thư mục `voices/` (rất tự nhiên trong hộp
-    //     chọn thư mục của Android);
-    //   * gói tải về đổi tên (`giong/`, `cloned_voices/`, `samples/`…);
-    //   * giọng nằm sâu hơn `voices/<x>/<y>/`.
-    // Nay: quét cả cây (độ sâu ≤ 4), thư mục nào CÓ DỮ LIỆU GIỌNG theo NỘI
-    // DUNG (`folderHasVieneuVoiceData`: ref_codes / mẫu WAV / .pt) là một
-    // giọng; gặp thư mục giọng thì không đi xuống nữa (tránh `samples/` bị
-    // đếm thành một giọng thứ hai).
+    // Scan every logical voice in flat/JSON/nested packs; samples/ stays
+    // attached to its owner rather than becoming another selectable voice.
     final dir = await getApplicationDocumentsDirectory();
     final targetVoicesDir =
         Directory(p.join(dir.path, 'vieneu_tts', 'voices'));

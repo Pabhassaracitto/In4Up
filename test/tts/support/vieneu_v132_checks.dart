@@ -124,6 +124,25 @@ void registerVieneuV132Checks() {
       expect(parseVieneuPresets('{"presets":{"fake":{"speaker_emb":[0,0]}}}'), isEmpty);
     });
 
+    _test('codes-only clone imports its nested original WAV, not a second voice', () async {
+      final clone = Directory(p.join(temp.path, 'OldClone'));
+      final samples = Directory(p.join(clone.path, 'samples'));
+      await samples.create(recursive: true);
+      await File(p.join(clone.path, 'ref_codes.txt')).writeAsString(_codes());
+      await File(p.join(samples.path, 'original.wav')).writeAsBytes(List.filled(8192, 0));
+      final target = Directory(p.join(temp.path, '_out'));
+      final report = await importVieneuVoiceTree(clone, target);
+      expect(report.found, {'OldClone'});
+      expect(await File(p.join(target.path, 'OldClone', 'sample.wav')).length(), 8192);
+    });
+
+    _test('SAF root keeps the selected voice name rather than the staging timestamp', () async {
+      await File(p.join(temp.path, 'ref_codes.txt')).writeAsString(_codes());
+      final target = Directory(p.join(temp.path, '_out'));
+      final report = await importVieneuVoiceTree(temp, target, rootName: 'Giọng riêng');
+      expect(report.found, {'Giọng riêng'});
+    });
+
     _test('real import repairs placeholders but does not replace an existing valid voice', () async {
       final target = Directory(p.join(temp.path, 'Alice'));
       await target.create();

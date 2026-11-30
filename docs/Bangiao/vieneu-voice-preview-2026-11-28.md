@@ -1,6 +1,10 @@
 # VieNeu: chọn giọng và nghe thử trực tiếp
 
-Ngày: 2026-11-28. Phạm vi: bản vá luồng chọn giọng/phát, không đổi kiến trúc native.
+Ngày: 2026-11-28. Bản vá picker trước đây đã land qua PR #229.
+
+**Audit v1.32 tiếp nối:** xem [ADR-0062](../adr/0062-vieneu-v132-voice-data-and-saf.md).
+Đã sửa thêm native conditioning, nhập SAF và đóng gói 25 preset thật; các
+mục bên dưới mô tả bản vá picker trước đó, không thay cho kết quả audit mới.
 
 ## Lỗi đã xác định trong mã
 
@@ -14,7 +18,7 @@ Ngày: 2026-11-28. Phạm vi: bản vá luồng chọn giọng/phát, không đ�
 
 - Đưa chọn giọng VieNeu lên trước phần import, thêm **Nghe thử VieNeu-TTS** / **Dừng**.
 - Nghe thử cố định tiếng Việt, tốc độ/cao độ 1.0, gọi thẳng VieNeu, không cache, không fallback sang giọng máy/Edge/Piper. Nhãn nguồn phát chứa ID giọng thực tế.
-- Dùng cùng quy tắc giải quyết ID cho picker, init, đọc và xuất audio: ID đã chọn nếu còn trên đĩa → default nếu có → giọng thật đầu tiên theo thứ tự ID ổn định. Chỉ có model thì vẫn dùng default của model.
+- Dùng cùng quy tắc giải quyết ID cho picker, init, đọc và xuất audio: ID đã chọn nếu còn trên đĩa → default nếu có → giọng thật đầu tiên theo thứ tự ID ổn định. Giọng mặc định hiện lấy từ preset Hải Đăng đóng gói trong app (GGUF không tự có default voice).
 - Chọn giọng chỉ lưu prefs, không nạp model/mã hoá WAV và không ghi ID VieNeu vào cấu hình giọng chung của engine khác.
 - Lỗi phát giữ dropdown và nút thử lại; thiếu model/native/SEA-G2P hiện lý do đã bản địa hoá, lỗi native có mục chi tiết.
 - Ngừng/đóng settings huỷ quyền phát của tác vụ đang chờ; file WAV nghe thử nằm trong thư mục tạm và được dọn khi hoàn tất/dừng.

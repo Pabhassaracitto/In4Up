@@ -448,7 +448,7 @@ flowchart TB
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **16 files** |
 | `lib/core/` | Language catalogue (26 locales), responsive system, i18n runtime — **30 files** |
 | `lib/l10n/` | 26 ARB catalogues × **634** keys + generated localisations |
-| `lib/ffi/`, `lib/native/`, `native/` | UltraTimeStretch bindings and C++ sources (**protected**) · **7,515** lines hand-written C/C++ |
+| `lib/ffi/`, `lib/native/`, `native/` | UltraTimeStretch bindings and C++ sources (**protected**) · **7,573** lines hand-written C/C++ |
 | `packages/` | `in4up_core`, `in4up_stt`, `in4up_ai` — plus two legacy `vipsound_*` packages excluded from analysis |
 | `third_party/` | Submodules `llama.cpp` and `audio.cpp` (checked out by CI before native builds) |
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |

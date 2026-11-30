@@ -3,6 +3,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
+import '../../features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
 import '../../features/mascot/mascot_bubble_visibility.dart';
 import '../../features/mascot/mascot_proactive_service.dart';
 import '../../features/youtube/services/yt_dlp_sidecar.dart';
@@ -30,6 +31,10 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   late bool _mascotProactive;
   // MASCOT-004 nâng cấp: khôi phục linh vật sau khi «Ẩn linh vật».
   late bool _mascotBubbleVisible;
+  // LS-P0-5 (PLAN-062 D8): 3 công tắc khẩu hình Sara độc lập.
+  late bool _lipSyncReading;
+  late bool _lipSyncChat;
+  late bool _lipSyncPractice;
   late ShellContentOrder _contentOrder;
   late ReadContentSource _defaultReadSource;
   late ListenContentSource _defaultListenSource;
@@ -50,6 +55,10 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
     // MASCOT-004 nâng cấp (bug máy thật 2026-11-29: ẩn linh vật rồi không
     // biết mở lại) — đọc singleton, KHÔI PHỤC được ngay tại đây.
     _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
+    MascotLipSyncSettings.instance.load();
+    _lipSyncReading = MascotLipSyncSettings.instance.readingEnabled;
+    _lipSyncChat = MascotLipSyncSettings.instance.chatEnabled;
+    _lipSyncPractice = MascotLipSyncSettings.instance.practiceEnabled;
     _rememberLastSubMode = _storage.getShellRememberLastSubMode();
     _contentOrder = _storage.getShellContentOrder();
     _defaultReadSource = _storage.getDefaultReadContentSource();
@@ -97,6 +106,21 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   Future<void> _updateMascotBubbleVisible(bool value) async {
     setState(() => _mascotBubbleVisible = value);
     await MascotBubbleVisibility.instance.setVisible(value);
+  }
+
+  Future<void> _updateLipSyncReading(bool value) async {
+    setState(() => _lipSyncReading = value);
+    await MascotLipSyncSettings.instance.setReadingEnabled(value);
+  }
+
+  Future<void> _updateLipSyncChat(bool value) async {
+    setState(() => _lipSyncChat = value);
+    await MascotLipSyncSettings.instance.setChatEnabled(value);
+  }
+
+  Future<void> _updateLipSyncPractice(bool value) async {
+    setState(() => _lipSyncPractice = value);
+    await MascotLipSyncSettings.instance.setPracticeEnabled(value);
   }
 
   Future<void> _updateRememberLastSubMode(bool value) async {
@@ -299,6 +323,38 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             icon: Icons.eco_outlined,
             color: const Color(0xFF53D6BD),
           ),
+          if (_mascotBubbleVisible) ...[
+            const SizedBox(height: 12),
+            _ToggleCard(
+              title: context.uiText('Khẩu hình Sara trong trò chuyện'),
+              subtitle: context.uiText(
+                  'Hiển thị miệng Sara khớp giọng nói trong bảng chat. Tắt hình vẫn phát tiếng bình thường.'),
+              value: _lipSyncChat,
+              onChanged: _updateLipSyncChat,
+              icon: Icons.face_rounded,
+              color: const Color(0xFF53D6BD),
+            ),
+            const SizedBox(height: 12),
+            _ToggleCard(
+              title: context.uiText('Khẩu hình Sara khi luyện phát âm'),
+              subtitle: context.uiText(
+                  'Xem khẩu hình và mặt cắt lưỡi – răng từng âm khi luyện từ và Shadowing.'),
+              value: _lipSyncPractice,
+              onChanged: _updateLipSyncPractice,
+              icon: Icons.record_voice_over_outlined,
+              color: const Color(0xFFF4C95D),
+            ),
+            const SizedBox(height: 12),
+            _ToggleCard(
+              title: context.uiText('Hiện khẩu hình Sara khi đọc'),
+              subtitle: context.uiText(
+                  'Gắn ô khẩu hình gọn trên thanh đọc PDF, Web và Tipiṭaka (mặc định tắt để không phân tâm).'),
+              value: _lipSyncReading,
+              onChanged: _updateLipSyncReading,
+              icon: Icons.menu_book_outlined,
+              color: const Color(0xFF64B5F6),
+            ),
+          ],
           const SizedBox(height: 16),
           const _YtDlpInfoCard(),
             ],

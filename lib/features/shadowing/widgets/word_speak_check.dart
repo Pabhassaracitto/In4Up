@@ -16,6 +16,8 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '../../mascot/lipsync/services/mascot_lip_sync_settings.dart';
+import '../../mascot/lipsync/widgets/sara_mic_vad_cue.dart';
 import '../services/offline_stt_service.dart';
 import '../services/phoneme_analyzer.dart';
 import '../services/pronunciation_diff.dart';
@@ -54,7 +56,12 @@ class WordSpeakCheckController extends ChangeNotifier {
   String? _recordingPath;
   bool get hasRecording => _recordingPath != null;
 
+  double _amplitude = 0.0;
+  double get amplitude => _amplitude;
+  bool get isVoiceDetected => _amplitude >= 0.14;
+
   AudioRecorder? _recorder;
+  StreamSubscription<Amplitude>? _ampSub;
   AudioPlayer? _player;
   Timer? _autoStop;
   int _attempt = 0;
@@ -123,6 +130,20 @@ class WordSpeakCheckController extends ChangeNotifier {
         return;
       }
       _recordingPath = path;
+      _amplitude = 0.0;
+      _ampSub?.cancel();
+      _ampSub = recorder
+          .onAmplitudeChanged(const Duration(milliseconds: 60))
+          .listen((amp) {
+        if (!current() || _phase != WordSpeakCheckPhase.recording) return;
+        final norm = amp.current > -60
+            ? ((amp.current + 60.0) / 60.0).clamp(0.0, 1.0)
+            : 0.0;
+        if ((norm - _amplitude).abs() >= 0.03) {
+          _amplitude = norm;
+          notifyListeners();
+        }
+      }, onError: (_) {});
       _setPhase(WordSpeakCheckPhase.recording);
       _autoStop?.cancel();
       _autoStop = Timer(maxDuration, () {
@@ -139,6 +160,9 @@ class WordSpeakCheckController extends ChangeNotifier {
   Future<void> stop() async {
     if (_phase != WordSpeakCheckPhase.recording) return;
     _autoStop?.cancel();
+    _ampSub?.cancel();
+    _ampSub = null;
+    _amplitude = 0.0;
     final attempt = _attempt;
     bool current() => !_disposed && attempt == _attempt;
     _setPhase(WordSpeakCheckPhase.analyzing);
@@ -187,6 +211,9 @@ class WordSpeakCheckController extends ChangeNotifier {
   void reset() {
     _attempt++;
     _autoStop?.cancel();
+    _ampSub?.cancel();
+    _ampSub = null;
+    _amplitude = 0.0;
     if (_phase == WordSpeakCheckPhase.recording) {
       unawaited(_recorder?.stop());
     }
@@ -213,6 +240,8 @@ class WordSpeakCheckController extends ChangeNotifier {
     _disposed = true;
     _attempt++;
     _autoStop?.cancel();
+    _ampSub?.cancel();
+    _ampSub = null;
     final recorder = _recorder;
     if (recorder != null) {
       if (_phase == WordSpeakCheckPhase.recording) {
@@ -299,9 +328,14 @@ class WordSpeakCheckButton extends StatelessWidget {
 
 /// Dải kết quả gọn đặt NGAY DƯỚI tiêu đề từ — rỗng khi chưa dùng.
 class WordSpeakCheckResultView extends StatelessWidget {
-  const WordSpeakCheckResultView({super.key, required this.controller});
+  const WordSpeakCheckResultView({
+    super.key,
+    required this.controller,
+    this.onSpeakTargetWord,
+  });
 
   final WordSpeakCheckController controller;
+  final ValueChanged<String>? onSpeakTargetWord;
 
   @override
   Widget build(BuildContext context) {
@@ -323,11 +357,33 @@ class WordSpeakCheckResultView extends StatelessWidget {
       case WordSpeakCheckPhase.idle:
         return const SizedBox(width: double.infinity);
       case WordSpeakCheckPhase.recording:
-        return _statusLine(
-          context,
-          icon: Icons.fiber_manual_record,
-          color: Colors.redAccent,
-          text: context.uiText('Đang ghi — nói từ này rồi chạm ■ để chấm'),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _statusLine(
+              context,
+              icon: Icons.fiber_manual_record,
+              color: Colors.redAccent,
+              text: context.uiText('Đang ghi — nói từ này rồi chạm ■ để chấm'),
+            ),
+            ListenableBuilder(
+              listenable: MascotLipSyncSettings.instance,
+              builder: (context, _) {
+                if (!MascotLipSyncSettings.instance
+                    .shouldShow(MascotLipSyncSurface.practice)) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: SaraMicVadCue(
+                    amplitude: controller.amplitude,
+                    voiceDetected: controller.isVoiceDetected,
+                  ),
+                );
+              },
+            ),
+          ],
         );
       case WordSpeakCheckPhase.analyzing:
         return _statusLine(
@@ -352,6 +408,7 @@ class WordSpeakCheckResultView extends StatelessWidget {
             result: result,
             onPlayRecording:
                 controller.hasRecording ? controller.playRecording : null,
+            onSpeakTargetWord: onSpeakTargetWord,
           ),
         );
     }
@@ -387,10 +444,12 @@ class WordSpeakCheckResultCard extends StatelessWidget {
     super.key,
     required this.result,
     this.onPlayRecording,
+    this.onSpeakTargetWord,
   });
 
   final WordSpeakCheckResult result;
   final VoidCallback? onPlayRecording;
+  final ValueChanged<String>? onSpeakTargetWord;
 
   @override
   Widget build(BuildContext context) {
@@ -475,6 +534,26 @@ class WordSpeakCheckResultCard extends StatelessWidget {
           if (phonemes != null && phonemes.isNotEmpty) ...[
             const SizedBox(height: 8),
             PhonemeDiffStrip(segments: phonemes),
+            ListenableBuilder(
+              listenable: MascotLipSyncSettings.instance,
+              builder: (context, _) {
+                if (!MascotLipSyncSettings.instance
+                    .shouldShow(MascotLipSyncSurface.practice)) {
+                  return const SizedBox.shrink();
+                }
+                final mismatched =
+                    SaraTargetPhonemeReplay.extractMismatchedTargets(phonemes);
+                if (mismatched.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: SaraTargetPhonemeReplay(
+                    segments: phonemes,
+                    targetWord: result.expected,
+                    onSpeakTargetWord: onSpeakTargetWord,
+                  ),
+                );
+              },
+            ),
           ],
           for (final tip in tips) ...[
             const SizedBox(height: 8),

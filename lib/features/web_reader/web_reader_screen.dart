@@ -29,6 +29,7 @@ import '../../models/vocab_context.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/text_provider.dart';
 import '../../widgets/selection_save_sheet.dart';
+import '../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import '../web_core/linux_external_browser_screen.dart';
 import 'js/web_reader_js.dart';
 import 'web_reader_controller.dart';
@@ -1423,6 +1424,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
             icon: Icon(Icons.unfold_more, color: _controller.followPolicy.autoScroll ? Colors.amber : Colors.grey),
             onPressed: _controller.toggleFollow,
           ),
+          const SaraInlineDockedSlot(),
           const Icon(Icons.headphones, color: Color(0xFFFFB74D), size: 20),
           const SizedBox(width: 9),
           Expanded(

@@ -27,6 +27,8 @@ on:
       # PARAKEET-002: giải nén .tar.bz2 theo luồng nằm trong packages/in4up_stt.
       - 'packages/in4up_stt/**'
       - 'windows/**'
+      - 'android/app/src/main/kotlin/com/in4up/cabin/**'
+      - 'android/app/src/main/res/values*/strings_cabin_audio.xml'
       - 'scripts/import_tipitaka.py'
       - '.gitmodules'
       - 'test/**'
@@ -42,6 +44,8 @@ on:
       # PARAKEET-002: giải nén .tar.bz2 theo luồng nằm trong packages/in4up_stt.
       - 'packages/in4up_stt/**'
       - 'windows/**'
+      - 'android/app/src/main/kotlin/com/in4up/cabin/**'
+      - 'android/app/src/main/res/values*/strings_cabin_audio.xml'
       - 'scripts/import_tipitaka.py'
       - '.gitmodules'
       - 'test/**'
@@ -1680,6 +1684,64 @@ jobs:
       # chạy TAY trên máy dev; cổng CI cho quy tắc thứ tự là file thuần Dart ở
       # trên. Muốn nối lại: chạy `flutter test test/workspace_shell_integration_test.dart`
       # ở máy trước, sửa chỗ treo, rồi thêm bước gate.
+
+  # Keep the review/audio regressions independent of the wide oracle and
+  # bounded even if a widget or plugin stalls in the test environment.
+  review-audio-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+      - name: Verify priority translations
+        run: python3 tool/generate_priority_native_pack.py --check
+      - name: Review, PCM and Piper regressions
+        timeout-minutes: 5
+        run: |
+          set +e
+          timeout -k 10s 4m flutter test --no-pub \
+            test/mascot/mascot_quiz_widget_test.dart \
+            test/mascot/mascot_tutor_test.dart \
+            test/srs/rate_before_flip_test.dart \
+            test/srs/memory_card_details_test.dart \
+            test/srs/memory_vocab_audio_race_test.dart \
+            test/tools/review_speech_practice_test.dart \
+            test/tools/listen_live_transcript_test.dart \
+            test/home/quick_capture_startup_test.dart \
+            test/cabin/buffered_pcm_stream_test.dart \
+            test/cabin/live_pre_roll_test.dart \
+            test/cabin/finalize_vad_segment_test.dart \
+            test/cabin/coalescing_async_action_test.dart \
+            test/cabin/online_stream_flush_test.dart \
+            test/cabin/sherpa_vad_session_contract_test.dart \
+            test/cabin/cabin_android_capture_contract_test.dart \
+            test/sherpa_stt_engine_test.dart \
+            test/asr_model_routing_test.dart \
+            test/piper_voice_catalog_test.dart \
+            --timeout 45s -r expanded > review_audio_test.log 2>&1
+          code=$?
+          cat review_audio_test.log
+          if [ "$code" -ne 0 ]; then
+            # GitHub exposes only the first ten annotations per step. Pack
+            # the relevant context into one annotation rather than losing the
+            # assertion or stack trace behind many separate lines.
+            details=$(grep -nE -B3 -A10 'Expected:|Actual:|\[E\]|Exception|Error:' review_audio_test.log \
+              | head -c 12000 | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Review/audio tests failed (exit $code)::${details:-No matching failure output}"
+          fi
+          exit "$code"
+      - name: Upload review/audio test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-audio-test-log
+          path: review_audio_test.log
+          if-no-files-found: ignore
 
   # Independent job: a failure or stalled gesture test must not skip the
   # existing app/locale regression suites above.

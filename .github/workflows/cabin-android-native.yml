@@ -44,6 +44,8 @@ jobs:
             const val cabin_audio_notification_title = 2
             const val cabin_audio_notification_body = 3
             const val cabin_audio_stop = 4
+            const val cabin_caption_collapse = 5
+            const val cabin_caption_expand = 6
           } }
           KOTLIN
           cat > "$RUNNER_TEMP/FlutterChannels.kt" <<'KOTLIN'

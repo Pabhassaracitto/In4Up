@@ -52,7 +52,7 @@ Future<MemoryController> _loadedController({WidgetTester? tester}) async {
   return controller;
 }
 
-Widget _presenter(MemoryController controller) {
+Widget _presenter(MemoryController controller, {bool extendBody = false}) {
   // `_BackFace` (chỉ dựng khi thẻ ĐÃ lật) đọc VocabularyProvider; cấp một
   // instance rỗng để test lật thẻ không cần Hive.
   return MultiProvider(
@@ -70,7 +70,13 @@ Widget _presenter(MemoryController controller) {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const Scaffold(body: FlashcardPresenter()),
+      home: Scaffold(
+        extendBody: extendBody,
+        bottomNavigationBar: extendBody
+            ? const SizedBox(key: Key('test-bottom-nav'), height: 80)
+            : null,
+        body: const FlashcardPresenter(),
+      ),
     ),
   );
 }
@@ -290,6 +296,45 @@ void main() {
       expect(controller.isCardFlipped, isFalse,
           reason: 'thẻ mới vẫn ở mặt trước — nghĩa vẫn ẩn');
 
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      controller.dispose();
+    });
+
+    testWidgets('nút đánh giá nằm trên thanh điều hướng khi extendBody',
+        (tester) async {
+      final controller = await _loadedController(tester: tester);
+      controller.addWord(word: 'safe-word', meaning: 'meaning');
+      controller.startReview(mode: ReviewMode.cram);
+      await tester.pumpWidget(_presenter(controller, extendBody: true));
+      await tester.pump();
+      final navTop = tester.getTopLeft(find.byKey(const Key('test-bottom-nav'))).dy;
+      for (final label in ['Quên', 'Khó', 'Nhớ', 'Dễ']) {
+        final button = find.widgetWithText(ElevatedButton, label);
+        expect(tester.getBottomLeft(button).dy, lessThanOrEqualTo(navTop));
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      controller.dispose();
+    });
+
+    testWidgets('chỉnh sửa thẻ giữ lịch ôn và cập nhật hàng đợi', (tester) async {
+      final controller = await _loadedController(tester: tester);
+      controller.addWord(word: 'editable', meaning: 'old');
+      controller.startReview(mode: ReviewMode.cram);
+      final id = controller.currentCard!.id;
+      final due = controller.currentCard!.nextReviewAt;
+      await tester.pumpWidget(_presenter(controller));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('memory-review-edit')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'new meaning');
+      await tester.tap(find.text('Lưu').last);
+      await tester.pumpAndSettle();
+      expect(controller.currentCard!.id, id);
+      expect(controller.currentCard!.meaning, 'new meaning');
+      expect(controller.currentCard!.nextReviewAt, due);
+      expect(controller.allItems.firstWhere((item) => item.id == id).meaning, 'new meaning');
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       controller.dispose();

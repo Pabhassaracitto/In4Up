@@ -6,6 +6,8 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../features/vocab_image/vocab_image_picker_sheet.dart';
+import '../../../features/tts/tts_service.dart';
+import '../services/memory_vocab_audio.dart';
 import '../../../features/vocab_image/vocabulary_media_widget.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../controllers/memory_controller.dart';
@@ -59,9 +61,17 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
         if (card != null && card.id != _lastCardId) {
           _lastCardId = card.id;
           _swipeTimer.onCardShown();
+          final shownId = card.id;
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            await MemoryVocabAudio.instance.ensureLoaded();
+            if (!mounted || _lastCardId != shownId ||
+                !MemoryVocabAudio.instance.autoRead.value) return;
+            await _speak(card.word);
+          });
         }
 
         if (card == null) {
+          _lastCardId = null;
           return _buildComplete(context, controller);
         }
 
@@ -73,6 +83,43 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
               stage: card.stage,
               onExit: controller.exitReview,
             ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  key: const Key('memory-review-speak'),
+                  tooltip: context.uiText('Nghe phát âm'),
+                  onPressed: () => _speak(card.word),
+                  icon: const Icon(Icons.volume_up_outlined),
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: MemoryVocabAudio.instance.autoRead,
+                  builder: (context, enabled, _) => TextButton.icon(
+                    key: const Key('memory-review-auto-read'),
+                    onPressed: () async {
+                      await MemoryVocabAudio.instance.ensureLoaded();
+                      final next = !MemoryVocabAudio.instance.autoRead.value;
+                      final audio = MemoryVocabAudio.instance;
+                      final saving = audio.setAutoRead(next);
+                      final revision = audio.revision;
+                      await saving;
+                      if (next && mounted && _lastCardId == card.id &&
+                          audio.autoRead.value && audio.revision == revision) {
+                        await _speak(card.word);
+                      }
+                    },
+                    icon: Icon(enabled ? Icons.check_box : Icons.check_box_outline_blank),
+                    label: Text(context.uiText('Tự đọc')),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('memory-review-edit'),
+                  tooltip: context.uiText('Chỉnh sửa thẻ nhớ'),
+                  onPressed: () => _editCard(card, controller),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              ],
+            ),
             Expanded(
               child: _SwipeCardArea(
                 item: card,
@@ -80,6 +127,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                 allowRateBeforeFlip: controller.allowRateBeforeFlip,
                 swipeTimer: _swipeTimer,
                 onTap: controller.flipCard,
+                onLongPress: () => _editCard(card, controller),
                 onGrade: (grade) => _handleGrade(context, controller, grade),
               ),
             ),
@@ -95,11 +143,37 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
             // Nhắc chỉ có nghĩa khi thẻ còn ở mặt trước — lật rồi thì thôi.
             if (controller.allowRateBeforeFlip && !controller.isCardFlipped)
               const _RateBeforeFlipHint(),
-            const SizedBox(height: 24),
+            SizedBox(height: max(24.0, MediaQuery.paddingOf(context).bottom + 8)),
           ],
         );
       },
     );
+  }
+
+  Future<void> _speak(String word) async {
+    try {
+      final tts = TtsService();
+      await tts.speak(word, language: kMemoryVocabSpeakLanguage, matchVoiceLanguage: true);
+      if (mounted && tts.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tts.error!)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.uiText('Không phát được âm thanh. Kiểm tra giọng đọc trong Cài đặt.')),
+        ));
+      }
+    }
+  }
+
+  Future<void> _editCard(MemoryItem card, MemoryController controller) async {
+    final result = await showDialog<({String meaning, String phonetic, String example})>(
+      context: context,
+      builder: (_) => _EditMemoryCardDialog(card: card),
+    );
+    if (!mounted || result == null) return;
+    controller.updateDetails(card.id, meaning: result.meaning,
+      phonetic: result.phonetic, example: result.example);
   }
 
   Future<void> _handleGrade(
@@ -225,6 +299,64 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
   }
 }
 
+class _EditMemoryCardDialog extends StatefulWidget {
+  const _EditMemoryCardDialog({required this.card});
+  final MemoryItem card;
+
+  @override
+  State<_EditMemoryCardDialog> createState() => _EditMemoryCardDialogState();
+}
+
+class _EditMemoryCardDialogState extends State<_EditMemoryCardDialog> {
+  late final TextEditingController _meaning;
+  late final TextEditingController _phonetic;
+  late final TextEditingController _example;
+
+  @override
+  void initState() {
+    super.initState();
+    _meaning = TextEditingController(text: widget.card.meaning ?? '');
+    _phonetic = TextEditingController(text: widget.card.phonetic ?? '');
+    _example = TextEditingController(text: widget.card.example ?? '');
+  }
+
+  @override
+  void dispose() {
+    _meaning.dispose();
+    _phonetic.dispose();
+    _example.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Chỉnh sửa thẻ nhớ')),
+      content: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(widget.card.word),
+          Text(context.uiText('Chỉ sửa thẻ nhớ; không thay đổi mục trong danh sách từ.')),
+          TextField(controller: _meaning, decoration: InputDecoration(labelText: context.uiText('Nghĩa'))),
+          TextField(controller: _phonetic, decoration: InputDecoration(labelText: context.uiText('Phiên âm'))),
+          TextField(controller: _example, decoration: InputDecoration(labelText: context.uiText('Ví dụ'))),
+        ],
+      )),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.uiText('Hủy'))),
+        TextButton(
+          onPressed: () => Navigator.pop(context, (
+            meaning: _meaning.text.trim(),
+            phonetic: _phonetic.text.trim(),
+            example: _example.text.trim(),
+          )),
+          child: Text(context.uiText('Lưu')),
+        ),
+      ],
+    );
+  }
+}
+
 // ══════════════════════════════════════════════════════
 //  SWIPE CARD AREA - Bao ngoài _FlipCard
 // ══════════════════════════════════════════════════════
@@ -236,6 +368,7 @@ class _SwipeCardArea extends StatefulWidget {
   final bool allowRateBeforeFlip;
   final _SwipeTimerController swipeTimer;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final void Function(ReviewGrade) onGrade;
 
   const _SwipeCardArea({
@@ -244,6 +377,7 @@ class _SwipeCardArea extends StatefulWidget {
     required this.allowRateBeforeFlip,
     required this.swipeTimer,
     required this.onTap,
+    required this.onLongPress,
     required this.onGrade,
   });
 
@@ -356,6 +490,7 @@ class _SwipeCardAreaState extends State<_SwipeCardArea>
       padding: const EdgeInsets.all(24),
       child: GestureDetector(
         onTap: widget.onTap, // lật thẻ
+        onLongPress: widget.onLongPress,
         onPanUpdate: _onPanUpdate,
         onPanEnd: _onPanEnd,
         child: Stack(

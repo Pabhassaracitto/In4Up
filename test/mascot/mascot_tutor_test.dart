@@ -102,6 +102,28 @@ void main() {
       expect(grade.quality, 4);
     });
 
+    test('không chấp nhận phủ định hay chuỗi con bên trong từ', () {
+      for (final pair in [
+        ('tốt', 'không tốt'),
+        ('good', 'not good'),
+        ('không tốt', 'tốt'),
+        ('heart', 'art'),
+      ]) {
+        final grade = gradeMascotQuizAnswer(pair.$1, pair.$2);
+        expect(grade.correct, isFalse, reason: '${pair.$1} / ${pair.$2}');
+        expect(grade.quality, 1);
+      }
+    });
+
+    test('giữ nguyên chữ ngoài Latin để chấm chính xác', () {
+      for (final word in ['中文', '日本語', 'සිංහල', 'हिन्दी', 'မြန်မာ']) {
+        final grade = gradeMascotQuizAnswer(word, word);
+        expect(grade.correct, isTrue, reason: word);
+        expect(grade.quality, 5);
+      }
+      expect(gradeMascotQuizAnswer('中文', '日文').correct, isFalse);
+    });
+
     test('chấm: sai → quality 1', () {
       final grade = gradeMascotQuizAnswer('chánh niệm', 'sai bét rồi');
       expect(grade.correct, isFalse);

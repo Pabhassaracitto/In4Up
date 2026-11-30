@@ -13,7 +13,7 @@
 import 'dart:math';
 
 import 'mascot_context_builder.dart';
-import 'mascot_intent_registry.dart' show mascotNormalizeCommand;
+import 'mascot_intent_registry.dart' show mascotFoldVietnameseAccents;
 
 /// Trần ký tự cho khối gia sư đính kèm one-shot context.
 const int kMascotTutorBlockMaxChars = 700;
@@ -127,37 +127,43 @@ class MascotQuizGrade {
 
 /// Chuẩn hoá câu trả lời để so khớp: không dấu, bỏ dấu câu, khoảng trắng đơn.
 String normalizeMascotQuizAnswer(String raw) {
-  final normalized = mascotNormalizeCommand(raw);
-  return normalized.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final normalized = mascotFoldVietnameseAccents(raw);
+  return normalized
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 }
 
-/// Chấm câu trả lời quiz so với nghĩa chuẩn (SM-2 quality):
-/// - khớp nguyên nghĩa (không dấu) → đúng, quality 5;
-/// - khớp một phần (một phía chứa phía kia ≥ 3 ký tự) → đúng, quality 4
-///   (đúng ý nhưng diễn đạt chưa trọn);
-/// - sai → quality 1 (nhớ sai — SM-2 lặp lại sớm).
-/// Trả lời rỗng → sai, quality 0 (bỏ trắng).
+/// Grade exact normalized meanings and conservative whole-word fragments.
+///
+/// A contained substring is not necessarily an answer: "not good" is not
+/// "good", and "art" is not "heart". Extended answers are not interpreted
+/// semantically, and partial answers to a negative meaning cannot be graded
+/// reliably. They need the exact meaning instead of a falsely positive grade.
 MascotQuizGrade gradeMascotQuizAnswer(String expectedMeaning, String answer) {
   final expected = normalizeMascotQuizAnswer(expectedMeaning);
   final given = normalizeMascotQuizAnswer(answer);
-  if (given.isEmpty) {
-    return const MascotQuizGrade(correct: false, quality: 0);
-  }
-  if (expected.isEmpty) {
-    // Dữ liệu nghĩa rỗng — không thể chấm; coi sai nhẹ (quality 0) để caller
-    // quyết định hiện đáp án thật.
+  if (given.isEmpty || expected.isEmpty) {
     return const MascotQuizGrade(correct: false, quality: 0);
   }
   if (given == expected) {
     return const MascotQuizGrade(correct: true, quality: 5);
   }
-  final minChunk = 3;
-  if (given.length >= minChunk &&
-      expected.contains(given) &&
-      given.length <= expected.length) {
-    return const MascotQuizGrade(correct: true, quality: 4);
+
+  // Restrict partials to complete space-delimited words in the meaning. Do
+  // not infer that extra user text has the same meaning as the expected text.
+  // Refuse partials of negative meanings because omitted negation reverses it.
+  const negativeWords = {
+    'khong', 'chua', 'chang', 'not', 'no', 'never', 'without',
+    'neither', 'nor', 'cannot', 'dont', 'cant', 'isnt', 'arent',
+  };
+  final expectedWords = expected.split(' ');
+  if (expectedWords.any(negativeWords.contains)) {
+    return const MascotQuizGrade(correct: false, quality: 1);
   }
-  if (expected.length >= minChunk && given.contains(expected)) {
+  if (given.length >= 3 &&
+      expectedWords.length > 1 &&
+      ' $expected '.contains(' $given ')) {
     return const MascotQuizGrade(correct: true, quality: 4);
   }
   return const MascotQuizGrade(correct: false, quality: 1);

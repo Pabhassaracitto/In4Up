@@ -410,40 +410,23 @@ class _SkinOptionTile extends StatelessWidget {
   }
 }
 
-/// Mở bottom sheet Apple Liquid Glass để chọn giữa 2 diện mạo linh vật.
+/// Mở bottom sheet kính ngọc Sara (`showAppGlassModalSheet`) để chọn giữa 2 diện mạo linh vật.
 Future<void> showMascotSkinPickerSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+    showDragHandle: true,
     builder: (sheetContext) {
       return SafeArea(
         top: false,
-        child: AppleGlassSurface(
-          solidColor: AppColors.surfaceModal,
-          accentTint: const Color(0xFF53D6BD),
-          sigma: 24,
-          glassAlpha: 0.48,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          border: const Border(top: BorderSide(color: Color(0x4053D6BD))),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.24),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
@@ -453,7 +436,7 @@ Future<void> showMascotSkinPickerSheet(BuildContext context) {
                           Text(
                             sheetContext.uiText('Diện mạo linh vật'),
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppColors.ivory,
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                             ),

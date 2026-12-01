@@ -1,4 +1,4 @@
-# ADR-0066 — Mascot Lip-Sync Renderer Tiers and On-Demand 3D Model Gate
+# ADR-0067 — Mascot Lip-Sync Renderer Tiers and On-Demand 3D Model Gate
 
 - Date: 2026-11-30
 - Status: proposed — R0-Vector (P0) & R1-3D Push-Once + `MascotModelGate` (P1) implemented for review; CI & device QA open.

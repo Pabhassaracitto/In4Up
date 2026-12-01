@@ -7,14 +7,14 @@
 ## 1. Số ADR chính thức
 
 ADR lớn nhất trên nhánh đích `arena/01a0251e-in4up` sau rebase: **0063** (`0063-vieneu-v132-voice-data-and-saf.md`).
-4 ADR mới cho lip-sync dùng: **0064, 0065, 0066, 0067**.
+4 ADR mới cho lip-sync dùng: **0065, 0066, 0067, 0068**.
 
 | Số | File | Nội dung (theo V6 §5.3) |
 |---|---|---|
-| 0064 | `docs/adr/0064-sara-lipsync-architecture-amend-0041-d7.md` | Amend D7: Lottie giữ cho idle/listening/thinking + fallback; `speaking` dùng `SaraLipSyncStage` (R0-Vector 0 dep + R1-3D sau spike) |
-| 0065 | `docs/adr/0065-viseme-v1-schema-and-tiered-timing-contract.md` | Schema `i4u.viseme.v1` + Timing 4 tầng + `LipSyncClock` theo epoch; phân định với GOP (ADR-0047) |
-| 0066 | `docs/adr/0066-mascot-renderer-tiers-and-on-demand-model-gate.md` | R0-Vector mặc định 0 MB/5 nền tảng; cổng spike R1-3D + `OfflineModelGate` |
-| 0067 | `docs/adr/0067-contextual-mascot-lipsync-ux-and-zero-occlusion-docking.md` | Cổng cha `mascot_bubble_visible_v1` + 3 công tắc ngữ cảnh + Inline Docked Slot |
+| 0065 | `docs/adr/0065-sara-lipsync-architecture-amend-0041-d7.md` | Amend D7: Lottie giữ cho idle/listening/thinking + fallback; `speaking` dùng `SaraLipSyncStage` (R0-Vector 0 dep + R1-3D sau spike) |
+| 0066 | `docs/adr/0066-viseme-v1-schema-and-tiered-timing-contract.md` | Schema `i4u.viseme.v1` + Timing 4 tầng + `LipSyncClock` theo epoch; phân định với GOP (ADR-0047) |
+| 0067 | `docs/adr/0067-mascot-renderer-tiers-and-on-demand-model-gate.md` | R0-Vector mặc định 0 MB/5 nền tảng; cổng spike R1-3D + `OfflineModelGate` |
+| 0068 | `docs/adr/0068-contextual-mascot-lipsync-ux-and-zero-occlusion-docking.md` | Cổng cha `mascot_bubble_visible_v1` + 3 công tắc ngữ cảnh + Inline Docked Slot |
 
 ## 2. Bảng `TtsLipSyncCapability` (engine × PCM × đồng hồ)
 

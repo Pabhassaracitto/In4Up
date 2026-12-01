@@ -727,14 +727,14 @@ class TtsService extends ChangeNotifier {
     // bấm Dừng — lỗi của nó không được thành lỗi không ai nhận.
     Future<_PreparedChunk?> safePrepare(String chunk) async {
       try {
-        return await prepare(chunk);
+        return (await prepare(chunk))?.withSpokenText(chunk);
       } catch (e) {
         debugPrint('⚠️ TTS: không chuẩn bị được đoạn (${chunk.length} ký tự): $e');
         return null;
       }
     }
 
-    Future<bool> play(_PreparedChunk chunk, String spokenText) {
+    Future<bool> play(_PreparedChunk chunk) {
       final path = chunk.path;
       if (path != null) {
         return _playFile(
@@ -742,14 +742,14 @@ class TtsService extends ChangeNotifier {
           epoch,
           chunk.label,
           playbackSpeed: playbackSpeed,
-          spokenText: spokenText,
+          spokenText: chunk.spokenText,
         );
       }
       return _playUrl(
         chunk.url!,
         epoch,
         chunk.label,
-        spokenText: spokenText,
+        spokenText: chunk.spokenText,
       );
     }
 
@@ -793,7 +793,7 @@ class TtsService extends ChangeNotifier {
 
       _isLoading = false;
       _safeNotify();
-      var ok = await play(prepared, chunks[i]);
+      var ok = await play(prepared);
       if (!ok && prepared.fromCache && !cancelled()) {
         // File cache hỏng ⇒ xoá và tổng hợp lại ĐÚNG MỘT lần. Bị Dừng thì
         // không phải cache hỏng: không xoá file hợp lệ.
@@ -804,7 +804,7 @@ class TtsService extends ChangeNotifier {
         if (cancelled()) return i > 0;
         if (prepared != null && !prepared.fromCache) {
           _safeNotify();
-          ok = await play(prepared, chunks[i]);
+          ok = await play(prepared);
         }
       }
       if (!ok) {
@@ -2408,11 +2408,19 @@ class _PreparedChunk {
     String this.path,
     this.label, {
     this.fromCache = false,
+    this.spokenText,
   }) : url = null;
 
-  const _PreparedChunk.url(String this.url, this.label)
-      : path = null,
+  const _PreparedChunk.url(
+    String this.url,
+    this.label, {
+    this.spokenText,
+  })  : path = null,
         fromCache = false;
+
+  _PreparedChunk withSpokenText(String text) => path != null
+      ? _PreparedChunk.file(path!, label, fromCache: fromCache, spokenText: text)
+      : _PreparedChunk.url(url!, label, spokenText: text);
 
   /// File âm thanh (cache) — `null` khi là URL.
   final String? path;
@@ -2425,4 +2433,7 @@ class _PreparedChunk {
 
   /// File lấy từ cache (phát hỏng thì được xoá + tổng hợp lại một lần).
   final bool fromCache;
+
+  /// Đoạn văn bản gắn với chunk để dựng timeline khẩu hình Sara (PLAN-062).
+  final String? spokenText;
 }

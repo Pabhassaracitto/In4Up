@@ -370,7 +370,7 @@ class _WordAnalysisSheetState extends State<WordAnalysisSheet> {
   }
 
   void _reportError(BuildContext context, AiServiceFacade facade) {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Báo lỗi AI'),
@@ -399,7 +399,7 @@ class _WordAnalysisSheetState extends State<WordAnalysisSheet> {
   }
 
   void _showModelSetupDialog(BuildContext context, AiServiceFacade facade) {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Cài đặt AI Model'),

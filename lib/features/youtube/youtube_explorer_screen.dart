@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -594,7 +595,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2235),
+        backgroundColor: AppColors.glassCard,
         title: Text(
           dctx.uiText('Phân tích cấp độ cả trang?'),
           style: const TextStyle(color: Colors.white, fontSize: 15),
@@ -2007,10 +2008,10 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
 
   void _showAddChannel() {
     final ctrl = TextEditingController();
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2235),
+        backgroundColor: AppColors.glassCard,
         title: Text(context.uiText('Thêm kênh'),
             style: TextStyle(color: Colors.white, fontSize: 14)),
         content: TextField(

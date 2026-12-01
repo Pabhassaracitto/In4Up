@@ -27,6 +27,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/foundation.dart' show visibleForTesting, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../tts/tts_service.dart';
@@ -398,10 +399,23 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: màn này cũng theo công tắc gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: glassOn ? Colors.transparent : _bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0B1120),
+        backgroundColor: glassOn
+            ? Colors.transparent
+            : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
+
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: _accent),
@@ -432,14 +446,17 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
-          _buildSearchBar(),
-          if (_dicts.length > 1) _buildDictFilter(),
-          if (_searching)
-            const LinearProgressIndicator(minHeight: 2, color: _accent),
-          Expanded(child: _buildBody()),
-        ],
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: Column(
+          children: [
+            _buildSearchBar(),
+            if (_dicts.length > 1) _buildDictFilter(),
+            if (_searching)
+              const LinearProgressIndicator(minHeight: 2, color: _accent),
+            Expanded(child: _buildBody()),
+          ],
+        ),
       ),
     );
   }

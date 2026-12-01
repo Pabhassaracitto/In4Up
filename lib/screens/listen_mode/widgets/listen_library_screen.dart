@@ -202,10 +202,10 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
 
   // ── SHADOW-FILE-001: path cũ (cache) gặp ENOENT → hướng dẫn chọn lại ────
   void _showMissingFileDialog(RecentAudio audio) {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2235),
+        backgroundColor: AppColors.glassCard,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           context.uiText('File không còn tồn tại'),
@@ -806,7 +806,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     return RefreshIndicator(
       onRefresh: _load,
       color: const Color(0xFF6C63FF),
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.glassCard,
       child: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 120),
         children: [

@@ -50,12 +50,14 @@ SYMBOL_HOME = {
     "AppGlassBubbleSurface": "core/theme/glass_scaffold_surface.dart",
     "MiniPlayerGlassBackdrop": "core/theme/glass_scaffold_surface.dart",
     "showAppGlassModalSheet": "core/theme/glass_modal.dart",
+    "showAppGlassDialog": "core/theme/glass_modal.dart",
 }
 
 # Re-export qua localized_material.dart (file UI chỉ import shim này) — không
 # cần import trực tiếp glass_modal.dart.
 REEXPORTED = {
     "showAppGlassModalSheet",
+    "showAppGlassDialog",
 }
 
 # Bản thân các module hạ tầng/khoá thử thách được miễn luật "thiếu import".

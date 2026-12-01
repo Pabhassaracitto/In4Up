@@ -696,10 +696,10 @@ class _WordListScreenState extends State<WordListScreen> {
 
   void _promptAddLanguage(VocabularyProvider p) {
     final textC = TextEditingController();
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131D2A),
+        backgroundColor: AppColors.glassCard,
         title: const Text('Thêm ngôn ngữ mới', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
         content: TextField(
           controller: textC,
@@ -735,10 +735,10 @@ class _WordListScreenState extends State<WordListScreen> {
 
   void _promptAddTopic(VocabularyProvider p) {
     final textC = TextEditingController();
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131D2A),
+        backgroundColor: AppColors.glassCard,
         title: const Text('Thêm chủ đề mới', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
         content: TextField(
           controller: textC,

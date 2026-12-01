@@ -336,7 +336,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
   // xác nhận hiển thị rõ nội dung dòng + cảnh báo không hoàn tác được.
   void _confirmDelete() {
     final preview = _contentCtrl.text.trim();
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppColors.surfaceModal,

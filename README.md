@@ -9,7 +9,7 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **268** rows; **138** done, **106** in flight, **20** proposed, **4** blocked.
+- Kanban: **268** rows; **139** done, **105** in flight, **20** proposed, **4** blocked.
 - **1002** Dart files; **407,755** lines in `lib/`; **474** `*_test.dart` files.
 - **87** ADR files; **57** PLAN entries; **26** ARB catalogues; **634** message keys.
 - **29** self-contained domain modules; **589 files** in features; **7,573** lines native; 15 workflows.
@@ -82,7 +82,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 
 | Signal | Value |
 |---|---|
-| Work cards on the board | **264** rows — ✅ **138** done · 🔨 **102** in flight · 📋 **20** proposed · 🚫 **4** blocked |
+| Work cards on the board | **268** rows — ✅ **139** done · 🔨 **105** in flight · 📋 **20** proposed · 🚫 **4** blocked |
 | Latest release | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0)** — **4/4 platform jobs green** (Android · iOS · Windows · Linux) |
 | App version in `pubspec.yaml` | `1.34.0+37` (`versionCode 37` ⇒ in-place update over 1.33.0 / 1.32.0) |
 | Architecture decisions | **75** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |

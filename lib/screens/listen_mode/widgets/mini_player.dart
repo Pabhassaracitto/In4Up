@@ -5,6 +5,8 @@ import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 import 'package:provider/provider.dart';
@@ -304,7 +306,45 @@ class _MiniPlayerState extends State<MiniPlayer>
     );
   }
 
+  /// GLASS-SYNC-001: khi bật hiệu ứng gương, MiniPlayer là một viên kính
+  /// jade nổi thay vì dải gradient màu riêng — đồng bộ với Sara & BottomNav.
+  /// Vẫn tắt blur hoàn toàn khi `_isAppVisible == false` (EGL/GPU context).
+  bool get _glassActive =>
+      AppGlassSettings.enabled.value && _isAppVisible;
+
   Widget _buildPlayerContainer(PlayerProvider player, MiniPlayerTheme theme) {
+    if (_glassActive) {
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius:
+              BorderRadius.circular(MiniPlayerDimensions.borderRadius),
+          boxShadow: widget.showShadow
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.34),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                    spreadRadius: -4,
+                  ),
+                  BoxShadow(
+                    color: AppColors.jade.withValues(alpha: 0.16),
+                    blurRadius: 22,
+                    spreadRadius: -6,
+                  ),
+                ]
+              : null,
+        ),
+        child: MiniPlayerGlassBackdrop(
+          accent: theme.primaryColor,
+          visible: _isAppVisible,
+          child: ClipRRect(
+            borderRadius:
+                BorderRadius.circular(MiniPlayerDimensions.borderRadius),
+            child: _buildPlayerBody(player, theme),
+          ),
+        ),
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(MiniPlayerDimensions.borderRadius),
@@ -335,51 +375,56 @@ class _MiniPlayerState extends State<MiniPlayer>
           // ★ TỐI ƯU: Nếu app ẩn, không render Material phức tạp
           child: !_isAppVisible
               ? Container(color: theme.primaryColor.withValues(alpha: 0.9))
-              : Material(
-                  color: Colors.transparent,
-                  // ★ Dùng SingleChildScrollView để tránh hiện sọc vàng đen khi đang animate height
-                  child: SingleChildScrollView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    child: Column(
-                      children: [
-                        // ── State 0: Micro — chỉ controls ──────────────
-                        if (_playerState == MiniPlayerState.micro)
-                          _MicroBar(
-                            player: player,
-                            theme: theme,
-                            onCycle: _cycleState,
-                          ),
+              : _buildPlayerBody(player, theme),
+        ),
+      ),
+    );
+  }
 
-                        // ── State 1: Medium — info + controls ──────────
-                        if (_playerState == MiniPlayerState.medium ||
-                            _playerState == MiniPlayerState.full)
-                          _MediumBar(
-                            player: player,
-                            theme: theme,
-                            pulseController: _pulseController,
-                            rotateController: _rotateController,
-                            onCycle: _cycleState,
-                            isFull: _playerState == MiniPlayerState.full,
-                          ),
+  /// Nội dung player dùng chung cho cả chế độ gradient cũ và chế độ kính.
+  Widget _buildPlayerBody(PlayerProvider player, MiniPlayerTheme theme) {
+    return Material(
+      color: Colors.transparent,
+      // ★ Dùng SingleChildScrollView để tránh hiện sọc vàng đen khi đang animate height
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            // ── State 0: Micro — chỉ controls ──────────────
+            if (_playerState == MiniPlayerState.micro)
+              _MicroBar(
+                player: player,
+                theme: theme,
+                onCycle: _cycleState,
+              ),
 
-                        // ── State 2: Full — Phần mở rộng ─────────────
-                        if (_playerState == MiniPlayerState.full)
-                          SizedBox(
-                            // Chiều cao cố định = Full - Medium để không gây overflow lỗi
-                            height: MiniPlayerDimensions.fullHeight -
-                                MiniPlayerDimensions.mediumHeight,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: _MiniPlayerExpandedContent(
-                                player: player,
-                                theme: theme,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+            // ── State 1: Medium — info + controls ──────────
+            if (_playerState == MiniPlayerState.medium ||
+                _playerState == MiniPlayerState.full)
+              _MediumBar(
+                player: player,
+                theme: theme,
+                pulseController: _pulseController,
+                rotateController: _rotateController,
+                onCycle: _cycleState,
+                isFull: _playerState == MiniPlayerState.full,
+              ),
+
+            // ── State 2: Full — Phần mở rộng ─────────────
+            if (_playerState == MiniPlayerState.full)
+              SizedBox(
+                // Chiều cao cố định = Full - Medium để không gây overflow lỗi
+                height: MiniPlayerDimensions.fullHeight -
+                    MiniPlayerDimensions.mediumHeight,
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: _MiniPlayerExpandedContent(
+                    player: player,
+                    theme: theme,
                   ),
                 ),
+              ),
+          ],
         ),
       ),
     );
@@ -390,7 +435,7 @@ class _MiniPlayerState extends State<MiniPlayer>
     if (!_isAppVisible) return child;
 
     return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      filter: ImageFilter.blur(sigmaX: _glassActive ? 22 : 10, sigmaY: _glassActive ? 22 : 10),
       child: child,
     );
   }
@@ -1444,21 +1489,21 @@ class _QuickActionsWidget extends StatelessWidget {
   void _showSleepTimerSheet(BuildContext context, PlayerProvider player) {
     HapticFeedback.mediumImpact();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _SleepTimerSheet(player: player),
-    );
+      builder: (context) => _SleepTimerSheet(player: player));
   }
 
   void _showModeSheet(BuildContext context, PlayerProvider player) {
     HapticFeedback.mediumImpact();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _ModeSelectionSheet(player: player),
-    );
+      builder: (context) => _ModeSelectionSheet(player: player));
   }
 }
 

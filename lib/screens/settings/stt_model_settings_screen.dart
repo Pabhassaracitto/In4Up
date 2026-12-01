@@ -39,6 +39,7 @@ import 'asr_unsupported_layout_text.dart';
 
 import '../../core/language/app_language.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_glass.dart';
 import '../../core/theme/app_radius.dart';
 
 class SttModelSettingsScreen extends StatelessWidget {
@@ -46,8 +47,20 @@ class SttModelSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: AppBar kính jade + nền thủy triều khi bật gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
       appBar: AppBar(
+        backgroundColor:
+            glassOn ? Colors.transparent : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -260,7 +273,7 @@ class _InfoSheetButton extends StatelessWidget {
 
 /// Mở sheet thông tin/lưu ý — cửa DUY NHẤT tới phần quyền pin.
 Future<void> showModelInfoSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -1495,7 +1508,7 @@ class _PiperModelCardState extends State<_PiperModelCard> {
   Future<void> _downloadPiperBundle(BuildContext context) async {
     // PSRC-252 — một nơi chọn giọng duy nhất (bản cũ có SimpleDialog 3 giọng
     // CHÈA NGANG sheet đầy đủ → người dùng không thấy các ngôn ngữ mới).
-    final voice = await showModalBottomSheet<String>(
+    final voice = await showAppGlassModalSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceModal,
@@ -3097,7 +3110,7 @@ class _TranslationModelSettingsCard extends StatelessWidget {
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () {
-                  showModalBottomSheet(
+                  showAppGlassModalSheet(
                     context: context,
                     backgroundColor: AppColors.surfaceModal,
                     isScrollControlled: true,

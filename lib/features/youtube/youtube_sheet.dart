@@ -28,7 +28,7 @@ class YoutubeSheet extends StatefulWidget {
 
   static Future<String?> show(BuildContext context,
       {bool captionsFirst = false}) {
-    return showModalBottomSheet<String?>(
+    return showAppGlassModalSheet<String?>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,

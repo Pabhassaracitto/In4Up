@@ -40089,15 +40089,25 @@
     "th": "ไม่สามารถเล่นเสียงจากพจนานุกรมได้",
     "ja": "辞書の音声を再生できませんでした。"
   },
-  "Hiệu ứng kính mờ Apple (Liquid Glass)": {
-    "en": "Apple Liquid Glass effect",
-    "hi": "ऐप्पल लिक्विड ग्लास प्रभाव",
-    "zh": "Apple 液态玻璃磨砂效果",
-    "zh_TW": "Apple 液態玻璃磨砂效果",
-    "si": "Apple Liquid Glass පැහැදිලි ආචරණය",
-    "my": "Apple Liquid Glass မှန်မှုန်အကျိုးသက်ရောက်မှု",
-    "th": "เอฟเฟกต์กระจกฝ้า Apple (Liquid Glass)",
-    "ja": "Apple リキッドグラス効果"
+  "Hiệu ứng gương Sara (Liquid Glass)": {
+    "en": "Sara glass effect (Liquid Glass)",
+    "zh": "Sara 玻璃效果（液态玻璃）",
+    "zh_TW": "Sara 玻璃效果（液態玻璃）",
+    "hi": "सारा ग्लास प्रभाव (लिक्विड ग्लास)",
+    "si": "සාරා වීදුරු ආචරණය (Liquid Glass)",
+    "my": "Sara မှန်အကျိုးသက်ရောက်မှု (Liquid Glass)",
+    "th": "เอฟเฟกต์กระจก Sara (Liquid Glass)",
+    "ja": "Sara ガラスエフェクト（リキッドグラス）"
+  },
+  "Áp dụng ĐỒNG BỘ chất gương xanh ngọc của khung chat Sara: thanh điều hướng, thư viện, bảng trượt, hộp thoại, card và bong bóng nổi. Nền luôn tối đủ để chữ trắng không bị chói. Không tăng dung lượng app; tắt được trên máy yếu.": {
+    "en": "Applies the jade-green glass finish of the Sara chat frame everywhere: navigation bars, libraries, bottom sheets, dialogs, cards and floating bubbles. The base always stays dark enough that white text never glares. No app size increase; can be turned off on weak devices.",
+    "zh": "将 Sara 聊天窗口的翡翠绿玻璃质感统一应用到导航栏、媒体库、弹出面板、对话框、卡片和悬浮气泡。底色始终保持足够深，白字不会刺眼。不增加应用体积；可在性能较弱的设备上关闭。",
+    "zh_TW": "將 Sara 聊天視窗的翡翠綠玻璃質感統一應用到導覽列、媒體庫、彈出面板、對話框、卡片與懸浮氣泡。底色始終保持足夠深，白字不會刺眼。不增加應用程式體積；可在效能較弱的裝置上關閉。",
+    "hi": "Sara चैट विंडो की जेड-हरी काँच बनावट को नेविगेशन बार, लाइब्रेरी, बॉटम शीट, डायलॉग, कार्ड और तैरते बुलबुलों पर एक समान लागू करता है। आधार हमेशा इतना गहरा रहता है कि सफ़ेद अक्षर चमकें नहीं। ऐप का आकार नहीं बढ़ता; कमज़ोर डिवाइस पर बंद किया जा सकता है।",
+    "si": "Sara චැට් කවුළුවේ ජේඩ්-කොළ වීදුරු පෙනුම navigation තීරු, පුස්තකාල, පහළ පෑන, සංවාද, කාඩ්පත් සහ පාවෙන බුබුලු සියල්ලටම එකම ලෙස යොදයි. සුදු අකුරු බැබළීම වැළැක්වීමට පදනම සැමවිටම ප්‍රමාණවත් ලෙස අඳුරු වේ. යෙදුමේ ප්‍රමාණය නොවැඩි වේ; දුර්වල උපාංගවල නිවා දැමිය හැක.",
+    "my": "Sara ချတ်ဝင်းဒိုး၏ ကျောက်စိမ်းစိမ်းမှန်အသွင်ကို လမ်းညွှန်ဘား၊ စာကြည့်တိုက်၊ အောက်ခံအလွှာ၊ ဒိုင်ယာလော့၊ ကတ်နှင့် ပျံဝဲနေသော ပူဖောင်းများအားလုံးတွင် တူညီစွာ သုံးသည်။ အဖြူစာလုံးများ တောက်ပမနေစေရန် အခြေခံသည် အမြဲလုံလောက်စွာ နက်မှောင်သည်။ အက်ပ်၏အရွယ်အစား မတိုးပါ။ အားနည်းသော စက်များတွင် ပိတ်နိုင်သည်။",
+    "th": "ใช้พื้นผิวกระจกสีเขียวมรกตแบบหน้าต่างแชท Sara กับแถบนำทาง คลังสื่อ แผงเลื่อน กล่องโต้ตอบ การ์ด และบับเบิลลอยทั้งหมด พื้นหลังยังคงมืดพอที่ตัวอักษรสีขาวจะไม่จ้า ไม่เพิ่มขนาดแอป และปิดได้บนเครื่องที่อ่อนแอ",
+    "ja": "Sara のチャット画面の翡翠色ガラス質感を、ナビゲーションバー・ライブラリ・ボトムシート・ダイアログ・カード・フローティングバブルに統一適用します。下地は常に十分暗いため、白文字が眩しくありません。アプリサイズは増えず、低性能な端末ではオフにできます。"
   },
   "Phủ lớp gương mờ khúc xạ ánh sáng lên thanh điều hướng và bảng nổi. Không làm tăng dung lượng app; có thể tắt trên máy yếu để tiết kiệm pin.": {
     "en": "Applies a translucent specular blur to navigation bars and floating cards. Adds zero app size; turn off on older devices to save battery.",

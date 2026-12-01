@@ -542,7 +542,7 @@ class _VennTabState extends State<VennTab> {
       });
       return;
     }
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

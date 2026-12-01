@@ -781,7 +781,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
   }
 
   void _showHistory() {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF161B22),
       isScrollControlled: true,
@@ -861,7 +861,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
   // ── Bộ lọc dạng bottom sheet (màn hẹp thay cho sidebar) ─────
 
   void _showFilters() {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF161B22),
       isScrollControlled: true,

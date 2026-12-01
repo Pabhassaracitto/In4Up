@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/responsive/app_responsive.dart';
@@ -145,18 +146,20 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
                   onTap: () {}, // block tap xuyên qua
                   child: FadeTransition(
                     opacity: curved,
-                    child: Column(
-                      children: [
-                        _buildHeader(),
-                        _buildSearchBar(),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                            child: _buildToolsGrid(),
+                    child: AppGlassOverlaySurface(
+                      child: Column(
+                        children: [
+                          _buildHeader(),
+                          _buildSearchBar(),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                              child: _buildToolsGrid(),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -329,12 +332,10 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
 
   Future<void> _showPinToolSheet(ToolItem tool) async {
     HapticFeedback.mediumImpact();
-    final shouldPin = await showModalBottomSheet<bool>(
-      context: context,
+    final shouldPin = await showAppGlassModalSheet<bool>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
       backgroundColor: AppColors.surfaceModal,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      context: context,
       builder: (sheetCtx) => SafeArea(
         top: false,
         child: Padding(
@@ -355,8 +356,7 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
             onTap: () => Navigator.of(sheetCtx).pop(true),
           ),
         ),
-      ),
-    );
+      ));
     if (shouldPin != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final localizedTitle = context.uiText(tool.title);

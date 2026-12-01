@@ -150,65 +150,56 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildAiAndQuickSuggestionRow(BuildContext context) {
-    final aiCard = InkWell(
-      onTap: widget.onOpenAiChat,
-      borderRadius: BorderRadius.circular(18),
-      child: Ink(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF312E81), Color(0xFF172554)],
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
-          ),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.auto_awesome, color: Color(0xFFE9D5FF), size: 24),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.uiText('I4U AI Chat'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    context.uiText('Hỏi đáp về từ vựng và ngữ pháp'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                ],
+    // GLASS-SYNC-001: thẻ AI dùng kính jade Sara (trước đây gradient indigo
+    // đặc `#312E81 → #172554` — tông duy nhất không theo bảng màu chung).
+    final aiCard = AppGlassSettings.activeIn(context)
+        ? Padding(
+            padding: EdgeInsets.zero,
+            child: AppleBentoCard(
+              padding: EdgeInsets.zero,
+              accentTint: AppColors.jade,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: widget.onOpenAiChat,
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: _buildAiCardBody(context, glass: true),
+                ),
               ),
             ),
-            const Icon(Icons.chevron_right, size: 18, color: Colors.white70),
-          ],
-        ),
-      ),
-    );
+          )
+        : InkWell(
+            onTap: widget.onOpenAiChat,
+            borderRadius: BorderRadius.circular(18),
+            child: Ink(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF312E81), Color(0xFF172554)],
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
+                ),
+              ),
+              child: _buildAiCardBody(context, glass: false),
+            ),
+          );
 
+    final suggestionAccent =
+        AppGlassSettings.activeIn(context) ? AppColors.jade : const Color(0xFF00D1FF);
     final suggestionBtn = InkWell(
       onTap: _openSuggestion,
       borderRadius: BorderRadius.circular(18),
       child: Ink(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFF00D1FF).withValues(alpha: 0.1),
+          color: suggestionAccent.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: const Color(0xFF00D1FF).withValues(alpha: 0.28),
+            color: suggestionAccent.withValues(alpha: 0.28),
           ),
         ),
         child: Row(
@@ -253,6 +244,45 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         );
       },
+    );
+  }
+
+  /// Thân thẻ AI dùng chung cho cả hai chế độ (kính / gradient cũ).
+  Widget _buildAiCardBody(BuildContext context, {required bool glass}) {
+    final titleColor = AppColors.ivory;
+    final subColor = glass ? AppColors.textSecondary : Colors.white70;
+    final iconColor = glass ? AppColors.jade : const Color(0xFFE9D5FF);
+    return Row(
+      children: [
+        Icon(Icons.auto_awesome, color: iconColor, size: 24),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.uiText('I4U AI Chat'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                context.uiText('Hỏi đáp về từ vựng và ngữ pháp'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: subColor, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        Icon(Icons.chevron_right, size: 18, color: subColor),
+      ],
     );
   }
 
@@ -444,40 +474,54 @@ class _StudioPillTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: viên Studio cũng là kính jade khi bật gương.
+    final glass = AppGlassSettings.activeIn(context);
+    final body = Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: glass
+          ? null
+          : BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: color.withValues(alpha: 0.24)),
+            ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: glass ? AppColors.jade : color, size: 18),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: glass ? AppColors.ivory : color,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     return InkWell(
       onTap: () {
         HapticFeedback.selectionClick();
         onTap();
       },
       borderRadius: BorderRadius.circular(14),
-      child: Container(
-        height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withValues(alpha: 0.24)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: glass
+          ? AppleGlassSurface(
+              layer: AppGlassLayer.pill,
+              solidColor: AppColors.surfaceModal,
+              accentTint: color,
+              borderRadius: BorderRadius.circular(14),
+              showSpecularSheen: false,
+              child: body,
+            )
+          : body,
     );
   }
 }
@@ -513,8 +557,10 @@ class _BackgroundPainter extends CustomPainter {
         glassMode ? 65 : 80,
       );
 
-    paint.color =
-        const Color(0xFF6C63FF).withValues(alpha: glassMode ? 0.24 : 0.1);
+    // GLASS-SYNC-001: chế độ gương dùng quầng ngọc bích Sara thay indigo.
+    paint.color = glassMode
+        ? AppColors.jade.withValues(alpha: 0.20)
+        : const Color(0xFF6C63FF).withValues(alpha: 0.1);
     canvas.drawCircle(
       Offset(
         size.width * (0.3 + 0.1 * math.sin(t * 2 * math.pi)),
@@ -524,8 +570,9 @@ class _BackgroundPainter extends CustomPainter {
       paint,
     );
 
-    paint.color =
-        const Color(0xFF2196F3).withValues(alpha: glassMode ? 0.20 : 0.08);
+    paint.color = glassMode
+        ? AppColors.jadeSoft.withValues(alpha: 0.14)
+        : const Color(0xFF2196F3).withValues(alpha: 0.08);
     canvas.drawCircle(
       Offset(
         size.width * (0.8 + 0.1 * math.cos(t * 2 * math.pi)),
@@ -536,7 +583,7 @@ class _BackgroundPainter extends CustomPainter {
     );
 
     if (glassMode) {
-      paint.color = const Color(0xFF34D399).withValues(alpha: 0.14);
+      paint.color = AppColors.glassOceanMid.withValues(alpha: 0.45);
       canvas.drawCircle(
         Offset(size.width * 0.2, size.height * 0.78),
         size.width * 0.36,

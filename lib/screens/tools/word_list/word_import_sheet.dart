@@ -21,7 +21,7 @@ class WordImportSheet extends StatefulWidget {
   const WordImportSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

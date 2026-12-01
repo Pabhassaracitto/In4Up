@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:flutter/material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 
@@ -57,7 +58,9 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
   }
 
   void _showFullCaption(String source, String target) {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -116,33 +119,14 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
         },
         onTap: _handleTap,
         onLongPress: _handleLongPress,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
+        // GLASS-SYNC-001: phụ đề cabin cũng là kính jade Sara khi bật gương
+        // (thay viền xanh dương rời rạc trước đây).
+        child: AppGlassBubbleSurface(
           width: bubbleWidth,
-          constraints: const BoxConstraints(minHeight: 78),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceModal.withValues(
-              alpha: 0.96,
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: const Color(0xFF8DBBFF).withValues(alpha: 0.5),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF8DBBFF).withValues(alpha: 0.28),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.4),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+          radius: BorderRadius.circular(16),
+          accent: AppColors.jade,
+          solidColor: AppColors.surfaceModal,
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: _buildExpanded(source, target, languages),
         ),
       ),
@@ -158,14 +142,14 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFF8DBBFF).withValues(alpha: 0.18),
+              color: AppColors.jade.withValues(alpha: 0.18),
               shape: BoxShape.circle,
             ),
             child: Icon(
               _service.isPaused
                   ? Icons.pause_rounded
                   : Icons.interpreter_mode_rounded,
-              color: const Color(0xFF8DBBFF),
+              color: AppColors.jade,
               size: 18,
             ),
           ),
@@ -184,7 +168,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFF8DBBFF),
+                          color: AppColors.jade,
                           fontSize: AppTypography.captionSize,
                           fontWeight: FontWeight.w700,
                         ),
@@ -194,7 +178,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
                       const SizedBox(width: 4),
                       const Icon(
                         Icons.volume_up_rounded,
-                        color: Color(0xFF8DBBFF),
+                        color: AppColors.jade,
                         size: 12,
                       ),
                     ],
@@ -206,7 +190,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFFB6D2FF),
+                    color: AppColors.ivory,
                     fontSize: AppTypography.captionSize,
                     fontWeight: FontWeight.w500,
                   ),
@@ -216,7 +200,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF8DBBFF),
+                    color: AppColors.jade,
                     fontSize: AppTypography.footnoteSize,
                     fontWeight: FontWeight.w600,
                   ),
@@ -230,7 +214,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
             padding: EdgeInsets.zero,
             tooltip: context.uiText('Xem toàn bộ phụ đề'),
             onPressed: () => _showFullCaption(source, target),
-            icon: const Icon(Icons.open_in_full, size: 18, color: Color(0xFF8DBBFF)),
+            icon: const Icon(Icons.open_in_full, size: 18, color: AppColors.jade),
           ),
           Tooltip(
             message: context.uiText('Đóng cabin'),

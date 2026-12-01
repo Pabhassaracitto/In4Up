@@ -17,7 +17,7 @@ Future<SoundMark?> showCreateMarkSheet(
   required String audioPath,
   required Duration position,
 }) {
-  return showModalBottomSheet<SoundMark>(
+  return showAppGlassModalSheet<SoundMark>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -38,7 +38,7 @@ Future<SoundMark?> showEditMarkSheet(
   required SoundlistProvider soundlist,
   required SoundMark mark,
 }) {
-  return showModalBottomSheet<SoundMark>(
+  return showAppGlassModalSheet<SoundMark>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

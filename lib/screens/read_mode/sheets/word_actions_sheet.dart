@@ -67,7 +67,7 @@ class WordActionsSheet {
   }) {
     SafeHaptics.mediumImpact();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

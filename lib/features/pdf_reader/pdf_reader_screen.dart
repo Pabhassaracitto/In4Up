@@ -478,7 +478,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   void _showReaderThemeSheet() {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       // Sheet tự bọc SafeArea (xem pdf_reader_theme_sheet.dart) ⇒ không bật
       // useSafeArea ở đây, kẻo cộng dồn padding hai lần.
@@ -1275,7 +1275,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   void _showAnnotationManager() {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -1658,7 +1658,7 @@ class _SelectionBar extends StatelessWidget {
                       icon: Icons.history_edu_outlined,
                       color: const Color(0xFFB9F6CA),
                       tooltip: context.uiText('Xem ghi chú đã lưu trước đó'),
-                      onTap: () => showModalBottomSheet<void>(
+                      onTap: () => showAppGlassModalSheet<void>(
                             context: context,
                             backgroundColor: AppColors.surfaceModal,
                             // isScrollControlled = TẮT: sheet tự co theo nội dung,

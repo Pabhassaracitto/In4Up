@@ -22,7 +22,7 @@ import '../services/yt_read_bridge.dart';
 import '../services/yt_learning_settings_service.dart';
 
 Future<void> showYtMediaLibrarySheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFF161B22),

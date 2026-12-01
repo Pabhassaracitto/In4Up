@@ -173,7 +173,7 @@ class _MapTabState extends State<MapTab> {
             children: [
               IconButton(
                 tooltip: context.uiText('Chi tiết'),
-                onPressed: () => showModalBottomSheet(
+                onPressed: () => showAppGlassModalSheet(
                   context: context,
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,

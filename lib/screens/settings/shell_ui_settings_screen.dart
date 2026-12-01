@@ -144,10 +144,10 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             : AppColors.surfaceElevated,
         flexibleSpace: _liquidGlassEnabled
             ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
                 solidColor: AppColors.surfaceElevated,
-                accentTint: Color(0xFF7DD3FC),
-                sigma: 24,
-                glassAlpha: 0.42,
+                accentTint: AppColors.jade,
+                glassAlpha: 0.88,
                 child: SizedBox.expand(),
               )
             : null,
@@ -159,9 +159,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
       body: Stack(
         children: [
           const Positioned.fill(
-            child: AppleGlassAmbientBackdrop(
-              accentColor: Color(0xFF7DD3FC),
-            ),
+            child: AppleGlassAmbientBackdrop(accentColor: AppColors.jade),
           ),
           ListView(
             padding: const EdgeInsets.all(16),
@@ -825,7 +823,8 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const sky = Color(0xFF7DD3FC);
+    // GLASS-SYNC-001: màu nhận diện của công tắc là ngọc bích Sara.
+    const sky = AppColors.jade;
     return AppleBentoCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       accentTint: sky,
@@ -848,19 +847,24 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
               child: const Icon(Icons.blur_on_rounded, color: sky),
             ),
             title: const Text(
-              'Hiệu ứng kính mờ Apple (Liquid Glass)',
+              'Hiệu ứng gương Sara (Liquid Glass)',
               style: TextStyle(
-                color: Colors.white,
+                color: AppColors.ivory,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            subtitle: const Padding(
-              padding: EdgeInsets.only(top: 6),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Phủ lớp gương mờ khúc xạ ánh sáng lên thanh điều hướng và bảng nổi. Không làm tăng dung lượng app; có thể tắt trên máy yếu để tiết kiệm pin.',
-                style: TextStyle(
-                  color: Colors.white70,
+                context.uiText(
+                  'Áp dụng ĐỒNG BỘ chất gương xanh ngọc của khung chat Sara: '
+                  'thanh điều hướng, thư viện, bảng trượt, hộp thoại, card và '
+                  'bong bóng nổi. Nền luôn tối đủ để chữ trắng không bị chói. '
+                  'Không tăng dung lượng app; tắt được trên máy yếu.',
+                ),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
                   fontSize: 12,
                   height: 1.35,
                 ),
@@ -881,71 +885,54 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            // Colorful ambient orbs behind the glass bar
-                            DecoratedBox(
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF070B14),
+                            // GLASS-SYNC-001: nền xem trước là đại dương Sara
+                            // + quầng ngọc bích (thay 3 quầng indigo/sky/
+                            // emerald rời rạc trước đây).
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    AppColors.glassDeep,
+                                    AppColors.glassOceanMid,
+                                    AppColors.glassDeep,
+                                  ],
+                                ),
                               ),
-                              child: Stack(
-                                children: [
-                                  Positioned(
-                                    left: 18,
-                                    top: 6,
-                                    child: Container(
-                                      width: 58,
-                                      height: 54,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: RadialGradient(
-                                          colors: [
-                                            const Color(0xFF6366F1)
-                                                .withValues(alpha: 0.90),
-                                            const Color(0xFF6366F1)
-                                                .withValues(alpha: 0.0),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
+                            ),
+                            Positioned(
+                              left: -6,
+                              top: -10,
+                              child: Container(
+                                width: 90,
+                                height: 90,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(
+                                    colors: [
+                                      AppColors.jade.withValues(alpha: 0.55),
+                                      AppColors.jade.withValues(alpha: 0.0),
+                                    ],
                                   ),
-                                  Positioned(
-                                    left: 110,
-                                    bottom: 4,
-                                    child: Container(
-                                      width: 68,
-                                      height: 58,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: RadialGradient(
-                                          colors: [
-                                            const Color(0xFF38BDF8)
-                                                .withValues(alpha: 0.85),
-                                            const Color(0xFF38BDF8)
-                                                .withValues(alpha: 0.0),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              right: 10,
+                              bottom: -18,
+                              child: Container(
+                                width: 110,
+                                height: 84,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(
+                                    colors: [
+                                      AppColors.gold.withValues(alpha: 0.38),
+                                      AppColors.gold.withValues(alpha: 0.0),
+                                    ],
                                   ),
-                                  Positioned(
-                                    right: 24,
-                                    top: 6,
-                                    child: Container(
-                                      width: 62,
-                                      height: 56,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: RadialGradient(
-                                          colors: [
-                                            const Color(0xFF34D399)
-                                                .withValues(alpha: 0.80),
-                                            const Color(0xFF34D399)
-                                                .withValues(alpha: 0.0),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                             Center(
@@ -954,17 +941,17 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
                                     const EdgeInsets.symmetric(horizontal: 14),
                                 child: AppleGlassSurface(
                                   forceGlass: true,
+                                  layer: AppGlassLayer.bar,
                                   solidColor: AppColors.surfaceElevated,
-                                  accentTint: sky,
-                                  sigma: 18,
-                                  glassAlpha: 0.36,
+                                  accentTint: AppColors.jade,
+                                  glassAlpha: 0.88,
                                   borderRadius: BorderRadius.circular(12),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 10,
                                   ),
                                   border:
-                                      Border.all(color: AppColors.borderStrong),
+                                      Border.all(color: AppColors.borderJade),
                                   child: const Row(
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceAround,
@@ -972,27 +959,27 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
                                       Icon(
                                         Icons.home_rounded,
                                         size: 18,
-                                        color: Colors.white,
+                                        color: AppColors.jade,
                                       ),
                                       Icon(
                                         Icons.menu_book_rounded,
                                         size: 18,
-                                        color: Color(0xFF60A5FA),
+                                        color: AppColors.ivory,
                                       ),
                                       Icon(
                                         Icons.headphones_rounded,
                                         size: 18,
-                                        color: Color(0xFFA78BFA),
+                                        color: AppColors.ivory,
                                       ),
                                       Icon(
                                         Icons.lightbulb_rounded,
                                         size: 18,
-                                        color: Color(0xFFFBBF24),
+                                        color: AppColors.gold,
                                       ),
                                       Icon(
                                         Icons.psychology_rounded,
                                         size: 18,
-                                        color: Color(0xFF4ADE80),
+                                        color: AppColors.jadeSoft,
                                       ),
                                     ],
                                   ),
@@ -1033,7 +1020,7 @@ class _SectionCard extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              color: Colors.white,
+              color: AppColors.ivory,
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -1041,7 +1028,8 @@ class _SectionCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             subtitle,
-            style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+            style: const TextStyle(
+              color: AppColors.textSecondary, fontSize: 12, height: 1.4),
           ),
           if (child is! SizedBox) ...[
             const SizedBox(height: 12),

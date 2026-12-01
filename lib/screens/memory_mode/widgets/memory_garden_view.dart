@@ -189,7 +189,7 @@ class _MemoryGardenViewState extends State<MemoryGardenView> {
 
   Future<void> _showRatingSheet(BuildContext context, MemoryItem item) async {
     final controller = context.read<MemoryController>();
-    final rating = await showModalBottomSheet<GardenRating>(
+    final rating = await showAppGlassModalSheet<GardenRating>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       builder: (sheetContext) => SafeArea(

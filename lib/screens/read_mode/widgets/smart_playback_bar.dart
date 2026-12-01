@@ -153,7 +153,7 @@ void showPlaybackPresetSheet(BuildContext context) {
   SafeHaptics.mediumImpact();
   final controller = context.read<PlaybackController>();
   final tp = context.read<TextProvider>();
-  showModalBottomSheet<void>(
+  showAppGlassModalSheet<void>(
     context: context,
     backgroundColor: AppColors.surfaceModal,
     shape: const RoundedRectangleBorder(

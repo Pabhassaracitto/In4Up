@@ -25,6 +25,7 @@ import '../../../../providers/player_provider.dart';
 import '../../../../providers/vocabulary_provider.dart';
 
 import '../../../core/language/localized_material.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../services/storage_service.dart';
@@ -38,11 +39,14 @@ import '../mascot_voice_wiring.dart';
 import '../shell_action_hub.dart';
 import 'mascot_bubble.dart';
 
-const Color _kSheetBg = Color(0xFF0B1B2B);
-const Color _kCardBg = Color(0xFF12283C);
-const Color _kIvory = Color(0xFFF8F4EA);
-const Color _kJade = Color(0xFF53D6BD);
-const Color _kGold = Color(0xFFF4C95D);
+// GLASS-SYNC-001 (owner 2026-11-24): bảng màu của khung chat Sara nay là
+// NGUỒN CHUẨN cho toàn bộ hiệu ứng gương — các hằng ở đây là alias của
+// `AppColors` để Sara và phần còn lại của app không bao giờ lệch màu.
+const Color _kSheetBg = AppColors.glassSheet; // 0xFF0B1B2B
+const Color _kCardBg = AppColors.glassCard; // 0xFF12283C
+const Color _kIvory = AppColors.ivory; // 0xFFF8F4EA
+const Color _kJade = AppColors.jade; // 0xFF53D6BD
+const Color _kGold = AppColors.gold; // 0xFFF4C95D
 
 /// Mở sheet hội thoại Sara. Callbacks do main_shell cung cấp (mở palette,
 /// đẩy màn AI Chat đầy đủ, ẩn bong bóng, chạy tour).
@@ -59,11 +63,12 @@ Future<void> showMascotChatSheet(
   String? initialQuestion,
   String? initialTutorBlock,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       return SafeArea(
         top: false,
@@ -76,8 +81,7 @@ Future<void> showMascotChatSheet(
           initialTutorBlock: initialTutorBlock,
         ),
       );
-    },
-  );
+    });
 }
 
 class _MascotChatSheet extends StatefulWidget {
@@ -402,12 +406,10 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   /// MASCOT-008: chọn lộ trình tour — ≥3 lộ trình + onboarding (chạy lại được).
   Future<void> _openTourPicker() async {
     final tours = kMascotTours;
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showAppGlassModalSheet<String>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
-      backgroundColor: const Color(0xFF0B1B2B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
       builder: (sheetContext) {
         return SafeArea(
           top: false,
@@ -453,8 +455,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
             ],
           ),
         );
-      },
-    );
+      });
     if (picked == null || !mounted) return;
     if (widget.onStartTour != null) {
       // Đóng sheet chat trước khi chạy overlay (overlay là root overlay —

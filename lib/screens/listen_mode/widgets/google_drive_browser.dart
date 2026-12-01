@@ -105,7 +105,7 @@ class _GoogleDriveBrowserState extends State<GoogleDriveBrowser>
   }
 
   Future<String?> _showPlayDialog(DriveItem item) async {
-    return showModalBottomSheet<String>(
+    return showAppGlassModalSheet<String>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

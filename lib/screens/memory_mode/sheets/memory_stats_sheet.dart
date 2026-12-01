@@ -13,7 +13,7 @@ class MemoryStatsSheet extends StatelessWidget {
 
   static void show(BuildContext context, {required MemoryStats stats}) {
     HapticFeedback.mediumImpact();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,

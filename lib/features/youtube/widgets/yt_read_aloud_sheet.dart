@@ -39,7 +39,7 @@ Future<YtReadAloudSheetResult?> showYtReadAloudSheet(
   TtsService tts, {
   required bool hasTranslation,
 }) {
-  return showModalBottomSheet<YtReadAloudSheetResult>(
+  return showAppGlassModalSheet<YtReadAloudSheetResult>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFF161B22),

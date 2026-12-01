@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:in4up_ai/in4up_ai.dart';
 
 import '../../../core/language/localized_material.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Bán kính "đang bận" — vành jade quanh lá.
 class MascotBubble extends StatefulWidget {
@@ -88,15 +89,16 @@ class _MascotBubbleState extends State<MascotBubble> {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
+            // GLASS-SYNC-001: dùng token Sara (jade/gold/deep ocean).
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF163148), Color(0xFF06121E)],
+              colors: [AppColors.glassOceanMid, AppColors.glassDeep],
             ),
             border: Border.all(
               color: busy
-                  ? const Color(0xFF53D6BD)
-                  : const Color(0xFFF4C95D).withValues(
+                  ? AppColors.jade
+                  : AppColors.gold.withValues(
                       alpha: _shrunk ? 0.35 : 0.75),
               width: busy ? 2 : 1.4,
             ),
@@ -111,7 +113,7 @@ class _MascotBubbleState extends State<MascotBubble> {
           child: Icon(
             Icons.eco_outlined, // lá bồ đề cách điệu
             size: size * 0.52,
-            color: const Color(0xFFF4C95D)
+            color: AppColors.gold
                 .withValues(alpha: _shrunk ? 0.55 : 1.0),
           ),
         ),

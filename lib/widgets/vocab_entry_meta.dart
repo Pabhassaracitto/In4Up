@@ -344,7 +344,7 @@ class _MetaTag extends StatelessWidget {
 /// Chỉ sửa meta + tag; word/context/SM-2/ghi chú giữ nguyên.
 class VocabEntryEditSheet {
   static Future<void> show(BuildContext context, WordEntry entry) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

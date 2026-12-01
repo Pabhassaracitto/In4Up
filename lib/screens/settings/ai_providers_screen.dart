@@ -83,7 +83,7 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
   }
 
   void _showPrivacySheet(BuildContext context, AppLocalizations l10n) {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
@@ -153,10 +153,21 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // GLASS-SYNC-001: AppBar kính jade + nền thủy triều khi bật gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor:
+            glassOn ? Colors.transparent : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
         title: Text(
           l10n.aiProvidersTitle,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -177,11 +188,13 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
           ),
         ],
       ),
-      body: ListenableBuilder(
-        listenable: _store,
-        builder: (context, _) {
-          final providers = _store.providers;
-          return ListView(
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: ListenableBuilder(
+          listenable: _store,
+          builder: (context, _) {
+            final providers = _store.providers;
+            return ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
             children: [
               // ── 1. TỔNG QUAN AI ĐANG CHẠY (Hero Bento) ─────────────────
@@ -319,13 +332,14 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
               ),
             ],
           );
-        },
+          },
+        ),
       ),
     );
   }
 
   Future<void> _openForm(AiProviderConfig? existing) async {
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showAppGlassModalSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -1434,7 +1448,7 @@ class _SearchPickerDialog extends StatefulWidget {
     required List<_PickerOption> options,
     String? selectedId,
   }) {
-    return showModalBottomSheet<_PickerResult>(
+    return showAppGlassModalSheet<_PickerResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

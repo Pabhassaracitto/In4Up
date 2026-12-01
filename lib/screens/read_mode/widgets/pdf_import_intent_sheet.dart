@@ -13,6 +13,7 @@ import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../../features/ocr/ocr_service.dart';
 import '../../../features/pdf_reader/services/pdf_text_layer_probe.dart';
@@ -61,7 +62,7 @@ class PdfImportIntentSheet extends StatefulWidget {
     PdfDefaultOpenIntent currentDefaultIntent =
         PdfDefaultOpenIntent.askEveryTime,
   }) {
-    return showModalBottomSheet<PdfIntentDecision>(
+    return showAppGlassModalSheet<PdfIntentDecision>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -106,12 +107,13 @@ class _PdfImportIntentSheetState extends State<PdfImportIntentSheet> {
         widget.currentDefaultIntent != PdfDefaultOpenIntent.askEveryTime &&
             !_resetRemembered;
 
-    return Container(
-      key: const Key('pdf-import-intent-sheet'),
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceModal,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+    return AppleGlassSurface(      key: const Key('pdf-import-intent-sheet'),
+      // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
+      // khi bật gương; tắt gương ⇒ nền đặc y như trước.
+      layer: AppGlassLayer.sheet,
+      solidColor: AppColors.surfaceModal,
+      borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(22)),
       child: SafeArea(
         top: false,
         child: Padding(

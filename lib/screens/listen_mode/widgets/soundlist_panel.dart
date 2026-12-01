@@ -43,7 +43,7 @@ Future<void> showSoundlistPanel(BuildContext context) async {
     await soundlist.load();
   }
   if (!context.mounted) return;
-  await showModalBottomSheet(
+  await showAppGlassModalSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
@@ -171,7 +171,7 @@ class _SoundlistPanelState extends State<SoundlistPanel>
                   color: const Color(0xFF6C63FF),
                   enabled: player.hasCompletedLoop,
                   onTap: () {
-                    showModalBottomSheet(
+                    showAppGlassModalSheet(
                       context: context,
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
@@ -544,7 +544,7 @@ class _ChapterTile extends StatelessWidget {
   }
 
   Future<void> _showMenu(BuildContext context) async {
-    final result = await showModalBottomSheet<String>(
+    final result = await showAppGlassModalSheet<String>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -964,7 +964,7 @@ class _SuggestionChip extends StatelessWidget {
   }
 
   Future<void> _showActions(BuildContext context) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showAppGlassModalSheet<String>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

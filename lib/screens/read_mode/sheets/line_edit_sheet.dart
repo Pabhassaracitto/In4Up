@@ -11,7 +11,7 @@ class LineEditSheet {
   LineEditSheet._();
 
   static void show(BuildContext context, int lineIndex) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

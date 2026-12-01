@@ -254,7 +254,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
 
   // ── File options ─────────────────────────────────────────────
   void _showAudioOptions(RecentAudio audio) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -631,7 +631,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   }
 
   void _openDriveSheet() {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

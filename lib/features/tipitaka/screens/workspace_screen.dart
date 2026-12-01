@@ -269,7 +269,9 @@ class _TipitakaWorkspaceScreenState extends State<TipitakaWorkspaceScreen> {
         );
       }
       if (!mounted) return;
-      final selected = await showModalBottomSheet<TipitakaBook>(
+      final selected = await showAppGlassModalSheet<TipitakaBook>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
@@ -331,7 +333,9 @@ class _TipitakaWorkspaceScreenState extends State<TipitakaWorkspaceScreen> {
       return;
     }
 
-    final selectedId = await showModalBottomSheet<int>(
+    final selectedId = await showAppGlassModalSheet<int>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

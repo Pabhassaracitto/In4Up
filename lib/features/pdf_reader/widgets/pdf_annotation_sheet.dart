@@ -12,7 +12,7 @@ class PdfAnnotationSheet {
     PdfAnnotation annotation,
     PdfReaderController controller,
   ) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
@@ -34,7 +34,7 @@ class PdfAnnotationSheet {
     int pageIndex,
     PdfReaderController controller,
   ) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

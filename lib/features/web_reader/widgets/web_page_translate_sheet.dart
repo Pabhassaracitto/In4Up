@@ -34,7 +34,7 @@ class WebPageTranslateSheet extends StatefulWidget {
     String? sourceCode,
     String sourceTitle = '',
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

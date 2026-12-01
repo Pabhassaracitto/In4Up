@@ -28,7 +28,7 @@ void showAutoSplitSheet(BuildContext context) {
   // Lấy messenger TRƯỚC khi mở sheet: SnackBar phải hiện trên màn Đọc sau
   // khi sheet đã đóng.
   final messenger = ScaffoldMessenger.maybeOf(context);
-  showModalBottomSheet<void>(
+  showAppGlassModalSheet<void>(
     context: context,
     backgroundColor: AppColors.surfaceModal,
     isScrollControlled: true,

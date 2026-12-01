@@ -20,7 +20,7 @@ import '../youtube_explorer_screen.dart' show YtExVideo;
 import '../yt_player_screen.dart';
 
 Future<void> showYtMyChannelsSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFF161B22),
@@ -188,7 +188,7 @@ class _YtMyChannelsSheetState extends State<_YtMyChannelsSheet> {
   }
 
   Future<void> _openChannel(YtChannel c) async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF161B22),

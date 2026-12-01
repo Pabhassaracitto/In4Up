@@ -25,12 +25,12 @@ class KnowledgeGraphPreview extends StatelessWidget {
         onTap: () => _openKnowledgeGraph(context),
         borderRadius: BorderRadius.circular(24),
         child: AppleGlassSurface(
-          solidColor: AppColors.surfaceElevated.withValues(alpha: 0.72),
+          solidColor: AppColors.glassCard,
           accentTint: const Color(0xFF60A5FA),
           sigma: 20,
-          glassAlpha: 0.34,
+          glassAlpha: 0.86,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(color: AppColors.borderJade),
           child: SizedBox(
             width: double.infinity,
             height: 180,

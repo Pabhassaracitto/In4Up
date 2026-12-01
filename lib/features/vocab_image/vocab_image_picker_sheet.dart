@@ -73,7 +73,7 @@ class VocabImagePickerSheet extends StatefulWidget {
     String? meaning,
     bool hasExistingImage = false,
   }) {
-    return showModalBottomSheet<VocabImagePickResult>(
+    return showAppGlassModalSheet<VocabImagePickResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

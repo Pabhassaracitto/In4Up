@@ -1017,7 +1017,9 @@ class _BookTreeNodeState extends State<_BookTreeNode> {
 
   void _showDetails(BuildContext context) {
     final index = widget.book.catalogIndex;
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(

@@ -22,7 +22,7 @@ class LineActionsSheet {
     final player = context.read<PlayerProvider>();
     final line = tp.lines[lineIndex];
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

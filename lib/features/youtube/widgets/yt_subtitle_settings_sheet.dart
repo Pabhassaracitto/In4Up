@@ -33,7 +33,7 @@ Future<YtLearningSettings?> showYtSubtitleSettingsSheet(
   // player — 0 nghĩa là chưa đủ mẫu. Dùng để GỢI Ý, không tự áp.
   int measuredLagMs = 0,
 }) {
-  return showModalBottomSheet<YtLearningSettings>(
+  return showAppGlassModalSheet<YtLearningSettings>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFF161B22),

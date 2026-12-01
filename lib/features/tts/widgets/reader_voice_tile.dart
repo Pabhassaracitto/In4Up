@@ -231,7 +231,7 @@ class ReaderVoiceTile extends StatelessWidget {
     required List<TtsEngineInfo> engines,
   }) {
     final selectedId = currentEngineId ?? '';
-    return showModalBottomSheet<String>(
+    return showAppGlassModalSheet<String>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

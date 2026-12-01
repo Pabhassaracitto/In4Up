@@ -130,7 +130,7 @@ class ReadSelectionTranslateSheet extends StatefulWidget {
     bool showDictionaryAction = false,
     String titleText = 'Dịch đoạn đang chọn',
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: _kSheetBackground,
       isScrollControlled: true,
@@ -346,7 +346,7 @@ class ReadSelectionGrammarSheet extends StatelessWidget {
     required int anchorEnd,
     required GrammarPalette palette,
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: _kSheetBackground,
       isScrollControlled: true,

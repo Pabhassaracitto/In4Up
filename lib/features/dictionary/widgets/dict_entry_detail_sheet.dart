@@ -57,7 +57,7 @@ class DictEntryDetailSheet extends StatelessWidget {
     String? originLabel,
     VoidCallback? onSpeak,
   }) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

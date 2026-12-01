@@ -24,6 +24,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -54,7 +55,7 @@ class YouGlishMiniSheet extends StatefulWidget {
     // ngay sau frame đầu).
     final prefs = await YouGlishPrefs.load();
     if (!context.mounted) return;
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -183,11 +184,13 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
       maxChildSize: 0.96,
       expand: false,
       builder: (context, scrollController) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: AppColors.surfaceModal,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
+        return AppleGlassSurface(
+      // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
+          // khi bật gương; tắt gương ⇒ nền đặc y như trước.
+          layer: AppGlassLayer.sheet,
+          solidColor: AppColors.surfaceModal,
+          borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(20)),
           child: Column(
             children: [
               // Handle (Draggable part)

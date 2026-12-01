@@ -33,7 +33,7 @@ Future<void> showYtWordPanel(
   required ValueChanged<double> onFrequencyChanged,
   required ValueChanged<WordState> onStateChanged,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFF161B22),

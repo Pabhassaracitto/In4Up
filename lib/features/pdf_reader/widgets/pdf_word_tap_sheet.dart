@@ -29,7 +29,7 @@ class PdfWordTapSheet {
     PdfWordInfo wordInfo,
     PdfReaderController controller,
   ) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

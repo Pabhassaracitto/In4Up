@@ -151,7 +151,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
   }
 
   void _openSyncSheet(LearnByHeartProvider provider, LearnByHeartL10n l10n) {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

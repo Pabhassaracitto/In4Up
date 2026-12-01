@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/app_radius.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -179,6 +180,8 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
   @override
   Widget build(BuildContext context) {
     final coachContext = widget.context;
+    // GLASS-SYNC-001: bật gương ⇒ AppBar + nền thủy triều Sara.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
@@ -188,7 +191,16 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
               : context.uiText('I4U AI Chat'),
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
-        backgroundColor: AppColors.surfaceElevated,
+        // GLASS-SYNC-001: AppBar cùng chất kính jade với shell.
+        backgroundColor: glassOn ? Colors.transparent : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
         actions: [
           Consumer<AiServiceFacade>(
             builder: (context, facade, _) => IconButton(

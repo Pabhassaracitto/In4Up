@@ -219,7 +219,7 @@ class ReadEmptyState extends StatelessWidget {
   void _showManualInput(BuildContext context) {
     final controller = TextEditingController();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF1A1A2E),

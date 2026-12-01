@@ -15,18 +15,19 @@ class MemoryGardenCard extends StatelessWidget {
       builder: (context, controller, _) {
         final stats = controller.stats;
 
+        // GLASS-SYNC-001: nền kính Sara (đại dương + ánh lục Bodhi giữ
+        // nguyên sắc "vườn ký ức"), viền jade thay viền lục mờ.
         return AppleGlassSurface(
+          layer: AppGlassLayer.card,
           solidColor: Color.alphaBlend(
-            const Color(0xFF4CAF50).withValues(alpha: 0.12),
-            AppColors.surfaceElevated,
+            const Color(0xFF4CAF50).withValues(alpha: 0.10),
+            AppColors.glassCard,
           ),
           accentTint: const Color(0xFF4CAF50),
-          sigma: 20,
-          glassAlpha: 0.36,
+          glassAlpha: 0.86,
           padding: const EdgeInsets.all(20),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-              color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+          border: Border.all(color: AppColors.borderJade),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

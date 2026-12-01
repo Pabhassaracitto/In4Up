@@ -134,7 +134,7 @@ Future<WordEntry?> showVocabularyClusterSheet(
   BuildContext context,
   List<WordEntry> words,
 ) {
-  return showModalBottomSheet<WordEntry>(
+  return showAppGlassModalSheet<WordEntry>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.surfaceModal,

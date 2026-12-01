@@ -31,7 +31,7 @@ class WordDetailSheet extends StatelessWidget {
     ValueChanged<MemoryItem>? onUpdate,
   }) {
     HapticFeedback.mediumImpact();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,

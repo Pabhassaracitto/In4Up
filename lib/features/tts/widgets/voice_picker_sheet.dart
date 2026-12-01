@@ -34,7 +34,7 @@ Future<ReaderVoicePreference?> showVoicePickerSheet(
   required String inheritLabel,
   String? selectedVoiceId,
 }) {
-  return showModalBottomSheet<ReaderVoicePreference>(
+  return showAppGlassModalSheet<ReaderVoicePreference>(
     context: context,
     backgroundColor: AppColors.surfaceModal,
     isScrollControlled: true,

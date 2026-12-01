@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -46,29 +47,35 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: cùng khung kính Sara với AppBar/BottomNav.
     return Drawer(
-      backgroundColor: AppColors.surfaceModal,
-      width: MediaQuery.of(context).size.width * 0.82,
-      child: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildTabBar(),
-            Expanded(
-              child: TabBarView(
-                controller: _tabCtrl,
-                children: [
-                  _LocalAudioTab(
-                    isLeft: widget.isLeft,
-                    onClose: () => Navigator.pop(context),
-                  ),
-                  const GoogleDriveBrowser(),
-                  _YouTubeTab(onClose: () => Navigator.pop(context)),
-                  const DharmaLibraryScreen(),
-                ],
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(),
+      elevation: 0,
+      child: AppGlassDrawerSurface(
+        isLeft: widget.isLeft,
+        width: MediaQuery.of(context).size.width * 0.82,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              _buildTabBar(),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabCtrl,
+                  children: [
+                    _LocalAudioTab(
+                      isLeft: widget.isLeft,
+                      onClose: () => Navigator.pop(context),
+                    ),
+                    const GoogleDriveBrowser(),
+                    _YouTubeTab(onClose: () => Navigator.pop(context)),
+                    const DharmaLibraryScreen(),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

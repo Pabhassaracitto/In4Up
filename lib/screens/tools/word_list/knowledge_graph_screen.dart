@@ -377,7 +377,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
   }
 
   void _showWordDetail(WordEntry word) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

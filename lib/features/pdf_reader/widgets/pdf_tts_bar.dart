@@ -378,7 +378,7 @@ class _BarBtn extends StatelessWidget {
 /// hay dùng khi đang cầm điện thoại một tay.
 class TtsSpeedPickerSheet {
   static Future<void> show(BuildContext context, PdfReaderController controller) =>
-      showModalBottomSheet<void>(
+      showAppGlassModalSheet<void>(
       context: context,
       useSafeArea: true,
       backgroundColor: AppColors.surfaceModal,

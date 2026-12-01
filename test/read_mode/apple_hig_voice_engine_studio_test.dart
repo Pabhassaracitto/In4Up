@@ -144,7 +144,9 @@ void main() {
 
     test('ReaderVoiceTile thay SimpleDialog bằng Apple HIG Modal Bottom Sheet', () {
       expect(tileSrc, isNot(contains('SimpleDialog')));
-      expect(tileSrc, contains('showModalBottomSheet<String>('));
+      // GLASS-SYNC-001: sheet đi qua khung kính Sara dùng chung
+      // (`showAppGlassModalSheet`) thay vì API thô của Flutter.
+      expect(tileSrc, contains('showAppGlassModalSheet<String>('));
       expect(tileSrc, contains('AppColors.surfaceModal'));
       expect(tileSrc, contains("Key('reader-voice-tile-\${reader.name}')"));
       expect(tileSrc, contains('minWidth: 44'));

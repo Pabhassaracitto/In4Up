@@ -60,7 +60,7 @@ class PdfOcrSheet extends StatefulWidget {
     required PdfReaderController controller,
     PdfOcrScope initialScope = PdfOcrScope.currentPage,
   }) {
-    return showModalBottomSheet<PdfOcrRequest>(
+    return showAppGlassModalSheet<PdfOcrRequest>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

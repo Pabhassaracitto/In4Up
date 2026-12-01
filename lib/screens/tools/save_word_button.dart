@@ -421,7 +421,7 @@ class _AlreadySavedChip extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        showModalBottomSheet(
+        showAppGlassModalSheet(
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,

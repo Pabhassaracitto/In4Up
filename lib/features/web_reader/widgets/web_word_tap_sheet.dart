@@ -89,7 +89,7 @@ class WebWordTapSheet extends StatelessWidget {
     AnalyzedWord? analyzed,
     WebReaderController controller,
   ) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: const Color(0xFF1A1A2E),
       isScrollControlled: true,

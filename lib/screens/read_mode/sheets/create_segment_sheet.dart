@@ -17,7 +17,7 @@ class CreateSegmentSheet {
 
   static void showFromLine(BuildContext context, int lineIndex) {
     SafeHaptics.mediumImpact();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -31,7 +31,7 @@ class CreateSegmentSheet {
 
   static void showFromRange(BuildContext context, int startLine, int endLine) {
     SafeHaptics.mediumImpact();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

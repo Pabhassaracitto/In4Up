@@ -214,7 +214,7 @@ class ReadTopBar extends StatelessWidget {
     final readController = controller;
     final listenables = <Listenable>[tp];
     if (readController != null) listenables.add(readController);
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

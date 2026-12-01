@@ -33,7 +33,7 @@ class DictResultSheet extends StatelessWidget {
   });
 
   static void show(BuildContext context, String word, List<DictEntry> entries, {DictLookupReport? report}) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

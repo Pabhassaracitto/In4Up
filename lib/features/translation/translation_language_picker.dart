@@ -156,7 +156,7 @@ Future<AppLanguage?> showTranslationLanguagePicker(
   required AppLanguage currentTarget,
   Color accentColor = const Color(0xFF6C63FF),
 }) async {
-  final choice = await showModalBottomSheet<TranslationPairChoice>(
+  final choice = await showAppGlassModalSheet<TranslationPairChoice>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -190,7 +190,7 @@ Future<TranslationPairChoice?> showTranslationPairPicker(
   required AppLanguage currentTarget,
   Color accentColor = const Color(0xFF6C63FF),
 }) =>
-    showModalBottomSheet<TranslationPairChoice>(
+    showAppGlassModalSheet<TranslationPairChoice>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

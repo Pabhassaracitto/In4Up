@@ -19,7 +19,7 @@ Future<void> showGlossarySheet(
   BuildContext context, {
   Color accentColor = const Color(0xFF6C63FF),
 }) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     backgroundColor: AppColors.surfaceModal,
     isScrollControlled: true,
@@ -254,7 +254,7 @@ class _GlossarySheetState extends State<GlossarySheet> {
 
   Future<void> _showEditor(BuildContext context,
       {GlossaryEntry? entry}) async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

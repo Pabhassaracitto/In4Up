@@ -6,6 +6,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -25,7 +26,7 @@ class QuickLibrarySheet extends StatefulWidget {
 
   /// Hiện sheet — dùng static helper
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -182,11 +183,13 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceModal,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+    return AppleGlassSurface(
+      // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
+      // khi bật gương; tắt gương ⇒ nền đặc y như trước.
+      layer: AppGlassLayer.sheet,
+      solidColor: AppColors.surfaceModal,
+      borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(22)),
       child: SafeArea(
         top: false,
         child: Column(

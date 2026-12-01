@@ -1710,3 +1710,27 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-11-29 | created→doing | agent `arena/07736fef-in4up` | thi công Phase 0
     xong (pubspec gỡ dep dư; README refresh; guards + 2 workflow; stats guard
     `--check` exit 0). Chờ `flutter pub get` tái tạo lock + CI validate + nghiệm thu.
+
+### PLAN-059 — Đồng bộ «Hiệu ứng gương» về bảng màu Sara (Jade · Deep Ocean)
+- Nguồn: người sở hữu (2026-11-24, agent `arena/a8f06ada-in4up`): *«Hiện trạng tôi thấy hiệu
+  ứng gương có nhiều chỗ chưa được áp dụng. Và hãy tránh trường hợp gương sáng trùng chữ trắng.
+  Khung chat Sara tôi thấy gương xanh rất hài hoà, bạn có thể giúp tôi đồng bộ dạng này được
+  không (Kiểu chọn hiệu ứng gương sẽ được áp dụng đồng bộ dạng này)»*
+- Trạng thái: done (2026-11-24) — chờ nghiệm thu trên máy thật
+- Milestone: M4 (giao diện) · ADR: [`ADR-0064`](../adr/0064-unified-sara-jade-glass.md)
+- Phạm vi đã làm:
+  1. **Một bảng màu duy nhất** — `AppColors` nay là bảng Sara (`#06121E` nền · `#0B1B2B`
+     kính chìm · `#12283C` kính nổi · `#53D6BD` ngọc · `#F8F4EA` ngà · `#F4C95D` vàng Bodhi).
+     `mascot_chat_sheet.dart` + `mascot_palette.dart` alias về token, không còn mã màu chép tay.
+  2. **Chống «gương sáng trùng chữ trắng»** — `AppGlassTokens`: sàn `minAlpha = 0.84`,
+     `darken()` hạ sáng mọi màu nền về ≤ 0.06 luminance, vân sheen chuyển **xuống dưới**
+     `child` (bỏ `foregroundDecoration`). Đo tương phản nền trắng tinh: 8.3–10.9 : 1 (AAA).
+  3. **Đồng bộ mọi bề mặt** — AppBar / BottomNav / mode switch / header workspace / Drawer
+     thư viện / ~160 bottom sheet (`showAppGlassModalSheet`) / Tools overlay / MiniPlayer /
+     3 bong bóng nổi / trang Giọng đọc & engine / Nhà cung cấp AI / Quản lý Model AI / AI Chat /
+     pallet Sara. `AppTheme.dark({glass})` đổi cả theme ngay khi bật công tắc.
+  4. **Giữ luật an toàn** — không blur trong `ReadBottomDock` (`READ-TOOLBAR-001`) hay trên
+     `yt_player_screen`; `MiniPlayer` tắt blur khi app ẩn; tôn trọng `disableAnimations`.
+- Kiểm thử: `test/glass_sync_sara_jade_test.dart` (màu, sàn tối, đường đi của sheet, GPU).
+- i18n: 2 khoá mới trong `tool/priority_native_pack.json` (8 ngôn ngữ ưu tiên), sinh lại
+  `generated_priority_native_pack.dart`; README stats refresh.

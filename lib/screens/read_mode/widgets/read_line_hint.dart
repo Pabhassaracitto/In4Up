@@ -53,7 +53,7 @@ class ReadLineHint {
 
   /// Bảng hướng dẫn đầy đủ (F1.3 — mở lại từ nút Trợ giúp).
   static Future<void> showSheet(BuildContext context) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

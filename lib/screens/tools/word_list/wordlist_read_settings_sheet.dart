@@ -18,7 +18,7 @@ class WordlistReadSettingsSheet extends StatefulWidget {
     BuildContext context,
     WordlistReadSettings initial,
   ) {
-    return showModalBottomSheet<WordlistReadSettings>(
+    return showAppGlassModalSheet<WordlistReadSettings>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

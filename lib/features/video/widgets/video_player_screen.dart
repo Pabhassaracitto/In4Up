@@ -312,7 +312,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     await _subtitleLoad;
     if (!mounted) return;
     while (mounted) {
-      final action = await showModalBottomSheet<Object>(
+      final action = await showAppGlassModalSheet<Object>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
         context: context,
         isScrollControlled: true,
         builder: (sheetContext) => SizedBox(

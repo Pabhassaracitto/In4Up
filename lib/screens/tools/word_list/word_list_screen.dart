@@ -1142,7 +1142,7 @@ class _WordListScreenState extends State<WordListScreen> {
   }
 
   void _showAddMenu(VocabularyProvider provider) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -1378,7 +1378,7 @@ class _WordListScreenState extends State<WordListScreen> {
   // ═══════════════════════════════════════════════════════
 
   void _showSmartGroupsSheet(VocabularyProvider p) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
@@ -1392,7 +1392,7 @@ class _WordListScreenState extends State<WordListScreen> {
   }
 
   void _showSortSheet() {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -1411,7 +1411,7 @@ class _WordListScreenState extends State<WordListScreen> {
   }
 
   void _showSettingsSheet() {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
@@ -1435,7 +1435,7 @@ class _WordListScreenState extends State<WordListScreen> {
     String selectedLang = 'en';
     String? selectedImagePath;
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceModal,
@@ -1596,7 +1596,7 @@ class _WordListScreenState extends State<WordListScreen> {
     final selWords = <String>{};
     final selPhrases = <String>{};
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceModal,
@@ -1732,7 +1732,7 @@ class _WordListScreenState extends State<WordListScreen> {
     // VOCAB-MEDIA-003 (ADR-0013) — ảnh thứ hai (slot 2) của màn sửa từ.
     String? selectedImagePath2 = entry.imageUrl2;
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceModal,

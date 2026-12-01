@@ -710,7 +710,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     }
 
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
       useSafeArea: true,
       backgroundColor: const Color(0xFF111827),
@@ -1426,7 +1426,9 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
           const SizedBox(width: 9),
           Expanded(
             child: InkWell(
-              onTap: () => showModalBottomSheet<void>(context: context,
+              onTap: () => showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),context: context,
                   builder: (_) => const SafeArea(child: ReaderVoiceTile(TtsReader.web))),
               child: Column(mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start, children: [

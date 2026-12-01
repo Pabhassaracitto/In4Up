@@ -27,7 +27,7 @@ class ReadSettingsSheet {
 
   static void show(BuildContext context) {
     context.read<TextProvider>().refreshGrammarPresetLibrary();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
@@ -2432,7 +2432,7 @@ class _PdfDefaultIntentRowState extends State<_PdfDefaultIntentRow> {
   }
 
   Future<void> _cycleOrPick() async {
-    final chosen = await showModalBottomSheet<PdfDefaultOpenIntent>(
+    final chosen = await showAppGlassModalSheet<PdfDefaultOpenIntent>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       useSafeArea: true,

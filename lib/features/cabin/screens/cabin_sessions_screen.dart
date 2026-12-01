@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../models/cabin_session.dart';
@@ -252,10 +254,23 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
   @override
   Widget build(BuildContext context) {
     final sessions = _sessions;
+    // GLASS-SYNC-001: màn này cũng theo công tắc gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
+      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF141A32),
+        backgroundColor: glassOn
+            ? Colors.transparent
+            : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
+
         title: Text(context.uiText('Phiên đã lưu')),
         actions: [
           if (_incompleteImports.isNotEmpty)
@@ -276,24 +291,27 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
           ),
         ],
       ),
-      body: sessions == null
-          ? const Center(child: CircularProgressIndicator())
-          : sessions.isEmpty
-              ? Center(
-                  child: Text(
-                    context.uiText('Chưa có phiên nào'),
-                    style: const TextStyle(color: Colors.white54),
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: sessions == null
+            ? const Center(child: CircularProgressIndicator())
+            : sessions.isEmpty
+                ? Center(
+                    child: Text(
+                      context.uiText('Chưa có phiên nào'),
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _reload,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: sessions.length,
+                      separatorBuilder: (context, index) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) => _tile(sessions[i]),
+                    ),
                   ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _reload,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: sessions.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 8),
-                    itemBuilder: (_, i) => _tile(sessions[i]),
-                  ),
-                ),
+      ),
     );
   }
 

@@ -380,7 +380,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
           return RefreshIndicator(
             onRefresh: provider.loadData,
             color: const Color(0xFF4CAF50),
-            backgroundColor: const Color(0xFF1E293B),
+            backgroundColor: AppColors.glassCard,
             child: CustomScrollView(
               physics: const BouncingScrollPhysics(),
               slivers: [
@@ -598,7 +598,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
             label: Text(l10n.allCategories),
             selected: selectedCat == null,
             selectedColor: const Color(0xFF4CAF50).withValues(alpha: 0.25),
-            backgroundColor: const Color(0xFF1E293B),
+            backgroundColor: AppColors.glassCard,
             labelStyle: TextStyle(
               color: selectedCat == null ? const Color(0xFF81C784) : Colors.white70,
               fontSize: 11,
@@ -614,7 +614,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                 label: Text(cat.displayName),
                 selected: isSel,
                 selectedColor: cat.color.withValues(alpha: 0.25),
-                backgroundColor: const Color(0xFF1E293B),
+                backgroundColor: AppColors.glassCard,
                 labelStyle: TextStyle(
                   color: isSel ? cat.color : Colors.white70,
                   fontSize: 11,
@@ -914,10 +914,10 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
   }
 
   void _confirmDeleteItem(String id, LearnByHeartProvider provider) {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: AppColors.glassCard,
         title: const Text('Xác nhận xóa', style: TextStyle(color: Colors.white)),
         content: const Text('Bạn có chắc muốn xóa bài học này không? Tiến trình ôn tập sẽ bị mất.',
             style: TextStyle(color: Colors.white70)),
@@ -940,10 +940,10 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
   }
 
   void _confirmResetDefaults() {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: AppColors.glassCard,
         title: const Text('Khôi phục dữ liệu mẫu', style: TextStyle(color: Colors.white)),
         content: const Text(
           'Hành động này sẽ nạp lại toàn bộ 10 Kệ Pháp Cú và các bài kinh tụng chuẩn mẫu ban đầu. Bạn có muốn tiếp tục không?',

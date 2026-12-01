@@ -315,7 +315,7 @@ class _SaveButton extends StatelessWidget {
 
   void _showMeaningDialog(BuildContext context) {
     final ctrl = TextEditingController();
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (_) => AlertDialog(
         title: Row(

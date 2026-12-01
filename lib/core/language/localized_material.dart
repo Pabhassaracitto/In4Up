@@ -5,9 +5,11 @@ import 'app_ui_translations.dart';
 export 'package:flutter/material.dart' hide Text;
 
 // GLASS-SYNC-001: mọi màn hình đã import `localized_material` (tức gần như
-// toàn bộ UI) nhận luôn `showAppGlassModalSheet` — thay `showModalBottomSheet`
-// là bảng trượt tự về chất kính Sara, không cần sửa từng call-site.
-export '../theme/glass_modal.dart' show showAppGlassModalSheet;
+// toàn bộ UI) nhận luôn lớp mở bề mặt kính — đổi tên hàm gọi là xong:
+//   • `showModalBottomSheet` → `showAppGlassModalSheet` (bảng trượt)
+//   • `showDialog`           → `showAppGlassDialog`      (hộp thoại)
+export '../theme/glass_modal.dart'
+    show showAppGlassModalSheet, showAppGlassDialog;
 
 extension LocalizedUiBuildContext on material.BuildContext {
   /// Translates a known hard-coded presentation message for this locale.

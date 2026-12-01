@@ -13,6 +13,7 @@
 import 'dart:io';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_glass.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 // KHÔNG `show Text` từ material: shim `Text` của `localized_material.dart` là
@@ -99,10 +100,20 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: trang Công cụ media cũng theo công tắc gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: glassOn ? Colors.transparent : AppColors.surfaceModal,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
         toolbarHeight: widget.showBackButton ? kToolbarHeight : 40,
         leading: widget.showBackButton
             ? IconButton(
@@ -122,60 +133,63 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _diagnosticsCard(context),
-              const SizedBox(height: 14),
-              Text(
-                context.uiText('Chuyển đổi & cắt'),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.4,
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _diagnosticsCard(context),
+                const SizedBox(height: 14),
+                Text(
+                  context.uiText('Chuyển đổi & cắt'),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.4,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              _actionTile(
-                context,
-                icon: Icons.swap_horiz_rounded,
-                titleKey: 'Chuyển định dạng file',
-                subtitleKey: 'MP4/M4A → MP3, WAV, Opus… (giữ file gốc)',
-                onTap: _pickAndConvert,
-              ),
-              _actionTile(
-                context,
-                icon: Icons.content_cut,
-                titleKey: 'Cắt một đoạn',
-                subtitleKey: 'Từ tab Nghe: đặt A–B rồi bấm «Xuất đoạn»',
-                onTap: null,
-              ),
-              _actionTile(
-                context,
-                icon: Icons.video_library_outlined,
-                titleKey: 'Tách âm thanh từ video',
-                subtitleKey: 'Mở video → menu ⋮ → Tách âm thanh',
-                onTap: null,
-              ),
-              _actionTile(
-                context,
-                icon: Icons.menu_book_outlined,
-                titleKey: 'Tách theo mục lục',
-                subtitleKey: 'Cần file đã có Âm mục/chương',
-                onTap: null,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                context.uiText(
-                  'Mẹo: mọi bản xuất đều được thêm vào tab Nghe (nếu bật) và giữ lời (LRC) đã chỉnh mốc — nhờ vậy vẫn karaoke và lặp A–B được.',
+                const SizedBox(height: 8),
+                _actionTile(
+                  context,
+                  icon: Icons.swap_horiz_rounded,
+                  titleKey: 'Chuyển định dạng file',
+                  subtitleKey: 'MP4/M4A → MP3, WAV, Opus… (giữ file gốc)',
+                  onTap: _pickAndConvert,
                 ),
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
-              ),
-            ],
+                _actionTile(
+                  context,
+                  icon: Icons.content_cut,
+                  titleKey: 'Cắt một đoạn',
+                  subtitleKey: 'Từ tab Nghe: đặt A–B rồi bấm «Xuất đoạn»',
+                  onTap: null,
+                ),
+                _actionTile(
+                  context,
+                  icon: Icons.video_library_outlined,
+                  titleKey: 'Tách âm thanh từ video',
+                  subtitleKey: 'Mở video → menu ⋮ → Tách âm thanh',
+                  onTap: null,
+                ),
+                _actionTile(
+                  context,
+                  icon: Icons.menu_book_outlined,
+                  titleKey: 'Tách theo mục lục',
+                  subtitleKey: 'Cần file đã có Âm mục/chương',
+                  onTap: null,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  context.uiText(
+                    'Mẹo: mọi bản xuất đều được thêm vào tab Nghe (nếu bật) và giữ lời (LRC) đã chỉnh mốc — nhờ vậy vẫn karaoke và lặp A–B được.',
+                  ),
+                  style: const TextStyle(color: Colors.white38, fontSize: 11),
+                ),
+              ],
+            ),
           ),
         ),
       ),

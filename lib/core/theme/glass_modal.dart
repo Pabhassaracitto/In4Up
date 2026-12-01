@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'app_glass.dart';
+import 'app_radius.dart';
 
 /// Như [showModalBottomSheet] nhưng tự dùng khung kính Sara khi bật gương.
 ///
@@ -138,7 +139,18 @@ class _GlassModalHost extends StatelessWidget {
   }
 }
 
-/// Dialog kính: thay `showDialog` cho các hộp thoại xác nhận.
+/// Dialog theo chất Sara: thay `showDialog` cho các hộp thoại xác nhận.
+///
+/// Vì sao KHÔNG dùng nền trong suốt cho dialog: `AlertDialog` tự vẽ một
+/// `Material` làm mặt hộp thoại. Nếu đặt `backgroundColor: Colors.transparent`
+/// mà không có kính nào ở dưới, hộp thoại sẽ TRONG SUỐT HOÀN TOÀN — chữ nằm
+/// trực tiếp trên nội dung mờ phía sau, không đọc được (đây là lỗi tiềm ẩn của
+/// bản trước: nó đặt transparent nhưng không bọc kính nào).
+///
+/// Nên khi BẬT gương, hộp thoại dùng đúng **thẻ kính đặc của Sara**
+/// (`glassCard` + viền ngọc bích, không đổ bóng) — cùng tông với mọi bề mặt
+/// khác, chữ ngà tương phản 8.3 : 1, và không có rủi ro "gương sáng trùng chữ
+/// trắng" vì đây là bề mặt ĐẶC. TẮT gương ⇒ `surfaceModal` như cũ.
 Future<T?> showAppGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -149,6 +161,18 @@ Future<T?> showAppGlassDialog<T>({
   RouteSettings? routeSettings,
   bool showTitleDivider = false,
 }) {
+  final glassOn = AppGlassSettings.activeIn(context);
+  if (!glassOn) {
+    return showDialog<T>(
+      context: context,
+      barrierDismissible: barrierDismissible,
+      barrierColor: barrierColor,
+      barrierLabel: barrierLabel,
+      useRootNavigator: useRootNavigator,
+      routeSettings: routeSettings,
+      builder: builder,
+    );
+  }
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -157,15 +181,19 @@ Future<T?> showAppGlassDialog<T>({
     useRootNavigator: useRootNavigator,
     routeSettings: routeSettings,
     builder: (dialogContext) {
-      if (!AppGlassSettings.activeIn(dialogContext)) {
-        return builder(dialogContext);
-      }
+      final base = Theme.of(dialogContext);
       return Theme(
-        data: Theme.of(dialogContext).copyWith(
-          dialogTheme: Theme.of(dialogContext).dialogTheme.copyWith(
-                backgroundColor: Colors.transparent,
-                elevation: 0,
-              ),
+        data: base.copyWith(
+          dialogTheme: base.dialogTheme.copyWith(
+            backgroundColor: AppColors.glassCard,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.cardBorder,
+              side: const BorderSide(color: AppColors.borderJade),
+            ),
+          ),
         ),
         child: Builder(builder: builder),
       );

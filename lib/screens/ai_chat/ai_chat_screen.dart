@@ -183,7 +183,7 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
     // GLASS-SYNC-001: bật gương ⇒ AppBar + nền thủy triều Sara.
     final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
       appBar: AppBar(
         title: Text(
           coachContext != null
@@ -281,153 +281,156 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Trạng thái model LUÔN HIỆN — hết cảnh "nạp chưa mà không biết".
-          Consumer<AiServiceFacade>(
-            builder: (context, facade, _) =>
-                _ModelStatusBanner(facade: facade),
-          ),
-          // WP1 (API-002): nhãn định tuyến server AI + đếm token (BYOK).
-          Consumer<AiServiceFacade>(
-            builder: (context, facade, _) =>
-                _RemoteRouteBanner(facade: facade),
-          ),
-          HeavyTaskWarningBanner(
-            message: context.uiText(
-              'Đang có nhiều tác vụ AI nặng chạy cùng lúc — máy có thể nóng '
-              'và tốn RAM. Đợi một tác vụ xong rồi tiếp tục.',
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: Column(
+          children: [
+            // Trạng thái model LUÔN HIỆN — hết cảnh "nạp chưa mà không biết".
+            Consumer<AiServiceFacade>(
+              builder: (context, facade, _) =>
+                  _ModelStatusBanner(facade: facade),
             ),
-          ),
-          // A static banner avoids rebuilding message bubbles and GPU fades.
-          Consumer<AiServiceFacade>(
-            builder: (context, facade, _) => ThinkingIndicator(
-              isLoading: facade.isChatLoading,
-              messages: facade.chatMessages,
+            // WP1 (API-002): nhãn định tuyến server AI + đếm token (BYOK).
+            Consumer<AiServiceFacade>(
+              builder: (context, facade, _) =>
+                  _RemoteRouteBanner(facade: facade),
             ),
-          ),
-          // Trợ lý hiểu bài: hiển thị rõ ngữ cảnh được gắn kèm (chỉ text).
-          if (coachContext != null)
-            _UnderstandCoachBanner(aiContext: coachContext),
-          Expanded(
-            child: Consumer<AiServiceFacade>(
-              builder: (context, facade, _) {
-                final messages = facade.chatMessages;
-                if (messages.isEmpty) {
-                  // PLAN-049 P1-2: chip gợi ý chỉ ĐIỀN chữ vào ô nhập —
-                  // người dùng sửa rồi tự bấm gửi (không tự động gửi).
-                  return _EmptyChat(
-                    onPick: (suggestion) {
-                      _controller.text = suggestion;
-                      _controller.selection = TextSelection.collapsed(
-                        offset: suggestion.length,
-                      );
-                    },
-                  );
-                }
-                return ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                  itemCount: messages.length,
-                  itemBuilder: (_, index) =>
-                      _MessageBubble(message: messages[index]),
-                );
-              },
-            ),
-          ),
-          Consumer<AiServiceFacade>(
-            builder: (context, facade, _) => Container(
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceElevated,
-                border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+            HeavyTaskWarningBanner(
+              message: context.uiText(
+                'Đang có nhiều tác vụ AI nặng chạy cùng lúc — máy có thể nóng '
+                'và tốn RAM. Đợi một tác vụ xong rồi tiếp tục.',
               ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _controller,
-                          minLines: 1,
-                          maxLines: 5,
-                          textInputAction: TextInputAction.newline,
-                          onSubmitted: (_) => _send(facade),
-                          decoration: InputDecoration(
-                            hintText: context.uiText(
-                              'Hỏi I4U về từ vựng, ngữ pháp...',
-                            ),
-                            filled: true,
-                            fillColor: AppColors.bgBase,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 11,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(22),
-                              borderSide: const BorderSide(
-                                color: AppColors.borderStrong,
+            ),
+            // A static banner avoids rebuilding message bubbles and GPU fades.
+            Consumer<AiServiceFacade>(
+              builder: (context, facade, _) => ThinkingIndicator(
+                isLoading: facade.isChatLoading,
+                messages: facade.chatMessages,
+              ),
+            ),
+            // Trợ lý hiểu bài: hiển thị rõ ngữ cảnh được gắn kèm (chỉ text).
+            if (coachContext != null)
+              _UnderstandCoachBanner(aiContext: coachContext),
+            Expanded(
+              child: Consumer<AiServiceFacade>(
+                builder: (context, facade, _) {
+                  final messages = facade.chatMessages;
+                  if (messages.isEmpty) {
+                    // PLAN-049 P1-2: chip gợi ý chỉ ĐIỀN chữ vào ô nhập —
+                    // người dùng sửa rồi tự bấm gửi (không tự động gửi).
+                    return _EmptyChat(
+                      onPick: (suggestion) {
+                        _controller.text = suggestion;
+                        _controller.selection = TextSelection.collapsed(
+                          offset: suggestion.length,
+                        );
+                      },
+                    );
+                  }
+                  return ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                    itemCount: messages.length,
+                    itemBuilder: (_, index) =>
+                        _MessageBubble(message: messages[index]),
+                  );
+                },
+              ),
+            ),
+            Consumer<AiServiceFacade>(
+              builder: (context, facade, _) => Container(
+                decoration: const BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _controller,
+                            minLines: 1,
+                            maxLines: 5,
+                            textInputAction: TextInputAction.newline,
+                            onSubmitted: (_) => _send(facade),
+                            decoration: InputDecoration(
+                              hintText: context.uiText(
+                                'Hỏi I4U về từ vựng, ngữ pháp...',
                               ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(22),
-                              borderSide: const BorderSide(
-                                color: AppColors.accentPrimary,
+                              filled: true,
+                              fillColor: AppColors.bgBase,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 11,
                               ),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(22),
-                              borderSide: const BorderSide(
-                                color: AppColors.borderStrong,
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(22),
+                                borderSide: const BorderSide(
+                                  color: AppColors.borderStrong,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(22),
+                                borderSide: const BorderSide(
+                                  color: AppColors.accentPrimary,
+                                ),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(22),
+                                borderSide: const BorderSide(
+                                  color: AppColors.borderStrong,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Remote keeps its Stop action; local blocks a second send.
-                      IconButton.filled(
-                        constraints: const BoxConstraints(
-                          minWidth: AppSpacing.minTouchTarget,
-                          minHeight: AppSpacing.minTouchTarget,
-                        ),
-                        style: IconButton.styleFrom(
-                          backgroundColor:
+                        const SizedBox(width: 8),
+                        // Remote keeps its Stop action; local blocks a second send.
+                        IconButton.filled(
+                          constraints: const BoxConstraints(
+                            minWidth: AppSpacing.minTouchTarget,
+                            minHeight: AppSpacing.minTouchTarget,
+                          ),
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                facade.isChatLoading && facade.isRemoteChatActive
+                                    ? AppColors.danger
+                                    : AppColors.accentPrimary,
+                            foregroundColor: Colors.white,
+                          ),
+                          tooltip: context.uiText(
                               facade.isChatLoading && facade.isRemoteChatActive
-                                  ? AppColors.danger
-                                  : AppColors.accentPrimary,
-                          foregroundColor: Colors.white,
+                                  ? 'Dừng tạo câu trả lời'
+                                  : 'Gửi'),
+                          onPressed:
+                              facade.isChatLoading && facade.isRemoteChatActive
+                                  ? facade.stopGenerating
+                                  : facade.isChatLoading
+                                      ? null
+                                      : () => _send(facade),
+                          icon: facade.isChatLoading && facade.isRemoteChatActive
+                              ? const Icon(Icons.stop_rounded)
+                              : facade.isChatLoading
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.arrow_upward_rounded),
                         ),
-                        tooltip: context.uiText(
-                            facade.isChatLoading && facade.isRemoteChatActive
-                                ? 'Dừng tạo câu trả lời'
-                                : 'Gửi'),
-                        onPressed:
-                            facade.isChatLoading && facade.isRemoteChatActive
-                                ? facade.stopGenerating
-                                : facade.isChatLoading
-                                    ? null
-                                    : () => _send(facade),
-                        icon: facade.isChatLoading && facade.isRemoteChatActive
-                            ? const Icon(Icons.stop_rounded)
-                            : facade.isChatLoading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  )
-                                : const Icon(Icons.arrow_upward_rounded),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

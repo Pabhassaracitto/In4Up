@@ -116,6 +116,37 @@ double.infinity` của header không gian làm việc. Đã khôi phục đủ.
   --check` + `generate_priority_native_pack --check` thành một cửa duy nhất
   (`--fix` tự sửa tài liệu). Dùng được làm pre-commit hook.
 
+### 4.3 Đợt bổ sung: màn còn "mù" với công tắc + hộp thoại
+
+Owner nhắc lại «nhiều chỗ chưa được áp dụng» — rà lại thì đúng: **5 màn
+nội dung** đặt `backgroundColor` hex cứng cho cả `Scaffold` lẫn `AppBar` nên
+bật gương cũng không thấy gì, và **toàn bộ hộp thoại** nằm ngoài hệ thống
+(`showAppGlassDialog` có sẵn nhưng **0 call-site**).
+
+| Màn | Trước | Sau |
+|---|---|---|
+| Công cụ media | `0xFF0D1520` / `surfaceModal` | backdrop + AppBar kính, nền phân nhánh |
+| Phiên Cabin đã lưu | `0xFF0A0E21` / `0xFF141A32` | backdrop + AppBar kính |
+| Từ điển | `_bg` đặc / `0xFF0B1120` | backdrop + AppBar kính, nền phân nhánh |
+| Thuộc lòng (Active recall) | `bgBase` đặc / `surfaceElevated` | backdrop + AppBar kính |
+| AI Chat | `bgBase` đặc | backdrop + nền phân nhánh |
+
+**Hộp thoại** — `showAppGlassDialog` viết lại:
+- Tắt gương ⇒ `showDialog` nguyên bản (không đổi hành vi).
+- Bật gương ⇒ hộp thoại dùng **thẻ kính đặc Sara** (`glassCard` + viền
+  `borderJade`, bỏ đổ bóng). Cố ý KHÔNG dùng nền trong suốt: `AlertDialog`
+  tự vẽ `Material`; nếu transparent mà không có kính ở dưới thì hộp thoại
+  **vô hình** — đây là bẫy của bản cũ (đặt transparent nhưng không bọc gì).
+- Re-export qua `localized_material.dart` ⇒ **7 file** chỉ đổi tên hàm
+  (`showDialog` → `showAppGlassDialog`), 5 dialog nền hex `0xFF1E293B` /
+  `0xFF1A2235` / `0xFF131D2A` chuyển sang `AppColors.glassCard`.
+- 2 file giữ `showDialog` vì truyền tham số `showAppGlassDialog` không có
+  (`traversalEdgeBehavior`, …) — ghi lại để lần sau khỏi thắc mắc.
+
+**Công cụ**: `tool/wrap_glass_body.py` bọc đối số `body:` bằng khớp ngoặc
+thật (xử lý được cả `body: cond ? A() : B()` — ternary từng làm script bản
+đầu cắt sai và gây lỗi cú pháp).
+
 ## 5. Không làm (ngoài phạm vi)
 
 - Không blur trong từng dòng danh sách dày (giữ luật GPU).

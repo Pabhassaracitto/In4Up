@@ -199,6 +199,29 @@ void main() {
       expect(sheet, contains('AppGlassLayer.sheet'));
     });
 
+    test('hộp thoại: showAppGlassDialog có nhánh bật/tắt, KHÔNG nền trong suốt trần', () {
+      final modal = _code('lib/core/theme/glass_modal.dart');
+      expect(modal, contains('Future<T?> showAppGlassDialog<T>'));
+      // Tắt gương ⇒ showDialog nguyên bản.
+      expect(modal, contains('if (!glassOn) {'));
+      // Bật gương ⇒ nền đặc theo bảng Sara + viền ngọc bích.
+      expect(modal, contains('AppColors.glassCard'));
+      expect(modal, contains('AppColors.borderJade'));
+      // Bẫy đã gặp: transparent mà không có kính ở dưới ⇒ hộp thoại VÔ HÌNH.
+      // Chỉ xét phần `showAppGlassDialog` (sheet dùng trong suốt là ĐÚNG vì
+      // bên dưới nó là `_GlassModalHost` vẽ kính).
+      final dialogPart = modal.substring(
+          modal.indexOf('Future<T?> showAppGlassDialog<T>'));
+      expect(dialogPart.contains('backgroundColor: Colors.transparent'),
+          isFalse,
+          reason: 'Dialog trong suốt mà không bọc kính ⇒ chữ nằm trên '
+              'nội dung mờ phía sau, không đọc được');
+
+      // Re-export để mọi file UI chỉ cần đổi tên hàm.
+      expect(_read('lib/core/language/localized_material.dart'),
+          contains('showAppGlassDialog'));
+    });
+
     test('AppBar, BottomNav, mode switch, header workspace đều là kính', () {
       final shell = _code('lib/screens/main_shell.dart');
       expect(shell, contains('AppGlassLayer.bar'));
@@ -236,6 +259,33 @@ void main() {
           contains('AppGlassBubbleSurface'));
       expect(_code('lib/features/cabin/widgets/live_caption_bubble.dart'),
           contains('AppGlassBubbleSurface'));
+    });
+
+    test('màn nội dung lớn: AppBar kính + nền thủy triều theo công tắc', () {
+      // Các màn này trước đây TỰ đặt `backgroundColor: Color(0xFF…)` cho cả
+      // Scaffold lẫn AppBar ⇒ bật gương cũng không thấy gì (đúng phàn nàn của
+      // owner: "nhiều chỗ chưa được áp dụng"). Nay phải theo công tắc.
+      for (final path in const [
+        'lib/features/media_tools/screens/media_tools_screen.dart',
+        'lib/features/cabin/screens/cabin_sessions_screen.dart',
+        'lib/features/dictionary/widgets/dictionary_screen.dart',
+        'lib/features/learn_by_heart/screens/active_recall_screen.dart',
+        'lib/screens/ai_chat/ai_chat_screen.dart',
+      ]) {
+        final src = _code(path);
+        expect(src, contains('AppGlassPageBackdrop'),
+            reason: '$path chưa có nền thủy triều khi bật gương');
+        expect(src, contains('AppGlassSettings.activeIn(context)'),
+            reason: '$path chưa đọc công tắc gương');
+        // AppBar phải có nhánh kính (flexibleSpace) — nếu thiếu, bật gương
+        // vẫn thấy thanh đặc.
+        expect(src, contains('AppGlassLayer.bar'),
+            reason: '$path chưa có AppBar kính');
+        // Nhánh TẮT gương phải giữ màu đặc cũ (không để trong suốt vô điều
+        // kiện ⇒ tắt gương sẽ thấy nền đen/thiếu nền).
+        expect(src, contains('glassOn ?'),
+            reason: '$path không phân nhánh bật/tắt gương');
+      }
     });
 
     test('trang cài đặt lớn có AppBar kính + nền thủy triều', () {

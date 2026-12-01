@@ -199,6 +199,38 @@ void main() {
       expect(sheet, contains('AppGlassLayer.sheet'));
     });
 
+    test('mọi sheet đi qua lớp kính KHÔNG còn nền hex chép tay', () {
+      // `showAppGlassModalSheet` tự lo nền khi bật gương; `backgroundColor`
+      // của call-site chỉ dùng cho nhánh TẮT. Để hex chép tay ở đây nghĩa là
+      // mỗi sheet một sắc xám riêng — đúng cái owner muốn dẹp.
+      final offenders = <String>[];
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        if (entity.path.startsWith('lib/core/theme/')) continue;
+        final raw = entity.readAsStringSync();
+        final lines = raw.split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          if (!lines[i].contains('showAppGlassModalSheet')) continue;
+          // Xét 6 dòng kế tiếp: đủ để thấy backgroundColor của lời gọi.
+          for (var j = i; j < i + 6 && j < lines.length; j++) {
+            if (lines[j].trimLeft().startsWith('//')) continue;
+            if (RegExp(r'backgroundColor:\s*(const\s+)?Color\(0x')
+                .hasMatch(lines[j])) {
+              offenders.add('${entity.path}:${j + 1} ${lines[j].trim()}');
+            }
+          }
+        }
+      }
+      expect(offenders, isEmpty,
+          reason: 'Sheet còn nền hex chép tay: ${offenders.join(' | ')}');
+    });
+
+    test('menu ngữ cảnh (PopupMenu) theo bảng Sara', () {
+      final theme = _code('lib/core/theme/app_theme.dart');
+      expect(theme, contains('popupMenuTheme'));
+      expect(theme, contains('AppColors.glassCard'));
+    });
+
     test('hộp thoại: showAppGlassDialog có nhánh bật/tắt, KHÔNG nền trong suốt trần', () {
       final modal = _code('lib/core/theme/glass_modal.dart');
       expect(modal, contains('Future<T?> showAppGlassDialog<T>'));

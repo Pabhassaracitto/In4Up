@@ -128,6 +128,24 @@ abstract final class AppTheme {
           height: 1.45,
         ),
       ),
+      // GLASS-SYNC-001: menu ngữ cảnh (PopupMenuButton) trước đây không có
+      // theme ⇒ dùng nền mặc định của Material, lệch hẳn bảng Sara. Nay theo
+      // cùng bề mặt nổi; bật gương ⇒ viền ngọc bích.
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.glassCard,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.cardBorder,
+          side: BorderSide(
+            color: glass ? AppColors.borderJade : AppColors.borderStrong,
+          ),
+        ),
+        textStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: 13,
+        ),
+      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.surfaceModal,
         contentTextStyle: const TextStyle(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import '../services/cabin_android_capture.dart';
@@ -388,10 +389,22 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: phiên Cabin trực tiếp cũng theo công tắc gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
+      backgroundColor: glassOn ? Colors.transparent : const Color(0xFF0A0E21),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF141A32),
+        backgroundColor: glassOn
+            ? Colors.transparent
+            : const Color(0xFF141A32),
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
         elevation: 0,
         title: Row(
           children: [
@@ -429,29 +442,32 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Top Bar: Language Pair Selector & Mode Chips
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
-              child: SingleChildScrollView(child: _buildLanguageAndModeBar()),
-            ),
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Top Bar: Language Pair Selector & Mode Chips
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
+                child: SingleChildScrollView(child: _buildLanguageAndModeBar()),
+              ),
 
-            // Headphone Warning Banner
-            if (_showHeadphoneBanner) _buildHeadphoneReminder(),
+              // Headphone Warning Banner
+              if (_showHeadphoneBanner) _buildHeadphoneReminder(),
 
-            // Error banner if any
-            if (_service.lastError != null) _buildErrorBanner(),
+              // Error banner if any
+              if (_service.lastError != null) _buildErrorBanner(),
 
-            // Main Visualizer & Transcript Area
-            Expanded(
-              child: _buildMainContent(),
-            ),
+              // Main Visualizer & Transcript Area
+              Expanded(
+                child: _buildMainContent(),
+              ),
 
-            // Bottom Control Toolbar
-            _buildBottomControlBar(),
-          ],
+              // Bottom Control Toolbar
+              _buildBottomControlBar(),
+            ],
+          ),
         ),
       ),
     );

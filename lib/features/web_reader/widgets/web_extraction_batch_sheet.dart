@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -42,7 +43,7 @@ class WebExtractionBatchSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       builder: (_) => WebExtractionBatchSheet(
         controller: controller,
         sourceLabel: sourceLabel,

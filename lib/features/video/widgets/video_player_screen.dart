@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../services/external_open_service.dart';
@@ -314,7 +315,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     while (mounted) {
       final action = await showAppGlassModalSheet<Object>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: const Color(0xFF12283C),
+      backgroundColor: AppColors.surfaceModal,
         context: context,
         isScrollControlled: true,
         builder: (sheetContext) => SizedBox(
@@ -775,7 +776,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     final dur = c.value.duration;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      color: const Color(0xFF111827),
+      color: AppColors.surfaceElevated,
       child: Column(
         children: [
           Row(

@@ -147,6 +147,31 @@ bật gương cũng không thấy gì, và **toàn bộ hộp thoại** nằm ng
 thật (xử lý được cả `body: cond ? A() : B()` — ternary từng làm script bản
 đầu cắt sai và gây lỗi cú pháp).
 
+### 4.4 Đợt 3: dẹp nốt nền chép tay + menu ngữ cảnh
+
+Sau #254, rà lại toàn bộ thì còn 3 loại "lệch tông" nữa:
+
+1. **16 trong 156 bảng trượt** còn `backgroundColor: const Color(0x…)`:
+   - 12 chỗ là `#12283C` — **đúng bằng** `surfaceModal`, chỉ là chép tay
+     nên có thể lệch nếu token đổi;
+   - 4 chỗ lệch tông thật: `#161B22` ×2 (YouTube), `#1A2235`
+     (yt_tab_audio), `#111827` (web_reader).
+   Nay **100 % bảng trượt** dùng token; đã thêm test quét 6 dòng quanh mỗi
+   `showAppGlassModalSheet` để không tái phát.
+
+2. **`PopupMenu` (menu ngữ cảnh) chưa hề có theme** ⇒ dùng nền mặc định của
+   Material, lệch hẳn bảng Sara. Thêm `popupMenuTheme`:
+   `glassCard` + `surfaceTintColor` trong suốt + viền ngọc bích khi bật gương.
+
+3. **`live_cabin_screen`** (phiên Cabin trực tiếp) là màn lớn duy nhất còn
+   ghim `#0A0E21` / `#141A32` cho Scaffold + AppBar — nay đã phân nhánh theo
+   công tắc, AppBar kính, body có nền thủy triều.
+
+**Hai chỗ cố ý KHÔNG làm kính**: panel trong `video_library_screen` và
+`video_player_screen` nằm cạnh platform view của trình phát video — blur ở đây
+sẽ gây lỗi EGL như `yt_player_screen`. Chỉ chuẩn hoá màu `#111827` →
+`surfaceElevated`.
+
 ## 5. Không làm (ngoài phạm vi)
 
 - Không blur trong từng dòng danh sách dày (giữ luật GPU).

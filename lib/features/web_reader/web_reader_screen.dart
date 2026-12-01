@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -713,7 +714,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     await showAppGlassModalSheet<void>(
       context: context,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       builder: (sheetContext) {
         final collections = _controller.userCollections;
         return Padding(
@@ -1428,7 +1429,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
             child: InkWell(
               onTap: () => showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: const Color(0xFF12283C),context: context,
+      backgroundColor: AppColors.surfaceModal, context: context,
                   builder: (_) => const SafeArea(child: ReaderVoiceTile(TtsReader.web))),
               child: Column(mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -225,6 +225,16 @@ void main() {
           reason: 'Sheet còn nền hex chép tay: ${offenders.join(' | ')}');
     });
 
+    test('tooltip KHÔNG dùng nền sáng mặc định (bẫy "gương sáng trùng chữ trắng")', () {
+      // Tooltip mặc định của Material là nền xám SÁNG + chữ trắng. Với 324
+      // chỗ `tooltip:` trong app, đây đúng là kiểu tương phản kém owner muốn
+      // dẹp — nên phải theme ở tầng ThemeData.
+      final theme = _code('lib/core/theme/app_theme.dart');
+      expect(theme, contains('tooltipTheme: TooltipThemeData('));
+      expect(theme, contains('AppColors.glassCard'));
+      expect(theme, contains('AppColors.ivory'));
+    });
+
     test('menu ngữ cảnh (PopupMenu) theo bảng Sara', () {
       final theme = _code('lib/core/theme/app_theme.dart');
       expect(theme, contains('popupMenuTheme'));

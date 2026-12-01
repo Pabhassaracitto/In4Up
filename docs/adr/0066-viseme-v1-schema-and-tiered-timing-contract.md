@@ -1,4 +1,4 @@
-# ADR-0065 — `i4u.viseme.v1` Schema, 4-Tier Timing Contract, and GOP Boundary
+# ADR-0066 — `i4u.viseme.v1` Schema, 4-Tier Timing Contract, and GOP Boundary
 
 - Date: 2026-11-30
 - Status: proposed — implemented in `lib/features/mascot/lipsync/`.

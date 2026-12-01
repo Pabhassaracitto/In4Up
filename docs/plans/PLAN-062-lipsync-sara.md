@@ -25,7 +25,7 @@
 
 Chi tiết: [`PLAN-062-S0-audit.md`](PLAN-062-S0-audit.md).
 
-- [x] **LS-S0-1a — ADR:** Số ADR lớn nhất sau rebase `251e` là **0063** ⇒ 4 ADR mới dùng **0064–0067**.
+- [x] **LS-S0-1a — ADR:** Số ADR lớn nhất sau rebase `251e` là **0064** (`0064-unified-sara-jade-glass.md`) ⇒ 4 ADR mới dùng **0065–0068**.
 - [x] **LS-S0-1b — TTS capability:** Piper/VieNeu/Edge/Google/OpenAI có PCM bytes
       (Tầng A); FPT/Zalo có bytes hoặc stream URL (A/C); Offline (`flutter_tts`)
       không PCM/không đồng hồ/không word callback ⇒ **Tầng C duy nhất**, Tầng B không khả thi.
@@ -49,7 +49,7 @@ Chi tiết: [`PLAN-062-S0-audit.md`](PLAN-062-S0-audit.md).
 | LS-P0-3 ✅ | `TieredTimingEngine` (S/A1/B/C) + `LipSyncClock` theo epoch `TtsService` — `lib/features/mascot/lipsync/services/` + `test/mascot/lipsync/` (chờ CI) | FakeAsync pause/resume/stop/barge-in ≤60 ms; lệch `audioId`/speed bỏ sidecar |
 | LS-P0-4 ✅ | `R0-Vector` (`SaraArticulatoryPainter`: chính diện + mặt cắt dọc lưỡi–răng + Scrubber) — `lib/features/mascot/lipsync/widgets/` + `test/mascot/lipsync/` (chờ CI) | Golden 15 viseme + cặp `iː/ɪ`, `θ/tʰ`, Dark/Light, `textScale 2.0`; 0 Ticker khi `idle` |
 | LS-P0-5 ✅ | Gắn `SaraLipSyncStage` vào Chat + thanh TTS Web/PDF/Tipiṭaka (Inline Docked Slot) + Shadowing Practice + 3 công tắc (`ShellUiSettingsScreen`) + i18n `vi/en/hi/zh/zh_TW/si` (chờ CI) | Widget test: tắt hình vẫn phát tiếng; `visible==false` ẩn hết; không che rect; giữ reopen PDF/Web/Audio |
-| LS-P0-6 ✅ | `lipsync_eval_test.dart` (Golden 40 câu EN/VI) + `tools/gen_viseme_sidecar.dart` + ADR `0064–0067` + ứng viên `buildPcmAnchoredA2` so với A1 (chờ CI) | Báo `median/p95 offset`, confusion; giữ A1 mặc định cho tới khi đo thêm WAV neural thật |
+| LS-P0-6 ✅ | `lipsync_eval_test.dart` (Golden 40 câu EN/VI) + `tools/gen_viseme_sidecar.dart` + ADR `0065–0068` + ứng viên `buildPcmAnchoredA2` so với A1 (chờ CI) | Báo `median/p95 offset`, confusion; giữ A1 mặc định cho tới khi đo thêm WAV neural thật |
 
 **Ngưỡng mục tiêu `[H]` (kiểm ở Profile mode):** Tầng S/A `median ≤45 ms, p95 ≤90 ms`;
 Tầng B `median ≤80 ms, p95 ≤150 ms`; vẽ ≤2 ms/frame, ΔRSS ≤15 MB, 30 FPS.
@@ -75,6 +75,6 @@ Tầng B `median ≤80 ms, p95 ≤150 ms`; vẽ ≤2 ms/frame, ΔRSS ≤15 MB, 3
 
 ## 6. Hành động tiếp theo
 
-1. Chạy **LS-S0-1** (mục 1) → chốt bảng capability + 4 ADR (0064–0067).
+1. Chạy **LS-S0-1** (mục 1) → chốt bảng capability + 4 ADR (0065–0068).
 2. Code **LS-P0-1 → LS-P0-6** theo thứ tự; mỗi task 1 PR nhỏ, push ngay.
 3. Nghiệm thu máy thật (Android + Windows) trước khi mở P1.

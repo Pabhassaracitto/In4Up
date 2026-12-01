@@ -1,4 +1,4 @@
-# ADR-0067 — Contextual Mascot Lip-Sync UX and Zero-Occlusion Docking
+# ADR-0068 — Contextual Mascot Lip-Sync UX and Zero-Occlusion Docking
 
 - Date: 2026-11-30
 - Status: proposed — implemented in `MascotLipSyncSettings` & `SaraInlineDockedSlot`.

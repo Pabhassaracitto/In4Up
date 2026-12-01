@@ -1,4 +1,4 @@
-# ADR-0064 — Sara Lip-Sync Architecture (Amending ADR-0041 D7)
+# ADR-0065 — Sara Lip-Sync Architecture (Amending ADR-0041 D7)
 
 - Date: 2026-11-30
 - Status: proposed — P0 implemented for review; CI & device QA open.

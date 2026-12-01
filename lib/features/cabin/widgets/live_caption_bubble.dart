@@ -126,6 +126,9 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
           radius: BorderRadius.circular(16),
           accent: AppColors.jade,
           solidColor: AppColors.surfaceModal,
+          // Giữ nguyên chiều cao tối thiểu cũ (bong bóng không nhảy cỡ khi
+          // phụ đề trống rồi có chữ).
+          minHeight: 78,
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: _buildExpanded(source, target, languages),
         ),

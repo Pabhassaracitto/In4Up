@@ -95,162 +95,165 @@ class SttModelSettingsScreen extends StatelessWidget {
           _InfoSheetButton(),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          _LanguageSettingCard(),
-          const SizedBox(height: 8),
-          // WP0 (API-001): entry tới màn Server & API (cloud / LAN) — tầng
-          // API tuỳ chọn BYOK, tắt mặc định, offline-first giữ nguyên.
-          Card(
-            color: AppColors.surfaceElevated,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadius.cardBorder,
-              side: BorderSide(
-                color: AppColors.accentPrimary.withValues(alpha: 0.42),
-              ),
-            ),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 6,
-              ),
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.accentPrimary.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.dns_rounded,
-                  color: AppColors.accentPrimary,
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            _LanguageSettingCard(),
+            const SizedBox(height: 8),
+            // WP0 (API-001): entry tới màn Server & API (cloud / LAN) — tầng
+            // API tuỳ chọn BYOK, tắt mặc định, offline-first giữ nguyên.
+            Card(
+              color: AppColors.surfaceElevated,
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.cardBorder,
+                side: BorderSide(
+                  color: AppColors.accentPrimary.withValues(alpha: 0.42),
                 ),
               ),
-              title: Text(
-                AppLocalizations.of(context).aiProvidersEntryTitle,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
                 ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(
-                  AppLocalizations.of(context).aiProvidersEntrySubtitle,
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.accentPrimary.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.dns_rounded,
+                    color: AppColors.accentPrimary,
+                  ),
+                ),
+                title: Text(
+                  AppLocalizations.of(context).aiProvidersEntryTitle,
                   style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                    height: 1.35,
+                    color: AppColors.textPrimary,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textSecondary,
-              ),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const AiProvidersScreen(),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    AppLocalizations.of(context).aiProvidersEntrySubtitle,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
                   ),
-                );
-              },
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textSecondary,
+                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AiProvidersScreen(),
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          // ── 1. Whisper ─────────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.graphic_eq_rounded,
-            color: Colors.deepPurpleAccent,
-            title: context.uiText('Whisper — bóc băng audio thành chữ'),
-            subtitle: context.uiText(
-              '2 dòng model: đa ngôn ngữ (99 ngôn ngữ) và English-only (.en)',
+            const SizedBox(height: 8),
+            // ── 1. Whisper ─────────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.graphic_eq_rounded,
+              color: Colors.deepPurpleAccent,
+              title: context.uiText('Whisper — bóc băng audio thành chữ'),
+              subtitle: context.uiText(
+                '2 dòng model: đa ngôn ngữ (99 ngôn ngữ) và English-only (.en)',
+              ),
+              initiallyExpanded: true,
+              // KHÔNG `const`: điều kiện `if (...)` trong list const đòi hỏi hằng
+              // số biên dịch, còn `isSupported` đọc `Platform.isAndroid`.
+              children: [
+                // WHISPER-CLI-WIN-001 (audit 1.29.0-Beta) — bộ chạy CLI
+                // (whisper-cli.exe + whisper.dll + ggml*.dll + SDL2.dll). Model
+                // .bin KHÔNG đủ để chạy: thiếu whisper.dll thì Windows trả
+                // exit -1073741515 mà không in gì ra stderr.
+                if (WhisperRuntimeCard.isSupported) const WhisperRuntimeCard(),
+                const _WhisperSectionBody(),
+              ],
             ),
-            initiallyExpanded: true,
-            // KHÔNG `const`: điều kiện `if (...)` trong list const đòi hỏi hằng
-            // số biên dịch, còn `isSupported` đọc `Platform.isAndroid`.
-            children: [
-              // WHISPER-CLI-WIN-001 (audit 1.29.0-Beta) — bộ chạy CLI
-              // (whisper-cli.exe + whisper.dll + ggml*.dll + SDL2.dll). Model
-              // .bin KHÔNG đủ để chạy: thiếu whisper.dll thì Windows trả
-              // exit -1073741515 mà không in gì ra stderr.
-              if (WhisperRuntimeCard.isSupported) const WhisperRuntimeCard(),
-              const _WhisperSectionBody(),
-            ],
-          ),
-          // ── 2. Parakeet ───────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.bolt_rounded,
-            color: Colors.amberAccent,
-            title: context.uiText('Parakeet — 25 ngôn ngữ châu Âu'),
-            subtitle: context.uiText(
-              'TDT 0.6B v3 int8 · ~670MB · offline (không có tiếng Việt)',
+            // ── 2. Parakeet ───────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.bolt_rounded,
+              color: Colors.amberAccent,
+              title: context.uiText('Parakeet — 25 ngôn ngữ châu Âu'),
+              subtitle: context.uiText(
+                'TDT 0.6B v3 int8 · ~670MB · offline (không có tiếng Việt)',
+              ),
+              children: const [
+                _SherpaAsrCard(profileIds: [kParakeetProfileId]),
+              ],
             ),
-            children: const [
-              _SherpaAsrCard(profileIds: [kParakeetProfileId]),
-            ],
-          ),
-          // ── 3. Zipformer (live STT) ────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.sensors_rounded,
-            color: Colors.tealAccent,
-            title: context.uiText('Zipformer — nhận diện trực tiếp'),
-            subtitle: context.uiText(
-              'Tiếng Việt (offline + VAD) · English (streaming)',
+            // ── 3. Zipformer (live STT) ────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.sensors_rounded,
+              color: Colors.tealAccent,
+              title: context.uiText('Zipformer — nhận diện trực tiếp'),
+              subtitle: context.uiText(
+                'Tiếng Việt (offline + VAD) · English (streaming)',
+              ),
+              children: const [
+                _SherpaAsrCard(profileIds: [
+                  'asr-vi-30M-int8',
+                  'asr-en-20M-streaming-int8',
+                ]),
+              ],
             ),
-            children: const [
-              _SherpaAsrCard(profileIds: [
-                'asr-vi-30M-int8',
-                'asr-en-20M-streaming-int8',
-              ]),
-            ],
-          ),
-          // ── 4. VAD ─────────────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.hearing_rounded,
-            color: Colors.lightGreenAccent,
-            title: context.uiText('Silero VAD — lọc khoảng lặng'),
-            subtitle: context.uiText('Tạo lời file dài nhanh, không đơ UI'),
-            children: const [_SileroVadCard()],
-          ),
-          // ── 5. Piper TTS ───────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.record_voice_over_rounded,
-            color: Colors.cyanAccent,
-            title: context.uiText('Piper TTS — đọc chữ offline'),
-            subtitle: context.uiText('Giọng neural cho cabin & tab Đọc'),
-            children: const [_PiperModelCard()],
-          ),
-          // ── 6. Gemma ───────────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.smart_toy_outlined,
-            color: Colors.lightBlueAccent,
-            title: context.uiText('Gemma — AI Chat offline'),
-            subtitle: context.uiText('File .gguf, chạy trên máy'),
-            children: const [_GemmaChatModelCard()],
-          ),
-          // ── 7. Dịch offline/online ─────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.translate_rounded,
-            color: Colors.teal,
-            title: context.uiText('Dịch offline & online — Hy-MT & ML Kit'),
-            subtitle: context.uiText('Dùng chung cho tab Đọc, Dịch Cabin, PDF'),
-            children: const [_TranslationModelSettingsCard()],
-          ),
-          // ── 8. Dịch màn hình (Android) ─────────────────────────────────
-          _SettingsSection(
-            icon: Icons.bubble_chart_outlined,
-            color: Colors.lightBlue,
-            title: context.uiText('Dịch màn hình — bong bóng nổi'),
-            subtitle: context.uiText('Chỉ Android · cần quyền chụp màn hình'),
-            children: const [ScreenTranslateCard()],
-          ),
-          const SizedBox(height: 16),
-        ],
+            // ── 4. VAD ─────────────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.hearing_rounded,
+              color: Colors.lightGreenAccent,
+              title: context.uiText('Silero VAD — lọc khoảng lặng'),
+              subtitle: context.uiText('Tạo lời file dài nhanh, không đơ UI'),
+              children: const [_SileroVadCard()],
+            ),
+            // ── 5. Piper TTS ───────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.record_voice_over_rounded,
+              color: Colors.cyanAccent,
+              title: context.uiText('Piper TTS — đọc chữ offline'),
+              subtitle: context.uiText('Giọng neural cho cabin & tab Đọc'),
+              children: const [_PiperModelCard()],
+            ),
+            // ── 6. Gemma ───────────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.smart_toy_outlined,
+              color: Colors.lightBlueAccent,
+              title: context.uiText('Gemma — AI Chat offline'),
+              subtitle: context.uiText('File .gguf, chạy trên máy'),
+              children: const [_GemmaChatModelCard()],
+            ),
+            // ── 7. Dịch offline/online ─────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.translate_rounded,
+              color: Colors.teal,
+              title: context.uiText('Dịch offline & online — Hy-MT & ML Kit'),
+              subtitle: context.uiText('Dùng chung cho tab Đọc, Dịch Cabin, PDF'),
+              children: const [_TranslationModelSettingsCard()],
+            ),
+            // ── 8. Dịch màn hình (Android) ─────────────────────────────────
+            _SettingsSection(
+              icon: Icons.bubble_chart_outlined,
+              color: Colors.lightBlue,
+              title: context.uiText('Dịch màn hình — bong bóng nổi'),
+              subtitle: context.uiText('Chỉ Android · cần quyền chụp màn hình'),
+              children: const [ScreenTranslateCard()],
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }

@@ -199,6 +199,8 @@ class AppleGlassSurface extends StatelessWidget {
     this.solidColor,
     this.borderRadius,
     this.border,
+    this.glassBorder,
+    this.constraints,
     this.padding,
     this.accentTint,
     this.sigma,
@@ -223,6 +225,9 @@ class AppleGlassSurface extends StatelessWidget {
 
   /// Viền dùng khi **BẬT** gương (`null` ⇒ viền ngọc bích mặc định).
   final BoxBorder? glassBorder;
+
+  /// Ràng buộc kích thước (ví dụ chiều cao tối đa của bảng trượt).
+  final BoxConstraints? constraints;
 
   final EdgeInsetsGeometry? padding;
 
@@ -256,6 +261,7 @@ class AppleGlassSurface extends StatelessWidget {
 
         if (!active) {
           return Container(
+            constraints: constraints,
             padding: resolvedPadding,
             decoration: BoxDecoration(
               color: solidColor ?? AppGlassTokens.baseFor(layer),
@@ -329,6 +335,7 @@ class AppleGlassSurface extends StatelessWidget {
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
             child: Container(
+              constraints: constraints,
               decoration: decoration,
               child: Stack(
                 children: [

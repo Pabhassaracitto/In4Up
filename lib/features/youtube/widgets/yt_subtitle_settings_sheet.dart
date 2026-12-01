@@ -8,6 +8,7 @@
 // `tool/legacy_ui_english_overrides.json` (quy tắc vàng ADR-0002: locale ≠ vi
 // không được rớt về tiếng Việt).
 
+import '../../../core/theme/app_colors.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -36,7 +37,7 @@ Future<YtLearningSettings?> showYtSubtitleSettingsSheet(
   return showAppGlassModalSheet<YtLearningSettings>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF161B22),
+    backgroundColor: AppColors.surfaceModal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),

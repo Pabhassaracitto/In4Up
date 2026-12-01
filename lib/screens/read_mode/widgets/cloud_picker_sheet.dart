@@ -116,23 +116,26 @@ class _CloudPickerSheetState extends State<CloudPickerSheet> {
   Widget build(BuildContext context) {
     final screenH = MediaQuery.of(context).size.height;
 
-    return AppleGlassSurface(      height: screenH * 0.75,
-      // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
-      // khi bật gương; tắt gương ⇒ nền đặc y như trước.
-      layer: AppGlassLayer.sheet,
-      solidColor: AppColors.surfaceModal,
-      borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(22)),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            _buildHandle(),
-            _buildHeader(),
-            _buildSearchBar(),
-            const Divider(color: Colors.white12, height: 1),
-            Expanded(child: _buildList()),
-          ],
+    // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
+    // khi bật gương; tắt gương ⇒ nền đặc y như trước.
+    return SizedBox(
+      height: screenH * 0.75,
+      child: AppleGlassSurface(
+        layer: AppGlassLayer.sheet,
+        solidColor: AppColors.surfaceModal,
+        borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(22)),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              _buildHandle(),
+              _buildHeader(),
+              _buildSearchBar(),
+              const Divider(color: Colors.white12, height: 1),
+              Expanded(child: _buildList()),
+            ],
+          ),
         ),
       ),
     );

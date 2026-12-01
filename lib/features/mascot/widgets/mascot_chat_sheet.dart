@@ -21,8 +21,8 @@ import 'dart:async';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../providers/player_provider.dart';
-import '../../../../providers/vocabulary_provider.dart';
+import '../../../providers/player_provider.dart';
+import '../../../providers/vocabulary_provider.dart';
 
 import '../../../core/language/localized_material.dart';
 import '../../../core/theme/app_colors.dart';

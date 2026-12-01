@@ -59,16 +59,23 @@ class AppGlassWorkspaceHeader extends StatelessWidget {
     super.key,
     required this.accent,
     required this.child,
+    this.width,
     this.padding = const EdgeInsets.fromLTRB(12, 4, 12, 4),
   });
 
   final Color accent;
   final Widget child;
+
+  /// Chiều ngang (mặc định co theo nội dung — truyền `double.infinity` để
+  /// giãn hết bề ngang như header cũ).
+  final double? width;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
-    return AppleGlassSurface(
+    return SizedBox(
+      width: width,
+      child: AppleGlassSurface(
       layer: AppGlassLayer.bar,
       solidColor: AppColors.surfaceElevated,
       accentTint: accent,
@@ -82,6 +89,7 @@ class AppGlassWorkspaceHeader extends StatelessWidget {
       ),
       showTopRim: false,
       child: child,
+      ),
     );
   }
 }
@@ -117,6 +125,7 @@ class AppGlassBubbleSurface extends StatelessWidget {
     required this.accent,
     this.width,
     this.height,
+    this.minHeight,
     this.radius = const BorderRadius.all(Radius.circular(16)),
     this.solidColor = AppColors.surfaceModal,
     this.padding,
@@ -126,6 +135,9 @@ class AppGlassBubbleSurface extends StatelessWidget {
   final Color accent;
   final double? width;
   final double? height;
+
+  /// Chiều cao tối thiểu — giữ cỡ bong bóng ổn định khi nội dung ngắn.
+  final double? minHeight;
   final BorderRadius radius;
   final Color solidColor;
   final EdgeInsetsGeometry? padding;
@@ -133,16 +145,21 @@ class AppGlassBubbleSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (AppGlassSettings.activeIn(context)) {
-      return SizedBox(
-        width: width,
-        height: height,
-        child: AppleGlassSurface(
-          layer: AppGlassLayer.bubble,
-          solidColor: solidColor,
-          accentTint: accent,
-          borderRadius: radius,
-          padding: padding,
-          child: child,
+      return ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: minHeight ?? 0,
+          maxHeight: height ?? double.infinity,
+        ),
+        child: SizedBox(
+          width: width,
+          child: AppleGlassSurface(
+            layer: AppGlassLayer.bubble,
+            solidColor: solidColor,
+            accentTint: accent,
+            borderRadius: radius,
+            padding: padding,
+            child: child,
+          ),
         ),
       );
     }
@@ -151,6 +168,9 @@ class AppGlassBubbleSurface extends StatelessWidget {
       curve: Curves.easeOutCubic,
       width: width,
       height: height,
+      constraints: minHeight == null
+          ? null
+          : BoxConstraints(minHeight: minHeight!),
       padding: padding,
       decoration: BoxDecoration(
         color: solidColor.withValues(alpha: 0.96),

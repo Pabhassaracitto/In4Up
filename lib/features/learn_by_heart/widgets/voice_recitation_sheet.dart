@@ -79,7 +79,8 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
         final isTranscribing = _voiceService.isTranscribing;
         final result = _voiceService.lastResult;
 
-        return AppleGlassSurface(          padding: const EdgeInsets.all(20),
+        return AppleGlassSurface(
+          padding: const EdgeInsets.all(20),
           // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
           // khi bật gương; tắt gương ⇒ nền đặc y như trước.
           layer: AppGlassLayer.sheet,

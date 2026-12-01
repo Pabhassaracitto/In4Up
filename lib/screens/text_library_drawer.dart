@@ -104,10 +104,13 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
+          // GLASS-SYNC-001: cùng quầng ngọc bích với drawer âm thanh.
           colors: [
-            Color(0xFF2196F3).withValues(alpha: 0.15),
+            AppColors.jade.withValues(alpha: 0.16),
+            AppColors.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
+          stops: const [0.0, 0.55, 1.0],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -117,11 +120,14 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Color(0xFF2196F3).withValues(alpha: 0.2),
+              color: AppColors.jade.withValues(alpha: 0.20),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.jade.withValues(alpha: 0.30),
+              ),
             ),
             child:
-                const Icon(Icons.menu_book, color: Color(0xFF2196F3), size: 22),
+                const Icon(Icons.menu_book, color: AppColors.jade, size: 22),
           ),
           const SizedBox(width: 12),
           const Expanded(

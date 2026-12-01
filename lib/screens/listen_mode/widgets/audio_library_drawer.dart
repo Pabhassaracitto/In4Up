@@ -85,11 +85,15 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
+        // GLASS-SYNC-001: quầng đầu drawer theo ngọc bích Sara (trước là
+        // indigo 0xFF6C63FF lệch tông với kính xanh).
         gradient: LinearGradient(
           colors: [
-            Color(0xFF6C63FF).withValues(alpha: 0.15),
+            AppColors.jade.withValues(alpha: 0.16),
+            AppColors.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
+          stops: const [0.0, 0.55, 1.0],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -99,11 +103,14 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Color(0xFF6C63FF).withValues(alpha: 0.2),
+              color: AppColors.jade.withValues(alpha: 0.20),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.jade.withValues(alpha: 0.30),
+              ),
             ),
             child: const Icon(Icons.library_music,
-                color: Color(0xFF6C63FF), size: 22),
+                color: AppColors.jade, size: 22),
           ),
           const SizedBox(width: 12),
           const Expanded(

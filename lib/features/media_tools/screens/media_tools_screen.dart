@@ -12,6 +12,7 @@
 
 import 'dart:io';
 
+import '../../../core/theme/app_colors.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 // KHÔNG `show Text` từ material: shim `Text` của `localized_material.dart` là
@@ -101,7 +102,7 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0D1520),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         toolbarHeight: widget.showBackButton ? kToolbarHeight : 40,
         leading: widget.showBackButton
             ? IconButton(

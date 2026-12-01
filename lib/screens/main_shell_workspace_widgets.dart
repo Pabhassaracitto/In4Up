@@ -40,6 +40,8 @@ class WorkspaceHeaderSurface extends StatelessWidget {
     return AppGlassWorkspaceHeader(
       key: const Key('workspace-context-header'),
       accent: accent,
+      // Giữ đúng hành vi cũ: header luôn giãn hết bề ngang.
+      width: double.infinity,
       child: child,
     );
   }

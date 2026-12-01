@@ -321,7 +321,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         title: widget.showBackButton
             ? const Text('Video', style: TextStyle(fontWeight: FontWeight.bold))
             : null,

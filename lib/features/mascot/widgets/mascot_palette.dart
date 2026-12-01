@@ -21,8 +21,8 @@ import 'package:flutter/services.dart';
 
 import '../../../core/language/localized_material.dart';
 import '../mascot_search_index.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_glass.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_glass.dart';
 
 /// Mở palette; trả về id hành động được chọn (null nếu đóng).
 Future<String?> showMascotPalette(

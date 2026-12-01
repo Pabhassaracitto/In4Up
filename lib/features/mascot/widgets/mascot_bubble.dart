@@ -3,10 +3,12 @@
 // MASCOT-004 — Bong bóng nổi của linh vật Sara trong MainShell (PLAN-053 §10,
 // ADR-0041 D1). Overlay trong Stack của body — KHÔNG phải màn push.
 //
-// Hình mẫu (owner chốt 2026-11-25): lá bồ đề — icon lá + tông Bodhi gold,
-// nền Midnight, viền Jade. 2 trạng thái bong bóng: nổi (nhớ tương tác 12 s)
-// và autohide (thu nhỏ + mờ đi) — chạm là phục hồi. Đang trả lời ⇒ vành jade
-// nhấp nháy nhẹ (không animation nặng, không thêm dependency).
+// Diện mạo (owner chốt 2026-11-30):
+//   - Mặc định: Cậu bé tóc sen nguyên bản (`MascotSkin.originLotusBoy`, 03D).
+//   - Tuỳ chọn thứ 2: Cậu bé tóc sen nước trong suốt (`MascotSkin.waterLotusBoy`, 05).
+// 2 trạng thái bong bóng: nổi (nhớ tương tác 12 s, 54 px) và autohide (thu nhỏ
+// 40 px + mờ nhẹ) — chạm là phục hồi. Đang suy nghĩ ⇒ vành jade; khi TTS đọc ⇒
+// khẩu hình 7 kênh thật (`PLAN-062`).
 //
 // File UI: chỉ import `localized_material.dart` (shim Text — rule #5).
 
@@ -15,9 +17,8 @@ import 'dart:async';
 import 'package:in4up_ai/in4up_ai.dart';
 
 import '../../../core/language/localized_material.dart';
-import '../../../core/theme/app_colors.dart';
+import 'mascot_avatar.dart';
 
-/// Bán kính "đang bận" — vành jade quanh lá.
 class MascotBubble extends StatefulWidget {
   final VoidCallback onTap;
 
@@ -87,34 +88,11 @@ class _MascotBubbleState extends State<MascotBubble> {
           curve: Curves.easeOut,
           width: size,
           height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            // GLASS-SYNC-001: dùng token Sara (jade/gold/deep ocean).
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.glassOceanMid, AppColors.glassDeep],
-            ),
-            border: Border.all(
-              color: busy
-                  ? AppColors.jade
-                  : AppColors.gold.withValues(
-                      alpha: _shrunk ? 0.35 : 0.75),
-              width: busy ? 2 : 1.4,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.eco_outlined, // lá bồ đề cách điệu
-            size: size * 0.52,
-            color: AppColors.gold
-                .withValues(alpha: _shrunk ? 0.55 : 1.0),
+          child: MascotAvatar(
+            size: size,
+            busy: busy,
+            speaking: false,
+            dimmed: _shrunk,
           ),
         ),
       ),

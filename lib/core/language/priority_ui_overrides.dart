@@ -10217,4 +10217,65 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'si':
         'STT පිටපතෙන් අනුමාන කරන ලදී — ආදර්ශ මුඛ හැඩය දෘශ්‍ය සැසඳීමට පමණි, ධ්වනි GOP ලකුණු කිරීමක් නොවේ.',
   },
+  // 2 diện mạo Cậu bé tóc sen (03D & 05)
+  'Diện mạo linh vật': {
+    'en': 'Mascot appearance',
+    'hi': 'शुभंकर का रूप',
+    'zh': '吉祥物外观',
+    'zh_TW': '吉祥物外觀',
+    'si': 'සුරතල් රූපයේ පෙනුම',
+  },
+  'Đổi diện mạo linh vật': {
+    'en': 'Change mascot appearance',
+    'hi': 'शुभंकर का रूप बदलें',
+    'zh': '切换吉祥物外观',
+    'zh_TW': '切換吉祥物外觀',
+    'si': 'සුරතල් රූපයේ පෙනුම වෙනස් කරන්න',
+  },
+  'Chọn giữa cậu bé tóc sen nguyên bản (mặc định) và cậu bé tóc sen nước trong suốt.':
+      {
+    'en':
+        'Choose between the original lotus-petal boy (default) and the translucent water-lotus boy.',
+    'hi':
+        'मूल कमल-पंखुड़ी बालक (डिफ़ॉल्ट) और पारदर्शी जल-कमल बालक के बीच चुनें।',
+    'zh': '在原版莲瓣少年（默认）与剔透水莲少年之间选择。',
+    'zh_TW': '在原版蓮瓣少年（預設）與剔透水蓮少年之間選擇。',
+    'si':
+        'මුල් නෙළුම් පෙති කුමරු (පෙරනිමි) සහ විනිවිද පෙනෙන දිය නෙළුම් කුමරු අතර තෝරන්න.',
+  },
+  'Cậu bé tóc sen': {
+    'en': 'Lotus-Hair Boy',
+    'hi': 'कमल-केश बालक',
+    'zh': '莲瓣少年',
+    'zh_TW': '蓮瓣少年',
+    'si': 'නෙළුම් කුමරු',
+  },
+  'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà': {
+    'en': 'Default original · jade-green & ivory lotus petals',
+    'hi': 'डिफ़ॉल्ट मूल रूप · हरित-मणि और हाथीदाँत कमल पंखुड़ियाँ',
+    'zh': '默认原版 · 翠玉与象牙白莲瓣',
+    'zh_TW': '預設原版 · 翠玉與象牙白蓮瓣',
+    'si': 'පෙරනිමි මුල් රූපය · හරිත මැණික් සහ ඇත්දළ නෙළුම් පෙති',
+  },
+  'Cậu bé tóc sen nước': {
+    'en': 'Water-Lotus Boy',
+    'hi': 'जल-कमल बालक',
+    'zh': '水莲少年',
+    'zh_TW': '水蓮少年',
+    'si': 'දිය නෙළුම් කුමරු',
+  },
+  'Cánh sen nước trong suốt phát sáng nhụy vàng': {
+    'en': 'Translucent water-lotus petals with glowing golden stamens',
+    'hi': 'सुनहरे पुंकेसर की आभा वाले पारदर्शी जल-कमल दल',
+    'zh': '剔透水莲花瓣配金色发光花蕊',
+    'zh_TW': '剔透水蓮花瓣配金色發光花蕊',
+    'si': 'රන්වන් රේණු දිදුලන විනිවිද පෙනෙන දිය නෙළුම් පෙති',
+  },
+  'Đang dùng': {
+    'en': 'Active',
+    'hi': 'सक्रिय',
+    'zh': '使用中',
+    'zh_TW': '使用中',
+    'si': 'සක්‍රියයි',
+  },
 };

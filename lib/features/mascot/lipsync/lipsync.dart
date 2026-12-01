@@ -1,7 +1,8 @@
 // lib/features/mascot/lipsync/lipsync.dart
 //
-// Barrel cho module khẩu hình Sara (PLAN-062 LS-P0-1..LS-P1-2).
+// Barrel cho module khẩu hình Sara (PLAN-062 LS-P0-1..LS-P1-2 + 2 diện mạo Lotus Boy).
 
+export '../mascot_skin_preference.dart';
 export 'domain/articulatory_rig.dart';
 export 'domain/coarticulator.dart';
 export 'domain/viseme_event.dart';

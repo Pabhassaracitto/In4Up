@@ -24,7 +24,7 @@ void main() {
   group('LipSyncClock (position stream — just_audio)', () {
     test('vị trí stream quyết định event hiện tại', () async {
       final clock = LipSyncClock(timeline: testTimeline(), epoch: 7);
-      final controller = StreamController<Duration>();
+      final controller = StreamController<Duration>.broadcast();
       clock.attachPositionStream(controller.stream, expectedEpoch: 7);
       clock.start();
 
@@ -43,7 +43,7 @@ void main() {
 
     test('epoch lệch → bỏ cập nhật', () async {
       final clock = LipSyncClock(timeline: testTimeline(), epoch: 7);
-      final controller = StreamController<Duration>();
+      final controller = StreamController<Duration>.broadcast();
       clock.attachPositionStream(controller.stream, expectedEpoch: 99);
       clock.start();
 

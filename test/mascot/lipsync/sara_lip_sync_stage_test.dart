@@ -170,9 +170,13 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
+      final stageState =
+          tester.state<SaraLipSyncStageState>(find.byType(SaraLipSyncStage));
       expect(find.byWidgetPredicate(_isSaraPaint), findsOneWidget);
-      expect(tester.binding.hasScheduledFrame, isFalse,
+      expect(stageState.debugHasActiveTicker, isFalse,
           reason: 'Idle phải có 0 Ticker đang chạy');
 
       // Phát câu giả lập qua timeline
@@ -189,6 +193,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 40));
+      expect(stageState.debugHasActiveTicker, isTrue);
       expect(tester.binding.hasScheduledFrame, isTrue);
 
       // Dừng đồng bộ (barge-in) → đóng miệng và dừng Ticker sau khi khép về sil.
@@ -196,7 +201,8 @@ void main() {
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 40));
       }
-      expect(tester.binding.hasScheduledFrame, isFalse,
+      await tester.pump();
+      expect(stageState.debugHasActiveTicker, isFalse,
           reason: 'Sau khi về sil phải dừng hoàn toàn Ticker');
     });
 

@@ -233,7 +233,7 @@ void main() {
         );
 
         await MascotSkinPreference.instance.setSkin(MascotSkin.waterLotusBoy);
-        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pumpAndSettle();
         expect(
           (currentImg().image as AssetImage).assetName,
           'assets/icons/mascot_lotus_boy_water.webp',

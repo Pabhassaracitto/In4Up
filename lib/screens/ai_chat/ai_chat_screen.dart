@@ -13,6 +13,8 @@ import '../../widgets/heavy_task_warning_banner.dart';
 import 'ai_model_options_sheet.dart';
 import 'package:provider/provider.dart';
 
+import '../../features/mascot/mascot_skin_preference.dart';
+import '../../features/mascot/widgets/mascot_avatar.dart';
 import '../../features/understand_ai/understand_ai_context.dart';
 import 'ai_chat_markdown.dart';
 
@@ -49,6 +51,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   void initState() {
     super.initState();
+    MascotSkinPreference.instance.load();
     // P1-1 (OPT-001): AI init lazy — kích hoạt khi mở màn AI Chat (trước đây
     // chạy eager ở main.dart). initializeAsync() idempotent — no-op nếu đã
     // init; sendMessage cũng tự await init nếu người dùng gửi ngay.
@@ -202,6 +205,16 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
               )
             : null,
         actions: [
+          IconButton(
+            key: const Key('ai-mascot-skin-button'),
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            tooltip: context.uiText('Đổi diện mạo linh vật'),
+            onPressed: () => showMascotSkinPickerSheet(context),
+            icon: const MascotAvatar(size: 26),
+          ),
           Consumer<AiServiceFacade>(
             builder: (context, facade, _) => IconButton(
               constraints: const BoxConstraints(
@@ -331,8 +344,16 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                     itemCount: messages.length,
-                    itemBuilder: (_, index) =>
-                        _MessageBubble(message: messages[index]),
+                    itemBuilder: (_, index) {
+                      final msg = messages[index];
+                      final isStreamingThis = facade.isChatLoading &&
+                          index == messages.length - 1 &&
+                          msg.role != ChatRole.user;
+                      return _MessageBubble(
+                        message: msg,
+                        busy: isStreamingThis,
+                      );
+                    },
                   );
                 },
               ),
@@ -794,14 +815,47 @@ class _EmptyChat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.auto_awesome,
-                  size: 48, color: Color(0xFFB388FF)),
-              const SizedBox(height: 16),
+              Tooltip(
+                message: context.uiText('Đổi diện mạo linh vật'),
+                child: GestureDetector(
+                  onTap: () => showMascotSkinPickerSheet(context),
+                  child: const MascotAvatar(size: 76),
+                ),
+              ),
+              const SizedBox(height: 10),
+              ListenableBuilder(
+                listenable: MascotSkinPreference.instance,
+                builder: (context, _) {
+                  final skin = MascotSkinPreference.instance.skin;
+                  return ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => showMascotSkinPickerSheet(context),
+                    backgroundColor: AppColors.surfaceElevated,
+                    side: BorderSide(
+                      color: skin.idleBorderColor.withValues(alpha: 0.45),
+                    ),
+                    avatar: const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 14,
+                      color: Color(0xFF53D6BD),
+                    ),
+                    label: Text(
+                      context.uiText(skin.titleVi),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
               Text(
                 context.uiText('Trợ lý học tập I4U'),
                 style: const TextStyle(
@@ -1006,7 +1060,11 @@ class _RemoteRouteBanner extends StatelessWidget {
 
 class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
-  const _MessageBubble({required this.message});
+  final bool busy;
+  const _MessageBubble({
+    required this.message,
+    this.busy = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1014,62 +1072,85 @@ class _MessageBubble extends StatelessWidget {
     final display = AppUITranslations.containsSource(message.text)
         ? context.uiText(message.text)
         : message.text;
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 620),
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-        decoration: BoxDecoration(
-          color: isUser
-              ? AppColors.accentPrimary
-              : message.isError
-                  ? const Color(0xFF572B35)
-                  : AppColors.surfaceElevated,
-          borderRadius: BorderRadius.circular(16),
-          border: isUser
-              ? null
-              : Border.all(color: AppColors.borderSubtle),
-        ),
-        // PSRC-263: bubble của TRỢ LÝ được render qua markdown tối thiểu để
-        // không lộ ký hiệu thô (`**`, `*`, backtick, `#`, `-`). Bubble của
-        // NGƯỜI DÙNG giữ nguyên Text thường (họ gõ chữ, không phải markdown).
-        //
-        // PLAN-049 P1-1: bubble trợ lý có nút SAO CHÉP — RichText không chọn
-        // được chữ bằng gesture nên copy là con đường duy nhất mang câu trả
-        // lời ra ngoài. i18n sẵn có: 'Sao chép' (tooltip) + 'Đã sao chép'.
-        child: isUser
-            ? Text(display)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _AssistantMarkdownBody(text: display),
-                  const SizedBox(height: 6),
-                  IconButton(
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: display));
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          behavior: SnackBarBehavior.floating,
-                          content: Text(context.uiText('Đã sao chép')),
-                        ),
-                      );
-                    },
-                    tooltip: context.uiText('Sao chép'),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: AppSpacing.minTouchTarget,
-                      minHeight: AppSpacing.minTouchTarget,
-                    ),
-                    iconSize: 16,
-                    icon: const Icon(Icons.copy_rounded,
-                        size: 16, color: Colors.white54),
+    final bubble = Container(
+      constraints: const BoxConstraints(maxWidth: 620),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+      decoration: BoxDecoration(
+        color: isUser
+            ? AppColors.accentPrimary
+            : message.isError
+                ? const Color(0xFF572B35)
+                : AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: isUser
+            ? null
+            : Border.all(color: AppColors.borderSubtle),
+      ),
+      // PSRC-263: bubble của TRỢ LÝ được render qua markdown tối thiểu để
+      // không lộ ký hiệu thô (`**`, `*`, backtick, `#`, `-`). Bubble của
+      // NGƯỜI DÙNG giữ nguyên Text thường (họ gõ chữ, không phải markdown).
+      //
+      // PLAN-049 P1-1: bubble trợ lý có nút SAO CHÉP — RichText không chọn
+      // được chữ bằng gesture nên copy là con đường duy nhất mang câu trả
+      // lời ra ngoài. i18n sẵn có: 'Sao chép' (tooltip) + 'Đã sao chép'.
+      child: isUser
+          ? Text(display)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _AssistantMarkdownBody(text: display),
+                const SizedBox(height: 6),
+                IconButton(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: display));
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(context.uiText('Đã sao chép')),
+                      ),
+                    );
+                  },
+                  tooltip: context.uiText('Sao chép'),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: AppSpacing.minTouchTarget,
+                    minHeight: AppSpacing.minTouchTarget,
                   ),
-                ],
-              ),
+                  iconSize: 16,
+                  icon: const Icon(Icons.copy_rounded,
+                      size: 16, color: Colors.white54),
+                ),
+              ],
+            ),
+    );
+    if (isUser) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: bubble,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: MascotAvatar(
+              size: 30,
+              busy: busy,
+              speaking: false,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(child: bubble),
+        ],
       ),
     );
   }

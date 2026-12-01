@@ -38,6 +38,7 @@ import '../features/media_tools/screens/media_tools_screen.dart';
 import '../features/great_library/ui/great_library_screen.dart';
 import '../core/navigation/shell_navigation_request.dart';
 import '../features/mascot/mascot_bubble_visibility.dart';
+import '../features/mascot/mascot_skin_preference.dart';
 import '../features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
 import '../features/mascot/mascot_context_builder.dart';
 import '../features/mascot/mascot_controller.dart';
@@ -270,6 +271,7 @@ class _MainShellState extends State<MainShell> {
     // (nguồn duy nhất — Cài đặt → «Hiện linh vật Sara» ghi lại được khi đã
     // ẩn từ sheet; prefs key `mascot_bubble_visible_v1` giữ nguyên).
     MascotBubbleVisibility.instance.load();
+    MascotSkinPreference.instance.load();
     _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
     MascotBubbleVisibility.instance.addListener(_onMascotVisibilityChanged);
     MascotLipSyncSettings.instance.load();

@@ -2543,4 +2543,14 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Khẩu hình mẫu tại âm cần sửa': 'Target mouth shape for mismatched sound',
   'Xem lại khẩu hình mẫu': 'Replay target mouth shape',
   'Chẩn đoán từ bản chép lời STT — khẩu hình mẫu để đối chiếu, không chấm điểm âm học (GOP).': 'Inferred from STT transcript — target mouth shape is for visual reference only, not acoustic GOP scoring.',
+
+  // 2 diện mạo Cậu bé tóc sen (03D & 05)
+  'Diện mạo linh vật': 'Mascot appearance',
+  'Đổi diện mạo linh vật': 'Change mascot appearance',
+  'Chọn giữa cậu bé tóc sen nguyên bản (mặc định) và cậu bé tóc sen nước trong suốt.': 'Choose between the original lotus-petal boy (default) and the translucent water-lotus boy.',
+  'Cậu bé tóc sen': 'Lotus-Hair Boy',
+  'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà': 'Default original · jade-green & ivory lotus petals',
+  'Cậu bé tóc sen nước': 'Water-Lotus Boy',
+  'Cánh sen nước trong suốt phát sáng nhụy vàng': 'Translucent water-lotus petals with glowing golden stamens',
+  'Đang dùng': 'Active',
 };

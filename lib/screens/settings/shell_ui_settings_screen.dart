@@ -6,6 +6,8 @@ import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
 import '../../features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
 import '../../features/mascot/mascot_bubble_visibility.dart';
 import '../../features/mascot/mascot_proactive_service.dart';
+import '../../features/mascot/mascot_skin_preference.dart';
+import '../../features/mascot/widgets/mascot_avatar.dart';
 import '../../features/youtube/services/yt_dlp_sidecar.dart';
 import '../../models/read_chrome_layout.dart';
 import '../../models/read_content_source.dart';
@@ -55,6 +57,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
     // MASCOT-004 nâng cấp (bug máy thật 2026-11-29: ẩn linh vật rồi không
     // biết mở lại) — đọc singleton, KHÔI PHỤC được ngay tại đây.
     _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
+    MascotSkinPreference.instance.load();
     MascotLipSyncSettings.instance.load();
     _lipSyncReading = MascotLipSyncSettings.instance.readingEnabled;
     _lipSyncChat = MascotLipSyncSettings.instance.chatEnabled;
@@ -311,6 +314,8 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             icon: Icons.eco_outlined,
             color: const Color(0xFFF4C95D),
           ),
+          const SizedBox(height: 12),
+          const MascotSkinSelectorCard(),
           const SizedBox(height: 12),
           // MASCOT-006 (PLAN-053): bật/tắt gợi ý chủ động của linh vật Sara.
           _ToggleCard(

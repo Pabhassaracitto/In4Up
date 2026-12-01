@@ -40,7 +40,7 @@ import '../mascot_tutor.dart';
 import '../mascot_voice_loop.dart';
 import '../mascot_voice_wiring.dart';
 import '../shell_action_hub.dart';
-import 'mascot_bubble.dart';
+import 'mascot_avatar.dart';
 
 // GLASS-SYNC-001 (owner 2026-11-24): bảng màu của khung chat Sara nay là
 // NGUỒN CHUẨN cho toàn bộ hiệu ứng gương — các hằng ở đây là alias của
@@ -246,22 +246,10 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
         children: [
           SaraLipSyncStage(
             surface: MascotLipSyncSurface.chat,
-            size: 40,
+            size: 42,
             allowModeToggle: true,
-            fallbackWhenHidden: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF163148), Color(0xFF06121E)],
-                ),
-                border: Border.all(color: _kGold.withValues(alpha: 0.75)),
-              ),
-              child: const Icon(Icons.eco_outlined, color: _kGold, size: 22),
-            ),
+            onLongPress: () => showMascotSkinPickerSheet(context),
+            fallbackWhenHidden: const MascotAvatar(size: 42),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -307,6 +295,20 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                   ),
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            key: const Key('mascot-sheet-skin-button'),
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            tooltip: context.uiText('Đổi diện mạo linh vật'),
+            onPressed: () => showMascotSkinPickerSheet(context),
+            icon: Icon(
+              Icons.auto_awesome_rounded,
+              color: _kJade.withValues(alpha: 0.9),
+              size: 20,
             ),
           ),
           IconButton(

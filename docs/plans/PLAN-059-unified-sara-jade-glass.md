@@ -85,6 +85,37 @@
 Cập nhật test cũ theo tên hàm mới: `test/read_mode/psrc_237_role_swap_test.dart`,
 `test/read_mode/apple_hig_voice_engine_studio_test.dart`.
 
+### 4.1 Vòng sửa lỗi biên dịch (2026-11-24, sau CI đầu tiên)
+
+CI của PR #252 bắt 5 lỗi mà trình kiểm cú pháp (tree-sitter) không thấy —
+chỉ `flutter analyze` mới phát hiện. Ghi lại đủ để không tái phạm:
+
+| Lỗi | Nguyên nhân | Sửa |
+|---|---|---|
+| `No named parameter 'glassBorder'` + `Final field not initialized` | Field khai báo nhưng THIẾU trong danh sách tham số constructor | Thêm `this.glassBorder` |
+| `No named parameter 'constraints'` | `voice_recitation_sheet` dùng `maxHeight: 0.85·screen` trước khi API có | Thêm field, áp vào CẢ hai nhánh |
+| `Error when reading 'lib/features/core/theme/…'` | `mascot_palette` import thiếu một cấp `../` | `../../../core/theme/…` |
+| `Method not found: material.showAppGlassModalSheet` | Hàm re-export qua `localized_material.dart`, KHÔNG thuộc thư viện `material` | Bỏ tiền tố `material.` |
+| `No such file: ../../../../providers/…` | Import SAI ĐỘ SÂU có từ trước ở `mascot_chat_sheet` + `services/youtube_sheet` — chưa job nào biên dịch hai file này | Sửa về đúng cấp |
+
+Kèm 3 hao hụt giao diện do đổi `Container` → `AppleGlassSurface` (thuộc tính
+không tồn tại trên widget mới nên bị rơi âm thầm): `minHeight: 78` của bong
+bóng phụ đề, `height: 0.75·screen` của `cloud_picker_sheet`, `width:
+double.infinity` của header không gian làm việc. Đã khôi phục đủ.
+
+`AppGlassDrawerSurface` chuyển sang bọc `Material` — `ListTile` có
+`selectedTileColor` nằm dưới một lớp `ColoredBox` ở giữa sẽ ném
+*"ListTile needs a Material widget ancestor"* (job `listen_queue_widget_test`).
+
+### 4.2 Máy bắt mới (chống tái phát không cần Flutter SDK)
+
+- **`tool/dart_glass_lint.py`** — 984 file `lib/`, 13 lớp theme, 0 lỗi:
+  import tương đối trỏ hộp không tồn tại · tham số named không có trong
+  constructor · dùng token theme mà thiếu import.
+- **`scripts/check_commit_ready.py`** — gom lint trên + `refresh_readme_stats
+  --check` + `generate_priority_native_pack --check` thành một cửa duy nhất
+  (`--fix` tự sửa tài liệu). Dùng được làm pre-commit hook.
+
 ## 5. Không làm (ngoài phạm vi)
 
 - Không blur trong từng dòng danh sách dày (giữ luật GPU).

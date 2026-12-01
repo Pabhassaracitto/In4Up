@@ -110,3 +110,21 @@ blur / bo góc mặc định. Thêm `glassBorder` (viền khi bật gương) tá
   luật `disableAnimations` để giảm tải.
 - **Kiểm thử**: `test/glass_sync_sara_jade_test.dart` khoá toàn bộ hợp đồng trên (màu, sàn tối,
   đường đi của sheet, an toàn GPU) bằng phân tích mã nguồn + số học tương phản.
+
+## Bài học vận hành: thay đổi diện rộng cần máy bắt biên dịch
+
+Đợt này chạm ~140 file mà môi trường soạn không có Flutter SDK; trình kiểm cú
+pháp (tree-sitter) báo 0 lỗi, nhưng CI analyze vẫn đỏ vì **5 lỗi chỉ tồn tại ở
+mức ngữ nghĩa** (tham số constructor thiếu, import sai độ sâu, gọi hàm qua
+thư viện không re-export). Bài học:
+
+1. **Khai báo field ≠ khai báo tham số constructor.** Khi thêm field cho widget
+   theme, thêm luôn vào danh sách `{…}` của constructor.
+2. **Đổi `Container` → widget khác phải đối chiếu từng thuộc tính** (`width`,
+   `height`, `constraints`, `padding`) — thuộc tính không tồn tại bị bỏ ÂM THẦM,
+   cú pháp vẫn hợp lệ, chỉ bố cục sai (hoặc ném lúc chạy).
+3. **`Material` là hợp đồng của `ListTile`/`InkWell`** — bọc kính phải dùng
+   `Material(type: transparency)` chứ không chỉ `ColoredBox`.
+4. **Thêm máy bắt**: `tool/dart_glass_lint.py` (import + tham số + token) và
+   `scripts/check_commit_ready.py` (gom mọi guard, kể cả số liệu README vốn
+   lệch ngay khi thêm dòng `lib/`). Chi phí ~7 s, không cần SDK.

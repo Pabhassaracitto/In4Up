@@ -36,6 +36,9 @@ class SaraLipSyncStage extends StatefulWidget {
   /// Cho phép chạm để đổi góc nhìn chính diện ↔ mặt cắt dọc lưỡi–răng.
   final bool allowModeToggle;
 
+  /// Xử lý nhấn giữ (ví dụ ẩn nhanh `SaraInlineDockedSlot` trên thanh đọc).
+  final VoidCallback? onLongPress;
+
   /// Hiện thanh `PhonemeScrubber` (dành cho luyện từ / Practice).
   final bool showScrubber;
 
@@ -53,24 +56,28 @@ class SaraLipSyncStage extends StatefulWidget {
     this.initialMode = SaraArticulatoryMode.front,
     this.size = AppSpacing.minTouchTarget,
     this.allowModeToggle = false,
+    this.onLongPress,
     this.showScrubber = false,
     this.staticPhonemes,
     this.fallbackWhenHidden,
   });
 
   @override
-  State<SaraLipSyncStage> createState() => _SaraLipSyncStageState();
+  State<SaraLipSyncStage> createState() => SaraLipSyncStageState();
 }
 
-class _SaraLipSyncStageState extends State<SaraLipSyncStage>
+class SaraLipSyncStageState extends State<SaraLipSyncStage>
     with SingleTickerProviderStateMixin {
   static const Duration _kFrameStep = Duration(milliseconds: 33); // ~30 FPS
 
   late SaraArticulatoryMode _mode = widget.initialMode;
   ArticulatoryRig7 _displayRig = ArticulatoryRig7.sil;
   Ticker? _ticker;
-  Duration _lastTick = Duration.zero;
+  Duration? _lastTick;
   int? _scrubIndex;
+
+  @visibleForTesting
+  bool get debugHasActiveTicker => _ticker?.isActive ?? false;
 
   TtsLipSyncCoordinator get _coord =>
       widget.coordinator ?? TtsLipSyncCoordinator.instance;
@@ -167,7 +174,7 @@ class _SaraLipSyncStageState extends State<SaraLipSyncStage>
   void _ensureTickerRunning() {
     _ticker ??= createTicker(_onTick);
     if (!_ticker!.isActive) {
-      _lastTick = Duration.zero;
+      _lastTick = null;
       _ticker!.start();
     }
   }
@@ -192,7 +199,7 @@ class _SaraLipSyncStageState extends State<SaraLipSyncStage>
   }
 
   void _onTick(Duration elapsed) {
-    if (_lastTick != Duration.zero && elapsed - _lastTick < _kFrameStep) {
+    if (_lastTick != null && elapsed - _lastTick! < _kFrameStep) {
       return;
     }
     _lastTick = elapsed;
@@ -232,15 +239,19 @@ class _SaraLipSyncStageState extends State<SaraLipSyncStage>
       size: widget.size,
     );
 
-    final interactiveView = widget.allowModeToggle
+    final hasTouchHandler = widget.allowModeToggle || widget.onLongPress != null;
+    final interactiveView = hasTouchHandler
         ? Tooltip(
             message: context.uiText(
               _mode == SaraArticulatoryMode.front
                   ? 'Xem mặt cắt lưỡi – răng'
                   : 'Xem chính diện',
             ),
+            triggerMode:
+                widget.onLongPress != null ? TooltipTriggerMode.manual : null,
             child: InkWell(
-              onTap: _toggleMode,
+              onTap: widget.allowModeToggle ? _toggleMode : null,
+              onLongPress: widget.onLongPress,
               borderRadius: BorderRadius.circular(widget.size / 2),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -311,18 +322,16 @@ class SaraInlineDockedSlot extends StatelessWidget {
         if (!resolvedSettings.shouldShow(MascotLipSyncSurface.reading)) {
           return const SizedBox.shrink();
         }
-        return GestureDetector(
-          onLongPress: () => resolvedSettings.setReadingEnabled(false),
-          child: SizedBox(
-            width: AppSpacing.minTouchTarget,
-            height: AppSpacing.minTouchTarget,
-            child: SaraLipSyncStage(
-              surface: MascotLipSyncSurface.reading,
-              coordinator: coordinator,
-              settings: resolvedSettings,
-              size: 38,
-              allowModeToggle: true,
-            ),
+        return SizedBox(
+          width: AppSpacing.minTouchTarget,
+          height: AppSpacing.minTouchTarget,
+          child: SaraLipSyncStage(
+            surface: MascotLipSyncSurface.reading,
+            coordinator: coordinator,
+            settings: resolvedSettings,
+            size: 38,
+            allowModeToggle: true,
+            onLongPress: () => resolvedSettings.setReadingEnabled(false),
           ),
         );
       },

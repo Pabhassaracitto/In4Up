@@ -117,11 +117,11 @@ void main() {
       ]);
     });
 
-    test('cảm ơn → kk aa PP | oh nn', () {
+    test('cảm ơn → kk aa PP | E nn (ơ không tròn môi)', () {
       final out = ViSyllablePhonemeMapper.mapText('cảm ơn');
       expect(out.map((e) => e.viseme), [
         VisemeId.kk, VisemeId.aa, VisemeId.pp,
-        VisemeId.oh, VisemeId.nn,
+        VisemeId.e, VisemeId.nn,
       ]);
     });
 

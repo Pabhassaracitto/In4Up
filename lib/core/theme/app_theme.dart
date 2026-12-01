@@ -128,6 +128,25 @@ abstract final class AppTheme {
           height: 1.45,
         ),
       ),
+      // GLASS-SYNC-001: tooltip trước đây dùng mặc định của Material — nền
+      // xám SÁNG với chữ trắng, đúng kiểu «gương sáng trùng chữ trắng» mà
+      // owner muốn dẹp. 324 chỗ dùng `tooltip:` trong app nên sửa ở theme là
+      // cách duy nhất phủ hết.
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: AppColors.glassCard,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: glass ? AppColors.borderJade : AppColors.borderStrong,
+          ),
+        ),
+        textStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: 12,
+          height: 1.3,
+        ),
+        waitDuration: const Duration(milliseconds: 500),
+      ),
       // GLASS-SYNC-001: menu ngữ cảnh (PopupMenuButton) trước đây không có
       // theme ⇒ dùng nền mặc định của Material, lệch hẳn bảng Sara. Nay theo
       // cùng bề mặt nổi; bật gương ⇒ viền ngọc bích.

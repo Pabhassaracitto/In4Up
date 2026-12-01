@@ -172,6 +172,24 @@ Sau #254, rà lại toàn bộ thì còn 3 loại "lệch tông" nữa:
 sẽ gây lỗi EGL như `yt_player_screen`. Chỉ chuẩn hoá màu `#111827` →
 `surfaceElevated`.
 
+### 4.5 Đợt 4: tooltip — bẫy "nền sáng + chữ trắng" còn sót
+
+`ThemeData` **không có `tooltipTheme`** ⇒ toàn bộ **324 chỗ** dùng
+`tooltip:` (và 45 `Tooltip` widget) lấy mặc định của Material: nền xám **sáng**
+với chữ trắng — đúng nguyên văn cái owner muốn dẹp («gương sáng trùng chữ
+trắng»), chỉ là ở kích thước nhỏ nên dễ bỏ qua.
+
+Thêm `tooltipTheme`:
+- nền `AppColors.glassCard` (bề mặt **đặc**, không blur — tooltip hiện ở lớp
+  overlay trên cùng, blur ở đây vừa tốn GPU vừa dễ chồng lên platform view);
+- viền `borderJade` khi bật gương, `borderStrong` khi tắt;
+- chữ `ivory` 12px ⇒ tương phản 8.3 : 1.
+
+**Ghi chú phạm vi**: còn 26 màn đặt `backgroundColor: AppColors.bgBase` mà
+chưa có `AppGlassPageBackdrop`. Chúng **đã đúng bảng Sara** (không lệch tông,
+không phải «mù với công tắc») — chỉ thiếu lớp ánh thủy triều. Đây là bóng bẩy
+thuần túy, không phải lỗi; để dành cho đợt sau nếu owner muốn.
+
 ## 5. Không làm (ngoài phạm vi)
 
 - Không blur trong từng dòng danh sách dày (giữ luật GPU).

@@ -34,21 +34,34 @@ class AppGlassDrawerSurface extends StatelessWidget {
       right: Radius.circular(isLeft ? 0 : 22),
       left: Radius.circular(isLeft ? 22 : 0),
     );
-    return AppGlassSettings.activeIn(context)
-        ? SizedBox(
-            width: width,
-            child: AppleGlassSurface(
-              layer: AppGlassLayer.sheet,
-              solidColor: AppColors.surfaceModal,
-              borderRadius: radius,
-              showTopRim: false,
-              child: child,
-            ),
-          )
-        : SizedBox(
-            width: width,
-            child: ColoredBox(color: AppColors.surfaceModal, child: child),
-          );
+    // `Material` thay cho `SizedBox`/`ColoredBox`:
+    //   • ListTile cần một Material tổ tiên để vẽ `tileColor`/`selectedTileColor`
+    //     và ink splash (nếu chỉ có ColoredBox ở giữa, Flutter ném
+    //     "ListTile ... needs a Material" — test drawer bắt được).
+    //   • `type: transparency` ⇒ không thêm nền đục thứ hai đè lên kính.
+    //   • `borderRadius` + `clipBehavior` giữ đúng bo góc của drawer.
+    return Material(
+      type: MaterialType.transparency,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: width,
+        child: AppGlassSettings.activeIn(context)
+            ? AppleGlassSurface(
+                layer: AppGlassLayer.sheet,
+                solidColor: AppColors.surfaceModal,
+                borderRadius: radius,
+                showTopRim: false,
+                child: child,
+              )
+            : Material(
+                color: AppColors.surfaceModal,
+                borderRadius: radius,
+                clipBehavior: Clip.antiAlias,
+                child: child,
+              ),
+      ),
+    );
   }
 }
 

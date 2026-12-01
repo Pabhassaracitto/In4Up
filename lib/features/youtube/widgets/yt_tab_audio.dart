@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' show AudioOnlyStreamInfo;
@@ -108,7 +109,7 @@ class _YtTabAudioState extends State<YtTabAudio>
   void _showQualitySheet() {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

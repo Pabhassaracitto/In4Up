@@ -784,7 +784,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
   void _showHistory() {
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF161B22),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       builder: (_) => SafeArea(
         child: SizedBox(
@@ -864,7 +864,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
   void _showFilters() {
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF161B22),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       builder: (_) => SafeArea(
         child: SizedBox(

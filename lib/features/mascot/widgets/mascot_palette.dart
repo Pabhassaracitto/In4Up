@@ -21,6 +21,8 @@ import 'package:flutter/services.dart';
 
 import '../../../core/language/localized_material.dart';
 import '../mascot_search_index.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_glass.dart';
 
 /// Mở palette; trả về id hành động được chọn (null nếu đóng).
 Future<String?> showMascotPalette(
@@ -48,10 +50,13 @@ Future<String?> showMascotPalette(
 }
 
 /// Màu thương hiệu (brand/identity — Hidden Gift Quiet Reveal 04A).
-const Color _kPaletteBg = Color(0xFF0B1B2B);
-const Color _kIvory = Color(0xFFF8F4EA);
-const Color _kJade = Color(0xFF53D6BD);
-const Color _kGold = Color(0xFFF4C95D);
+///
+/// GLASS-SYNC-001: alias của `AppColors` — bảng chọn Sara và khung chat Sara
+/// dùng CHUNG token nên không bao giờ lệch màu.
+const Color _kPaletteBg = AppColors.glassSheet; // 0xFF0B1B2B
+const Color _kIvory = AppColors.ivory; // 0xFFF8F4EA
+const Color _kJade = AppColors.jade; // 0xFF53D6BD
+const Color _kGold = AppColors.gold; // 0xFFF4C95D
 const double _kRowExtent = 60;
 
 class MascotPaletteSheet extends StatefulWidget {
@@ -168,22 +173,17 @@ class _MascotPaletteSheetState extends State<MascotPaletteSheet> {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
           child: Material(
             color: Colors.transparent,
-            child: Container(
+            // GLASS-SYNC-001: bảng chọn Sara là kính jade thật (blur + vân
+            // ngọc) thay vì nền đặc; tắt gương ⇒ nền đặc `_kPaletteBg`.
+            child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560, maxHeight: 520),
-              decoration: BoxDecoration(
-                color: _kPaletteBg,
+              child: AppleGlassSurface(
+                layer: AppGlassLayer.card,
+                solidColor: _kPaletteBg,
+                accentTint: _kJade,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: _kJade.withValues(alpha: 0.25)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    blurRadius: 28,
-                    offset: const Offset(0, 12),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
+                glassBorder: Border.all(color: AppColors.borderJade),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

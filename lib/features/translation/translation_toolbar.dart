@@ -353,7 +353,7 @@ class TranslationToolbar extends StatelessWidget {
 
   void _showTranslationOptions(
       BuildContext context, TextProvider textProvider) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -425,7 +425,7 @@ class TranslationToolbar extends StatelessWidget {
     // ★ SỬA 1: Tạo instance, không dùng static
     final service = textProvider.translationService;
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

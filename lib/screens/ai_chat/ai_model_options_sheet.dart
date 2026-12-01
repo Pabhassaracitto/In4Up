@@ -23,7 +23,7 @@ Future<void> showAiModelOptionsSheet(
   BuildContext context,
   AiServiceFacade facade,
 ) async {
-  await showModalBottomSheet<void>(
+  await showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.surfaceModal,

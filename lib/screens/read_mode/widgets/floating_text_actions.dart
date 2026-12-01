@@ -104,7 +104,7 @@ class _FloatingBar extends StatelessWidget {
 
   void _saveFull(BuildContext context) {
     onDismiss();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceModal,

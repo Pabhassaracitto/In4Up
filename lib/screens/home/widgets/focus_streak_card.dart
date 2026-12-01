@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 
@@ -24,13 +25,13 @@ class FocusStreakCard extends StatelessWidget {
     final snapshot = focus.snapshot();
 
     return AppleGlassSurface(
-      solidColor: Colors.white.withValues(alpha: 0.05),
+      solidColor: AppColors.glassCard,
       accentTint: const Color(0xFFFF6B35),
       sigma: 20,
-      glassAlpha: 0.34,
+      glassAlpha: 0.86,
       padding: const EdgeInsets.all(20),
       borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+      border: Border.all(color: AppColors.borderJade),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -177,7 +178,7 @@ class _MetricChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: AppColors.borderJade),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

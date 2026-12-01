@@ -189,7 +189,9 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
     await _stopPlayback();
     if (!mounted) return;
     final session = widget.session;
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+    await showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),context: context, isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(top: false, child: SingleChildScrollView(
         child: Padding(padding: const EdgeInsets.all(16), child: Column(

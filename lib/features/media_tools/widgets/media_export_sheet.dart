@@ -53,7 +53,7 @@ Future<MediaExportResult?> showMediaExportSheet(
   /// Có LRC nguồn không (quyết định hiện tuỳ chọn "kèm lời").
   bool hasSourceLrc = false,
 }) {
-  return showModalBottomSheet<MediaExportResult>(
+  return showAppGlassModalSheet<MediaExportResult>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

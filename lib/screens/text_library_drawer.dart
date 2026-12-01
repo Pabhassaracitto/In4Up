@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -63,28 +64,35 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: drawer dùng chung khung kính Sara (jade + đại dương);
+    // tắt gương ⇒ nền `AppColors.surfaceModal` đặc như cũ.
     return Drawer(
-      backgroundColor: AppColors.surfaceModal,
-      child: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildTabBar(),
-            Expanded(
-              child: TabBarView(
-                controller: _tabCtrl,
-                children: [
-                  _LocalTab(onClose: () => Navigator.pop(context)),
-                  _CloudTab(
-                    searchQuery: _searchQuery,
-                    onSearchChanged: (q) => setState(() => _searchQuery = q),
-                    onClose: () => Navigator.pop(context),
-                  ),
-                ],
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(),
+      elevation: 0,
+      child: AppGlassDrawerSurface(
+        isLeft: widget.isLeft,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              _buildTabBar(),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabCtrl,
+                  children: [
+                    _LocalTab(onClose: () => Navigator.pop(context)),
+                    _CloudTab(
+                      searchQuery: _searchQuery,
+                      onSearchChanged: (q) => setState(() => _searchQuery = q),
+                      onClose: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            _buildFooter(),
-          ],
+              _buildFooter(),
+            ],
+          ),
         ),
       ),
     );
@@ -96,10 +104,13 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
+          // GLASS-SYNC-001: cùng quầng ngọc bích với drawer âm thanh.
           colors: [
-            Color(0xFF2196F3).withValues(alpha: 0.15),
+            AppColors.jade.withValues(alpha: 0.16),
+            AppColors.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
+          stops: const [0.0, 0.55, 1.0],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -109,11 +120,14 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Color(0xFF2196F3).withValues(alpha: 0.2),
+              color: AppColors.jade.withValues(alpha: 0.20),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.jade.withValues(alpha: 0.30),
+              ),
             ),
             child:
-                const Icon(Icons.menu_book, color: Color(0xFF2196F3), size: 22),
+                const Icon(Icons.menu_book, color: AppColors.jade, size: 22),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -617,12 +631,10 @@ class _LocalTab extends StatelessWidget {
       return;
     }
 
-    final selected = await showModalBottomSheet<TextLibraryEntry>(
-      context: context,
+    final selected = await showAppGlassModalSheet<TextLibraryEntry>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
       backgroundColor: AppColors.surfaceModal,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      context: context,
       builder: (sheetCtx) => SafeArea(
         top: false,
         child: Padding(
@@ -671,8 +683,7 @@ class _LocalTab extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      ));
 
     if (selected == null || !context.mounted) return;
 

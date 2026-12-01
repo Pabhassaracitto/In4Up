@@ -10,7 +10,7 @@ import 'playback_problem_snack.dart';
 /// The queue belongs to the player session; this sheet is only a view of it.
 Future<void> showPlaybackQueueSheet(BuildContext context) {
   final player = context.read<PlayerProvider>();
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.surfaceModal,

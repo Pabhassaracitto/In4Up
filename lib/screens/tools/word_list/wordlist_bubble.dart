@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 
@@ -142,33 +143,14 @@ class _WordlistBubbleState extends State<WordlistBubble>
         },
         onTap: _handleBodyTap,
         onLongPress: _handleOpenWordlist,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
+        // GLASS-SYNC-001: bong bóng nổi dùng kính jade Sara khi bật gương;
+        // tắt gương ⇒ nền đặc + viền accent như cũ.
+        child: AppGlassBubbleSurface(
           width: bubbleWidth,
+          radius: BorderRadius.circular(_isExpanded ? 16 : 29),
+          accent: AppColors.jade,
           height: 58,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceModal.withValues(
-              alpha: _isExpanded ? 0.96 : 0.9,
-            ),
-            borderRadius: BorderRadius.circular(_isExpanded ? 16 : 29),
-            border: Border.all(
-              color: AppColors.accentPrimary.withValues(alpha: 0.45),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.accentPrimary.withValues(alpha: 0.32),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.4),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+          solidColor: AppColors.surfaceModal,
           child: _isExpanded
               ? _buildExpanded(current, progressText, repeatText, listRepeat)
               : _buildCollapsed(),

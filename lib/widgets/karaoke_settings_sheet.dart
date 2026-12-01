@@ -12,7 +12,7 @@ class KaraokeSettingsSheet extends StatefulWidget {
   const KaraokeSettingsSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

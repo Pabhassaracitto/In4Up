@@ -9,6 +9,7 @@
 // Local-first: nghĩa lấy từ `OfflineDictionary` → MDX → AI trên máy
 // (`AiServiceFacade`). Không gọi mạng.
 
+import '../../../core/theme/app_colors.dart';
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
@@ -33,10 +34,10 @@ Future<void> showYtWordPanel(
   required ValueChanged<double> onFrequencyChanged,
   required ValueChanged<WordState> onStateChanged,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF161B22),
+    backgroundColor: AppColors.surfaceModal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),

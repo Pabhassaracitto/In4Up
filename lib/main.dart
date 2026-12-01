@@ -335,10 +335,21 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late final Future<_AppLocalServices> _localInitFuture;
 
+  /// GLASS-SYNC-001: cầu nối `AppGlassSettings.enabled` → Provider để
+  /// `MaterialApp` dựng lại ThemeData (Sara Jade) ngay khi bật/tắt gương.
+  late final _GlassFlagNotifier _glassFlag;
+
   @override
   void initState() {
     super.initState();
+    _glassFlag = _GlassFlagNotifier();
     _localInitFuture = _initializeLocalServices();
+  }
+
+  @override
+  void dispose() {
+    _glassFlag.dispose();
+    super.dispose();
   }
 
   @override
@@ -355,7 +366,10 @@ class _MyAppState extends State<MyApp> {
         }
 
         final localServices = snapshot.data!;
-        return _buildApp(localServices);
+        return AnimatedBuilder(
+          animation: _glassFlag,
+          builder: (context, _) => _buildApp(localServices),
+        );
       },
     );
   }
@@ -390,6 +404,8 @@ class _MyAppState extends State<MyApp> {
   }
 
   Widget _buildApp(_AppLocalServices localServices) {
+    // GLASS-SYNC-001: theme đổi theo công tắc «hiệu ứng gương» (xem
+    // `_glassFlag` / `AnimatedBuilder` ở `build`).
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
@@ -560,7 +576,7 @@ class _MyAppState extends State<MyApp> {
               return const Locale('en', '');
             },
             supportedLocales: AppLocalizations.supportedLocales,
-            theme: _buildTheme(),
+            theme: _buildTheme(_glassFlag.glassOn),
             builder: (context, child) => _appBuilder(context, child),
             home: const MainShell(),
           );
@@ -569,8 +585,27 @@ class _MyAppState extends State<MyApp> {
     );
   }
 
-  ThemeData _buildTheme() {
-    return AppTheme.dark();
+  ThemeData _buildTheme([bool glass = false]) {
+    return AppTheme.dark(glass: glass);
+  }
+}
+
+/// Cầu nối `AppGlassSettings.enabled` → `Provider`, để `MaterialApp` dựng lại
+/// `ThemeData` (Sara Jade) ngay khi bật/tắt hiệu ứng gương.
+class _GlassFlagNotifier extends ChangeNotifier {
+  _GlassFlagNotifier() {
+    AppGlassSettings.load();
+    AppGlassSettings.enabled.addListener(_onGlassChanged);
+  }
+
+  bool get glassOn => AppGlassSettings.enabled.value;
+
+  void _onGlassChanged() => notifyListeners();
+
+  @override
+  void dispose() {
+    AppGlassSettings.enabled.removeListener(_onGlassChanged);
+    super.dispose();
   }
 }
 

@@ -13,7 +13,6 @@ import '../services/cabin_listen_bridge.dart';
 import '../services/cabin_session_settings.dart';
 import '../services/cabin_session_store.dart';
 
-const _bg = AppColors.surfaceModal;
 const _accent = Color(0xFF00E676);
 
 String cabinFmtDuration(Duration d) {
@@ -67,20 +66,17 @@ Future<void> handleFinishedCabinSession(
     }
     return;
   }
-  await showModalBottomSheet<void>(
+  await showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
     context: context,
     isScrollControlled: true,
     isDismissible: false,
     enableDrag: false,
-    backgroundColor: _bg,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (_) => SafeArea(
       top: false,
       child: CabinSaveSheet(session: session, hostContext: context),
-    ),
-  );
+    ));
 }
 
 class CabinSaveSheet extends StatefulWidget {
@@ -379,12 +375,10 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
   final settings = CabinSessionSettings.instance;
   await settings.ensureLoaded();
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
+  await showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
     context: context,
-    backgroundColor: _bg,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (ctx) => SafeArea(
       top: false,
       child: ListenableBuilder(
@@ -457,8 +451,7 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
         ),
       ),
       ),
-    ),
-  );
+    ));
 }
 
 /// PSRC-204 / ADR-0029 § 6.3 — Phiên Cabin vẫn lưu nội bộ mặc định; chỉ khi
@@ -535,13 +528,10 @@ Future<void> showCabinExportSheet(
   final hasTxt = File(session.txtPath).existsSync();
   if (!hasWav && !hasLrc && !hasTxt) return;
 
-  final exported = await showModalBottomSheet<List<ExportSavedFile>>(
+  final exported = await showAppGlassModalSheet<List<ExportSavedFile>>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: _bg,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
+    // backgroundColor/shape do khung kính Sara quyết định (GLASS-SYNC-001).
     builder: (_) => SafeArea(
       top: false,
       child: _CabinExportSheet(

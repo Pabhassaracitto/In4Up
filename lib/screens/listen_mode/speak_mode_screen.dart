@@ -1025,7 +1025,7 @@ class _HistoryTile extends StatelessWidget {
 
   static Future<void> _showHistoryDetail(
       BuildContext context, ShadowingHistoryEntry entry) async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

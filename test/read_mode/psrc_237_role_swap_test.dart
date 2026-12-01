@@ -716,7 +716,7 @@ void main() {
       final guard =
           autoSplit.indexOf('if (tp.rolesSwapped) toggleReadRoleSwap(context);');
       expect(guard, greaterThan(0));
-      expect(guard, lessThan(autoSplit.indexOf('showModalBottomSheet<void>(')));
+      expect(guard, lessThan(autoSplit.indexOf('showAppGlassModalSheet<void>(')));
     });
   });
 

@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import '../i18n/learn_by_heart_l10n.dart';
 import '../models/fsrs_models.dart';
@@ -25,7 +26,7 @@ class VoiceRecitationSheet extends StatefulWidget {
     required void Function(FSRSRating rating) onRated,
   }) {
     HapticFeedback.mediumImpact();
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -78,12 +79,14 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
         final isTranscribing = _voiceService.isTranscribing;
         final result = _voiceService.lastResult;
 
-        return Container(
+        return AppleGlassSurface(
           padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: AppColors.surfaceModal,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
+          // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
+          // khi bật gương; tắt gương ⇒ nền đặc y như trước.
+          layer: AppGlassLayer.sheet,
+          solidColor: AppColors.surfaceModal,
+          borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(24)),
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.85,
           ),

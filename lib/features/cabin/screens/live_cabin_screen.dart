@@ -243,7 +243,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   void _showLanguagePicker({required bool isSource}) {
     if (isSource && _service.audioSource == CabinAudioSource.systemAudio &&
         (_service.isListening || _service.isStartingSystemAudio)) return;
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -740,7 +740,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     return InkWell(
       onTap: () {
         HapticFeedback.selectionClick();
-        showModalBottomSheet(
+        showAppGlassModalSheet(
           context: context,
           backgroundColor: AppColors.surfaceModal,
           isScrollControlled: true,

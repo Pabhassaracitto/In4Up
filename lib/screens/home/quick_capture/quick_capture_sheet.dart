@@ -24,7 +24,7 @@ class QuickCaptureSheet extends StatefulWidget {
   static Future<void> show(BuildContext context, {String? appLanguage}) {
     final language =
         appLanguage ?? Localizations.localeOf(context).languageCode;
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

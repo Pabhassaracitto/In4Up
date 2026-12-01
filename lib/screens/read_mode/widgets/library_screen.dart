@@ -398,7 +398,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
 
   // ── File options (long press) ──────────────────────────────
   void _showFileOptions(RecentFile file) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -527,7 +527,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   void _showManualInputDialog() {
     final ctrl = TextEditingController();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceModal,
@@ -1570,7 +1570,7 @@ class _DeviceTabState extends State<_DeviceTab> {
   }
 
   void _showFolderOptions() {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

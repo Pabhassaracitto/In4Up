@@ -1,43 +1,85 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_glass.dart';
 import 'app_radius.dart';
 import 'app_typography.dart';
 
 export 'app_colors.dart';
 export 'app_glass.dart';
+export 'glass_modal.dart';
+export 'glass_scaffold_surface.dart';
 export 'app_radius.dart';
 export 'app_spacing.dart';
 export 'app_typography.dart';
 
 /// Unified In4Up ThemeData wired to the 3-tier Apple Dark Mode token system.
+///
+/// GLASS-SYNC-001 (owner 2026-11-24) — theme nay nhận cờ [glass]: khi bật
+/// «Hiệu ứng gương», mọi bề mặt theme-level (Scaffold, AppBar, Drawer, Bottom
+/// sheet, Dialog, SnackBar, Card) chuyển sang bộ token Sara Jade
+/// (`#06121E` nền · `#0B1B2B` kính chìm · `#12283C` kính nổi · `#53D6BD`
+/// viền ngọc) với alpha ĐẶC (không trong suốt) làm sàn tối — còn hiệu ứng
+/// blur/ánh gương do `AppleGlassSurface` vẽ thêm ở từng bề mặt.
+///
+/// Nhờ vậy bất kỳ widget nào còn dùng `Theme.of(context).colorScheme.surface`
+/// hoặc `showDialog` mặc định cũng tự về đúng bảng màu, không còn mảng sáng
+/// sau lưng chữ trắng.
 abstract final class AppTheme {
-  static ThemeData dark() {
+  /// [glass] = true khi người dùng bật hiệu ứng gương (`AppGlassSettings`).
+  static ThemeData dark({bool glass = false}) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.accentPrimary,
+      seedColor: glass ? AppColors.jade : AppColors.accentPrimary,
       brightness: Brightness.dark,
       surface: AppColors.bgBase,
       surfaceContainerLow: AppColors.bgBase,
       surfaceContainer: AppColors.surfaceElevated,
       surfaceContainerHigh: AppColors.surfaceModal,
-      onSurface: AppColors.textPrimary,
+      surfaceContainerHighest: AppColors.glassCard,
+      onSurface: AppColors.ivory,
       onSurfaceVariant: AppColors.textMuted,
-      outlineVariant: AppColors.borderSubtle,
+      outlineVariant: glass ? AppColors.borderJade : AppColors.borderSubtle,
+      primary: glass ? AppColors.jade : AppColors.accentPrimary,
+      onPrimary: glass ? AppColors.glassDeep : Colors.white,
+      secondary: glass ? AppColors.jadeSoft : null,
+      tertiary: glass ? AppColors.gold : null,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.bgBase,
+      canvasColor: AppColors.bgBase,
       colorScheme: scheme,
       textTheme: AppTypography.darkTextTheme(),
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
         backgroundColor: AppColors.surfaceElevated,
-        foregroundColor: AppColors.textPrimary,
+        foregroundColor: AppColors.ivory,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+        iconTheme: IconThemeData(
+          color: glass ? AppColors.jade : AppColors.ivory,
+          size: 22,
+        ),
+      ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: AppColors.surfaceModal,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: glass
+            ? const RoundedRectangleBorder(
+                side: BorderSide(color: AppColors.borderJade, width: 1),
+              )
+            : null,
       ),
       cardTheme: CardThemeData(
         color: AppColors.surfaceElevated,
@@ -45,15 +87,25 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardBorder,
-          side: const BorderSide(color: AppColors.borderSubtle),
+          side: BorderSide(
+            color: glass ? AppColors.borderJade : AppColors.borderSubtle,
+          ),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: glass ? Colors.transparent : AppColors.surfaceModal,
+        modalBackgroundColor:
+            glass ? Colors.transparent : AppColors.surfaceModal,
         surfaceTintColor: Colors.transparent,
-        showDragHandle: false,
+        // Tay nắm ngọc bích khi bật gương, ẩn khi tắt (giữ hành vi cũ).
+        showDragHandle: glass,
+        dragHandleColor: AppColors.jade.withValues(alpha: 0.55),
+        dragHandleSize: const Size(40, 4),
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.sheetTopBorder,
+          side: glass
+              ? const BorderSide(color: AppColors.borderJade, width: 1)
+              : BorderSide.none,
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -61,26 +113,43 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardBorder,
-          side: const BorderSide(color: AppColors.borderStrong),
+          side: BorderSide(
+            color: glass ? AppColors.borderJade : AppColors.borderStrong,
+          ),
+        ),
+        titleTextStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+        contentTextStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 13,
+          height: 1.45,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.surfaceModal,
         contentTextStyle: const TextStyle(
-          color: AppColors.textPrimary,
+          color: AppColors.ivory,
           fontSize: AppTypography.subheadSize,
           fontWeight: FontWeight.w500,
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.borderStrong),
+          side: BorderSide(
+            color: glass ? AppColors.borderJade : AppColors.borderStrong,
+          ),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surfaceElevated,
-        selectedColor: AppColors.accentPrimary.withValues(alpha: 0.22),
-        side: const BorderSide(color: AppColors.borderSubtle),
+        selectedColor: (glass ? AppColors.jade : AppColors.accentPrimary)
+            .withValues(alpha: 0.22),
+        side: BorderSide(
+          color: glass ? AppColors.borderJade : AppColors.borderSubtle,
+        ),
         labelStyle: const TextStyle(
           fontSize: AppTypography.footnoteSize,
           fontWeight: FontWeight.w600,
@@ -90,10 +159,40 @@ abstract final class AppTheme {
           borderRadius: AppRadius.controlBorder,
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.borderSubtle,
+      dividerTheme: DividerThemeData(
+        color: glass ? AppColors.borderJade : AppColors.borderSubtle,
         thickness: 1,
         space: 1,
+      ),
+      iconTheme: IconThemeData(
+        color: glass ? AppColors.jadeSoft : AppColors.ivory,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: glass ? AppColors.jade : AppColors.accentPrimary,
+        selectionColor: (glass ? AppColors.jade : AppColors.accentPrimary)
+            .withValues(alpha: 0.30),
+        selectionHandleColor: glass ? AppColors.jade : AppColors.accentPrimary,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: glass ? AppColors.jade : AppColors.accentPrimary,
+        linearTrackColor: AppColors.borderSubtle,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.glassDeep
+              : AppColors.textMuted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.jade
+              : AppColors.borderStrong,
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: glass ? AppColors.jade : AppColors.accentPrimary,
+        foregroundColor:
+            glass ? AppColors.glassDeep : AppColors.textPrimary,
       ),
     );
   }

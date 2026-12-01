@@ -106,7 +106,7 @@ class _YtTabAudioState extends State<YtTabAudio>
 
   // ─── Hiện sheet chọn chất lượng ──────────────────────
   void _showQualitySheet() {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: const Color(0xFF1A2235),
       shape: const RoundedRectangleBorder(

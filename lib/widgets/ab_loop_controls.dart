@@ -648,7 +648,7 @@ class _ExtendedControls extends StatelessWidget {
           label: 'Lưu',
           color: const Color(0xFFFFB300),
           onTap: () {
-            showModalBottomSheet(
+            showAppGlassModalSheet(
               context: context,
               isScrollControlled: true,
               backgroundColor: Colors.transparent,

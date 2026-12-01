@@ -49,7 +49,7 @@ class VocabQuickSaveSheet extends StatefulWidget {
     String example = '',
     String sourceContext = '',
   }) {
-    return showModalBottomSheet<VocabQuickSaveData>(
+    return showAppGlassModalSheet<VocabQuickSaveData>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

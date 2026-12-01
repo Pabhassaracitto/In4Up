@@ -39,7 +39,7 @@ Future<void> showUnderstandAiCoachSheet({
   UnderstandAiAskCallback? onAsk,
   VoidCallback? onOpenChat,
 }) async {
-  await showModalBottomSheet(
+  await showAppGlassModalSheet(
     context: context,
     backgroundColor: AppColors.surfaceModal,
     isScrollControlled: true,

@@ -17,7 +17,7 @@
 //                        AppRadius, materialTapTargetSize.padded)
 //   • Typography       : thang chữ thật + bảng đo "sàn 11sp"
 //   • Touch target     : các widget thật có nút/nút chọn ≥40pt
-//   • SafeArea sheet   : các sheet thật mở bằng showModalBottomSheet
+//   • SafeArea sheet   : các sheet thật mở bằng showAppGlassModalSheet
 //                        (useSafeArea: true, isScrollControlled: true)
 //   • 8 locale         : đổi Locale thật để xem chuỗi đã dịch
 //
@@ -659,7 +659,9 @@ class _SheetsSectionState extends State<_SheetsSection> {
   }
 
   void _openPdfSheet(BuildContext context) {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -679,7 +681,7 @@ class _SheetsSectionState extends State<_SheetsSection> {
           icon: Icons.vertical_align_bottom,
           title: 'SafeArea trong sheet',
           note:
-              'Mở từng sheet THẬT bên dưới. Tất cả dùng showModalBottomSheet với '
+              'Mở từng sheet THẬT bên dưới. Tất cả dùng showAppGlassModalSheet với '
               'useSafeArea: true + isScrollControlled: true ⇒ không bị tai thỏ / '
               'thanh home che, và kéo được khi nội dung dài.',
         ),

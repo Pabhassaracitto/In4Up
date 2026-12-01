@@ -23,7 +23,7 @@ class UnifiedKnowledgeSheet extends StatefulWidget {
   const UnifiedKnowledgeSheet({super.key, required this.word});
 
   static Future<void> show(BuildContext context, {required WordEntry word}) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

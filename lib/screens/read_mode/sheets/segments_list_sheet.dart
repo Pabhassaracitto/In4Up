@@ -13,7 +13,7 @@ class SegmentsListSheet {
 
   static void show(BuildContext context) {
     SafeHaptics.mediumImpact();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

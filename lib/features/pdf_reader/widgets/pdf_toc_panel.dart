@@ -181,7 +181,7 @@ Future<bool?> showPdfReadingNavigator({
   required ValueChanged<int> onSelectPage,
   PdfDocument? document,
 }) {
-  return showModalBottomSheet<bool>(
+  return showAppGlassModalSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.surfaceModal,

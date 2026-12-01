@@ -249,7 +249,7 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
               _skillChip(context.uiText('Nghe'), word.listen, const Color(0xFF66BB6A)),
               _skillChip(context.uiText('Đọc'), word.read, const Color(0xFFEF5350)),
               TextButton.icon(
-                onPressed: () => showModalBottomSheet(
+                onPressed: () => showAppGlassModalSheet(
                   context: context,
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,

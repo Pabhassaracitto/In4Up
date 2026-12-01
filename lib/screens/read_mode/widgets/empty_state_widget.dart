@@ -1,6 +1,7 @@
 // lib/screens/read_mode/widgets/empty_state_widget.dart
 // Thay toàn bộ nội dung cũ bằng redirect sang ReadLibraryScreen
 
+import '../../../core/theme/app_colors.dart';
 import 'package:in4up/core/language/localized_material.dart';
 
 import 'library_screen.dart';
@@ -219,10 +220,10 @@ class ReadEmptyState extends StatelessWidget {
   void _showManualInput(BuildContext context) {
     final controller = TextEditingController();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

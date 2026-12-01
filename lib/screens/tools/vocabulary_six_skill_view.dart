@@ -90,7 +90,7 @@ class _VocabularySixSkillViewState extends State<VocabularySixSkillView> {
   }
 
   Future<void> _chooseWord() async {
-    final id = await showModalBottomSheet<String>(
+    final id = await showAppGlassModalSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surfaceModal,

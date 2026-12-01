@@ -2,13 +2,14 @@
 
 import 'dart:async';
 
+import '../core/theme/app_colors.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../../providers/player_provider.dart';
-import '../../../providers/text_provider.dart';
-import '../../../services/youtube_download_service.dart';
+import '../providers/player_provider.dart';
+import '../providers/text_provider.dart';
+import 'youtube_download_service.dart';
 
 class YoutubeSheet extends StatefulWidget {
   final bool captionsFirst;
@@ -17,9 +18,9 @@ class YoutubeSheet extends StatefulWidget {
 
   static Future<String?> show(BuildContext context,
       {bool captionsFirst = false}) {
-    return showModalBottomSheet<String>(
+    return showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

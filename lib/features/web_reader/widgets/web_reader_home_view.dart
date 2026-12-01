@@ -1119,7 +1119,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
   }
 
   Future<void> _showCollectionSheet(WebCollection collection) async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

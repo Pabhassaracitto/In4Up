@@ -203,7 +203,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     final key = normalizeTipitakaWord(word);
     if (key.isEmpty || !mounted) return;
     final current = store.levelFor(key);
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -572,7 +574,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   }
 
   Future<void> _openSettings() async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -905,7 +909,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     _selectionSheetOpen = true;
     try {
       final isWord = !selectedText.trim().contains(RegExp(r'\s'));
-      final action = await showModalBottomSheet<String>(
+      final action = await showAppGlassModalSheet<String>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
         context: context,
         showDragHandle: true,
         builder: (context) => SafeArea(
@@ -1279,7 +1285,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     final db = await TipitakaDb.openReady();
     final outline = await TipitakaDb.getBookOutline(db, widget.bookId);
     if (!mounted) return;
-    final selected = await showModalBottomSheet<TipitakaSegment>(
+    final selected = await showAppGlassModalSheet<TipitakaSegment>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -1373,7 +1381,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
 
   void _showTechnicalDetails() {
     final index = _worklistBook.catalogIndex;
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -2043,7 +2053,9 @@ class _SectionBlock extends StatelessWidget {
                   ActionChip(
                     avatar: const Icon(Icons.info_outline, size: 16),
                     label: Text(context.uiText('Chú thích dị bản')),
-                    onPressed: () => showModalBottomSheet<void>(
+                    onPressed: () => showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: const Color(0xFF12283C),
                       context: context,
                       showDragHandle: true,
                       builder: (context) => SafeArea(

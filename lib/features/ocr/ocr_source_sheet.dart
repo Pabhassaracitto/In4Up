@@ -23,7 +23,7 @@ class OcrSourceSheet extends StatelessWidget {
 
   /// Mở sheet chọn nguồn. Trả về null nếu user đóng mà không chọn.
   static Future<OcrImageSource?> show(BuildContext context) {
-    return showModalBottomSheet<OcrImageSource>(
+    return showAppGlassModalSheet<OcrImageSource>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

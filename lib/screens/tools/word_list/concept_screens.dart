@@ -501,7 +501,7 @@ class ConceptDetailScreen extends StatelessWidget {
 
   Future<void> _addMemberSheet(
       BuildContext context, VocabularyProvider p, ConceptNode node) async {
-    final picked = await showModalBottomSheet<WordEntry>(
+    final picked = await showAppGlassModalSheet<WordEntry>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

@@ -2617,17 +2617,21 @@ class _MainShellState extends State<MainShell> {
     final isReader = _currentTab == _PrimaryTab.read && _readModeIndex == 0;
 
     return AppleGlassSurface(
+      layer: AppGlassLayer.bar,
       solidColor: AppColors.surfaceElevated,
       accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
-      sigma: 26,
-      glassAlpha: 0.40,
+      glassAlpha: 0.88,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      // Tắt gương: viền theo accent như cũ. Bật gương: mép ngọc bích Sara.
       border: Border(
         bottom: BorderSide(
           color: _isHome
               ? Colors.white.withValues(alpha: 0.16)
               : _currentAccent.withValues(alpha: 0.28),
         ),
+      ),
+      glassBorder: Border(
+        bottom: BorderSide(color: AppColors.borderJade),
       ),
       child: Row(
         children: [
@@ -3192,10 +3196,10 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       key: ValueKey('mode-switch-${_currentTab.name}-$selectedIndex'),
+      layer: AppGlassLayer.bar,
       solidColor: AppColors.surfaceElevated,
       accentTint: accent,
-      sigma: 22,
-      glassAlpha: 0.42,
+      glassAlpha: 0.88,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Row(
         children: [
@@ -3335,16 +3339,19 @@ class _MainShellState extends State<MainShell> {
           ];
 
     return AppleGlassSurface(
+      layer: AppGlassLayer.bar,
       solidColor: AppColors.surfaceElevated,
       accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
-      sigma: 26,
-      glassAlpha: 0.40,
+      glassAlpha: 0.88,
       border: Border(
         top: BorderSide(
           color: _isHome
               ? Colors.white.withValues(alpha: 0.16)
               : _currentAccent.withValues(alpha: 0.28),
         ),
+      ),
+      glassBorder: Border(
+        top: BorderSide(color: AppColors.borderJade),
       ),
       child: SafeArea(
         top: false,

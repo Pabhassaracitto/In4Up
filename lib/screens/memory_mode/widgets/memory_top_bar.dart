@@ -99,7 +99,7 @@ class MemoryTopBar extends StatelessWidget {
   }
 
   void _showSortMenu(BuildContext context, MemoryController controller) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

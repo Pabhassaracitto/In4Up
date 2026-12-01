@@ -14,6 +14,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../../features/tts/widgets/tts_settings_section.dart';
 
@@ -31,11 +32,24 @@ class ReadVoiceSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: trang cài đặt dùng chung nền ánh thủy triều + AppBar
+    // kính Sara khi bật hiệu ứng gương (tắt ⇒ y hệt giao diện cũ).
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
       backgroundColor: AppColors.bgBase,
+      extendBodyBehindAppBar: false,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor:
+            glassOn ? Colors.transparent : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
+        foregroundColor: AppColors.ivory,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
@@ -55,16 +69,19 @@ class ReadVoiceSettingsPage extends StatelessWidget {
           ),
         ),
       ),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: const SingleChildScrollView(
-              key: Key('read-voice-settings-scroll'),
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 36),
-              child: TtsSettingsSection(
-                primaryColor: AppColors.accentRead,
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: const SingleChildScrollView(
+                key: Key('read-voice-settings-scroll'),
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 36),
+                child: TtsSettingsSection(
+                  primaryColor: AppColors.accentRead,
+                ),
               ),
             ),
           ),

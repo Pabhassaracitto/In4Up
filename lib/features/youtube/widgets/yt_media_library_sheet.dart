@@ -7,6 +7,7 @@
 //   2. Xoá từng video / xoá hết khi sắp đầy bộ nhớ.
 //   3. Nạp lại vào tab Đọc (phụ đề + âm thanh cùng lúc nếu có đủ cặp).
 
+import '../../../core/theme/app_colors.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -22,10 +23,10 @@ import '../services/yt_read_bridge.dart';
 import '../services/yt_learning_settings_service.dart';
 
 Future<void> showYtMediaLibrarySheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF161B22),
+    backgroundColor: AppColors.surfaceModal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
@@ -202,7 +203,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161B22),
+        backgroundColor: AppColors.surfaceModal,
         title: Text(context.uiText('Xoá tất cả file đã tải?')),
         content: Text(
           context.uiText(

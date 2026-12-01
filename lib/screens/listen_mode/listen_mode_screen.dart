@@ -646,7 +646,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
     if (player == null) return;
     final hasA = player.pendingLoopA != null;
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

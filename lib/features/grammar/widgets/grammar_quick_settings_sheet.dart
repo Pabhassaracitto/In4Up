@@ -65,7 +65,7 @@ class GrammarQuickSettingsSheet extends StatefulWidget {
     required Future<void> Function(bool visible) onToggleLegend,
     required Future<void> Function() onShowAllCategories,
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

@@ -1141,7 +1141,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
   }
 
   void _showSetLoopGuide(BuildContext context) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

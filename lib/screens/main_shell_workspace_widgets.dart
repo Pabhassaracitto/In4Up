@@ -7,6 +7,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 
 import '../widgets/collapsible_action_bar.dart';
 import '../widgets/workspace_navigation/workspace_action_button.dart';
@@ -34,17 +35,13 @@ class WorkspaceHeaderSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // GLASS-SYNC-001: header không gian làm việc dùng chung kính Sara với
+    // AppBar thay vì `#101827` đặc; tắt gương ⇒ nền đặc y như cũ.
+    return AppGlassWorkspaceHeader(
       key: const Key('workspace-context-header'),
+      accent: accent,
+      // Giữ đúng hành vi cũ: header luôn giãn hết bề ngang.
       width: double.infinity,
-      // AUDIT-2026-10-20 (mục 5): padding gọn hơn để dành chỗ cho nội dung.
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF101827),
-        border: Border(
-          bottom: BorderSide(color: accent.withValues(alpha: 0.14)),
-        ),
-      ),
       child: child,
     );
   }

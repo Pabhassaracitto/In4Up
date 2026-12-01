@@ -92,7 +92,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
     String? current,
     void Function(String?) onPick,
   ) async {
-    final chosen = await showModalBottomSheet<String?>(
+    final chosen = await showAppGlassModalSheet<String?>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -139,7 +139,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
   }
 
   Future<void> _addToPlaylist(AudioLibraryEntry entry) async {
-    await showModalBottomSheet(
+    await showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
@@ -206,7 +206,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
               _IconPill(
                 icon: Icons.queue_music,
                 tooltip: context.uiText('Playlist'),
-                onTap: () => showModalBottomSheet(
+                onTap: () => showAppGlassModalSheet(
                   context: context,
                   backgroundColor: AppColors.surfaceModal,
                   isScrollControlled: true,

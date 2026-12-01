@@ -210,7 +210,7 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
 
   /// Chọn ngôn ngữ NGUỒN: 'Tự nhận diện' + toàn bộ catalog.
   Future<void> _pickSource() async {
-    final selected = await showModalBottomSheet<String>(
+    final selected = await showAppGlassModalSheet<String>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

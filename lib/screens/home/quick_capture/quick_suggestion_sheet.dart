@@ -26,7 +26,7 @@ class QuickSuggestionSheet extends StatefulWidget {
   const QuickSuggestionSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

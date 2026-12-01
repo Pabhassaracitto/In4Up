@@ -27,7 +27,7 @@ class ReviewSettingsSheet extends StatefulWidget {
     required Map<MemoryStage, int> stageDistribution,
     required ValueChanged<ReviewSettings> onStart,
   }) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,

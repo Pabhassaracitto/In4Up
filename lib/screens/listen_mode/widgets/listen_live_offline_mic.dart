@@ -137,7 +137,7 @@ class _ListenLiveOfflineMicState extends material.State<ListenLiveOfflineMic>
 
   /// Bottom sheet chọn ngôn ngữ (Parakeet phục vụ 25 ngôn ngữ châu Âu).
   Future<String?> _pickLanguage() {
-    return material.showModalBottomSheet<String>(
+    return showAppGlassModalSheet<String>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       builder: (sheetContext) => material.SafeArea(

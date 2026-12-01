@@ -165,7 +165,7 @@ class PhonemeDisplay extends StatelessWidget {
     final description = CMUDictionaryService.getPhonemeDescription(ps.phoneme);
     final examples = CMUDictionaryService.getPhonemeExamples(ps.phoneme);
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(

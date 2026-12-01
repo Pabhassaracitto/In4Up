@@ -38,7 +38,7 @@ class WebExtractionBatchSheet extends StatefulWidget {
     required bool fromSelection,
     WebExtractionDraft? initialDraft,
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

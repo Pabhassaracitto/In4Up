@@ -619,7 +619,7 @@ class _MoreButton extends StatelessWidget {
   }
 
   void _showOptionsSheet(BuildContext context) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
@@ -951,7 +951,7 @@ class _TtsLanguageSelector extends StatelessWidget {
   }
 
   Future<void> _openLanguageSheet(BuildContext context) async {
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showAppGlassModalSheet<String>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

@@ -42,7 +42,7 @@ class SelectionSaveSheet {
     VocabContext Function(String sampleText)? contextBuilder,
     bool batchMode = false,
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,

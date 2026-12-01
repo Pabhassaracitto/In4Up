@@ -13,7 +13,7 @@ nhánh đích trong phần giới thiệu bên dưới. Không coi đây là ngh
 - **1002** file Dart; **407.755** dòng trong `lib/`; **474** file `*_test.dart`.
 - **87** file ADR; **57** mục trong PLAN; **26** bộ ARB; **634** key.
 - **29** module nghiệp vụ; **589 file** trong features; **7.573** dòng native; 15 workflow.
-- Lộ trình: **106** thẻ đang làm; CI/review/QA theo từng thẻ.
+- Lộ trình: **105** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
 ---

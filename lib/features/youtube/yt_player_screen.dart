@@ -7,14 +7,12 @@
 // • Tab TỪ: Known 36 / Learning 3 / Ignored 7, rank filter
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 // YT-AUDIT-02 (IN4-98): chế độ "Làm mờ bản dịch" KHÔNG còn dùng
 // `dart:ui` (MaskFilter / ImageFilter). Cả hai cách đó đều hỏng trên máy thật
 // (xem chú thích tại `_buildTranslationLine`); giờ làm mờ bằng
 // `TextStyle.shadows` — thuần Flutter, chạy được trên mọi backend.
 
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
@@ -43,6 +41,7 @@ import 'services/yt_prepare_plan.dart';
 import 'services/yt_read_aloud_controller.dart';
 import 'services/yt_read_aloud_sequence.dart';
 import 'services/yt_sentence_segmenter.dart';
+import 'services/yt_word_state_store.dart';
 import 'services/yt_service.dart';
 import 'widgets/yt_lexa_chat_tab.dart';
 import 'widgets/yt_media_library_sheet.dart';
@@ -250,7 +249,6 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
   // ── Word knowledge ────────────────────────────────────────
   final Map<String, WordState> _wordStates = {};
   bool _looping = false;
-  static const _kWordBox = 'yt_lr_word_states';
 
   // ── YT-LR-002: cài đặt học tập (IN4-88) ───────────────────
   /// Cài đặt phụ đề/bố cục/ngưỡng tần suất — lưu toàn cục, áp dụng mọi video.
@@ -303,6 +301,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
     // `FlutterTtsServiceImpl` cũng bọc đúng singleton đó (`app_tts.TtsService()`)
     // ⇒ vẫn dùng CHUNG giọng/engine/cài đặt với tab Đọc.
     _readAloud = YtReadAloudController(_tts)..addListener(_onReadAloudChanged);
+    YtWordStateStore.instance.addListener(_onWordStatesChanged);
     unawaited(_loadWordStates());
     unawaited(_loadSettings());
     unawaited(_loadRealSubtitles());
@@ -511,6 +510,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
 
   @override
   void dispose() {
+    YtWordStateStore.instance.removeListener(_onWordStatesChanged);
     _timer?.cancel();
     _errWatchdog?.cancel();
     _loadWatchdog?.cancel();
@@ -902,42 +902,37 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
 
   Future<void> _loadWordStates() async {
     try {
-      if (!Hive.isBoxOpen(_kWordBox)) {
-        await Hive.openBox<String>(_kWordBox);
-      }
-      final raw = Hive.box<String>(_kWordBox).get('map');
-      if (raw == null || raw.isEmpty) return;
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return;
-      decoded.forEach((key, value) {
-        final k = key.toString().toLowerCase();
-        final label = value.toString();
-        if (label == 'known') {
-          _wordStates[k] = WordState.known;
-        } else if (label == 'learning') {
-          _wordStates[k] = WordState.learning;
-        } else if (label == 'ignored') {
-          _wordStates[k] = WordState.ignored;
-        }
-      });
-      if (mounted) setState(() {});
+      await YtWordStateStore.instance.refresh();
     } catch (e) {
       debugPrint('yt_lr load word states: $e');
     }
   }
 
-  Future<void> _persistWordStates() async {
-    try {
-      if (!Hive.isBoxOpen(_kWordBox)) {
-        await Hive.openBox<String>(_kWordBox);
+  void _onWordStatesChanged() {
+    if (!mounted) return;
+    final states = YtWordStateStore.instance.states;
+    setState(() {
+      _wordStates
+        ..clear()
+        ..addAll(states);
+      for (final line in _lines) {
+        for (final word in line.words) {
+          final key = word.text.toLowerCase().trim();
+          var state = states[key] ?? WordState.unknown;
+          if (state == WordState.unknown && VocabularyBridge.hasWord(key)) {
+            state = WordState.learning;
+          }
+          word.state = state;
+        }
       }
-      final map = <String, String>{};
-      _wordStates.forEach((k, v) {
-        if (v != WordState.unknown) map[k] = v.name;
-      });
-      await Hive.box<String>(_kWordBox).put('map', jsonEncode(map));
+    });
+  }
+
+  Future<void> _persistWordState(String word, WordState state) async {
+    try {
+      await YtWordStateStore.instance.setStateFor(word, state);
     } catch (e) {
-      debugPrint('yt_lr persist word states: $e');
+      debugPrint('yt_lr persist word state: $e');
     }
   }
 
@@ -1197,7 +1192,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
         }
       }
     });
-    unawaited(_persistWordStates());
+    unawaited(_persistWordState(word, state));
     _syncSharedDifficulty(word, state);
     if (state == WordState.learning) {
       final line = _lines.isEmpty

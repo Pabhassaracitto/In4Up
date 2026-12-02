@@ -2,6 +2,10 @@ import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 
+import '../../dictionary/widgets/dictionary_selection_action.dart';
+import '../../youtube/services/yt_word_state_store.dart';
+import 'video_cue_word_states.dart';
+
 /// A local selection over one cue. It never writes to the Read document or
 /// modifies the source subtitle. A collapsed selection translates the cue.
 class VideoCueStudySheet extends StatefulWidget {
@@ -10,11 +14,13 @@ class VideoCueStudySheet extends StatefulWidget {
     required this.text,
     required this.onDictionary,
     required this.onTranslate,
+    this.wordStateStore,
   });
 
   final String text;
   final ValueChanged<String> onDictionary;
   final ValueChanged<String> onTranslate;
+  final YtWordStateStore? wordStateStore;
 
   @override
   State<VideoCueStudySheet> createState() => _VideoCueStudySheetState();
@@ -49,9 +55,17 @@ class _VideoCueStudySheetState extends State<VideoCueStudySheet> {
             const SizedBox(height: 12),
             Flexible(
               child: SingleChildScrollView(
-                child: material.SelectableText(
-                  widget.text,
-                  onSelectionChanged: _selectionChanged,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    material.SelectableText(widget.text, onSelectionChanged: _selectionChanged),
+                    if (_selection != null && widget.wordStateStore != null &&
+                        dictionarySelectionQuery(_selection!) != null) ...[
+                      const SizedBox(height: 12),
+                      VideoCueWordStates(selection: _selection!, store: widget.wordStateStore!),
+                    ],
+                  ],
                 ),
               ),
             ),

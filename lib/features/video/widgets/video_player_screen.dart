@@ -20,6 +20,7 @@ import '../../../utils/system_insets.dart';
 import '../../dictionary/widgets/dictionary_selection_action.dart';
 import '../../media_tools/media_export_actions.dart';
 import '../../translation/translation_service.dart';
+import '../../youtube/services/yt_word_state_store.dart';
 import '../models/video_ab_loop_state.dart';
 import '../models/video_info.dart';
 import '../services/subtitle_parser.dart';
@@ -403,6 +404,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           isScrollControlled: true,
           builder: (sheetContext) => VideoCueStudySheet(
             text: text,
+            wordStateStore: YtWordStateStore.instance,
             onDictionary: (selection) => openDictionarySelection(
               sheetContext, selection, source: 'video_subtitle',
             ),

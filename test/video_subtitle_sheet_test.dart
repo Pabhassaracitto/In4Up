@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/features/video/services/subtitle_parser.dart';
+import 'package:in4up/features/video/services/video_cue_translation_session.dart';
 import 'package:in4up/features/video/widgets/video_subtitle_sheet.dart';
+import 'package:in4up/features/video/widgets/video_subtitle_overlay.dart';
 import 'package:video_player/video_player.dart';
 
 void main() {
@@ -40,6 +42,17 @@ void main() {
         expect(AppUITranslations.translate(key, locale), isNot(key), reason: '$locale: $key');
       }
     }
+  });
+
+  testWidgets('overlay displays original and optional translated text verbatim', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: VideoSubtitleOverlay(
+      text: 'Lời gốc', translation: 'Translated text',
+    ))));
+    expect(find.text('Lời gốc'), findsOneWidget);
+    expect(find.text('Translated text'), findsOneWidget);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: VideoSubtitleOverlay(text: 'Lời gốc'))));
+    expect(find.text('Lời gốc'), findsOneWidget);
+    expect(find.text('Translated text'), findsNothing);
   });
 
   testWidgets('highlights the current cue and seeks to a tapped sentence',
@@ -113,6 +126,42 @@ void main() {
     ]));
     expect(find.text('Translated: First sentence'), findsNothing);
     expect(find.text('Changed sentence'), findsOneWidget);
+  });
+
+  testWidgets('snapshot survives reopening and hiding is shared with overlay', (tester) async {
+    final player = ValueNotifier<VideoPlayerValue>(
+      const VideoPlayerValue(duration: Duration(seconds: 10), position: Duration(seconds: 1)),
+    );
+    addTearDown(player.dispose);
+    VideoCueTranslationSnapshot? snapshot;
+    var calls = 0;
+    Widget buildSheet() => MaterialApp(home: Scaffold(body: VideoSubtitleSheet(
+      cues: cues,
+      player: player,
+      onSeek: (_) {},
+      translationKey: 'AUTO|VI',
+      initialTranslation: snapshot,
+      onTranslationChanged: (value) => snapshot = value,
+      translateCue: (text) async { calls++; return 'Translated: $text'; },
+    )));
+    await tester.pumpWidget(buildSheet());
+    await tester.tap(find.byIcon(Icons.translate));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Translate').last);
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(snapshot!.atPosition(cues, 'AUTO|VI', const Duration(seconds: 1)), 'Translated: First sentence');
+    await tester.tap(find.text('Hide translation'));
+    await tester.pump();
+    expect(snapshot!.atPosition(cues, 'AUTO|VI', const Duration(seconds: 1)), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(buildSheet());
+    expect(find.text('Translated: First sentence'), findsNothing);
+    await tester.tap(find.text('Show translation'));
+    await tester.pump();
+    expect(find.text('Translated: First sentence'), findsOneWidget);
+    expect(snapshot!.atPosition(cues, 'AUTO|VI', const Duration(seconds: 1)), 'Translated: First sentence');
+    expect(calls, 2, reason: 'reopening the sheet must not issue translation requests');
   });
 
   testWidgets('study and seek are distinct actions for each cue', (tester) async {

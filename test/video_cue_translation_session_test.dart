@@ -2,8 +2,41 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/video/services/video_cue_translation_session.dart';
+import 'package:in4up/features/video/services/subtitle_parser.dart';
 
 void main() {
+  test('snapshot follows the same cue clock and rejects stale source or language', () {
+    final cues = <SubtitleCue>[
+      const SubtitleCue(start: Duration(seconds: 1), end: Duration(seconds: 3), text: 'one'),
+      const SubtitleCue(start: Duration(seconds: 5), end: Duration(seconds: 7), text: 'two'),
+    ];
+    final snapshot = VideoCueTranslationSnapshot(
+      cues: cues, languageKey: 'AUTO|VI', translations: ['một', 'hai'], visible: true,
+    );
+    expect(snapshot.atPosition(cues, 'AUTO|VI', const Duration(seconds: 1)), 'một');
+    expect(snapshot.atPosition(cues, 'AUTO|VI', const Duration(seconds: 3)), isNull);
+    expect(snapshot.atPosition(cues, 'AUTO|VI', const Duration(seconds: 5)), 'hai');
+    expect(snapshot.atPosition(cues, 'AUTO|EN', const Duration(seconds: 5)), isNull);
+    expect(snapshot.atPosition(List<SubtitleCue>.of(cues), 'AUTO|VI', const Duration(seconds: 5)), isNull);
+    final hidden = VideoCueTranslationSnapshot(
+      cues: cues, languageKey: 'AUTO|VI', translations: ['một', 'hai'], visible: false,
+    );
+    expect(hidden.atPosition(cues, 'AUTO|VI', const Duration(seconds: 1)), isNull);
+    cues[1] = const SubtitleCue(start: Duration(seconds: 5), end: Duration(seconds: 7), text: 'changed');
+    expect(snapshot.atPosition(cues, 'AUTO|VI', const Duration(seconds: 5)), isNull);
+  });
+
+  test('initial translations are copied and retry only fills gaps', () async {
+    final values = <String?>['một', null];
+    final session = VideoCueTranslationSession(['one', 'two'], initial: values);
+    addTearDown(session.dispose);
+    values[0] = 'changed';
+    final seen = <String>[];
+    await session.start((text) async { seen.add(text); return 'hai'; });
+    expect(seen, ['two']);
+    expect(session.translations, ['một', 'hai']);
+  });
+
   test('progressive results are retained; retry touches only failed cues', () async {
     final session = VideoCueTranslationSession(['one', 'two', 'three']);
     addTearDown(session.dispose);

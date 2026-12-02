@@ -10452,4 +10452,92 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '紅潤童顏 · 粉白蓮瓣髮絲與金色蓮蓬冠',
     'si': 'රෝස කම්මුල් කුමරු · රෝස-සුදු නෙළුම් පෙති සහ රන් නෙළුම් කෙමිය',
   },
+  // ── BG-TASK-001 — nhiệm vụ chạy nền (import từ điển/pack) ────────────
+  'Đang nhập từ điển…': {
+    'en': 'Importing dictionary…',
+    'hi': 'डिक्शनरी आयात हो रही है…',
+    'zh': '正在导入词典…',
+    'zh_TW': '正在匯入詞典…',
+    'si': 'ශබ්දකෝෂය ආයාත වෙමින්…',
+  },
+  'Đang chọn nguồn…': {
+    'en': 'Picking source…',
+    'hi': 'स्रोत चुना जा रहा है…',
+    'zh': '正在选择来源…',
+    'zh_TW': '正在選擇來源…',
+    'si': 'මූලාශ්‍රය තෝරනු ලැබෙමින්…',
+  },
+  'Nhiệm vụ đang chạy nền': {
+    'en': 'Background tasks',
+    'hi': 'बैकग्राउंड कार्य',
+    'zh': '后台任务',
+    'zh_TW': '背景工作',
+    'si': 'පසුබිම් කාර්යයන්',
+  },
+  'Không có nhiệm vụ nào.': {
+    'en': 'No tasks.',
+    'hi': 'कोई कार्य नहीं।',
+    'zh': '没有任务。',
+    'zh_TW': '沒有工作。',
+    'si': 'කාර්යයක් නැත.',
+  },
+  'Xoá tất cả': {
+    'en': 'Clear all',
+    'hi': 'सब साफ़ करें',
+    'zh': '全部清除',
+    'zh_TW': '全部清除',
+    'si': 'සියල්ල මකන්න',
+  },
+  'Đã huỷ': {
+    'en': 'Cancelled',
+    'hi': 'रद्द किया गया',
+    'zh': '已取消',
+    'zh_TW': '已取消',
+    'si': 'අවලංගු කරන ලදී',
+  },
+  // ── CABIN-BG-EXIT-001 — phiên dừng khi thoát app + ghi chú bong bóng ─
+  'Phiên trước đã dừng khi bạn thoát app — Android ngắt tiến trình nên không thu âm tiếp được. Bản ghi & transcript đã được lưu; nhấn Bắt đầu để chạy lại. Khi chỉ thu nhỏ app thì phiên vẫn chạy bình thường.': {
+    'en': 'The previous session stopped when you exited the app — Android terminated the process, so audio capture cannot continue. Your recording & transcript are saved; press Start to run again. Minimising the app (without exiting) keeps the session running.',
+    'hi': 'पिछला सेशन बंद हो गया क्योंकि आपने ऐप से बाहर निकले — Android ने प्रोसेस रोक दी, इसलिए ऑडियो कैप्चर जारी नहीं रह सकता। आपकी रिकॉर्डिंग और ट्रांसक्रिप्ट सुरक्षित हैं; दोबारा चलाने के लिए Start दबाएँ। ऐप को बिना बंद किए छोटा करने पर सेशन चलता रहता है।',
+    'zh': '上一个会话在您退出应用时已停止——Android 终止了进程，无法继续采集音频。录音和文字记录已保存；按“开始”可重新运行。仅将应用最小化（不退出）时会话仍正常运行。',
+    'zh_TW': '上一個工作階段在您退出應用程式時已停止——Android 終止了處理程序，無法繼續擷取音訊。錄音與文字記錄已保存；按「開始」可重新執行。僅將應用程式最小化（不退出）時工作階段仍正常運行。',
+    'si': 'ඔබ යෙදුමෙන් පිටව ගිය විට පෙර සැසිය නතර විය — Android විසින් ක්‍රියාවලිය නවතා ඇති නිසා ශ්‍රව්‍ය ග්‍රහණය දිගටම කළ නොහැක. ඔබේ පටිගත කිරීම හා ලේඛනය සුරකින ලදී; නැවත ධාවනයට ආරම්භ ඔබන්න. යෙදුම අවම කිරීමෙන් (පිටව නොගොස්) සැසිය සාමාන්‍ය පරිදි ධාවනය වේ.',
+  },
+  'Bong bóng vẫn chạy khi bạn thu nhỏ app hoặc sang ứng dụng khác. Vuốt tắt app khỏi đa nhiệm sẽ dừng phiên (giới hạn Android) — bản ghi vẫn được lưu và app sẽ nhắc lưu ở lần mở sau.': {
+    'en': 'The bubble keeps running while the app is minimised or you switch to another app. Swiping the app away from Recents stops the session (an Android limit) — the recording is kept and the app will prompt to save on next launch.',
+    'hi': 'ऐप छोटा करने या दूसरे ऐप पर जाने पर भी बबल चलता रहता है। रीसेंट्स से ऐप को स्वाइप करने पर सेशन रुक जाता है (Android की सीमा) — रिकॉर्डिंग सुरक्षित रहती है और अगली बार खुलने पर ऐप सेव करने के लिए कहेगा।',
+    'zh': '将应用最小化或切换到其他应用时，气泡仍会继续运行。从最近任务中划掉应用会停止会话（Android 限制）——录音仍会保存，下次打开时应用会提示保存。',
+    'zh_TW': '將應用程式最小化或切換到其他應用程式時，氣泡仍會繼續執行。從最近使用中劃掉應用程式會停止工作階段（Android 限制）——錄音仍會保存，下次開啟時應用程式會提示保存。',
+    'si': 'යෙදුම අවම කළ විට හෝ වෙනත් යෙදුමකට මාරු වූ විට බුබ්බලය ධාවනය වෙමින් පවතී. මෑත ලැයිස්තුවෙන් යෙදුම ස්වයිප් කිරීමෙන් සැසිය නතර වේ (Android සීමාවකි) — පටිගත කිරීම සුරැකෙන අතර ඊළඟ විවෘත කිරීමේදී යෙදුම සුරැකීමට ඉල්ලා සිටියි.',
+  },
+  // ── GLIB-EMPTY-001 — catalog stale notice ────────────────────────────
+  'Chưa tải được danh mục mới — đang hiển thị bản đã lưu. Kiểm tra mạng rồi thử lại.': {
+    'en': 'Could not load a fresh catalogue — showing the saved copy. Check your connection and retry.',
+    'hi': 'नया कैटलॉग लोड नहीं हो सका — सहेजी गई प्रति दिखा रहे हैं। कनेक्शन जाँचें और फिर से प्रयास करें।',
+    'zh': '无法加载最新目录——正在显示已保存的副本。请检查网络后重试。',
+    'zh_TW': '無法載入最新目錄——正在顯示已保存的副本。請檢查網路後重試。',
+    'si': 'නව නාමාවලියක් පූරණය කළ නොහැක — සුරැකි පිටපත පෙන්වමින්. සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+  },
+  // ── NHỚ-WORKSPACE-010 — chip tab Nhớ ────────────────────────────────
+  'Thống kê từ': {
+    'en': 'Word stats',
+    'hi': 'शब्द आँकड़े',
+    'zh': '单词统计',
+    'zh_TW': '單字統計',
+    'si': 'වචන සංඛ්‍යාලේඛන',
+  },
+  'Tam giác': {
+    'en': 'Triangle',
+    'hi': 'त्रिभुज',
+    'zh': '三角',
+    'zh_TW': '三角',
+    'si': 'ත්‍රිකෝණය',
+  },
+  'Venn': {
+    'en': 'Venn',
+    'hi': 'वेन',
+    'zh': '维恩图',
+    'zh_TW': '文氏圖',
+    'si': 'වෙන්',
+  },
 };

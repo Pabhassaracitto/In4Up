@@ -49,10 +49,19 @@ List<TipitakaSpeechChunk> tipitakaSpeechChunks({
   required TipitakaDisplayMode mode,
   required String translationLanguage,
   bool includeEnglish = false,
+  // TPI-LEARN-002 F4 — phát âm độc lập hiển thị: map audioMode sang «mode»
+  // tương ứng rồi chạy đúng đường cũ (hàm thuần Dart, unit test được).
+  TipitakaAudioMode audioMode = TipitakaAudioMode.followDisplay,
 }) {
+  final effectiveMode = switch (audioMode) {
+    TipitakaAudioMode.followDisplay => mode,
+    TipitakaAudioMode.paliOnly => TipitakaDisplayMode.paliOnly,
+    TipitakaAudioMode.translationOnly => TipitakaDisplayMode.translationOnly,
+    TipitakaAudioMode.bilingual => TipitakaDisplayMode.bilingual,
+  };
   final chunks = <TipitakaSpeechChunk>[];
   final pali = cleanTipitakaText(segment.canonicalPaliText).trim();
-  if (mode != TipitakaDisplayMode.translationOnly && pali.isNotEmpty) {
+  if (effectiveMode != TipitakaDisplayMode.translationOnly && pali.isNotEmpty) {
     final prepared = preparePaliForTts(pali).trim();
     if (prepared.isNotEmpty) {
       chunks.add(TipitakaSpeechChunk(
@@ -66,7 +75,7 @@ List<TipitakaSpeechChunk> tipitakaSpeechChunks({
     }
   }
 
-  if (mode != TipitakaDisplayMode.paliOnly) {
+  if (effectiveMode != TipitakaDisplayMode.paliOnly) {
     var language = translationLanguage.trim().toLowerCase().replaceAll('_', '-');
     var translation = cleanTipitakaText(segment.translationFor(language)).trim();
     if (translation.isEmpty) {

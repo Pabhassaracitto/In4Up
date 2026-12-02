@@ -2424,6 +2424,27 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
   'Chế độ đọc': {
     'en': 'Reading mode',
   },
+  // TPI-LEARN-002 F4 — «Ngôn ngữ phát âm» (Tipiṭaka): âm thanh độc lập hiển thị.
+  'Ngôn ngữ phát âm': {
+    'en': 'Spoken language',
+    'hi': 'बोलने की भाषा',
+    'zh': '朗读语言',
+    'zh_TW': '朗讀語言',
+    'si': 'කථන භාෂාව',
+    'my': 'ထုတ်ဖော်ပြောဆိုသည့် ဘာသာစကား',
+    'th': 'ภาษาที่ออกเสียง',
+    'ja': '読み上げ言語',
+  },
+  'Theo hiển thị': {
+    'en': 'Follow display',
+    'hi': 'डिस्प्ले के अनुसार',
+    'zh': '跟随显示',
+    'zh_TW': '跟隨顯示',
+    'si': 'පෙන්වීම අනුව',
+    'my': 'ပြသမှုအတိုင်း',
+    'th': 'ตามการแสดงผล',
+    'ja': '表示に合わせる',
+  },
   'Kèm thêm English': {
     'en': 'Include English',
   },

@@ -14,6 +14,24 @@ enum TipitakaDisplayMode {
   translationOnly,
 }
 
+/// What the voice speaks, independently of what is on screen
+/// (TPI-LEARN-002 F4 — «Ngôn ngữ phát âm»): the reader may show one
+/// surface while the audio follows another.
+enum TipitakaAudioMode {
+  /// Speak exactly what the current display mode shows (default, the
+  /// behaviour before this option existed).
+  followDisplay,
+
+  /// Speak canonical Pāli only, whatever is visible.
+  paliOnly,
+
+  /// Speak the primary translation only.
+  translationOnly,
+
+  /// Pāli then translation, whatever is visible.
+  bilingual,
+}
+
 /// Reader-local color surface. It overrides the app theme only inside the
 /// reader subtree, like the sepia/night modes of professional e-readers.
 enum TipitakaReadingTheme { system, light, sepia, dark }
@@ -57,6 +75,7 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   static const _kApparatusInline = 'tipitaka.reader.apparatus_inline';
   static const _kWordDifficulty = 'tipitaka.reader.word_difficulty';
   static const _kFadeKnownWords = 'tipitaka.reader.fade_known_words';
+  static const _kAudioMode = 'tipitaka.reader.audio_mode';
 
   static const minFontScale = 0.8;
   static const maxFontScale = 1.6;
@@ -70,8 +89,10 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   bool _apparatusInline = false;
   bool _wordDifficultyEnabled = false;
   bool _fadeKnownWords = false;
+  TipitakaAudioMode _audioMode = TipitakaAudioMode.followDisplay;
 
   TipitakaDisplayMode get displayMode => _displayMode;
+  TipitakaAudioMode get audioMode => _audioMode;
   String get primaryLanguage => _primaryLanguage;
   bool get englishSecondary => _englishSecondary;
   double get fontScale => _fontScale;
@@ -105,6 +126,13 @@ class TipitakaReaderAppearance extends ChangeNotifier {
       _wordDifficultyEnabled =
           prefs.getBool(_kWordDifficulty) ?? false;
       _fadeKnownWords = prefs.getBool(_kFadeKnownWords) ?? false;
+      // TPI-LEARN-002 F4 — key mới (mặc định followDisplay); index ngoài
+      // biên (prefs cũ/lỗi) clamp về mặc định an toàn.
+      final audioIndex = (prefs.getInt(_kAudioMode) ??
+              TipitakaAudioMode.followDisplay.index)
+          .clamp(0, TipitakaAudioMode.values.length - 1)
+          .toInt();
+      _audioMode = TipitakaAudioMode.values[audioIndex];
     } catch (_) {
       // Preferences are best-effort: keep in-memory defaults on failure.
     }
@@ -173,6 +201,14 @@ class TipitakaReaderAppearance extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ngôn ngữ phát âm độc lập hiển thị (TPI-LEARN-002 F4).
+  set audioMode(TipitakaAudioMode value) {
+    if (value == _audioMode) return;
+    _audioMode = value;
+    _persist();
+    notifyListeners();
+  }
+
   /// Restores factory defaults (bilingual, Vietnamese, 100%, system theme).
   void reset() {
     _displayMode = TipitakaDisplayMode.bilingual;
@@ -183,6 +219,7 @@ class TipitakaReaderAppearance extends ChangeNotifier {
     _apparatusInline = false;
     _wordDifficultyEnabled = false;
     _fadeKnownWords = false;
+    _audioMode = TipitakaAudioMode.followDisplay;
     _persist();
     notifyListeners();
   }
@@ -199,6 +236,7 @@ class TipitakaReaderAppearance extends ChangeNotifier {
       await prefs.setBool(_kApparatusInline, _apparatusInline);
       await prefs.setBool(_kWordDifficulty, _wordDifficultyEnabled);
       await prefs.setBool(_kFadeKnownWords, _fadeKnownWords);
+      await prefs.setInt(_kAudioMode, _audioMode.index);
     } catch (_) {
       // Persistence failures must never break reading.
     }

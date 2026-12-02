@@ -106,6 +106,39 @@ T readEnumFromName<T>(
 bool _boolFrom(Object? value, bool fallback) =>
     value is bool ? value : fallback;
 
+/// READ-FONT-001 (owner 2026-11-24) — font chữ của VÙNG ĐỌC.
+///
+/// Chỉ có font đã đóng gói sẵn trong app. Noto Serif vốn đã nằm trong
+/// `pubspec.yaml` cho Tipiṭaka (`NotoSerifTipitaka`), nên chọn font có chân
+/// KHÔNG làm APK nặng thêm một byte nào — đúng nguyên tắc: không thêm
+/// dependency cho một lựa chọn hiển thị.
+///
+/// KHÔNG có OpenDyslexic: nó cần file font mới (≈ 40 KB mỗi weight) và cần
+/// xin phép phân phối riêng. Sẽ thêm khi thật sự có asset, thay vì để một
+/// lựa chọn "chết" trong menu.
+enum ReadFontFamily {
+  /// Font hệ thống (Roboto/SF) — mặc định, hành vi cũ.
+  sans('sans', null),
+
+  /// Có chân — dễ đọc hơn với văn bản dài, cảm giác "sách giấy".
+  serif('serif', 'NotoSerifTipitaka');
+
+  const ReadFontFamily(this.storageValue, this.fontFamily);
+
+  /// Giá trị ghi xuống storage (không đổi tên về sau — dữ liệu người dùng).
+  final String storageValue;
+
+  /// `fontFamily` của Flutter; `null` = để hệ thống chọn.
+  final String? fontFamily;
+
+  static ReadFontFamily fromStorage(String? raw) {
+    for (final f in ReadFontFamily.values) {
+      if (f.storageValue == raw) return f;
+    }
+    return ReadFontFamily.sans;
+  }
+}
+
 class ReadChromeLayout {
   const ReadChromeLayout({
     this.sourceState = ReadChromeGroupState.collapsed,

@@ -38,5 +38,29 @@ class ReadChromeLayoutStore {
     await StorageService().saveReadChromeLayout(next);
   }
 
+  /// READ-DOCK-GHOST-001 (owner 2026-11-24) — đóng panel và **không** để nó
+  /// sống lại ở lần mở tab sau.
+  ///
+  /// Vì sao cần hàm riêng: `update()` ghi bền MỌI thay đổi, kể cả
+  /// `toolsState`. Toggle "mở panel" và toggle "đóng panel" không đối xứng —
+  /// mở là một hành động *trong lúc đọc*, còn trạng thái "panel đang mở" chỉ
+  /// có nghĩa trong phiên đó. Lưu bền nó nghĩa là rời màn Đọc khi panel đang
+  /// mở ⇒ hôm sau vào lại, panel vẫn mở sẵn, chắn mất một phần văn bản, và
+  /// người dùng mô tả đúng hiện tượng: «thừa ra một đoạn trống» giữa dock và
+  /// thanh điều hướng — thực chất là panel bị dựng sẵn.
+  ///
+  /// Ghi bền phần CÒN LẠI (vị trí công cụ, nguồn, tuỳ biến…) để hành vi cũ
+  /// không đổi; chỉ ép `toolsState` về `collapsed`.
+  Future<void> collapseToolsForSession() async {
+    final current = layout.value;
+    if (!current.toolsExpanded) return;
+    final collapsed = current.collapsedTools(
+      panel: current.lastPanel,
+      open: false,
+    );
+    layout.value = collapsed;
+    await StorageService().saveReadChromeLayout(collapsed);
+  }
+
   Future<void> restoreDefaults() => update(ReadChromeLayout.defaults);
 }

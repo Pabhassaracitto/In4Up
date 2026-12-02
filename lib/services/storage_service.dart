@@ -157,6 +157,23 @@ class StorageService {
         1.6;
   }
 
+  // READ-FONT-001 (owner 2026-11-24) — font chữ vùng đọc.
+  //
+  // `sans` = font hệ thống (mặc định, hành vi cũ). `serif` = Noto Serif đã
+  // đóng gói sẵn cho Tipiṭaka, nên KHÔNG thêm KB nào vào APK. `dyslexic`
+  // chưa có: xem ghi chú ở `ReadFontFamily` — không giả vờ hỗ trợ thứ chưa
+  // đóng gói được.
+  static const String readFontFamilyKey = 'read_font_family_v1';
+
+  Future<void> saveReadFontFamily(String value) async {
+    await saveSetting(readFontFamilyKey, value);
+  }
+
+  String getReadFontFamily() {
+    return getSetting<String>(readFontFamilyKey, defaultValue: 'sans') ??
+        'sans';
+  }
+
   Future<void> saveTtsSpeed(double speed) async {
     await saveSetting('tts_speed', speed);
   }

@@ -280,6 +280,11 @@ class _MainShellState extends State<MainShell> {
     // dock đáy. Đổi trong «Giao diện shell» ⇒ setState tức thì, không cần
     // restart app.
     ReadChromeLayoutStore.instance.load();
+    // READ-DOCK-GHOST-001: mở panel là việc TRONG phiên đọc. Đọc lại lúc
+    // khởi động thì vẫn đọc (giữ vị trí công cụ / tuỳ biến), nhưng KHÔNG dựng
+    // lại panel đang mở dở từ hôm trước — đó chính là "đoạn trống" người dùng
+    // thấy giữa dock và thanh điều hướng.
+    unawaited(ReadChromeLayoutStore.instance.collapseToolsForSession());
     ReadChromeLayoutStore.instance.layout.addListener(_onReadChromeLayoutChanged);
     ShellNavigationRequest.pending.addListener(_onShellNavigationRequest);
     // MASCOT-001: gắn cầu thực thi cho registry linh vật (palette/giọng).

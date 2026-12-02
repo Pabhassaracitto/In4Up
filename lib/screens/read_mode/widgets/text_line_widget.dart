@@ -99,6 +99,8 @@ class TextLineWidget extends StatelessWidget {
                   showLineNumbers: tp.showLineNumbers,
                   textAlign: tp.textAlign,
                   fontSize: tp.fontSize,
+                  // READ-FONT-001 — font có chân cho văn bản dài.
+                  fontFamily: tp.readFontFamilyName,
                   // AUDIT v1.30.1 (mục 4): giãn dòng chỉnh real-time.
                   lineHeight: tp.readerLineHeight,
                   displayMode: tp.translationDisplayMode,
@@ -443,6 +445,7 @@ class TextLineWidget extends StatelessWidget {
   Widget _buildTextContent(BuildContext context, _LineData data, int index) {
     final baseStyle = TextStyle(
       fontSize: data.fontSize,
+      fontFamily: data.fontFamily,
       color: Colors.white,
       height: data.lineHeight,
     );
@@ -457,6 +460,7 @@ class TextLineWidget extends StatelessWidget {
           words: data.analyzedWords,
           wordIpa: wordIpa,
           fontSize: data.fontSize,
+          fontFamily: data.fontFamily,
           lineHeight: data.lineHeight,
           colorMode: data.colorMode,
           lineIndex: index,
@@ -510,6 +514,7 @@ class TextLineWidget extends StatelessWidget {
       wordIpa: wordIpa,
       lineIndex: index,
       fontSize: data.fontSize,
+      fontFamily: data.fontFamily,
       lineHeight: data.lineHeight,
       textAlign: data.textAlign,
       wordStyle: (wordIndex, selected) => _wordStyle(
@@ -674,6 +679,7 @@ class _LineData {
   final bool showLineNumbers;
   final TextAlign textAlign;
   final double fontSize;
+  final String? fontFamily;
 
   /// AUDIT v1.30.1 (mục 4) — giãn dòng (TextStyle.height) của vùng đọc.
   final double lineHeight;
@@ -708,6 +714,9 @@ class _LineData {
     required this.showLineNumbers,
     required this.textAlign,
     required this.fontSize,
+
+    /// READ-FONT-001 — `null` = font hệ thống (mặc định, hành vi cũ).
+    this.fontFamily,
     this.lineHeight = 1.6,
     required this.displayMode,
     required this.isSpeaking,
@@ -725,6 +734,7 @@ class _LineData {
   const _LineData.empty()
       : content = '',
         translation = null,
+        fontFamily = null,
         startTime = null,
         endTime = null,
         isCurrentLine = false,

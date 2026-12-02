@@ -21,6 +21,7 @@ import '../features/translation/translation_display_mode.dart';
 import '../features/tts/tts_service.dart';
 import '../models/color_mode.dart';
 import '../models/ipa_color_visibility.dart';
+import '../models/read_chrome_layout.dart';
 import '../models/ipa_display_mode.dart';
 import '../models/text_item.dart';
 import '../models/text_segment.dart';
@@ -211,6 +212,15 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   // ==================== DISPLAY SETTINGS ====================
   double _fontSize = 18.0;
 
+  /// READ-FONT-001 — font của vùng đọc. `sans` = hành vi cũ (không đổi gì).
+  ReadFontFamily _readFontFamily = ReadFontFamily.sans;
+  ReadFontFamily get readFontFamily => _readFontFamily;
+
+  /// Gia đình font để truyền vào `TextStyle.fontFamily`; `null` = mặc định
+  /// hệ thống. Dùng thẳng cái này ở mọi `TextStyle` của vùng đọc để chỉ có
+  /// MỘT nguồn sự thật.
+  String? get readFontFamilyName => _readFontFamily.fontFamily;
+
   /// AUDIT v1.30.1 (mục 4): giãn dòng của vùng đọc, chỉnh real-time bằng
   /// thanh kéo trong bảng cài đặt đọc. 1.6 = mặc định cũ (hard-code).
   double _readerLineHeight = 1.6;
@@ -359,6 +369,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     try {
       _fontSize = _storage.getFontSize();
       _readerLineHeight = _storage.getReaderLineHeight();
+      _readFontFamily =
+          ReadFontFamily.fromStorage(_storage.getReadFontFamily());
       restoreBlurTranslations();
 
       // Đảm bảo tốc độ mặc định là 1.0 nếu chưa có cấu hình hoặc cấu hình cũ là 1.75
@@ -1905,6 +1917,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     // ★ THÊM: Persist
     _storage.saveFontSize(_fontSize);
 
+    notifyListeners();
+  }
+
+  /// READ-FONT-001 — đổi font vùng đọc, thấy ngay (không await ghi đĩa).
+  void setReadFontFamily(ReadFontFamily family) {
+    if (_readFontFamily == family) return;
+    _readFontFamily = family;
+    unawaited(_storage.saveReadFontFamily(family.storageValue));
     notifyListeners();
   }
 

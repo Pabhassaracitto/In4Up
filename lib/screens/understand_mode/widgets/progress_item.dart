@@ -29,11 +29,15 @@ class ProgressItem extends StatelessWidget {
       children: [
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(color: Colors.grey[500], fontSize: 11),
         ),
         const SizedBox(height: 4),
         Text(
           displayValue,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: color,
             fontSize: 16,

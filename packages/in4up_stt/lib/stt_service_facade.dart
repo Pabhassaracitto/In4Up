@@ -1414,10 +1414,12 @@ class SttServiceFacade extends ChangeNotifier {
 
   /// Phiên live mic có đang chạy ở engine native không (kể cả khi app
   /// không biết — dùng để phát hiện "mic bị chiếm" bởi flow khác).
-  bool get isLiveListening => _nativeEngine.isListening;
+  bool get isLiveListening =>
+      _nativeEngineCreated && !_disposed ? _nativeEngine.isListening : false;
 
   /// Lý do gần nhất live STT thất bại (null = chưa có lỗi gần nhất).
-  String? get liveLastError => _nativeEngine.lastError;
+  String? get liveLastError =>
+      _nativeEngineCreated && !_disposed ? _nativeEngine.lastError : null;
 
   /// Micro có quyền chưa (permission RECORD_AUDIO ở cấp hệ thống).
   Future<bool> checkLiveMicPermission() =>

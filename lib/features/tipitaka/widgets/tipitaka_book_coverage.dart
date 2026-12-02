@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+// Chỉ import `localized_material` (nó export material trừ `Text` + shim
+// `Text` dịch theo locale) — import material trực tiếp sẽ làm `Text` mơ hồ.
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 

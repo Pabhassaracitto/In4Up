@@ -5,6 +5,7 @@
 // ngoài — chỉ nhận dữ liệu qua constructor. Tên công khai (không _) vì
 // private identifier là library-scoped. Chỉ di chuyển UI; hành vi không đổi.
 
+import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
@@ -321,33 +322,64 @@ class BlankInlineBadge extends StatelessWidget {
   final String answer;
   final bool reveal;
 
+  /// WRITE-FEEDBACK-002: bài làm của người học cho ô này, đã chuẩn hoá.
+  /// Khác rỗng ⇒ badge tự tô đỏ/xanh tại chỗ sau khi «Kiểm tra», thay vì bắt
+  /// người học đọc một dòng «Chi tiết» ở cuối card.
+  final String? userAnswer;
+
   const BlankInlineBadge({
     required this.number,
     required this.answer,
     required this.reveal,
+    this.userAnswer,
   });
+
+  static const Color _pending = Color(0xFFFFB300);
+  static const Color _right = Color(0xFF81C784);
+  static const Color _wrong = Color(0xFFFF7043);
+
+  bool get _graded => userAnswer != null && userAnswer!.isNotEmpty;
+
+  bool get _isCorrect => _graded && userAnswer == answer;
+
+  Color get _tint {
+    if (_graded) return _isCorrect ? _right : _wrong;
+    return reveal ? _right : _pending;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final color = _tint;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: reveal
-            ? const Color(0xFF4CAF50).withValues(alpha: 0.16)
-            : const Color(0xFFFFB300).withValues(alpha: 0.16),
+        color: color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: reveal
-              ? const Color(0xFF4CAF50).withValues(alpha: 0.3)
-              : const Color(0xFFFFB300).withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
-      child: Text(
-        reveal ? answer : '[$number]',
-        style: TextStyle(
-          color: reveal ? const Color(0xFF81C784) : const Color(0xFFFFB300),
-          fontWeight: FontWeight.w700,
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            reveal ? answer : '[$number]',
+            style: TextStyle(color: color, fontWeight: FontWeight.w700),
+          ),
+          // Đã chấm và SAI ⇒ hiện đúng bài làm ngay dưới đáp án, cùng một
+          // khối. Người học thấy lỗi ở đúng chỗ nó xảy ra.
+          if (_graded && !_isCorrect)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '${context.uiText('bạn:')} ${userAnswer!}',
+                style: const TextStyle(
+                  color: _wrong,
+                  fontSize: 11,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -802,5 +834,359 @@ class ClozeResult {
           '${prompts[i].number}) ${actual.isEmpty ? '∅' : actual} → $expected');
     }
     return chunks.join('   •   ');
+  }
+}
+
+/// WRITE-FEEDBACK-001 (owner 2026-11-24) — «Hiện đáp án» phải TRẢ KẾT QUẢ,
+/// không chỉ in lại câu gốc.
+///
+/// Trước đây nút «Hiện đáp án» chỉ bật một boolean rồi vẽ `Text(content)`:
+/// người học bấm xong không biết mình sai ở đâu, phải đi tìm nút «Chấm nhanh»
+/// ở chỗ khác để xem kết quả ở chỗ khác nữa. Widget này vẽ **diff tại chỗ**:
+/// từng từ của câu gốc được tô theo kết quả so khớp với bài làm, kèm một dòng
+/// tổng kết. Thuần hiển thị — không state, không provider.
+class AnswerDiffView extends StatelessWidget {
+  const AnswerDiffView({
+    super.key,
+    required this.expected,
+    required this.actual,
+    this.label = 'Đáp án',
+    this.hint,
+  });
+
+  /// Câu gốc (đáp án đúng).
+  final String expected;
+
+  /// Bài làm của người học. Rỗng ⇒ chỉ tô phần còn thiếu.
+  final String actual;
+
+  final String label;
+
+  /// Gợi ý hiện dưới diff (vd. «nghe lại câu này»). Tuỳ chọn.
+  final String? hint;
+
+  static const Color _hit = Color(0xFF81C784);
+  static const Color _miss = Color(0xFFFF8A65);
+
+  List<String> _tokens(String input) => input
+      .split(RegExp(r'\s+'))
+      .where((w) => w.trim().isNotEmpty)
+      .toList();
+
+  String _normalize(String input) =>
+      input.toLowerCase().replaceAll(RegExp(r"[^a-z0-9']"), '');
+
+  @override
+  Widget build(BuildContext context) {
+    final expectedTokens = _tokens(expected);
+    final actualSet = _tokens(actual).map(_normalize).toSet();
+
+    // Tổng kết: bao nhiêu từ của câu gốc đã CÓ trong bài làm (không xét thứ tự
+    // — đây là diff để CHỈ RA chỗ sai, không phải điểm số; điểm số nằm ở
+    // DictationResult).
+    var hits = 0;
+    for (final token in expectedTokens) {
+      if (actualSet.contains(_normalize(token))) hits++;
+    }
+    final total = expectedTokens.length;
+    final ratio = total == 0 ? 0.0 : hits / total;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                ratio >= 0.99 ? Icons.check_circle_rounded : Icons.info_rounded,
+                size: 14,
+                color: ratio >= 0.99 ? _hit : _miss,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                total == 0 ? '' : '$hits/$total',
+                style: const TextStyle(color: Colors.white38, fontSize: 11),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final token in expectedTokens)
+                // Nội dung tài liệu ⇒ material.Text (xem ghi chú ở
+                // `TranscriptCard._buildBody`).
+                material.Text(
+                  token,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.35,
+                    color: actualSet.contains(_normalize(token))
+                        ? _hit
+                        : _miss,
+                    fontWeight: actualSet.contains(_normalize(token))
+                        ? FontWeight.w400
+                        : FontWeight.w700,
+                    decoration: actualSet.contains(_normalize(token))
+                        ? null
+                        : TextDecoration.underline,
+                    decorationColor: _miss,
+                    decorationStyle: TextDecorationStyle.dotted,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            ratio >= 0.99
+                ? context.uiText('Khớp đủ từ. Giờ kiểm tra lại thứ tự câu.')
+                : context.uiText(
+                    'Từ gạch chấm đỏ = còn thiếu trong bài làm của bạn.'),
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
+          ),
+          if (hint != null && hint!.trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              hint!,
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// WRITE-TRANSCRIPT-001 (owner 2026-11-24) — mức hiển thị của câu gốc.
+///
+/// Ba mức, KHÔNG hai: khi luyện, người học cần «còn nhớ mang máng» (thấy độ
+/// dài câu nhưng không đọc được) trước khi phải ẩn hẳn.
+enum TranscriptVisibility {
+  /// Đọc rõ — mức của người đã bí và cần xem.
+  clear,
+
+  /// Mờ — thấy hình câu, không đọc được từ. **Mức mặc định của bài Cloze.**
+  blurred,
+
+  /// Ẩn — chỉ còn khung. Không đoán được gì từ hình dạng chữ.
+  hidden;
+
+  TranscriptVisibility get next => switch (this) {
+        TranscriptVisibility.clear => TranscriptVisibility.blurred,
+        TranscriptVisibility.blurred => TranscriptVisibility.hidden,
+        TranscriptVisibility.hidden => TranscriptVisibility.clear,
+      };
+
+  bool get isReadable => this == TranscriptVisibility.clear;
+}
+
+/// Thẻ «câu gốc» có **hai icon neo phải**: 🔊 nghe (nhấn giữ = đọc chậm) và
+/// ◐ đổi mức hiện (rõ → mờ → ẩn). Icon tự đổi hình theo mức hiện tại để trạng
+/// thái đọc được bằng mắt, không cần màu.
+///
+/// Dùng chung cho Chép / Điền từ / Chọn đáp án để ba bài tập có cùng một ngôn
+/// ngữ tương tác — học một lần, dùng cả ba.
+class TranscriptCard extends StatelessWidget {
+  const TranscriptCard({
+    super.key,
+    required this.visibility,
+    required this.onCycleVisibility,
+    required this.onListen,
+    required this.onListenSlow,
+    this.label,
+    this.child,
+    this.text,
+    this.trailing,
+  }) : assert(child != null || text != null,
+            'TranscriptCard cần `child` hoặc `text`');
+
+  final TranscriptVisibility visibility;
+  final VoidCallback onCycleVisibility;
+  final VoidCallback onListen;
+  final VoidCallback onListenSlow;
+  final String? label;
+
+  /// Nội dung tuỳ biến (bài Cloze cần chèn ô trống vào giữa câu).
+  final Widget? child;
+
+  /// Nội dung thuần chữ — tự áp mức mờ/ẩn.
+  final String? text;
+
+  /// Góc dưới phải của thẻ (vd. nút «Đáp án» riêng của bài Cloze).
+  final Widget? trailing;
+
+  static const Color _smoke = Color(0x47FFFFFF);
+
+  @override
+  Widget build(BuildContext context) {
+    final hidden = visibility == TranscriptVisibility.hidden;
+    final blurred = visibility == TranscriptVisibility.blurred;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (label != null && label!.trim().isNotEmpty)
+                Expanded(
+                  child: Text(
+                    label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                )
+              else
+                const Spacer(),
+              _TranscriptIconButton(
+                icon: Icons.volume_up_rounded,
+                tooltip: context.uiText('Nghe câu (giữ để đọc chậm)'),
+                semanticLabel: context.uiText('Nghe câu'),
+                onTap: onListen,
+                onLongPress: onListenSlow,
+              ),
+              _TranscriptIconButton(
+                icon: switch (visibility) {
+                  TranscriptVisibility.clear => Icons.visibility_rounded,
+                  TranscriptVisibility.blurred => Icons.blur_on_rounded,
+                  TranscriptVisibility.hidden => Icons.visibility_off_rounded,
+                },
+                tooltip: switch (visibility) {
+                  TranscriptVisibility.clear =>
+                    context.uiText('Đang rõ · bấm để làm mờ'),
+                  TranscriptVisibility.blurred =>
+                    context.uiText('Đang mờ · bấm để ẩn hẳn'),
+                  TranscriptVisibility.hidden =>
+                    context.uiText('Đang ẩn · bấm để hiện rõ'),
+                },
+                semanticLabel: switch (visibility) {
+                  TranscriptVisibility.clear => context.uiText('Làm mờ câu'),
+                  TranscriptVisibility.blurred => context.uiText('Ẩn câu'),
+                  TranscriptVisibility.hidden => context.uiText('Hiện câu'),
+                },
+                active: visibility != TranscriptVisibility.clear,
+                onTap: onCycleVisibility,
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          // Nội dung. `clear` = nguyên bản; `blurred` = chữ nhoè (không đọc
+          // được nhưng giữ đúng độ dài dòng); `hidden` = trong suốt hoàn toàn
+          // nhưng VẪN giữ layout ⇒ thẻ không nhảy chiều cao khi đổi mức.
+          // Không dùng ImageFilter (READ-TOOLBAR-001): nhoè bằng bóng chữ.
+          ExcludeSemantics(
+            excluding: !visibility.isReadable,
+            child: Opacity(
+              opacity: hidden ? 0 : 1,
+              child: _buildBody(blurred: blurred),
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(height: 4),
+            Align(alignment: Alignment.centerRight, child: trailing!),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody({required bool blurred}) {
+    // LUÔN bọc DefaultTextStyle (kể cả khi rõ) để chữ con KHÔNG tự đặt màu
+    // cứng — nếu chữ con có `color: Colors.white` riêng thì lớp mờ không ăn
+    // và câu vẫn đọc được, đúng lỗi «mờ mà vẫn đọc ra đáp án».
+    final base = blurred
+        ? const TextStyle(
+            color: _smoke,
+            shadows: [
+              Shadow(color: Colors.white70, blurRadius: 8),
+              Shadow(color: Colors.white70, blurRadius: 8),
+            ],
+          )
+        : const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            height: 1.45,
+          );
+    return DefaultTextStyle.merge(
+      style: base,
+      // `material.Text` — KHÔNG dùng shim dịch UI: đây là nội dung tài liệu.
+      // Nếu câu tình cờ trùng một chuỗi giao diện thì shim sẽ dịch nó, tức là
+      // người học nhìn thấy "đáp án" đã bị đổi.
+      child: child ?? material.Text(text ?? ''),
+    );
+  }
+}
+
+class _TranscriptIconButton extends StatelessWidget {
+  const _TranscriptIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.semanticLabel,
+    required this.onTap,
+    this.onLongPress,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final String semanticLabel;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(
+              icon,
+              size: 19,
+              color: active ? AppColors.jade : Colors.white70,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

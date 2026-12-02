@@ -10,7 +10,7 @@ These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
 - Kanban: **268** rows; **139** done, **105** in flight, **20** proposed, **4** blocked.
-- **1006** Dart files; **410,163** lines in `lib/`; **476** `*_test.dart` files.
+- **1006** Dart files; **410,889** lines in `lib/`; **477** `*_test.dart` files.
 - **88** ADR files; **58** PLAN entries; **26** ARB catalogues; **634** message keys.
 - **29** self-contained domain modules; **591 files** in features; **7,573** lines native; 15 workflows.
 - Roadmap: **105** cards in flight; CI/review/device gates remain per card.
@@ -87,7 +87,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | App version in `pubspec.yaml` | `1.34.0+37` (`versionCode 37` ⇒ in-place update over 1.33.0 / 1.32.0) |
 | Architecture decisions | **75** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Accepted plans | **54** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Code size | **982** Dart files · **402,566** lines in `lib/` · **464** `*_test.dart` files |
+| Code size | **982** Dart files · **410,889** lines in `lib/` · **464** `*_test.dart` files |
 | Hand-written native code | **7,573** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **634** message keys in `app_en.arb` |
 | CI oracles (15 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `size_guard.yml` (release size budget) |

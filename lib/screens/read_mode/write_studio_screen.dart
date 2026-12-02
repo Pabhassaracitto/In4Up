@@ -2,6 +2,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/material.dart' as material;
+
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'write_studio_widgets.dart';
@@ -57,6 +59,11 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
   int _handledWritingSourceVersion = -1;
   int _lineIndex = 0;
   bool _showAnswer = false;
+
+  /// WRITE-TRANSCRIPT-001: mức hiện của câu gốc. `null` = chưa người dùng chọn
+  /// ⇒ dùng mặc định theo bài tập (`_defaultTranscriptVisibility`): Cloze mờ
+  /// sẵn (owner: «hiện sẵn đáp án thì đâu còn thử thách»), còn lại rõ.
+  TranscriptVisibility? _transcriptOverride;
 
   DictationResult? _dictationResult;
   ClozeResult? _clozeResult;
@@ -224,6 +231,9 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
     _summaryResult = null;
     _documentSummarySignals = null;
     _showAnswer = false;
+    // Câu mới ⇒ câu khác nhau, không mang mức mờ của câu trước sang (tránh
+    // «vào câu mới mà chữ vẫn mờ mà không rõ vì sao»).
+    _transcriptOverride = null;
     _lastAiPromptKey = '';
     _selectedChoices = [];
     _disposeBlankControllers();
@@ -432,6 +442,51 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
     }
   }
 
+  /// WRITE-TRANSCRIPT-001 — nhấn giữ 🔊: đọc chậm cho người mới. Hạ tốc độ
+  /// xuống 0.7× (chỉ trong session này), đọc câu, rồi TRẢ LẠI tốc độ cũ để
+  /// không âm thầm đổi giọng đọc của cả tab Đọc.
+  Future<void> _speakCurrentLineSlowly(TextProvider textProvider) async {
+    final previousSpeed = textProvider.ttsSpeed;
+    const slow = 0.7;
+    if (previousSpeed > slow) {
+      await textProvider.setTtsSpeed(slow);
+    }
+    try {
+      await _speakCurrentLine(textProvider);
+    } finally {
+      if (previousSpeed > slow && mounted) {
+        await textProvider.setTtsSpeed(previousSpeed);
+      }
+    }
+  }
+
+  /// Mức hiện của transcript: người dùng đã chọn thì tôn trọng; chưa chọn thì
+  /// theo **bản chất bài tập**:
+  ///
+  /// * `Chép` (dictation) → ẨN. Đề bài là «nghe rồi gõ lại»; hiện câu là
+  ///   biến bài tập thành bài nhìn-chép.
+  /// * `Điền từ` / `Chọn đáp án` → MỜ. Đọc được cả câu là suy ra từ bằng ngữ
+  ///   cảnh, không cần nhớ — đúng điều chủ dự án bác bỏ.
+  /// * `Viết lại ý` / `Tóm tắt` → RÕ. Câu gốc CHÍNH LÀ tư liệu để viết lại;
+  ///   giấu nó thì không viết được gì.
+  TranscriptVisibility get _transcriptVisibility {
+    final override = _transcriptOverride;
+    if (override != null) return override;
+    return switch (_exerciseType) {
+      _WriteExerciseType.dictation => TranscriptVisibility.hidden,
+      _WriteExerciseType.clozeInput ||
+      _WriteExerciseType.clozeChoice =>
+        TranscriptVisibility.blurred,
+      _WriteExerciseType.rewrite ||
+      _WriteExerciseType.summary =>
+        TranscriptVisibility.clear,
+    };
+  }
+
+  void _cycleTranscriptVisibility() {
+    setState(() => _transcriptOverride = _transcriptVisibility.next);
+  }
+
   void _scoreDictation() {
     final assignment = _assignment;
     if (assignment == null || assignment.sourceText.trim().isEmpty) return;
@@ -463,6 +518,9 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
         extraWords: extra,
       );
       _showAnswer = true;
+      // Chấm xong là lúc cần ĐỐI CHIẾU: để câu gốc hiện rõ, không bắt người
+      // học bấm thêm một lần nữa trên icon ◐.
+      _transcriptOverride = TranscriptVisibility.clear;
     });
   }
 
@@ -489,6 +547,8 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
         userAnswers: userAnswers,
       );
       _showAnswer = true;
+      // Kiểm tra xong ⇒ câu gốc hiện rõ để thấy từ điền vào đúng ngữ cảnh.
+      _transcriptOverride = TranscriptVisibility.clear;
     });
   }
 
@@ -1113,7 +1173,7 @@ Hãy trả về JSON hợp lệ với:
                     else if (_exerciseType == _WriteExerciseType.summary)
                       _buildSummaryCard(textProvider, currentLine!)
                     else
-                      _buildClozeCard(currentLine!),
+                      _buildClozeCard(textProvider, currentLine!),
                   ],
                 ],
               ),
@@ -1468,38 +1528,42 @@ Hãy trả về JSON hợp lệ với:
             style: TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 14),
+          // WRITE-TRANSCRIPT-001: câu gốc tự mang 2 icon (nghe / đổi mức hiện)
+          // ngay cạnh chữ — không phải rời mắt xuống hàng nút để nghe.
+          TranscriptCard(
+            label: context.uiText('Câu gốc'),
+            text: currentLine.content,
+            visibility: _transcriptVisibility,
+            onCycleVisibility: _cycleTranscriptVisibility,
+            onListen: () => _speakCurrentLine(textProvider),
+            onListenSlow: () => _speakCurrentLineSlowly(textProvider),
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
-              ElevatedButton.icon(
-                onPressed: () => _speakCurrentLine(textProvider),
-                icon: const Icon(Icons.volume_up_rounded),
-                label: const Text('Đọc câu'),
-              ),
-              const SizedBox(width: 10),
+              // WRITE-FEEDBACK-001: «Hiện đáp án» = CHẤM + DIFF tại chỗ, không
+              // phải một boolean chỉ để in lại câu gốc. Bấm là thấy ngay mình
+              // thiếu/sai từ nào — rồi bấm lại để ẩn.
               TextButton.icon(
-                onPressed: () => setState(() => _showAnswer = !_showAnswer),
+                onPressed: () {
+                  if (!_showAnswer) {
+                    // Chấm + hiện diff. Nếu chưa có gì để chấm (chưa nhập /
+                    // chưa có câu), vẫn phải HIỆN đáp án — nút không được
+                    // «bấm mà không có gì xảy ra».
+                    _scoreDictation();
+                    if (!_showAnswer) {
+                      setState(() => _showAnswer = true);
+                    }
+                    return;
+                  }
+                  setState(() => _showAnswer = false);
+                },
                 icon:
                     Icon(_showAnswer ? Icons.visibility_off : Icons.visibility),
                 label: Text(_showAnswer ? 'Ẩn đáp án' : 'Hiện đáp án'),
               ),
             ],
           ),
-          if (_showAnswer) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                currentLine.content,
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 13, height: 1.4),
-              ),
-            ),
-          ],
           const SizedBox(height: 14),
           TextField(
             controller: _dictationController,
@@ -1531,6 +1595,16 @@ Hãy trả về JSON hợp lệ với:
               ),
             ),
           ),
+          // WRITE-FEEDBACK-001: diff nằm NGAY DƯỚI ô vừa gõ — mắt không phải
+          // nhảy đi đâu để biết mình sai từ nào.
+          if (_showAnswer) ...[
+            const SizedBox(height: 10),
+            AnswerDiffView(
+              expected: currentLine.content,
+              actual: _dictationController.text,
+              hint: context.uiText('Nghe lại rồi sửa phần gạch chấm đỏ.'),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [
@@ -2474,7 +2548,7 @@ Hãy trả về JSON hợp lệ với:
     );
   }
 
-  Widget _buildClozeCard(TextItem currentLine) {
+  Widget _buildClozeCard(TextProvider textProvider, TextItem currentLine) {
     final result = _clozeResult;
     final isChoice = _exerciseType == _WriteExerciseType.clozeChoice;
 
@@ -2528,7 +2602,7 @@ Hãy trả về JSON hợp lệ với:
             style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 14),
-          _buildSentencePreview(currentLine.content),
+          _buildSentencePreview(textProvider, currentLine.content),
           const SizedBox(height: 14),
           if (isChoice) _buildChoiceInputs() else _buildTypingInputs(),
           const SizedBox(height: 14),
@@ -2593,19 +2667,36 @@ Hãy trả về JSON hợp lệ với:
     );
   }
 
-  Widget _buildSentencePreview(String line) {
+  Widget _buildSentencePreview(TextProvider textProvider, String line) {
     final tokens = line.split(RegExp(r'\s+'));
     final blankIndexMap = {
       for (final prompt in _blankPrompts) prompt.tokenIndex: prompt,
     };
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return TranscriptCard(
+      label: context.uiText('Câu có ô trống'),
+      // WRITE-TRANSCRIPT-001: câu gốc của Cloze MỜ sẵn — đọc được cả câu thì
+      // người học suy ra từ bằng ngữ cảnh chứ không nhớ; chỉ khi bí mới bấm
+      // ◐ để làm rõ. Icon 🔊 cho nghe cả câu để đoán từ theo âm.
+      visibility: _transcriptVisibility,
+      onCycleVisibility: _cycleTranscriptVisibility,
+      onListen: () => _speakCurrentLine(textProvider),
+      onListenSlow: () => _speakCurrentLineSlowly(textProvider),
+      trailing: _blankPrompts.isEmpty
+          ? null
+          : TextButton.icon(
+              onPressed: () => setState(() {
+                final showing = !_showAnswer;
+                _showAnswer = showing;
+                // Hiện đáp án mà câu vẫn mờ thì vô nghĩa — mở cả hai cùng lúc.
+                if (showing) _transcriptOverride = TranscriptVisibility.clear;
+              }),
+              icon: Icon(
+                _showAnswer ? Icons.visibility_off : Icons.visibility,
+                size: 16,
+              ),
+              label: Text(_showAnswer ? 'Ẩn đáp án' : 'Hiện đáp án'),
+            ),
       child: Wrap(
         spacing: 6,
         runSpacing: 10,
@@ -2616,15 +2707,20 @@ Hãy trả về JSON hợp lệ với:
                 number: blankIndexMap[i]!.number,
                 answer: blankIndexMap[i]!.answer,
                 reveal: _showAnswer,
+                // WRITE-FEEDBACK-002: chấm xong thì badge tự nói đúng/sai.
+                userAnswer: _clozeResult != null &&
+                        blankIndexMap[i]!.number - 1 <
+                            _clozeResult!.userAnswers.length
+                    ? _clozeResult!.userAnswers[blankIndexMap[i]!.number - 1]
+                    : null,
               )
             else
-              Text(
+              // KHÔNG đặt màu ở đây: TranscriptCard bọc DefaultTextStyle để
+              // mức «mờ» phủ được cả chữ thường (xem _buildBody). Dùng
+              // `material.Text` cho nội dung tài liệu (không qua shim dịch UI).
+              material.Text(
                 tokens[i],
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  height: 1.4,
-                ),
+                style: const TextStyle(fontSize: 14, height: 1.4),
               ),
         ],
       ),

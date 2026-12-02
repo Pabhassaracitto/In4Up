@@ -2450,85 +2450,22 @@ class _MainShellState extends State<MainShell> {
                         child: _buildCurrentScreen(),
                       ),
                     ),
-                if (_shouldShowShellMiniPlayer)
-                  Consumer<PlayerProvider>(
-                    builder: (context, player, _) {
-                      if (player.currentSongPath == null && !player.isQueueLoading) {
-                        return const SizedBox.shrink();
-                      }
-                      return Dismissible(
-                        key: const ValueKey('session-mini-player'),
-                        direction: DismissDirection.horizontal,
-                        background: Container(
-                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.only(left: 24),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.close,
-                                  color: Colors.redAccent, size: 18),
-                              SizedBox(width: 6),
-                              Text('Vuốt để ẩn',
-                                  style: TextStyle(
-                                      color: Colors.redAccent, fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                        secondaryBackground: Container(
-                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 24),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text('Vuốt để ẩn',
-                                  style: TextStyle(
-                                      color: Colors.redAccent, fontSize: 12)),
-                              SizedBox(width: 6),
-                              Icon(Icons.close,
-                                  color: Colors.redAccent, size: 18),
-                            ],
-                          ),
-                        ),
-                        onDismissed: (_) {
-                          HapticFeedback.mediumImpact();
-                          player.clearCurrentSong();
-                        },
-                        child: MiniPlayer(
-                          margin: EdgeInsets.fromLTRB(
-                            12,
-                            0,
-                            12,
-                            glassOn ? 74 : 8,
-                          ),
-                          onTap: () => _setListenMode(0),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
+                  ],
+                ),
             // ★ Wordlist floating bubble – persistent TTS across tabs
             const WordlistBubble(),
             // ★ Live Cabin floating bubble – persistent STS across tabs
             const LiveCaptionBubble(),
             // ★ MASCOT-004 — linh vật Sara: bong bóng nổi mọi tab (ẩn theo
-            // prefs; autohide bên trong widget). Kết thúc bubble có kính lề
-            // đáy tăng khi mini player đang hiện để không đè.
+            // prefs; autohide bên trong widget).
             if (_mascotBubbleVisible)
               Positioned(
                 right: 14,
-                bottom: (_shouldShowShellMiniPlayer ? 78.0 : 12.0) +
-                    (glassOn ? 66.0 : 0.0),
+                // SHELL-MINI-002: mini player nay là một hàng trong
+                // `bottomNavigationBar`, nên bong bóng chỉ cần cách nav một
+                // khoảng nhỏ — không cộng chiều cao mini player nữa (nav đã
+                // nằm ngoài `body`).
+                bottom: 12,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -2552,7 +2489,16 @@ class _MainShellState extends State<MainShell> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNav(context),
+      // SHELL-MINI-002: mini player nằm TRONG `bottomNavigationBar`, xếp
+      // trên nav bằng Column — Flutter tự cộng chiều cao thật của cả cụm, nên
+      // không còn 3 hằng số ma thuật (74 / 78 / 66) từng đè lên thanh nav.
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_shouldShowShellMiniPlayer) _buildShellMiniPlayer(context),
+          _buildBottomNav(context),
+        ],
+      ),
       ),
     );
   }
@@ -3327,6 +3273,73 @@ class _MainShellState extends State<MainShell> {
               }
             : null,
       ),
+    );
+  }
+
+  /// SHELL-MINI-002 — mini player dạng "hàng trước nav" thay vì nhảy tự do
+  /// trong `Stack`. Trước đây nó là `Positioned`/`margin` đáy với ba hằng số
+  /// cứng (74, 78, 66) không đọc chiều cao thật của BottomNav ⇒ trên máy có
+  /// tai thỏ / gesture bar nó bị nav che một nửa. Đặt trong `Column` của
+  /// `bottomNavigationBar` thì chiều cao được Flutter tính, luôn xếp trên nav.
+  Widget _buildShellMiniPlayer(BuildContext context) {
+    return Consumer<PlayerProvider>(
+      builder: (context, player, _) {
+        if (player.currentSongPath == null && !player.isQueueLoading) {
+          return const SizedBox.shrink();
+        }
+        return Dismissible(
+          key: const ValueKey('session-mini-player'),
+          direction: DismissDirection.horizontal,
+          background: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.only(left: 24),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.close, color: Colors.redAccent, size: 18),
+                SizedBox(width: 6),
+                Text('Vuốt để ẩn',
+                    style:
+                        TextStyle(color: Colors.redAccent, fontSize: 12)),
+              ],
+            ),
+          ),
+          secondaryBackground: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 24),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Vuốt để ẩn',
+                    style:
+                        TextStyle(color: Colors.redAccent, fontSize: 12)),
+                SizedBox(width: 6),
+                Icon(Icons.close, color: Colors.redAccent, size: 18),
+              ],
+            ),
+          ),
+          onDismissed: (_) {
+            HapticFeedback.mediumImpact();
+            player.clearCurrentSong();
+          },
+          child: MiniPlayer(
+            // Chỉ còn lề hai bên + đáy mảnh: khoảng cách tới nav do layout
+            // Column quyết định, không phải hằng số ở đây.
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            onTap: () => _setListenMode(0),
+          ),
+        );
+      },
     );
   }
 

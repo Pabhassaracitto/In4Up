@@ -295,6 +295,12 @@ void main() {
       TextItem(id: 'l0', content: 'Mindfulness is clear awareness.', translation: 'Chánh niệm là sự tỉnh giác rõ biết.'),
       TextItem(id: 'l1', content: 'Patience calms the mind.'),
     ]);
+    addTearDown(() async {
+      noAudioPlayer.dispose();
+      await Future<void>.delayed(Duration.zero);
+      emptyUnderstand.dispose();
+      plainText.dispose();
+    });
 
     await tester.pumpWidget(
       MultiProvider(
@@ -335,10 +341,6 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-    noAudioPlayer.dispose();
-    await Future<void>.delayed(Duration.zero);
-    emptyUnderstand.dispose();
-    plainText.dispose();
   });
 
   testWidgets('ADR-0069 D4 (P1.3): Understand opens Audio-only studio with 5-slot transport and inline CTA', (tester) async {

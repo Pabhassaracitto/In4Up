@@ -311,7 +311,9 @@ class YtCoverageService {
   ///  3. Từ được ghi nghĩa ở tab Đọc (`WordEntry.meaning` khác rỗng) — coi như
   ///     đã từng tra và hiểu.
   bool isKnownWord(String word) {
-    final w = word.trim().toLowerCase();
+    // Khoá chuẩn hoá dùng chung — phụ đề bám dấu câu vào từ thì vẫn tra
+    // được entry đã ghi (`"dhammā."` → `dhammā`).
+    final w = normalizeVocabKey(word);
     if (w.isEmpty) return false;
     try {
       if (!VocabularyBridge.isReady) return false;

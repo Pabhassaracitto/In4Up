@@ -513,7 +513,8 @@ class WebReaderController extends ChangeNotifier {
     _tappedWordRaw = word;
     _tappedWordContextText = _normalizeOptionalStudyText(contextText);
     _tappedWordScrollProgress = scrollProgress?.clamp(0.0, 1.0).toDouble();
-    final clean = word.toLowerCase().replaceAll(RegExp(r"[^\w']"), '');
+    // Khoá chuẩn hoá dùng chung — khớp hydration + đường ghi độ khó.
+    final clean = normalizeVocabKey(word);
     if (clean.isEmpty) return;
 
     final analyzed = SyntaxHighlighterService.instance.analyzeWord(clean);
@@ -801,7 +802,10 @@ class WebReaderController extends ChangeNotifier {
     DifficultyLevel difficulty, {
     AnalyzedWord? analyzed,
   }) {
-    final clean = word.trim().toLowerCase();
+    // Khoá chuẩn hoá dùng chung (in4up_core): bỏ dấu câu nhưng GIỮ dấu
+    // tiếng Việt/Pāli — bản cũ chỉ `trim().toLowerCase()` làm khoá lệch với
+    // đường hydrate `cleanToken` khi từ có dấu câu bám theo.
+    final clean = normalizeVocabKey(word);
     if (clean.isEmpty) return false;
 
     final anchorText = (_tappedWordRaw ?? clean).trim();

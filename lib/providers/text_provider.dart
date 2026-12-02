@@ -1761,17 +1761,16 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     if (wordIndex < 0 || wordIndex >= _analyzedLines[lineIndex].length) return;
 
     final target = _analyzedLines[lineIndex][wordIndex];
-    final normalized =
-        target.word.toLowerCase().replaceAll(RegExp(r"[^\w']"), '').trim();
+    // Khoá chuẩn hoá dùng chung (in4up_core) — khớp đường hydrate
+    // `SyntaxHighlighterService.cleanToken`, khác bản cũ `[^\w']` (ASCII)
+    // đã làm màu mất sau restart với từ có dấu.
+    final normalized = normalizeVocabKey(target.word);
     if (normalized.isEmpty) return;
 
     for (int i = 0; i < _analyzedLines.length; i++) {
       for (int j = 0; j < _analyzedLines[i].length; j++) {
         final current = _analyzedLines[i][j];
-        final currentNormalized = current.word
-            .toLowerCase()
-            .replaceAll(RegExp(r"[^\w']"), '')
-            .trim();
+        final currentNormalized = normalizeVocabKey(current.word);
         if (currentNormalized == normalized) {
           _analyzedLines[i][j] = current.copyWith(userDifficulty: difficulty);
         }
@@ -1781,10 +1780,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     final lineText =
         (lineIndex >= 0 && lineIndex < _lines.length) ? _lines[lineIndex].content : normalized;
     final selectedInfo = _selectedTextInfo;
-    final selectedNormalized = (selectedInfo?.text ?? '')
-        .toLowerCase()
-        .replaceAll(RegExp(r"[^\w']"), '')
-        .trim();
+    final selectedNormalized =
+        selectedInfo == null ? '' : normalizeVocabKey(selectedInfo.text);
     final useSelectionAnchor =
         selectedInfo != null && selectedInfo.lineIndex == lineIndex && selectedNormalized == normalized;
 

@@ -1207,14 +1207,11 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
             ? tp.lines[widget.lineIndex].content
             : widget.word.word;
     final selectedInfo = tp.selectedTextInfo;
-    final selectedNormalized = (selectedInfo?.text ?? '')
-        .toLowerCase()
-        .replaceAll(RegExp(r"[^\w']"), '')
-        .trim();
-    final wordNormalized = widget.word.word
-        .toLowerCase()
-        .replaceAll(RegExp(r"[^\w']"), '')
-        .trim();
+    // Cùng khoá chuẩn hoá với TextProvider.markWordDifficulty — hai đường cùng
+    // quyết định "gắn anchor theo selection" phải đồng ý với nhau.
+    final selectedNormalized =
+        selectedInfo == null ? '' : normalizeVocabKey(selectedInfo.text);
+    final wordNormalized = normalizeVocabKey(widget.word.word);
     final useSelectionAnchor = selectedInfo != null &&
         selectedInfo.lineIndex == widget.lineIndex &&
         selectedNormalized == wordNormalized;

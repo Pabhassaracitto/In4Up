@@ -1262,7 +1262,9 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
           ? null
           : _lines[_currentLineIdx.clamp(0, _lines.length - 1)];
       VocabularyBridge.upsertDifficulty(
-        text: word,
+        // Khoá chuẩn hoá dùng chung — phụ đề có thể bám dấu câu vào từ
+        // ("dhammā." ≠ hydration key "dhammā").
+        text: normalizeVocabKey(word),
         difficulty: difficulty,
         context: VocabContext.fromStory(
           storyTitle: widget.video.title,

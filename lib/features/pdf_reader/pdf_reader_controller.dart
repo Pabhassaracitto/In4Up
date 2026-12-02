@@ -1744,8 +1744,10 @@ class PdfReaderController extends ChangeNotifier {
       s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
 
   bool markWordDifficulty(PdfWordInfo wordInfo, DifficultyLevel difficulty) {
-    final word =
-        wordInfo.text.replaceAll(RegExp(r'[^\w\s]'), '').trim().toLowerCase();
+    // Khoá chuẩn hoá dùng chung (in4up_core) — đồng bộ với tab Đọc/Web/
+    // YouTube; bản cũ `[^\w\s]` (ASCII) cắt mất dấu tiếng Việt/Pāli nên màu
+    // ghi hôm nay không tìm lại được ngày mai.
+    final word = normalizeVocabKey(wordInfo.text);
     if (word.isEmpty) return false;
 
     final context = buildWordContext(

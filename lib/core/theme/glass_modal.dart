@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_glass.dart';
 import 'app_radius.dart';
+import 'tab_accent.dart';
 
 /// Như [showModalBottomSheet] nhưng tự dùng khung kính Sara khi bật gương.
 ///
@@ -132,6 +133,9 @@ class _GlassModalHost extends StatelessWidget {
     return AppleGlassSurface(
       layer: AppGlassLayer.sheet,
       solidColor: AppColors.surfaceModal,
+      // TAB-ACCENT-001: tint theo TAB đang mở. Ngoài tab (bề mặt toàn cục)
+      // thì `surfaceTintOf` trả jade — quy tắc phân vai nằm ở một chỗ.
+      accentTint: TabAccentScope.surfaceTintOf(context),
       borderRadius: radius ??
           const BorderRadius.vertical(top: Radius.circular(24)),
       child: child,

@@ -5,7 +5,7 @@
 //   * 1 hàng cố định ≥ 44pt LUÔN HIỆN (KHÔNG cuộn ngang, vừa khít mọi màn hình
 //     từ 320pt trở lên) theo chuẩn Apple Books — đúng 5 cụm chức năng:
 //       1) [ ▶ Đọc · Dòng/Bài ▾ ] (Play/Stop + bung ngăn Âm thanh & Giọng đọc)
-//       2) [ Dịch ]               (Bật/tắt bản dịch 1 chạm, nhấn giữ làm mờ)
+//       2) [ Dịch ]               (3 trạng thái: dịch → hiện → ẩn; nhấn giữ làm mờ)
 //       3) [ IPA ]                (Bật/xoay vòng phiên âm IPA 1 chạm)
 //       4) [ Aa ]                 (Ngăn Tùy biến: cỡ chữ A−/A+, bố cục, màu, Focus)
 //       5) [ ••• ]                (Ngăn Công cụ đọc: Đánh dấu, Từ đã lưu, Tách dòng…)
@@ -16,8 +16,13 @@
 //   * KHÔNG AnimatedSize / AnimatedSlide / AnimatedOpacity / ClipRect trên
 //     cụm đáy (READ-TOOLBAR-001 v2: khối đen trên GPU Mali/Adreno).
 //     Bung/gộp = build điều kiện, đổi cây widget tức thời.
-//   * Không tự gọi translateAll() — phát đi qua `startReadPlayback` (P0).
+//   * READ-TRANSLATE-003 (owner 2026-11-24): nút Dịch ĐƯỢC phép tự gọi
+//     `translateAll()` khi chưa có bản dịch, vì `translateAll` không `await`
+//     ở đây ⇒ P0 (Play không bị chặn bởi dịch) vẫn đúng. Phát sóng song ngữ
+//     vẫn đi qua `startReadPlayback` như cũ.
 //   * Mọi nhãn đi qua `context.uiText` (quy tắc vàng #5).
+
+import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
@@ -162,17 +167,45 @@ class ReadBottomDock extends StatelessWidget {
                   ),
                   const Spacer(),
 
-                  // 2) Bản dịch song ngữ (1 chạm bật/tắt; nhấn giữ làm mờ luyện nghe)
+                  // 2) Bản dịch song ngữ — MỘT nút, BA trạng thái (READ-TRANSLATE-003):
+                  //    • chưa có bản dịch  → bấm: dịch ngay + hiện (1 chạm = 2 việc)
+                  //    • đã dịch, đang ẩn  → bấm: hiện tức thì, KHÔNG gọi engine lại
+                  //    • đang hiện         → bấm: ẩn, giữ bản dịch trong bộ nhớ
+                  //    Nhấn giữ ở mọi trạng thái = bật/tắt «luyện nghe» (làm mờ).
+                  // Trạng thái phải đọc được bằng MẮT không cần màu: huy hiệu chấm
+                  // jade = đã có bản dịch; gạch chân đậm = đang hiện.
                   _DockIcon(
                     widgetKey: const Key('read-bottom-dock-translate'),
                     icon: Icons.translate_rounded,
-                    tooltip: context.uiText('Dịch'),
+                    tooltip: context.uiText(tp.showTranslation
+                        ? 'Ẩn bản dịch'
+                        : tp.translatedLineCount > 0
+                            ? 'Hiện bản dịch'
+                            : 'Dịch'),
                     active: tp.showTranslation,
-                    onTap: () => tp.setTranslationDisplayMode(
-                      tp.showTranslation
-                          ? TranslationDisplayMode.hidden
-                          : TranslationDisplayMode.stackedBelow,
-                    ),
+                    // Huy hiệu chấm: có bản dịch trong bộ nhớ nhưng đang ẩn.
+                    badge: (!tp.showTranslation && tp.translatedLineCount > 0)
+                        ? '•'
+                        : null,
+                    badgeColor: AppColors.jade,
+                    underline: tp.showTranslation,
+                    onTap: () {
+                      if (tp.showTranslation) {
+                        tp.setTranslationDisplayMode(
+                          TranslationDisplayMode.hidden,
+                        );
+                        return;
+                      }
+                      // Còn ẩn: nếu đã có bản dịch thì chỉ cần HIỆN — không
+                      // đụng engine. Chưa có thì dịch (không await: P0 vẫn
+                      // đúng, Play không bị chặn bởi bản dịch).
+                      if (tp.translatedLineCount == 0) {
+                        unawaited(tp.translateAll());
+                      }
+                      tp.setTranslationDisplayMode(
+                        TranslationDisplayMode.stackedBelow,
+                      );
+                    },
                     onLongPress: () {
                       if (!tp.showTranslation) {
                         tp.setTranslationDisplayMode(
@@ -1049,6 +1082,8 @@ class _DockIcon extends StatelessWidget {
     this.onLongPress,
     this.active = false,
     this.badge,
+    this.badgeColor,
+    this.underline = false,
     this.widgetKey,
     this.textIcon,
   });
@@ -1059,6 +1094,15 @@ class _DockIcon extends StatelessWidget {
   final VoidCallback? onLongPress;
   final bool active;
   final String? badge;
+
+  /// Màu huy hiệu. `null` ⇒ vàng hổ phách như bộ đếm segment (giữ nguyên
+  /// hành vi cũ); nút Dịch truyền jade để nói «đã có bản dịch».
+  final Color? badgeColor;
+
+  /// READ-TRANSLATE-003: gạch chân mảnh ngay dưới icon — dấu hiệu trạng thái
+  /// thứ hai không phụ thuộc màu (người mù màu / nắng ngoài trời). Dùng cho
+  /// nút Dịch: gạch = «bản dịch đang hiện».
+  final bool underline;
   final Key? widgetKey;
 
   /// READ-UI-121 & PLAN-057: nhãn chữ thay cho icon (`IPA`, `Aa`).
@@ -1099,56 +1143,103 @@ class _DockIcon extends StatelessWidget {
             ),
           ),
           child: Center(
-            child: Stack(
-              clipBehavior: Clip.none,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (textIcon != null)
-                  SizedBox(
-                    height: 20,
-                    child: Center(
-                      child: Text(
-                        textIcon!,
-                        style: TextStyle(
-                          color: active
-                              ? const Color(0xFFB8B5FF)
-                              : Colors.white70,
-                          fontSize: textIcon == 'Aa' ? 13 : 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (textIcon != null)
+                      SizedBox(
+                        height: 20,
+                        child: Center(
+                          child: Text(
+                            textIcon!,
+                            style: TextStyle(
+                              color: active
+                                  ? const Color(0xFFB8B5FF)
+                                  : Colors.white70,
+                              fontSize: textIcon == 'Aa' ? 13 : 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Icon(
+                        icon,
+                        size: 20,
+                        color:
+                            active ? const Color(0xFFB8B5FF) : Colors.white70,
+                      ),
+                    if (badge != null)
+                      Positioned(
+                        top: -4,
+                        right: -6,
+                        child: _DockBadge(
+                          text: badge!,
+                          color: badgeColor ?? Colors.amber,
                         ),
                       ),
-                    ),
-                  )
-                else
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: active ? const Color(0xFFB8B5FF) : Colors.white70,
+                  ],
+                ),
+                // READ-TRANSLATE-003: gạch chân = dấu hiệu trạng thái KHÔNG dựa
+                // vào màu. Luôn giữ chỗ (trong suốt khi tắt) để chiều cao dock
+                // không nhảy 4px khi bật/tắt bản dịch. Không AnimatedSize/
+                // ClipRect (READ-TOOLBAR-001).
+                Container(
+                  margin: const EdgeInsets.only(top: 2),
+                  width: 14,
+                  height: 2,
+                  decoration: BoxDecoration(
+                    color: underline ? AppColors.jade : Colors.transparent,
+                    borderRadius: BorderRadius.circular(1),
                   ),
-                if (badge != null)
-                  Positioned(
-                    top: -6,
-                    right: -8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: Colors.amber,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text(
-                        badge!,
-                        style: const TextStyle(
-                          color: Colors.black87,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
+                ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Huy hiệu nhỏ trên nút dock. Chuỗi 1 ký tự ⇒ chấm tròn gọn (nút Dịch dùng
+/// `•` để nói «đã có bản dịch, đang ẩn»); nhiều ký tự ⇒ viên thuốc như cũ
+/// (bộ đếm segment).
+class _DockBadge extends StatelessWidget {
+  const _DockBadge({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.runes.length == 1) {
+      return Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.surfaceElevated, width: 1.5),
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.black87,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
         ),
       ),
     );

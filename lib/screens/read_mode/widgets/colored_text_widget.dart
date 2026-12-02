@@ -59,9 +59,6 @@ class ColoredTextWidget extends StatefulWidget {
   final TextAlign textAlign;
   final Map<int, InlineSpan> wordIpa;
 
-  /// READ-FONT-001 — `null` = font hệ thống (mặc định).
-  final String? fontFamily;
-
   const ColoredTextWidget({
     super.key,
     required this.words,
@@ -486,6 +483,9 @@ class _MiniMark extends StatelessWidget {
 class _ColoredWord extends StatelessWidget {
   final AnalyzedWord word;
   final double fontSize;
+
+  /// READ-FONT-001 — `null` = font hệ thống (mặc định).
+  final String? fontFamily;
   final double lineHeight;
   final ColorMode colorMode;
 

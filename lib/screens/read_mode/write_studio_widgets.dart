@@ -1192,6 +1192,19 @@ class _TranscriptIconButton extends StatelessWidget {
   }
 }
 
+/// Tốc độ «nghe chậm» khi NHẤN GIỮ icon 🔊 ở một câu.
+///
+/// Nguồn sự thật duy nhất của con số này. Đặc tả:
+/// `docs/plans/DISCUSSION-read-tab-ux.md` §3 — «Nghe chậm 0.75×».
+///
+/// Vì sao cần hằng số: bản đầu tôi viết `0.7` trong khi đặc tả ghi 0.75×, và
+/// không có lý do kỹ thuật nào cho việc lệch. Test khoá đúng giá trị này để
+/// chuyện đó không tái diễn, và để lúc đổi tốc độ chỉ phải sửa một chỗ.
+///
+/// KHÔNG dùng cho `TextSegment` của chế độ Nghe (nơi `text_provider` tự chọn
+/// 0.7/0.85/1.0 theo độ khó đoạn) — đó là thang khác, có chủ đích khác.
+const double kSlowSpeakRate = 0.75;
+
 /// WRITE-TRANSLATE-001 — kết quả của một lượt «Luyện dịch».
 ///
 /// Không cần AI: so bản dịch của người học với bản dịch của máy bằng đúng hai

@@ -84,6 +84,9 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surfaceModal,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -107,11 +110,12 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
             ),
           ),
 
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 // Title
                 const Row(
                   children: [
@@ -269,7 +273,8 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                 ),
 
                 const SizedBox(height: 8),
-              ],
+                ],
+              ),
             ),
           ),
         ],

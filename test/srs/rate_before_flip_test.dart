@@ -404,6 +404,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Chấm điểm khi chưa lật thẻ'), findsOneWidget);
       expect(find.text('Ôn nhanh'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Ôn nhanh'))).pop();
+      await tester.pumpAndSettle();
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

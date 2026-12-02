@@ -14,21 +14,25 @@ void main() {
       onTranslate: (value) => translated = value,
     ))));
 
-    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Look up in the dictionary')).onPressed, isNull);
+    expect(tester.widget<TextButton>(find.ancestor(
+      of: find.byIcon(Icons.menu_book), matching: find.byWidgetPredicate((w) => w is TextButton),
+    )).onPressed, isNull);
     await tester.tap(find.text('Translate'));
     expect(translated, text);
 
     final selectable = tester.widget<SelectableText>(find.byType(SelectableText));
     selectable.onSelectionChanged!(const TextSelection(baseOffset: 2, extentOffset: 8), SelectionChangedCause.tap);
     await tester.pump();
-    await tester.tap(find.text('Look up in the dictionary'));
+    await tester.tap(find.byIcon(Icons.menu_book));
     expect(lookup, 'lovely');
     await tester.tap(find.text('Translate'));
     expect(translated, 'lovely');
 
     selectable.onSelectionChanged!(const TextSelection.collapsed(offset: 8), SelectionChangedCause.tap);
     await tester.pump();
-    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Look up in the dictionary')).onPressed, isNull);
+    expect(tester.widget<TextButton>(find.ancestor(
+      of: find.byIcon(Icons.menu_book), matching: find.byWidgetPredicate((w) => w is TextButton),
+    )).onPressed, isNull);
     await tester.tap(find.text('Translate'));
     expect(translated, text);
   });

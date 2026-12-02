@@ -1765,8 +1765,10 @@ class PdfReaderController extends ChangeNotifier {
       difficulty: difficulty,
       meaning: wordInfo.analyzed?.meaning ?? '',
       phonetic: wordInfo.analyzed?.phonetic,
-      forceType:
-          word.contains(' ') ? VocabularyType.phrase : VocabularyType.word,
+      // Phân loại theo chữ GỐC (khoá chuẩn hoá đã bỏ khoảng trắng).
+      forceType: wordInfo.text.trim().contains(' ')
+          ? VocabularyType.phrase
+          : VocabularyType.word,
       context: context,
     );
 

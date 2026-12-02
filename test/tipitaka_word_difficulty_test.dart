@@ -25,30 +25,40 @@ void main() {
       expect(normalizeTipitakaWord('“'), isEmpty);
       expect(normalizeTipitakaWord(''), isEmpty);
     });
+
+    test('is the shared key — identical to normalizeVocabKey', () {
+      // TPI-LEARN-002: Tipiṭaka không còn khoá riêng; hai tên một hàm.
+      expect(normalizeTipitakaWord('Cá.'), normalizeVocabKey('Cá.'));
+      expect(normalizeTipitakaWord('ānāpānasati!'),
+          normalizeVocabKey('ānāpānasati!'));
+    });
   });
 
-  group('TipitakaWordLevel', () {
-    test('colors follow the easy→hard gradient', () {
-      // Dễ = xanh dương, Khó = đỏ — đồng bộ với FSRS.
+  group('DifficultyLevel (khuôn dùng chung — TPI-LEARN-002)', () {
+    test('colors match the shared app palette (Đọc/wordlist/PDF/Web)', () {
       expect(
-        TipitakaWordLevel.easy.color,
-        const Color(0xFF1E88E5),
+        DifficultyLevel.easy.color,
+        const Color(0xFF4CAF50),
       );
       expect(
-        TipitakaWordLevel.hard.color,
-        const Color(0xFFE53935),
+        DifficultyLevel.hard.color,
+        const Color(0xFFF44336),
       );
       expect(
-        TipitakaWordLevel.none.color,
-        isNot(equals(TipitakaWordLevel.easy.color)),
+        DifficultyLevel.veryHard.color,
+        const Color(0xFF9C27B0),
+      );
+      expect(
+        DifficultyLevel.medium.color,
+        isNot(equals(DifficultyLevel.easy.color)),
       );
     });
 
     test('labels are stable for i18n registration', () {
-      expect(TipitakaWordLevel.easy.label, 'Dễ');
-      expect(TipitakaWordLevel.medium.label, 'Trung bình');
-      expect(TipitakaWordLevel.hard.label, 'Khó');
-      expect(TipitakaWordLevel.none.label, 'Chưa đánh giá');
+      expect(DifficultyLevel.easy.label, 'Dễ');
+      expect(DifficultyLevel.medium.label, 'Trung bình');
+      expect(DifficultyLevel.hard.label, 'Khó');
+      expect(DifficultyLevel.veryHard.label, 'Rất khó');
     });
   });
 }

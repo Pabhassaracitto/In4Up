@@ -18,10 +18,10 @@ void main() {
     SharedPreferences.setMockInitialValues({legacyKey: jsonEncode({'dhamma': 'easy'})});
     final store = TipitakaWordDifficultyStore.forTesting();
     await store.ensureLoaded();
-    expect(store.levelFor('dhamma'), TipitakaWordLevel.easy);
+    expect(store.levelFor('dhamma'), DifficultyLevel.easy);
     expect(store.profileForBook('book-a'), isEmpty);
-    await store.setLevel('dhamma', TipitakaWordLevel.hard, bookKey: 'book-a');
-    expect(store.profileForBook('book-a'), {TipitakaWordLevel.hard: 1});
+    await store.setLevel('dhamma', DifficultyLevel.hard, bookKey: 'book-a');
+    expect(store.profileForBook('book-a'), {DifficultyLevel.hard: 1});
     expect(store.profileForBook('book-b'), isEmpty);
     store.dispose();
   });
@@ -29,21 +29,22 @@ void main() {
   test('unique words, global re-rating, removal, and reload', () async {
     final store = TipitakaWordDifficultyStore.forTesting();
     await Future.wait([
-      store.setLevel('dhamma', TipitakaWordLevel.easy, bookKey: 'a'),
-      store.setLevel('buddha', TipitakaWordLevel.medium, bookKey: 'a'),
-      store.setLevel('dhamma', TipitakaWordLevel.hard, bookKey: 'b'),
+      store.setLevel('dhamma', DifficultyLevel.easy, bookKey: 'a'),
+      store.setLevel('buddha', DifficultyLevel.medium, bookKey: 'a'),
+      store.setLevel('dhamma', DifficultyLevel.hard, bookKey: 'b'),
     ]);
     expect(store.profileForBook('a'), {
-      TipitakaWordLevel.hard: 1, TipitakaWordLevel.medium: 1,
+      DifficultyLevel.hard: 1,
+      DifficultyLevel.medium: 1,
     });
-    await store.setLevel('dhamma', TipitakaWordLevel.hard, bookKey: 'a');
-    expect(store.profileForBook('a')[TipitakaWordLevel.hard], 1);
+    await store.setLevel('dhamma', DifficultyLevel.hard, bookKey: 'a');
+    expect(store.profileForBook('a')[DifficultyLevel.hard], 1);
     final restored = TipitakaWordDifficultyStore.forTesting();
     await restored.ensureLoaded();
     expect(restored.profileForBook('a'), store.profileForBook('a'));
-    expect(restored.profileForBook('b'), {TipitakaWordLevel.hard: 1});
+    expect(restored.profileForBook('b'), {DifficultyLevel.hard: 1});
     await restored.removeLevel('dhamma');
-    expect(restored.profileForBook('a'), {TipitakaWordLevel.medium: 1});
+    expect(restored.profileForBook('a'), {DifficultyLevel.medium: 1});
     expect(restored.profileForBook('b'), isEmpty);
     store.dispose();
     restored.dispose();
@@ -66,7 +67,7 @@ void main() {
       VocabularyDifficultyRail(store: store, bookKey: 'b'),
     ]))));
     expect(find.text('Words rated in this book'), findsNothing);
-    await store.setLevel('sutta', TipitakaWordLevel.easy, bookKey: 'a');
+    await store.setLevel('sutta', DifficultyLevel.easy, bookKey: 'a');
     await tester.pump();
     expect(find.text('Words rated in this book'), findsOneWidget);
     expect(find.textContaining('1'), findsOneWidget);

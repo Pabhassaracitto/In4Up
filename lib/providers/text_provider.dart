@@ -1790,7 +1790,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       difficulty: difficulty,
       meaning: target.meaning ?? '',
       phonetic: target.phonetic,
-      forceType: normalized.contains(' ')
+      // Phân loại theo chữ GỐC (khoá chuẩn hoá đã bỏ khoảng trắng).
+      forceType: target.word.trim().contains(' ')
           ? VocabularyType.phrase
           : VocabularyType.word,
       context: VocabContext.fromStory(

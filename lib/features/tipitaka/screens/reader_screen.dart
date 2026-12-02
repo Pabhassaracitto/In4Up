@@ -234,11 +234,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  for (final level in const [
-                    TipitakaWordLevel.easy,
-                    TipitakaWordLevel.medium,
-                    TipitakaWordLevel.hard,
-                  ])
+                  // 4 mức dùng chung toàn app (Đọc/PDF/Web/YouTube/wordlist)
+                  // — chấm trong này hiện màu ở mọi tab, không còn enum riêng.
+                  for (final level in DifficultyLevel.values)
                     _WordRatingButton(
                       level: level,
                       selected: current == level,
@@ -263,7 +261,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                     ),
                 ],
               ),
-              if (current != TipitakaWordLevel.none) ...[
+              if (current != null) ...[
                 const SizedBox(height: 12),
                 TextButton.icon(
                   onPressed: () async {
@@ -766,16 +764,20 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                       runSpacing: 8,
                       children: [
                         _LegendDot(
-                          color: TipitakaWordLevel.easy.color,
+                          color: DifficultyLevel.easy.color,
                           label: context.uiText('Dễ'),
                         ),
                         _LegendDot(
-                          color: TipitakaWordLevel.medium.color,
+                          color: DifficultyLevel.medium.color,
                           label: context.uiText('Trung bình'),
                         ),
                         _LegendDot(
-                          color: TipitakaWordLevel.hard.color,
+                          color: DifficultyLevel.hard.color,
                           label: context.uiText('Khó'),
+                        ),
+                        _LegendDot(
+                          color: DifficultyLevel.veryHard.color,
+                          label: context.uiText('Rất khó'),
                         ),
                       ],
                     ),
@@ -2497,12 +2499,9 @@ class _WordDifficultyPaliText extends StatelessWidget {
       final token = words[i];
       if (token.isEmpty) continue;
       final key = normalizeTipitakaWord(token);
-      final level = key.isEmpty
-          ? TipitakaWordLevel.none
-          : wordStore.levelFor(key);
-      final color =
-          level == TipitakaWordLevel.none ? baseColor : level.color;
-      final faded = fadeKnownWords && level == TipitakaWordLevel.easy;
+      final level = key.isEmpty ? null : wordStore.levelFor(key);
+      final color = level?.color ?? baseColor;
+      final faded = fadeKnownWords && level == DifficultyLevel.easy;
       widgets.add(
         GestureDetector(
           onTap: onRateWord == null ? null : () => onRateWord!(token),
@@ -2523,7 +2522,7 @@ class _WordDifficultyPaliText extends StatelessWidget {
 }
 
 class _WordRatingButton extends StatelessWidget {
-  final TipitakaWordLevel level;
+  final DifficultyLevel level;
   final bool selected;
   final VoidCallback onTap;
 

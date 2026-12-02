@@ -1,9 +1,13 @@
 import 'package:in4up/core/language/localized_material.dart';
-import 'package:in4up/features/tipitaka/models/word_difficulty.dart';
-import 'package:in4up/features/tipitaka/services/tipitaka_word_difficulty_store.dart';
+import 'package:in4up_core/vocab_level_difficulty.dart';
+
+import '../services/tipitaka_word_difficulty_store.dart';
 
 /// A distribution of unique words explicitly rated in this book, not a
 /// measure of all words in it. Unattributed legacy ratings are not counted.
+///
+/// Màu/nhãn dùng chung `DifficultyLevel` (TPI-LEARN-002) — cùng bảng với
+/// tab Đọc / wordlist / PDF / Web / YouTube.
 class VocabularyDifficultyRail extends StatelessWidget {
   final TipitakaWordDifficultyStore store;
   final String bookKey;
@@ -22,12 +26,14 @@ class VocabularyDifficultyRail extends StatelessWidget {
           final total = counts.values.fold<int>(0, (sum, n) => sum + n);
           if (total == 0) return const SizedBox.shrink();
           const levels = [
-            TipitakaWordLevel.easy,
-            TipitakaWordLevel.medium,
-            TipitakaWordLevel.hard,
+            DifficultyLevel.easy,
+            DifficultyLevel.medium,
+            DifficultyLevel.hard,
+            DifficultyLevel.veryHard,
           ];
           final description = levels
-              .map((level) => '${context.uiText(level.label)}: ${counts[level] ?? 0}')
+              .where((level) => (counts[level] ?? 0) > 0)
+              .map((level) => '${context.uiText(level.label)}: ${counts[level]}')
               .join(' · ');
           return Padding(
             padding: const EdgeInsets.only(top: 6, bottom: 4),

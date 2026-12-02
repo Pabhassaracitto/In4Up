@@ -816,7 +816,9 @@ class WebReaderController extends ChangeNotifier {
       difficulty: difficulty,
       meaning: analyzed?.meaning ?? '',
       phonetic: analyzed?.phonetic,
-      forceType: clean.contains(' ') ? VocabularyType.phrase : VocabularyType.word,
+      // Phân loại theo chữ GỐC (khoá chuẩn hoá đã bỏ khoảng trắng).
+      forceType:
+          word.trim().contains(' ') ? VocabularyType.phrase : VocabularyType.word,
       context: _buildCurrentWebContext(
         surroundingText,
         anchorText: anchorText,

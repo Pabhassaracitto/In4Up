@@ -12,10 +12,36 @@ import 'vocabulary_provider.dart';
 class VocabularyBridge {
   static VocabularyProvider? _instance;
 
+  /// Callbacks chờ bridge sẵn sàng (main_shell `init`) — dùng cho facade
+  /// đọc-ghi chung như Tipiṭaka word-difficulty cần gắn listener muộn.
+  static final List<void Function()> _readyListeners = [];
+
   static void init(VocabularyProvider provider) {
     _instance = provider;
     debugPrint('✅ VocabularyBridge initialized');
+    final pending = List<void Function()>.of(_readyListeners);
+    _readyListeners.clear();
+    for (final callback in pending) {
+      try {
+        callback();
+      } catch (e) {
+        debugPrint('⚠️ VocabularyBridge ready-listener lỗi: $e');
+      }
+    }
   }
+
+  /// Chạy [callback] NGAY nếu bridge đã sẵn sàng, hoặc một lần khi `init`.
+  /// Idempotent theo từng caller (caller tự giữ cờ của mình).
+  static void addReadyListener(void Function() callback) {
+    if (_instance != null) {
+      callback();
+      return;
+    }
+    _readyListeners.add(callback);
+  }
+
+  /// Provider đang sống để đăng listener đổi dữ liệu (null khi chưa init).
+  static Listenable? get notifier => _instance;
 
   /// Thêm từ từ bất kỳ đâu trong app
   static void addWord({

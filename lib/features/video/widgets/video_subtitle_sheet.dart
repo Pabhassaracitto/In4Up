@@ -16,6 +16,7 @@ class VideoSubtitleSheet extends StatelessWidget {
     this.onCreateInListen,
     this.onGenerate,
     this.onEdit,
+    this.onStudy,
     this.onToggleSource,
     this.onRestorePrevious,
     this.usingGenerated = false,
@@ -27,6 +28,7 @@ class VideoSubtitleSheet extends StatelessWidget {
   final VoidCallback? onCreateInListen;
   final VoidCallback? onGenerate;
   final ValueChanged<int>? onEdit;
+  final ValueChanged<int>? onStudy;
   final VoidCallback? onToggleSource;
   final VoidCallback? onRestorePrevious;
   final bool usingGenerated;
@@ -101,10 +103,22 @@ class VideoSubtitleSheet extends StatelessWidget {
                             leading: material.Text(_time(cue.start)),
                             // Subtitle text is user content, not UI chrome.
                             title: material.Text(cue.text),
-                            trailing: onEdit == null ? null : IconButton(
-                              tooltip: context.uiText('Chỉnh sửa'),
-                              icon: const Icon(Icons.edit_outlined),
-                              onPressed: () => onEdit!(index),
+                            trailing: onEdit == null && onStudy == null ? null : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (onStudy != null)
+                                  IconButton(
+                                    tooltip: context.uiText('Học câu'),
+                                    icon: const Icon(Icons.school_outlined),
+                                    onPressed: () => onStudy!(index),
+                                  ),
+                                if (onEdit != null)
+                                  IconButton(
+                                    tooltip: context.uiText('Chỉnh sửa'),
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () => onEdit!(index),
+                                  ),
+                              ],
                             ),
                             onTap: () => onSeek(cue.start),
                           );

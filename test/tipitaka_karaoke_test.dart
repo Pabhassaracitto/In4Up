@@ -193,6 +193,11 @@ void main() {
       expect(source, contains('Scrollable.ensureVisible('));
       expect(
         source,
+        contains('notification is ScrollUpdateNotification'),
+        reason: 'dragDetails chỉ có trên ScrollUpdateNotification',
+      );
+      expect(
+        source,
         contains('notification.dragDetails != null'),
         reason: 'chỉ kéo tay thật mới tạm dừng auto-follow',
       );

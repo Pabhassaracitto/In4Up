@@ -813,6 +813,40 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
+                    // TPI-LEARN-002 F4 — phát âm độc lập hiển thị: người
+                    // dùng xem song ngữ vẫn nghe Pāli-only, và ngược lại.
+                    _SettingsSectionLabel(context.uiText('Ngôn ngữ phát âm')),
+                    SegmentedButton<TipitakaAudioMode>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: TipitakaAudioMode.followDisplay,
+                          icon: const Icon(Icons.record_voice_over_outlined,
+                              size: 18),
+                          label: Text(context.uiText('Theo hiển thị')),
+                        ),
+                        ButtonSegment(
+                          value: TipitakaAudioMode.paliOnly,
+                          enabled: _hasPali,
+                          icon: const Icon(Icons.menu_book_outlined, size: 18),
+                          label: const Text('Pāḷi'),
+                        ),
+                        ButtonSegment(
+                          value: TipitakaAudioMode.translationOnly,
+                          icon: const Icon(Icons.article_outlined, size: 18),
+                          label: Text(context.uiText('Chỉ bản dịch')),
+                        ),
+                        ButtonSegment(
+                          value: TipitakaAudioMode.bilingual,
+                          icon: const Icon(Icons.translate, size: 18),
+                          label: Text(context.uiText('Song ngữ')),
+                        ),
+                      ],
+                      selected: {_appearance.audioMode},
+                      onSelectionChanged: (selection) =>
+                          _appearance.audioMode = selection.first,
+                    ),
+                    const SizedBox(height: 10),
                     const ReaderVoiceTile(TtsReader.tipitaka),
                     _SettingsSectionLabel(context.uiText('Tốc độ đọc')),
                     Row(
@@ -1252,6 +1286,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             : TipitakaDisplayMode.translationOnly,
         translationLanguage: _appearance.primaryLanguage,
         includeEnglish: _appearance.englishSecondary,
+        // TPI-LEARN-002 F4 — «Ngôn ngữ phát âm» độc lập hiển thị.
+        audioMode: _appearance.audioMode,
       );
 
   Future<void> _speakSegmentChunks(
@@ -1669,7 +1705,10 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               // (READ-UI-121): chỉ cú kéo tay thật (dragDetails) mới đếm.
               return NotificationListener<ScrollNotification>(
                 onNotification: (notification) {
-                  if (notification.dragDetails != null) {
+                  // `dragDetails` chỉ có trên ScrollUpdateNotification
+                  // (đúng pattern tab Đọc): chỉ kéo tay thật mới đếm.
+                  if (notification is ScrollUpdateNotification &&
+                      notification.dragDetails != null) {
                     _manualScrollUntil =
                         DateTime.now().add(readAutoScrollManualPause);
                   }

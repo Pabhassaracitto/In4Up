@@ -43,6 +43,10 @@ class VocabularyProvider extends ChangeNotifier {
   String? _filterTopic;
   String? _filterLearningStatus;
 
+  /// TPI-LEARN-002 — lọc theo độ khó dùng chung (đánh ở Đọc/PDF/Web/
+  /// YouTube/Tipiṭaka đều đi qua `userDifficulty`).
+  DifficultyLevel? _filterDifficulty;
+
   final Set<String> _customLanguages = {};
   final Set<String> _customTopics = {};
 
@@ -84,6 +88,7 @@ class VocabularyProvider extends ChangeNotifier {
   String? get filterLanguage => _filterLanguage;
   String? get filterTopic => _filterTopic;
   String? get filterLearningStatus => _filterLearningStatus;
+  DifficultyLevel? get filterDifficulty => _filterDifficulty;
   String? get filterSource => _filterSource;
   String get searchQuery => _searchQuery;
 
@@ -163,6 +168,9 @@ class VocabularyProvider extends ChangeNotifier {
     }
     if (_filterTopic != null) {
       list = list.where((w) => w.topics.contains(_filterTopic)).toList();
+    }
+    if (_filterDifficulty != null) {
+      list = list.where((w) => w.userDifficulty == _filterDifficulty).toList();
     }
     if (_filterLearningStatus != null) {
       switch (_filterLearningStatus) {
@@ -614,7 +622,14 @@ class VocabularyProvider extends ChangeNotifier {
     _filterLanguage = null;
     _filterTopic = null;
     _filterLearningStatus = null;
+    _filterDifficulty = null;
     _searchQuery = '';
+    notifyListeners();
+  }
+
+  /// Bật/tắt lọc theo một mức độ khó (gọi lại với mức đang bật ⇒ tắt).
+  void setFilterDifficulty(DifficultyLevel? level) {
+    _filterDifficulty = _filterDifficulty == level ? null : level;
     notifyListeners();
   }
 

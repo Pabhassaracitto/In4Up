@@ -126,4 +126,31 @@ void main() {
     expect(VocabularyBridge.findByWord('metta')?.userDifficulty, isNull);
     store.dispose();
   });
+
+  test('wordlist lọc được theo độ khó chấm từ Tipiṭaka (TPI-LEARN-002 F2)',
+      () async {
+    final store = TipitakaWordDifficultyStore.forTesting();
+    await store.ensureLoaded();
+    await store.setLevel('dhammā', DifficultyLevel.hard);
+    await store.setLevel('metta', DifficultyLevel.easy);
+
+    provider.setFilterDifficulty(DifficultyLevel.hard);
+    expect(provider.filterDifficulty, DifficultyLevel.hard);
+    final hardOnly = provider.displayedWords;
+    expect(hardOnly, isNotEmpty);
+    expect(
+      hardOnly.every((w) => w.userDifficulty == DifficultyLevel.hard),
+      isTrue,
+    );
+    expect(hardOnly.map((w) => w.word), contains('dhammā'));
+
+    // Gọi lại cùng mức ⇒ tắt lọc (toggle như các filter khác).
+    provider.setFilterDifficulty(DifficultyLevel.hard);
+    expect(provider.filterDifficulty, isNull);
+    expect(provider.displayedWords.length, greaterThanOrEqualTo(2));
+
+    provider.clearAllFilters();
+    expect(provider.filterDifficulty, isNull);
+    store.dispose();
+  });
 }

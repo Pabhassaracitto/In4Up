@@ -6,6 +6,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
@@ -419,6 +420,14 @@ class _WordListScreenState extends State<WordListScreen> {
                                       color: const Color(0xFF9C27B0),
                                       onRemove: () => p.setFilterTopic(null),
                                     ),
+                                  if (p.filterDifficulty != null)
+                                    ActiveFilterBadge(
+                                      label: context
+                                          .uiText(p.filterDifficulty!.label),
+                                      color: p.filterDifficulty!.color,
+                                      onRemove: () =>
+                                          p.setFilterDifficulty(null),
+                                    ),
                                 ],
                               ),
                             )
@@ -438,6 +447,7 @@ class _WordListScreenState extends State<WordListScreen> {
                           p.setFilterLearningStatus(null);
                           p.setFilterLanguage(null);
                           p.setFilterTopic(null);
+                          p.setFilterDifficulty(null);
                         },
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(
@@ -561,6 +571,36 @@ class _WordListScreenState extends State<WordListScreen> {
               _buildFilterRow(
                 label: 'Chủ đề',
                 child: _buildTopicRow(p),
+              ),
+              // TPI-LEARN-002 — độ khó dùng chung toàn hệ (cùng bảng màu
+              // với tab Đọc/Tipiṭaka): lọc đúng nhóm từ đang ôn.
+              _buildFilterRow(
+                label: context.uiText('Độ khó'),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    FilterSegmentChip(
+                      label: context.uiText('Tất cả'),
+                      isSelected: p.filterDifficulty == null,
+                      onTap: () {
+                        p.setFilterDifficulty(null);
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    for (final level in DifficultyLevel.values)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterSegmentChip(
+                          label: context.uiText(level.label),
+                          color: level.color,
+                          isSelected: p.filterDifficulty == level,
+                          onTap: () {
+                            p.setFilterDifficulty(level);
+                          },
+                        ),
+                      ),
+                  ]),
+                ),
               ),
               const SizedBox(height: 6),
             ],
@@ -2062,6 +2102,22 @@ class _CompactListItem extends StatelessWidget {
                               color: typeColor,
                               fontSize: 11,
                               fontWeight: FontWeight.w800))),
+                  // TPI-LEARN-002 — chấm độ khó dùng chung: cùng màu với
+                  // chip tô ở tab Đọc / kinh Tipiṭaka (null = chưa chấm).
+                  if (entry.userDifficulty != null) ...[
+                    const SizedBox(width: 6),
+                    Semantics(
+                      label: context.uiText(entry.userDifficulty!.label),
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: entry.userDifficulty!.color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(width: 10),
                 ],
               ],

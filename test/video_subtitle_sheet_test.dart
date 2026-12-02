@@ -13,6 +13,8 @@ void main() {
 
   test('new instructions have a fallback for every supported priority locale', () {
     const keys = [
+      'Học câu',
+      'Chọn từ hoặc cụm để tra; dịch dùng phần đã chọn hoặc cả câu và có thể sử dụng mạng.',
       'Tạo lời trong tab Nghe',
       'Xuất toàn bộ âm thanh, chọn mở trong tab Nghe, rồi dùng Tạo lời. Lời tạo ở tab Nghe chưa tự gắn vào video.',
       'Lời tạo tự động',
@@ -61,6 +63,26 @@ void main() {
     player.value = player.value.copyWith(position: const Duration(seconds: 4));
     await tester.pump();
     expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Second sentence')).selected, isFalse);
+  });
+
+  testWidgets('study and seek are distinct actions for each cue', (tester) async {
+    final player = ValueNotifier<VideoPlayerValue>(
+      const VideoPlayerValue(duration: Duration(seconds: 10)),
+    );
+    addTearDown(player.dispose);
+    int? studied;
+    Duration? sought;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: VideoSubtitleSheet(
+      cues: cues,
+      player: player,
+      onSeek: (value) => sought = value,
+      onStudy: (value) => studied = value,
+    ))));
+    await tester.tap(find.byTooltip('Study sentence').last);
+    expect(studied, 1);
+    expect(sought, isNull);
+    await tester.tap(find.text('First sentence'));
+    expect(sought, const Duration(seconds: 1));
   });
 
   testWidgets('generated transcript offers edit and source selection', (tester) async {

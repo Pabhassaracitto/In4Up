@@ -11,10 +11,14 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../providers/text_provider.dart';
+import '../../../screens/read_mode/sheets/read_selection_sheets.dart';
 import '../../../services/external_open_service.dart';
 import '../../../utils/system_insets.dart';
+import '../../dictionary/widgets/dictionary_selection_action.dart';
 import '../../media_tools/media_export_actions.dart';
 import '../models/video_ab_loop_state.dart';
 import '../models/video_info.dart';
@@ -24,10 +28,16 @@ import '../services/video_library_logic.dart';
 import '../services/video_playback_support.dart';
 import '../services/video_library_service.dart';
 import '../services/video_transcript_store.dart';
+import 'video_cue_study_sheet.dart';
 import 'video_subtitle_edit_dialog.dart';
 import 'video_subtitle_sheet.dart';
 import 'video_transcript_confirmation.dart';
 import 'video_transcription_dialog.dart';
+
+class _StudyVideoCue {
+  const _StudyVideoCue(this.index);
+  final int index;
+}
 
 class VideoPlayerScreen extends StatefulWidget {
   final VideoInfo video;
@@ -326,6 +336,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             onSeek: (position) => unawaited(_seekToSubtitle(controller, position)),
             onGenerate: kIsWeb ? null : () => Navigator.pop(sheetContext, 'generate'),
             onEdit: _usingGenerated ? (index) => Navigator.pop(sheetContext, index) : null,
+            onStudy: (index) => Navigator.pop(sheetContext, _StudyVideoCue(index)),
             onToggleSource: _generatedTranscript == null || _originalCues.isEmpty
                 ? null : () => Navigator.pop(sheetContext, 'toggle'),
             onRestorePrevious: _generatedTranscript?.hasPrevious == true
@@ -350,6 +361,35 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         );
         if (!mounted) return;
         if (cues != null) await _saveGeneratedTranscript(cues);
+      } else if (action is _StudyVideoCue) {
+        if (action.index < 0 || action.index >= _cues.length) continue;
+        final text = _cues[action.index].text;
+        await controller.pause();
+        if (!mounted) return;
+        await showAppGlassModalSheet<void>(
+          context: context,
+          backgroundColor: AppColors.surfaceModal,
+          isScrollControlled: true,
+          builder: (sheetContext) => VideoCueStudySheet(
+            text: text,
+            onDictionary: (selection) => openDictionarySelection(
+              sheetContext, selection, source: 'video_subtitle',
+            ),
+            onTranslate: (selection) {
+              // Read the user's language choices, but never change the Read
+              // document, current line or selection.
+              final tp = sheetContext.read<TextProvider>();
+              unawaited(ReadSelectionTranslateSheet.show(
+                sheetContext,
+                text: selection,
+                targetCode: tp.translationTargetLanguage.translationCode,
+                sourceCode: tp.translationSourceIsPinned
+                    ? tp.translationSourceLanguage.translationCode : null,
+              ));
+            },
+          ),
+        );
+        // Keep playback paused until the user explicitly resumes it.
       } else if (action is int) {
         if (action < 0 || action >= _cues.length || !_usingGenerated) continue;
         final edited = await showVideoSubtitleEditDialog(context, _cues[action], controller.value.duration);

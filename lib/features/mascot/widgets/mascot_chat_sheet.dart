@@ -27,6 +27,7 @@ import '../../../providers/vocabulary_provider.dart';
 import '../../../core/language/localized_material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_glass.dart';
+import '../../../core/theme/tab_accent.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../services/storage_service.dart';
 import '../lipsync/services/mascot_lip_sync_settings.dart';
@@ -73,7 +74,12 @@ Future<void> showMascotChatSheet(
     useSafeArea: true,
     isScrollControlled: true,
     builder: (sheetContext) {
-      return SafeArea(
+      // TAB-ACCENT-001: đây là bề mặt CỦA SARA. Cắt accent của tab đang mở
+      // (`null`) để jade giữ độc quyền — nếu để lọt accent tab vào thì mở Sara
+      // từ tab Đọc sẽ ra khung viền xanh dương, và "màu của Sara" mất nghĩa.
+      return TabAccentScope(
+        accent: null,
+        child: SafeArea(
         top: false,
         child: _MascotChatSheet(
           onOpenPalette: onOpenPalette,
@@ -83,6 +89,7 @@ Future<void> showMascotChatSheet(
           initialQuestion: initialQuestion,
           initialTutorBlock: initialTutorBlock,
         ),
+      ),
       );
     });
 }

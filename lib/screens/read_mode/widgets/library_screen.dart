@@ -21,6 +21,11 @@ import '../../../providers/text_provider.dart';
 import '../../../services/text_device_channel.dart';
 import '../../../services/text_library_service.dart';
 import '../../../services/text_source_loader.dart';
+import '../../../features/ocr/ocr_flow.dart';
+import '../../../features/ocr/ocr_service.dart';
+import '../../../features/youtube/youtube_explorer_screen.dart';
+import '../../../screens/text_library/text_entry_dialog.dart';
+import '../../../services/text_library_service.dart';
 import '../models/recent_file.dart';
 import '../services/recent_files_service.dart';
 import '../services/unified_read_import_service.dart';
@@ -331,16 +336,22 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
 
   // ── Show add sheet ─────────────────────────────────────────
   void _showAddSheet() {
+    // READ-IMPORT-002: đủ TÁM đường nhập, không phải bốn. Ba đường cuối từng
+    // chỉ có trong drawer nên người dùng tưởng đã mất.
     LibraryAddSheet.show(
       context,
       onAddManualText: _handleManualText,
       onPickLocalText: _handlePickLocalText,
       onPickPdf: _handlePickPdf,
       onOpenCloud: _handleOpenCloud,
+      // Chỉ hiện ô «Quét ảnh» khi ML Kit thật sự có mặt trên máy.
+      onScanOcr: OcrService.instance.isAvailable ? _handleScanOcr : null,
+      onOpenYoutube: _handleOpenYoutube,
+      onSaveToCloud: _handleSaveToCloud,
+      onUpdateCloud: _handleUpdateCloud,
     );
   }
 
-  // ── Manual text input ──────────────────────────────────────
   void _handleManualText() => _showManualInputDialog();
 
   // ── Pick thống nhất (PDF + Văn bản) ────────────────────────
@@ -387,6 +398,127 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
         _tabCtrl.animateTo(0);
       }
     }
+  }
+
+  // ── READ-IMPORT-002: ba đường trước đây bị chôn trong drawer ──────────
+
+  /// OCR: chỉ đưa ra khi ML Kit thật sự khả dụng. Nút "bấm vào rồi báo lỗi"
+  /// tệ hơn không có nút (cùng nguyên tắc `text_library_drawer`).
+  Future<void> _handleScanOcr() async {
+    if (!OcrService.instance.isAvailable) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText(
+            'Quét ảnh cần ML Kit — không có trên nền tảng này.',
+          )),
+        ),
+      );
+      return;
+    }
+    final loaded = await OcrFlow.start(context);
+    if (!mounted) return;
+    if (loaded) {
+      await _load();
+      if (mounted && context.read<TextProvider>().hasLyrics) {
+        _popIfPushedRoute();
+      }
+    }
+  }
+
+  Future<void> _handleOpenYoutube() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const YoutubeExplorerScreen()),
+    );
+    if (mounted) await _load();
+  }
+
+  /// Lưu văn bản đang mở lên Cloud — cùng đường với drawer
+  /// (`_uploadCurrentTextToCloud`), không viết lại logic.
+  Future<void> _handleSaveToCloud() async {
+    final tp = context.read<TextProvider>();
+    if (!tp.hasLyrics) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiText('Chưa có văn bản hiện tại để đưa lên Cloud'),
+          ),
+        ),
+      );
+      return;
+    }
+    final title = tp.currentDocument?.title ?? context.uiText('Văn bản mới');
+    final content = tp.fullText;
+
+    final entry = await showDialog<TextLibraryEntry>(
+      context: context,
+      builder: (_) => TextEntryDialog(
+        initialTitle: title,
+        initialContent: content,
+        initialCategory: null,
+      ),
+    );
+    if (entry == null || !mounted) return;
+
+    await RecentFilesService().addOrUpdate(
+      RecentFile.fromCloud(
+        id: entry.id,
+        title: entry.title,
+        category: entry.category,
+        totalLines: entry.lineCount,
+      ),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.uiText('Đã lưu lên Cloud'))),
+    );
+    await _load();
+  }
+
+  /// Cập nhật mục Cloud đang gắn với tài liệu hiện tại.
+  ///
+  /// Chưa gắn Cloud ⇒ KHÔNG im lặng hỏng dữ liệu: nói rõ và chỉ sang
+  /// «Lưu mới lên Cloud» (hai hành động khác nhau, không được lẫn).
+  Future<void> _handleUpdateCloud() async {
+    final tp = context.read<TextProvider>();
+    final cloudId = tp.currentCloudId;
+    if (cloudId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText(
+            'Tài liệu này chưa gắn với Cloud — dùng «Lưu mới lên Cloud».',
+          )),
+        ),
+      );
+      return;
+    }
+    final entry = await TextLibraryService().getById(cloudId);
+    if (!mounted) return;
+    if (entry == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiText('Không tìm thấy mục Cloud — hãy lưu mới.'),
+          ),
+        ),
+      );
+      return;
+    }
+    final updated = await showDialog<TextLibraryEntry>(
+      context: context,
+      builder: (_) => TextEntryDialog(
+        entry: entry,
+        initialTitle: tp.currentDocument?.title ?? entry.title,
+        initialContent: tp.fullText,
+        initialCategory: tp.currentTextCategory ?? entry.category,
+        preferInitialValues: true,
+      ),
+    );
+    if (updated == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.uiText('Đã cập nhật Cloud'))),
+    );
+    await _load();
   }
 
   // ── Delete file from recent ────────────────────────────────

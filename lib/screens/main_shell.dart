@@ -15,6 +15,7 @@ import '../core/files/incoming_file_classifier.dart';
 import '../core/files/incoming_file_router.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_glass.dart';
+import '../core/theme/tab_accent.dart';
 import 'main_shell_workspace_widgets.dart';
 import '../features/learn_by_heart/screens/learn_by_heart_hub_screen.dart';
 import '../features/home_widgets/models/widget_action_link.dart';
@@ -2437,7 +2438,13 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: AppGlassSettings.enabled,
-      builder: (context, glassOn, _) => Scaffold(
+      // TAB-ACCENT-001: phát accent của TAB đang mở xuống TOÀN BỘ cây con.
+      // Mọi sheet/dialog/panel bên trong tự đọc được mà không phải truyền
+      // `accent:` qua từng chỗ gọi (>100 chỗ — quên một chỗ là không có lỗi
+      // biên dịch, chỉ lặng lẽ ra jade).
+      builder: (context, glassOn, _) => TabAccentScope(
+        accent: _currentAccent,
+        child: Scaffold(
         key: _scaffoldKey,
         backgroundColor: AppColors.bgBase,
         extendBody: glassOn,
@@ -2520,6 +2527,7 @@ class _MainShellState extends State<MainShell> {
           _buildBottomNav(context),
         ],
       ),
+        ),
       ),
     );
   }

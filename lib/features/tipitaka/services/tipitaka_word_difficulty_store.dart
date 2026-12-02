@@ -249,7 +249,8 @@ class TipitakaWordDifficultyStore extends ChangeNotifier {
     final key = normalizeVocabKey(normalizedWord);
     if (key.isEmpty || _disposed) return;
     var changed = _legacy.remove(key) != null;
-    if (_shared.remove(key)) changed = true;
+    // Map.remove trả về giá trị (DifficultyLevel?), không phải bool.
+    if (_shared.remove(key) != null) changed = true;
     for (final words in _bookWords.values) {
       if (words.remove(key)) changed = true;
     }

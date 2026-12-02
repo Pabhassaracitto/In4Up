@@ -73,6 +73,23 @@ class QuickBarWidgetProvider : AppWidgetProvider() {
                 ),
             )
 
+            // §6 (owner 2026-11-24) — «+ Từ»: thêm từ vào WordList từ màn hình
+            // chính. Widget không nhúng được ô nhập (RemoteViews không có
+            // EditText), nên nút mở thẳng sheet «Thêm từ» trong app với con
+            // trỏ đã sẵn trong ô nhập; IPA do app tự điền sau khi lưu.
+            views.setOnClickPendingIntent(
+                R.id.btn_add_word,
+                HomeWidgetStore.deepLinkPendingIntent(
+                    context,
+                    "in4up://action/add_word?src=widget",
+                    requestSeed = widgetId + 7, // tách khỏi slot (seed 10..12) và các nút khác
+                ),
+            )
+            views.setContentDescription(
+                R.id.btn_add_word,
+                context.getString(R.string.widget_add_word_desc),
+            )
+
             val slotButtons = intArrayOf(R.id.btn_slot_1, R.id.btn_slot_2, R.id.btn_slot_3)
             val slotImages = intArrayOf(R.id.img_slot_1, R.id.img_slot_2, R.id.img_slot_3)
             for (idx in 0 until 3) {

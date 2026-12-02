@@ -49,4 +49,6 @@
     <string name="widget_default_spotlight_header">WORD SPOTLIGHT</string>
     <string name="widget_default_spotlight_empty">Save words while reading or looking up to see them here</string>
     <string name="widget_default_spotlight_next">Next word</string>
+    <string name="widget_add_word_short">Add word</string>
+    <string name="widget_add_word_desc">Add a word to your WordList</string>
 </resources>

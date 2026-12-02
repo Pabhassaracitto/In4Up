@@ -49,4 +49,6 @@
     <string name="widget_default_spotlight_header">TỪ ĐẬP VÀO MẮT</string>
     <string name="widget_default_spotlight_empty">Lưu từ mới khi Đọc hoặc Tra từ để từ xuất hiện tại đây</string>
     <string name="widget_default_spotlight_next">Đổi từ</string>
+    <string name="widget_add_word_short">Thêm từ</string>
+    <string name="widget_add_word_desc">Thêm một từ vào WordList</string>
 </resources>

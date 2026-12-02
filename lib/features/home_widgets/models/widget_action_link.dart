@@ -45,6 +45,15 @@ enum WidgetActionKind {
 
   /// PLAN-054: Fallback chấm nhanh từ vựng (`again | later | mastered`) cho iOS < 17.
   quickGrade,
+
+  /// §6 (owner 2026-11-24) — thêm một từ/cụm vào WordList ngay từ Widget.
+  ///
+  /// Widget Android không nhúng được ô nhập (`RemoteViews` giới hạn widget
+  /// "dumb"), nên đường đi là: bấm ô «+ Từ» ⇒ mở app ở trạng thái *đang chờ
+  /// nhập* (ô nhập từ bật sẵn) ⇒ lưu xong IPA tự điền qua `IpaResolver`.
+  /// Deep link `w=` cho phép truyền sẵn từ (vd: "Chia sẻ tới In4Up" rồi
+  /// chọn thêm vào WordList) mà không cần gõ lại.
+  addWord,
 }
 
 /// Đích phòng Studio hợp lệ cho `in4up://nav/studio?target=...`.
@@ -101,6 +110,9 @@ class WidgetActionRequest {
   final String? resourceId;
   final String? toolId;
   final String? quickOutcome;
+
+  /// Từ gợi ý — dùng cho `initialWord` của ô nhập (§6) và `fallbackWord` khi
+  /// chấm nhanh bằng `resourceId` không tìm thấy.
   final String? wordHint;
   final bool autoPlay;
   final bool autoFocus;
@@ -122,9 +134,12 @@ class WidgetActionRequest {
   });
 
   /// Khóa chữ ký để khử trùng lặp intent bắn kép sát nhau (< 900 ms).
+  /// `wordHint` PHẢI có mặt: §6 cho phép thêm hai từ khác nhau trong cùng một
+  /// giây; thiếu nó thì lần thứ hai bị coi là trùng và bị nuốt mất.
   String get dedupSignature =>
       '${kind.name}|${studioTarget?.wireName ?? ''}|${reviewMode.wireName}|'
-      '${resourceId ?? ''}|${toolId ?? ''}|${quickOutcome ?? ''}|$autoPlay|$source';
+      '${resourceId ?? ''}|${toolId ?? ''}|${quickOutcome ?? ''}|'
+      '${wordHint ?? ''}|$autoPlay|$source';
 
   @override
   bool operator ==(Object other) =>
@@ -412,6 +427,19 @@ class WidgetActionDeepLink {
         return WidgetActionRequest(
           kind: WidgetActionKind.openTool,
           toolId: rawTool,
+          source: source,
+        );
+      case 'add_word':
+        // §6 — widget/chia sẻ gửi thẳng từ cần thêm. Không có `w` thì vẫn hợp
+        // lệ: nghĩa là "mở ô nhập từ trống", y hệt bấm nút «+ Từ».
+        final rawWord = (uri.queryParameters['w'] ??
+                uri.queryParameters['word'] ??
+                '')
+            .trim();
+        final cleanWord = rawWord.length <= 64 ? rawWord : rawWord.substring(0, 64);
+        return WidgetActionRequest(
+          kind: WidgetActionKind.addWord,
+          wordHint: cleanWord.isEmpty ? null : cleanWord,
           source: source,
         );
       case 'quick_grade':

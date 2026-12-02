@@ -1,6 +1,6 @@
 # Đọc / Viết / Ôn tập / Widget — mô hình trình bày & đề xuất
 
-**Trạng thái:** ĐÃ TRIỂN KHAI §1, §2, §3, §4, §5. Chỉ còn §6 (widget) chưa làm.
+**Trạng thái:** ĐÃ TRIỂN KHAI ĐỦ §1–§6.
 **Base:** `arena/01a0251e-in4up` @ `382438c` (đã rebase)
 **Ngày:** 2026-11-24
 
@@ -14,10 +14,11 @@
 | §4 Cloze: badge tự báo đúng/sai | `WRITE-FEEDBACK-002` | ✅ | `BlankInlineBadge.userAnswer` |
 | §5 Mini player không đè nav | `SHELL-MINI-002` | ✅ | `main_shell.dart` (`_buildShellMiniPlayer`, `bottomNavigationBar: Column`) |
 | §2 Viết: Luyện dịch | `WRITE-TRANSLATE-001` | ✅ | `WritingTaskType.translate` · `_buildTranslationCard` · `TranslationExerciseResult` |
-| §6 Widget thêm từ | — | ⬜ chưa (xem §6: widget Android không chạy Dart) | — |
+| §6 Widget thêm từ + IPA tự điền | `WIDGET-ADDWORD-001` | ✅ | `quick_bar.xml` (`btn_add_word`) · `QuickBarWidgetProvider.kt` · `QuickAddWordSheet` · `MainActivity.sharedPlainText` |
 
 **Test canh giữ:** `test/read_mode/write_feedback_transcript_test.dart` (23 pin) ·
-`test/read_mode/write_translate_exercise_test.dart` (13 pin).
+`test/read_mode/write_translate_exercise_test.dart` (13 pin) ·
+`test/home_widgets/quick_add_word_contract_test.dart` (13 pin, gồm pin Kotlin/XML).
 **Đính chính quan trọng:** câu hỏi số 3 ở §8 là **lo vô căn cứ** — xem §1.4.
 
 Mỗi mục dưới đây: **(A) Hiện trạng tôi đo được trong mã** → **(B) Mô hình đề

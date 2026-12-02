@@ -49,4 +49,6 @@
     <string name="widget_default_spotlight_header">คำศัพท์เด่นติดตา</string>
     <string name="widget_default_spotlight_empty">บันทึกคำศัพท์ขณะอ่านหรือค้นหาเพื่อให้แสดงที่นี่</string>
     <string name="widget_default_spotlight_next">เปลี่ยนคำ</string>
+    <string name="widget_add_word_short">เพิ่มคำ</string>
+    <string name="widget_add_word_desc">เพิ่มคำลงใน WordList ของคุณ</string>
 </resources>

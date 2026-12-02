@@ -49,4 +49,6 @@
     <string name="widget_default_spotlight_header">単語スポットライト</string>
     <string name="widget_default_spotlight_empty">読書や辞書検索で単語を保存するとここに表示されます</string>
     <string name="widget_default_spotlight_next">次の単語</string>
+    <string name="widget_add_word_short">単語を追加</string>
+    <string name="widget_add_word_desc">WordList に単語を追加</string>
 </resources>

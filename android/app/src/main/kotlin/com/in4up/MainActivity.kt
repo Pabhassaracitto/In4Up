@@ -112,6 +112,16 @@ class MainActivity : FlutterActivity() {
     private var pendingProcessText: String? = null
     private var processTextListenerReady = false
 
+    // PSRC-222 §6 (owner 2026-11-24) — "Chia sẻ tới In4Up" MỘT ĐOẠN VĂN BẢN
+    // thuần (`ACTION_SEND` + `EXTRA_TEXT`).
+    //
+    // Vì sao cần: manifest đã khai `ACTION_SEND text/*` từ lâu, nhưng
+    // `IncomingFileResolver` chỉ đọc `EXTRA_STREAM`/`clipData` ⇒ chia sẻ một
+    // câu/đoạn văn (từ Zalo, trình duyệt, ghi chú…) mở app ra mà KHÔNG có gì
+    // xảy ra. Nay phần văn bản đi đường riêng (kênh `process_text`) và được
+    // bọc như một lần "bôi chọn" ⇒ dùng lại smart split sẵn có: một từ → Từ
+    // điển, cụm/câu → bảng dịch. Không thêm luồng UI nào.
+
     // BATTERY-OPT-001 — mở ĐÚNG màn "Tối ưu pin" của HỆ THỐNG cho app này.
     //
     // Vì sao cần native thay vì chỉ `permission_handler`:
@@ -198,6 +208,7 @@ class MainActivity : FlutterActivity() {
         }
         // Keep an unconsumed selection across activity recreation, but never
         // replay a selection that Dart already consumed.
+        // §6 — `selectedProcessText` giờ nhận CẢ `ACTION_SEND` văn bản thuần.
         pendingProcessText = if (savedInstanceState != null) {
             savedInstanceState.getString(STATE_PENDING_PROCESS_TEXT)
         } else {
@@ -205,6 +216,12 @@ class MainActivity : FlutterActivity() {
         }
         if (intent.action == Intent.ACTION_PROCESS_TEXT) {
             intent.removeExtra(Intent.EXTRA_PROCESS_TEXT)
+            setIntent(Intent(Intent.ACTION_MAIN))
+        }
+        // §6 — văn bản chia sẻ cũng phải xoá sau khi đã chuyển cho Dart, để
+        // activity dựng lại (xoay màn/process restore) không xử lý lần hai.
+        if (intent.action == Intent.ACTION_SEND && pendingProcessText != null) {
+            intent.removeExtra(Intent.EXTRA_TEXT)
             setIntent(Intent(Intent.ACTION_MAIN))
         }
     }
@@ -220,11 +237,15 @@ class MainActivity : FlutterActivity() {
             captureIncomingFileIntent(intent, isInitialLaunch = false)
             return
         }
-        // PROCESS_TEXT goes only through smart split, not also the deep-link
-        // channel. This preserves the base branch's normal link ready guard.
-        if (intent.action == Intent.ACTION_PROCESS_TEXT) {
+        // PROCESS_TEXT (và từ §6: ACTION_SEND văn bản thuần) đi qua smart
+        // split, không đi qua kênh deep link — giữ nguyên "link ready guard"
+        // của nhánh gốc cho mọi trường hợp còn lại.
+        if (intent.action == Intent.ACTION_PROCESS_TEXT ||
+            (intent.action == Intent.ACTION_SEND && sharedPlainText(intent) != null)
+        ) {
             val text = selectedProcessText(intent)
             intent.removeExtra(Intent.EXTRA_PROCESS_TEXT)
+            intent.removeExtra(Intent.EXTRA_TEXT)
             setIntent(Intent(Intent.ACTION_MAIN))
             if (text != null) {
                 val processChannel = processTextChannel
@@ -307,8 +328,44 @@ class MainActivity : FlutterActivity() {
      */
     // Handle Spannable/CharSequence selections too, and bound untrusted input.
     private fun selectedProcessText(incoming: Intent?): String? {
-        if (incoming?.action != Intent.ACTION_PROCESS_TEXT || incoming.type != "text/plain") return null
+        if (incoming?.action == Intent.ACTION_PROCESS_TEXT) {
+            return selectedProcessTextBody(incoming)
+        }
+        // §6 — chia sẻ văn bản thuần: không có `EXTRA_TEXT` thì rơi về null và
+        // `IncomingFileResolver` cũ vẫn là bên quyết định nếu có `EXTRA_STREAM`.
+        if (incoming?.action == Intent.ACTION_SEND) {
+            return sharedPlainText(incoming)
+        }
+        return null
+    }
+
+    private fun selectedProcessTextBody(incoming: Intent): String? {
+        if (incoming.type != "text/plain") return null
         val text = try { incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString() }
+            catch (_: RuntimeException) { null } ?: return null
+        return text.takeIf { it.isNotBlank() && it.length <= 32768 }
+    }
+
+    /**
+     * §6 — `EXTRA_TEXT` của một lần "Chia sẻ tới In4Up" văn bản thuần.
+     *
+     * Chỉ nhận khi `ACTION_SEND` không kèm tệp: intent có `EXTRA_STREAM` là
+     * chia sẻ TỆP và phải đi đường `IncomingFileResolver` như cũ, không được
+     * biến thành một lần tra từ điển vô nghĩa.
+     *
+     * Giới hạn 32 768 ký tự giống `EXTRA_PROCESS_TEXT`: cùng lý do — dữ liệu
+     * lạ từ ứng dụng khác, không được để một chuỗi khổng lồ làm nghẽn kênh.
+     */
+    private fun sharedPlainText(incoming: Intent): String? {
+        val hasStream = try { incoming.hasExtra(Intent.EXTRA_STREAM) }
+            catch (_: RuntimeException) { false }
+        if (hasStream) return null
+        val clipCount = try { incoming.clipData?.itemCount ?: 0 }
+            catch (_: RuntimeException) { 0 }
+        if (clipCount > 0) return null
+        val type = incoming.type?.lowercase() ?: ""
+        if (type.isNotEmpty() && !type.startsWith("text/")) return null
+        val text = try { incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() }
             catch (_: RuntimeException) { null } ?: return null
         return text.takeIf { it.isNotBlank() && it.length <= 32768 }
     }

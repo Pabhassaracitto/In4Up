@@ -142,6 +142,31 @@ void main() {
         'in4up://action/widget_settings',
       );
       expect(settings?.kind, WidgetActionKind.widgetSettings);
+
+      // §6 (owner 2026-11-24) — «+ Từ» trên widget: mở ô nhập từ, có thể kèm
+      // sẵn từ khi đến từ "Chia sẻ tới In4Up".
+      final addBlank = WidgetActionDeepLink.parse(
+        'in4up://action/add_word?src=widget',
+      );
+      expect(addBlank?.kind, WidgetActionKind.addWord);
+      expect(addBlank?.wordHint, isNull);
+
+      final addWord = WidgetActionDeepLink.parse(
+        'in4up://action/add_word?w=mindfulness&src=share',
+      );
+      expect(addWord?.kind, WidgetActionKind.addWord);
+      expect(addWord?.wordHint, 'mindfulness');
+      expect(addWord?.source, 'share');
+    });
+
+    test('§6 — hai từ khác nhau trong cùng một giây KHÔNG bị nuốt', () {
+      // `dedupSignature` từng thiếu `wordHint`; thêm hai từ liên tiếp sẽ mất
+      // từ thứ hai. Test khoá lại đúng lỗi đó.
+      final a = WidgetActionDeepLink.parse('in4up://action/add_word?w=alpha');
+      final b = WidgetActionDeepLink.parse('in4up://action/add_word?w=beta');
+      expect(a, isNotNull);
+      expect(b, isNotNull);
+      expect(a!.dedupSignature, isNot(b!.dedupSignature));
     });
 
     test('parses studio navigation targets and rejects unknown targets', () {

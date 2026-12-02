@@ -712,6 +712,7 @@ object HomeWidgetStore {
             "headphones" -> R.drawable.ic_widget_headphones
             "play" -> R.drawable.ic_widget_play
             "pause" -> R.drawable.ic_widget_pause
+            "add_word" -> R.drawable.ic_widget_add_word
             else -> R.drawable.ic_widget_sparkle
         }
 

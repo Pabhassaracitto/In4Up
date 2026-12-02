@@ -28,6 +28,7 @@ import '../../../features/grammar/services/grammar_analysis_service.dart';
 import '../../../features/grammar/widgets/structure_section.dart';
 import '../../../features/translation/engines/translation_engine.dart';
 import '../../../features/translation/translation_service.dart';
+import '../../tools/quick_add_word_sheet.dart';
 
 const Color _kSheetBackground = AppColors.surfaceModal;
 
@@ -221,11 +222,36 @@ class _ReadSelectionTranslateSheetState
           const SizedBox(height: 12),
           _sourceBlock(context, widget.text),
           if (widget.showDictionaryAction)
-            TextButton.icon(
-              onPressed: () => openDictionarySelection(context, widget.text,
-                  source: 'process_text'),
-              icon: const Icon(Icons.menu_book),
-              label: Text(context.uiText('Tra từ điển')),
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () => openDictionarySelection(context, widget.text,
+                      source: 'process_text'),
+                  icon: const Icon(Icons.menu_book),
+                  label: Text(context.uiText('Tra từ điển')),
+                ),
+                // §6 — văn bản chia sẻ tới In4Up không chỉ để dịch: người dùng
+                // thường muốn GIỮ lại cụm từ. Trước đây họ phải tự bôi đen
+                // trong app khác rồi chọn PROCESS_TEXT; nay chia sẻ một câu là
+                // thêm được luôn, IPA tự điền sau khi lưu.
+                TextButton.icon(
+                  onPressed: () {
+                    // Mở sheet thêm từ TRƯỚC khi đóng sheet dịch: `QuickAddWordSheet`
+                    // cần context còn sống của Navigator; đóng trước thì sheet
+                    // mới mở trên một context đã bị unmount.
+                    final navigator = Navigator.of(context);
+                    QuickAddWordSheet.show(
+                      context,
+                      initialWord: widget.text,
+                      autoFocus: false,
+                    );
+                    navigator.maybePop();
+                  },
+                  icon: const Icon(Icons.playlist_add_rounded),
+                  label: Text(context.uiText('Lưu vào WordList')),
+                ),
+              ],
             ),
           const SizedBox(height: 12),
           if (_loading)

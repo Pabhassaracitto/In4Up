@@ -2553,4 +2553,17 @@ const Map<String, String> generatedLegacyUiEnglishFallbacks = {
   'Cậu bé tóc sen nước': 'Water-Lotus Boy',
   'Cánh sen nước trong suốt phát sáng nhụy vàng': 'Translucent water-lotus petals with glowing golden stamens',
   'Đang dùng': 'Active',
+
+  // 3 diện mạo thân thiện đại chúng (06, 07, 08)
+  'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.': 'Pick your favorite look for Sara & I4U: from serene jade-porcelain icons to warm, joyful companions blending everyday study and mindful wisdom.',
+  'Phiên bản thân thiện đại chúng (Đời & Đạo)': 'Warm companions for everyone (Study & Mindfulness)',
+  'Sara Bồ Đề': 'Sara Bodhi',
+  'Đời & Đạo': 'Life & Mind',
+  'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng': 'Warm Hi-Fi headphone study buddy with a glowing golden Bodhi leaf',
+  'Mầm sương nắng': 'Bodhi Sprout',
+  'Đại chúng': 'Everyone',
+  'Giọt nắng kem đào · lá Bồ Đề nâng nụ sen vàng': 'Warm peach-cream dewdrop · Bodhi leaves cradling a golden lotus bud',
+  'Tiểu đồng sen hồng': 'Rosy Lotus Kid',
+  'Sen hồng ấm': 'Warm Lotus',
+  'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen': 'Rosy-cheeked kid · pink-white lotus petals & golden seed pod crown',
 };

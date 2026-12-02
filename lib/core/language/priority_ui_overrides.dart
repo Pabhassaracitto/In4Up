@@ -10278,4 +10278,86 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '使用中',
     'si': 'සක්‍රියයි',
   },
+  // 3 diện mạo thân thiện đại chúng — gần Đời & thấm Đạo (06, 07, 08)
+  'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.':
+      {
+    'en':
+        'Pick your favorite look for Sara & I4U: from serene jade-porcelain icons to warm, joyful companions blending everyday study and mindful wisdom.',
+    'hi':
+        'Sara और I4U के लिए अपना पसंदीदा रूप चुनें: शांत हरित-मणि रूपों से लेकर दैनिक अध्ययन व प्रज्ञा को जोड़ने वाले स्नेहिल साथियों तक।',
+    'zh': '为 Sara 与 I4U 选择喜爱的外观：从宁静玉瓷双款到融汇日常学习与正念智慧的温暖伙伴。',
+    'zh_TW': '為 Sara 與 I4U 選擇喜愛的外觀：從寧靜玉瓷雙款到融匯日常學習與正念智慧的溫暖夥伴。',
+    'si':
+        'Sara සහ I4U සඳහා ඔබ කැමති පෙනුම තෝරන්න: ශාන්ත හරිත මැණික් රූපවල සිට එදිනෙදා ඉගෙනුම හා සිහිනුවණ යා කරන උණුසුම් මිතුරන් දක්වා.',
+  },
+  'Phiên bản thân thiện đại chúng (Đời & Đạo)': {
+    'en': 'Warm companions for everyone (Study & Mindfulness)',
+    'hi': 'सभी के लिए स्नेहिल साथी (अध्ययन और प्रज्ञा)',
+    'zh': '大众亲和系列（世间学修 · 正念相伴）',
+    'zh_TW': '大眾親和系列（世間學修 · 正念相伴）',
+    'si': 'සැමට සමීප උණුසුම් මිතුරන් (අධ්‍යයනය හා සිහිනුවණ)',
+  },
+  'Sara Bồ Đề': {
+    'en': 'Sara Bodhi',
+    'hi': 'सारा बोधि',
+    'zh': '菩提莎拉',
+    'zh_TW': '菩提莎拉',
+    'si': 'සාරා බෝධි',
+  },
+  'Đời & Đạo': {
+    'en': 'Life & Mind',
+    'hi': 'लोक व धम्म',
+    'zh': '融通世出',
+    'zh_TW': '融通世出',
+    'si': 'දිවිය හා දහම',
+  },
+  'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng': {
+    'en': 'Warm Hi-Fi headphone study buddy with a glowing golden Bodhi leaf',
+    'hi': 'सुनहरे बोधि पत्ते के साथ स्नेहिल Hi-Fi हेडफ़ोन अध्ययन साथी',
+    'zh': '佩戴高保真耳机与金色发光菩提叶的温暖学伴',
+    'zh_TW': '佩戴高保真耳機與金色發光菩提葉的溫暖學伴',
+    'si': 'රන්වන් බෝ පත්‍රයක් පැළඳි උණුසුම් Hi-Fi හෙඩ්ෆෝන් අධ්‍යයන මිතුරිය',
+  },
+  'Mầm sương nắng': {
+    'en': 'Bodhi Sprout',
+    'hi': 'बोधि अंकुर',
+    'zh': '晨露菩提芽',
+    'zh_TW': '晨露菩提芽',
+    'si': 'බෝධි අංකුරය',
+  },
+  'Đại chúng': {
+    'en': 'Everyone',
+    'hi': 'लोकप्रिय',
+    'zh': '大众喜爱',
+    'zh_TW': '大眾喜愛',
+    'si': 'ජනප්‍රිය',
+  },
+  'Giọt nắng kem đào · lá Bồ Đề nâng nụ sen vàng': {
+    'en': 'Warm peach-cream dewdrop · Bodhi leaves cradling a golden lotus bud',
+    'hi': 'स्नेहिल पीच-क्रीम ओसकण · सुनहरी कमल कली थामे बोधि पत्ते',
+    'zh': '暖桃奶霜晨露 · 翠绿菩提叶托起金莲花蕾',
+    'zh_TW': '暖桃奶霜晨露 · 翠綠菩提葉托起金蓮花蕾',
+    'si': 'උණුසුම් පීච් පිනි බිඳුව · රන් නෙළුම් කැකුළක් දරන බෝ පත්',
+  },
+  'Tiểu đồng sen hồng': {
+    'en': 'Rosy Lotus Kid',
+    'hi': 'गुलाबी कमल बालक',
+    'zh': '粉莲童子',
+    'zh_TW': '粉蓮童子',
+    'si': 'රෝස නෙළුම් කුමරු',
+  },
+  'Sen hồng ấm': {
+    'en': 'Warm Lotus',
+    'hi': 'स्नेहिल कमल',
+    'zh': '暖粉莲华',
+    'zh_TW': '暖粉蓮華',
+    'si': 'උණුසුම් නෙළුම්',
+  },
+  'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen': {
+    'en': 'Rosy-cheeked kid · pink-white lotus petals & golden seed pod crown',
+    'hi': 'गुलाबी गालों वाला बालक · गुलाबी-श्वेत कमल दल और स्वर्ण कर्णिका मुकुट',
+    'zh': '红润童颜 · 粉白莲瓣发丝与金色莲蓬冠',
+    'zh_TW': '紅潤童顏 · 粉白蓮瓣髮絲與金色蓮蓬冠',
+    'si': 'රෝස කම්මුල් කුමරු · රෝස-සුදු නෙළුම් පෙති සහ රන් නෙළුම් කෙමිය',
+  },
 };

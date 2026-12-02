@@ -60,6 +60,34 @@ void main() {
         MascotSkin.waterLotusBoy.assetPath,
         'assets/icons/mascot_lotus_boy_water.webp',
       );
+      for (final skin in MascotSkin.values) {
+        expect(
+          File(skin.assetPath).existsSync(),
+          isTrue,
+          reason: 'Thiếu file asset cho ${skin.name}: ${skin.assetPath}',
+        );
+      }
+    });
+
+    test('lưu bền & khôi phục chuẩn xác cả 5 diện mạo qua Hive settings',
+        () async {
+      final box = await Hive.openBox<dynamic>('settings');
+      try {
+        final pref = MascotSkinPreference.instance;
+        for (final target in MascotSkin.values) {
+          await pref.setSkin(target);
+          expect(pref.skin, target);
+          expect(
+            StorageService().getSetting<String>(kMascotSkinPrefKey),
+            target.id,
+          );
+          pref.debugReset(skin: MascotSkin.originLotusBoy);
+          pref.load();
+          expect(pref.skin, target);
+        }
+      } finally {
+        await box.close();
+      }
     });
 
     test('chọn cậu bé tóc sen nước → notify + lưu bền vào Hive settings',
@@ -274,6 +302,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.waterLotusBoy);
 
+      await tester.tap(find.byKey(const Key('mascot-skin-sara-bodhi')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.saraBodhiGirl);
+
+      await tester.tap(find.byKey(const Key('mascot-skin-bodhi-sprout')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.sunnyBodhiSprout);
+
+      await tester.tap(find.byKey(const Key('mascot-skin-kalyana-kid')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.kalyanaLotusKid);
+
       await tester.tap(find.byKey(const Key('mascot-skin-origin')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
@@ -281,20 +321,40 @@ void main() {
     });
   });
 
-  group('i18n 2 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
+  group('i18n 5 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
     const sources = <String>[
       'Diện mạo linh vật',
       'Đổi diện mạo linh vật',
-      'Chọn giữa cậu bé tóc sen nguyên bản (mặc định) và cậu bé tóc sen nước trong suốt.',
+      'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.',
+      'Phiên bản thân thiện đại chúng (Đời & Đạo)',
       'Cậu bé tóc sen',
       'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà',
       'Cậu bé tóc sen nước',
       'Cánh sen nước trong suốt phát sáng nhụy vàng',
+      'Sara Bồ Đề',
+      'Đời & Đạo',
+      'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng',
+      'Mầm sương nắng',
+      'Đại chúng',
+      'Giọt nắng kem đào · lá Bồ Đề nâng nụ sen vàng',
+      'Tiểu đồng sen hồng',
+      'Sen hồng ấm',
+      'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen',
       'Đang dùng',
     ];
 
-    test('dịch đủ cho en, hi, zh, zh_TW, si, ja, fr', () {
-      for (final locale in ['en', 'hi', 'zh', 'zh_TW', 'si', 'ja', 'fr']) {
+    test('dịch đủ cho en, hi, zh, zh_TW, si, my, th, ja, fr', () {
+      for (final locale in [
+        'en',
+        'hi',
+        'zh',
+        'zh_TW',
+        'si',
+        'my',
+        'th',
+        'ja',
+        'fr',
+      ]) {
         for (final src in sources) {
           final translated = AppUITranslations.translate(src, locale);
           expect(

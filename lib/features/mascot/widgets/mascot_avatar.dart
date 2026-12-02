@@ -183,6 +183,11 @@ class MascotSkinSelectorCard extends StatelessWidget {
   final bool compact;
   final ValueChanged<MascotSkin>? onSelected;
 
+  void _select(MascotSkin skin) {
+    unawaited(MascotSkinPreference.instance.setSkin(skin));
+    onSelected?.call(skin);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -190,7 +195,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
       builder: (context, _) {
         final current = MascotSkinPreference.instance.skin;
         return AppleBentoCard(
-          padding: EdgeInsets.all(compact ? 12 : 16),
+          padding: EdgeInsets.all(compact ? 12 : 14),
           accentTint: const Color(0xFF53D6BD),
           borderRadius: BorderRadius.circular(18),
           child: Column(
@@ -214,15 +219,15 @@ class MascotSkinSelectorCard extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
                           Text(
                             context.uiText(
-                              'Chọn giữa cậu bé tóc sen nguyên bản (mặc định) và cậu bé tóc sen nước trong suốt.',
+                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.',
                             ),
                             style: const TextStyle(
                               color: Colors.white70,
                               fontSize: 12,
-                              height: 1.35,
+                              height: 1.32,
                             ),
                           ),
                         ],
@@ -230,7 +235,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
               ],
               Row(
                 children: [
@@ -239,30 +244,65 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       key: const Key('mascot-skin-origin'),
                       skin: MascotSkin.originLotusBoy,
                       selected: current == MascotSkin.originLotusBoy,
-                      isDefault: true,
-                      onTap: () {
-                        unawaited(
-                          MascotSkinPreference.instance
-                              .setSkin(MascotSkin.originLotusBoy),
-                        );
-                        onSelected?.call(MascotSkin.originLotusBoy);
-                      },
+                      avatarSize: 52,
+                      onTap: () => _select(MascotSkin.originLotusBoy),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _SkinOptionTile(
                       key: const Key('mascot-skin-water'),
                       skin: MascotSkin.waterLotusBoy,
                       selected: current == MascotSkin.waterLotusBoy,
-                      isDefault: false,
-                      onTap: () {
-                        unawaited(
-                          MascotSkinPreference.instance
-                              .setSkin(MascotSkin.waterLotusBoy),
-                        );
-                        onSelected?.call(MascotSkin.waterLotusBoy);
-                      },
+                      avatarSize: 52,
+                      onTap: () => _select(MascotSkin.waterLotusBoy),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(left: 2, bottom: 6),
+                child: Text(
+                  context.uiText('Phiên bản thân thiện đại chúng (Đời & Đạo)'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF9FB3C8),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SkinOptionTile(
+                      key: const Key('mascot-skin-sara-bodhi'),
+                      skin: MascotSkin.saraBodhiGirl,
+                      selected: current == MascotSkin.saraBodhiGirl,
+                      avatarSize: 48,
+                      onTap: () => _select(MascotSkin.saraBodhiGirl),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _SkinOptionTile(
+                      key: const Key('mascot-skin-bodhi-sprout'),
+                      skin: MascotSkin.sunnyBodhiSprout,
+                      selected: current == MascotSkin.sunnyBodhiSprout,
+                      avatarSize: 48,
+                      onTap: () => _select(MascotSkin.sunnyBodhiSprout),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _SkinOptionTile(
+                      key: const Key('mascot-skin-kalyana-kid'),
+                      skin: MascotSkin.kalyanaLotusKid,
+                      selected: current == MascotSkin.kalyanaLotusKid,
+                      avatarSize: 48,
+                      onTap: () => _select(MascotSkin.kalyanaLotusKid),
                     ),
                   ),
                 ],
@@ -280,14 +320,14 @@ class _SkinOptionTile extends StatelessWidget {
     super.key,
     required this.skin,
     required this.selected,
-    required this.isDefault,
     required this.onTap,
+    this.avatarSize = 52,
   });
 
   final MascotSkin skin;
   final bool selected;
-  final bool isDefault;
   final VoidCallback onTap;
+  final double avatarSize;
 
   @override
   Widget build(BuildContext context) {
@@ -305,9 +345,10 @@ class _SkinOptionTile extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
               minHeight: AppSpacing.minTouchTarget,
             ),
-            padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
             decoration: BoxDecoration(
               color: selected
                   ? jade.withValues(alpha: 0.13)
@@ -325,7 +366,7 @@ class _SkinOptionTile extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     MascotAvatar(
-                      size: 62,
+                      size: avatarSize,
                       skinOverride: skin,
                       busy: selected,
                     ),
@@ -334,8 +375,8 @@ class _SkinOptionTile extends StatelessWidget {
                         right: -2,
                         bottom: -2,
                         child: Container(
-                          width: 20,
-                          height: 20,
+                          width: 18,
+                          height: 18,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: jade,
@@ -346,14 +387,14 @@ class _SkinOptionTile extends StatelessWidget {
                           ),
                           child: const Icon(
                             Icons.check_rounded,
-                            size: 13,
+                            size: 12,
                             color: Color(0xFF06131F),
                           ),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   context.uiText(skin.titleVi),
                   textAlign: TextAlign.center,
@@ -363,23 +404,19 @@ class _SkinOptionTile extends StatelessWidget {
                     color: selected
                         ? Colors.white
                         : Colors.white.withValues(alpha: 0.9),
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    context.uiText(
-                      selected
-                          ? 'Đang dùng'
-                          : (isDefault ? 'Mặc định' : 'Cậu bé tóc sen nước'),
-                    ),
+                    context.uiText(selected ? 'Đang dùng' : skin.badgeVi),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -389,7 +426,7 @@ class _SkinOptionTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 Text(
                   context.uiText(skin.subtitleVi),
                   textAlign: TextAlign.center,
@@ -398,7 +435,7 @@ class _SkinOptionTile extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white60,
                     fontSize: 11,
-                    height: 1.3,
+                    height: 1.25,
                   ),
                 ),
               ],
@@ -410,7 +447,7 @@ class _SkinOptionTile extends StatelessWidget {
   }
 }
 
-/// Mở bottom sheet kính ngọc Sara (`showAppGlassModalSheet`) để chọn giữa 2 diện mạo linh vật.
+/// Mở bottom sheet kính ngọc Sara (`showAppGlassModalSheet`) để chọn trong 5 diện mạo linh vật.
 Future<void> showMascotSkinPickerSheet(BuildContext context) {
   return showAppGlassModalSheet<void>(
     context: context,
@@ -444,7 +481,7 @@ Future<void> showMascotSkinPickerSheet(BuildContext context) {
                           const SizedBox(height: 3),
                           Text(
                             sheetContext.uiText(
-                              'Chọn giữa cậu bé tóc sen nguyên bản (mặc định) và cậu bé tóc sen nước trong suốt.',
+                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.',
                             ),
                             style: const TextStyle(
                               color: Colors.white70,

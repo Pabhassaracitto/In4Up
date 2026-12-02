@@ -99,18 +99,26 @@ class SaraArticulatoryPainter extends CustomPainter {
 
     final cx = size.width * 0.5;
     final cy = size.height * skin.mouthCenterY;
+    final warm = skin.isWarmPalette;
+    final cavityColor = warm ? _kMouthDark : _kPorcelainCavity;
+    final tongueColor = warm ? _kTongue : _kPorcelainTongue;
+    final seamColor =
+        warm ? const Color(0xFF943B28) : const Color(0xFF355264);
+    final rimColor =
+        warm ? const Color(0xFFFAD0C0) : const Color(0xFFE8F5FC);
 
-    // 1. Miếng vá sứ mờ (RadialGradient) hòa tan rãnh cười tĩnh trên ảnh gốc.
+    // 1. Miếng vá mờ (RadialGradient) hòa tan rãnh cười tĩnh trên ảnh gốc.
+    final patchW = size.width * skin.patchWidthRatio;
     final patchRect = Rect.fromCenter(
       center: Offset(cx, cy),
-      width: size.width * 0.172,
-      height: size.height * 0.056,
+      width: patchW,
+      height: patchW * 0.325,
     );
     final patchPaint = Paint()
       ..shader = RadialGradient(
         colors: [
           Color.lerp(skin.skinBridgeTop, skin.skinBridgeBottom, 0.42)!
-              .withValues(alpha: 0.93),
+              .withValues(alpha: 0.94),
           skin.skinBridgeBottom.withValues(alpha: 0.0),
         ],
         stops: const [0.48, 1.0],
@@ -119,7 +127,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     canvas.translate(cx, cy);
     canvas.scale(1.0, 0.36);
     canvas.translate(-cx, -cy);
-    canvas.drawCircle(Offset(cx, cy), size.width * 0.086, patchPaint);
+    canvas.drawCircle(Offset(cx, cy), patchW * 0.5, patchPaint);
     canvas.restore();
 
     // Tỷ lệ ngang/dọc từ 7 kênh cơ mặt:
@@ -127,8 +135,11 @@ class SaraArticulatoryPainter extends CustomPainter {
     //   * lipRound (oh, ou, CH, RR) thu tròn môi
     //   * jawOpen * (1 - 0.85 * lipPress) quyết định độ mở dọc
     final spreadFactor = 1.0 + 0.34 * rig.lipSpread - 0.34 * rig.lipRound;
-    final rx = (size.width * 0.038 * spreadFactor)
-        .clamp(size.width * 0.020, size.width * 0.056);
+    final wScale = skin.mouthWidthScale;
+    final rx = (size.width * 0.038 * wScale * spreadFactor).clamp(
+      size.width * 0.020 * wScale,
+      size.width * 0.056 * wScale,
+    );
     final effectiveOpen =
         (rig.jawOpen * (1.0 - 0.85 * rig.lipPress)).clamp(0.0, 1.0);
 
@@ -136,7 +147,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     if (effectiveOpen < 0.09 && rig.lipBite < 0.35) {
       final pressWidth = rx * (1.0 - 0.12 * rig.lipPress);
       final seamPaint = Paint()
-        ..color = const Color(0xFF355264)
+        ..color = seamColor
         ..style = PaintingStyle.stroke
         ..strokeWidth =
             math.max(1.1, size.width * (0.011 + 0.004 * rig.lipPress))
@@ -155,7 +166,7 @@ class SaraArticulatoryPainter extends CustomPainter {
           Offset(cx - pressWidth * 0.72, cy + size.height * 0.008),
           Offset(cx + pressWidth * 0.72, cy + size.height * 0.008),
           Paint()
-            ..color = const Color(0xFFE8F5FC).withValues(alpha: 0.38)
+            ..color = rimColor.withValues(alpha: 0.38)
             ..strokeWidth = math.max(0.8, size.width * 0.006)
             ..strokeCap = StrokeCap.round,
         );
@@ -170,7 +181,7 @@ class SaraArticulatoryPainter extends CustomPainter {
         Rect.fromCenter(center: Offset(cx, cy), width: rx * 1.85, height: biteRy * 2),
         Radius.circular(biteRy),
       );
-      canvas.drawRRect(cavity, Paint()..color = _kPorcelainCavity);
+      canvas.drawRRect(cavity, Paint()..color = cavityColor);
       canvas.save();
       canvas.clipRRect(cavity);
       canvas.drawRRect(
@@ -184,7 +195,7 @@ class SaraArticulatoryPainter extends CustomPainter {
       canvas.drawRRect(
         cavity,
         Paint()
-          ..color = const Color(0xFFE8F5FC).withValues(alpha: 0.42)
+          ..color = rimColor.withValues(alpha: 0.44)
           ..style = PaintingStyle.stroke
           ..strokeWidth = math.max(0.8, size.width * 0.007),
       );
@@ -207,7 +218,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     );
     final mouthRRect = RRect.fromRectAndRadius(mouthRect, cornerRadius);
 
-    canvas.drawRRect(mouthRRect, Paint()..color = _kPorcelainCavity);
+    canvas.drawRRect(mouthRRect, Paint()..color = cavityColor);
 
     canvas.save();
     canvas.clipRRect(mouthRRect);
@@ -237,7 +248,7 @@ class SaraArticulatoryPainter extends CustomPainter {
         width: rx * 1.15,
         height: ry * 0.78,
       );
-      canvas.drawOval(tipRect, Paint()..color = _kPorcelainTongue);
+      canvas.drawOval(tipRect, Paint()..color = tongueColor);
     } else if (rig.tongueTip > 0.35) {
       // DD / nn (/t, d, n, l/): đầu lưỡi vươn cao chạm lợi trên.
       final tipRect = Rect.fromCenter(
@@ -245,7 +256,7 @@ class SaraArticulatoryPainter extends CustomPainter {
         width: rx * 1.22,
         height: ry * 1.15,
       );
-      canvas.drawOval(tipRect, Paint()..color = _kPorcelainTongue);
+      canvas.drawOval(tipRect, Paint()..color = tongueColor);
     } else if (effectiveOpen > 0.22 || rig.tongueBack > 0.45) {
       final lift = rig.tongueBack * ry * 0.28;
       final tongueRect = Rect.fromCenter(
@@ -253,16 +264,16 @@ class SaraArticulatoryPainter extends CustomPainter {
         width: rx * 1.38,
         height: ry * 1.18,
       );
-      canvas.drawOval(tongueRect, Paint()..color = _kPorcelainTongue);
+      canvas.drawOval(tongueRect, Paint()..color = tongueColor);
     }
 
     canvas.restore();
 
-    // Viền môi sứ bắt sáng nhẹ chuẩn Apple 3D.
+    // Viền môi bắt sáng nhẹ chuẩn Apple 3D.
     canvas.drawRRect(
       mouthRRect,
       Paint()
-        ..color = const Color(0xFFE8F5FC).withValues(alpha: 0.42)
+        ..color = rimColor.withValues(alpha: 0.44)
         ..style = PaintingStyle.stroke
         ..strokeWidth = math.max(0.8, size.width * 0.007),
     );

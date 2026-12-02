@@ -14,6 +14,7 @@
 | CABIN-BUBBLE-001 | PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng | 🔨 doing — overlay micro + review ban đầu, còn CI/QA và P2–P3 | [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md) |
 | TPI-LEARN-001 | Tipiṭaka: kế thừa thị giác học tập từ tab Đọc — đổi màu **dễ–khó / độ thành thạo** (study rail ở library + reader) hỗ trợ nhận diện học tập | 🔨 doing (code + test; chờ `flutter analyze` + full test + nghiệm thu thiết bị) | `docs/tipitaka_learning_visuals_plan.md`; code: `models/word_difficulty.dart` + `services/tipitaka_word_difficulty_store.dart` (SharedPreferences, ChangeNotifier) + `reader_appearance.dart` (2 field `wordDifficultyEnabled`/`fadeKnownWords`) + `reader_screen.dart` (word-difficulty Pāli view, chạm đánh giá, sheet, settings + legend) + i18n `priority_ui_overrides.dart`; tái dùng palette FSRS (`ReviewState`/`FSRSRating`); Rule #5 i18n đã đăng ký; `test/tipitaka_word_difficulty_test.dart` mới |
 | KARAOKE-001 | Nghe/Hiểu: theo dòng hiện hành và hai chế độ karaoke | 🔨 doing — CI code tích hợp xanh, chờ CI PR và nghiệm thu thiết bị | [review](PLAN-040-review.md), nền 251e `de52915` |
+| LISTEN-DESIGN3-01 | Design 3 — Tab Nghe có phụ đề: 2 trục Gốc × Dịch (rõ→mờ→ẩn, kế thừa `TranscriptVisibility`) + gói gọn sóng ≤112dp khi rèm mở | 🔨 doing — design doc + Phase 1 code + 15 test mới; sandbox không có Flutter SDK ⇒ chờ CI PR + nghiệm thu máy | [DESIGN3](../plans/DESIGN3-listen-subtitle-visibility-waveform.md) |
 | CONCEPT-001 | Nút Khái niệm đa ngữ (PLAN-043 mục 1, ADR-0023) | 🔨 doing (Pha A code xong; CI 🟢 run `42092342813`; chờ nghiệm thu máy) | `arena/d2aeb948-in4up` — nối user xác nhận + ConceptNode additive; Pha B–E chưa làm |
 | WORDLIST-TTS-001 | WordList đọc Từ + Nghĩa (PLAN-043 mục 2) | 🔨 doing (code xong; CI 🟢 run `42092342813`; chờ nghiệm thu máy) | mặc định Từ ×2 → Nghĩa ×1; SM-2 không tự chấm |
 | WORDLIST-AI-IMPORT-001 | WordList thêm hàng loạt bằng prompt + AI trong app (PLAN-043 mục 3) | 🔨 doing (code xong; CI 🟢 run `42092342813`; chờ nghiệm thu provider thật) | `arena/d2aeb948-in4up` — 3 kịch bản + parser vào preview/dedupe/smart-fill |
@@ -8829,6 +8830,39 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
     `arena/bf95d3ae-in4up` | rebase tiếp lên 251e `82e813d`; chờ CI lại.
   - 2026-10-28 | 2026-10-27 22:01 UTC | doing→doing | agent
     `arena/bf95d3ae-in4up` | CI code tích hợp xanh; rebase Kanban `de52915`.
+
+### LISTEN-DESIGN3-01 — Tab Nghe: 2 trục phụ đề Gốc × Dịch (rõ→mờ→ẩn) + gói gọn sóng khi rèm mở
+- **Trạng thái:** 🔨 doing — design doc + Phase 1 code + test; sandbox không
+  có Flutter SDK ⇒ chờ CI PR và nghiệm thu thiết bị.
+- **Nguồn:** owner 2026-12-02 — review tab Nghe khi có phụ đề, thừa hưởng từ
+  tab Đọc (làm mờ gốc/dịch…) để tăng hiệu quả học; hỏi giảm không gian
+  thanh sóng. Hai chốt phạm vi qua hỏi: (1) Thiết kế + triển khai Phase 1;
+  (2) mô hình 2 trục độc lập Gốc × Dịch, kế thừa `TranscriptVisibility`
+  của tab Viết (WRITE-TRANSLATE-001 / DISCUSSION-read-tab-ux §3).
+- **Nội dung Phase 1:**
+  1. `lib/models/subtitle_visibility.dart` — enum 3 mức + cycle/icon/tooltip
+     giống `TranscriptVisibility`; `KaraokeStyle` thêm `sourceVisibility` +
+     `translationVisibility` (getter/param `showTranslation` giữ tương thích;
+     persist 2 khoá mới, migrate `karaoke_show_translation`).
+  2. `karaoke_lyrics_line.dart` — mờ bằng double-shadow smear (YT-AUDIT-02/
+     IN4-98, cấm ImageFilter/MaskFilter), ẩn bằng Opacity 0 giữ chỗ + icon
+     soi trên dòng đang phát, bỏ word-highlight khi mờ, khối dịch bấm để
+     hiện (con thắng cha — không seek).
+  3. `karaoke_transcript_view.dart` — peek 2 lớp, tự tắt khi chuyển dòng hoặc
+     đổi mức; `listen_mode_screen.dart` — sàn `openFloor` (sóng ≤112dp khi
+     rèm mở, `_lrcDefaultHeight`/gesture/pin audit giữ nguyên).
+  4. Sheet "Tuỳ chỉnh karaoke": 2 segmented icon (Bản gốc/Bản dịch) + preset
+     `Song ngữ` / `Luyện nghe` / `Chép chính tả` — **0 chuỗi mới** (tất cả
+     đã 8 locale trong priority pack).
+- **Bằng chứng:** [DESIGN3](../plans/DESIGN3-listen-subtitle-visibility-waveform.md);
+  `test/karaoke_subtitle_visibility_test.dart` (15 test) + 3 pin mới trong
+  `read_listen_speak_navigation_audit_test` + 8 nhãn i18n khoá trong
+  `karaoke_view_test`; `generate_priority_native_pack.py --check` xanh tại
+  chỗ; tab Hiểu thừa hưởng cùng provider/widget.
+- **Lịch sử:**
+  - 2026-12-02 | created→doing | agent `arena/e91a0ae0-in4up` | audit Nghe/
+    Đọc/Viết/YouTube + hỏi owner 2 câu (phạm vi, mô hình) → chốt Phase 1 +
+    2 trục; code + doc + test; chờ CI.
 
 ### REL-1.19.1 — (2026-10-28) Release 1.19.1 + ROOT CAUSE: Kotlin comment lồng nhau làm Android đỏ 4 run
 - **Trạng thái:** ✅ done (build 🟢 `run 40635280501`, 4/4 job; **chờ nghiệm thu máy**)

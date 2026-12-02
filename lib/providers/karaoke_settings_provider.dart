@@ -1,9 +1,11 @@
 // lib/providers/karaoke_settings_provider.dart
 //
-// Cấu hình hiển thị karaoke: cỡ chữ, màu, căn lề, và bật/tắt bản dịch.
+// Cấu hình hiển thị karaoke: cỡ chữ, màu, căn lề và 2 trục phụ đề
+// Gốc × Dịch (Design 3 — kế thừa TranscriptVisibility của tab Viết).
 // Lưu qua SharedPreferences để giữ giữa các lần mở app.
 
 import 'package:flutter/material.dart';
+import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Shared by Listen and Understand; the existing contextual list remains the
@@ -18,7 +20,14 @@ class KaraokeStyle {
   final Color inactiveColor;
   final Color highlightBackground;
   final TextAlign textAlign;
-  final bool showTranslation;
+
+  /// Trục 1 — bản gốc (dòng karaoke): rõ → mờ → ẩn.
+  final SubtitleVisibility sourceVisibility;
+
+  /// Trục 2 — bản dịch: rõ → mờ → ẩn. Nguồn sự thật duy nhất; khóa
+  /// SharedPreferences cũ `karaoke_show_translation` chỉ còn là phím tương
+  /// thích (đọc để migrate, ghi để app cũ không vỡ).
+  final SubtitleVisibility translationVisibility;
 
   const KaraokeStyle({
     this.displayMode = KaraokeDisplayMode.context,
@@ -28,8 +37,18 @@ class KaraokeStyle {
     this.inactiveColor = const Color(0xFF8A8A9E),
     this.highlightBackground = const Color(0xFF6C63FF),
     this.textAlign = TextAlign.center,
-    this.showTranslation = false,
-  });
+    // Phím tương thích kiểu cũ: `KaraokeStyle(showTranslation: true)` của
+    // test/code cũ → translationVisibility = clear, false → hidden.
+    bool showTranslation = false,
+    this.sourceVisibility = SubtitleVisibility.clear,
+    SubtitleVisibility? translationVisibility,
+  }) : translationVisibility = translationVisibility ??
+            (showTranslation
+                ? SubtitleVisibility.clear
+                : SubtitleVisibility.hidden);
+
+  /// Tương thích ngược — true khi lớp dịch đang hiển thị (rõ hoặc mờ).
+  bool get showTranslation => translationVisibility != SubtitleVisibility.hidden;
 
   KaraokeStyle copyWith({
     KaraokeDisplayMode? displayMode,
@@ -40,7 +59,18 @@ class KaraokeStyle {
     Color? highlightBackground,
     TextAlign? textAlign,
     bool? showTranslation,
+    SubtitleVisibility? sourceVisibility,
+    SubtitleVisibility? translationVisibility,
   }) {
+    // Ưu tiên trục mới; bool cũ chỉ dịch khi trục mới không được truyền
+    // (copyWith(showTranslation: v) giữ đúng nghĩa lịch sử: bật → rõ,
+    // tắt → ẩn).
+    final resolvedTranslation = translationVisibility ??
+        (showTranslation == null
+            ? this.translationVisibility
+            : (showTranslation
+                ? SubtitleVisibility.clear
+                : SubtitleVisibility.hidden));
     return KaraokeStyle(
       displayMode: displayMode ?? this.displayMode,
       fontSize: fontSize ?? this.fontSize,
@@ -49,7 +79,8 @@ class KaraokeStyle {
       inactiveColor: inactiveColor ?? this.inactiveColor,
       highlightBackground: highlightBackground ?? this.highlightBackground,
       textAlign: textAlign ?? this.textAlign,
-      showTranslation: showTranslation ?? this.showTranslation,
+      sourceVisibility: sourceVisibility ?? this.sourceVisibility,
+      translationVisibility: resolvedTranslation,
     );
   }
 }
@@ -62,6 +93,9 @@ class KaraokeSettingsProvider extends ChangeNotifier {
   static const _kHighlight = 'karaoke_highlight';
   static const _kAlign = 'karaoke_align';
   static const _kShowTranslation = 'karaoke_show_translation';
+  // Design 3 — 2 trục độc lập Gốc × Dịch (ghi name của SubtitleVisibility).
+  static const _kSourceVisibility = 'karaoke_source_visibility';
+  static const _kTranslationVisibility = 'karaoke_translation_visibility';
 
   KaraokeStyle _style = const KaraokeStyle();
   KaraokeStyle get style => _style;
@@ -77,6 +111,11 @@ class KaraokeSettingsProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       // A choice made while preferences were loading must win.
       if (revision != _revision) return;
+      // Migrate: bản cài cũ chỉ có bool `karaoke_show_translation` — dịch
+      // sang trục Dịch (true → clear, false → hidden); khóa mới (nếu có)
+      // thắng bool.
+      final legacyShowTranslation =
+          prefs.getBool(_kShowTranslation) ?? _style.showTranslation;
       _style = KaraokeStyle(
         displayMode: _displayModeFromString(prefs.getString(_kDisplayMode)) ??
             _style.displayMode,
@@ -90,8 +129,14 @@ class KaraokeSettingsProvider extends ChangeNotifier {
                 _style.highlightBackground,
         textAlign: _alignFromString(prefs.getString(_kAlign)) ??
             _style.textAlign,
-        showTranslation:
-            prefs.getBool(_kShowTranslation) ?? _style.showTranslation,
+        sourceVisibility: _visibilityFromString(
+                prefs.getString(_kSourceVisibility)) ??
+            _style.sourceVisibility,
+        translationVisibility: _visibilityFromString(
+                prefs.getString(_kTranslationVisibility)) ??
+            (legacyShowTranslation
+                ? SubtitleVisibility.clear
+                : SubtitleVisibility.hidden),
       );
       _loaded = true;
       notifyListeners();
@@ -113,6 +158,11 @@ class KaraokeSettingsProvider extends ChangeNotifier {
         await prefs.setInt(_kActiveColor, style.activeColor.toARGB32());
         await prefs.setInt(_kHighlight, style.highlightBackground.toARGB32());
         await prefs.setString(_kAlign, style.textAlign.name);
+        await prefs.setString(
+            _kSourceVisibility, style.sourceVisibility.name);
+        await prefs.setString(
+            _kTranslationVisibility, style.translationVisibility.name);
+        // Phím tương thích kiểu cũ: giữ ghi để app/phiên bản cũ đọc được.
         await prefs.setBool(_kShowTranslation, style.showTranslation);
       } catch (_) {}
     });
@@ -123,6 +173,14 @@ class KaraokeSettingsProvider extends ChangeNotifier {
   static KaraokeDisplayMode? _displayModeFromString(String? value) {
     for (final mode in KaraokeDisplayMode.values) {
       if (mode.name == value) return mode;
+    }
+    return null;
+  }
+
+  static SubtitleVisibility? _visibilityFromString(String? value) {
+    if (value == null) return null;
+    for (final v in SubtitleVisibility.values) {
+      if (v.name == value) return v;
     }
     return null;
   }

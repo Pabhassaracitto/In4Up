@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
 import 'package:in4up_stt/stt_lrc_converter.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -49,6 +50,11 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
   int _followGeneration = 0;
   Size? _lastViewport;
 
+  // Design 3 — hiện tạm từng lớp (soi đáp án rồi mờ/ẩn lại). Một mức cho
+  // mỗi trục; tự reset khi chuyển dòng hoặc đổi mức trong tuỳ chỉnh.
+  bool _sourcePeek = false;
+  bool _translationPeek = false;
+
   bool get _singleLine =>
       widget.style.displayMode == KaraokeDisplayMode.currentLineOnly;
 
@@ -65,11 +71,37 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
   void didUpdateWidget(covariant KaraokeTranscriptView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentLineIndex != widget.currentLineIndex ||
+        oldWidget.lines != widget.lines) {
+      // Chuyển dòng (hoặc đổi lời) — hết hiện tạm: lớp mờ/ẩn trở lại.
+      // Đúng vòng đời `_translationRevealed` của tab YouTube/Đọc.
+      _sourcePeek = false;
+      _translationPeek = false;
+    } else if (oldWidget.style.sourceVisibility !=
+            widget.style.sourceVisibility ||
+        oldWidget.style.translationVisibility !=
+            widget.style.translationVisibility) {
+      // Đổi mức mờ/ẩn trong tuỳ chỉnh — bỏ hiện tạm (resetReveal).
+      _sourcePeek = false;
+      _translationPeek = false;
+    }
+    if (oldWidget.currentLineIndex != widget.currentLineIndex ||
         oldWidget.lines != widget.lines ||
         oldWidget.style != widget.style ||
         oldWidget.autoFollow != widget.autoFollow) {
       _scheduleFollow();
     }
+  }
+
+  void _handleLineTap(int index, LrcLine line) {
+    // Design 3: bấm dòng ĐANG phát = hiện/ẩn tạm lớp Gốc (chỉ khi lớp
+    // không đang rõ); bấm dòng khác = seek như cũ — nhảy tới dòng thì
+    // didUpdateWidget tự tắt peek của dòng cũ. Lớp Dịch có vùng bấm riêng
+    // trong KaraokeLyricsLine nên không đụng cử chỉ này.
+    if (index == widget.currentLineIndex &&
+        widget.style.sourceVisibility != SubtitleVisibility.clear) {
+      setState(() => _sourcePeek = !_sourcePeek);
+    }
+    widget.onLineTap(line);
   }
 
   @override
@@ -202,7 +234,7 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
               button: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => widget.onLineTap(line),
+                onTap: () => _handleLineTap(index, line),
                 onLongPress: widget.onLineLongPress == null
                     ? null
                     : () => widget.onLineLongPress!(line),
@@ -233,6 +265,10 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
                     activeWordIndex: active ? widget.currentWordIndex : -1,
                     style: widget.style,
                     translation: widget.translationForLine?.call(line),
+                    sourceRevealed: active && _sourcePeek,
+                    translationRevealed: active && _translationPeek,
+                    onTranslationTap: () =>
+                        setState(() => _translationPeek = !_translationPeek),
                   ),
                 ),
               ),

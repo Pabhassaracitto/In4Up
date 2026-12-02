@@ -52,6 +52,9 @@ class WordTapPlainText extends StatefulWidget {
     required this.lineIndex,
     required this.fontSize,
     required this.wordStyle,
+
+    /// READ-FONT-001 — `null` = font hệ thống.
+    this.fontFamily,
     this.lineHeight = 1.6,
     this.wordIpa = const {},
     this.textAlign = TextAlign.left,
@@ -68,6 +71,9 @@ class WordTapPlainText extends StatefulWidget {
   final int lineIndex;
 
   final double fontSize;
+
+  /// READ-FONT-001 — `null` = font hệ thống (mặc định).
+  final String? fontFamily;
 
   /// Reader spacing shared by the paragraph and source words with inline IPA.
   final double lineHeight;
@@ -181,6 +187,8 @@ class _WordTapPlainTextState extends State<WordTapPlainText> {
 
     final style = TextStyle(
       fontSize: widget.fontSize,
+      // READ-FONT-001 — `null` = để Flutter dùng font hệ thống (mặc định).
+      fontFamily: widget.fontFamily,
       color: Colors.white,
       height: widget.lineHeight,
     );

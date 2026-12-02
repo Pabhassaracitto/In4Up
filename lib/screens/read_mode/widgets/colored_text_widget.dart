@@ -41,6 +41,9 @@ class ColoredTextWidget extends StatefulWidget {
   final List<AnalyzedWord> words;
   final double fontSize;
 
+  /// READ-FONT-001 — `null` = font hệ thống (mặc định).
+  final String? fontFamily;
+
   /// AUDIT v1.30.1 (mục 4) — giãn dòng do người dùng chỉnh (TextStyle.height).
   final double lineHeight;
   final ColorMode colorMode;
@@ -56,10 +59,15 @@ class ColoredTextWidget extends StatefulWidget {
   final TextAlign textAlign;
   final Map<int, InlineSpan> wordIpa;
 
+  /// READ-FONT-001 — `null` = font hệ thống (mặc định).
+  final String? fontFamily;
+
   const ColoredTextWidget({
     super.key,
     required this.words,
     required this.fontSize,
+    /// READ-FONT-001 — `null` = font hệ thống.
+    this.fontFamily,
     this.lineHeight = 1.6,
     required this.colorMode,
     required this.lineIndex,
@@ -201,6 +209,7 @@ class _ColoredTextWidgetState extends State<ColoredTextWidget> {
       word: widget.words[index],
       ipa: widget.wordIpa[index],
       fontSize: widget.fontSize,
+      fontFamily: widget.fontFamily,
       lineHeight: widget.lineHeight,
       colorMode: widget.colorMode,
       // READ-WORDSTYLE-001: nền màu / chỉ màu chữ / gạch chân.
@@ -498,6 +507,9 @@ class _ColoredWord extends StatelessWidget {
     required this.word,
     this.ipa,
     required this.fontSize,
+
+    /// READ-FONT-001 — `null` = font hệ thống.
+    this.fontFamily,
     this.lineHeight = 1.6,
     required this.colorMode,
     this.colorStyle = WordColorStyle.textOnly,
@@ -621,6 +633,7 @@ class _ColoredWord extends StatelessWidget {
               word.word,
               style: TextStyle(
                 fontSize: fontSize,
+                fontFamily: fontFamily,
                 color: textColor,
                 fontWeight: grammarResolved?.fontWeight ??
                     (hasDifficulty || word.isSaved

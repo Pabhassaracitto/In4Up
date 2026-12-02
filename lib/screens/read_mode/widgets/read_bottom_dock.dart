@@ -951,6 +951,54 @@ class _FontStepButton extends StatelessWidget {
 
 // ── Chip «Bố cục đọc» thường trực (AUDIT v1.30.1 mục 6) ──
 
+/// READ-FONT-001 — hai kiểu chữ đã đóng gói sẵn, chọn được ngay trong lúc đọc.
+///
+/// Vì sao nằm ở panel «Tùy biến» chứ không phải Cài đặt: đổi font là quyết
+/// định *thị giác*, phải thấy chữ đổi ngay bên trên. Vào Cài đặt rồi quay ra
+/// là mất ngữ cảnh đọc.
+class _ReadFontFamilyPicker extends StatelessWidget {
+  const _ReadFontFamilyPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final tp = context.watch<TextProvider>();
+    return Row(
+      children: [
+        Text(
+          context.uiText('Kiểu chữ'),
+          style: const TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            children: [
+              for (final family in ReadFontFamily.values)
+                ChoiceChip(
+                  label: Text(
+                    family == ReadFontFamily.serif
+                        ? context.uiText('Có chân')
+                        : context.uiText('Không chân'),
+                    // Nhãn tự vẽ bằng chính font đó — thấy trước khi chọn.
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontFamily: family.fontFamily,
+                    ),
+                  ),
+                  selected: tp.readFontFamily == family,
+                  onSelected: (_) {
+                    SafeHaptics.selectionClick();
+                    tp.setReadFontFamily(family);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ReadLayoutQuickChips extends StatelessWidget {
   const _ReadLayoutQuickChips({required this.controller});
 
@@ -1023,6 +1071,10 @@ class _DisplayPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _AppleBooksFontStepper(tp: tp),
+        const SizedBox(height: 8),
+        // READ-FONT-001 — chọn font vùng đọc. Chỉ 2 lựa chọn vì app chỉ đóng
+        // gói 2 font; một lựa chọn "chết" trong menu còn tệ hơn không có menu.
+        const _ReadFontFamilyPicker(),
         const SizedBox(height: 8),
         _ReadLayoutQuickChips(controller: controller),
         const SizedBox(height: 8),

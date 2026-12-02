@@ -22,6 +22,8 @@ class VideoSubtitleSheet extends StatefulWidget {
     this.translateCue,
     this.translationTarget,
     this.translationKey,
+    this.initialTranslation,
+    this.onTranslationChanged,
     this.onToggleSource,
     this.onRestorePrevious,
     this.usingGenerated = false,
@@ -37,6 +39,8 @@ class VideoSubtitleSheet extends StatefulWidget {
   final Future<String?> Function(String text)? translateCue;
   final String? translationTarget;
   final String? translationKey;
+  final VideoCueTranslationSnapshot? initialTranslation;
+  final ValueChanged<VideoCueTranslationSnapshot>? onTranslationChanged;
   final VoidCallback? onToggleSource;
   final VoidCallback? onRestorePrevious;
   final bool usingGenerated;
@@ -56,12 +60,29 @@ class _VideoSubtitleSheetState extends State<VideoSubtitleSheet> {
 
   void _makeSession() {
     _sourceIdentity = _identity(widget.cues);
-    _session = VideoCueTranslationSession(widget.cues.map((cue) => cue.text).toList());
+    final previous = widget.initialTranslation;
+    final usable = previous != null && previous.matches(widget.cues, widget.translationKey ?? '');
+    _showTranslations = usable ? previous!.visible : true;
+    _session = VideoCueTranslationSession(
+      widget.cues.map((cue) => cue.text).toList(),
+      initial: usable ? previous!.translations : null,
+    );
     _session.addListener(_onSessionChanged);
   }
 
+  void _publishTranslation() {
+    widget.onTranslationChanged?.call(VideoCueTranslationSnapshot(
+      cues: widget.cues,
+      languageKey: widget.translationKey ?? '',
+      translations: _session.translations,
+      visible: _showTranslations,
+    ));
+  }
+
   void _onSessionChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _publishTranslation();
   }
 
   @override
@@ -81,7 +102,6 @@ class _VideoSubtitleSheetState extends State<VideoSubtitleSheet> {
       _session.removeListener(_onSessionChanged);
       _session.dispose();
       _makeSession();
-      _showTranslations = true;
     }
   }
 
@@ -119,6 +139,7 @@ class _VideoSubtitleSheetState extends State<VideoSubtitleSheet> {
     );
     if (!mounted || confirmed != true || !identical(session, _session)) return;
     setState(() => _showTranslations = true);
+    _publishTranslation();
     unawaited(session.start(translate));
   }
 
@@ -157,7 +178,10 @@ class _VideoSubtitleSheetState extends State<VideoSubtitleSheet> {
                   ),
                 if (_session.translatedCount > 0)
                   TextButton(
-                    onPressed: () => setState(() => _showTranslations = !_showTranslations),
+                    onPressed: () {
+                      setState(() => _showTranslations = !_showTranslations);
+                      _publishTranslation();
+                    },
                     child: Text(context.uiText(_showTranslations ? 'Ẩn bản dịch' : 'Hiện bản dịch')),
                   ),
                 if (_session.running)

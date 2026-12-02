@@ -8,7 +8,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
@@ -25,12 +24,14 @@ import '../models/video_ab_loop_state.dart';
 import '../models/video_info.dart';
 import '../services/subtitle_parser.dart';
 import '../services/video_device_channel.dart';
+import '../services/video_cue_translation_session.dart';
 import '../services/video_library_logic.dart';
 import '../services/video_playback_support.dart';
 import '../services/video_library_service.dart';
 import '../services/video_transcript_store.dart';
 import 'video_cue_study_sheet.dart';
 import 'video_subtitle_edit_dialog.dart';
+import 'video_subtitle_overlay.dart';
 import 'video_subtitle_sheet.dart';
 import 'video_transcript_confirmation.dart';
 import 'video_transcription_dialog.dart';
@@ -71,6 +72,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   late VideoInfo _transcriptVideo;
   String? _activeSource;
   SubtitleCue? _currentCue;
+  VideoCueTranslationSnapshot? _translation;
   VideoAbLoopState _abLoop = VideoAbLoopState.empty;
   bool _loopRewindPending = false;
   bool _resumed = false;
@@ -212,6 +214,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       _generatedTranscript = generated;
       _usingGenerated = generated?.enabled ?? false;
       _cues = _usingGenerated ? generated!.cues : original;
+      _translation = null;
       _currentCue = SubtitleParser.cueAt(_cues, _controller?.value.position ?? Duration.zero);
     });
   }
@@ -334,13 +337,24 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           final sourceCode = tp.translationSourceIsPinned
               ? tp.translationSourceLanguage.translationCode : 'AUTO';
           final target = tp.translationTargetLanguage;
+          final languageKey = '$sourceCode|${target.translationCode}';
+          final sheetCues = _cues;
           return SizedBox(
             height: MediaQuery.sizeOf(sheetContext).height * 0.7,
             child: VideoSubtitleSheet(
-              cues: _cues,
+              cues: sheetCues,
               player: controller,
               translationTarget: target.pickerLabel,
-              translationKey: '$sourceCode|${target.translationCode}',
+              translationKey: languageKey,
+              initialTranslation: _translation,
+              onTranslationChanged: (snapshot) {
+                if (!mounted || !identical(_cues, sheetCues)) return;
+                final settings = context.read<TextProvider>();
+                final source = settings.translationSourceIsPinned
+                    ? settings.translationSourceLanguage.translationCode : 'AUTO';
+                if ('$source|${settings.translationTargetLanguage.translationCode}' != languageKey) return;
+                setState(() => _translation = snapshot);
+              },
               translateCue: (text) async {
                 final result = await TranslationService().translateText(
                   text, sourceLang: sourceCode, targetLang: target.translationCode,
@@ -424,6 +438,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             _generatedTranscript = restored;
             _usingGenerated = true;
             _cues = restored.cues;
+            _translation = null;
             _currentCue = SubtitleParser.cueAt(_cues, controller.value.position);
           });
         } catch (error) {
@@ -438,6 +453,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           setState(() {
             _usingGenerated = enabled;
             _cues = enabled ? _generatedTranscript!.cues : _originalCues;
+            _translation = null;
             _currentCue = SubtitleParser.cueAt(_cues, controller.value.position);
           });
         } catch (error) {
@@ -463,6 +479,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         _generatedTranscript = saved;
         _usingGenerated = true;
         _cues = cues;
+        _translation = null;
         _currentCue = SubtitleParser.cueAt(cues, _controller?.value.position ?? Duration.zero);
       });
     } catch (error) {
@@ -593,6 +610,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   Widget build(BuildContext context) {
     final c = _controller;
     final ready = c != null && c.value.isInitialized;
+    final languageKey = context.select<TextProvider, String>((settings) {
+      final source = settings.translationSourceIsPinned
+          ? settings.translationSourceLanguage.translationCode : 'AUTO';
+      return '$source|${settings.translationTargetLanguage.translationCode}';
+    });
+    final translatedCue = _translation?.atPosition(
+      _cues, languageKey, c?.value.position ?? Duration.zero,
+    );
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -746,7 +771,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                         // SAFE-INSET-001: phụ đề không được chìm dưới thanh
                         // điều hướng hệ thống ở chế độ toàn màn hình.
                         bottom: bottomInsetOffset(context, 16),
-                        child: _SubtitleText(text: _currentCue!.text),
+                        child: VideoSubtitleOverlay(
+                          text: _currentCue!.text,
+                          translation: translatedCue,
+                        ),
                       ),
 
                     // Nút play lớn khi đang tạm dừng.
@@ -960,33 +988,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SubtitleText extends StatelessWidget {
-  final String text;
-  const _SubtitleText({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      // Subtitle text is content, not a translatable UI label.
-      child: material.Text(
-        text,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          height: 1.3,
-        ),
       ),
     );
   }

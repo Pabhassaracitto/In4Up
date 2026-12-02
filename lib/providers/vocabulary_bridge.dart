@@ -205,4 +205,26 @@ class VocabularyBridge {
   static int get dueCount => _instance?.dueCount ?? 0;
   static int get totalCount => _instance?.total ?? 0;
   static bool get isReady => _instance != null;
+
+  /// ADR-0069 (D1): Đồng bộ ngược chi tiết từ/nghĩa/IPA/ví dụ từ Vườn Nhớ
+  /// sang VocabularyProvider khi kho đã sẵn sàng (an toàn trong môi trường test).
+  static void syncDetailsForWord({
+    required String word,
+    String? meaning,
+    String? phonetic,
+    String? example,
+  }) {
+    final inst = _instance;
+    if (inst == null) return;
+    final normalized = word.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+    final existing = inst.findByWord(normalized);
+    if (existing == null) return;
+    inst.updateWord(
+      existing.id,
+      meaning: meaning,
+      phonetic: phonetic,
+      example: example,
+    );
+  }
 }

@@ -29,7 +29,9 @@ import '../listen_mode/controllers/rolling_waveform_controller.dart';
 import '../listen_mode/listen_mode_screen.dart';
 import '../listen_mode/widgets/rolling_waveform_view.dart';
 // Import để dùng GenerateLrcButton
+import 'models/understand_input_mode.dart';
 import 'services/lrc_translation_resolver.dart';
+import 'services/understand_ai_coach_launcher.dart';
 import 'sheets/loop_control_sheet.dart';
 import 'sheets/speed_control_sheet.dart';
 import 'widgets/auto_scroll_button.dart';
@@ -70,6 +72,9 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
 
   // Auto-scroll to current line
   bool _autoScroll = true;
+
+  // ADR-0069 (D4): câu đang tập trung ở chế độ Text-only (Đọc hiểu + Shadowing TTS).
+  int _focusedTextLineIndex = 0;
 
   @override
   void initState() {
@@ -161,8 +166,12 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
         // AI-created LRC lives in UnderstandProvider even when the Read tab
         // has no document. Do not hide those lyrics behind the guide screen.
         final hasText = textProvider.hasLyrics || understand.lrcLines.isNotEmpty;
+        final inputMode = resolveUnderstandInputMode(
+          hasAudio: hasAudio,
+          hasText: hasText,
+        );
 
-        if (!hasAudio || !hasText) {
+        if (inputMode == UnderstandInputMode.empty) {
           return _buildGuideState(context, hasAudio, hasText);
         }
 
@@ -174,7 +183,14 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 controller: _tabController,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
-                  _buildSyncTab(player, textProvider), // ← ĐÚNG
+                  inputMode == UnderstandInputMode.textOnly
+                      ? _buildTextOnlySyncTab(
+                          context,
+                          textProvider,
+                          understand,
+                          shadowing,
+                        )
+                      : _buildSyncTab(player, textProvider),
                   _buildShadowingTab(player, textProvider, shadowing, understand),
                 ],
               ),
@@ -558,9 +574,306 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     );
   }
 
-  /// ADR-0069 (D5) — khép kín ngõ cụt khi người học nạp tệp văn bản thuần
-  /// (`.txt`, `.md`, `.docx`) kèm âm thanh nhưng chưa có mốc thời gian LRC:
-  /// cho phép tạo/sửa LRC trực tiếp ngay tại Tab Hiểu và vẫn đọc được văn bản.
+  List<UnderstandPlainSentence> _extractTextOnlySentences(
+    TextProvider textProvider,
+    UnderstandProvider understand,
+  ) {
+    if (textProvider.lines.isNotEmpty) {
+      return buildUnderstandPlainSentences(
+        rawLines: textProvider.lines.map((l) => l.content).toList(),
+        translations: textProvider.lines.map((l) => l.translation).toList(),
+      );
+    }
+    if (understand.lrcLines.isNotEmpty) {
+      return buildUnderstandPlainSentences(
+        rawLines: understand.lrcLines.map((l) => l.text).toList(),
+      );
+    }
+    return const [];
+  }
+
+  String _resolveTextOnlySentence(
+    PlayerProvider player,
+    TextProvider textProvider,
+    UnderstandProvider understand,
+  ) {
+    if (player.currentSongPath != null) return '';
+    final sentences = _extractTextOnlySentences(textProvider, understand);
+    if (sentences.isEmpty) return '';
+    final safeIdx = _focusedTextLineIndex.clamp(0, sentences.length - 1);
+    return sentences[safeIdx].text;
+  }
+
+  /// ADR-0069 (D4) · PLAN-063 (P1.3): Không gian học từ Văn bản độc lập
+  /// (Text-only) — chạm từng câu để nghe TTS, hỏi AI Coach theo ngữ cảnh câu,
+  /// hoặc chuyển thẳng sang Shadowing chấm điểm phát âm không cần tệp MP3.
+  Widget _buildTextOnlySyncTab(
+    BuildContext context,
+    TextProvider textProvider,
+    UnderstandProvider understand,
+    ShadowingProvider shadowing,
+  ) {
+    final sentences = _extractTextOnlySentences(textProvider, understand);
+    final activeIdx = sentences.isEmpty
+        ? 0
+        : _focusedTextLineIndex.clamp(0, sentences.length - 1);
+
+    return Column(
+      key: const Key('understand-text-only-view'),
+      children: [
+        Container(
+          key: const Key('understand-text-only-banner'),
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            border: Border(
+              bottom: BorderSide(color: AppColors.borderSubtle),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.menu_book_rounded,
+                    size: 16,
+                    color: AppColors.accentUnderstand,
+                  ),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text(
+                      'Đang học từ văn bản (chưa có âm thanh)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('understand-text-only-add-audio'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(color: AppColors.borderSubtle),
+                      minimumSize: const Size(44, 40),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                    icon: const Icon(Icons.headphones_rounded, size: 16),
+                    label: const Text(
+                      'Thêm âm thanh',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      _pickAudio(context);
+                    },
+                  ),
+                  if (sentences.isNotEmpty)
+                    FilledButton.tonalIcon(
+                      key: const Key('understand-text-only-speak-current'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor:
+                            AppColors.accentUnderstand.withValues(alpha: 0.18),
+                        foregroundColor: AppColors.accentUnderstand,
+                        minimumSize: const Size(44, 40),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
+                      icon: const Icon(Icons.volume_up_rounded, size: 16),
+                      label: const Text(
+                        'Đọc câu đang chọn',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      onPressed: () {
+                        final target = sentences[activeIdx];
+                        textProvider.speak(
+                          target.text,
+                          lineIndex: target.sourceIndex,
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+            itemCount: sentences.length,
+            itemBuilder: (context, index) {
+              final sentence = sentences[index];
+              final isSelected = index == activeIdx;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Material(
+                  color: isSelected
+                      ? AppColors.accentUnderstand.withValues(alpha: 0.10)
+                      : Colors.white.withValues(alpha: 0.03),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    key: ValueKey('understand-text-sentence-$index'),
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _focusedTextLineIndex = index);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isSelected
+                              ? AppColors.accentUnderstand
+                                  .withValues(alpha: 0.45)
+                              : AppColors.borderSubtle,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sentence.text,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              height: 1.5,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                          if (sentence.translation != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              sentence.translation!,
+                              style: const TextStyle(
+                                color: Colors.white60,
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                          if (isSelected) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                _buildSentenceActionChip(
+                                  chipKey: ValueKey(
+                                    'understand-text-tts-$index',
+                                  ),
+                                  icon: Icons.volume_up_rounded,
+                                  label: 'Nghe TTS',
+                                  onTap: () => textProvider.speak(
+                                    sentence.text,
+                                    lineIndex: sentence.sourceIndex,
+                                  ),
+                                ),
+                                _buildSentenceActionChip(
+                                  chipKey: ValueKey(
+                                    'understand-text-ai-$index',
+                                  ),
+                                  icon: Icons.psychology_alt_rounded,
+                                  label: 'Hỏi AI',
+                                  onTap: () => openUnderstandAiCoach(
+                                    context,
+                                    focusLineIndex: index,
+                                  ),
+                                ),
+                                _buildSentenceActionChip(
+                                  chipKey: ValueKey(
+                                    'understand-text-shadow-$index',
+                                  ),
+                                  icon: Icons.mic_rounded,
+                                  label: 'Shadowing',
+                                  onTap: () {
+                                    shadowing.setPracticeText(sentence.text);
+                                    _tabController.animateTo(1);
+                                    _syncLearningModeToProvider();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSentenceActionChip({
+    required Key chipKey,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.surfaceElevated,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        key: chipKey,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: AppColors.accentUnderstand),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// ADR-0069 (D4, D5) — khép kín ngõ cụt khi người học mở Audio-only (chưa có
+  /// văn bản) hoặc mở tệp văn bản thuần kèm âm thanh nhưng chưa có mốc LRC:
+  /// cho phép tạo/sửa LRC trực tiếp hoặc nạp văn bản ngay tại Tab Hiểu.
   Widget _buildMissingLrcState(
     BuildContext context,
     TextProvider textProvider,
@@ -568,12 +881,14 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     final plainLines = textProvider.lines
         .where((line) => line.content.trim().isNotEmpty)
         .toList();
+    final isAudioOnly = plainLines.isEmpty;
 
     return ListView(
       key: const Key('understand-missing-lrc-view'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         Container(
+          key: isAudioOnly ? const Key('understand-audio-only-cta') : null,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.surfaceElevated,
@@ -591,10 +906,12 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                     color: AppColors.accentUnderstand,
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Văn bản chưa có mốc thời gian (LRC)',
-                      style: TextStyle(
+                      isAudioOnly
+                          ? 'Đã mở âm thanh — chưa có văn bản'
+                          : 'Văn bản chưa có mốc thời gian (LRC)',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -605,7 +922,9 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               ),
               const SizedBox(height: 6),
               Text(
-                'Tạo lời thoại tự động để đồng bộ từng câu với âm thanh ngay tại đây',
+                isAudioOnly
+                    ? 'Tạo phụ đề tự động bằng AI hoặc nạp tệp văn bản để đồng bộ từng câu ngay tại đây'
+                    : 'Tạo lời thoại tự động để đồng bộ từng câu với âm thanh ngay tại đây',
                 style: TextStyle(
                   color: Colors.grey[400],
                   fontSize: 13,
@@ -614,6 +933,32 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               ),
               const SizedBox(height: 14),
               const GenerateLrcButton(),
+              if (isAudioOnly) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const Key('understand-audio-only-add-text'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(color: AppColors.borderSubtle),
+                      minimumSize: const Size(44, 42),
+                    ),
+                    icon: const Icon(Icons.menu_book_outlined, size: 18),
+                    label: const Text(
+                      'Thêm văn bản',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      _pickText(context);
+                    },
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               const LrcEditorPanel(
                 initiallyExpanded: false,
@@ -887,17 +1232,28 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     ShadowingProvider shadowing,
     UnderstandProvider understand,
   ) {
-    final suggestions = _shadowingSuggestions(player, textProvider, understand);
-    _scheduleShadowingSync(shadowing, player, suggestions);
-    final selected = shadowing.selectedSentence;
-    final loopText = selected?.text ?? '';
-    final hasLoop = player.loopStart != null && player.loopEnd != null;
+    final hasAudio = player.currentSongPath != null;
+    final suggestions = hasAudio
+        ? _shadowingSuggestions(player, textProvider, understand)
+        : const <AbSuggestion>[];
+    if (hasAudio) {
+      _scheduleShadowingSync(shadowing, player, suggestions);
+    }
+    final selected = hasAudio ? shadowing.selectedSentence : null;
+    final loopText = selected?.text ??
+        _resolveTextOnlySentence(player, textProvider, understand);
+    final isTextOnly = !hasAudio && loopText.isNotEmpty;
+    final hasLoop =
+        (player.loopStart != null && player.loopEnd != null) || isTextOnly;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          if (suggestions.isNotEmpty) ...[
+          if (isTextOnly) ...[
+            _buildTextOnlyShadowingPicker(textProvider, understand, shadowing),
+            const SizedBox(height: 16),
+          ] else if (suggestions.isNotEmpty) ...[
             ShadowingSentencePicker(
               suggestions: suggestions,
               selectedIndex: shadowing.selectedSentenceIndex,
@@ -931,7 +1287,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
           else ...[
           _buildLoopInfoCard(player, shadowing, loopText),
           const SizedBox(height: 24),
-          _buildControlButtons(player, shadowing, loopText),
+          _buildControlButtons(player, textProvider, shadowing, loopText),
           if (shadowing.analysisError != null) ...[
             const SizedBox(height: 12),
             ShadowingAnalysisNotice(code: shadowing.analysisError!),
@@ -1117,11 +1473,114 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     );
   }
 
+  Widget _buildTextOnlyShadowingPicker(
+    TextProvider textProvider,
+    UnderstandProvider understand,
+    ShadowingProvider shadowing,
+  ) {
+    final sentences = _extractTextOnlySentences(textProvider, understand);
+    final activeIdx = sentences.isEmpty
+        ? 0
+        : _focusedTextLineIndex.clamp(0, sentences.length - 1);
+
+    return Container(
+      key: const Key('understand-text-only-shadowing-picker'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.record_voice_over_rounded,
+                size: 16,
+                color: AppColors.accentUnderstand,
+              ),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Chọn câu văn bản để luyện phát âm (mẫu TTS)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 160),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: sentences.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              itemBuilder: (context, idx) {
+                final item = sentences[idx];
+                final selected = idx == activeIdx;
+                return Material(
+                  color: selected
+                      ? AppColors.accentUnderstand.withValues(alpha: 0.16)
+                      : Colors.white.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    key: ValueKey('understand-text-shadow-pick-$idx'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _focusedTextLineIndex = idx);
+                      shadowing.setPracticeText(item.text);
+                    },
+                    child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minWidth: 44, minHeight: 40),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            item.text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight:
+                                  selected ? FontWeight.w700 : FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildControlButtons(
     PlayerProvider player,
+    TextProvider textProvider,
     ShadowingProvider shadowing,
     String loopText,
   ) {
+    final isTextOnly = player.currentSongPath == null;
     return Row(
       children: [
         Expanded(
@@ -1135,6 +1594,8 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             onTap: () {
               if (shadowing.isPlaying) {
                 shadowing.stopPlayback();
+              } else if (isTextOnly) {
+                textProvider.speak(loopText);
               } else {
                 final index = shadowing.selectedSentenceIndex;
                 if (index >= 0) {

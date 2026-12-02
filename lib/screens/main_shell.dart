@@ -85,6 +85,7 @@ import 'listen_mode/widgets/audio_library_drawer.dart';
 import 'listen_mode/widgets/listen_library_screen.dart';
 import 'listen_mode/widgets/mini_player.dart';
 import 'memory_mode/memory_provider.dart';
+import 'memory_mode/models/memory_vocab_sync_logic.dart';
 import 'memory_mode/remember_workspace_screen.dart';
 import 'read_mode/read_mode_screen.dart';
 import 'read_mode/models/recent_file.dart';
@@ -3473,22 +3474,31 @@ class _MainShellState extends State<MainShell> {
                 ),
               ),
               Expanded(
-                child: Consumer<VocabularyProvider>(
-                  builder: (_, vocab, __) => BottomNavItem(
-                    key: _tourKeyTabRemember, // MASCOT-008 tour
-                    label: l10n.remember,
-                    selected: _currentTab == _PrimaryTab.remember,
-                    color: _currentTab == _PrimaryTab.remember
-                        ? _currentAccent
-                        : const Color(0xFF4CAF50),
-                    icon: Icons.psychology_outlined,
-                    selectedIcon: Icons.psychology,
-                    badgeText: vocab.dueCount > 0
-                        ? (vocab.dueCount > 99 ? '99+' : '${vocab.dueCount}')
-                        : null,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      _setPrimaryTab(_PrimaryTab.remember);
+                child: ListenableBuilder(
+                  listenable: MemoryProvider.controller,
+                  builder: (_, __) => Consumer<VocabularyProvider>(
+                    builder: (_, vocab, __) {
+                      final unifiedDue = computeUnifiedRememberCounts(
+                        vocabWords: vocab.allWords,
+                        memoryItems: MemoryProvider.controller.allItems,
+                      ).dueCount;
+                      return BottomNavItem(
+                        key: _tourKeyTabRemember, // MASCOT-008 tour
+                        label: l10n.remember,
+                        selected: _currentTab == _PrimaryTab.remember,
+                        color: _currentTab == _PrimaryTab.remember
+                            ? _currentAccent
+                            : const Color(0xFF4CAF50),
+                        icon: Icons.psychology_outlined,
+                        selectedIcon: Icons.psychology,
+                        badgeText: unifiedDue > 0
+                            ? (unifiedDue > 99 ? '99+' : '$unifiedDue')
+                            : null,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _setPrimaryTab(_PrimaryTab.remember);
+                        },
+                      );
                     },
                   ),
                 ),

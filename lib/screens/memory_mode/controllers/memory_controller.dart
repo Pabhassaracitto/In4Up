@@ -4,10 +4,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../models/learning_activity.dart';
+import '../../../models/word_entry.dart';
+import '../../../providers/vocabulary_bridge.dart';
 import '../../../services/learning_activity_service.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
 import '../models/memory_stats.dart';
+import '../models/memory_vocab_sync_logic.dart';
 import '../models/rating_gate.dart';
 import '../models/review_session.dart';
 import '../services/memory_vocab_audio.dart';
@@ -228,6 +231,14 @@ class MemoryController extends ChangeNotifier {
 
     _allItems.add(item);
     _persist(); // Lưu xuống storage
+    // ADR-0069 (D1): Đồng bộ ngược sang VocabularyProvider khi sẵn sàng.
+    VocabularyBridge.addWord(
+      word: item.word,
+      meaning: item.meaning ?? '',
+      phonetic: item.phonetic,
+      example: item.example,
+      source: item.sourceFile,
+    );
     // HOME-STREAK-001: lưu từ vào Vườn trí nhớ cũng là hoạt động học thật.
     // Khoá theo từ (normalize) nên thêm trùng trong ngày không tăng số liệu.
     unawaited(LearningActivityService.instance.record(
@@ -238,6 +249,86 @@ class MemoryController extends ChangeNotifier {
 
     debugPrint('🧠 ✅ Added word: "$word" → total: ${_allItems.length}');
     return true;
+  }
+
+  /// ADR-0069 (D1) · PLAN-063 (P1.1): Gieo mầm và bổ sung metadata tự động
+  /// từ [VocabularyProvider.allWords] vào Vườn Nhớ (idempotent, phi phá hủy,
+  /// không chạm vào 3 trục SM-2 của [WordEntry]).
+  int syncWithVocabulary(
+    List<WordEntry> entries, {
+    List<Map<String, dynamic>> pendingQueue = const [],
+  }) {
+    if (!_isLoaded) return 0;
+
+    var changedCount = 0;
+    final indexByKey = <String, int>{};
+    for (var i = 0; i < _allItems.length; i++) {
+      final key = normalizeVocabKey(_allItems[i].word);
+      if (key.isNotEmpty) {
+        indexByKey.putIfAbsent(key, () => i);
+      }
+    }
+
+    for (final raw in pendingQueue) {
+      final word = (raw['word'] as String? ?? '').trim();
+      final key = normalizeVocabKey(word);
+      if (key.isEmpty || indexByKey.containsKey(key)) continue;
+      final startMs = raw['audioStart'] as int?;
+      final endMs = raw['audioEnd'] as int?;
+      final item = MemoryItem(
+        id: 'pending_${DateTime.now().microsecondsSinceEpoch}_${word.hashCode}',
+        word: word,
+        meaning: (raw['meaning'] as String?)?.trim(),
+        phonetic: (raw['phonetic'] as String?)?.trim(),
+        example: (raw['example'] as String?)?.trim(),
+        context: (raw['context'] as String?)?.trim(),
+        audioPath: raw['audioPath'] as String?,
+        audioStart: startMs != null ? Duration(milliseconds: startMs) : null,
+        audioEnd: endMs != null ? Duration(milliseconds: endMs) : null,
+        createdAt: DateTime.now(),
+        nextReviewAt: DateTime.now(),
+        wordType: raw['wordType'] as String?,
+        cefrLevel: raw['cefrLevel'] as String?,
+        sourceFile: raw['sourceFile'] as String?,
+        sourceLine: raw['sourceLine'] as int?,
+      );
+      indexByKey[key] = _allItems.length;
+      _allItems.add(item);
+      changedCount++;
+    }
+
+    for (final entry in entries) {
+      final key = normalizeVocabKey(entry.word);
+      if (key.isEmpty) continue;
+
+      final existingIdx = indexByKey[key];
+      if (existingIdx == null) {
+        final planted = buildMemoryItemFromWordEntry(entry);
+        indexByKey[key] = _allItems.length;
+        _allItems.add(planted);
+        changedCount++;
+      } else {
+        final merged = syncMemoryItemWithWordEntry(
+          _allItems[existingIdx],
+          entry,
+        );
+        if (merged != null) {
+          _allItems[existingIdx] = merged;
+          for (var q = 0; q < _reviewQueue.length; q++) {
+            if (_reviewQueue[q].id == merged.id) {
+              _reviewQueue[q] = merged;
+            }
+          }
+          changedCount++;
+        }
+      }
+    }
+
+    if (changedCount > 0) {
+      _persist();
+      notifyListeners();
+    }
+    return changedCount;
   }
 
   /// Import hàng loạt từ danh sách Map
@@ -292,6 +383,12 @@ class MemoryController extends ChangeNotifier {
     for (var i = 0; i < _reviewQueue.length; i++) {
       if (_reviewQueue[i].id == id) _reviewQueue[i] = updated;
     }
+    VocabularyBridge.syncDetailsForWord(
+      word: updated.word,
+      meaning: meaning,
+      phonetic: phonetic,
+      example: example,
+    );
     _persist();
     notifyListeners();
   }

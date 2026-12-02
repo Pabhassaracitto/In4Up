@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/core/language/generated_priority_native_pack.dart';
+import 'package:in4up/screens/memory_mode/widgets/remember_sanctuary_bar.dart';
 
 void main() {
   final understand =
@@ -349,6 +351,122 @@ void main() {
       expect(
         AppUITranslations.translate('sau 5 ngày', 'en'),
         'in 5 days',
+      );
+    });
+  });
+
+  group('ADR-0069 / PLAN-063 — Gói P1 (Tab Hiểu & Tab Nhớ)', () {
+    testWidgets('P1.2: RememberSanctuaryBar chuyển 3 ngăn mượt mà và không tràn ở bề rộng 320dp', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      var current = RememberSanctuarySegment.words;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return RememberSanctuaryBar(
+                  selected: current,
+                  wordsCount: 42,
+                  reciteCount: 7,
+                  soundCount: 15,
+                  onSelected: (next) => setState(() => current = next),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(rememberSanctuaryBarKey), findsOneWidget);
+      expect(find.byKey(rememberSanctuaryWordsKey), findsOneWidget);
+      expect(find.byKey(rememberSanctuaryReciteKey), findsOneWidget);
+      expect(find.byKey(rememberSanctuarySoundKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(rememberSanctuaryReciteKey));
+      await tester.pump();
+      expect(current, RememberSanctuarySegment.learnByHeart);
+
+      await tester.tap(find.byKey(rememberSanctuarySoundKey));
+      await tester.pump();
+      expect(current, RememberSanctuarySegment.soundGlossary);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    test('P1.1 / P1.2 / P1.3: nối cầu đồng bộ Vocabulary⇄Memory, 3 ngăn Sanctuary & cổng đa phương thức Tab Hiểu', () {
+      final rememberWorkspace =
+          File('lib/screens/memory_mode/remember_workspace_screen.dart')
+              .readAsStringSync();
+      final memoryScreen =
+          File('lib/screens/memory_mode/memory_mode_screen.dart')
+              .readAsStringSync();
+      final memoryController =
+          File('lib/screens/memory_mode/controllers/memory_controller.dart')
+              .readAsStringSync();
+      final understandScreen =
+          File('lib/screens/understand_mode/understand_mode_screen.dart')
+              .readAsStringSync();
+      final aiLauncher =
+          File('lib/screens/understand_mode/services/understand_ai_coach_launcher.dart')
+              .readAsStringSync();
+
+      // P1.1: Đồng bộ hai chiều + một nguồn sự thật cho dueCount trên MainShell & RememberWorkspace.
+      expect(memoryController, contains('int syncWithVocabulary('));
+      expect(memoryController, contains('VocabularyBridge.syncDetailsForWord('));
+      expect(memoryScreen, contains('controller.syncWithVocabulary('));
+      expect(rememberWorkspace, contains('computeUnifiedRememberCounts('));
+      expect(shell, contains('computeUnifiedRememberCounts('));
+
+      // P1.2: Không gian 3 ngăn nhúng trực tiếp không đẻ thêm AppBar lồng nhau.
+      expect(rememberWorkspace, contains('RememberSanctuaryBar('));
+      expect(rememberWorkspace, contains('LearnByHeartHubScreen(embedded: true)'));
+      expect(rememberWorkspace, contains('SoundListScreen(embedded: true)'));
+
+      // P1.3: Mở khóa Tab Hiểu cho cả Text-only lẫn Audio-only + fallback AI Coach.
+      expect(understandScreen, contains('resolveUnderstandInputMode('));
+      expect(understandScreen, contains("Key('understand-text-only-view')"));
+      expect(understandScreen, contains("Key('understand-audio-only-cta')"));
+      expect(understandScreen, contains("Key('understand-text-only-shadowing-picker')"));
+      expect(aiLauncher, contains('resolveUnderstandAiLines('));
+    });
+
+    test('Quy tắc vàng #5 — toàn bộ chuỗi mới của Design 2 P1 phủ đủ 8 ngôn ngữ ưu tiên', () {
+      const locales = ['en', 'hi', 'zh', 'zh_TW', 'si', 'my', 'th', 'ja'];
+      const keys = [
+        'Từ & Khái niệm',
+        'Thuộc lòng',
+        'Âm mục',
+        'Đang học từ văn bản (chưa có âm thanh)',
+        'Đọc câu đang chọn',
+        'Nghe TTS',
+        'Đã mở âm thanh — chưa có văn bản',
+        'Tạo phụ đề tự động bằng AI hoặc nạp tệp văn bản để đồng bộ từng câu ngay tại đây',
+        'Chọn câu văn bản để luyện phát âm (mẫu TTS)',
+      ];
+      for (final key in keys) {
+        final entry = generatedPriorityNativePack[key];
+        expect(entry, isNotNull, reason: 'Thiếu pack cho "$key"');
+        for (final locale in locales) {
+          expect(
+            (entry![locale] ?? '').trim().isNotEmpty,
+            isTrue,
+            reason: '"$key" thiếu locale $locale',
+          );
+        }
+      }
+      expect(
+        AppUITranslations.translate('Từ & Khái niệm', 'en'),
+        'Words & Concepts',
+      );
+      expect(
+        AppUITranslations.translate('Nghe TTS', 'ja'),
+        'TTS再生',
       );
     });
   });

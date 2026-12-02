@@ -39,7 +39,12 @@ enum _SoundFilter {
 }
 
 class SoundListScreen extends StatefulWidget {
-  const SoundListScreen({super.key});
+  final bool embedded;
+
+  const SoundListScreen({
+    super.key,
+    this.embedded = false,
+  });
 
   @override
   State<SoundListScreen> createState() => _SoundListScreenState();
@@ -84,6 +89,133 @@ class _SoundListScreenState extends State<SoundListScreen> {
     final totalChapters = soundlist.chapters.length;
     final totalSegments = soundlist.getAllSegments().length;
 
+    final bodyContent = Column(
+      children: [
+        // ── Thống kê ──
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _StatChip(icon: Icons.album_outlined, count: files.length, label: 'file'),
+                      const SizedBox(width: 8),
+                      _StatChip(icon: Icons.push_pin_outlined, count: totalMarks, label: 'điểm'),
+                      const SizedBox(width: 8),
+                      _StatChip(icon: Icons.menu_book_outlined, count: totalChapters, label: 'mục'),
+                      const SizedBox(width: 8),
+                      _StatChip(icon: Icons.vertical_align_bottom, count: totalSegments, label: 'đoạn'),
+                    ],
+                  ),
+                ),
+              ),
+              if (widget.embedded)
+                IconButton(
+                  tooltip: context.uiText('Làm mới'),
+                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                  icon: const Icon(Icons.refresh_rounded, size: 18, color: Colors.white70),
+                  onPressed: () async {
+                    await soundlist.reload();
+                    if (mounted) setState(() => _loaded = true);
+                  },
+                ),
+            ],
+          ),
+        ),
+
+        // ── Tìm kiếm ──
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+          child: TextField(
+            controller: _searchController,
+            style: const TextStyle(color: Colors.white, fontSize: 14),
+            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search_rounded,
+                  size: 18, color: Colors.white38),
+              hintText: context.uiText('Tìm tên file, nhãn, ghi chú, tag…'),
+              hintStyle: const TextStyle(color: Colors.white30, fontSize: 13),
+              filled: true,
+              fillColor: AppColors.surfaceElevated,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.clear, color: Colors.white38, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+            ),
+          ),
+        ),
+
+        // ── Bộ lọc ──
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: _SoundFilter.values.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (context, i) {
+              final f = _SoundFilter.values[i];
+              final selected = _filter == f;
+              return ChoiceChip(
+                selected: selected,
+                label: Text(f.label, style: const TextStyle(fontSize: 12)),
+                selectedColor: const Color(0xFF6C63FF),
+                backgroundColor: AppColors.surfaceElevated,
+                labelStyle: TextStyle(
+                  color: selected ? Colors.white : Colors.white54,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                ),
+                onSelected: (_) => setState(() => _filter = f),
+                visualDensity: VisualDensity.compact,
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 4),
+
+        // ── Danh sách file ──
+        Expanded(
+          child: !_loaded
+              ? const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF6C63FF)),
+                )
+              : files.isEmpty
+                  ? const _EmptyLibrary()
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 90),
+                      itemCount: files.length,
+                      itemBuilder: (context, i) => _FileCard(
+                        file: files[i],
+                        player: player,
+                        soundlist: soundlist,
+                      ),
+                    ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return ColoredBox(
+        key: const Key('remember-embedded-sound-list'),
+        color: AppColors.bgBase,
+        child: bodyContent,
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bgBase,
       appBar: AppBar(
@@ -103,105 +235,7 @@ class _SoundListScreenState extends State<SoundListScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // ── Thống kê ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
-            child: Row(
-              children: [
-                _StatChip(icon: Icons.album_outlined, count: files.length, label: 'file'),
-                const SizedBox(width: 8),
-                _StatChip(icon: Icons.push_pin_outlined, count: totalMarks, label: 'điểm'),
-                const SizedBox(width: 8),
-                _StatChip(icon: Icons.menu_book_outlined, count: totalChapters, label: 'mục'),
-                const SizedBox(width: 8),
-                _StatChip(icon: Icons.vertical_align_bottom, count: totalSegments, label: 'đoạn'),
-              ],
-            ),
-          ),
-
-          // ── Tìm kiếm ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
-            child: TextField(
-              controller: _searchController,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search_rounded,
-                    size: 18, color: Colors.white38),
-                hintText: context.uiText('Tìm tên file, nhãn, ghi chú, tag…'),
-                hintStyle: const TextStyle(color: Colors.white30, fontSize: 13),
-                filled: true,
-                fillColor: AppColors.surfaceElevated,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.clear, color: Colors.white38, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
-              ),
-            ),
-          ),
-
-          // ── Bộ lọc ──
-          SizedBox(
-            height: 38,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              itemCount: _SoundFilter.values.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
-              itemBuilder: (context, i) {
-                final f = _SoundFilter.values[i];
-                final selected = _filter == f;
-                return ChoiceChip(
-                  selected: selected,
-                  label: Text(f.label, style: const TextStyle(fontSize: 12)),
-                  selectedColor: const Color(0xFF6C63FF),
-                  backgroundColor: AppColors.surfaceElevated,
-                  labelStyle: TextStyle(
-                    color: selected ? Colors.white : Colors.white54,
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                  ),
-                  onSelected: (_) => setState(() => _filter = f),
-                  visualDensity: VisualDensity.compact,
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 4),
-
-          // ── Danh sách file ──
-          Expanded(
-            child: !_loaded
-                ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF6C63FF)),
-                  )
-                : files.isEmpty
-                    ? const _EmptyLibrary()
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 90),
-                        itemCount: files.length,
-                        itemBuilder: (context, i) => _FileCard(
-                          file: files[i],
-                          player: player,
-                          soundlist: soundlist,
-                        ),
-                      ),
-          ),
-        ],
-      ),
+      body: bodyContent,
     );
   }
 

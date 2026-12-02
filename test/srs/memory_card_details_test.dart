@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/models/vocab_context.dart';
+import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/screens/memory_mode/models/garden_row_layout.dart';
 import 'package:in4up/screens/memory_mode/models/memory_item.dart';
 import 'package:in4up/screens/memory_mode/models/memory_stage.dart';
+import 'package:in4up/screens/memory_mode/models/memory_vocab_sync_logic.dart';
+import 'package:in4up/screens/understand_mode/models/understand_input_mode.dart';
 
 void main() {
   test('editing card text preserves scheduling and media', () {
@@ -79,5 +83,165 @@ void main() {
     for (final stage in MemoryStage.values) {
       expect(stage.textOpacity, greaterThanOrEqualTo(0.88));
     }
+  });
+
+  group('ADR-0069 D1 (P1.1) — VocabularyProvider ⇄ MemoryController sync & unified counts', () {
+    test('buildMemoryItemFromWordEntry preserves metadata, dual media, and 3-axis SM-2 integrity', () {
+      final now = DateTime(2026, 12, 2, 10, 0);
+      final entry = WordEntry(
+        id: 'w1',
+        word: '  Mindfulness  ',
+        meaning: ' Chánh niệm ',
+        phonetic: '/ˈmaɪnd.fəl.nəs/',
+        example: 'Practice mindfulness daily.',
+        imageUrl: 'img/main.webp',
+        imageUrl2: 'img/sub.webp',
+        understand: 0.9,
+        listen: 0.85,
+        read: 0.88,
+        contexts: [
+          VocabContext(
+            id: 'c1',
+            sourceType: 'pdf',
+            sourceName: 'Dhamma.pdf',
+            surroundingText: 'Mindfulness brings clarity.',
+            encounteredAt: now,
+          ),
+        ],
+        topics: ['meditation'],
+      );
+
+      final planted = buildMemoryItemFromWordEntry(entry, now: now);
+      expect(planted.word, 'Mindfulness');
+      expect(planted.meaning, 'Chánh niệm');
+      expect(planted.phonetic, '/ˈmaɪnd.fəl.nəs/');
+      expect(planted.example, 'Practice mindfulness daily.');
+      expect(planted.context, 'Mindfulness brings clarity.');
+      expect(planted.imageUrl, 'img/main.webp');
+      expect(planted.imageUrl2, 'img/sub.webp');
+      expect(planted.sourceFile, 'Dhamma.pdf');
+      expect(planted.stage, MemoryStage.bloom);
+      expect(planted.tags, contains('meditation'));
+
+      // Quy tắc vàng #2: 3 trục SM-2 gốc của WordEntry không bị biến đổi.
+      expect(entry.understand, 0.9);
+      expect(entry.listen, 0.85);
+      expect(entry.read, 0.88);
+    });
+
+    test('syncMemoryItemWithWordEntry enriches missing fields non-destructively and is idempotent', () {
+      final now = DateTime(2026, 12, 2, 12, 0);
+      final existing = MemoryItem(
+        id: 'm1',
+        word: 'equanimity',
+        meaning: 'Xả (ghi chú riêng)',
+        stage: MemoryStage.tree,
+        createdAt: DateTime(2026, 11, 1),
+        nextReviewAt: DateTime(2026, 12, 10),
+      );
+      final entry = WordEntry(
+        id: 'w2',
+        word: 'Equanimity',
+        meaning: 'Bình tâm',
+        phonetic: '/ˌiː.kwəˈnɪm.ə.ti/',
+        example: 'Maintain equanimity.',
+      );
+
+      final firstSync = syncMemoryItemWithWordEntry(existing, entry, now: now);
+      expect(firstSync, isNotNull);
+      // Giữ nguyên nghĩa riêng của người dùng, chỉ điền IPA & ví dụ còn trống.
+      expect(firstSync!.meaning, 'Xả (ghi chú riêng)');
+      expect(firstSync.phonetic, '/ˌiː.kwəˈnɪm.ə.ti/');
+      expect(firstSync.example, 'Maintain equanimity.');
+      expect(firstSync.stage, MemoryStage.tree);
+      expect(firstSync.nextReviewAt, DateTime(2026, 12, 10));
+
+      // Lần đồng bộ thứ hai trả về null (idempotent — không gây vòng lặp rebuild).
+      final secondSync = syncMemoryItemWithWordEntry(firstSync, entry, now: now);
+      expect(secondSync, isNull);
+    });
+
+    test('computeUnifiedRememberCounts deduplicates shared words and honors most recent review', () {
+      final now = DateTime(2026, 12, 2, 12, 0);
+
+      // 1. Từ mới lưu ở cả 2 kho (chưa ôn lần nào) -> tính đúng 1 từ đến hạn, không nhân đôi.
+      final sharedNewEntry = WordEntry(
+        id: 'e1',
+        word: 'compassion',
+        meaning: 'bi mẫn',
+      );
+      final sharedNewItem = buildMemoryItemFromWordEntry(
+        sharedNewEntry,
+        now: now.subtract(const Duration(minutes: 5)),
+      );
+
+      // 2. Từ đã vừa được ôn ở Vườn Nhớ (nextReviewAt ở tương lai) -> không còn báo đến hạn ảo.
+      final reviewedInGardenEntry = WordEntry(
+        id: 'e2',
+        word: 'wisdom',
+        meaning: 'trí tuệ',
+      );
+      final reviewedInGardenItem = MemoryItem(
+        id: 'm2',
+        word: 'WISDOM',
+        meaning: 'trí tuệ',
+        totalReviews: 1,
+        correctCount: 1,
+        createdAt: now.subtract(const Duration(days: 1)),
+        lastReviewedAt: now.subtract(const Duration(minutes: 1)),
+        nextReviewAt: now.add(const Duration(days: 3)),
+      );
+
+      // 3. Từ chỉ có ở Vườn Nhớ và đang đến hạn.
+      final gardenOnlyDue = MemoryItem(
+        id: 'm3',
+        word: 'patience',
+        meaning: 'kham nhẫn',
+        createdAt: now.subtract(const Duration(days: 2)),
+        nextReviewAt: now.subtract(const Duration(hours: 1)),
+      );
+
+      final counts = computeUnifiedRememberCounts(
+        vocabWords: [sharedNewEntry, reviewedInGardenEntry],
+        memoryItems: [sharedNewItem, reviewedInGardenItem, gardenOnlyDue],
+        now: now,
+      );
+
+      expect(counts.totalWords, 3);
+      expect(counts.dueCount, 2); // compassion + patience (wisdom đã vừa ôn)
+    });
+  });
+
+  group('ADR-0069 D4 (P1.3) — UnderstandInputMode multimodal resolver', () {
+    test('resolves empty, audioOnly, textOnly, and synced modes cleanly', () {
+      expect(
+        resolveUnderstandInputMode(hasAudio: false, hasText: false),
+        UnderstandInputMode.empty,
+      );
+      expect(
+        resolveUnderstandInputMode(hasAudio: true, hasText: false),
+        UnderstandInputMode.audioOnly,
+      );
+      expect(
+        resolveUnderstandInputMode(hasAudio: false, hasText: true),
+        UnderstandInputMode.textOnly,
+      );
+      expect(
+        resolveUnderstandInputMode(hasAudio: true, hasText: true),
+        UnderstandInputMode.synced,
+      );
+
+      final sentences = buildUnderstandPlainSentences(
+        rawLines: ['  First line. ', '', '   ', 'Second line.'],
+        translations: ['Dòng một.', null, '', '  Dòng hai.  '],
+      );
+      expect(sentences.length, 2);
+      expect(sentences[0].sourceIndex, 0);
+      expect(sentences[0].text, 'First line.');
+      expect(sentences[0].translation, 'Dòng một.');
+      expect(sentences[1].sourceIndex, 3);
+      expect(sentences[1].text, 'Second line.');
+      expect(sentences[1].translation, 'Dòng hai.');
+    });
   });
 }

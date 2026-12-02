@@ -46,6 +46,8 @@ class _IpaDocument extends TranslationTestDocument implements TextProvider {
   TextAlign get textAlign => TextAlign.left;
   @override
   double get fontSize => 18;
+  @override
+  String? get readFontFamilyName => null;
   // AUDIT v1.30.1 (mục 4): TextLineWidget đọc giãn dòng từ TextProvider.
   @override
   double get readerLineHeight => 1.6;

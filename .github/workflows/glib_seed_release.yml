@@ -20,7 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # fetch-depth: 0 — bước mirror push branch `gl-seed` bằng git push,
+      # shallow clone (mặc định depth 1) sẽ ném "cannot push from shallow
+      # repository" (exit 128).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Build 22 pack seed
         run: python3 tool/great_library_seed/build_seed_packs.py
@@ -47,6 +52,9 @@ jobs:
       # Branch chứa ĐÚNG 1 file (xoá sạch index trước khi add) — mỗi lần chạy
       # ghi đè bằng --force.
       - name: Push catalog mirror lên branch gl-seed
+        # Mirror là kênh dự phòng (Release asset vẫn là chính) — lỗi mirror
+        # không được làm đỏ workflow seed.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

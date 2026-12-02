@@ -1395,14 +1395,18 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 size: 20,
               ),
               const SizedBox(width: 8),
-              const Text(
-                'Đoạn luyện tập',
-                style: TextStyle(
-                  color: AppColors.accentUnderstand,
-                  fontWeight: FontWeight.bold,
+              const Expanded(
+                child: Text(
+                  'Đoạn luyện tập',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.accentUnderstand,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(

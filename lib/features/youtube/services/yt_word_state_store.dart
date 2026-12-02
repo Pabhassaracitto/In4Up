@@ -22,8 +22,10 @@ class YtWordStateStore extends ChangeNotifier {
   static const _boxName = 'yt_lr_word_states';
   static const _mapKey = 'map';
 
-  static Future<Box<String>> _box() async => Hive.isBoxOpen(_boxName)
-      ? Hive.box<String>(_boxName) : Hive.openBox<String>(_boxName);
+  static Future<Box<String>> _box() async {
+    if (Hive.isBoxOpen(_boxName)) return Hive.box<String>(_boxName);
+    return Hive.openBox<String>(_boxName);
+  }
   static Future<String?> _readHive() async => (await _box()).get(_mapKey);
   static Future<void> _writeHive(String value) async => (await _box()).put(_mapKey, value);
 

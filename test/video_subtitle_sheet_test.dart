@@ -13,6 +13,10 @@ void main() {
 
   test('new instructions have a fallback for every supported priority locale', () {
     const keys = [
+      'Dịch phụ đề',
+      'Dịch tiếp',
+      'Các câu được dịch lần lượt và có thể dùng mạng. Bản dịch hiển thị tạm, không sửa phụ đề. Khi hủy, yêu cầu đang chạy có thể chưa dừng ngay.',
+      'Một số câu chưa dịch được hoặc trùng ngôn ngữ đích. Hãy kiểm tra cài đặt rồi thử lại.',
       'Học câu',
       'Chọn từ hoặc cụm để tra; dịch dùng phần đã chọn hoặc cả câu và có thể sử dụng mạng.',
       'Tạo lời trong tab Nghe',
@@ -63,6 +67,52 @@ void main() {
     player.value = player.value.copyWith(position: const Duration(seconds: 4));
     await tester.pump();
     expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Second sentence')).selected, isFalse);
+  });
+
+  testWidgets('translation requires consent, preserves cues and can be hidden', (tester) async {
+    final player = ValueNotifier<VideoPlayerValue>(
+      const VideoPlayerValue(duration: Duration(seconds: 10), position: Duration(seconds: 1)),
+    );
+    addTearDown(player.dispose);
+    final calls = <String>[];
+    Duration? sought;
+    Widget build(List<SubtitleCue> values) => MaterialApp(home: Scaffold(body: VideoSubtitleSheet(
+      cues: values,
+      player: player,
+      onSeek: (value) => sought = value,
+      translationTarget: 'English',
+      translateCue: (text) async { calls.add(text); return 'Translated: $text'; },
+    )));
+    await tester.pumpWidget(build(cues));
+    expect(calls, isEmpty);
+    await tester.tap(find.byIcon(Icons.translate));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    await tester.tap(find.byIcon(Icons.translate));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Translate').last);
+    await tester.pumpAndSettle();
+    expect(calls, ['First sentence', 'Second sentence']);
+    expect(find.text('Translated: First sentence'), findsOneWidget);
+    expect(find.text('Translated: Second sentence'), findsOneWidget);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'First sentence')).selected, isTrue);
+    await tester.tap(find.text('Second sentence'));
+    expect(sought, const Duration(seconds: 5));
+    await tester.tap(find.text('Hide translation'));
+    await tester.pump();
+    expect(find.text('Translated: First sentence'), findsNothing);
+    await tester.tap(find.text('Show translation'));
+    await tester.pump();
+    expect(find.text('Translated: First sentence'), findsOneWidget);
+    // A different source must never inherit the prior cue's translation.
+    await tester.pumpWidget(build(const [
+      SubtitleCue(start: Duration(seconds: 1), end: Duration(seconds: 3), text: 'Changed sentence'),
+    ]));
+    expect(find.text('Translated: First sentence'), findsNothing);
+    expect(find.text('Changed sentence'), findsOneWidget);
   });
 
   testWidgets('study and seek are distinct actions for each cue', (tester) async {

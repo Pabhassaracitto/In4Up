@@ -20,6 +20,7 @@ import '../../../services/external_open_service.dart';
 import '../../../utils/system_insets.dart';
 import '../../dictionary/widgets/dictionary_selection_action.dart';
 import '../../media_tools/media_export_actions.dart';
+import '../../translation/translation_service.dart';
 import '../models/video_ab_loop_state.dart';
 import '../models/video_info.dart';
 import '../services/subtitle_parser.dart';
@@ -324,28 +325,44 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     if (!mounted) return;
     while (mounted) {
       final action = await showAppGlassModalSheet<Object>(
-      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+        // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+        backgroundColor: AppColors.surfaceModal,
         context: context,
         isScrollControlled: true,
-        builder: (sheetContext) => SizedBox(
-          height: MediaQuery.sizeOf(sheetContext).height * 0.7,
-          child: VideoSubtitleSheet(
-            cues: _cues,
-            player: controller,
-            onSeek: (position) => unawaited(_seekToSubtitle(controller, position)),
-            onGenerate: kIsWeb ? null : () => Navigator.pop(sheetContext, 'generate'),
-            onEdit: _usingGenerated ? (index) => Navigator.pop(sheetContext, index) : null,
-            onStudy: (index) => Navigator.pop(sheetContext, _StudyVideoCue(index)),
-            onToggleSource: _generatedTranscript == null || _originalCues.isEmpty
-                ? null : () => Navigator.pop(sheetContext, 'toggle'),
-            onRestorePrevious: _generatedTranscript?.hasPrevious == true
-                ? () => Navigator.pop(sheetContext, 'restore') : null,
-            usingGenerated: _usingGenerated,
-            onCreateInListen: widget.onOpenAudioInListen == null
-                ? null : () => Navigator.pop(sheetContext, 'listen'),
-          ),
-        ),
+        builder: (sheetContext) {
+          final tp = sheetContext.read<TextProvider>();
+          final sourceCode = tp.translationSourceIsPinned
+              ? tp.translationSourceLanguage.translationCode : 'AUTO';
+          final target = tp.translationTargetLanguage;
+          return SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * 0.7,
+            child: VideoSubtitleSheet(
+              cues: _cues,
+              player: controller,
+              translationTarget: target.pickerLabel,
+              translationKey: '$sourceCode|${target.translationCode}',
+              translateCue: (text) async {
+                final result = await TranslationService().translateText(
+                  text, sourceLang: sourceCode, targetLang: target.translationCode,
+                  recordActivity: false,
+                );
+                if (!result.isSuccess || result.engineName == 'same-language') return null;
+                return result.translatedText;
+              },
+              onSeek: (position) => unawaited(_seekToSubtitle(controller, position)),
+              onGenerate: kIsWeb ? null : () => Navigator.pop(sheetContext, 'generate'),
+              onEdit: _usingGenerated ? (index) => Navigator.pop(sheetContext, index) : null,
+              onStudy: (index) => Navigator.pop(sheetContext, _StudyVideoCue(index)),
+              onToggleSource: _generatedTranscript == null || _originalCues.isEmpty
+                  ? null : () => Navigator.pop(sheetContext, 'toggle'),
+              onRestorePrevious: _generatedTranscript?.hasPrevious == true
+                  ? () => Navigator.pop(sheetContext, 'restore') : null,
+              usingGenerated: _usingGenerated,
+              onCreateInListen: widget.onOpenAudioInListen == null
+                  ? null : () => Navigator.pop(sheetContext, 'listen'),
+            ),
+          );
+        },
       );
       if (!mounted || action == null) return;
       if (action == 'generate') {

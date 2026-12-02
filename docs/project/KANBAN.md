@@ -11032,3 +11032,24 @@ rename class công khai vì private identifier là library-scoped:
 - **Chưa kiểm (máy thật):** cài đè `1.32.0`/`1.33.0` → `1.34.0-Beta` · khẩu hình Sara P0/P1 trên thiết bị thật · các hạng mục mới của `1.33.0` (Voice Studio, VieNeu SAF, review speech practice).
 - **Lịch sử:**
   - 2026-11-30 | created→done | agent `arena/b88f963c-in4up` | rebase tuyến tính lên `6d4114f5` (`1.33.0+36`) → bump `1.34.0+37` → CI 🟢 6 workflow (`9894b15c`) → tag `1.34.0-Beta` → build **46546040344** 🟢 5/5 + cập nhật release notes.
+
+### MASCOT-3SKINS — (2026-12-02) Nghiệm thu PR #265: 3 diện mạo linh vật ấm áp (06 Sara Bồ Đề · 07 Mầm Bồ Đề · 08 Tiểu đồng sen hồng)
+- **Trạng thái:** ✅ done — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-12-02 — *"Hãy nghiệm thu: PR #265 … 28/28 check XANH"*.
+- **Commit:** **`0ada4cbc`** — *feat(mascot): add 3 warm mass-appeal & Dhamma mascot skins (06 Sara Bodhi, 07 Bodhi-Sprout, 08 Rosy Lotus Kid)*, parent `740062d9` (đúng tip 251e cũ ⇒ **fast-forward sạch**).
+- **Nghiệm thu:** `git merge --ff-only` → `740062d9..0ada4cbc` đã push lên `arena/01a0251e-in4up`; **0 merge commit** từ tag `1.33.0` ⇒ lịch sử **tuyến tính** giữ nguyên.
+- **Quy mô:** 14 file, **+606 / −81**.
+- **Nội dung:**
+  * `MascotSkin` mở rộng từ 2 → **5 diện mạo**: `originLotusBoy` (mặc định) · `waterLotusBoy` (05) · **`saraBodhiGirl` (06)** · **`sunnyBodhiSprout` (07)** · **`kalyanaLotusKid` (08)**; mỗi skin có tile chọn riêng trong `mascot_avatar.dart` (3 tham chiếu/skin ⇒ đủ tile + selected + onTap).
+  * 3 asset mới `assets/icons/mascot_{sara_bodhi_girl,sunny_bodhi_sprout,kalyana_lotus_kid}.webp` — 25.886 / 17.732 / 23.582 B, header `RIFF….WEBP` **hợp lệ**.
+  * `sara_articulatory_painter.dart`: thêm nhánh **`skin.isWarmPalette`** — bảng màu miệng/lưỡi/viền ấm riêng cho skin 06–08, không dùng tông sứ lạnh của 03D/05.
+  * i18n: `tool/priority_native_pack.json` +110 dòng, 4 khoá mới (**Bồ Đề / Bạn học tai nghe Hi-Fi / Mầm sương nắng / Giọt nắng kem peachy**) đủ **8 locale** (en, hi, ja, my, si, th, zh, zh_TW); `generated_priority_native_pack.dart` +110; `priority_ui_overrides.dart` +82; `generated_legacy_ui_fallbacks.dart` +13 (**sửa tay**, không chạy generator).
+  * README.md + README.vi.md chỉ cập nhật số dòng `lib/`: 412.769 → **413.113** (không đổi 1008 file / 482 test).
+- **Cổng dự án chạy lại trên `0ada4cbc`:**
+  * `generate_priority_native_pack.py --check` → **OK — 4317 entry, khớp** `generated_priority_native_pack.dart` ✅
+  * `refresh_readme_stats.py --check` → **OK** (kanban 268: doing 105 / proposed 20 / done 139 / blocked 4) ✅
+  * HIG `fontSize < 11` = **0** · `BoxConstraints` cứng < 40 = **0** · màu nền tím-đen cũ (`0xFF080B1A`/`0xFF0D0E1A`/`0xFF141829`) = **0** · `tooltip/labelText/hintText` tiếng Việt không qua `uiText` = **0** ✅
+  * `lib/ffi/` **không bị đụng** ✅ · không có file `*.arb` nào bị regenerate ✅
+- **CI:** PR #265 → **35 success + 1 skipped** (`build-and-publish`, đúng vì không phải tag) trên `0ada4cbc`. Sau khi FF vào 251e, CI đầy đủ trên cùng SHA: **43 success + 2 skipped, 0 pending** 🟢 — bao gồm `analyze-and-locale-test`, `Docs stats guard`, `web-build-validation`, `read-translation-regressions`, `knowledge-regressions`, `review-audio-regressions`, `vocabulary-tools`, `android-resolver-compile` và toàn bộ job `test (...)`.
+- **Lịch sử:**
+  - 2026-12-02 | created→done | agent `arena/01a0251e-in4up` | nghiệm thu `0ada4cbc` (parent `740062d9`, FF sạch) → push `740062d9..0ada4cbc` → PR #265 `MERGED` → CI 43/43 🟢

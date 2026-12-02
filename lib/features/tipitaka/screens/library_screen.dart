@@ -18,6 +18,7 @@ import 'package:in4up/features/tipitaka/services/tipitaka_markup.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_language_resolver.dart';
 import 'package:in4up/features/tipitaka/widgets/opentipitaka_credit.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_word_difficulty_store.dart';
+import 'package:in4up/features/tipitaka/widgets/tipitaka_book_coverage.dart';
 import 'package:in4up/features/tipitaka/widgets/vocabulary_difficulty_rail.dart';
 
 // Source divisions are independent of the collection_id assigned by older
@@ -1074,6 +1075,12 @@ class _BookTreeNodeState extends State<_BookTreeNode> {
             VocabularyDifficultyRail(
               store: TipitakaWordDifficultyStore.instance,
               bookKey: tipitakaVocabularyBookKey(widget.book),
+            ),
+            // TPI-LEARN-002 F5 — độ phủ từ đã biết của sách này.
+            TipitakaBookCoverage(
+              store: TipitakaWordDifficultyStore.instance,
+              bookKey: tipitakaVocabularyBookKey(widget.book),
+              bookId: widget.book.id,
             ),
           ],
         ),

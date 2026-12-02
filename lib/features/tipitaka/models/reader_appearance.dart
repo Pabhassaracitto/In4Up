@@ -76,9 +76,21 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   static const _kWordDifficulty = 'tipitaka.reader.word_difficulty';
   static const _kFadeKnownWords = 'tipitaka.reader.fade_known_words';
   static const _kAudioMode = 'tipitaka.reader.audio_mode';
+  // TPI-LEARN-002 F5 — read-along (kế thừa `readAloud*` của YouTube):
+  // số lượt đọc lại cả bài, số lần lặp mỗi đoạn, khoảng nghỉ giữa đoạn.
+  static const _kReadAloudPasses = 'tipitaka.reader.read_aloud_passes';
+  static const _kReadAloudGapMs = 'tipitaka.reader.read_aloud_gap_ms';
+  static const _kReadAloudRepeats = 'tipitaka.reader.read_aloud_repeats';
 
   static const minFontScale = 0.8;
   static const maxFontScale = 1.6;
+
+  static const minReadAloudPasses = 1;
+  static const maxReadAloudPasses = 5;
+  static const minReadAloudGapMs = 0;
+  static const maxReadAloudGapMs = 3000;
+  static const minReadAloudRepeats = 1;
+  static const maxReadAloudRepeats = 5;
 
   bool _loaded = false;
   TipitakaDisplayMode _displayMode = TipitakaDisplayMode.bilingual;
@@ -90,6 +102,9 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   bool _wordDifficultyEnabled = false;
   bool _fadeKnownWords = false;
   TipitakaAudioMode _audioMode = TipitakaAudioMode.followDisplay;
+  int _readAloudPasses = 1;
+  int _readAloudGapMs = 500;
+  int _readAloudRepeats = 1;
 
   TipitakaDisplayMode get displayMode => _displayMode;
   TipitakaAudioMode get audioMode => _audioMode;
@@ -100,6 +115,15 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   bool get apparatusInline => _apparatusInline;
   bool get wordDifficultyEnabled => _wordDifficultyEnabled;
   bool get fadeKnownWords => _fadeKnownWords;
+
+  /// Số lượt đọc lại cả bài khi bấm "Đọc bài" (1–5).
+  int get readAloudPasses => _readAloudPasses;
+
+  /// Khoảng nghỉ (ms) giữa các đoạn và giữa các lượt lặp (0–3000).
+  int get readAloudGapMs => _readAloudGapMs;
+
+  /// Số lần đọc lại mỗi đoạn (1–5) — phục vụ shadowing.
+  int get readAloudRepeats => _readAloudRepeats;
 
   /// Loads persisted values once. Safe to call from every reader `initState`.
   Future<void> ensureLoaded() async {
@@ -133,6 +157,17 @@ class TipitakaReaderAppearance extends ChangeNotifier {
           .clamp(0, TipitakaAudioMode.values.length - 1)
           .toInt();
       _audioMode = TipitakaAudioMode.values[audioIndex];
+      // TPI-LEARN-002 F5 — read-along: migrate `?? default` + clamp như các
+      // key khác (prefs cũ/lỗi không bao giờ làm vỡ reader).
+      _readAloudPasses = (prefs.getInt(_kReadAloudPasses) ?? 1)
+          .clamp(minReadAloudPasses, maxReadAloudPasses)
+          .toInt();
+      _readAloudGapMs = (prefs.getInt(_kReadAloudGapMs) ?? 500)
+          .clamp(minReadAloudGapMs, maxReadAloudGapMs)
+          .toInt();
+      _readAloudRepeats = (prefs.getInt(_kReadAloudRepeats) ?? 1)
+          .clamp(minReadAloudRepeats, maxReadAloudRepeats)
+          .toInt();
     } catch (_) {
       // Preferences are best-effort: keep in-memory defaults on failure.
     }
@@ -209,6 +244,33 @@ class TipitakaReaderAppearance extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Số lượt đọc lại cả bài (TPI-LEARN-002 F5).
+  set readAloudPasses(int value) {
+    final clamped = value.clamp(minReadAloudPasses, maxReadAloudPasses).toInt();
+    if (clamped == _readAloudPasses) return;
+    _readAloudPasses = clamped;
+    _persist();
+    notifyListeners();
+  }
+
+  /// Khoảng nghỉ giữa các đoạn/lượt lặp, ms (TPI-LEARN-002 F5).
+  set readAloudGapMs(int value) {
+    final clamped = value.clamp(minReadAloudGapMs, maxReadAloudGapMs).toInt();
+    if (clamped == _readAloudGapMs) return;
+    _readAloudGapMs = clamped;
+    _persist();
+    notifyListeners();
+  }
+
+  /// Số lần đọc lại mỗi đoạn (TPI-LEARN-002 F5).
+  set readAloudRepeats(int value) {
+    final clamped = value.clamp(minReadAloudRepeats, maxReadAloudRepeats).toInt();
+    if (clamped == _readAloudRepeats) return;
+    _readAloudRepeats = clamped;
+    _persist();
+    notifyListeners();
+  }
+
   /// Restores factory defaults (bilingual, Vietnamese, 100%, system theme).
   void reset() {
     _displayMode = TipitakaDisplayMode.bilingual;
@@ -220,6 +282,9 @@ class TipitakaReaderAppearance extends ChangeNotifier {
     _wordDifficultyEnabled = false;
     _fadeKnownWords = false;
     _audioMode = TipitakaAudioMode.followDisplay;
+    _readAloudPasses = 1;
+    _readAloudGapMs = 500;
+    _readAloudRepeats = 1;
     _persist();
     notifyListeners();
   }
@@ -237,6 +302,9 @@ class TipitakaReaderAppearance extends ChangeNotifier {
       await prefs.setBool(_kWordDifficulty, _wordDifficultyEnabled);
       await prefs.setBool(_kFadeKnownWords, _fadeKnownWords);
       await prefs.setInt(_kAudioMode, _audioMode.index);
+      await prefs.setInt(_kReadAloudPasses, _readAloudPasses);
+      await prefs.setInt(_kReadAloudGapMs, _readAloudGapMs);
+      await prefs.setInt(_kReadAloudRepeats, _readAloudRepeats);
     } catch (_) {
       // Persistence failures must never break reading.
     }

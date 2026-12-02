@@ -19,6 +19,7 @@ import 'package:in4up/features/tipitaka/services/scroll_sync.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_language_resolver.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_learn_by_heart_service.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_markup.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_coverage.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_karaoke.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_tts.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_worklist_service.dart';
@@ -104,6 +105,10 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   int _ttsCursor = 0;
   // TPI-LEARN-002 F3 — karaoke K1: cụm từ đang phát + auto-follow (P1).
   TipitakaKaraoke? _karaoke;
+  // TPI-LEARN-002 F5 — độ phủ từ đã biết (trên các đoạn đã tải) + ôn từ khó.
+  TipitakaCoverage? _coverage;
+  List<String> _coverageTokens = [];
+  bool _reviewingWords = false;
   final GlobalKey _speakingSegmentKey = GlobalKey();
   DateTime? _manualScrollUntil;
   double _scrollProgress = 0;
@@ -184,7 +189,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         .removeListener(_onWordLevelsChanged);
     TipitakaDb.importRevision.removeListener(_onDatabaseImportChanged);
     widget.scrollSync?.removeListener(_onSyncedScroll);
-    if (_readingArticle || _speakingSegmentId != null) {
+    if (_readingArticle || _speakingSegmentId != null || _reviewingWords) {
       _globalTtsGeneration++;
       _tts.stop();
     }
@@ -201,7 +206,32 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   void _onWordLevelsChanged() {
     // A word's difficulty rating changed elsewhere (or finished loading) — repaint
     // the reader so colours stay in sync without reopening the book.
+    // F5: độ phủ từ đã biết cũng đổi theo — recompute từ token đã cache.
+    _refreshCoverage();
     if (mounted) setState(() {});
+  }
+
+  /// TPI-LEARN-002 F5 — độ phủ từ đã biết trên các đoạn ĐÃ TẢI (tăng dần
+  /// khi cuộn). Token được cache theo đoạn nên recompute khi chấm từ chỉ
+  /// là duyệt danh sách — rẻ, không tokenize lại.
+  void _refreshCoverage() {
+    if (_coverageTokens.isEmpty) {
+      _coverage = null;
+      return;
+    }
+    final store = TipitakaWordDifficultyStore.instance;
+    _coverage = computeTipitakaCoverage(
+      tokens: _coverageTokens,
+      isKnown: (word) => store.levelFor(word) == DifficultyLevel.easy,
+    );
+  }
+
+  List<String> _tokensOfSegments(List<TipitakaSegment> segments) {
+    final out = <String>[];
+    for (final segment in segments) {
+      out.addAll(tipitakaContentTokens(segment.canonicalPaliText));
+    }
+    return out;
   }
 
   void _rateWord(String word) => _openWordRatingSheet(word);
@@ -479,6 +509,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         offset: requestedOffset,
       );
       if (!mounted) return;
+      // F5 — độ phủ tính lại từ trang đầu (DB import cũng đi qua đây).
+      _coverageTokens = _tokensOfSegments(firstPage);
+      _refreshCoverage();
       setState(() {
         _totalCount = total;
         _availableLanguages = availableLanguages;
@@ -522,6 +555,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         offset: _loadedOffset + _segments.length,
       );
       if (!mounted) return;
+      // F5 — token của trang mới nối vào cache độ phủ.
+      _coverageTokens.addAll(_tokensOfSegments(nextPage));
+      _refreshCoverage();
       setState(() {
         _segments = [..._segments, ...nextPage];
         _hasMore =
@@ -554,6 +590,10 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         offset: newOffset,
       );
       if (!mounted) return;
+      // F5 — token của trang phía trước nối vào cache độ phủ (thứ tự không
+      // quan trọng với đếm lượt xuất hiện).
+      _coverageTokens.addAll(_tokensOfSegments(previousPage));
+      _refreshCoverage();
       setState(() {
         _segments = [...previousPage, ..._segments];
         _loadedOffset = newOffset;
@@ -868,6 +908,96 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                           width: 52,
                           child: Text(
                             context.uiText('${_ttsSpeed.toStringAsFixed(2)}x'),
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // TPI-LEARN-002 F5 — read-along (kế thừa `readAloud*`
+                    // của YouTube): lượt đọc cả bài, lặp mỗi đoạn, nghỉ
+                    // giữa các đoạn.
+                    _SettingsSectionLabel(
+                        context.uiText('Số lượt đọc lại cả bài')),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            value: _appearance.readAloudPasses.toDouble(),
+                            min: TipitakaReaderAppearance.minReadAloudPasses
+                                .toDouble(),
+                            max: TipitakaReaderAppearance.maxReadAloudPasses
+                                .toDouble(),
+                            divisions: TipitakaReaderAppearance
+                                    .maxReadAloudPasses -
+                                TipitakaReaderAppearance.minReadAloudPasses,
+                            label: '${_appearance.readAloudPasses}',
+                            onChanged: (value) =>
+                                _appearance.readAloudPasses = value.round(),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            '${_appearance.readAloudPasses}',
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _SettingsSectionLabel(
+                        context.uiText('Số lần lặp mỗi đoạn')),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            value: _appearance.readAloudRepeats.toDouble(),
+                            min: TipitakaReaderAppearance.minReadAloudRepeats
+                                .toDouble(),
+                            max: TipitakaReaderAppearance.maxReadAloudRepeats
+                                .toDouble(),
+                            divisions: TipitakaReaderAppearance
+                                    .maxReadAloudRepeats -
+                                TipitakaReaderAppearance.minReadAloudRepeats,
+                            label: '${_appearance.readAloudRepeats}',
+                            onChanged: (value) =>
+                                _appearance.readAloudRepeats = value.round(),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            '${_appearance.readAloudRepeats}',
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _SettingsSectionLabel(
+                        context.uiText('Khoảng nghỉ giữa các đoạn')),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            value: _appearance.readAloudGapMs.toDouble(),
+                            min: TipitakaReaderAppearance.minReadAloudGapMs
+                                .toDouble(),
+                            max: TipitakaReaderAppearance.maxReadAloudGapMs
+                                .toDouble(),
+                            divisions: 12,
+                            label:
+                                '${(_appearance.readAloudGapMs / 1000).toStringAsFixed(1)}s',
+                            onChanged: (value) =>
+                                _appearance.readAloudGapMs = value.round(),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            context.uiText(
+                                '${(_appearance.readAloudGapMs / 1000).toStringAsFixed(1)}s'),
                             textAlign: TextAlign.end,
                           ),
                         ),
@@ -1216,6 +1346,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         _readingArticle = false;
         _speakingSegmentId = null;
         _karaoke = null;
+        // F5 — dừng mọi phiên TTS kể cả ôn từ khó.
+        _reviewingWords = false;
       });
     }
   }
@@ -1294,41 +1426,52 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     TipitakaSegment segment,
     int generation,
   ) async {
-    for (final chunk in _speechChunks(segment)) {
-      if (generation != _globalTtsGeneration) return;
-      // TPI-LEARN-002 F3 — karaoke K1: đọc từng cụm từ, highlight nhảy
-      // theo đúng thứ tự. Chữ khớp hiển thị ([displayText]), giọng vẫn
-      // nhận dạng chuẩn hoá (Pāli qua `preparePaliForTts`).
-      final clusters = splitKaraokeClusters(chunk.displayText);
-      setState(() {
-        _karaoke = TipitakaKaraoke(
-          clusters: clusters,
-          activeIndex: -1,
-          isPali: chunk.isPali,
-          languageCode: chunk.languageCode,
-        );
-      });
-      for (var i = 0; i < clusters.length; i++) {
+    // TPI-LEARN-002 F5 — read-along: lặp mỗi đoạn N lần (shadowing), nghỉ
+    // giữa các lượt theo `readAloudGapMs`. Karaoke vẫn nhảy theo từng cụm.
+    final repeats = _appearance.readAloudRepeats;
+    final gapMs = _appearance.readAloudGapMs;
+    for (var repeat = 0; repeat < repeats; repeat++) {
+      if (repeat > 0 && gapMs > 0) {
+        await Future.delayed(Duration(milliseconds: gapMs));
         if (generation != _globalTtsGeneration) return;
+      }
+      for (final chunk in _speechChunks(segment)) {
+        if (generation != _globalTtsGeneration) return;
+        // TPI-LEARN-002 F3 — karaoke K1: đọc từng cụm từ, highlight nhảy
+        // theo đúng thứ tự. Chữ khớp hiển thị ([displayText]), giọng vẫn
+        // nhận dạng chuẩn hoá (Pāli qua `preparePaliForTts`).
+        final clusters = splitKaraokeClusters(chunk.displayText);
         setState(() {
           _karaoke = TipitakaKaraoke(
             clusters: clusters,
-            activeIndex: i,
+            activeIndex: -1,
             isPali: chunk.isPali,
             languageCode: chunk.languageCode,
           );
         });
-        // Pāli: cluster lấy từ chữ gốc nên cần qua chuẩn hoá cho giọng
-        // Hindi (idempotent — khớp nguyên chunk); bản dịch đọc nguyên văn.
-        final spoken =
-            chunk.isPali ? preparePaliForTts(clusters[i]) : clusters[i];
-        await _tts.speak(spoken, reader: TtsReader.tipitaka,
-            language: chunk.languageCode, matchVoiceLanguage: true);
-        if (_tts.playbackUnavailable) {
-          _clearKaraoke();
-          return;
+        for (var i = 0; i < clusters.length; i++) {
+          if (generation != _globalTtsGeneration) return;
+          setState(() {
+            _karaoke = TipitakaKaraoke(
+              clusters: clusters,
+              activeIndex: i,
+              isPali: chunk.isPali,
+              languageCode: chunk.languageCode,
+            );
+          });
+          // Pāli: cluster lấy từ chữ gốc nên cần qua chuẩn hoá cho giọng
+          // Hindi (idempotent — khớp nguyên chunk); bản dịch đọc nguyên văn.
+          final spoken =
+              chunk.isPali ? preparePaliForTts(clusters[i]) : clusters[i];
+          await _tts.speak(spoken, reader: TtsReader.tipitaka,
+              language: chunk.languageCode, matchVoiceLanguage: true);
+          if (_tts.playbackUnavailable) {
+            _clearKaraoke();
+            return;
+          }
         }
       }
+      if (generation != _globalTtsGeneration) return;
     }
     _clearKaraoke();
   }
@@ -1350,6 +1493,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       _speakingSegmentId = segment.id;
       _ttsCursor = absoluteIndex;
       _karaoke = null;
+      // F5 — phát đoạn đơn lẻ thay phiên ôn từ khó.
+      _reviewingWords = false;
     });
     _followSpeakingSegment();
     await _speakSegmentChunks(segment, generation);
@@ -1369,33 +1514,52 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     final generation = ++_globalTtsGeneration;
     await _tts.stop();
     if (!mounted) return;
-    setState(() => _readingArticle = true);
-    var offset = _ttsCursor.clamp(0, _totalCount).toInt();
-    if (offset == 0 && _loadedOffset > 0) offset = _loadedOffset;
+    setState(() {
+      _readingArticle = true;
+      // F5 — đọc bài thay phiên ôn từ khó.
+      _reviewingWords = false;
+    });
+    final startOffset = _ttsCursor.clamp(0, _totalCount).toInt();
+    // TPI-LEARN-002 F5 — read-along: đọc lại cả bài N lượt (mỗi lượt bắt
+    // đầu từ cùng vị trí), nghỉ giữa các đoạn theo `readAloudGapMs`.
+    final passes = _appearance.readAloudPasses;
+    final gapMs = _appearance.readAloudGapMs;
     try {
       final db = await TipitakaDb.openReady();
-      while (offset < _totalCount && generation == _globalTtsGeneration) {
-        final page = await TipitakaDb.getSegmentsByBook(
-          db,
-          widget.bookId,
-          limit: 30,
-          offset: offset,
-        );
-        if (page.isEmpty) break;
-        for (final segment in page) {
-          if (generation != _globalTtsGeneration) return;
-          setState(() {
-            _speakingSegmentId = segment.id;
+      for (var pass = 0; pass < passes; pass++) {
+        var offset = startOffset == 0 && _loadedOffset > 0
+            ? _loadedOffset
+            : startOffset;
+        while (offset < _totalCount && generation == _globalTtsGeneration) {
+          final page = await TipitakaDb.getSegmentsByBook(
+            db,
+            widget.bookId,
+            limit: 30,
+            offset: offset,
+          );
+          if (page.isEmpty) break;
+          for (final segment in page) {
+            if (generation != _globalTtsGeneration) return;
+            setState(() {
+              _speakingSegmentId = segment.id;
+              _ttsCursor = offset;
+              _karaoke = null;
+            });
+            // TPI-LEARN-002 F3 — tự cuộn theo đoạn đang đọc (nhường tay
+            // người dùng 5s rồi nối lại, chính sách tab Đọc).
+            _followSpeakingSegment();
+            await _speakSegmentChunks(segment, generation);
+            if (generation != _globalTtsGeneration || _tts.playbackUnavailable) return;
+            offset++;
             _ttsCursor = offset;
-            _karaoke = null;
-          });
-          // TPI-LEARN-002 F3 — tự cuộn theo đoạn đang đọc (nhường tay
-          // người dùng 5s rồi nối lại, chính sách tab Đọc).
-          _followSpeakingSegment();
-          await _speakSegmentChunks(segment, generation);
-          if (generation != _globalTtsGeneration || _tts.playbackUnavailable) return;
-          offset++;
-          _ttsCursor = offset;
+            // F5 — khoảng nghỉ giữa các đoạn (trừ đoạn cuối của lượt cuối;
+            // khoảng nghỉ sau đoạn cuối của lượt trước chính là khoảng
+            // nghỉ giữa các lượt đọc lại cả bài).
+            if (gapMs > 0 && (offset < _totalCount || pass < passes - 1)) {
+              await Future.delayed(Duration(milliseconds: gapMs));
+              if (generation != _globalTtsGeneration) return;
+            }
+          }
         }
       }
     } finally {
@@ -1406,6 +1570,66 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
           _karaoke = null;
           if (_ttsCursor >= _totalCount) _ttsCursor = 0;
         });
+      }
+    }
+  }
+
+  /// TPI-LEARN-002 F5 — "ôn từ khó của sách này": đọc các từ đã chấm trong
+  /// sách theo thứ tự khó → dễ (giống `speakDifficultWordsFirst` của tab
+  /// Đọc), mỗi từ lặp theo `repeatCount` và tốc độ theo `ttsSpeed` của mức.
+  /// Từ Pāli qua giọng Hindi như các chunk thường.
+  Future<void> _toggleVocabReview() async {
+    if (_reviewingWords) {
+      await _stopTts();
+      return;
+    }
+    final store = TipitakaWordDifficultyStore.instance;
+    final ratings =
+        store.ratingsForBook(tipitakaVocabularyBookKey(_worklistBook));
+    if (ratings.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.uiText('Chưa có từ khó nào để ôn'))),
+      );
+      return;
+    }
+    final words = orderDifficultWordsFirst(ratings);
+    final generation = ++_globalTtsGeneration;
+    await _tts.stop();
+    if (!mounted) return;
+    setState(() {
+      _readingArticle = false;
+      _speakingSegmentId = null;
+      _reviewingWords = true;
+      _karaoke = null;
+    });
+    final previousSpeed = _ttsSpeed;
+    try {
+      for (final word in words) {
+        if (generation != _globalTtsGeneration) return;
+        final level = ratings[word]!;
+        _tts.configure(speed: level.ttsSpeed);
+        for (var i = 0; i < level.repeatCount; i++) {
+          if (generation != _globalTtsGeneration) return;
+          await _tts.speak(
+            preparePaliForTts(word),
+            reader: TtsReader.tipitaka,
+            language: 'hi',
+            matchVoiceLanguage: true,
+          );
+          if (_tts.playbackUnavailable) return;
+          if (i < level.repeatCount - 1) {
+            await Future.delayed(const Duration(milliseconds: 500));
+          }
+        }
+        await Future.delayed(const Duration(milliseconds: 800));
+      }
+    } finally {
+      // Trả tốc độ người dùng đã chọn (tab Đọc reset về 1.0; ở đây giữ
+      // đúng slider hiện tại của reader).
+      _tts.configure(speed: previousSpeed);
+      if (mounted && generation == _globalTtsGeneration) {
+        setState(() => _reviewingWords = false);
       }
     }
   }
@@ -1948,6 +2172,40 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               ),
             ],
           ),
+          // TPI-LEARN-002 F5 — độ phủ từ đã biết (trên các đoạn đã tải) +
+          // nút ôn từ khó của sách này.
+          if (_hasPali) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.school_outlined,
+                    size: 16, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _coverage == null || _coverage!.tokens == 0
+                        ? context.uiText('Độ phủ từ đã biết')
+                        : '${context.uiText('Độ phủ từ đã biết')}: '
+                            '${_coverage!.percent}%',
+                    style: theme.textTheme.labelMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _reviewingWords ? _stopTts : _toggleVocabReview,
+                  icon: Icon(
+                    _reviewingWords
+                        ? Icons.stop_circle_outlined
+                        : Icons.repeat_outlined,
+                    size: 18,
+                  ),
+                  label: Text(_reviewingWords
+                      ? context.uiText('Dừng ôn từ khó')
+                      : context.uiText('Ôn từ khó của sách này')),
+                ),
+              ],
+            ),
+          ],
           if (!_hasPali) ...[
             const SizedBox(height: 8),
             Row(

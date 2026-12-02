@@ -9,10 +9,10 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **268** dòng; **139** xong, **105** đang làm, **20** đề xuất, **4** nghẽn.
-- **1008** file Dart; **413.113** dòng trong `lib/`; **482** file `*_test.dart`.
+- Kanban: **269** dòng; **140** xong, **105** đang làm, **20** đề xuất, **4** nghẽn.
+- **1011** file Dart; **414.382** dòng trong `lib/`; **487** file `*_test.dart`.
 - **88** file ADR; **58** mục trong PLAN; **26** bộ ARB; **634** key.
-- **29** module nghiệp vụ; **591 file** trong features; **7.573** dòng native; 15 workflow.
+- **29** module nghiệp vụ; **594 file** trong features; **7.573** dòng native; 15 workflow.
 - Lộ trình: **105** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
@@ -82,12 +82,12 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 
 | Chỉ dấu | Giá trị |
 |---|---|
-| Thẻ việc trên bảng | **268** dòng — ✅ **139** xong · 🔨 **105** đang làm · 📋 **20** đề xuất · 🚫 **4** nghẽn |
+| Thẻ việc trên bảng | **269** dòng — ✅ **140** xong · 🔨 **105** đang làm · 📋 **20** đề xuất · 🚫 **4** nghẽn |
 | Bản phát hành mới nhất | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0)** — **4/4 job nền tảng xanh** (Android · iOS · Windows · Linux) |
 | Phiên bản trong `pubspec.yaml` | `1.34.0+37` (`versionCode 37` ⇒ cài đè được lên 1.33.0 / 1.32.0) |
-| Quyết định kiến trúc | **75** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
-| Kế hoạch đã tiếp nhận | **54** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1008** file Dart · **413.113** dòng trong `lib/` · **482** file `*_test.dart` |
+| Quyết định kiến trúc | **88** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
+| Kế hoạch đã tiếp nhận | **58** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
+| Quy mô mã nguồn | **1011** file Dart · **414.382** dòng trong `lib/` · **487** file `*_test.dart` |
 | Mã native tự viết | **7.573** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **634** key thông điệp trong `app_en.arb` |
 | Oracle CI (15 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `size_guard.yml` (ngân sách kích thước release) |
@@ -436,7 +436,7 @@ flowchart TB
 | Đường dẫn | Chứa gì |
 |---|---|
 | `lib/screens/` | Vỏ app, năm tab, các chế độ Studio, tools, cài đặt — **190 file** |
-| `lib/features/` | **29** module nghiệp vụ độc lập — **560 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **29** module nghiệp vụ độc lập — **594 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Model tri thức MVA + sáu trục, kho ôn tập, điểm chú ý, grounding — **35 file** |
 | `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **35 file** |
 | `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **16 file** |
@@ -447,8 +447,8 @@ flowchart TB
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban, **54** kế hoạch, **75** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **482** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `docs/` | Governance, Kanban, **58** kế hoạch, **88** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `test/`, `tool/`, `scripts/` | **487** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

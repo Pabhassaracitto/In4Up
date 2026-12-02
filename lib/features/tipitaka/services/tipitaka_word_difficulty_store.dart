@@ -81,6 +81,18 @@ class TipitakaWordDifficultyStore extends ChangeNotifier {
     return counts;
   }
 
+  /// Mức hiện tại của các từ đã chấm trong sách (TPI-LEARN-002 F5) — đầu
+  /// vào cho "ôn từ khó của sách này" và cho việc quyết định có hiện độ
+  /// phủ ở thư viện hay không.
+  Map<String, DifficultyLevel> ratingsForBook(String bookKey) {
+    final out = <String, DifficultyLevel>{};
+    for (final word in _bookWords[bookKey] ?? <String>{}) {
+      final level = levelFor(word);
+      if (level != null) out[word] = level;
+    }
+    return out;
+  }
+
   Future<void> ensureLoaded() => _loading ??= _load();
 
   Future<void> _load() async {

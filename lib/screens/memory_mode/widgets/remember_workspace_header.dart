@@ -33,6 +33,13 @@ const Key rememberToolStatsKey = Key('remember_tool_stats');
 const Key rememberToolWordMapKey = Key('remember_tool_word_map');
 const Key rememberToolQuickActionsKey = Key('remember_tool_quick_actions');
 
+/// NHỚ-WORKSPACE-010 — tool bổ sung (từng chôn sâu trong Quick Actions).
+const Key rememberToolSoundListKey = Key('remember_tool_sound_list');
+const Key rememberToolTriangleKey = Key('remember_tool_triangle');
+const Key rememberToolVennKey = Key('remember_tool_venn');
+const Key rememberToolYouGlishKey = Key('remember_tool_youglish');
+const Key rememberToolWordListStatsKey = Key('remember_tool_wordlist_stats');
+
 class RememberWorkspaceHeader extends StatefulWidget {
   /// Số từ đến hạn ôn (badge trên banner + CTA chính).
   final int dueCount;
@@ -48,6 +55,14 @@ class RememberWorkspaceHeader extends StatefulWidget {
   final VoidCallback onOpenMap;
   final VoidCallback onOpenQuickActions;
 
+  /// NHỚ-WORKSPACE-010 — null ⇒ chip tương ứng ẨN (màn test cũ không truyền
+  /// vẫn chạy; main_shell truyền đủ để người dùng thấy mọi tool tab Nhớ).
+  final VoidCallback? onOpenSoundList;
+  final VoidCallback? onOpenTriangle;
+  final VoidCallback? onOpenVenn;
+  final VoidCallback? onOpenYouGlish;
+  final VoidCallback? onOpenWordListStats;
+
   const RememberWorkspaceHeader({
     super.key,
     required this.dueCount,
@@ -59,6 +74,11 @@ class RememberWorkspaceHeader extends StatefulWidget {
     required this.onOpenStats,
     required this.onOpenMap,
     required this.onOpenQuickActions,
+    this.onOpenSoundList,
+    this.onOpenTriangle,
+    this.onOpenVenn,
+    this.onOpenYouGlish,
+    this.onOpenWordListStats,
   });
 
   @override
@@ -293,6 +313,54 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
           activeColor: const Color(0xFF26C6DA),
           onPressed: widget.onOpenMap,
         ),
+        // ── NHỚ-WORKSPACE-010 — tool liên quan tab Nhớ từng nằm sâu trong
+        // Quick Actions, người dùng không biết để dùng. Chip tự ẨN khi
+        // callback null (tương thích ngược với màn test cũ).
+        if (widget.onOpenSoundList != null)
+          CollapsibleAction(
+            widgetKey: rememberToolSoundListKey,
+            label: context.uiText('Âm mục'),
+            icon: Icons.menu_book_outlined,
+            active: true,
+            activeColor: const Color(0xFF26C6DA),
+            onPressed: widget.onOpenSoundList,
+          ),
+        if (widget.onOpenWordListStats != null)
+          CollapsibleAction(
+            widgetKey: rememberToolWordListStatsKey,
+            label: context.uiText('Thống kê từ'),
+            icon: Icons.analytics_outlined,
+            active: true,
+            activeColor: const Color(0xFF42A5F5),
+            onPressed: widget.onOpenWordListStats,
+          ),
+        if (widget.onOpenTriangle != null)
+          CollapsibleAction(
+            widgetKey: rememberToolTriangleKey,
+            label: context.uiText('Tam giác'),
+            icon: Icons.change_history_rounded,
+            active: true,
+            activeColor: const Color(0xFFFFA726),
+            onPressed: widget.onOpenTriangle,
+          ),
+        if (widget.onOpenVenn != null)
+          CollapsibleAction(
+            widgetKey: rememberToolVennKey,
+            label: context.uiText('Venn'),
+            icon: Icons.hub_outlined,
+            active: true,
+            activeColor: const Color(0xFFAB47BC),
+            onPressed: widget.onOpenVenn,
+          ),
+        if (widget.onOpenYouGlish != null)
+          CollapsibleAction(
+            widgetKey: rememberToolYouGlishKey,
+            label: context.uiText('YouGlish'),
+            icon: Icons.record_voice_over,
+            active: true,
+            activeColor: const Color(0xFF00BCD4),
+            onPressed: widget.onOpenYouGlish,
+          ),
         CollapsibleAction(
           widgetKey: rememberToolQuickActionsKey,
           label: context.uiText('Công cụ nhanh'),

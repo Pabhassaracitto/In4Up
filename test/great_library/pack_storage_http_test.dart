@@ -66,6 +66,30 @@ void main() {
     });
   });
 
+  test('GLIB-HOST-ANY-001: path URL TUYỆT ĐỐI → dùng nguyên URL (HuggingFace)',
+      () async {
+    final requested = <Uri>[];
+    final backend = HttpPackStorage(
+      client: MockClient((req) async {
+        requested.add(req.url);
+        return http.Response.bytes(Uint8List.fromList([1, 2, 3]), 200);
+      }),
+    );
+    final bytes = await backend.download(_ref(
+        'https://huggingface.co/datasets/user/repo/resolve/main/pack.i4upack'));
+    expect(bytes, [1, 2, 3]);
+    expect(requested.single.toString(),
+        'https://huggingface.co/datasets/user/repo/resolve/main/pack.i4upack');
+    // publicUrl cũng trả URL tuyệt đối nguyên vẹn.
+    expect(
+      backend
+          .publicUrl(_ref(
+              'https://huggingface.co/datasets/u/r/resolve/main/p.i4upack'))
+          .toString(),
+      'https://huggingface.co/datasets/u/r/resolve/main/p.i4upack',
+    );
+  });
+
   group('RoutingPackStorage', () {
     test('dispatch theo ref.backend; backend lạ → lỗi không retry', () async {
       final httpBackend = HttpPackStorage(

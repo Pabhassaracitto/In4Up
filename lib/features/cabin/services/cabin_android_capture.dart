@@ -45,6 +45,26 @@ class CabinAndroidCapture {
   static Future<void> updateCaption(String text) =>
       _methods.invokeMethod<void>('updateCaption', {'text': text});
 
+  /// CABIN-BG-EXIT-001 — phiên thu trước đó đã bị DỪNG vì người dùng thoát
+  /// app (engine bị huỷ khi vuốt tắt app khỏi đa nhiệm). Trả thời điểm sự
+  /// kiện, hoặc null. Đọc xong marker bị xoá — chỉ báo 1 lần.
+  ///
+  /// Vì sao cần: khi Dart chết, native phải tự dừng capture (không còn ai
+  /// xử lý PCM). Mở lại app trước đây chỉ thấy "Không thu được âm thanh hệ
+  /// thống" gây hiểu nhầm là lỗi thiết bị — giờ giải thích rõ ràng.
+  static Future<DateTime?> consumeBackgroundExitMarker() async {
+    try {
+      final ms = await _methods.invokeMethod<dynamic>(
+          'consumeBackgroundExitMarker');
+      if (ms is num && ms > 0) {
+        return DateTime.fromMillisecondsSinceEpoch(ms.toInt());
+      }
+    } catch (_) {
+      // Channel chưa sẵn sàng / desktop / web — không có marker.
+    }
+    return null;
+  }
+
   Future<Stream<Uint8List>> open({bool overlay = false}) async {
     if (_opened || _closed) throw StateError('Capture session already used');
     _opened = true;

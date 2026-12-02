@@ -1,3 +1,4 @@
+import 'package:in4up/core/background/background_task_center.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
@@ -105,52 +106,43 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
     final mode = await _askStorageMode();
     if (mode == null || !mounted) return;
 
-    final progress = ValueNotifier<(double, String)>((0.0, ''));
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
-        content: ValueListenableBuilder<(double, String)>(
-          valueListenable: progress,
-          builder: (ctx2, value, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              LinearProgressIndicator(value: value.$1 <= 0 ? null : value.$1),
-              const SizedBox(height: 12),
-              Text(
-                // Thông điệp service (quét/import/lỗi) cũng là chrome —
-                // dịch qua uiText, chuỗi lạ sẽ đi qua nguyên vẹn.
-                value.$2.isEmpty
-                    ? ctx2.uiText('Đang import từ điển…')
-                    : ctx2.uiText(value.$2),
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
+    // BG-TASK-001 — import chạy NỀN qua BackgroundTaskCenter thay vì dialog
+    // chặn: chip nhỏ trong shell báo tiến độ, người dùng điều hướng tự do;
+    // xong/thất bại có snackbar + danh sách từ điển tự nạp lại.
+    DictImportOutcome? outcome;
+    final task = await BackgroundTaskCenter.instance.run(
+      title: 'Đang nhập từ điển…',
+      job: (handle) async {
+        handle.update(progress: 0.0, message: 'Đang chọn nguồn…');
+        final result = folder
+            ? await DictImportService.pickFolderAndImport(
+                mode,
+                onProgress: (p, m) => handle.update(progress: p, message: m),
+              )
+            : await DictImportService.pickFilesAndImport(
+                mode,
+                onProgress: (p, m) => handle.update(progress: p, message: m),
+              );
+        outcome = result;
+        return null;
+      },
     );
-
-    final outcome = folder
-        ? await DictImportService.pickFolderAndImport(
-            mode,
-            onProgress: (p, m) => progress.value = (p, m),
-          )
-        : await DictImportService.pickFilesAndImport(
-            mode,
-            onProgress: (p, m) => progress.value = (p, m),
-          );
-
-    if (mounted) Navigator.of(context).pop(); // đóng progress dialog
-    progress.dispose();
     await _loadDicts();
     if (!mounted) return;
+    _showImportOutcome(context, outcome, mode, folder);
+  }
 
+  /// Báo kết quả import qua snackbar (BG-TASK-001: tách khỏi dialog chặn —
+  /// giờ gọi được cả khi task chạy nền vừa kết thúc).
+  void _showImportOutcome(
+    BuildContext context,
+    DictImportOutcome? outcome,
+    DictStorageMode mode,
+    bool folder,
+  ) {
     final messenger = ScaffoldMessenger.of(context);
     final modeText = _modeLabel(context, mode);
+    if (outcome == null) return;
     if (outcome.isSuccess) {
       final names = outcome.imported.map((d) => d.name).join(', ');
       final missing = outcome.missingParts.isEmpty

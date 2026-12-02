@@ -1341,8 +1341,19 @@ class SttsCabinService extends ChangeNotifier {
     if (CabinCaptionPair.isCurrent(_activeCaption, submittedId) &&
         sourceLanguage == chunkSourceLang && _targetLanguage == chunkTargetLang) {
       _activeCaption = finalizedCaption;
-      _pushSystemCaption(finalizedCaption);
     }
+
+    // CABIN-BUBBLE-TX-001 (2026-12-02) — LUÔN ĐẨY cặp hoàn chỉnh lên bong
+    // bóng hệ thống, kể cả khi câu mới đã bắt đầu (partial mới hơn).
+    //
+    // Vì sao: khi nói LIÊN MẠCH, partial mới xuất hiện cứ vài trăm ms ⇒
+    // `isCurrent()` hầu như luôn false ⇒ bản dịch xong không bao giờ được đẩy
+    // lên bong bóng ⇒ hàng dịch kẹt "…" suốt phiên (bug máy thật 2026-12).
+    // Đẩy final pair KHÔNG đụng vào `_activeCaption` (đã giữ nguyên phía
+    // trên) nên không còn rủi ro "mất câu đang nhận": partial kế tiếp sẽ vẽ
+    // đè lên bong bóng ngay sau đó, giữa 2 câu bong bóng kịp hiện bản dịch.
+    _pushSystemCaption(finalizedCaption);
+
     _history.add(finalizedCaption);
     // AUDIT-1.21.0 #3: điểm "không thể quay lại" — caption ĐÃ được tạo, nên
     // `finish()` mới được phép `complete()` (nhớ 8s để chống replay final).

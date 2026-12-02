@@ -37,9 +37,18 @@ class HttpPackStorage implements PackStorageBackend {
   @override
   String get backendId => 'https';
 
-  Uri _uri(PackStorageRef ref) =>
-      Uri.parse('$baseUrl/${ref.path}'.replaceAll('//', '/').replaceFirst(
-          'https:/', 'https://'));
+  /// GLIB-HOST-ANY-001 — `path` có thể là ĐƯỜNG DẪN TUYỆT ĐỐI
+  /// (`https://huggingface.co/datasets/<user>/<repo>/resolve/main/x.i4upack`)
+  /// ⇒ dùng nguyên url đó, KHÔNG nối vào [baseUrl] (pack tự host trên
+  /// HuggingFace/CDN riêng — xem docs/great_library/pack_authoring_guide.md).
+  Uri _uri(PackStorageRef ref) {
+    final path = ref.path.trim();
+    if (path.startsWith('https://') || path.startsWith('http://')) {
+      return Uri.parse(path);
+    }
+    return Uri.parse('$baseUrl/${ref.path}'.replaceAll('//', '/').replaceFirst(
+        'https:/', 'https://'));
+  }
 
   @override
   Uri publicUrl(PackStorageRef ref) => _uri(ref);

@@ -12,6 +12,11 @@ import 'widgets/remember_workspace_header.dart';
 /// callback mở Review / Word List / Timeline / Stats / Word Map không đổi.
 /// Phần trình bày được tách sang [RememberWorkspaceHeader] để phân rõ
 /// hoạt động học chính (Ôn tập / Thuộc lòng) khỏi công cụ xem tiến độ.
+///
+/// NHỚ-WORKSPACE-010 (2026-12-02) — BỔ SUNG đầy đủ tool liên quan tab Nhớ
+/// vào thanh công cụ (Âm mục, Tam giác, Venn, YouGlish, Thống kê từ): các
+/// callback mới đều null-able — main_shell không truyền thì chip tự ẩn,
+/// màn test cũ không truyền vẫn chạy được.
 class RememberWorkspaceScreen extends StatelessWidget {
   final VoidCallback onOpenReview;
   final VoidCallback onOpenWordList;
@@ -20,6 +25,14 @@ class RememberWorkspaceScreen extends StatelessWidget {
   final VoidCallback onOpenMap;
   final VoidCallback onOpenQuickActions;
   final VoidCallback? onOpenLearnByHeart;
+
+  /// Bổ sung NHỚ-WORKSPACE-010 — tool liên quan tab Nhớ từng "chôn sâu"
+  /// trong Quick Actions, giờ hiện ngay trên thanh công cụ tab Nhớ.
+  final VoidCallback? onOpenSoundList;
+  final VoidCallback? onOpenTriangle;
+  final VoidCallback? onOpenVenn;
+  final VoidCallback? onOpenYouGlish;
+  final VoidCallback? onOpenWordListStats;
 
   const RememberWorkspaceScreen({
     super.key,
@@ -30,6 +43,11 @@ class RememberWorkspaceScreen extends StatelessWidget {
     required this.onOpenMap,
     required this.onOpenQuickActions,
     this.onOpenLearnByHeart,
+    this.onOpenSoundList,
+    this.onOpenTriangle,
+    this.onOpenVenn,
+    this.onOpenYouGlish,
+    this.onOpenWordListStats,
   });
 
   @override
@@ -52,6 +70,11 @@ class RememberWorkspaceScreen extends StatelessWidget {
               onOpenStats: onOpenStats,
               onOpenMap: onOpenMap,
               onOpenQuickActions: onOpenQuickActions,
+              onOpenSoundList: onOpenSoundList,
+              onOpenTriangle: onOpenTriangle,
+              onOpenVenn: onOpenVenn,
+              onOpenYouGlish: onOpenYouGlish,
+              onOpenWordListStats: onOpenWordListStats,
             );
           },
         ),

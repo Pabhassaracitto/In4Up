@@ -65,6 +65,13 @@ class CabinSystemAudioService : Service() {
         @Synchronized fun newRequest(): Long { requestId += 1; return requestId }
         @Synchronized fun cancelRequest() { requestId += 1 }
         fun isCurrent(id: Long): Boolean = requestId == id
+
+        /** CABIN-BG-EXIT-001 — capture đang chạy thật (FGS active)? */
+        @Synchronized fun isActiveCapture(): Boolean {
+            val service = runningService ?: return false
+            return service.active
+        }
+
         fun updateCaption(text: String) {
             val service = runningService ?: return
             service.main.post { service.setCaption(text) }

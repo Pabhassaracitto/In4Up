@@ -43,6 +43,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   bool _showHeadphoneBanner = false;
   Timer? _bannerTimer;
 
+  /// CABIN-BG-EXIT-001 — phiên trước bị dừng vì người dùng THOÁT app (vuốt
+  /// tắt khỏi đa nhiệm): hiện banner giải thích + nói rõ bản ghi đã lưu,
+  /// thay vì để "Không thu được âm thanh hệ thống" gây hiểu nhầm lỗi thiết bị.
+  bool _bgExitNotice = false;
+
   // CABIN-SAVE-001
   Timer? _recTicker;
   bool _handlingPending = false;
@@ -80,6 +85,10 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         activeId: _service.sessionRecorder?.session.id,
       );
       _checkPendingSession();
+      // CABIN-BG-EXIT-001 — phiên trước bị dừng khi thoát app → giải thích.
+      final bgExitAt = await CabinAndroidCapture.consumeBackgroundExitMarker();
+      if (!mounted || bgExitAt == null) return;
+      setState(() => _bgExitNotice = true);
     });
   }
 
@@ -456,6 +465,10 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               // Headphone Warning Banner
               if (_showHeadphoneBanner) _buildHeadphoneReminder(),
 
+              // CABIN-BG-EXIT-001 — phiên trước dừng vì thoát app (giải thích
+              // tử tế, đặt TRÊN error banner vì 2 thứ có thể cùng xuất hiện).
+              if (_bgExitNotice) _buildBackgroundExitBanner(),
+
               // Error banner if any
               if (_service.lastError != null) _buildErrorBanner(),
 
@@ -615,6 +628,20 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 child: Text(
                   context.uiText('Một số ứng dụng có thể chặn thu âm. Khi đọc bản dịch, nhận diện và ghi âm nguồn tạm dừng.'),
                   style: const TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ),
+            // CABIN-BG-EXIT-001 — kỳ vọng "chạy ngầm khi thoát app": giải
+            // thích giới hạn Android ngay tại chỗ chọn bong bóng, kèm mẹo.
+            if (_service.supportsSystemAudio && _service.systemOverlay)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 4),
+                child: Text(
+                  context.uiText(
+                    'Bong bóng vẫn chạy khi bạn thu nhỏ app hoặc sang ứng dụng khác. '
+                    'Vuốt tắt app khỏi đa nhiệm sẽ dừng phiên (giới hạn Android) — '
+                    'bản ghi vẫn được lưu và app sẽ nhắc lưu ở lần mở sau.',
+                  ),
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
                 ),
               ),
             const SizedBox(height: 8),
@@ -911,6 +938,45 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                   ? 'Một số ứng dụng có thể chặn thu âm. Khi đọc bản dịch, nhận diện và ghi âm nguồn tạm dừng.'
                   : 'Khuyên dùng tai nghe khi bật phát âm để tránh tiếng dịch lọt ngược vào micro!'),
               style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 11, height: 1.3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// CABIN-BG-EXIT-001 — banner giải thích phiên dừng khi THOÁT app.
+  Widget _buildBackgroundExitBanner() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.blue.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, color: Colors.lightBlueAccent, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.uiText(
+                'Phiên trước đã dừng khi bạn thoát app — Android ngắt tiến trình '
+                'nên không thu âm tiếp được. Bản ghi & transcript đã được lưu; '
+                'nhấn Bắt đầu để chạy lại. Khi chỉ thu nhỏ app thì phiên vẫn chạy bình thường.',
+              ),
+              style: const TextStyle(
+                  color: Colors.lightBlueAccent, fontSize: 12),
+            ),
+          ),
+          InkWell(
+            onTap: () => setState(() => _bgExitNotice = false),
+            child: const Padding(
+              padding: EdgeInsets.fromLTRB(8, 0, 0, 0),
+              child: Icon(Icons.close_rounded,
+                  color: Colors.lightBlueAccent, size: 16),
             ),
           ),
         ],

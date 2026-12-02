@@ -94,6 +94,10 @@ class GreatLibraryController extends ChangeNotifier {
   bool get isLoading => _loading;
   String? get errorMessage => _errorMessage;
 
+  /// GLIB-EMPTY-001 — kết quả load catalog gần nhất (để UI hiện notice
+  /// "đang xem bản nháp đã lưu" + nút thử lại thay vì im lặng).
+  GlCatalogLoadOutcome get lastLoadOutcome => _catalog.lastOutcome;
+
   /// Danh sách hiển thị = catalog sau khi áp query hiện tại.
   List<GlPackEntry> get visibleEntries => _query.apply(_entries);
 

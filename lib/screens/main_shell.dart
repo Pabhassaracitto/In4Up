@@ -13,6 +13,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 
 import '../core/files/incoming_file_classifier.dart';
 import '../core/files/incoming_file_router.dart';
+import '../core/background/background_task_tray.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_glass.dart';
 import '../core/theme/tab_accent.dart';
@@ -2429,6 +2430,23 @@ class _MainShellState extends State<MainShell> {
           onOpenMap: () {
             _handleTool('word_map');
           },
+          // NHỚ-WORKSPACE-010 — tool tab Nhớ từng "chôn sâu" giờ lộ trên
+          // thanh công cụ: đi qua đúng `_handleTool` như Quick Actions.
+          onOpenSoundList: () {
+            _handleTool('sound_list');
+          },
+          onOpenWordListStats: () {
+            _handleTool('wordlist_stats');
+          },
+          onOpenTriangle: () {
+            _handleTool('triangle');
+          },
+          onOpenVenn: () {
+            _handleTool('venn');
+          },
+          onOpenYouGlish: () {
+            _handleTool('youglish');
+          },
           onOpenQuickActions: _openQuickActions,
         );
     }
@@ -2480,6 +2498,9 @@ class _MainShellState extends State<MainShell> {
                     ),
                   ],
                 ),
+            // ★ BG-TASK-001 — chip nhiệm vụ chạy nền (import từ điển…):
+            // không chặn điều hướng, bấm vào xem danh sách nhiệm vụ.
+            const BackgroundTaskTray(),
             // ★ Wordlist floating bubble – persistent TTS across tabs
             const WordlistBubble(),
             // ★ Live Cabin floating bubble – persistent STS across tabs

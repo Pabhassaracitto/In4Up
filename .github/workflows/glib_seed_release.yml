@@ -39,3 +39,28 @@ jobs:
             gh release upload gl-seed-v1 "$f" --clobber
           done
           echo "✓ 22 pack + catalog_seed.json đã lên release gl-seed-v1"
+
+      # GLIB-SEED-MIRROR-001 — push catalog_seed.json lên branch `gl-seed`
+      # để app có 2 MIRROR khi release-asset CDN bị nghẽn/chặn:
+      #   raw.githubusercontent.com/…/gl-seed/catalog_seed.json
+      #   cdn.jsdelivr.net/gh/Pabhassaracitto/In4Up@gl-seed/catalog_seed.json
+      # Branch chứa ĐÚNG 1 file (xoá sạch index trước khi add) — mỗi lần chạy
+      # ghi đè bằng --force.
+      - name: Push catalog mirror lên branch gl-seed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin gl-seed 2>/dev/null || true
+          BASE=$(git rev-parse origin/gl-seed 2>/dev/null || git rev-parse HEAD)
+          git checkout -B gl-seed "$BASE"
+          git rm -rf --cached . -q || true
+          mkdir -p dist
+          cp tool/great_library_seed/dist/catalog_seed.json dist/
+          git add -f dist/catalog_seed.json
+          git commit -q -m "GLIB-SEED-MIRROR-001: cập nhật catalog_seed.json" \
+            || echo "Không đổi gì"
+          git push origin gl-seed --force
+          echo "✓ mirror catalog: raw + jsDelivr đã sẵn sàng"

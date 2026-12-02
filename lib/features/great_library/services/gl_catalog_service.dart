@@ -55,6 +55,19 @@ class GlCatalogMemoryCache implements GlCatalogCacheStore {
 /// Cách sắp xếp kết quả trong thư viện.
 enum GlPackSort { newest, mostDownloaded, topRated }
 
+/// GLIB-EMPTY-001 — kết quả lần load catalog gần nhất (chẩn đoán cho UI).
+enum GlCatalogLoadOutcome {
+  /// Fetch mạng thành công, có pack.
+  fresh,
+
+  /// Fetch lỗi/rỗng khả nghi ⇒ phục vụ bản cache/lastGood cũ (stale).
+  staleFallback,
+
+  /// Fetch thành công nhưng 0 pack (mọi nguồn thật sự rỗng).
+  genuinelyEmpty,
+}
+
+
 /// Bộ lọc + sắp xếp THUẦN trên danh sách entry — không IO, test trực tiếp.
 class GlCatalogQuery {
   const GlCatalogQuery({
@@ -195,30 +208,67 @@ class GlCatalogService {
   final DateTime Function() _now;
 
   List<GlPackEntry>? _lastGood;
+  GlCatalogLoadOutcome _lastOutcome = GlCatalogLoadOutcome.fresh;
+
+  /// GLIB-EMPTY-001 — kết quả lần [getCatalog] gần nhất. UI dùng để hiện
+  /// notice "đang xem bản nháp" + nút thử lại, thay vì trống lặng im.
+  GlCatalogLoadOutcome get lastOutcome => _lastOutcome;
 
   /// Lấy catalog: cache còn hạn → trả ngay; hết hạn/force → fetch, ghi cache;
   /// fetch lỗi mà có cache → trả cache cũ (offline-first); không có gì → ném
   /// [GlCatalogException].
+  ///
+  /// GLIB-EMPTY-001 (2026-12-02): fetch thành công nhưng RỖNG không còn được
+  /// tin tuyệt đối — thực tế máy thật, nguồn static (GitHub Release CDN) fail
+  /// trong khi Firestore "thành công với 0 doc" (collection chưa publish gì)
+  /// ⇒ composite trả [] ⇒ bản cũ GHI ĐÈ cache non-empty bằng rỗng ⇒ app báo
+  /// "Chưa có pack nào" dù các phiên trước còn đầy đủ. Giờ: kết quả rỗng
+  /// KHÔNG đè cache non-empty — trả fallback cũ + đánh dấu [lastOutcome].
   Future<List<GlPackEntry>> getCatalog({bool forceRefresh = false}) async {
     final snapshot = _GlCatalogSnapshot.tryParse(await _cache.read());
     final fresh = snapshot != null &&
         _now().difference(snapshot.fetchedAt) < ttl;
     if (!forceRefresh && fresh) {
       _lastGood = snapshot.entries;
+      _lastOutcome = snapshot.entries.isEmpty
+          ? GlCatalogLoadOutcome.genuinelyEmpty
+          : GlCatalogLoadOutcome.fresh;
       return snapshot.entries;
     }
     try {
       final docs = await _transport.fetchPublishedPackDocs();
       final entries =
           docs.map(GlPackEntry.fromCatalogDoc).toList(growable: false);
+      if (entries.isEmpty) {
+        List<GlPackEntry>? fallback = _lastGood;
+        if (fallback == null || fallback.isEmpty) {
+          final cached = snapshot?.entries;
+          if (cached != null && cached.isNotEmpty) fallback = cached;
+        }
+        if (fallback != null && fallback.isNotEmpty) {
+          _lastOutcome = GlCatalogLoadOutcome.staleFallback;
+          return fallback;
+        }
+        // Không có gì để cứu → cache rỗng (tránh refetch liên tục trong TTL).
+        await _cache.write(
+            _GlCatalogSnapshot(fetchedAt: _now(), entries: entries)
+                .toJsonString());
+        _lastGood = entries;
+        _lastOutcome = GlCatalogLoadOutcome.genuinelyEmpty;
+        return entries;
+      }
       await _cache.write(
           _GlCatalogSnapshot(fetchedAt: _now(), entries: entries)
               .toJsonString());
       _lastGood = entries;
+      _lastOutcome = GlCatalogLoadOutcome.fresh;
       return entries;
     } on Object catch (e) {
       final fallback = _lastGood ?? snapshot?.entries;
-      if (fallback != null) return fallback;
+      if (fallback != null && fallback.isNotEmpty) {
+        _lastOutcome = GlCatalogLoadOutcome.staleFallback;
+        return fallback;
+      }
       throw GlCatalogException(
           'Không tải được catalog và không có bản cache', cause: e);
     }

@@ -1,6 +1,7 @@
 package com.in4up.cabin
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -22,6 +23,15 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
     private var busy = false
     private var generation = 0L
     private var micOverlay: CabinCaptionOverlay? = null
+
+    companion object {
+        // CABIN-BG-EXIT-001 — marker "phiên thu bị dừng vì THOÁT app": plugin
+        // ghi khi engine bị huỷ (vuốt tắt app khỏi đa nhiệm) trong khi capture
+        // vẫn active. Dart đọc+xoá marker lúc mở lại để giải thích tử tế thay
+        // vì báo lỗi "Không thu được âm thanh hệ thống" gây hiểu sai.
+        private const val PREFS = "in4up_cabin_state"
+        private const val KEY_BG_EXIT_AT = "bg_exit_at"
+    }
 
     fun attach(messenger: BinaryMessenger) {
         methods = MethodChannel(messenger, "in4up/cabin_system_audio").also { channel ->
@@ -79,6 +89,19 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
                         result.success(null)
                     }
                     "stop" -> { stop(); result.success(null) }
+                    "consumeBackgroundExitMarker" -> {
+                        val at = try {
+                            activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                                .getLong(KEY_BG_EXIT_AT, -1L)
+                        } catch (_: Exception) { -1L }
+                        if (at > 0) {
+                            try {
+                                activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                                    .edit().remove(KEY_BG_EXIT_AT).apply()
+                            } catch (_: Exception) {}
+                        }
+                        result.success(if (at > 0) at else null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -147,6 +170,18 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
     fun detach() {
         micOverlay?.hide()
         micOverlay = null
+        // CABIN-BG-EXIT-001 — engine bị huỷ (vuốt tắt app / phá hủy Activity)
+        // trong khi capture vẫn active: STT (Dart) đã chết nên phiên không thể
+        // tiếp tục, nhưng phải ghi marker để lần mở app sau giải thích rõ
+        // "phiên dừng vì thoát app, bản ghi đã lưu" thay vì lỗi mơ hồ.
+        if (CabinSystemAudioService.isActiveCapture()) {
+            try {
+                activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putLong(KEY_BG_EXIT_AT, System.currentTimeMillis())
+                    .apply()
+            } catch (_: Exception) {}
+        }
         stop()
         methods?.setMethodCallHandler(null)
         events?.setStreamHandler(null)

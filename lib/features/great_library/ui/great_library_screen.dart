@@ -209,6 +209,10 @@ class _GreatLibraryScreenState extends State<GreatLibraryScreen> {
     return Column(
       children: [
         _buildSearchAndFilters(context, controller),
+        // GLIB-EMPTY-001 — đang xem bản NHÁP đã lưu vì mạng vừa rồi lỗi hoặc
+        // fetch về rỗng khả nghi: báo rõ thay vì im lặng, kèm nút thử lại.
+        if (controller.lastLoadOutcome == GlCatalogLoadOutcome.staleFallback)
+          _buildStaleNotice(context, controller),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => controller.load(forceRefresh: true),
@@ -216,6 +220,48 @@ class _GreatLibraryScreenState extends State<GreatLibraryScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// GLIB-EMPTY-001 — notice "danh sách này là bản đã lưu, chưa tải được bản
+  /// mới" + nút Thử lại (force refresh).
+  Widget _buildStaleNotice(
+      BuildContext context, GreatLibraryController controller) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.orange.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+          border:
+              Border.all(color: Colors.orangeAccent.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_off_rounded,
+                color: Colors.orangeAccent, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.uiText(
+                  'Chưa tải được danh mục mới — đang hiển thị bản đã lưu. '
+                  'Kiểm tra mạng rồi thử lại.',
+                ),
+                style: const TextStyle(
+                    color: Colors.orangeAccent, fontSize: 12),
+              ),
+            ),
+            TextButton(
+              onPressed: () => controller.load(forceRefresh: true),
+              child: Text(
+                AppLocalizations.of(context)!.glRetry,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -4,8 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/video/widgets/video_cue_study_sheet.dart';
+import 'package:in4up/features/video/services/video_cue_sample_session.dart';
 import 'package:in4up/features/youtube/models/yt_subtitle.dart';
 import 'package:in4up/features/youtube/services/yt_word_state_store.dart';
+
+class _SampleTransport extends ChangeNotifier implements VideoCueSampleTransport {
+  @override
+  Duration position = Duration.zero;
+  @override
+  Duration get duration => const Duration(seconds: 10);
+  @override
+  bool get initialized => true;
+  int plays = 0;
+  @override
+  Future<void> pause() async {}
+  @override
+  Future<void> seek(Duration target) async { position = target; }
+  @override
+  Future<void> play() async { plays++; }
+}
 
 void main() {
   testWidgets('only an explicit selection is sent to dictionary; translation defaults to cue', (tester) async {
@@ -98,6 +115,28 @@ void main() {
     expect(store.stateOf('word'), WordState.unknown);
     expect(find.text('Could not read or save word status. Please try again.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('sample controls play and stop the selected cue without changing its text', (tester) async {
+    final transport = _SampleTransport();
+    final session = VideoCueSampleSession(transport: transport,
+      start: const Duration(seconds: 2), end: const Duration(seconds: 3), speed: 1);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: VideoCueStudySheet(
+      text: 'Example sentence', sampleSession: session,
+      onDictionary: (_) {}, onTranslate: (_) {},
+    ))));
+    await tester.tap(find.byIcon(Icons.headphones));
+    await tester.pump();
+    expect(transport.position, const Duration(seconds: 2));
+    expect(transport.plays, 1);
+    expect(session.playing, true);
+    await tester.tap(find.byIcon(Icons.stop));
+    await tester.pump();
+    expect(session.phase, VideoCueSamplePhase.idle);
+    expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, 'Example sentence');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await session.close();
+    transport.dispose();
   });
 
 }

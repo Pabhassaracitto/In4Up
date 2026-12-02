@@ -4,15 +4,15 @@
 
 # In4Up
 
-## Số liệu cây kết hợp PR #246 — 29-11-2026
+## Số liệu nhánh hiện tại — 29-11-2026
 
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **271** dòng; **140** xong, **106** đang làm, **21** đề xuất, **4** nghẽn.
-- **1013** file Dart; **415.485** dòng trong `lib/`; **491** file `*_test.dart`.
-- **88** file ADR; **58** mục trong PLAN; **26** bộ ARB; **634** key.
-- **29** module nghiệp vụ; **594 file** trong features; **7.573** dòng native; 15 workflow.
+- **1019** file Dart; **416.501** dòng trong `lib/`; **495** file `*_test.dart`.
+- **93** file ADR; **58** mục trong PLAN; **26** bộ ARB; **634** key.
+- **29** module nghiệp vụ; **600 file** trong features; **7.573** dòng native; 15 workflow.
 - Lộ trình: **106** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
@@ -85,7 +85,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Thẻ việc trên bảng | **271** dòng — ✅ **140** xong · 🔨 **106** đang làm · 📋 **21** đề xuất · 🚫 **4** nghẽn |
 | Bản phát hành mới nhất | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0)** — **4/4 job nền tảng xanh** (Android · iOS · Windows · Linux) |
 | Phiên bản trong `pubspec.yaml` | `1.34.0+37` (`versionCode 37` ⇒ cài đè được lên 1.33.0 / 1.32.0) |
-| Quyết định kiến trúc | **88** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
+| Quyết định kiến trúc | **93** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Kế hoạch đã tiếp nhận | **58** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Quy mô mã nguồn | **1013** file Dart · **415.485** dòng trong `lib/` · **491** file `*_test.dart` |
 | Mã native tự viết | **7.573** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
@@ -447,7 +447,7 @@ flowchart TB
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban, **58** kế hoạch, **88** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `docs/` | Governance, Kanban, **58** kế hoạch, **93** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
 | `test/`, `tool/`, `scripts/` | **491** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---

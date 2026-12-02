@@ -26,6 +26,7 @@ import '../models/video_info.dart';
 import '../services/subtitle_parser.dart';
 import '../services/video_device_channel.dart';
 import '../services/video_cue_translation_session.dart';
+import '../services/video_cue_sample_session.dart';
 import '../services/video_library_logic.dart';
 import '../services/video_playback_support.dart';
 import '../services/video_library_service.dart';
@@ -76,6 +77,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   VideoCueTranslationSnapshot? _translation;
   VideoAbLoopState _abLoop = VideoAbLoopState.empty;
   bool _loopRewindPending = false;
+  bool _cueSampleOpen = false;
   bool _resumed = false;
   Timer? _saveTimer;
 
@@ -240,7 +242,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         position <= start + const Duration(milliseconds: 250)) {
       _loopRewindPending = false;
     }
-    final target = _abLoop.wrapTarget(position);
+    final target = _cueSampleOpen ? null : _abLoop.wrapTarget(position);
     if (target != null && !_loopRewindPending) {
       _loopRewindPending = true;
       unawaited(c.seekTo(target));
@@ -395,33 +397,45 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         if (cues != null) await _saveGeneratedTranscript(cues);
       } else if (action is _StudyVideoCue) {
         if (action.index < 0 || action.index >= _cues.length) continue;
-        final text = _cues[action.index].text;
+        final cue = _cues[action.index];
+        final text = cue.text;
         await controller.pause();
         if (!mounted) return;
-        await showAppGlassModalSheet<void>(
-          context: context,
-          backgroundColor: AppColors.surfaceModal,
-          isScrollControlled: true,
-          builder: (sheetContext) => VideoCueStudySheet(
-            text: text,
-            wordStateStore: YtWordStateStore.instance,
-            onDictionary: (selection) => openDictionarySelection(
-              sheetContext, selection, source: 'video_subtitle',
-            ),
-            onTranslate: (selection) {
-              // Read the user's language choices, but never change the Read
-              // document, current line or selection.
-              final tp = sheetContext.read<TextProvider>();
-              unawaited(ReadSelectionTranslateSheet.show(
-                sheetContext,
-                text: selection,
-                targetCode: tp.translationTargetLanguage.translationCode,
-                sourceCode: tp.translationSourceIsPinned
-                    ? tp.translationSourceLanguage.translationCode : null,
-              ));
-            },
-          ),
+        final sample = VideoCueSampleSession(
+          transport: VideoPlayerSampleTransport(controller),
+          start: cue.start, end: cue.end, speed: _speed,
         );
+        _cueSampleOpen = true;
+        try {
+          await showAppGlassModalSheet<void>(
+            context: context,
+            backgroundColor: AppColors.surfaceModal,
+            isScrollControlled: true,
+            builder: (sheetContext) => VideoCueStudySheet(
+              text: text,
+              sampleSession: sample,
+              wordStateStore: YtWordStateStore.instance,
+              onDictionary: (selection) => openDictionarySelection(
+                sheetContext, selection, source: 'video_subtitle',
+              ),
+              onTranslate: (selection) {
+                // Read the user's language choices, but never change the Read
+                // document, current line or selection.
+                final tp = sheetContext.read<TextProvider>();
+                unawaited(ReadSelectionTranslateSheet.show(
+                  sheetContext,
+                  text: selection,
+                  targetCode: tp.translationTargetLanguage.translationCode,
+                  sourceCode: tp.translationSourceIsPinned
+                      ? tp.translationSourceLanguage.translationCode : null,
+                ));
+              },
+            ),
+          );
+        } finally {
+          await sample.close();
+          _cueSampleOpen = false;
+        }
         // Keep playback paused until the user explicitly resumes it.
       } else if (action is int) {
         if (action < 0 || action >= _cues.length || !_usingGenerated) continue;

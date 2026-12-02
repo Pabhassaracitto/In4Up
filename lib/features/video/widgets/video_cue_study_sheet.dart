@@ -4,6 +4,7 @@ import 'package:in4up/core/language/localized_material.dart';
 
 import '../../dictionary/widgets/dictionary_selection_action.dart';
 import '../../youtube/services/yt_word_state_store.dart';
+import '../services/video_cue_sample_session.dart';
 import 'video_cue_word_states.dart';
 
 /// A local selection over one cue. It never writes to the Read document or
@@ -15,12 +16,14 @@ class VideoCueStudySheet extends StatefulWidget {
     required this.onDictionary,
     required this.onTranslate,
     this.wordStateStore,
+    this.sampleSession,
   });
 
   final String text;
   final ValueChanged<String> onDictionary;
   final ValueChanged<String> onTranslate;
   final YtWordStateStore? wordStateStore;
+  final VideoCueSampleSession? sampleSession;
 
   @override
   State<VideoCueStudySheet> createState() => _VideoCueStudySheetState();
@@ -60,6 +63,10 @@ class _VideoCueStudySheetState extends State<VideoCueStudySheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     material.SelectableText(widget.text, onSelectionChanged: _selectionChanged),
+                    if (widget.sampleSession != null) ...[
+                      const SizedBox(height: 12),
+                      _VideoCueSampleControls(session: widget.sampleSession!),
+                    ],
                     if (_selection != null && widget.wordStateStore != null &&
                         dictionarySelectionQuery(_selection!) != null) ...[
                       const SizedBox(height: 12),
@@ -92,6 +99,38 @@ class _VideoCueStudySheetState extends State<VideoCueStudySheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _VideoCueSampleControls extends StatelessWidget {
+  const _VideoCueSampleControls({required this.session});
+  final VideoCueSampleSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(context.uiText('Nghe câu mẫu rồi tự nhại lại. Chưa ghi âm hoặc chấm phát âm.')),
+          TextButton.icon(
+            onPressed: session.busy ? null : () {
+              if (session.playing) {
+                session.stop();
+              } else {
+                session.play();
+              }
+            },
+            icon: Icon(session.playing ? Icons.stop : Icons.headphones),
+            label: Text(context.uiText(session.playing ? 'Dừng mẫu' : 'Nghe câu mẫu')),
+          ),
+          if (session.phase == VideoCueSamplePhase.error)
+            Text(context.uiText('Không phát được câu mẫu. Hãy thử lại.')),
+        ],
       ),
     );
   }

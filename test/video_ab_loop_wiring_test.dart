@@ -14,6 +14,12 @@ void main() {
       expect(player.contains('_loopRewindPending'), isTrue);
     });
 
+    test('cue practice suspends A-B rewinds and closes its sample session', () {
+      expect(player.contains('_cueSampleOpen ? null : _abLoop.wrapTarget(position)'), isTrue);
+      expect(player.contains('await sample.close();'), isTrue);
+      expect(player.contains('_cueSampleOpen = false;'), isTrue);
+    });
+
     test('manual markers, subtitle cue loop, clear and A-B export are exposed',
         () {
       expect(player.contains('onPressed: _markLoopA'), isTrue);

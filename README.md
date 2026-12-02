@@ -4,15 +4,15 @@
 
 # In4Up
 
-## Combined-tree measurements for PR #246 — 2026-11-29
+## Current branch measurements — 2026-11-29
 
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
 - Kanban: **271** rows; **140** done, **106** in flight, **21** proposed, **4** blocked.
-- **1013** Dart files; **415,485** lines in `lib/`; **491** `*_test.dart` files.
-- **88** ADR files; **58** PLAN entries; **26** ARB catalogues; **634** message keys.
-- **29** self-contained domain modules; **594 files** in features; **7,573** lines native; 15 workflows.
+- **1019** Dart files; **416,501** lines in `lib/`; **495** `*_test.dart` files.
+- **93** ADR files; **58** PLAN entries; **26** ARB catalogues; **634** message keys.
+- **29** self-contained domain modules; **600 files** in features; **7,573** lines native; 15 workflows.
 - Roadmap: **106** cards in flight; CI/review/device gates remain per card.
 
 
@@ -85,7 +85,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Work cards on the board | **271** rows — ✅ **140** done · 🔨 **106** in flight · 📋 **21** proposed · 🚫 **4** blocked |
 | Latest release | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0)** — **4/4 platform jobs green** (Android · iOS · Windows · Linux) |
 | App version in `pubspec.yaml` | `1.34.0+37` (`versionCode 37` ⇒ in-place update over 1.33.0 / 1.32.0) |
-| Architecture decisions | **88** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
+| Architecture decisions | **93** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Accepted plans | **58** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Code size | **1013** Dart files · **415,485** lines in `lib/` · **491** `*_test.dart` files |
 | Hand-written native code | **7,573** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
@@ -453,7 +453,7 @@ flowchart TB
 | `third_party/` | Submodules `llama.cpp` and `audio.cpp` (checked out by CI before native builds) |
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
-| `docs/` | Governance, Kanban, **58** plans, **88** ADR files, agent skills, handovers, user guide |
+| `docs/` | Governance, Kanban, **58** plans, **93** ADR files, agent skills, handovers, user guide |
 | `test/`, `tool/`, `scripts/` | **491** `*_test.dart` files, i18n tooling, CI helpers, importers |
 
 ---

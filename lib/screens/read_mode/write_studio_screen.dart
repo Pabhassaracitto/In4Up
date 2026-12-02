@@ -462,11 +462,16 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
   }
 
   /// WRITE-TRANSCRIPT-001 — nhấn giữ 🔊: đọc chậm cho người mới. Hạ tốc độ
-  /// xuống 0.7× (chỉ trong session này), đọc câu, rồi TRẢ LẠI tốc độ cũ để
-  /// không âm thầm đổi giọng đọc của cả tab Đọc.
+  /// xuống [kSlowSpeakRate] (chỉ trong session này), đọc câu, rồi TRẢ LẠI tốc
+  /// độ cũ để không âm thầm đổi giọng đọc của cả tab Đọc.
+  ///
+  /// Vì sao là một hằng số có tên chứ không phải số trần: bản đầu tôi viết
+  /// `0.7` trong khi đặc tả (docs/plans/DISCUSSION-read-tab-ux.md §3) ghi
+  /// 0.75×, và không có lý do kỹ thuật nào cho việc lệch — chỉ là gõ sai.
+  /// Một hằng số dùng chung với test thì lệch kiểu đó không thể tái diễn.
   Future<void> _speakCurrentLineSlowly(TextProvider textProvider) async {
     final previousSpeed = textProvider.ttsSpeed;
-    const slow = 0.7;
+    const slow = kSlowSpeakRate;
     if (previousSpeed > slow) {
       await textProvider.setTtsSpeed(slow);
     }

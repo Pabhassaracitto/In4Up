@@ -257,6 +257,14 @@ nút mờ. Muốn nghe phải bấm "Đọc câu" ở **hàng nút phía dưới
 
 Bấm lần nữa để hoàn tác. Ba mức: **rõ → mờ → ẩn**.
 
+**0.75× là con số đã chốt** — và đây là chỗ tôi từng lệch: code ghi `0.7`
+trong khi chính đặc tả này ghi 0.75×, không có lý do kỹ thuật nào. Nay tốc độ
+nằm ở một hằng số có tên duy nhất (`kSlowSpeakRate = 0.75` trong
+`write_studio_widgets.dart`); test so **đúng giá trị hằng số**, nên lệch kiểu
+đó không tái diễn được. Ghi chú cho người đọc sau: `0.7` còn xuất hiện trong
+`text_provider.dart` cho `TextSegment` của chế độ Nghe — đó là **thang khác**
+(0.7 / 0.85 / 1.0 theo độ khó đoạn), cố ý khác, không phải cùng một biến.
+
 **Vì sao 3 mức chứ không phải 2:** khi luyện, bạn cần *"còn nhớ mang máng"* —
 mờ đủ để không đọc được nhưng vẫn thấy độ dài câu. Ẩn hẳn khi muốn thử thách
 hơn. Đây là điều bạn mô tả: *"chỉ khi bí mới chọn để không làm mờ để thấy rõ"*.

@@ -13,6 +13,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/screens/read_mode/write_studio_widgets.dart'
+    show kSlowSpeakRate;
 
 String _read(String path) => File(path).readAsStringSync();
 
@@ -113,8 +115,14 @@ void main() {
       // Nhấn giữ loa = đọc chậm.
       expect(widgets.contains('onLongPress: onListenSlow'), isTrue);
       expect(screen.contains('_speakCurrentLineSlowly'), isTrue);
-      expect(screen.contains('const slow = 0.7;'), isTrue,
-          reason: 'Đọc chậm 0.7× như mô hình đã duyệt');
+      // Đặc tả §3 ghi 0.75×; bản đầu code ghi 0.7 vì tôi gõ lệch. Nay cả hai
+      // cùng đọc từ `kSlowSpeakRate` — con số chỉ tồn tại ở MỘT chỗ.
+      expect(kSlowSpeakRate, 0.75,
+          reason: 'Đọc chậm phải đúng đặc tả docs/plans/'
+              'DISCUSSION-read-tab-ux.md §3 (0.75×)');
+      expect(screen.contains('const slow = kSlowSpeakRate;'), isTrue);
+      expect(screen.contains('0.7'), isFalse,
+          reason: 'Không còn số trần 0.7 trong logic đọc chậm');
     });
 
     test('đọc chậm TRẢ LẠI tốc độ cũ (không âm thầm đổi giọng tab Đọc)', () {
@@ -124,7 +132,7 @@ void main() {
       expect(block.contains('setTtsSpeed(previousSpeed)'), isTrue);
       expect(block.contains('finally'), isTrue,
           reason: 'Phải trả tốc độ trong `finally` — lỗi TTS vẫn không được '
-              'để tốc độ kẹt ở 0.7×');
+              'để tốc độ kẹt ở mức chậm');
     });
 
     test('mức mờ được RESET khi sang câu mới', () {

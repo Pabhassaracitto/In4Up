@@ -49,7 +49,9 @@ void main() {
 
     test('danh sách từ còn thiếu nằm trong chính ô đáp án (badge tự chấm)', () {
       expect(widgets.contains('final String? userAnswer;'), isTrue);
-      expect(widgets.contains("'${context.uiText('bạn:')} ${userAnswer!}'"),
+      // Chuỗi Dart trong mã nguồn: '${context.uiText('bạn:')} ${userAnswer!}'
+      expect(
+          widgets.contains(r"${context.uiText('bạn:')} ${userAnswer!}"),
           isTrue,
           reason:
               'Badge phải hiện bài làm của người học ngay dưới đáp án đúng');

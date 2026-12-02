@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/shadowing/models/shadowing_result.dart';
 import 'package:in4up/features/shadowing/providers/shadowing_provider.dart';
 import 'package:in4up/features/shadowing/services/lrc_ab_suggestions.dart';
 import 'package:in4up/models/audio_queue_item.dart';
@@ -53,6 +54,29 @@ class _NoReadDocument extends ChangeNotifier implements TextProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _PlainTextStub extends ChangeNotifier implements TextProvider {
+  _PlainTextStub(this._lines);
+
+  final List<TextItem> _lines;
+  String? lastSpokenText;
+  int? lastSpokenLineIndex;
+
+  @override
+  bool get hasLyrics => _lines.isNotEmpty;
+  @override
+  List<TextItem> get lines => _lines;
+  @override
+  int get currentLineIndex => 0;
+  @override
+  Future<void> speak(String text, {int? lineIndex, String? language}) async {
+    lastSpokenText = text;
+    lastSpokenLineIndex = lineIndex;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _WaveformStub extends ChangeNotifier implements WaveformProvider {
   @override
   List<double> get waveformData => const [0.2, 0.4, 0.3];
@@ -77,6 +101,32 @@ class _SoundlistStub extends ChangeNotifier implements SoundlistProvider {
 }
 
 class _ShadowingStub extends ChangeNotifier implements ShadowingProvider {
+  String _practiceText = '';
+
+  @override
+  ShadowingState get state => ShadowingState.idle;
+  @override
+  bool get isPlaying => false;
+  @override
+  bool get isRecording => false;
+  @override
+  int get completedRepetitions => 0;
+  @override
+  double get similarityScore => 0.0;
+  @override
+  String? get analysisError => null;
+  @override
+  String? get userRecordingPath => null;
+  @override
+  ShadowingResult? get currentResult => null;
+  @override
+  String get practiceText => _practiceText;
+  @override
+  void setPracticeText(String text) {
+    _practiceText = text;
+    notifyListeners();
+  }
+
   @override
   List<AbSuggestion> get sentenceSuggestions => const [];
   @override
@@ -227,6 +277,84 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('karaoke-line-18')).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('ADR-0069 D4 (P1.3): Understand opens Text-only studio with TTS and TTS Shadowing without audio', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final noAudioEngine = FakeQueueAudio();
+    final emptyUnderstand = UnderstandProvider();
+    final noAudioPlayer = _PlayerWithSimulatedStt(
+      audio: noAudioEngine,
+      understand: emptyUnderstand,
+    );
+    final plainText = _PlainTextStub([
+      TextItem(id: 'l0', content: 'Mindfulness is clear awareness.', translation: 'Chánh niệm là sự tỉnh giác rõ biết.'),
+      TextItem(id: 'l1', content: 'Patience calms the mind.'),
+    ]);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<PlayerProvider>.value(value: noAudioPlayer),
+          ChangeNotifierProvider<UnderstandProvider>.value(value: emptyUnderstand),
+          ChangeNotifierProvider<KaraokeSettingsProvider>.value(value: karaoke),
+          ChangeNotifierProvider<TextProvider>.value(value: plainText),
+          ChangeNotifierProvider<WaveformProvider>.value(value: waveform),
+          ChangeNotifierProvider<SoundlistProvider>.value(value: soundlist),
+          ChangeNotifierProvider<ShadowingProvider>.value(value: shadowing),
+          ChangeNotifierProvider<LocaleProvider>.value(value: locale),
+        ],
+        child: const MaterialApp(home: Scaffold(body: UnderstandModeScreen())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byKey(const Key('understand-text-only-view')), findsOneWidget);
+    expect(find.byKey(const Key('understand-text-only-banner')), findsOneWidget);
+    expect(find.text('Mindfulness is clear awareness.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('understand-text-only-speak-current')));
+    await tester.pump();
+    expect(plainText.lastSpokenText, 'Mindfulness is clear awareness.');
+    expect(plainText.lastSpokenLineIndex, 0);
+
+    await tester.tap(find.byKey(const ValueKey('understand-text-sentence-1')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('understand-text-shadow-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(shadowing.practiceText, 'Patience calms the mind.');
+    expect(find.byKey(const Key('understand-text-only-shadowing-picker')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    noAudioPlayer.dispose();
+    await Future<void>.delayed(Duration.zero);
+    emptyUnderstand.dispose();
+    plainText.dispose();
+  });
+
+  testWidgets('ADR-0069 D4 (P1.3): Understand opens Audio-only studio with 5-slot transport and inline CTA', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 680));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    understand.loadLrcLines(const []);
+    await tester.pumpWidget(app(const UnderstandModeScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.byKey(const Key('understand-studio-5slot-bar')), findsOneWidget);
+    expect(find.byKey(const Key('understand-audio-only-cta')), findsOneWidget);
+    expect(find.byKey(const Key('understand-audio-only-add-text')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });

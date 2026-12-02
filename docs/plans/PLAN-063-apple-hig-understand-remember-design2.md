@@ -1,6 +1,6 @@
 # PLAN-063 — I4U Design 2: Quy hoạch Kiến trúc, Ngôn ngữ & Trải nghiệm Tab Hiểu và Tab Nhớ (Apple HIG Calm Bento)
 
-- **Trạng thái**: Đang triển khai P0 (`doing`)
+- **Trạng thái**: Đã hoàn thành Pha P0 & Pha P1; sẵn sàng Pha P2 (`doing`)
 - **Ngày**: 2026-12-02
 - **ADR liên quan**: `docs/adr/0069-apple-hig-understand-remember-design2.md`
 - **Kế thừa**: `PLAN-057` (`ADR-0055`), `PLAN-058` (`ADR-0062`), `PLAN-059` (`ADR-0064`), `ADR-0015`, `ADR-0027`
@@ -80,10 +80,10 @@ Hoàn thiện nửa sau của vòng lặp học tập 5 trục trong **In4Up** t
 
 ---
 
-### Pha P1 — Hợp nhất Dữ liệu Nhớ & Mở Cổng Đầu vào Linh hoạt Tab Hiểu (Tiếp theo)
-1. **Cầu đồng bộ một nguồn sự thật `VocabularyProvider ⇄ MemoryController`**: Thống nhất một con số `dueCount` duy nhất giữa huy hiệu thanh điều hướng, Hero CTA và Vườn Nhớ (giữ nguyên 3 trục SM-2 độc lập theo Quy tắc vàng #2).
-2. **Segmented Sanctuary trên Tab Nhớ**: Đưa 3 đơn vị ghi nhớ `[ Từ & Khái niệm | Thuộc lòng | Âm mục ]` lên thanh chuyển 3 ngăn chuẩn Apple và hợp nhất Hero Bento CTA.
-3. **Tab Hiểu đa phương thức**: Cho phép mở thẳng không gian Hiểu khi **chỉ có Text** (ẩn dải sóng âm, tập trung mổ xẻ văn bản) hoặc **chỉ có Audio** (gợi ý tạo lời tự động 1 chạm).
+### Pha P1 — Hợp nhất Dữ liệu Nhớ & Mở Cổng Đầu vào Linh hoạt Tab Hiểu (Đã hoàn thành)
+1. [x] **Cầu đồng bộ một nguồn sự thật `VocabularyProvider ⇄ MemoryController` (`memory_vocab_sync_logic.dart`)**: Gieo mầm & bổ sung metadata phi phá hủy từ `VocabularyProvider` vào Vườn Nhớ, đồng bộ ngược chi tiết chỉnh sửa qua `VocabularyBridge.syncDetailsForWord`, và hợp nhất một con số `dueCount` / `totalWords` duy nhất giữa huy hiệu `MainShell`, `RememberWorkspaceHeader` và `MemoryModeScreen` (bảo toàn 100% 3 trục SM-2 độc lập *Hiểu · Nghe · Đọc* theo Quy tắc vàng #2).
+2. [x] **Segmented Sanctuary trên Tab Nhớ (`RememberSanctuaryBar`)**: Đưa 3 đơn vị ghi nhớ `[ Từ & Khái niệm | Thuộc lòng | Âm mục ]` lên thanh chuyển 3 ngăn chuẩn Apple HIG ngay trong `RememberWorkspaceScreen` (nhúng `LearnByHeartHubScreen(embedded: true)` và `SoundListScreen(embedded: true)` không sinh `AppBar` lồng nhau, giữ nguyên toàn bộ khóa widget của `RememberWorkspaceHeader`).
+3. [x] **Tab Hiểu đa phương thức (`understand_input_mode.dart`)**: Cho phép mở thẳng không gian Hiểu khi **chỉ có Text** (đọc câu, nghe TTS, Hỏi AI theo câu, và luyện Shadowing chấm điểm phát âm bằng mẫu TTS) hoặc **chỉ có Audio** (thanh sóng âm + thanh đáy 5 điểm chạm + tạo phụ đề AI / nạp văn bản tại chỗ), kèm fallback `resolveUnderstandAiLines` cho AI Coach.
 
 ---
 

@@ -7,6 +7,7 @@ import '../../providers/vocabulary_provider.dart';
 import '../tools/word_list/word_list_screen.dart';
 import 'controllers/memory_controller.dart';
 import 'memory_provider.dart';
+import 'memory_tab_connector.dart' show MemoryBridge;
 import 'widgets/memory_garden_view.dart';
 import 'widgets/memory_top_bar.dart';
 import 'widgets/flashcard_presenter.dart';
@@ -21,6 +22,8 @@ class MemoryModeScreen extends StatefulWidget {
 }
 
 class _MemoryModeScreenState extends State<MemoryModeScreen> {
+  bool _vocabSyncScheduled = false;
+
   @override
   void initState() {
     super.initState();
@@ -29,13 +32,35 @@ class _MemoryModeScreenState extends State<MemoryModeScreen> {
     MemoryVocabAudio.instance.ensureLoaded();
   }
 
+  void _scheduleVocabSync(
+    MemoryController controller,
+    VocabularyProvider? vocab,
+  ) {
+    if (_vocabSyncScheduled || !controller.isLoaded) return;
+    final hasWords = vocab != null && vocab.allWords.isNotEmpty;
+    if (!hasWords && !MemoryBridge.hasPending) return;
+
+    _vocabSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _vocabSyncScheduled = false;
+      if (!mounted || !controller.isLoaded) return;
+      controller.syncWithVocabulary(
+        vocab?.allWords ?? const [],
+        pendingQueue: MemoryBridge.consumePendingWords(),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final vocab = Provider.of<VocabularyProvider?>(context);
     // Dùng .value để lấy controller ĐÃ CÓ sẵn từ MemoryProvider
     return ChangeNotifierProvider.value(
       value: MemoryProvider.controller, // <--- CHÌA KHÓA LÀ ĐÂY
       child: Consumer<MemoryController>(
         builder: (context, controller, _) {
+          _scheduleVocabSync(controller, vocab);
+
           // Loading
           if (!controller.isLoaded) {
             return const Center(

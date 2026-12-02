@@ -18,7 +18,12 @@ import 'item_editor_dialog.dart';
 import 'new_learning_screen.dart';
 
 class LearnByHeartHubScreen extends StatefulWidget {
-  const LearnByHeartHubScreen({super.key});
+  final bool embedded;
+
+  const LearnByHeartHubScreen({
+    super.key,
+    this.embedded = false,
+  });
 
   @override
   State<LearnByHeartHubScreen> createState() => _LearnByHeartHubScreenState();
@@ -317,9 +322,158 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     );
   }
 
+  List<Widget> _buildHeaderActions(LearnByHeartL10n l10n) {
+    return [
+      _buildSyncButton(l10n),
+      IconButton(
+        icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF4CAF50)),
+        tooltip: context.uiText('Thêm bài kinh mới'),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        onPressed: () => _openItemEditor(),
+      ),
+      PopupMenuButton<String>(
+        icon: const Icon(Icons.more_vert_rounded, color: Colors.white70),
+        color: const Color(0xFF1E293B),
+        onSelected: (val) {
+          if (val == 'reset') {
+            _confirmResetDefaults();
+          }
+        },
+        itemBuilder: (context) => [
+          const PopupMenuItem(
+            value: 'reset',
+            child: Row(
+              children: [
+                Icon(Icons.restart_alt_rounded, size: 18, color: Colors.orangeAccent),
+                SizedBox(width: 8),
+                Text('Khôi phục mẫu gốc', style: TextStyle(color: Colors.white)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = LearnByHeartL10n.of(context);
+
+    final content = Consumer<LearnByHeartProvider>(
+      builder: (context, provider, _) {
+        if (provider.isLoading) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
+          );
+        }
+
+        final filteredItems = provider.filteredItems;
+
+        return RefreshIndicator(
+          onRefresh: provider.loadData,
+          color: const Color(0xFF4CAF50),
+          backgroundColor: AppColors.glassCard,
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              // 1. Top Dashboard Stats & Quick SRS Action
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    widget.embedded ? 8 : 16,
+                    16,
+                    8,
+                  ),
+                  child: _buildHeroStatsCard(provider, l10n),
+                ),
+              ),
+
+              // 2. Search & Category Filter Section
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSearchBar(provider, l10n),
+                      const SizedBox(height: 12),
+                      _buildCategoryChips(provider, l10n),
+                      const SizedBox(height: 8),
+                      _buildStateFilterChips(provider, l10n),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 3. Items List
+              if (filteredItems.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildEmptyState(),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final item = filteredItems[index];
+                        return _buildItemCard(item, provider);
+                      },
+                      childCount: filteredItems.length,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (widget.embedded) {
+      return ColoredBox(
+        key: const Key('remember-embedded-learn-by-heart'),
+        color: AppColors.bgBase,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceElevated,
+                border: Border(
+                  bottom: BorderSide(color: AppColors.borderSubtle),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.auto_stories_rounded,
+                    color: Color(0xFF4CAF50),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.moduleTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  ..._buildHeaderActions(l10n),
+                ],
+              ),
+            ),
+            Expanded(child: content),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.bgBase,
@@ -337,102 +491,9 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
             ),
           ],
         ),
-        actions: [
-          _buildSyncButton(l10n),
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF4CAF50)),
-            tooltip: context.uiText('Thêm bài kinh mới'),
-            onPressed: () => _openItemEditor(),
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded, color: Colors.white70),
-            color: const Color(0xFF1E293B),
-            onSelected: (val) {
-              if (val == 'reset') {
-                _confirmResetDefaults();
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'reset',
-                child: Row(
-                  children: [
-                    Icon(Icons.restart_alt_rounded, size: 18, color: Colors.orangeAccent),
-                    SizedBox(width: 8),
-                    Text('Khôi phục mẫu gốc', style: TextStyle(color: Colors.white)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
+        actions: _buildHeaderActions(l10n),
       ),
-      body: Consumer<LearnByHeartProvider>(
-        builder: (context, provider, _) {
-          if (provider.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
-            );
-          }
-
-          final filteredItems = provider.filteredItems;
-
-          return RefreshIndicator(
-            onRefresh: provider.loadData,
-            color: const Color(0xFF4CAF50),
-            backgroundColor: AppColors.glassCard,
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // 1. Top Dashboard Stats & Quick SRS Action
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: _buildHeroStatsCard(provider, l10n),
-                  ),
-                ),
-
-                // 2. Search & Category Filter Section
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildSearchBar(provider, l10n),
-                        const SizedBox(height: 12),
-                        _buildCategoryChips(provider, l10n),
-                        const SizedBox(height: 8),
-                        _buildStateFilterChips(provider, l10n),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // 3. Items List
-                if (filteredItems.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: _buildEmptyState(),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final item = filteredItems[index];
-                          return _buildItemCard(item, provider);
-                        },
-                        childCount: filteredItems.length,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
+      body: content,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openItemEditor(),
         backgroundColor: const Color(0xFF4CAF50),

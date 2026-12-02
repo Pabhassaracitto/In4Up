@@ -49,4 +49,6 @@
     <string name="widget_default_spotlight_header">စကားလုံး မီးမောင်းထိုး</string>
     <string name="widget_default_spotlight_empty">စာဖတ်စဉ် သို့မဟုတ် အဘိဓာန်ရှာစဉ် စကားလုံးသိမ်းပါ</string>
     <string name="widget_default_spotlight_next">နောက်တစ်လုံး</string>
+    <string name="widget_add_word_short">စကားလုံး ထည့်ပါ</string>
+    <string name="widget_add_word_desc">သင့် WordList သို့ စကားလုံးတစ်လုံး ထည့်ပါ</string>
 </resources>

@@ -49,4 +49,6 @@
     <string name="widget_default_spotlight_header">醒目生詞</string>
     <string name="widget_default_spotlight_empty">閱讀或查詞時儲存生詞即可在此顯示</string>
     <string name="widget_default_spotlight_next">換一詞</string>
+    <string name="widget_add_word_short">新增單字</string>
+    <string name="widget_add_word_desc">向 WordList 新增單字</string>
 </resources>

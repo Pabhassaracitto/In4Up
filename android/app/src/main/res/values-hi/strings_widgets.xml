@@ -49,4 +49,6 @@
     <string name="widget_default_spotlight_header">शब्द स्पॉटलाइट</string>
     <string name="widget_default_spotlight_empty">यहाँ देखने के लिए पढ़ते या खोजते समय शब्द सहेजें</string>
     <string name="widget_default_spotlight_next">अगला शब्द</string>
+    <string name="widget_add_word_short">शब्द जोड़ें</string>
+    <string name="widget_add_word_desc">अपनी WordList में शब्द जोड़ें</string>
 </resources>

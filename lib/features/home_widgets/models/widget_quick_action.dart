@@ -15,7 +15,11 @@ enum WidgetQuickActionId {
   liveCabin('live_cabin'),
   reviewDue('review_due'),
   tipitaka('tipitaka'),
-  youtube('youtube');
+  youtube('youtube'),
+
+  /// §6 (owner 2026-11-24) — thêm từ vào WordList từ màn hình chính.
+  /// Nút CỐ ĐỊNH trên Thanh Lệnh Nhanh, nhưng vẫn cho ghim riêng được.
+  addWord('add_word');
 
   const WidgetQuickActionId(this.wireKey);
 
@@ -50,6 +54,8 @@ enum WidgetQuickActionId {
         return 'Tipiṭaka';
       case WidgetQuickActionId.youtube:
         return 'YouTube';
+      case WidgetQuickActionId.addWord:
+        return 'Thêm từ';
     }
   }
 
@@ -72,6 +78,8 @@ enum WidgetQuickActionId {
         return 'Mở thẳng thư viện Kinh điển Pāli song ngữ';
       case WidgetQuickActionId.youtube:
         return 'Tìm và học nghe qua video phụ đề';
+      case WidgetQuickActionId.addWord:
+        return 'Thêm một từ vào WordList — IPA tự điền sau khi lưu';
     }
   }
 
@@ -100,6 +108,8 @@ enum WidgetQuickActionId {
         return 'in4up://nav/studio?target=tipitaka&src=widget';
       case WidgetQuickActionId.youtube:
         return 'in4up://nav/studio?target=youtube&src=widget';
+      case WidgetQuickActionId.addWord:
+        return 'in4up://action/add_word?src=widget';
     }
   }
 
@@ -122,6 +132,8 @@ enum WidgetQuickActionId {
         return 'book';
       case WidgetQuickActionId.youtube:
         return 'play';
+      case WidgetQuickActionId.addWord:
+        return 'add_word';
     }
   }
 

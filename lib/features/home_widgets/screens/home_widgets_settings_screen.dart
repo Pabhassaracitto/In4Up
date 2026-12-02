@@ -173,6 +173,8 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
         return Icons.menu_book_rounded;
       case WidgetQuickActionId.youtube:
         return Icons.ondemand_video_rounded;
+      case WidgetQuickActionId.addWord:
+        return Icons.playlist_add_rounded;
     }
   }
 
@@ -194,6 +196,8 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
         return const Color(0xFFFFD54F);
       case WidgetQuickActionId.youtube:
         return const Color(0xFFEF5350);
+      case WidgetQuickActionId.addWord:
+        return const Color(0xFF53D6BD);
     }
   }
 

@@ -97,6 +97,7 @@ import 'read_mode/write_studio_screen.dart';
 import 'settings/shell_ui_settings_screen.dart';
 import 'text_library_drawer.dart';
 import 'tools/map_tab.dart';
+import 'tools/quick_add_word_sheet.dart';
 import 'tools/review_tab.dart';
 import 'tools/stats_tab.dart';
 import 'tools/tools_overlay_v2.dart' as tools;
@@ -815,6 +816,16 @@ class _MainShellState extends State<MainShell> {
       case WidgetActionKind.voiceCapture:
         _popOverlaysToShellRoot();
         await QuickCaptureSheet.show(context);
+        return;
+      case WidgetActionKind.addWord:
+        // §6 — «+ Từ» trên Home Screen Widget. Ô nhập bật sẵn để gõ ngay;
+        // `wordHint` (nếu có) điền trước, ví dụ khi đến từ "Chia sẻ tới
+        // In4Up". IPA do `VocabularyProvider` tự điền sau khi lưu.
+        _popOverlaysToShellRoot();
+        await QuickAddWordSheet.show(
+          context,
+          initialWord: request.wordHint,
+        );
         return;
       case WidgetActionKind.ocrScan:
         _popOverlaysToShellRoot();

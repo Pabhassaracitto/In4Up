@@ -58,6 +58,23 @@
             android:textSize="13sp" />
     </LinearLayout>
 
+    <!-- §6 — thêm từ nhanh. Cố định (không nằm trong 3 ô tùy chọn): thêm từ là
+         hành động cốt lõi của app học từ, không phải lối tắt phụ. -->
+    <FrameLayout
+        android:id="@+id/btn_add_word"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginRight="6dp"
+        android:background="@drawable/bg_widget_circle_btn">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/widget_add_word_short"
+            android:src="@drawable/ic_widget_add_word" />
+    </FrameLayout>
+
     <FrameLayout
         android:id="@+id/btn_slot_1"
         android:layout_width="40dp"

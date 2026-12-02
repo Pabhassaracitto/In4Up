@@ -49,4 +49,6 @@
     <string name="widget_default_spotlight_header">වචන ඉස්මතු කිරීම</string>
     <string name="widget_default_spotlight_empty">මෙහි දැකීමට කියවන විට හෝ සොයන විට වචන සුරකින්න</string>
     <string name="widget_default_spotlight_next">ඊළඟ වචනය</string>
+    <string name="widget_add_word_short">වචනයක් එක් කරන්න</string>
+    <string name="widget_add_word_desc">ඔබේ WordList ට වචනයක් එක් කරන්න</string>
 </resources>

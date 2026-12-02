@@ -25,6 +25,10 @@ enum _WriteExerciseType {
   clozeChoice,
   rewrite,
   summary,
+
+  /// WRITE-TRANSLATE-001 — dịch một câu sang ngôn ngữ đích, so với bản dịch
+  /// của engine. Điểm mạnh: app đã có engine dịch offline nên chi phí ~0.
+  translate,
 }
 
 class WriteStudioScreen extends StatefulWidget {
@@ -65,6 +69,11 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
   /// sẵn (owner: «hiện sẵn đáp án thì đâu còn thử thách»), còn lại rõ.
   TranscriptVisibility? _transcriptOverride;
 
+  final TextEditingController _translateController = TextEditingController();
+  TranslationExerciseResult? _translateResult;
+  bool _translateBusy = false;
+  String? _translateError;
+
   DictationResult? _dictationResult;
   ClozeResult? _clozeResult;
   RewriteResult? _rewriteResult;
@@ -82,6 +91,7 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
     _dictationController.dispose();
     _rewriteController.dispose();
     _summaryController.dispose();
+    _translateController.dispose();
     _disposeBlankControllers();
     super.dispose();
   }
@@ -99,6 +109,7 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
         _WriteExerciseType.clozeChoice => WritingTaskType.cloze,
         _WriteExerciseType.rewrite => WritingTaskType.rewrite,
         _WriteExerciseType.summary => WritingTaskType.summary,
+        _WriteExerciseType.translate => WritingTaskType.translate,
       };
 
   void _ensureExerciseState(TextProvider textProvider) {
@@ -111,6 +122,8 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
         WritingTaskType.cloze => _WriteExerciseType.clozeInput,
         WritingTaskType.rewrite => _WriteExerciseType.rewrite,
         WritingTaskType.summary => _WriteExerciseType.summary,
+        // Reader không bao giờ handoff «Luyện dịch»; nếu có thì về mặc định.
+        WritingTaskType.translate => _WriteExerciseType.dictation,
       };
       _handledWritingSourceVersion = textProvider.writingSourceVersion;
     }
@@ -183,6 +196,7 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
     final text = switch (assignment.task) {
       WritingTaskType.rewrite => _rewriteController.text,
       WritingTaskType.summary => _summaryController.text,
+      WritingTaskType.translate => _translateController.text,
       _ => '',
     };
     _draftStore.save(key, text);
@@ -207,6 +221,8 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
       _rewriteController.text = draft;
     } else if (assignment.task == WritingTaskType.summary) {
       _summaryController.text = draft;
+    } else if (assignment.task == WritingTaskType.translate) {
+      _translateController.text = draft;
     }
   }
 
@@ -225,6 +241,9 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
     _dictationController.clear();
     _rewriteController.clear();
     _summaryController.clear();
+    _translateController.clear();
+    _translateResult = null;
+    _translateError = null;
     _dictationResult = null;
     _clozeResult = null;
     _rewriteResult = null;
@@ -478,7 +497,8 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
       _WriteExerciseType.clozeChoice =>
         TranscriptVisibility.blurred,
       _WriteExerciseType.rewrite ||
-      _WriteExerciseType.summary =>
+      _WriteExerciseType.summary ||
+      _WriteExerciseType.translate =>
         TranscriptVisibility.clear,
     };
   }
@@ -522,6 +542,107 @@ class _WriteStudioScreenState extends State<WriteStudioScreen> {
       // học bấm thêm một lần nữa trên icon ◐.
       _transcriptOverride = TranscriptVisibility.clear;
     });
+  }
+
+  // ── WRITE-TRANSLATE-001: Luyện dịch ───────────────────────────────────────
+
+  /// Dịch câu nguồn bằng engine hiện có, rồi so với bài làm của người học.
+  ///
+  /// Không gọi AI: `TranslationService` đã có sẵn và có cache, nên bấm lại
+  /// cùng một câu là gần như tức thì. Nếu engine lỗi, `_translateError` được
+  /// hiện dưới card — nút không được "im lặng không phản hồi".
+  Future<void> _gradeTranslation(TextProvider textProvider) async {
+    final assignment = _assignment;
+    final sourceText = assignment?.sourceText.trim() ?? '';
+    if (sourceText.isEmpty) return;
+    if (_translateBusy) return;
+
+    setState(() {
+      _translateBusy = true;
+      _translateError = null;
+    });
+
+    final target = textProvider.translationTargetLanguage.translationCode;
+    final sourceLang = _lineSourceCodeFallback(textProvider, assignment!) ??
+        LanguageDetector.detectTranslationCode(
+          assignment.contextText.trim().isEmpty
+              ? sourceText
+              : assignment.contextText,
+        );
+
+    try {
+      final result = await textProvider.translationService.translateText(
+        sourceText,
+        sourceLang: sourceLang,
+        targetLang: target,
+        // Luyện tập không được làm bẩn "Nhịp điệu học tập" của engine.
+        recordActivity: false,
+      );
+      if (!mounted) return;
+
+      if (!result.isSuccess || result.translatedText.trim().isEmpty) {
+        setState(() {
+          _translateBusy = false;
+          _translateError = result.error?.trim().isNotEmpty == true
+              ? result.error
+              : context.uiText('Không dịch được câu này. Thử lại sau.');
+        });
+        return;
+      }
+
+      final mine = _tokenizeNormalized(_translateController.text);
+      final machine = _tokenizeNormalized(result.translatedText);
+      final mineSet = mine.toSet();
+      final machineSet = machine.toSet();
+      if (mine.isEmpty) {
+        // Chưa viết gì ⇒ vẫn phải cho thấy bản máy + nói rõ vì sao không so.
+        setState(() {
+          _translateBusy = false;
+          _translateResult = TranslationExerciseResult(
+            machineTranslation: result.translatedText.trim(),
+            overlap: 0,
+            missingWords: machine,
+            extraWords: const [],
+          );
+        });
+        return;
+      }
+
+      var hits = 0;
+      for (final token in machineSet) {
+        if (mineSet.contains(token)) hits++;
+      }
+      setState(() {
+        _translateBusy = false;
+        _translateResult = TranslationExerciseResult(
+          machineTranslation: result.translatedText.trim(),
+          overlap: machineSet.isEmpty ? 0 : hits / machineSet.length,
+          missingWords: _subtractMultiset(machine, mine),
+          extraWords: _subtractMultiset(mine, machine),
+        );
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _translateBusy = false;
+        _translateError = '$error';
+      });
+    }
+  }
+
+  /// Ngôn ngữ nguồn của dòng đang làm bài (nếu dòng có metadata), để không
+  /// phải dò lại bằng thống kê ký tự khi đã biết chắc.
+  String? _lineSourceCodeFallback(
+    TextProvider textProvider,
+    WritingAssignment assignment,
+  ) {
+    final index = assignment.lineIndex;
+    if (index == null || index < 0 || index >= textProvider.lines.length) {
+      return null;
+    }
+    final code = textProvider.lines[index].sourceLanguageCode;
+    if (code == null || code.trim().isEmpty) return null;
+    return code;
   }
 
   void _checkCloze() {
@@ -1172,6 +1293,8 @@ Hãy trả về JSON hợp lệ với:
                       _buildRewriteCard(textProvider, currentLine!)
                     else if (_exerciseType == _WriteExerciseType.summary)
                       _buildSummaryCard(textProvider, currentLine!)
+                    else if (_exerciseType == _WriteExerciseType.translate)
+                      _buildTranslationCard(textProvider, currentLine!)
                     else
                       _buildClozeCard(textProvider, currentLine!),
                   ],
@@ -1343,6 +1466,7 @@ Hãy trả về JSON hợp lệ với:
       WritingTaskType.cloze => 'làm bài cloze trên câu đầu tiên',
       WritingTaskType.rewrite => 'viết lại câu đầu tiên',
       WritingTaskType.summary => 'tóm tắt câu đầu tiên',
+      WritingTaskType.translate => 'dịch câu đầu tiên',
     };
 
     return Container(
@@ -1427,6 +1551,13 @@ Hãy trả về JSON hợp lệ với:
         label: 'Tóm tắt ngắn',
         type: _WriteExerciseType.summary,
         color: const Color(0xFF81C784),
+      ),
+      // WRITE-TRANSLATE-001 — dạng thứ 6.
+      (
+        icon: Icons.translate_rounded,
+        label: 'Luyện dịch',
+        type: _WriteExerciseType.translate,
+        color: const Color(0xFF29B6F6),
       ),
     ];
 
@@ -1856,6 +1987,152 @@ Hãy trả về JSON hợp lệ với:
               context.uiText('Lỗi AI: ${facade.lastError}'),
               style: const TextStyle(color: Colors.orange, fontSize: 12),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// WRITE-TRANSLATE-001 — card «Luyện dịch».
+  ///
+  /// Bố cục theo đúng mô hình đã duyệt: câu gốc (có 2 icon nghe/mờ như các bài
+  /// khác) → ô dịch của bạn → Kiểm tra → kết quả so sánh + bản dịch của máy.
+  Widget _buildTranslationCard(TextProvider textProvider, TextItem currentLine) {
+    final result = _translateResult;
+    final target = textProvider.translationTargetLanguage;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF121827),
+        borderRadius: BorderRadius.circular(18),
+        border:
+            Border.all(color: const Color(0xFF29B6F6).withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.translate_rounded, color: Color(0xFF29B6F6)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.uiText('Luyện dịch'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF29B6F6).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '→ ${target.flag} ${target.nativeName}',
+                  style: const TextStyle(
+                    color: Color(0xFF81D4FA),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            context.uiText(
+              'Dịch câu gốc sang ngôn ngữ đích, rồi so với bản dịch của máy.',
+            ),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          const SizedBox(height: 14),
+          TranscriptCard(
+            label: context.uiText('Câu gốc'),
+            text: currentLine.content,
+            visibility: _transcriptVisibility,
+            onCycleVisibility: _cycleTranscriptVisibility,
+            onListen: () => _speakCurrentLine(textProvider),
+            onListenSlow: () => _speakCurrentLineSlowly(textProvider),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _translateController,
+            onChanged: (_) {
+              if (_translateResult != null) {
+                setState(() => _translateResult = null);
+              }
+            },
+            minLines: 3,
+            maxLines: 6,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: context.uiText('Bản dịch của bạn…'),
+              hintStyle: TextStyle(color: Colors.grey[500]),
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.04),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide:
+                    BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide:
+                    BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _translateBusy
+                      ? null
+                      : () => _gradeTranslation(textProvider),
+                  icon: _translateBusy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.compare_arrows_rounded),
+                  label: Text(context.uiText('Kiểm tra')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _translateController.clear();
+                      _translateResult = null;
+                      _translateError = null;
+                    });
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: Text(context.uiText('Làm lại')),
+                ),
+              ),
+            ],
+          ),
+          if (_translateError != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _translateError!,
+              style: const TextStyle(color: Color(0xFFFF8A65), fontSize: 12),
+            ),
+          ],
+          if (result != null) ...[
+            const SizedBox(height: 14),
+            TranslationFeedbackCard(result: result),
           ],
         ],
       ),

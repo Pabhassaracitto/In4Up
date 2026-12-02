@@ -1,6 +1,6 @@
 # Đọc / Viết / Ôn tập / Widget — mô hình trình bày & đề xuất
 
-**Trạng thái:** ĐÃ TRIỂN KHAI ĐỢT 1 + ĐỢT 2 (§1, §3, §4, §5). §2 và §6 chưa làm.
+**Trạng thái:** ĐÃ TRIỂN KHAI §1, §2, §3, §4, §5. Chỉ còn §6 (widget) chưa làm.
 **Base:** `arena/01a0251e-in4up` @ `382438c` (đã rebase)
 **Ngày:** 2026-11-24
 
@@ -13,10 +13,11 @@
 | §4 «Hiện đáp án» chấm + diff tại chỗ | `WRITE-FEEDBACK-001` | ✅ | `write_studio_widgets.dart` (`AnswerDiffView`), `write_studio_screen.dart` |
 | §4 Cloze: badge tự báo đúng/sai | `WRITE-FEEDBACK-002` | ✅ | `BlankInlineBadge.userAnswer` |
 | §5 Mini player không đè nav | `SHELL-MINI-002` | ✅ | `main_shell.dart` (`_buildShellMiniPlayer`, `bottomNavigationBar: Column`) |
-| §2 Viết: Luyện dịch | — | ⬜ chưa | — |
-| §6 Widget thêm từ | — | ⬜ chưa | — |
+| §2 Viết: Luyện dịch | `WRITE-TRANSLATE-001` | ✅ | `WritingTaskType.translate` · `_buildTranslationCard` · `TranslationExerciseResult` |
+| §6 Widget thêm từ | — | ⬜ chưa (xem §6: widget Android không chạy Dart) | — |
 
-**Test canh giữ:** `test/read_mode/write_feedback_transcript_test.dart` (21 pin).
+**Test canh giữ:** `test/read_mode/write_feedback_transcript_test.dart` (23 pin) ·
+`test/read_mode/write_translate_exercise_test.dart` (13 pin).
 **Đính chính quan trọng:** câu hỏi số 3 ở §8 là **lo vô căn cứ** — xem §1.4.
 
 Mỗi mục dưới đây: **(A) Hiện trạng tôi đo được trong mã** → **(B) Mô hình đề

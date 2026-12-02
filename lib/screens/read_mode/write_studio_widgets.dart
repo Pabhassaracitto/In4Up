@@ -130,6 +130,7 @@ class WritingSourceHandoffCard extends StatelessWidget {
       WritingTaskType.cloze => 'Điền từ',
       WritingTaskType.rewrite => 'Viết lại ý',
       WritingTaskType.summary => 'Tóm tắt ngắn',
+      WritingTaskType.translate => 'Luyện dịch',
     };
 
     return Container(
@@ -1186,6 +1187,138 @@ class _TranscriptIconButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// WRITE-TRANSLATE-001 — kết quả của một lượt «Luyện dịch».
+///
+/// Không cần AI: so bản dịch của người học với bản dịch của máy bằng đúng hai
+/// thước đo đã có sẵn trong file này (`missingWords`/`extraWords` kiểu chép
+/// chính tả + độ sát chữ). Đây là *gợi ý*, không phải điểm số tuyệt đối —
+/// nhiều bản dịch đúng vẫn khác chữ, nên nhãn phải nói rõ điều đó.
+class TranslationExerciseResult {
+  final String machineTranslation;
+
+  /// Tỉ lệ từ của bản máy có mặt trong bản của người học (0..1).
+  final double overlap;
+
+  /// Từ có trong bản máy mà người học thiếu.
+  final List<String> missingWords;
+
+  /// Từ người học thêm vào mà bản máy không có — KHÔNG chắc là sai, chỉ là
+  /// khác; hiển thị trung tính.
+  final List<String> extraWords;
+
+  const TranslationExerciseResult({
+    required this.machineTranslation,
+    required this.overlap,
+    required this.missingWords,
+    required this.extraWords,
+  });
+
+  String get label {
+    if (overlap >= 0.90) return 'Rất sát bản dịch máy';
+    if (overlap >= 0.70) return 'Khá sát · còn vài chỗ khác';
+    if (overlap >= 0.40) return 'Đúng ý một phần';
+    return 'Khác nhiều · xem lại từng cụm';
+  }
+
+  Color get color {
+    if (overlap >= 0.90) return const Color(0xFF81C784);
+    if (overlap >= 0.70) return const Color(0xFF4CAF50);
+    if (overlap >= 0.40) return const Color(0xFFFFB300);
+    return const Color(0xFFFF7043);
+  }
+}
+
+/// Hiển thị kết quả luyện dịch: bản của bạn, bản máy, từ thiếu, và một dòng
+/// nhắc rằng đây là *gợi ý* chứ không phải bảng điểm.
+class TranslationFeedbackCard extends StatelessWidget {
+  const TranslationFeedbackCard({super.key, required this.result});
+
+  final TranslationExerciseResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: result.color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: result.color.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.compare_arrows_rounded, size: 18, color: result.color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.uiText(result.label),
+                  style: TextStyle(
+                    color: result.color,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              ScorePill(score: result.overlap, accent: result.color),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            context.uiText('Bản dịch máy'),
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
+          ),
+          const SizedBox(height: 3),
+          SelectableText(
+            result.machineTranslation,
+            style: const TextStyle(
+              color: AppColors.ivory,
+              fontSize: 14,
+              height: 1.45,
+            ),
+          ),
+          if (result.missingWords.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.error_outline_rounded,
+                    size: 14, color: Color(0xFFFF8A65)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${context.uiText('Cụm máy có mà bạn thiếu:')} '
+                    '${result.missingWords.take(8).join(' · ')}',
+                    style: const TextStyle(
+                      color: Color(0xFFFFAB91),
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            context.uiText(
+              'Đây là gợi ý so khớp với bản dịch máy, không phải điểm số: '
+              'nhiều cách dịch đúng vẫn dùng từ khác.',
+            ),
+            style: const TextStyle(
+              color: Colors.white38,
+              fontSize: 11,
+              height: 1.4,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -141,6 +141,7 @@ class _MainShellState extends State<MainShell> {
   /// MASCOT-004: bong bóng Sara hiển thị hay không (Cài đặt qua sheet «Ẩn
   /// linh vật» — prefs sync `getSetting`, mặc định HIỆN).
   bool _mascotBubbleVisible = true;
+  bool _mascotPaletteOpen = false;
 
   // ===== MASCOT-008 — Tour GlobalKeys: widget thật mà tour tô sáng. =====
   // Tên key trùng `targetKey` trong mascot_tour_registry.dart.
@@ -1259,7 +1260,14 @@ class _MainShellState extends State<MainShell> {
     );
 
     if (!mounted || toolId == null) return;
-    await _storage.recordQuickActionUsage(toolId);
+    if (toolId == 'mascot_palette') {
+      // Ghi thống kê không được giữ bảng tìm kiếm chờ I/O của storage.
+      unawaited(_storage.recordQuickActionUsage(toolId).catchError((Object e) {
+        debugPrint('MASCOT-002: ghi thống kê lỗi ($e)');
+      }));
+    } else {
+      await _storage.recordQuickActionUsage(toolId);
+    }
     // MASCOT-002 nâng cấp (máy thật 2026-11-29): đợi route overlay tools gỡ
     // bỏ hẳn (frame hiện tại flush xong) rồi mới mở màn đích — push ngay
     // khi pop có thể treo route mới trên Android («Mở nhanh» bị đơ).
@@ -1768,6 +1776,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _handleTool(String toolId) async {
+    // Palette không phụ thuộc VocabularyProvider hoặc navigator của tool khác.
+    if (toolId == 'mascot_palette') {
+      await _openMascotPalette();
+      return;
+    }
     final nav = Navigator.of(context);
     final vocabProvider = context.read<VocabularyProvider>();
     final l10n = AppLocalizations.of(context);
@@ -1784,10 +1797,6 @@ class _MainShellState extends State<MainShell> {
     }
 
     switch (toolId) {
-      case 'mascot_palette':
-        // MASCOT-002: palette «Mở nhanh» của linh vật Sara.
-        await _openMascotPalette();
-        return;
       case 'live_cabin':
         nav.push(
           MaterialPageRoute(
@@ -1992,32 +2001,29 @@ class _MainShellState extends State<MainShell> {
   /// Mở palette «Mở nhanh»: tìm kiếm hợp nhất tab/mode/tool + tệp gần đây +
   /// âm thanh; thực thi qua cùng cơ chế quick actions (hub/_handleTool).
   ///
-  /// MASCOT-002 nâng cấp (báo lỗi máy thật 2026-11-29: bấm «Mở nhanh» trong
-  /// Tools bị đơ/không ra gì): (a) đợi frame hiện tại flush xong — route
-  /// tools overlay/chat sheet đã gỡ bỏ HẲN trước khi push dialog palette
-  /// (push-during-pop trên Android có thể treo route mới); (b) nạp dữ liệu
-  /// phụ (tệp gần đây/âm thanh) có timeout — kho lớn trên máy thật không
-  /// được phép giữ palette ngoài màn hình; (c) lỗi nào cũng có fallback
-  /// (palette vẫn mở với mục lõi) — không bao giờ bấm xong im lặng.
+  /// Không chờ tệp/âm thanh trước khi hiện bảng; chúng được bổ sung sau
+  /// frame đầu. Chặn nhiều lời gọi đồng thời từ tools và chat Sara.
   Future<void> _openMascotPalette() async {
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    List<MascotSearchEntry>? entries;
-    try {
-      entries = await _buildPaletteEntries();
-    } catch (e) {
-      debugPrint('MASCOT-002: nạp mục palette lỗi — mở với mục lõi ($e)');
-      entries = null;
-    }
-    if (!mounted) return;
+    if (_mascotPaletteOpen) return;
+    _mascotPaletteOpen = true;
     String? actionId;
     try {
-      actionId = await showMascotPalette(context, entries: entries ?? const []);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final entries = _buildPaletteEntries();
+      actionId = await showMascotPalette(
+        context,
+        entries: entries,
+        loadAdditionalEntries: _loadAdditionalPaletteEntries,
+      );
     } catch (e) {
       debugPrint('MASCOT-002: mở palette lỗi ($e)');
-      if (!mounted) return;
-      _showWorkspaceSnack(context.uiText('Không mở được «Mở nhanh»'));
+      if (mounted) {
+        _showWorkspaceSnack(context.uiText('Không mở được «Mở nhanh»'));
+      }
       return;
+    } finally {
+      _mascotPaletteOpen = false;
     }
     if (!mounted || actionId == null || actionId.isEmpty) return;
     await _executeMascotAction(actionId);
@@ -2027,11 +2033,10 @@ class _MainShellState extends State<MainShell> {
   /// nên đã i18n; boost theo usage + ngữ cảnh tab hiện tại (khuôn
   /// `_quickActionScore`). Tệp/âm thanh chỉ thêm khi có định danh nguồn thật
   /// (quy tắc vàng 3 — không chế tạo đường dẫn).
-  Future<List<MascotSearchEntry>> _buildPaletteEntries() async {
+  List<MascotSearchEntry> _buildPaletteEntries() {
     final l10n = AppLocalizations.of(context);
     final toolById = _buildToolById(context);
-    final audioLibrary = context.read<AudioLibraryProvider>();
-    final entries = <MascotSearchEntry>[
+    return <MascotSearchEntry>[
       // Tab chính — cùng nhãn bottom nav.
       MascotSearchEntry(
         id: 'tab_home',
@@ -2100,16 +2105,34 @@ class _MainShellState extends State<MainShell> {
             boost: _paletteToolBoost(tool.id),
           ),
     ];
+  }
 
-    // Tệp gần đây (tab Đọc) — chỉ mục local có đường dẫn thật. Timeout 800
-    // ms: kho lớn trên máy thật không được phép giữ palette ngoài màn hình
-    // (báo lỗi «bấm vô bị đưng, lag» 2026-11-29) — quá hạn thì palette mở
-    // thiếu mục phụ, không treo.
+  Future<List<MascotSearchEntry>> _loadAdditionalPaletteEntries() async {
+    final entries = <MascotSearchEntry>[];
+    // Chụp dữ liệu provider trước await, không dùng context khi đã dispose.
+    try {
+      final audioEntries = context.read<AudioLibraryProvider>().firstEntries(40);
+      for (final audio in audioEntries) {
+        if (audio.uri.isEmpty) continue;
+        entries.add(MascotSearchEntry(
+          id: 'audio:${audio.libraryId}',
+          kind: MascotSearchKind.audio,
+          title: audio.title,
+          subtitle: audio.artist,
+          boost: 0.25,
+        ));
+      }
+    } catch (e) {
+      debugPrint('MASCOT-002: nạp thư viện âm thanh lỗi ($e)');
+    }
+
+    // Tệp gần đây (tab Đọc) — chỉ dùng định danh và đường dẫn thật.
+    // I/O lỗi hoặc chậm không ảnh hưởng các mục lõi đã hiển thị.
     try {
       final recents = await RecentFilesService()
           .getAll()
           .timeout(const Duration(milliseconds: 800));
-      for (final file in recents) {
+      for (final file in recents.take(30)) {
         final path = file.localPath;
         if (path == null || path.isEmpty) continue;
         if (file.type != RecentFileType.localText &&
@@ -2126,24 +2149,6 @@ class _MainShellState extends State<MainShell> {
       }
     } catch (e) {
       debugPrint('MASCOT-002: nạp tệp gần đây lỗi ($e)');
-    }
-
-    // Âm thanh trong thư viện — mở qua PlayerProvider.loadSong (cùng đường
-    // với Kho media YouTube: nạp trước, mở tab Nghe sau). Trần 40 mục để
-    // palette nhẹ với thư viện lớn.
-    try {
-      for (final audio in audioLibrary.entries.take(40)) {
-        if (audio.uri.isEmpty) continue;
-        entries.add(MascotSearchEntry(
-          id: 'audio:${audio.libraryId}',
-          kind: MascotSearchKind.audio,
-          title: audio.title,
-          subtitle: audio.artist,
-          boost: 0.25,
-        ));
-      }
-    } catch (e) {
-      debugPrint('MASCOT-002: nạp thư viện âm thanh lỗi ($e)');
     }
 
     return entries;

@@ -33,6 +33,10 @@ class AudioLibraryProvider extends ChangeNotifier {
   String? _error;
 
   List<AudioLibraryEntry> get entries => List.unmodifiable(_entries);
+
+  /// A bounded snapshot for surfaces that only show a few suggestions.
+  List<AudioLibraryEntry> firstEntries(int limit) =>
+      List.unmodifiable(_entries.take(limit));
   List<AudioPlaylist> get playlists => List.unmodifiable(_playlists);
   bool get isLoaded => _loaded;
   bool get isScanning => _scanning;

@@ -12,6 +12,7 @@ class WordDetailSheet extends StatelessWidget {
   final MemoryItem item;
   final VoidCallback? onDelete;
   final VoidCallback? onPlayAudio;
+  final VoidCallback? onEdit;
   final ValueChanged<MemoryItem>? onUpdate;
 
   const WordDetailSheet({
@@ -19,6 +20,7 @@ class WordDetailSheet extends StatelessWidget {
     required this.item,
     this.onDelete,
     this.onPlayAudio,
+    this.onEdit,
     this.onUpdate,
   });
 
@@ -28,6 +30,7 @@ class WordDetailSheet extends StatelessWidget {
     required MemoryItem item,
     VoidCallback? onDelete,
     VoidCallback? onPlayAudio,
+    VoidCallback? onEdit,
     ValueChanged<MemoryItem>? onUpdate,
   }) {
     HapticFeedback.mediumImpact();
@@ -41,6 +44,7 @@ class WordDetailSheet extends StatelessWidget {
           item: item,
           onDelete: onDelete,
           onPlayAudio: onPlayAudio,
+          onEdit: onEdit,
           onUpdate: onUpdate,
         ),
       ),
@@ -55,7 +59,7 @@ class WordDetailSheet extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(maxHeight: screenHeight * 0.85),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D0D1A),
+        color: AppColors.surfaceModal,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
           top: BorderSide(
@@ -187,19 +191,47 @@ class WordDetailSheet extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   // ===== AUDIO BUTTON =====
-                  if (item.audioPath != null && onPlayAudio != null) ...[
+                  if (onPlayAudio != null) ...[
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         onPressed: onPlayAudio,
-                        icon: const Icon(Icons.volume_up, size: 18),
+                        icon: const Icon(Icons.volume_up_rounded, size: 18),
                         label: const Text('Nghe phát âm'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF2196F3),
+                          foregroundColor: const Color(0xFF64B5F6),
                           side: BorderSide(
-                            color: Color(0xFF2196F3).withValues(alpha: 0.3),
+                            color: const Color(0xFF64B5F6).withValues(alpha: 0.35),
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // ===== EDIT BUTTON =====
+                  if (onEdit != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onEdit!();
+                        },
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Chỉnh sửa thẻ nhớ'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.accentRemember,
+                          side: BorderSide(
+                            color: AppColors.accentRemember.withValues(alpha: 0.35),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          minimumSize: const Size.fromHeight(44),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -461,7 +493,7 @@ class WordDetailSheet extends StatelessWidget {
                     child: Center(
                       child: Text(
                         stage.emoji,
-                        style: TextStyle(fontSize: isCurrent ? 16 : 10),
+                        style: TextStyle(fontSize: isCurrent ? 16 : 11),
                       ),
                     ),
                   ),

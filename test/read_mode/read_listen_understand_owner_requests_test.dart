@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/language/app_ui_translations.dart';
+import 'package:in4up/core/language/generated_priority_native_pack.dart';
 
 void main() {
   final understand =
@@ -233,5 +235,121 @@ void main() {
     expect(storage, contains('WordColorStyle _wordColorStyle = WordColorStyle.textOnly'));
     expect(storage, contains('reader_show_color_mode_details'));
     expect(colored, contains('_colorModeDetailLabel(word, colorMode)'));
+  });
+
+  group('I4U Design 2 P0 — Tab Hiểu & Tab Nhớ chuẩn Apple HIG (PLAN-063 / ADR-0069)', () {
+    test('Tab Hiểu: ẩn ShellMiniPlayer lặp, nối onLineLongPress, tạo LRC tại chỗ & thanh 5 điểm chạm tĩnh >= 44pt', () {
+      final understandScreen =
+          File('lib/screens/understand_mode/understand_mode_screen.dart')
+              .readAsStringSync();
+      final speedChip =
+          File('lib/screens/understand_mode/widgets/speed_chip.dart')
+              .readAsStringSync();
+
+      expect(shell, contains('if (_currentTab == _PrimaryTab.understand)'));
+      expect(shell, contains('showingUnderstandPlayer'));
+      expect(understandScreen, contains('onLineLongPress:'));
+      expect(understandScreen, contains('_loopSentenceFromLrcLine'));
+      expect(understandScreen, contains("Key('understand-missing-lrc-view')"));
+      expect(understandScreen, isNot(contains('Hãy tạo LRC từ Tab Nghe')));
+      expect(understandScreen, contains("Key('understand-studio-5slot-bar')"));
+      expect(understandScreen, contains("Key('understand-studio-ab-loop')"));
+      expect(understandScreen, isNot(contains('scrollDirection: Axis.horizontal')));
+      expect(speedChip, contains('BoxConstraints(minWidth: 44, minHeight: 44)'));
+    });
+
+    test('Tab Nhớ: tách loa từng thẻ khỏi Tự đọc toàn cục, nối lại 3 sheet mồ côi, Undo xóa & khử 0xFF0D0D1A', () {
+      final topBar =
+          File('lib/screens/memory_mode/widgets/memory_top_bar.dart')
+              .readAsStringSync();
+      final cardWidget =
+          File('lib/screens/memory_mode/widgets/memory_card_widget.dart')
+              .readAsStringSync();
+      final gardenView =
+          File('lib/screens/memory_mode/widgets/memory_garden_view.dart')
+              .readAsStringSync();
+      final listView =
+          File('lib/screens/memory_mode/widgets/memory_list_view.dart')
+              .readAsStringSync();
+      final presenter =
+          File('lib/screens/memory_mode/widgets/flashcard_presenter.dart')
+              .readAsStringSync();
+      final wordDetail =
+          File('lib/screens/memory_mode/sheets/word_detail_sheet.dart')
+              .readAsStringSync();
+      final reviewSettings =
+          File('lib/screens/memory_mode/sheets/review_settings_sheet.dart')
+              .readAsStringSync();
+      final statsSheet =
+          File('lib/screens/memory_mode/sheets/memory_stats_sheet.dart')
+              .readAsStringSync();
+      final painter =
+          File('lib/screens/memory_mode/painters/garden_painter.dart')
+              .readAsStringSync();
+
+      // Loa cục bộ trên từng thẻ gọi speakOnce, còn công tắc toàn cục nằm ở TopBar.
+      expect(cardWidget, contains('MemoryVocabAudio.instance.speakOnce(word)'));
+      expect(cardWidget, isNot(contains('MemoryVocabAudio.instance.toggleFor')));
+      expect(topBar, contains("Key('memory-top-auto-read')"));
+      expect(topBar, contains("Key('memory-top-review-settings')"));
+      expect(topBar, contains("Key('memory-top-stats')"));
+
+      // Cả 3 sheet mồ côi đã được nối sống lại + Undo khi xóa + lưới O(N).
+      expect(gardenView, contains('buildAdaptiveGardenRows(items)'));
+      expect(gardenView, isNot(contains('_DueIndicator')));
+      expect(gardenView, contains('WordDetailSheet.show('));
+      expect(gardenView, contains('controller.restoreItem('));
+      expect(listView, contains('WordDetailSheet.show('));
+      expect(listView, contains('controller.restoreItem('));
+      expect(presenter, contains("Key('memory-review-settings')"));
+      expect(presenter, contains('showMeaningFirst: controller.showMeaningFirst'));
+
+      // Toàn bộ memory_mode đã khử mã màu nền tím đen 0xFF0D0D1A cũ.
+      for (final src in [wordDetail, reviewSettings, statsSheet, painter]) {
+        expect(src, isNot(contains('0xFF0D0D1A')));
+      }
+    });
+
+    test('Quy tắc vàng #5 — toàn bộ chuỗi mới của Design 2 P0 phủ đủ 8 ngôn ngữ ưu tiên', () {
+      const locales = ['en', 'hi', 'zh', 'zh_TW', 'si', 'my', 'th', 'ja'];
+      const keys = [
+        'Hạt giống',
+        'Hoa',
+        'Ôn nhanh',
+        'Lặp lại ngắt quãng',
+        'Tắt tự đọc từ vựng',
+        'Bật tự đọc từ vựng',
+        'Chế độ Vườn',
+        'Chế độ Danh sách',
+        'Đã xóa "{value0}" khỏi vườn',
+        'Thêm âm thanh',
+        'Thêm văn bản',
+        'Văn bản chưa có mốc thời gian (LRC)',
+        'Đã lặp câu đã chọn',
+        'Tua lùi 10 giây',
+        'Tua tới 10 giây',
+        'Cách đặt lặp A–B',
+        'Nhấn giữ câu muốn lặp',
+      ];
+      for (final key in keys) {
+        final entry = generatedPriorityNativePack[key];
+        expect(entry, isNotNull, reason: 'Thiếu pack cho "$key"');
+        for (final locale in locales) {
+          expect(
+            (entry![locale] ?? '').trim().isNotEmpty,
+            isTrue,
+            reason: '"$key" thiếu locale $locale',
+          );
+        }
+      }
+      expect(
+        AppUITranslations.translate('Đã xóa "serenity" khỏi vườn', 'en'),
+        'Removed "serenity" from garden',
+      );
+      expect(
+        AppUITranslations.translate('sau 5 ngày', 'en'),
+        'in 5 days',
+      );
+    });
   });
 }

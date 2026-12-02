@@ -159,4 +159,20 @@ class MemoryVocabAudio {
       await _speakWord(word);
     }
   }
+
+  /// ADR-0069 (D2) — công tắc toàn cục «Tự đọc» trên MemoryTopBar: bật/tắt
+  /// trạng thái xuyên Vườn & Danh sách, không gắn nhầm vào nút loa từng thẻ.
+  Future<void> toggleAutoRead() async {
+    await ensureLoaded();
+    await setAutoRead(!autoRead.value);
+  }
+
+  /// ADR-0069 (D2) — hành động cục bộ trên từng thẻ/dòng: luôn phát ngay từ
+  /// được chạm mà KHÔNG đảo ngược trạng thái [autoRead] của cả khu vườn.
+  Future<void> speakOnce(String word) async {
+    final trimmed = word.trim();
+    if (trimmed.isEmpty) return;
+    await _stopFuture;
+    await _speakWord(trimmed);
+  }
 }

@@ -7,6 +7,8 @@ import '../controllers/memory_controller.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
 import '../services/memory_vocab_audio.dart';
+import '../sheets/word_detail_sheet.dart';
+import 'flashcard_presenter.dart' show showEditMemoryCardDialog;
 
 class MemoryListView extends StatelessWidget {
   const MemoryListView({super.key});
@@ -24,30 +26,72 @@ class MemoryListView extends StatelessWidget {
             final item = items[index];
             return _MemoryListTile(
               item: item,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                // AUDIT v1.30.1 (mục 8): tự đọc khi chọn dòng (cùng công tắc
-                // với vườn nhớ).
-                if (MemoryVocabAudio.instance.autoRead.value) {
-                  speakMemoryVocab(item.word);
-                }
-              },
-              onDismissed: () => controller.removeItem(item.id),
+              onSpeak: () => MemoryVocabAudio.instance.speakOnce(item.word),
+              onTap: () => _openDetail(context, controller, item),
+              onDismissed: () => _deleteWithUndo(context, controller, item),
             );
           },
         );
       },
     );
   }
+
+  void _openDetail(
+    BuildContext context,
+    MemoryController controller,
+    MemoryItem item,
+  ) {
+    HapticFeedback.selectionClick();
+    if (MemoryVocabAudio.instance.autoRead.value) {
+      speakMemoryVocab(item.word);
+    }
+    WordDetailSheet.show(
+      context,
+      item: item,
+      onPlayAudio: () => MemoryVocabAudio.instance.speakOnce(item.word),
+      onEdit: () => showEditMemoryCardDialog(context, item, controller),
+      onDelete: () => _deleteWithUndo(context, controller, item),
+    );
+  }
+
+  void _deleteWithUndo(
+    BuildContext context,
+    MemoryController controller,
+    MemoryItem item,
+  ) {
+    final originalIndex =
+        controller.allItems.indexWhere((entry) => entry.id == item.id);
+    controller.removeItem(item.id);
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(context.uiText('Đã xóa "${item.word}" khỏi vườn')),
+        action: SnackBarAction(
+          label: context.uiText('Hoàn tác'),
+          onPressed: () {
+            controller.restoreItem(
+              item,
+              index: originalIndex >= 0 ? originalIndex : null,
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class _MemoryListTile extends StatelessWidget {
   final MemoryItem item;
+  final VoidCallback onSpeak;
   final VoidCallback onTap;
   final VoidCallback onDismissed;
 
   const _MemoryListTile({
     required this.item,
+    required this.onSpeak,
     required this.onTap,
     required this.onDismissed,
   });
@@ -107,9 +151,9 @@ class _MemoryListTile extends StatelessWidget {
                     if (item.meaning != null)
                       Text(
                         item.meaning!,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: Colors.grey[500],
+                          color: Colors.white70,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -117,6 +161,33 @@ class _MemoryListTile extends StatelessWidget {
                   ],
                 ),
               ),
+              Tooltip(
+                message: context.uiText('Nghe phát âm'),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onSpeak,
+                  child: ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                    child: Center(
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: stage.primaryColor.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.volume_up_rounded,
+                          size: 16,
+                          color: stage.primaryColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -133,14 +204,14 @@ class _MemoryListTile extends StatelessWidget {
                       'Cần ôn',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Color(0xFFFF5252),
+                        color: Color(0xFFFF6B6B),
                         fontWeight: FontWeight.bold,
                       ),
                     )
                   else if (item.nextReviewAt != null)
                     Text(
-                      _formatNextReview(item.nextReviewAt!),
-                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                      _formatNextReview(context, item.nextReviewAt!),
+                      style: TextStyle(fontSize: 11, color: Colors.grey[400]),
                     ),
                 ],
               ),
@@ -151,10 +222,11 @@ class _MemoryListTile extends StatelessWidget {
     );
   }
 
-  String _formatNextReview(DateTime next) {
+  String _formatNextReview(BuildContext context, DateTime next) {
     final diff = next.difference(DateTime.now());
-    if (diff.inDays > 0) return '${diff.inDays}d';
-    if (diff.inHours > 0) return '${diff.inHours}h';
-    return '${diff.inMinutes}m';
+    if (diff.inDays > 0) return context.uiText('sau ${diff.inDays} ngày');
+    if (diff.inHours > 0) return context.uiText('sau ${diff.inHours} giờ');
+    final mins = diff.inMinutes < 1 ? 1 : diff.inMinutes;
+    return context.uiText('sau $mins phút');
   }
 }

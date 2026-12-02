@@ -123,8 +123,11 @@ class MemoryItem {
   }
 
   // ==================== VISUAL PROPERTIES ====================
+  /// ADR-0069 (D4): sàn chữ động >= 12.0sp (trên ngưỡng cứng 11.0sp toàn repo)
+  /// kể cả khi từ đã ở giai đoạn [MemoryStage.bloom] và [urgencyScore] = 0.
   double getFontSize(double baseFontSize) {
-    return baseFontSize * stage.fontScale * (0.85 + urgencyScore * 0.3);
+    return (baseFontSize * stage.fontScale * (0.85 + urgencyScore * 0.3))
+        .clamp(12.0, 28.0);
   }
 
   Color get displayColor {

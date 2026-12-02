@@ -7,6 +7,9 @@ import 'package:provider/provider.dart';
 import '../../../widgets/sync_status_badge.dart';
 import '../controllers/memory_controller.dart';
 import '../models/review_session.dart';
+import '../services/memory_vocab_audio.dart';
+import '../sheets/memory_stats_sheet.dart';
+import '../sheets/review_settings_sheet.dart';
 
 class MemoryTopBar extends StatelessWidget {
   const MemoryTopBar({super.key});
@@ -17,14 +20,12 @@ class MemoryTopBar extends StatelessWidget {
     final stats = controller.stats;
 
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: AppColors.surfaceElevated,
         border: Border(
-          bottom: BorderSide(
-            color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
-          ),
+          bottom: BorderSide(color: AppColors.borderSubtle),
         ),
       ),
       child: Row(
@@ -33,7 +34,7 @@ class MemoryTopBar extends StatelessWidget {
             current: controller.viewMode,
             onChanged: controller.setViewMode,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -52,7 +53,7 @@ class MemoryTopBar extends StatelessWidget {
                   const SizedBox(width: 6),
                   _ReviewChip(
                     icon: Icons.local_fire_department,
-                    label: 'Nhồi',
+                    label: 'Ôn nhanh',
                     color: const Color(0xFFFF9800),
                     onTap: () {
                       HapticFeedback.mediumImpact();
@@ -72,26 +73,78 @@ class MemoryTopBar extends StatelessWidget {
                       controller.startReview(mode: ReviewMode.difficult);
                     },
                   ),
+                  const SizedBox(width: 6),
+                  _TopBarIconBtn(
+                    key: const Key('memory-top-stats'),
+                    icon: Icons.bar_chart_rounded,
+                    tooltip: context.uiText('Thống kê Vườn Nhớ'),
+                    onTap: () {
+                      MemoryStatsSheet.show(context, stats: stats);
+                    },
+                  ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
+          ValueListenableBuilder<bool>(
+            valueListenable: MemoryVocabAudio.instance.autoRead,
+            builder: (context, autoRead, _) {
+              return _TopBarIconBtn(
+                key: const Key('memory-top-auto-read'),
+                icon: autoRead
+                    ? Icons.record_voice_over_rounded
+                    : Icons.voice_over_off_rounded,
+                active: autoRead,
+                tooltip: context.uiText(
+                  autoRead ? 'Tắt tự đọc từ vựng' : 'Bật tự đọc từ vựng',
+                ),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  MemoryVocabAudio.instance.toggleAutoRead();
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 4),
+          _TopBarIconBtn(
+            key: const Key('memory-top-review-settings'),
+            icon: Icons.tune_rounded,
+            tooltip: context.uiText('Cài đặt ôn tập'),
+            onTap: () {
+              ReviewSettingsSheet.show(
+                context,
+                totalDue: stats.dueToday,
+                totalItems: stats.totalItems,
+                stageDistribution: stats.stageDistribution,
+                initialShowMeaningFirst: controller.showMeaningFirst,
+                initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
+                onShowMeaningFirstChanged: controller.setShowMeaningFirst,
+                onAllowRateBeforeFlipChanged: controller.setAllowRateBeforeFlip,
+                onStart: (settings) {
+                  controller.startReview(
+                    mode: settings.mode,
+                    maxCards: settings.maxCards,
+                    stageFilter: settings.stageFilter,
+                    shuffle: settings.shuffle,
+                    showMeaningFirst: settings.showMeaningFirst,
+                    allowRateBeforeFlip: settings.allowRateBeforeFlip,
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 4),
           const SyncStatusBadge(),
-          const SizedBox(width: 6),
-          GestureDetector(
+          const SizedBox(width: 4),
+          _TopBarIconBtn(
+            key: const Key('memory-top-sort'),
+            icon: Icons.sort_rounded,
+            tooltip: context.uiText('Sắp xếp'),
             onTap: () {
               HapticFeedback.selectionClick();
               _showSortMenu(context, controller);
             },
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.sort, size: 18, color: Colors.white70),
-            ),
           ),
         ],
       ),
@@ -201,12 +254,16 @@ class _ViewToggle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _ToggleBtn(
+            key: const Key('memory-view-garden'),
             icon: Icons.grid_view,
+            tooltip: context.uiText('Chế độ Vườn'),
             isSelected: current == MemoryViewMode.garden,
             onTap: () => onChanged(MemoryViewMode.garden),
           ),
           _ToggleBtn(
+            key: const Key('memory-view-list'),
             icon: Icons.list,
+            tooltip: context.uiText('Chế độ Danh sách'),
             isSelected: current == MemoryViewMode.list,
             onTap: () => onChanged(MemoryViewMode.list),
           ),
@@ -218,34 +275,92 @@ class _ViewToggle extends StatelessWidget {
 
 class _ToggleBtn extends StatelessWidget {
   final IconData icon;
+  final String tooltip;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _ToggleBtn({
+    super.key,
     required this.icon,
+    required this.tooltip,
     required this.isSelected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? Color(0xFF4CAF50).withValues(alpha: 0.2)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? const Color(0xFF4CAF50).withValues(alpha: 0.2)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: isSelected ? const Color(0xFF4CAF50) : Colors.grey,
+            ),
+          ),
         ),
-        child: Icon(
-          icon,
-          size: 16,
-          color: isSelected ? const Color(0xFF4CAF50) : Colors.grey,
+      ),
+    );
+  }
+}
+
+class _TopBarIconBtn extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _TopBarIconBtn({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.active = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active
+                  ? const Color(0xFF4CAF50).withValues(alpha: 0.20)
+                  : Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: active
+                  ? Border.all(
+                      color: const Color(0xFF4CAF50).withValues(alpha: 0.45),
+                    )
+                  : null,
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: active ? const Color(0xFF66BB6A) : Colors.white70,
+            ),
+          ),
         ),
       ),
     );
@@ -270,46 +385,53 @@ class _ReviewChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: color.withValues(alpha: 0.28)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: color.withValues(alpha: 0.28)),
             ),
-            if (count != null && count! > 0) ...[
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  context.uiText('$count'),
-                  style: const TextStyle(
-                    color: Colors.white,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-            ],
-          ],
+                if (count != null && count! > 0) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      context.uiText('$count'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

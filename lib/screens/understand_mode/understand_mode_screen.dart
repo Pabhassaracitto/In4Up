@@ -356,8 +356,8 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                   : hasAudio
                       ? 'Cần thêm văn bản'
                       : hasText
-                          ? 'Cần thêm audio'
-                          : 'Cần cả audio và text',
+                          ? 'Cần thêm âm thanh'
+                          : 'Cần cả âm thanh và văn bản',
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -366,7 +366,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              'Chế độ Hiểu kết hợp audio với text để học hiệu quả',
+              'Chế độ Hiểu kết hợp âm thanh với văn bản để học hiệu quả',
               style: TextStyle(color: Colors.grey[500]),
               textAlign: TextAlign.center,
             ),
@@ -374,7 +374,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             if (!hasAudio)
               QuickButton(
                 icon: Icons.headphones,
-                label: 'Thêm Audio',
+                label: 'Thêm âm thanh',
                 color: const Color(0xFF6C63FF),
                 onTap: () {
                   HapticFeedback.mediumImpact();
@@ -385,7 +385,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               if (!hasAudio) const SizedBox(height: 12),
               QuickButton(
                 icon: Icons.menu_book,
-                label: 'Thêm Text',
+                label: 'Thêm văn bản',
                 color: const Color(0xFF2196F3),
                 onTap: () {
                   HapticFeedback.mediumImpact();
@@ -524,13 +524,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 child: Consumer2<UnderstandProvider, KaraokeSettingsProvider>(
                   builder: (context, provider, karaoke, _) {
                     if (provider.lrcLines.isEmpty) {
-                      return const Center(
-                        child: Text(
-                          'Chưa có nội dung\nHãy tạo LRC từ Tab Nghe',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      );
+                      return _buildMissingLrcState(context, textProvider);
                     }
                     return KaraokeTranscriptView(
                       key: const ValueKey('understand-karaoke-view'),
@@ -546,6 +540,12 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                       ),
                       onLineTap: (line) =>
                           context.read<PlayerProvider>().seek(line.timestamp),
+                      onLineLongPress: (line) => _loopSentenceFromLrcLine(
+                        context,
+                        player,
+                        provider.lrcLines,
+                        line,
+                      ),
                     );
                   },
                 ),
@@ -558,109 +558,324 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     );
   }
 
-  Widget _buildQuickControls(PlayerProvider player, TextProvider textProvider) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
-        ),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const ClampingScrollPhysics(),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.replay_10),
-              color: Colors.white70,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed: () => player.replay10(),
-            ),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(
-                color: Color(0xFFFFB300).withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                icon: Icon(player.isPlaying ? Icons.pause : Icons.play_arrow),
-                color: const Color(0xFFFFB300),
-                iconSize: 26,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                onPressed: () => player.togglePlayPause(),
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.forward_10),
-              color: Colors.white70,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed: () => player.forward10(),
-            ),
-            const SizedBox(width: 12),
-            if (player.isLooping)
-              GestureDetector(
-                onTap: () => showLoopControlSheet(context, player),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Color(0xFF4CAF50).withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Color(0xFF4CAF50).withValues(alpha: 0.5),
+  /// ADR-0069 (D5) — khép kín ngõ cụt khi người học nạp tệp văn bản thuần
+  /// (`.txt`, `.md`, `.docx`) kèm âm thanh nhưng chưa có mốc thời gian LRC:
+  /// cho phép tạo/sửa LRC trực tiếp ngay tại Tab Hiểu và vẫn đọc được văn bản.
+  Widget _buildMissingLrcState(
+    BuildContext context,
+    TextProvider textProvider,
+  ) {
+    final plainLines = textProvider.lines
+        .where((line) => line.content.trim().isNotEmpty)
+        .toList();
+
+    return ListView(
+      key: const Key('understand-missing-lrc-view'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 20,
+                    color: AppColors.accentUnderstand,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Văn bản chưa có mốc thời gian (LRC)',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.loop, size: 14, color: Color(0xFF4CAF50)),
-                      const SizedBox(width: 3),
-                      Text(
-                        context.uiText('${player.loopCount}x'),
-                        style: const TextStyle(
-                          color: Color(0xFF4CAF50),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11,
-                        ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tạo lời thoại tự động để đồng bộ từng câu với âm thanh ngay tại đây',
+                style: TextStyle(
+                  color: Colors.grey[400],
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const GenerateLrcButton(),
+              const SizedBox(height: 12),
+              const LrcEditorPanel(
+                initiallyExpanded: false,
+                title: 'Sửa Lời Thoại (LRC)',
+              ),
+            ],
+          ),
+        ),
+        if (plainLines.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          for (final line in plainLines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.03),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      line.content,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        height: 1.5,
                       ),
-                      const SizedBox(width: 4),
-                      GestureDetector(
-                        onTap: () => player.clearLoop(),
-                        child: const Icon(
-                          Icons.close,
-                          size: 12,
-                          color: Colors.white54,
+                    ),
+                    if ((line.translation ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        line.translation!,
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 13,
+                          height: 1.4,
                         ),
                       ),
                     ],
-                  ),
-                ),
-              )
-            else
-              OutlinedButton.icon(
-                onPressed: () => _showSetLoopGuide(context),
-                icon: const Icon(Icons.loop, size: 16),
-                label: const Text('Loop', style: TextStyle(fontSize: 11)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.grey,
-                  side: BorderSide(color: Colors.grey[700]!),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  minimumSize: const Size(0, 32),
+                  ],
                 ),
               ),
-            const SizedBox(width: 12),
-            SpeedChip(
-              speed: player.state.speed,
-              onTap: () => showSpeedControlSheet(context, player),
             ),
-            const SizedBox(width: 12),
-          ],
+        ],
+      ],
+    );
+  }
+
+  void _loopSentenceFromLrcLine(
+    BuildContext context,
+    PlayerProvider player,
+    List<LrcLine> lines,
+    LrcLine line,
+  ) {
+    final idx = lines.indexOf(line);
+    final start = line.timestamp;
+    Duration? end;
+    if (idx >= 0) {
+      for (var j = idx + 1; j < lines.length; j++) {
+        if (lines[j].timestamp > start) {
+          end = lines[j].timestamp;
+          break;
+        }
+      }
+    }
+    if (end == null) {
+      final trackDuration = player.state.duration;
+      end = trackDuration > start + const Duration(milliseconds: 500)
+          ? trackDuration
+          : start + const Duration(seconds: 4);
+    }
+
+    HapticFeedback.mediumImpact();
+    player.setLoop(
+      start,
+      end,
+      repeatCount: player.maxLoopCount,
+      gapSeconds: player.gapDuration,
+      startImmediately: true,
+    );
+
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+        content: Text(context.uiText('Đã lặp câu đã chọn')),
+      ),
+    );
+  }
+
+  /// ADR-0069 (D1) — Thanh Đáy 5 Điểm Chạm Vàng tĩnh (không cuộn ngang),
+  /// đồng nhất chuẩn Apple HIG với Tab Nghe (ADR-0055): mọi vùng chạm >= 44pt.
+  Widget _buildQuickControls(PlayerProvider player, TextProvider textProvider) {
+    final hasPendingA = !player.isLooping && player.pendingLoopA != null;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        border: Border(
+          top: BorderSide(color: AppColors.borderSubtle),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            key: const Key('understand-studio-5slot-bar'),
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              // Slot 1: Tua lùi 10 giây
+              IconButton(
+                key: const Key('understand-studio-replay10'),
+                tooltip: context.uiText('Tua lùi 10 giây'),
+                icon: const Icon(Icons.replay_10_rounded),
+                color: Colors.white70,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: () => player.replay10(),
+              ),
+              // Slot 2: Phát / Tạm dừng (trọng tâm thị giác duy nhất)
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.accentUnderstand.withValues(alpha: 0.20),
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  key: const Key('understand-studio-play-pause'),
+                  tooltip: context.uiText(
+                    player.isPlaying ? 'Tạm dừng' : 'Phát',
+                  ),
+                  icon: Icon(
+                    player.isPlaying
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                  ),
+                  color: AppColors.accentUnderstand,
+                  iconSize: 28,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: () => player.togglePlayPause(),
+                ),
+              ),
+              // Slot 3: Tua tới 10 giây
+              IconButton(
+                key: const Key('understand-studio-forward10'),
+                tooltip: context.uiText('Tua tới 10 giây'),
+                icon: const Icon(Icons.forward_10_rounded),
+                color: Colors.white70,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: () => player.forward10(),
+              ),
+              // Slot 4: Lặp A–B (chạm: đặt A -> đặt B -> mở sheet; giữ: xóa/hướng dẫn)
+              Tooltip(
+                message: context.uiText(
+                  player.isLooping
+                      ? 'Chạm tinh chỉnh · Nhấn giữ để tắt lặp'
+                      : hasPendingA
+                          ? 'Chạm để đặt điểm B'
+                          : 'Đặt lặp A–B (nhấn giữ xem hướng dẫn)',
+                ),
+                child: GestureDetector(
+                  key: const Key('understand-studio-ab-loop'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (player.isLooping) {
+                      showLoopControlSheet(context, player);
+                    } else if (player.pendingLoopA != null) {
+                      HapticFeedback.mediumImpact();
+                      player.setLoopPointB(player.state.position);
+                    } else {
+                      HapticFeedback.selectionClick();
+                      player.setLoopPointA(player.state.position);
+                    }
+                  },
+                  onLongPress: () {
+                    HapticFeedback.mediumImpact();
+                    if (player.isLooping || player.pendingLoopA != null) {
+                      player.clearLoopPoints();
+                    } else {
+                      _showSetLoopGuide(context);
+                    }
+                  },
+                  child: ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: player.isLooping
+                              ? const Color(0xFF4CAF50).withValues(alpha: 0.18)
+                              : hasPendingA
+                                  ? AppColors.accentUnderstand
+                                      .withValues(alpha: 0.18)
+                                  : Colors.white.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: player.isLooping
+                                ? const Color(0xFF4CAF50)
+                                    .withValues(alpha: 0.45)
+                                : hasPendingA
+                                    ? AppColors.accentUnderstand
+                                        .withValues(alpha: 0.45)
+                                    : AppColors.borderSubtle,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.repeat_rounded,
+                              size: 15,
+                              color: player.isLooping
+                                  ? const Color(0xFF66BB6A)
+                                  : hasPendingA
+                                      ? AppColors.accentUnderstand
+                                      : Colors.white70,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              player.isLooping
+                                  ? context.uiText('${player.loopCount}x')
+                                  : hasPendingA
+                                      ? 'A → B'
+                                      : 'A–B',
+                              style: TextStyle(
+                                color: player.isLooping
+                                    ? const Color(0xFF66BB6A)
+                                    : hasPendingA
+                                        ? AppColors.accentUnderstand
+                                        : Colors.white70,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Slot 5: Tốc độ phát
+              SpeedChip(
+                speed: player.state.speed,
+                onTap: () => showSpeedControlSheet(context, player),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -739,12 +954,13 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderSubtle),
               ),
               child: const Column(
                 children: [
-                  CircularProgressIndicator(color: Color(0xFF9C27B0)),
+                  CircularProgressIndicator(color: AppColors.accentUnderstand),
                   SizedBox(height: 16),
                   Text(
                     'Đang phân tích phát âm...',
@@ -780,8 +996,8 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Không tìm thấy text cho đoạn loop này.\n'
-                      'Hãy đồng bộ text với audio trong tab Đồng bộ.',
+                      'Không tìm thấy văn bản cho đoạn lặp này.\n'
+                      'Hãy đồng bộ văn bản với âm thanh trong tab Đồng bộ.',
                       style: TextStyle(color: Colors.orange, fontSize: 12),
                     ),
                   ),
@@ -806,15 +1022,10 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Color(0xFF9C27B0).withValues(alpha: 0.2),
-            Color(0xFF9C27B0).withValues(alpha: 0.1),
-          ],
-        ),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Color(0xFF9C27B0).withValues(alpha: 0.3),
+          color: AppColors.accentUnderstand.withValues(alpha: 0.30),
         ),
       ),
       child: Column(
@@ -822,12 +1033,16 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
         children: [
           Row(
             children: [
-              const Icon(Icons.repeat, color: Color(0xFF9C27B0), size: 20),
+              const Icon(
+                Icons.repeat_rounded,
+                color: AppColors.accentUnderstand,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               const Text(
                 'Đoạn luyện tập',
                 style: TextStyle(
-                  color: Color(0xFF9C27B0),
+                  color: AppColors.accentUnderstand,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -876,7 +1091,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                   label: 'Lần lặp',
                   current: shadowing.completedRepetitions,
                   target: shadowing.repeatCount,
-                  color: const Color(0xFF9C27B0),
+                  color: AppColors.accentUnderstand,
                 ),
               ),
               const SizedBox(width: 12),
@@ -944,7 +1159,9 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 : shadowing.state == ShadowingState.countdown
                     ? 'Hủy chuẩn bị'
                     : 'Ghi âm',
-            color: shadowing.isRecording ? Colors.red : const Color(0xFF9C27B0),
+            color: shadowing.isRecording
+                ? Colors.red
+                : AppColors.accentUnderstand,
             enabled: shadowing.state == ShadowingState.idle ||
                 shadowing.state == ShadowingState.showingResults ||
                 shadowing.state == ShadowingState.countdown ||
@@ -975,7 +1192,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
       case ShadowingState.recording:
         return Colors.red;
       case ShadowingState.analyzing:
-        return const Color(0xFF9C27B0);
+        return AppColors.accentUnderstand;
       case ShadowingState.showingResults:
         return Colors.green;
     }
@@ -1008,13 +1225,13 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Color(0xFF9C27B0).withValues(alpha: 0.1),
+                color: AppColors.accentUnderstand.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.repeat,
+                Icons.repeat_rounded,
                 size: 48,
-                color: Color(0xFF9C27B0),
+                color: AppColors.accentUnderstand,
               ),
             ),
             const SizedBox(height: 24),
@@ -1028,7 +1245,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             ),
             const SizedBox(height: 12),
             Text(
-              'Long press vào câu trong tab "Đồng bộ"\nhoặc dùng nút Set Loop',
+              'Nhấn giữ câu trong tab "Đồng bộ"\nhoặc chạm nút A–B trên thanh phát',
               style: TextStyle(color: Colors.grey[500]),
               textAlign: TextAlign.center,
             ),
@@ -1036,11 +1253,14 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             ElevatedButton.icon(
               onPressed: () {
                 _tabController.animateTo(0);
+                widget.onModeChanged?.call(UnderstandLearningMode.sync);
               },
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(Icons.arrow_back_rounded),
               label: const Text('Về tab Đồng bộ'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF9C27B0),
+                backgroundColor: AppColors.accentUnderstand,
+                foregroundColor: Colors.black87,
+                minimumSize: const Size(0, 44),
               ),
             ),
           ],
@@ -1053,8 +1273,9 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1066,40 +1287,61 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 16),
-          Row(
+          const SizedBox(height: 14),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              const Icon(Icons.repeat, size: 18, color: Color(0xFF9C27B0)),
-              const SizedBox(width: 8),
-              const Text('Số lần lặp:', style: TextStyle(color: Colors.grey)),
-              const Spacer(),
-              ...List.generate(5, (i) {
-                final count = i + 1;
-                return GestureDetector(
-                  onTap: () => shadowing.setRepeatCount(count),
-                  child: Container(
-                    margin: const EdgeInsets.only(left: 8),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: shadowing.repeatCount == count
-                          ? const Color(0xFF9C27B0)
-                          : Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      context.uiText('$count'),
-                      style: TextStyle(
-                        color: shadowing.repeatCount == count
-                            ? Colors.white
-                            : Colors.grey,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.repeat_rounded,
+                    size: 18,
+                    color: AppColors.accentUnderstand,
                   ),
-                );
-              }),
+                  SizedBox(width: 8),
+                  Text('Số lần lặp:', style: TextStyle(color: Colors.grey)),
+                ],
+              ),
+              for (var i = 0; i < 5; i++)
+                Builder(
+                  builder: (context) {
+                    final count = i + 1;
+                    final selected = shadowing.repeatCount == count;
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => shadowing.setRepeatCount(count),
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(minWidth: 44, minHeight: 44),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppColors.accentUnderstand
+                                : Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColors.accentUnderstand
+                                  : AppColors.borderSubtle,
+                            ),
+                          ),
+                          child: Text(
+                            context.uiText('$count'),
+                            style: TextStyle(
+                              color: selected ? Colors.black87 : Colors.white70,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1151,55 +1393,55 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
         top: false,
         child: Padding(
           padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.loop, color: Color(0xFF4CAF50)),
-                SizedBox(width: 8),
-                Text(
-                  'Cách set A-B Loop',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.loop, color: Color(0xFF4CAF50)),
+                  SizedBox(width: 8),
+                  Text(
+                    'Cách đặt lặp A–B',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const GuideStep(
-              number: '1',
-              text: 'Long press vào câu muốn lặp',
-              icon: Icons.touch_app,
-            ),
-            const SizedBox(height: 12),
-            const GuideStep(
-              number: '2',
-              text: 'Hoặc dùng nút A-B trong player',
-              icon: Icons.repeat,
-            ),
-            const SizedBox(height: 12),
-            const GuideStep(
-              number: '3',
-              text: 'Điều chỉnh vùng loop trên waveform',
-              icon: Icons.tune,
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
-                minimumSize: const Size(double.infinity, 44),
+                ],
               ),
-              child: const Text('Đã hiểu'),
-            ),
-          ],
+              const SizedBox(height: 16),
+              const GuideStep(
+                number: '1',
+                text: 'Nhấn giữ câu muốn lặp',
+                icon: Icons.touch_app,
+              ),
+              const SizedBox(height: 12),
+              const GuideStep(
+                number: '2',
+                text: 'Hoặc chạm nút A–B trên thanh phát',
+                icon: Icons.repeat,
+              ),
+              const SizedBox(height: 12),
+              const GuideStep(
+                number: '3',
+                text: 'Điều chỉnh vùng lặp trên sóng âm',
+                icon: Icons.tune,
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4CAF50),
+                  minimumSize: const Size(double.infinity, 44),
+                ),
+                child: const Text('Đã hiểu'),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 

@@ -74,13 +74,12 @@ class MemoryCardWidget extends StatelessWidget {
                         : const Color(0xFFFF9800),
                     size: stage == MemoryStage.seed ? 10 : 6,
                   ),
-                // AUDIT v1.30.1 (mục 8) — loa từ vựng. Chạm: BẬT tự đọc +
-                // đọc ngay từ này; chạm lần nữa: TẮT + dừng audio. Icon đổi
-                // theo trạng thái nên nhìn là biết đang bật hay tắt.
+                // ADR-0069 (D2) — loa cục bộ trên từng thẻ: chạm là đọc ngay từ
+                // của thẻ này (không tắt công tắc Tự đọc toàn cục của cả vườn).
                 _MemoryVocabSpeaker(word: item.word, stage: stage),
               ],
             ),
-            if (stage == MemoryStage.seed) const SizedBox(height: 8),
+            if (stage == MemoryStage.seed) const SizedBox(height: 6),
             Text(
               item.word,
               style: TextStyle(
@@ -99,8 +98,8 @@ class MemoryCardWidget extends StatelessWidget {
               Text(
                 item.meaning!,
                 style: TextStyle(
-                  fontSize: fontSize * 0.65,
-                  color: Colors.grey[500],
+                  fontSize: (fontSize * 0.72).clamp(11.0, 15.0),
+                  color: Colors.white70,
                   fontStyle: FontStyle.italic,
                 ),
                 maxLines: 1,
@@ -129,11 +128,11 @@ class MemoryCardWidget extends StatelessWidget {
       case MemoryStage.tree:
         return FontWeight.w600;
       case MemoryStage.branch:
-        return FontWeight.w500;
+        return FontWeight.w600;
       case MemoryStage.bud:
-        return FontWeight.w400;
+        return FontWeight.w500;
       case MemoryStage.bloom:
-        return FontWeight.w300;
+        return FontWeight.w500;
     }
   }
 }
@@ -185,10 +184,10 @@ class _StrengthBar extends StatelessWidget {
 }
 
 
-/// Loa phát âm từ vựng của một thẻ nhớ (AUDIT v1.30.1 mục 8).
+/// Loa phát âm cục bộ của một thẻ nhớ (ADR-0069 D2).
 ///
-/// Đặt trong thẻ chứ không ở thanh dưới: người ôn nhìn một thẻ cụ thể, nên
-/// hành động phải nằm trên đúng thẻ đó (và mỗi thẻ có từ khác nhau).
+/// Chạm vào loa luôn phát ngay đúng từ của thẻ đó qua [MemoryVocabAudio.speakOnce],
+/// không đảo ngược công tắc toàn cục «Tự đọc» của cả vườn.
 class _MemoryVocabSpeaker extends StatelessWidget {
   final String word;
   final MemoryStage stage;
@@ -197,38 +196,32 @@ class _MemoryVocabSpeaker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Seed = thẻ to nhất, cần loa rõ nhất; các stage sau nhỏ dần.
-    final size = stage == MemoryStage.seed ? 30.0 : 24.0;
+    final size = stage == MemoryStage.seed
+        ? 32.0
+        : (stage.index <= 2 ? 26.0 : 22.0);
     final iconSize = stage == MemoryStage.seed ? 17.0 : 14.0;
-    return ValueListenableBuilder<bool>(
-      valueListenable: MemoryVocabAudio.instance.autoRead,
-      builder: (context, autoRead, _) {
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            // Không dừng sự kiện lan lên thẻ: chạm loa KHÔNG được mở chi tiết
-            // thẻ, nên dùng GestureDetector riêng (nó đã thắng trên InkWell
-            // của thẻ vì nằm sâu hơn).
-            MemoryVocabAudio.instance.toggleFor(word: word);
-          },
-          child: Container(
-            width: size,
-            height: size,
-            margin: const EdgeInsets.only(left: 4),
-            decoration: BoxDecoration(
-              color: autoRead
-                  ? const Color(0xFF4CAF50).withValues(alpha: 0.22)
-                  : Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(size / 2),
-            ),
-            child: Icon(
-              autoRead ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-              size: iconSize,
-              color: autoRead ? const Color(0xFF66BB6A) : Colors.white54,
-            ),
+    return Tooltip(
+      message: context.uiText('Nghe phát âm'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          MemoryVocabAudio.instance.speakOnce(word);
+        },
+        child: Container(
+          width: size,
+          height: size,
+          margin: const EdgeInsets.only(left: 4),
+          decoration: BoxDecoration(
+            color: stage.primaryColor.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(size / 2),
           ),
-        );
-      },
+          child: Icon(
+            Icons.volume_up_rounded,
+            size: iconSize,
+            color: stage.primaryColor,
+          ),
+        ),
+      ),
     );
   }
 }

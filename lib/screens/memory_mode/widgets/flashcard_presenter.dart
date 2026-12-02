@@ -15,7 +15,29 @@ import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
 import '../models/rating_gate.dart';
 import '../models/review_session.dart'; // ← SwipeDirection lấy từ đây
+import '../sheets/review_settings_sheet.dart';
 import 'swipe_grade_resolver.dart';
+
+/// ADR-0069 (D3) — mở hộp thoại chỉnh sửa nhanh thẻ nhớ dùng chung cho cả
+/// FlashcardPresenter, MemoryGardenView và MemoryListView.
+Future<void> showEditMemoryCardDialog(
+  BuildContext context,
+  MemoryItem card,
+  MemoryController controller,
+) async {
+  final result =
+      await showDialog<({String meaning, String phonetic, String example})>(
+    context: context,
+    builder: (_) => _EditMemoryCardDialog(card: card),
+  );
+  if (!context.mounted || result == null) return;
+  controller.updateDetails(
+    card.id,
+    meaning: result.meaning,
+    phonetic: result.phonetic,
+    example: result.example,
+  );
+}
 
 // ══════════════════════════════════════════════════════
 //  SWIPE CONTROLLER - Logic timer ngầm
@@ -66,6 +88,12 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
             await MemoryVocabAudio.instance.ensureLoaded();
             if (!mounted || _lastCardId != shownId ||
                 !MemoryVocabAudio.instance.autoRead.value) return;
+            // ADR-0069 (D2): khi đang bật «Hiện nghĩa trước», không tự đọc từ
+            // vựng ở mặt trước để tránh lộ đáp án trước khi người học nhớ ra.
+            final hideWordOnFront = controller.showMeaningFirst &&
+                (card.meaning ?? '').trim().isNotEmpty &&
+                !controller.isCardFlipped;
+            if (hideWordOnFront) return;
             await _speak(card.word);
           });
         }
@@ -103,7 +131,11 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                       final saving = audio.setAutoRead(next);
                       final revision = audio.revision;
                       await saving;
-                      if (next && mounted && _lastCardId == card.id &&
+                      final hideWordOnFront = controller.showMeaningFirst &&
+                          (card.meaning ?? '').trim().isNotEmpty &&
+                          !controller.isCardFlipped;
+                      if (next && !hideWordOnFront && mounted &&
+                          _lastCardId == card.id &&
                           audio.autoRead.value && audio.revision == revision) {
                         await _speak(card.word);
                       }
@@ -118,6 +150,35 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                   onPressed: () => _editCard(card, controller),
                   icon: const Icon(Icons.edit_outlined),
                 ),
+                IconButton(
+                  key: const Key('memory-review-settings'),
+                  tooltip: context.uiText('Cài đặt ôn tập'),
+                  onPressed: () {
+                    final stats = controller.stats;
+                    ReviewSettingsSheet.show(
+                      context,
+                      totalDue: stats.dueToday,
+                      totalItems: stats.totalItems,
+                      stageDistribution: stats.stageDistribution,
+                      initialShowMeaningFirst: controller.showMeaningFirst,
+                      initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
+                      onShowMeaningFirstChanged: controller.setShowMeaningFirst,
+                      onAllowRateBeforeFlipChanged:
+                          controller.setAllowRateBeforeFlip,
+                      onStart: (settings) {
+                        controller.startReview(
+                          mode: settings.mode,
+                          maxCards: settings.maxCards,
+                          stageFilter: settings.stageFilter,
+                          shuffle: settings.shuffle,
+                          showMeaningFirst: settings.showMeaningFirst,
+                          allowRateBeforeFlip: settings.allowRateBeforeFlip,
+                        );
+                      },
+                    );
+                  },
+                  icon: const Icon(Icons.tune_rounded),
+                ),
               ],
             ),
             Expanded(
@@ -125,6 +186,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                 item: card,
                 isFlipped: controller.isCardFlipped,
                 allowRateBeforeFlip: controller.allowRateBeforeFlip,
+                showMeaningFirst: controller.showMeaningFirst,
                 swipeTimer: _swipeTimer,
                 onTap: controller.flipCard,
                 onLongPress: () => _editCard(card, controller),
@@ -167,13 +229,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
   }
 
   Future<void> _editCard(MemoryItem card, MemoryController controller) async {
-    final result = await showDialog<({String meaning, String phonetic, String example})>(
-      context: context,
-      builder: (_) => _EditMemoryCardDialog(card: card),
-    );
-    if (!mounted || result == null) return;
-    controller.updateDetails(card.id, meaning: result.meaning,
-      phonetic: result.phonetic, example: result.example);
+    await showEditMemoryCardDialog(context, card, controller);
   }
 
   Future<void> _handleGrade(
@@ -366,6 +422,7 @@ class _SwipeCardArea extends StatefulWidget {
 
   /// PSRC-197 — cho phép chấm bằng vuốt khi thẻ chưa lật.
   final bool allowRateBeforeFlip;
+  final bool showMeaningFirst;
   final _SwipeTimerController swipeTimer;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -375,6 +432,7 @@ class _SwipeCardArea extends StatefulWidget {
     required this.item,
     required this.isFlipped,
     required this.allowRateBeforeFlip,
+    this.showMeaningFirst = false,
     required this.swipeTimer,
     required this.onTap,
     required this.onLongPress,
@@ -506,6 +564,7 @@ class _SwipeCardAreaState extends State<_SwipeCardArea>
                 item: widget.item,
                 isFlipped: widget.isFlipped,
                 allowRateBeforeFlip: widget.allowRateBeforeFlip,
+                showMeaningFirst: widget.showMeaningFirst,
               ),
             ),
 
@@ -747,11 +806,13 @@ class _FlipCard extends StatelessWidget {
 
   /// PSRC-197 — mặt trước chỉ mời "chấm luôn" khi thật sự được chấm.
   final bool allowRateBeforeFlip;
+  final bool showMeaningFirst;
 
   const _FlipCard({
     required this.item,
     required this.isFlipped,
     required this.allowRateBeforeFlip,
+    this.showMeaningFirst = false,
   });
 
   @override
@@ -776,6 +837,7 @@ class _FlipCard extends StatelessWidget {
               : _FrontFace(
                   item: item,
                   allowRateBeforeFlip: allowRateBeforeFlip,
+                  showMeaningFirst: showMeaningFirst,
                 ),
         );
       },
@@ -789,15 +851,20 @@ class _FlipCard extends StatelessWidget {
 class _FrontFace extends StatelessWidget {
   final MemoryItem item;
   final bool allowRateBeforeFlip;
+  final bool showMeaningFirst;
 
   const _FrontFace({
     required this.item,
     required this.allowRateBeforeFlip,
+    this.showMeaningFirst = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final stage = item.stage;
+    final hasMeaning = (item.meaning ?? '').trim().isNotEmpty;
+    final reversePrompt = showMeaningFirst && hasMeaning;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -823,17 +890,18 @@ class _FrontFace extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(
-              item.word,
+              reversePrompt ? item.meaning! : item.word,
               style: TextStyle(
-                fontSize: 32 * stage.fontScale,
+                fontSize: (reversePrompt ? 24 * stage.fontScale : 32 * stage.fontScale)
+                    .clamp(16.0, 38.0),
                 fontWeight: FontWeight.bold,
                 color: stage.primaryColor,
-                letterSpacing: 1,
+                letterSpacing: reversePrompt ? 0.3 : 1,
               ),
               textAlign: TextAlign.center,
             ),
           ),
-          if (item.phonetic != null) ...[
+          if (!reversePrompt && item.phonetic != null) ...[
             const SizedBox(height: 12),
             Text(
               item.phonetic!,

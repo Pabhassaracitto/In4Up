@@ -4,10 +4,24 @@ import 'tipitaka_markup.dart';
 
 /// A single language-homogeneous utterance sent to the shared TTS router.
 class TipitakaSpeechChunk {
+  /// Văn bản gửi vào TTS (Pāli đã qua `preparePaliForTts`).
   final String text;
   final String languageCode;
 
-  const TipitakaSpeechChunk({required this.text, required this.languageCode});
+  /// Chữ HIỂN THỊ tương ứng (Pāli gốc, chưa chuẩn hoá cho giọng Hindi) —
+  /// TPI-LEARN-002 F3: karaoke khớp cụm theo chữ người dùng đang nhìn.
+  /// Mặc định bằng [text] (bản dịch giữ nguyên).
+  final String displayText;
+
+  /// Chunk này là Pāli ⇒ renderer highlight khối Pāli thay vì bản dịch.
+  final bool isPali;
+
+  const TipitakaSpeechChunk({
+    required this.text,
+    required this.languageCode,
+    String? displayText,
+    this.isPali = false,
+  }) : displayText = displayText ?? text;
 }
 
 /// Prepares Pāli transliteration for Hindi voices, which generally handle the
@@ -41,7 +55,14 @@ List<TipitakaSpeechChunk> tipitakaSpeechChunks({
   if (mode != TipitakaDisplayMode.translationOnly && pali.isNotEmpty) {
     final prepared = preparePaliForTts(pali).trim();
     if (prepared.isNotEmpty) {
-      chunks.add(TipitakaSpeechChunk(text: prepared, languageCode: 'hi'));
+      chunks.add(TipitakaSpeechChunk(
+        text: prepared,
+        languageCode: 'hi',
+        // Karaoke K1 khớp cụm theo chữ gốc người dùng đang nhìn;
+        // [text] vẫn là dạng chuẩn hoá cho giọng Hindi.
+        displayText: pali,
+        isPali: true,
+      ));
     }
   }
 

@@ -12,7 +12,8 @@
 // cũ pump shell không cần đổi gì.
 
 import 'package:flutter/material.dart';
-import 'package:in4up/core/language/localized_material.dart';
+// `hide Text`: dùng Text của Material (localized_material định nghĩa shim riêng)
+import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:in4up/core/theme/app_colors.dart';
 
 import 'background_task_center.dart';

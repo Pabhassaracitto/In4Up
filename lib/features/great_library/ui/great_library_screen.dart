@@ -8,6 +8,7 @@
 // Entry: Quick Actions (main_shell _handleTool 'great_library').
 
 import 'package:flutter/material.dart';
+import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';

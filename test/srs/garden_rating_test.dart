@@ -114,6 +114,16 @@ void main() {
     await tester.pumpWidget(garden());
     await tester.pump();
     expect(find.text('Nhấn giữ một từ để chấm điểm'), findsNothing);
+
+    // ADR-0069 D3: chạm nhẹ vào thẻ trong Vườn mở WordDetailSheet (có đủ Nghe phát âm & Chỉnh sửa thẻ nhớ).
+    await tester.tap(find.text('garden-test-word'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trạng thái trí nhớ'), findsOneWidget);
+    expect(find.text('Nghe phát âm'), findsOneWidget);
+    expect(find.text('Chỉnh sửa thẻ nhớ'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Trạng thái trí nhớ'))).pop();
+    await tester.pumpAndSettle();
+
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });

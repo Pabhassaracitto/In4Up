@@ -364,6 +364,48 @@ void main() {
       await tester.pumpAndSettle();
       controller.dispose();
     });
+
+    testWidgets(
+        'ADR-0069 D3: nút cài đặt mở ReviewSettingsSheet, Hiện nghĩa trước đảo mặt thẻ & restoreItem khôi phục đúng vị trí',
+        (tester) async {
+      final controller = await _loadedController(tester: tester);
+      controller.addWord(word: 'firstword', meaning: 'nghĩa thứ nhất');
+      controller.addWord(word: 'secondword', meaning: 'nghĩa thứ hai');
+
+      // Kiểm chứng restoreItem khôi phục đúng vị trí và lịch ôn sau khi xóa.
+      final removed = controller.allItems.first;
+      controller.removeItem(removed.id);
+      expect(controller.allItems.map((e) => e.word), ['secondword']);
+      controller.restoreItem(removed, index: 0);
+      expect(controller.allItems.map((e) => e.word), ['firstword', 'secondword']);
+
+      // Bật Hiện nghĩa trước: mặt trước hiện nghĩa, chưa lộ từ vựng.
+      controller.startReview(
+        mode: ReviewMode.spaced,
+        showMeaningFirst: true,
+      );
+      final current = controller.currentCard!;
+      await tester.pumpWidget(_presenter(controller));
+      await tester.pump();
+
+      expect(find.text(current.meaning!), findsOneWidget);
+      expect(find.text(current.word), findsNothing);
+
+      // Lật thẻ → mặt sau lộ từ vựng.
+      controller.flipCard();
+      await tester.pumpAndSettle();
+      expect(find.text(current.word), findsOneWidget);
+
+      // Mở ReviewSettingsSheet ngay từ thanh công cụ của FlashcardPresenter.
+      await tester.tap(find.byKey(const Key('memory-review-settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('Chấm điểm khi chưa lật thẻ'), findsOneWidget);
+      expect(find.text('Ôn nhanh'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      controller.dispose();
+    });
   });
 
   group('i18n — chuỗi mới không rò tiếng Việt (rule #5)', () {

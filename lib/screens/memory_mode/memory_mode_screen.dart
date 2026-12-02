@@ -210,9 +210,9 @@ class _MemoryModeScreenState extends State<MemoryModeScreen> {
             // Guide
             const _GuideCard(
               emoji: '🌰',
-              title: 'Hột giống',
+              title: 'Hạt giống',
               desc: 'Từ mới vừa lưu, cần tưới ngay',
-              color: Color(0xFFFF5252),
+              color: Color(0xFFFF6B6B),
             ),
             const SizedBox(height: 8),
             const _GuideCard(
@@ -224,16 +224,16 @@ class _MemoryModeScreenState extends State<MemoryModeScreen> {
             const SizedBox(height: 8),
             const _GuideCard(
               emoji: '🧠',
-              title: 'Spaced Repetition',
+              title: 'Lặp lại ngắt quãng',
               desc: 'Ôn đúng lúc sắp quên = nhớ lâu nhất',
-              color: Color(0xFF2196F3),
+              color: Color(0xFF64B5F6),
             ),
 
             const SizedBox(height: 24),
 
             Text(
-              '💡 Long-press từ trong tab Đọc để lưu',
-              style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              '💡 Nhấn giữ từ trong tab Đọc để lưu',
+              style: TextStyle(color: Colors.grey[500], fontSize: 12),
             ),
           ],
         ),

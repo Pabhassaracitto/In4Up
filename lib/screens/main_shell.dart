@@ -609,6 +609,11 @@ class _MainShellState extends State<MainShell> {
     if (_currentTab == _PrimaryTab.listen && _listenModeIndex == 0) {
       return false;
     }
+    // ADR-0069 (D1): Tab Hiểu đã có thanh phát 5 điểm chạm nội bộ ở đáy ⇒ không
+    // chồng thêm ShellMiniPlayer lần thứ 2 bên dưới.
+    if (_currentTab == _PrimaryTab.understand) {
+      return false;
+    }
     return true;
   }
 
@@ -2808,7 +2813,12 @@ class _MainShellState extends State<MainShell> {
               // AppBar để giữ thanh tiêu đề thoáng sạch chuẩn Apple Podcasts.
               final showingListenPlayer =
                   _currentTab == _PrimaryTab.listen && _listenModeIndex == 0;
-              if (player.currentSongTitle == null || showingListenPlayer) {
+              final showingUnderstandPlayer =
+                  _currentTab == _PrimaryTab.understand &&
+                      player.currentSongPath != null;
+              if (player.currentSongTitle == null ||
+                  showingListenPlayer ||
+                  showingUnderstandPlayer) {
                 return const SizedBox(height: 2);
               }
               return Padding(
@@ -3082,21 +3092,26 @@ class _MainShellState extends State<MainShell> {
           const SizedBox(width: 8),
           Consumer2<PlayerProvider, TextProvider>(
             builder: (context, player, textProvider, _) {
+              final hasAudio = player.currentSongPath != null;
+              final hasText = textProvider.hasLyrics;
+              final bothReady = hasAudio && hasText;
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  StatusPill(
-                    icon: Icons.headphones,
-                    label: 'Audio',
-                    ready: player.currentSongPath != null,
-                  ),
-                  const SizedBox(width: 6),
-                  StatusPill(
-                    icon: Icons.menu_book,
-                    label: 'Text',
-                    ready: textProvider.hasLyrics,
-                  ),
-                  const SizedBox(width: 6),
+                  if (!bothReady) ...[
+                    StatusPill(
+                      icon: Icons.headphones,
+                      label: 'Audio',
+                      ready: hasAudio,
+                    ),
+                    const SizedBox(width: 6),
+                    StatusPill(
+                      icon: Icons.menu_book,
+                      label: 'Text',
+                      ready: hasText,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   WorkspaceHeaderActionButton(
                     action: WorkspaceHeaderAction(
                       label: 'Hỏi AI',

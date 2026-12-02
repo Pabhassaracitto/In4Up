@@ -67,4 +67,33 @@ void main() {
     await Future.wait([off, on]);
     expect(spoken, ['two']);
   });
+
+  test('ADR-0069 D2: speakOnce speaks consecutive cards without muting global autoRead', () async {
+    final spoken = <String>[];
+    final audio = MemoryVocabAudio.test(
+      readPreference: () async => true,
+      writePreference: (_) async {},
+      stopPlayback: () async {},
+      speakWord: (word) async {
+        spoken.add(word);
+      },
+    );
+    await audio.ensureLoaded();
+    expect(audio.autoRead.value, isTrue);
+
+    await audio.speakOnce('anchor');
+    await audio.speakOnce('beacon');
+    expect(spoken, ['anchor', 'beacon']);
+    expect(
+      audio.autoRead.value,
+      isTrue,
+      reason: 'Per-card speaker must not flip global autoRead off on the second tap',
+    );
+
+    await audio.toggleAutoRead();
+    expect(audio.autoRead.value, isFalse);
+    await audio.speakOnce('compass');
+    expect(spoken, ['anchor', 'beacon', 'compass']);
+    expect(audio.autoRead.value, isFalse);
+  });
 }

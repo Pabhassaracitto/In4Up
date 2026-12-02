@@ -1,15 +1,20 @@
 // lib/screens/memory_mode/sheets/review_settings_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import '../models/review_session.dart';
 import '../models/memory_stage.dart';
 
-/// Cài đặt trước khi bắt đầu ôn tập
+/// Cài đặt trước khi bắt đầu ôn tập (hoặc tinh chỉnh ngay trong phiên ôn)
 class ReviewSettingsSheet extends StatefulWidget {
   final int totalDue;
   final int totalItems;
   final Map<MemoryStage, int> stageDistribution;
+  final bool initialShowMeaningFirst;
+  final bool initialAllowRateBeforeFlip;
+  final ValueChanged<bool>? onShowMeaningFirstChanged;
+  final ValueChanged<bool>? onAllowRateBeforeFlipChanged;
   final ValueChanged<ReviewSettings> onStart;
 
   const ReviewSettingsSheet({
@@ -17,6 +22,10 @@ class ReviewSettingsSheet extends StatefulWidget {
     required this.totalDue,
     required this.totalItems,
     required this.stageDistribution,
+    this.initialShowMeaningFirst = false,
+    this.initialAllowRateBeforeFlip = true,
+    this.onShowMeaningFirstChanged,
+    this.onAllowRateBeforeFlipChanged,
     required this.onStart,
   });
 
@@ -25,6 +34,10 @@ class ReviewSettingsSheet extends StatefulWidget {
     required int totalDue,
     required int totalItems,
     required Map<MemoryStage, int> stageDistribution,
+    bool initialShowMeaningFirst = false,
+    bool initialAllowRateBeforeFlip = true,
+    ValueChanged<bool>? onShowMeaningFirstChanged,
+    ValueChanged<bool>? onAllowRateBeforeFlipChanged,
     required ValueChanged<ReviewSettings> onStart,
   }) {
     showAppGlassModalSheet(
@@ -37,6 +50,10 @@ class ReviewSettingsSheet extends StatefulWidget {
           totalDue: totalDue,
           totalItems: totalItems,
           stageDistribution: stageDistribution,
+          initialShowMeaningFirst: initialShowMeaningFirst,
+          initialAllowRateBeforeFlip: initialAllowRateBeforeFlip,
+          onShowMeaningFirstChanged: onShowMeaningFirstChanged,
+          onAllowRateBeforeFlipChanged: onAllowRateBeforeFlipChanged,
           onStart: onStart,
         ),
       ),
@@ -52,17 +69,27 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
   int _maxCards = 20;
   MemoryStage? _stageFilter;
   bool _shuffleOrder = false;
-  bool _showMeaningFirst = false;
+  late bool _showMeaningFirst;
 
   /// PSRC-197 — mặc định bật: chấm điểm được ngay khi thẻ chưa lật.
-  bool _allowRateBeforeFlip = true;
+  late bool _allowRateBeforeFlip;
+
+  @override
+  void initState() {
+    super.initState();
+    _showMeaningFirst = widget.initialShowMeaningFirst;
+    _allowRateBeforeFlip = widget.initialAllowRateBeforeFlip;
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF0D0D1A),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceModal,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(color: AppColors.borderSubtle),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -126,7 +153,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                     ),
                     _ModeChip(
                       mode: ReviewMode.cram,
-                      label: 'Nhồi nhét',
+                      label: 'Ôn nhanh',
                       emoji: '🔥',
                       desc: 'Tất cả ${widget.totalItems} từ',
                       isSelected: _mode == ReviewMode.cram,
@@ -136,7 +163,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                       mode: ReviewMode.difficult,
                       label: 'Từ khó',
                       emoji: '⚡',
-                      desc: 'Seed + Sprout + accuracy thấp',
+                      desc: 'Hạt giống · Cây non · độ chính xác thấp',
                       isSelected: _mode == ReviewMode.difficult,
                       onTap: () => setState(() => _mode = ReviewMode.difficult),
                     ),
@@ -192,14 +219,19 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                 _OptionSwitch(
                   label: 'Hiện nghĩa trước (đảo thẻ)',
                   value: _showMeaningFirst,
-                  onChanged: (v) => setState(() => _showMeaningFirst = v),
+                  onChanged: (v) {
+                    setState(() => _showMeaningFirst = v);
+                    widget.onShowMeaningFirstChanged?.call(v);
+                  },
                 ),
                 // PSRC-197 — chấm điểm không cần lật thẻ.
                 _OptionSwitch(
                   label: 'Chấm điểm khi chưa lật thẻ',
                   value: _allowRateBeforeFlip,
-                  onChanged: (v) =>
-                      setState(() => _allowRateBeforeFlip = v),
+                  onChanged: (v) {
+                    setState(() => _allowRateBeforeFlip = v);
+                    widget.onAllowRateBeforeFlipChanged?.call(v);
+                  },
                 ),
 
                 const SizedBox(height: 24),

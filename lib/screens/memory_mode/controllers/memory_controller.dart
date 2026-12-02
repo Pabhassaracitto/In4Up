@@ -50,6 +50,11 @@ class MemoryController extends ChangeNotifier {
   bool _allowRateBeforeFlip = true;
   bool get allowRateBeforeFlip => _allowRateBeforeFlip;
 
+  /// ADR-0069 (D3) — đảo mặt thẻ: hiện nghĩa trước để gợi nhớ từ vựng (active
+  /// production), mặt sau mới lộ từ + phiên âm + âm thanh.
+  bool _showMeaningFirst = false;
+  bool get showMeaningFirst => _showMeaningFirst;
+
   /// Thẻ hiện tại có được chấm điểm ngay bây giờ không (nguồn sự thật duy
   /// nhất cho cả nút bấm lẫn vuốt — xem `RatingGate`).
   bool get canRateCurrentCard => RatingGate.allowsRating(
@@ -266,6 +271,16 @@ class MemoryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// ADR-0069 (D3) — khôi phục nguyên vẹn thẻ vừa xóa (kèm lịch SRS và vị trí
+  /// ban đầu) khi người học bấm «Hoàn tác» trên SnackBar.
+  void restoreItem(MemoryItem item, {int? index}) {
+    if (_allItems.any((i) => i.id == item.id)) return;
+    final targetIndex = (index ?? _allItems.length).clamp(0, _allItems.length);
+    _allItems.insert(targetIndex, item);
+    _persist();
+    notifyListeners();
+  }
+
   /// Edit the memory card itself; keep scheduling and the active queue intact.
   void updateDetails(String id, {required String meaning, required String phonetic, required String example}) {
     final index = _allItems.indexWhere((item) => item.id == id);
@@ -332,7 +347,21 @@ class MemoryController extends ChangeNotifier {
 
   // ==================== REVIEW SESSION ====================
 
-  void startReview({ReviewMode mode = ReviewMode.spaced, int? maxCards}) {
+  void startReview({
+    ReviewMode mode = ReviewMode.spaced,
+    int? maxCards,
+    MemoryStage? stageFilter,
+    bool shuffle = false,
+    bool? showMeaningFirst,
+    bool? allowRateBeforeFlip,
+  }) {
+    if (showMeaningFirst != null) {
+      _showMeaningFirst = showMeaningFirst;
+    }
+    if (allowRateBeforeFlip != null) {
+      _allowRateBeforeFlip = allowRateBeforeFlip;
+    }
+
     List<MemoryItem> queue;
 
     switch (mode) {
@@ -352,11 +381,27 @@ class MemoryController extends ChangeNotifier {
           ..sort((a, b) => b.urgencyScore.compareTo(a.urgencyScore));
         break;
       case ReviewMode.stage:
-        queue = filteredItems.where((i) => i.needsReview).toList();
+        final targetStage = stageFilter ?? _filterStage;
+        queue = (targetStage != null
+                ? _allItems.where((i) => i.stage == targetStage).toList()
+                : filteredItems)
+            .where((i) => i.needsReview)
+            .toList();
+        if (queue.isEmpty && targetStage != null) {
+          queue = _allItems.where((i) => i.stage == targetStage).toList();
+        }
         break;
       case ReviewMode.random:
         queue = List.from(_allItems)..shuffle();
         break;
+    }
+
+    if (stageFilter != null && mode != ReviewMode.stage) {
+      queue = queue.where((i) => i.stage == stageFilter).toList();
+    }
+
+    if (shuffle && mode != ReviewMode.cram && mode != ReviewMode.random) {
+      queue = List.from(queue)..shuffle();
     }
 
     if (maxCards != null && queue.length > maxCards) {
@@ -445,6 +490,12 @@ class MemoryController extends ChangeNotifier {
   void setAllowRateBeforeFlip(bool value) {
     if (_allowRateBeforeFlip == value) return;
     _allowRateBeforeFlip = value;
+    notifyListeners();
+  }
+
+  void setShowMeaningFirst(bool value) {
+    if (_showMeaningFirst == value) return;
+    _showMeaningFirst = value;
     notifyListeners();
   }
 

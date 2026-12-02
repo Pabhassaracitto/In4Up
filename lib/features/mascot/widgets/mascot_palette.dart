@@ -28,6 +28,7 @@ import '../../../core/theme/app_glass.dart';
 Future<String?> showMascotPalette(
   BuildContext context, {
   required List<MascotSearchEntry> entries,
+  Future<List<MascotSearchEntry>> Function()? loadAdditionalEntries,
 }) {
   HapticFeedback.lightImpact();
   return showGeneralDialog<String?>(
@@ -38,7 +39,10 @@ Future<String?> showMascotPalette(
     barrierColor: Colors.black.withValues(alpha: 0.6),
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (ctx, animation, secondary) {
-      return MascotPaletteSheet(entries: entries);
+      return MascotPaletteSheet(
+        entries: entries,
+        loadAdditionalEntries: loadAdditionalEntries,
+      );
     },
     transitionBuilder: (ctx, animation, secondary, child) {
       return FadeTransition(
@@ -61,8 +65,13 @@ const double _kRowExtent = 60;
 
 class MascotPaletteSheet extends StatefulWidget {
   final List<MascotSearchEntry> entries;
+  final Future<List<MascotSearchEntry>> Function()? loadAdditionalEntries;
 
-  const MascotPaletteSheet({super.key, required this.entries});
+  const MascotPaletteSheet({
+    super.key,
+    required this.entries,
+    this.loadAdditionalEntries,
+  });
 
   @override
   State<MascotPaletteSheet> createState() => _MascotPaletteSheetState();
@@ -73,7 +82,7 @@ class _MascotPaletteSheetState extends State<MascotPaletteSheet> {
   final FocusNode _focusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
 
-  late final MascotSearchIndex _index = MascotSearchIndex(widget.entries);
+  late MascotSearchIndex _index = MascotSearchIndex(widget.entries);
   List<MascotSearchResult> _results = const <MascotSearchResult>[];
   int _selected = 0;
 
@@ -81,6 +90,31 @@ class _MascotPaletteSheetState extends State<MascotPaletteSheet> {
   void initState() {
     super.initState();
     _results = _index.search('');
+    if (widget.loadAdditionalEntries != null) {
+      // Vẽ bảng và cho phép đóng ngay, không chờ I/O của thư viện.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadAdditionalEntries();
+      });
+    }
+  }
+
+  Future<void> _loadAdditionalEntries() async {
+    if (!mounted) return;
+    try {
+      final additional = await widget.loadAdditionalEntries!();
+      if (!mounted || additional.isEmpty) return;
+      setState(() {
+        final selectedId =
+            _results.isEmpty ? null : _results[_selected].entry.id;
+        _index = MascotSearchIndex([...widget.entries, ...additional]);
+        _results = _index.search(_controller.text);
+        final selectedIndex =
+            _results.indexWhere((r) => r.entry.id == selectedId);
+        _selected = selectedIndex < 0 ? 0 : selectedIndex;
+      });
+    } catch (e) {
+      debugPrint('Mascot palette: unable to load additional entries ($e)');
+    }
   }
 
   @override
@@ -167,46 +201,51 @@ class _MascotPaletteSheetState extends State<MascotPaletteSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-          child: Material(
-            color: Colors.transparent,
-            // GLASS-SYNC-001: bảng chọn Sara là kính jade thật (blur + vân
-            // ngọc) thay vì nền đặc; tắt gương ⇒ nền đặc `_kPaletteBg`.
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560, maxHeight: 520),
-              child: AppleGlassSurface(
-                layer: AppGlassLayer.card,
-                solidColor: _kPaletteBg,
-                accentTint: _kJade,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: _kJade.withValues(alpha: 0.25)),
-                glassBorder: Border.all(color: AppColors.borderJade),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildHeader(),
-                    _buildSearchField(),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: Colors.white.withValues(alpha: 0.07),
-                    ),
-                    Flexible(
-                      child: _results.isEmpty
-                          ? _buildEmpty()
-                          : ListView.builder(
-                              controller: _scrollController,
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 4),
-                              itemExtent: _kRowExtent,
-                              itemCount: _results.length,
-                              itemBuilder: (ctx, i) => _buildRow(i),
-                            ),
-                    ),
-                  ],
+      child: Padding(
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: Material(
+              color: Colors.transparent,
+              // GLASS-SYNC-001: bảng chọn Sara là kính jade thật (blur + vân
+              // ngọc) thay vì nền đặc; tắt gương ⇒ nền đặc `_kPaletteBg`.
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: 560, maxHeight: 520),
+                child: AppleGlassSurface(
+                  layer: AppGlassLayer.card,
+                  solidColor: _kPaletteBg,
+                  accentTint: _kJade,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _kJade.withValues(alpha: 0.25)),
+                  glassBorder: Border.all(color: AppColors.borderJade),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildHeader(),
+                      _buildSearchField(),
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: Colors.white.withValues(alpha: 0.07),
+                      ),
+                      Flexible(
+                        child: _results.isEmpty
+                            ? SingleChildScrollView(child: _buildEmpty())
+                            : ListView.builder(
+                                controller: _scrollController,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                itemExtent: _kRowExtent,
+                                itemCount: _results.length,
+                                itemBuilder: (ctx, i) => _buildRow(i),
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -247,7 +286,8 @@ class _MascotPaletteSheetState extends State<MascotPaletteSheet> {
     // Focus (không KeyboardListener): handler cần trả KeyEventResult để chặn
     // ↑↓/Enter/Esc trước TextField (KeyboardListener chỉ nhận void callback).
     return Focus(
-      focusNode: _focusNode,
+      // The TextField owns its node; a parent Focus must have its own node.
+      // Reusing it here reparents the node to itself and can hang the focus tree.
       onKeyEvent: _handleKey,
       child: TextField(
         controller: _controller,

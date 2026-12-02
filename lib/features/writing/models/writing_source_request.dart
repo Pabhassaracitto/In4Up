@@ -6,6 +6,12 @@ enum WritingTaskType {
   cloze,
   rewrite,
   summary,
+
+  /// WRITE-TRANSLATE-001 (owner 2026-11-24) — luyện dịch một câu giữa ngôn
+  /// ngữ nguồn của tài liệu và ngôn ngữ đích của người học. Chỉ có ở Writing
+  /// Studio (không handoff từ reader), nên không xuất hiện trong luồng
+  /// `WritingSourceRequest` của reader.
+  translate,
 }
 
 /// Nơi người học vừa chọn nội dung để luyện viết.

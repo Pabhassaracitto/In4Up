@@ -76,8 +76,13 @@ class WritingAssignment {
 
   bool get needsContextPreview => sourceText.trim() != contextText.trim();
 
+  /// Task dùng ô nhập tự do + lưu nháp theo phiên làm việc.
+  /// `translate` (WRITE-TRANSLATE-001) cũng cần nháp: người học gõ bản dịch
+  /// dài, đóng app rồi mở lại không được mất.
   bool get isWorkspaceTask =>
-      task == WritingTaskType.rewrite || task == WritingTaskType.summary;
+      task == WritingTaskType.rewrite ||
+      task == WritingTaskType.summary ||
+      task == WritingTaskType.translate;
 
   /// Tạo assignment từ snapshot của TextProvider và task đang được chọn.
   ///

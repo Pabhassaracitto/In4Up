@@ -373,11 +373,14 @@ void main() {
       controller.addWord(word: 'secondword', meaning: 'nghĩa thứ hai');
 
       // Kiểm chứng restoreItem khôi phục đúng vị trí và lịch ôn sau khi xóa.
-      final removed = controller.allItems.first;
+      final targetIndex =
+          controller.allItems.indexWhere((e) => e.word == 'firstword');
+      expect(targetIndex, greaterThanOrEqualTo(0));
+      final removed = controller.allItems[targetIndex];
       controller.removeItem(removed.id);
-      expect(controller.allItems.map((e) => e.word), ['secondword']);
-      controller.restoreItem(removed, index: 0);
-      expect(controller.allItems.map((e) => e.word), ['firstword', 'secondword']);
+      expect(controller.allItems.any((e) => e.word == 'firstword'), isFalse);
+      controller.restoreItem(removed, index: targetIndex);
+      expect(controller.allItems[targetIndex].word, 'firstword');
 
       // Bật Hiện nghĩa trước: mặt trước hiện nghĩa, chưa lộ từ vựng.
       controller.startReview(

@@ -24,7 +24,7 @@ nhánh đích trong phần giới thiệu bên dưới. Không coi đây là ngh
 native **UltraTimeStretch V2** — tốc độ **0.05× đến 10×** mà giọng nói vẫn tự nhiên.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![Phiên bản app](https://img.shields.io/badge/pubspec-1.34.0%2B37-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![Phiên bản app](https://img.shields.io/badge/pubspec-1.34.0%2B38-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Nền tảng](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#hỗ-trợ-nền-tảng)
 [![Ngôn ngữ](https://img.shields.io/badge/giao%20diện-26%20ngôn%20ngữ-F4C95D?style=flat-square&labelColor=06121E)](#bức-tranh-tiến-độ)
@@ -83,8 +83,8 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Chỉ dấu | Giá trị |
 |---|---|
 | Thẻ việc trên bảng | **271** dòng — ✅ **140** xong · 🔨 **106** đang làm · 📋 **21** đề xuất · 🚫 **4** nghẽn |
-| Bản phát hành mới nhất | **[1.32.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.33.0)** — **4/4 job nền tảng xanh** (Android · iOS · Windows · Linux) |
-| Phiên bản trong `pubspec.yaml` | `1.34.0+37` (`versionCode 37` ⇒ cài đè được lên 1.33.0 / 1.32.0) |
+| Bản phát hành mới nhất | **[1.34.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.34.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
+| Phiên bản trong `pubspec.yaml` | `1.34.0+38` (`versionCode 38` ⇒ cài đè được lên 1.34.0-Beta / 1.33.0 / 1.32.0) |
 | Quyết định kiến trúc | **93** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Kế hoạch đã tiếp nhận | **58** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Quy mô mã nguồn | **1013** file Dart · **415.485** dòng trong `lib/` · **491** file `*_test.dart` |

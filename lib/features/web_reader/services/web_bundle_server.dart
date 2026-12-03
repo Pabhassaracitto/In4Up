@@ -136,13 +136,13 @@ class WebBundleServer {
     response
       ..statusCode = HttpStatus.ok
       ..headers.contentType = _contentTypeFor(relativePath)
-      ..headers.contentLength = bytes.length
-      ..headers['Cache-Control'] = 'no-store';
+      ..headers.contentLength = bytes.length;
+    response.headers.add('Cache-Control', 'no-store');
     if (headOnly) {
       await response.close();
       return;
     }
-    await response.add(bytes);
+    response.add(bytes);
     await response.close();
   }
 
@@ -156,7 +156,7 @@ class WebBundleServer {
       ..statusCode = status
       ..headers.contentType =
           contentType ?? ContentType('text', 'plain; charset=utf-8');
-    await response.add(utf8.encode(body));
+    response.add(utf8.encode(body));
     await response.close();
   }
 
@@ -169,7 +169,7 @@ class WebBundleServer {
   }
 
   static String _encodePath(String path) {
-    final encoded = Uri(path: path).toRawPath;
+    final encoded = Uri.encodeFull(path);
     return encoded.startsWith('/') ? encoded : '/$encoded';
   }
 
@@ -179,7 +179,7 @@ class WebBundleServer {
       '.html' || '.htm' => ContentType('text', 'html'),
       '.css' => ContentType('text', 'css', charset: 'utf-8'),
       '.js' => ContentType('text', 'javascript'),
-      '.json' => ContentType.application.json,
+      '.json' => ContentType('application', 'json'),
       '.svg' => ContentType('image', 'svg+xml'),
       '.png' => ContentType('image', 'png'),
       '.jpg' || '.jpeg' => ContentType('image', 'jpeg'),

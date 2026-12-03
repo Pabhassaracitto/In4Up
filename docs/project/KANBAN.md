@@ -11146,3 +11146,37 @@ rename class công khai vì private identifier là library-scoped:
 - **Lý do KHÔNG làm P1→P3 ngay:** Pha A đã xử lý nỗi đau lớn nhất (mất audio + không đường hồi sinh); P1-lite thêm ~100 MB model + runtime STT trong FGS làm tăng rủi ro kill/pin, cần đánh giá trên máy thật trước khi cam kết.
 - **Lịch sử:**
   - 2026-12-02 | created→proposed | agent `arena/e91e0d8c-in4up` | lưu phương thức theo yêu cầu owner; Pha A tách thành CABIN-BG-RESUME-001 làm trước.
+
+### REL-1.34.0 — (2026-12-03) Release **1.34.0 stable** — Design 2 · LISTEN-DESIGN3-01 · TPI-LEARN-002 · PR #265/#266/#268
+- **Trạng thái:** ⚠️ **3/4 nền tảng đã publish** — iOS **cancelled** (hết capacity macOS runner), đang rerun
+- **Nguồn:** owner 2026-12-03 — *"Ở thời điểm hiện tại, hãy tạo bản release tag với version phù hợp"*.
+- **Version: `1.34.0+38` (MINOR)** — 70 commit kể từ tag `1.34.0-Beta` có **28 `feat`** ⇒ tăng minor, chốt **1.34.0**. `1.34.0-Beta` là **prerelease** (đã có từ 2026-12-01) nên bản này là **stable đầu tiên** của dòng 1.34.
+- **`versionCode 37 → 38`** — vì tag `1.34.0-Beta` đã dùng `+37`; stable cần **38** để Android cài đè được lên beta (37) và 1.33.0 (36).
+- **Commit bump = commit được tag: `1724d6e3`** (tag annotated `1.34.0` object `a82b0931` trỏ đúng `1724d6e3`).
+- **Tuyến tính:** **0 merge commit** từ tag `1.33.0`; **72 commit** trong khoảng `1.33.0..1.34.0`.
+- **Nội dung chính:**
+  * **PLAN-063 / ADR-0069 Design 2** — Understand & Remember P0–P2: inline sentence inspector, native audio clips, 1-tap source reopen, unified vocab sync, 3-segment sanctuary, multimodal input (`a847e832`, `47fcd4ab`, `afba6fc6`).
+  * **LISTEN-DESIGN3-01** — 2 trục phụ đề Gốc × Dịch + gói gọn sóng khi rèm mở (`dad2a436`), harmonise với Design 2 — 4 chốt chặn phối hợp (`41dd1921`).
+  * **TPI-LEARN-002 F0–F5** (PR #269) — đồng bộ đánh giá từ vựng, karaoke K1, độ phủ %, ôn từ khó, read-along settings.
+  * **PR #265** — 3 diện mạo linh vật 06/07/08 (Sara Bồ Đề · Mầm Bồ Đề · Tiểu đồng sen hồng).
+  * **PR #266** — PLAN-064 offline web bundle (CHM→web) reader P0+P1.
+  * **PR #268** — import chạy nền, chữa bong bóng Cabin «…», Thư Viện Chung hết trống, tab Nhớ đủ tool.
+  * **CABIN-BG-RESUME-001** — hồi sinh 1 chạm khi app bị giết giữa phiên thu (`0eb3e090`).
+  * **PSRC-G2P-LOAD** — bundle SEA-G2P trong APK, gate release APK trên native libs (`6a432355`, `c688eeee`).
+  * YouTube/video — đồng bộ phụ đề dịch, học từ phụ đề, replay cue mẫu.
+  * **PLAN-062** Sara lip-sync P0/P1 + GLASS-SYNC-001 + 156 sheet hết nền chép tay.
+  * Mascot + 5 slot HIG, font có chân vùng đọc, «Luyện dịch» Writing Studio, widget thêm từ từ màn hình chính.
+- **Cổng HIG trước khi bump:** `fontSize < 11` = **0** · màu nền tím-đen cũ = **0** · Rule #5 = **0 vi phạm** · `generate_priority_native_pack --check` **OK — 4405 entry** · `refresh_readme_stats --check` **OK**.
+- **Sửa lỗi sẵn trong README:** dòng *Latest release* ghi text `1.32.0` nhưng link trỏ `1.33.0` ⇒ đã sửa thành **1.34.0**; `4/4` → **5/5** job (có `SHA256SUMS` từ 1.33.0).
+- **CI trên `1724d6e3`:** **28 success + 1 skipped, 0 đỏ** · `Docs stats guard` **47198486372** 🟢.
+- **Build `build_final_complete.yml` run `47198486356`:**
+  * ✅ **Android** — `in4up-Android-arm64-v8a-1.34.0-1724d.apk` — **206.028.028 B**
+  * ✅ **Linux** — `in4up-Linux-1.34.0.tar.gz` — **52.840.331 B**
+  * ✅ **Windows** — `in4up-Windows-1.34.0.zip` — **55.427.987 B**
+  * ❌ **iOS** — `cancelled` (2 lần): *"The job was not acquired by Runner of type hosted even after multiple attempts / Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times"* — **hạ tầng GitHub, không phải code**
+  * ⏭️ `Publish SHA256SUMS.txt` — `skipped` vì `needs:` iOS chưa xanh
+- **Release 1.34.0** đã publish (`isDraft:false`, `isPrerelease:false`) với **3 asset**; **thiếu IPA + SHA256SUMS.txt** — job `checksums` chỉ chạy khi cả 4 nền tảng xong.
+- **Dung lượng so với 1.33.0:** APK 205,6 → **206,0 MB** (+0,4 MB) · Linux 52,4 → **52,8 MB** · Windows 55,0 → **55,4 MB**.
+- **Chưa kiểm (máy thật):** cài đè 1.34.0-Beta (37) → 1.34.0 (38) · Design 2 Understand & Remember P0–P2 · LISTEN-DESIGN3-01 2 trục phụ đề · TPI-LEARN-002 · 3 linh vật 06/07/08 · offline web bundle · import nền + Cabin «…» · CABIN-BG-RESUME · Sara lip-sync · SEA-G2P trong APK.
+- **Lịch sử:**
+  - 2026-12-03 | created→in_progress | agent `arena/01a0251e-in4up` | tip `c688eeee` (70 commit từ 1.34.0-Beta, 28 feat, **0 merge**) → bump `1.34.0+38` (`1724d6e3`) → CI 28/28 🟢 → tag `1.34.0` → build `47198486356`: Android ✅ Linux ✅ Windows ✅ iOS ❌ cancelled (capacity) → rerun ×2

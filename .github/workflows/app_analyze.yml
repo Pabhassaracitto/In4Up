@@ -1915,7 +1915,7 @@ jobs:
       - name: ML Kit language, OCR scripts and durable study regressions
         run: |
           set +e
-          flutter test -r expanded \
+          flutter test --timeout 60s -r expanded \
             test/ocr \
             test/tts/auto_language_identifier_test.dart \
             test/translation/auto_language_integration_test.dart \

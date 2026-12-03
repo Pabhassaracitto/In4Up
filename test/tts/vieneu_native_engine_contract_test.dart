@@ -105,6 +105,28 @@ void main() {
       );
     });
 
+    // PSRC-VIENEU-LANG (bản 1.34.0, máy thật): "VieNeu-TTS talker unsupported
+    // language: vi-VN". audio.cpp (family vieneu_v3_turbo) không có bảng
+    // codec_language_id ⇒ talker chỉ nhận "auto". Wrapper chốt "vi*" ở tầng
+    // của mình rồi luôn truyền "Auto" cho audio.cpp.
+    test('synthesize truyền "Auto" cho audio.cpp, không chuyển vi-VN', () {
+      expect(wrapper.contains('const char * kAudiocppTalkerLanguage = "Auto";'),
+          isTrue);
+      expect(
+        wrapper.contains(
+            'audiocpp_request_set_text(request, text, kAudiocppTalkerLanguage)'),
+        isTrue,
+        reason: 'Truyền language của app xuống talker sẽ tái hiện lỗi '
+            '"unsupported language: vi-VN"',
+      );
+      expect(
+        wrapper.contains('audiocpp_request_set_text(request, text, language)'),
+        isFalse,
+      );
+      // Chốt chặn "chỉ tiếng Việt" vẫn phải nằm ở wrapper.
+      expect(wrapper.contains('std::strncmp(language, "vi", 2) != 0'), isTrue);
+    });
+
     test('workflow PHÁT HÀNH chặn APK thiếu/hỏng lib VieNeu (PSRC-G2P-LOAD)', () {
       const script = 'scripts/ci/verify_vieneu_native_libs.sh';
       final body = _read(script);

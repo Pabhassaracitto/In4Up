@@ -162,3 +162,20 @@ vẫn giữ: người dùng chép `libsea_g2p_rs.so` cạnh model thì wrapper �
 | Wrapper | `resolve_g2p_library()` trong `native/tts_vieneu/vieneu_tts.cpp`: dò cạnh model → cạnh `libvieneu_tts.so` (`dladdr` = `nativeLibraryDir`, vì `extractNativeLibs="true"`) → theo tên; `dlopen` thử + kiểm `sea_g2p_abi_version`; truyền đường dẫn **tuyệt đối** qua `vieneu_v3_turbo.g2p_library`; hỏng thì trả lỗi kèm nguyên văn `dlerror()` **trước** khi nạp model 188 MB |
 | Cổng phát hành | `scripts/ci/verify_vieneu_native_libs.sh` chạy trong `build_final_complete.yml` (trước `Push APKs to GitHub Release`) và `vieneu_engine_build.yml`: đủ 3 lib, đủ 7 symbol C ABI audio.cpp `bind`, mọi segment LOAD căn ≥ 16 KB |
 | Máy bắt | `test/tts/vieneu_native_engine_contract_test.dart` — khoá cả hai điều trên |
+
+## Phụ lục PSRC-VIENEU-LANG (2026-12-03, sau release 1.34.0)
+
+**Triệu chứng máy thật (1.34.0, đã có PSRC-G2P-LOAD):** engine tạo session được
+(G2P đã nạp) nhưng mỗi lần đọc báo `vieneu_tts_synthesize: tổng hợp thất bại:
+VieNeu-TTS talker unsupported language: vi-VN`.
+
+**Nguyên nhân:** wrapper chuyển nguyên `language` của app (`vi-VN`) cho
+`audiocpp_request_set_text`. Ở audio.cpp `f7ac446`, `vieneu_v3_turbo/assets.cpp`
+không nạp `codec_language_id` (chỉ đặt `codec_think_*` = 0) ⇒
+`talker.cpp` chỉ chấp nhận `auto`; mọi mã khác (`vi`, `vi-VN`, …) đều ném lỗi.
+`session.cpp` tự dùng `"Auto"` khi language rỗng — đó là đường upstream.
+
+**Quyết định:** wrapper vẫn chốt "chỉ `vi*`" (Pali/mūla bị từ chối ở tầng này),
+rồi luôn truyền hằng `kAudiocppTalkerLanguage = "Auto"` cho audio.cpp. Văn bản đã
+qua SEA-G2P → phoneme nên talker không cần mã ngôn ngữ. Máy bắt:
+`vieneu_native_engine_contract_test.dart` (cấm truyền `language` xuống audio.cpp).

@@ -50,6 +50,11 @@ fs::path model_folder(const char * model_path) {
 
 const char * kG2pDictName = "sea_g2p.bin";
 
+/// Ngôn ngữ truyền cho talker của audio.cpp — xem PSRC-VIENEU-LANG ở
+/// `vieneu_tts_synthesize`. KHÔNG dùng "vi"/"vi-VN": family này không có bảng
+/// `codec_language_id` nên chỉ "auto" (không phân biệt hoa thường) được nhận.
+const char * kAudiocppTalkerLanguage = "Auto";
+
 #ifdef _WIN32
 const char * kG2pLibCandidates[] = {"sea_g2p_rs.dll", "sea_g2p.dll", nullptr};
 #elif defined(__APPLE__)
@@ -686,7 +691,16 @@ extern "C" VIENEU_TTS_API vieneu_tts_status vieneu_tts_synthesize(
         return VIENEU_TTS_ERR_RUNTIME;
     }
 
-    if (audiocpp_request_set_text(request, text, language) != AUDIOCPP_OK) {
+    // PSRC-VIENEU-LANG (bản 1.34.0, máy thật): KHÔNG chuyển `language` của app
+    // ("vi-VN") xuống audio.cpp. Ở audio.cpp f7ac446 (v0.9.4) family
+    // vieneu_v3_turbo KHÔNG nạp bảng `codec_language_id` (assets.cpp chỉ đặt
+    // codec_think_* = 0) ⇒ talker.cpp chỉ nhận đúng "auto"; mọi giá trị khác
+    // ném "VieNeu-TTS talker unsupported language: vi-VN". Ngôn ngữ đã được
+    // chốt ở trên (chỉ "vi*") và văn bản đã đi qua SEA-G2P → phoneme, nên
+    // "Auto" — đúng mặc định của session.cpp khi language rỗng — là giá trị
+    // duy nhất hợp lệ.
+    if (audiocpp_request_set_text(request, text, kAudiocppTalkerLanguage) !=
+        AUDIOCPP_OK) {
         ctx->last_error = "vieneu_tts_synthesize: đặt text thất bại: " +
                           std::string(audiocpp_last_error());
         g_last_error = ctx->last_error;

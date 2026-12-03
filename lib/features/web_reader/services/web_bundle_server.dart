@@ -72,7 +72,7 @@ class WebBundleServer {
       if (request.method != 'GET' && request.method != 'HEAD') {
         response
           ..statusCode = HttpStatus.methodNotAllowed
-          ..headers.contentType = const ContentType.text.plainCharsetUtf8;
+          ..headers.contentType = ContentType('text', 'plain; charset=utf-8');
         await response.close();
         return;
       }
@@ -81,7 +81,7 @@ class WebBundleServer {
       final decoded = _decodePath(rawPath);
       if (decoded == null) {
         await _send(response, HttpStatus.badRequest, 'bad-path',
-            contentType: ContentType.text.plainCharsetUtf8);
+            contentType: ContentType('text', 'plain; charset=utf-8'));
         return;
       }
 
@@ -89,7 +89,7 @@ class WebBundleServer {
       final normalizedRoot = p.normalize(_root);
       if (!target.startsWith(normalizedRoot)) {
         await _send(response, HttpStatus.forbidden, 'forbidden',
-            contentType: ContentType.text.plainCharsetUtf8);
+            contentType: ContentType('text', 'plain; charset=utf-8'));
         return;
       }
 
@@ -118,11 +118,11 @@ class WebBundleServer {
       }
 
       await _send(response, HttpStatus.notFound, 'not-found',
-          contentType: ContentType.text.plainCharsetUtf8);
+          contentType: ContentType('text', 'plain; charset=utf-8'));
     } catch (e) {
       if (!response.isClosed) {
         await _send(response, HttpStatus.internalServerError, 'server-error',
-            contentType: ContentType.text.plainCharsetUtf8);
+            contentType: ContentType('text', 'plain; charset=utf-8'));
       }
     }
   }
@@ -151,11 +151,12 @@ class WebBundleServer {
     HttpResponse response,
     int status,
     String body, {
-    ContentType contentType = ContentType.text,
+    ContentType? contentType,
   }) async {
     response
       ..statusCode = status
-      ..headers.contentType = contentType;
+      ..headers.contentType =
+          contentType ?? ContentType('text', 'plain; charset=utf-8');
     await response.add(utf8.encode(body));
     await response.close();
   }

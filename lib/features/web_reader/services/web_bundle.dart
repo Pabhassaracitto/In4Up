@@ -107,8 +107,10 @@ class WebBundleManifest {
         'updatedAt': updatedAt,
         'sourceUrl': sourceUrl,
         'sha256': sha256,
-        'files': files.map<String, dynamic>((path, hash) =>
-            <String, dynamic>{'path': path, 'sha256': hash}),
+        'files': files.entries
+            .map((e) => MapEntry<String, dynamic>(
+                e.key, <String, dynamic>{'path': e.key, 'sha256': e.value}))
+            .toList(),
       };
 
   factory WebBundleManifest.fromJson(Map<String, dynamic> json) {
@@ -225,7 +227,7 @@ class WebBundleStore {
     final root = await bundlesRoot();
     final result = <WebBundleInfo>[];
     for (final entry in root.listSync()) {
-      if (!entry.isDirectory) continue;
+      if (entry is! Directory) continue;
       try {
         final manifest = readManifestFromDir(entry.path);
         if (manifest.validate().isEmpty) {
@@ -243,7 +245,7 @@ class WebBundleStore {
   Future<WebBundleInfo?> findBundle(String id) async {
     final root = await bundlesRoot();
     final dir = Directory(p.join(root.path, id));
-    if (!dir.existsSync() || !dir.isDirectory) return null;
+    if (!dir.existsSync()) return null;
     try {
       final manifest = readManifestFromDir(dir.path);
       if (manifest.validate().isNotEmpty) return null;

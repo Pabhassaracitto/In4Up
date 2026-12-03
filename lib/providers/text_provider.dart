@@ -636,6 +636,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   /// Trả về true nếu nạp được; false nếu file không tồn tại / không đọc
   /// được / .doc binary cũ (caller tự hiện thông báo từ [lastLoadError]).
   Future<bool> loadTextFile(String path, {String? title}) async {
+    final revision = translationDocumentRevision;
     _lastLoadError = null;
     try {
       _writingSourceRequest = null;
@@ -648,6 +649,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
       if (OcrStudyDocument.isManifest(path)) {
         final study = await OcrStudyStore.instance.load(path);
+        if (translationDocumentRevision != revision) return false;
         loadFromString(
           study.content,
           title: study.title,

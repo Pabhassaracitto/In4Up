@@ -383,7 +383,10 @@ Future<void> runPdfOcrBatchFlow({
   final jobCurrent = OcrFlow.beginJob(provider);
   final initialDocument = controller.document;
   bool current() =>
-      context.mounted && controller.document == initialDocument && jobCurrent();
+      context.mounted &&
+      !controller.isDisposed &&
+      controller.document == initialDocument &&
+      jobCurrent();
   PdfFileIdentity.forget(controller.pdfPath);
   final identity = await PdfFileIdentity.resolve(controller.pdfPath);
   if (!current() || !identity.hasStat) return;

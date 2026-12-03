@@ -11082,3 +11082,31 @@ rename class công khai vì private identifier là library-scoped:
 - **Chưa kiểm (máy thật):** độ phủ % hiển thị đúng ở reader header + library card · ôn từ khó của sách (thứ tự khó→dễ, lặp/tốc độ theo mức, giọng Hindi cho Pāli) · read-along N lượt cả bài + khoảng nghỉ giữa đoạn · karaoke highlight cụm từ + auto-follow 5s · chip lọc độ khó ở Word List · đồng bộ đánh giá Tipiṭaka ↔ tab Đọc.
 - **Lịch sử:**
   - 2026-12-02 | created→done | agent `arena/01a0251e-in4up` | nghiệm thu `96ddeb64` (parent `2517b569`, FF sạch, 11 commit) → push `2517b569..96ddeb64` → PR #269 `MERGED` → CI 57/57 🟢
+
+### BG-IMPORT-CABIN-GLIB-REMEMBER — (2026-12-02) Nghiệm thu PR #268: import chạy nền · chữa bong bóng Cabin «…» · Thư Viện Chung hết trống · tab Nhớ đủ tool
+- **Trạng thái:** ✅ done (CI 59/59 🟢) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-12-02 — *"PR #268 đã sẵn sàng nghiệm thu … hãy nghiệm thu, đảm bảo tuyến tính"*.
+- **Vấn đề phát hiện khi nghiệm thu:** PR báo **`CONFLICTING` / `DIRTY`**, không phải `CLEAN` như mô tả. Nguyên nhân: nhánh rebase lên `2517b569` — tip **cũ** của 251e; sau đó PR #269 (TPI-LEARN-002, 12 commit) đã vào 251e ⇒ nhánh tụt lại.
+- **Đã làm:**
+  1. **Rebase** lên `a3a69766` (tip mới); xung đột **chỉ ở `README.md` + `README.vi.md`** (thuần số liệu, lấy `--ours`), commit `15661cf4` (chore readme) **skip** rồi **regenerate một lần ở cuối** — đúng như owner mô tả.
+  2. Commit README mới **`9fcadb98`**; push `--force-with-lease`. PR chuyển `CONFLICTING` → **`MERGEABLE`**.
+  3. **Fast-forward** vào `arena/01a0251e-in4up`: `a3a69766..9fcadb98`, **0 merge commit** từ tag `1.33.0` ⇒ lịch sử **tuyến tính**.
+- **Commit map (5, sau rebase):** `217fcc73` feat gốc → `6e7f771a` fix Text shim → `7f45aa98` fix i18n → `4378e096` ci seed → `9fcadb98` chore readme.
+- **Quy mô:** 27 file, **+1855 / −54**; **5 test suite mới** (`background_task_center_test` 6 · `cabin_bubble_tx_push_test` 2 · `gl_catalog_empty_guard_test` 6 · `pack_storage_http_test` 6 · `cabin_android_capture_contract_test` 7).
+- **Nội dung:**
+  * **Import chạy nền** — `lib/core/background/background_task_center.dart` (254 dòng) + `background_task_tray.dart` (300 dòng): `BackgroundTaskStatus{running,done,failed,cancelled}`, `_cancelRequested` set + `isCancelRequested(id)` hợp đồng huỷ; tray có **`SafeArea`** (dòng 145) — đúng Apple HIG contract.
+  * **Cabin bong bóng «…»** — `stts_cabin_service.dart`: `_pushSystemCaption(finalizedCaption)` **ra khỏi** khối `if (isCurrent(...))` ⇒ luôn đẩy cặp hoàn chỉnh lên bong bóng hệ thống. Đây là fix đúng: khi nói liên mạch, partial mới xuất hiện vài trăm ms ⇒ `isCurrent()` gần như luôn `false` ⇒ bản dịch xong không bao giờ được đẩy ⇒ hàng dịch kẹt «…» suốt phiên. Đẩy final pair **không** đụng `_activeCaption` nên không mất câu đang nhận.
+  * **Thư Viện Chung hết trống** — `gl_catalog_service.dart` + `gl_catalog_transport_static.dart` + `pack_storage_http.dart`: guard khi catalog rỗng thay vì hiện «Chưa có pack nào»; thêm `docs/great_library/pack_authoring_guide.md` (199 dòng) + `tool/pack_builder/build_pack.py` (188 dòng).
+  * **Tab Nhớ đủ tool** — `remember_workspace_header.dart` (68 dòng) + `remember_workspace_screen.dart` (+23) + `main_shell.dart` (+21).
+  * **Android Cabin** — `CabinSystemAudioPlugin.kt` (+35) + `CabinSystemAudioService.kt` (+7) + `cabin_android_capture.dart` (+20).
+  * **CI seed fix** — `.github/workflows/glib_seed_release.yml`: `fetch-depth: 0` (shallow clone ⇒ `git push` báo *"cannot push from shallow repository"* exit 128) + `continue-on-error: true` (mirror là best-effort). Workflow **tách riêng**, không đụng `app_analyze.yml`.
+- **Kiểm trùng lặp với PR #269 (vừa merge):** chỉ 3 file trùng — `README.md`, `README.vi.md` (số liệu, đã xử lý) và `lib/core/language/priority_ui_overrides.dart`. Kiểm kỹ file thứ 3: rebase **không xung đột**; sau rebase có **1446 entry** = 1425 base + 9 (từ #269) + 12 (từ #268), **0 key trùng**, **0 entry của #269 bị mất** ✅
+- **Cổng dự án trên `9fcadb98`:**
+  * `generate_priority_native_pack.py --check` → **OK — 4317 entry, khớp** ✅
+  * `refresh_readme_stats.py --check` → **OK** — README regenerate: 1011→**1013** file Dart · 414.383→**415.380** dòng · 487→**490** test ✅
+  * HIG `fontSize < 11` = **0** · màu nền tím-đen cũ = **0** · Rule #5 (locale ≠ vi không ký tự Việt) = **0 vi phạm** ✅
+  * `lib/ffi/` **không bị đụng** ✅
+- **CI:** PR head `9fcadb98` → **59 success + 1 skipped, 0 đỏ** 🟢 (gồm `analyze-and-locale-test`, `guard` ×2, `read-translation-regressions`, `review-audio-regressions`, `knowledge-regressions`, `vocabulary-tools`, `web-build-validation`, `android-resolver-compile`, toàn bộ job `test (...)`).
+- **Chưa kiểm (máy thật):** import chạy nền thật khi chuyển app/ra khỏi app · huỷ task giữa chừng · Cabin bong bóng hiện bản dịch khi nói liên mạch (không còn «…») · Thư Viện Chung khi catalog rỗng/stale · tab Nhớ đủ tool · `tool/pack_builder/build_pack.py` với pack thật · Cabin Android capture.
+- **Lịch sử:**
+  - 2026-12-02 | created→done | agent `arena/01a0251e-in4up` | rebase `6e490ef1`→`9fcadb98` (2 xung đột README số liệu) → FF `a3a69766..9fcadb98` → CI 59/59 🟢

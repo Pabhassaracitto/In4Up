@@ -10,9 +10,9 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **271** dòng; **140** xong, **106** đang làm, **21** đề xuất, **4** nghẽn.
-- **1028** file Dart; **422.527** dòng trong `lib/`; **499** file `*_test.dart`.
-- **94** file ADR; **58** mục trong PLAN; **26** bộ ARB; **634** key.
-- **29** module nghiệp vụ; **600 file** trong features; **7.683** dòng native; 15 workflow.
+- **1030** file Dart; **428.473** dòng trong `lib/`; **499** file `*_test.dart`.
+- **94** file ADR; **58** mục trong PLAN; **26** bộ ARB; **649** key.
+- **29** module nghiệp vụ; **602 file** trong features; **7.683** dòng native; 15 workflow.
 - Lộ trình: **106** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
@@ -89,7 +89,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Kế hoạch đã tiếp nhận | **58** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Quy mô mã nguồn | **1013** file Dart · **415.485** dòng trong `lib/` · **491** file `*_test.dart` |
 | Mã native tự viết | **7.683** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
-| Ngôn ngữ giao diện | **26** bộ ARB · **634** key thông điệp trong `app_en.arb` |
+| Ngôn ngữ giao diện | **26** bộ ARB · **649** key thông điệp trong `app_en.arb` |
 | Oracle CI (15 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `size_guard.yml` (ngân sách kích thước release) |
 | Đang nghẽn | Không còn nghẽn ở khâu **build**; một số thẻ chỉ chờ **nghiệm thu trên máy thật** của chủ dự án (thẻ Kanban tự ghi rõ) |
 
@@ -441,7 +441,7 @@ flowchart TB
 | `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **35 file** |
 | `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **16 file** |
 | `lib/core/` | Danh mục 26 ngôn ngữ, hệ responsive, runtime i18n — **13 file** |
-| `lib/l10n/` | 26 bộ ARB × **634** key + bản localizations sinh ra |
+| `lib/l10n/` | 26 bộ ARB × **649** key + bản localizations sinh ra |
 | `lib/ffi/`, `lib/native/`, `native/` | Binding và mã C++ UltraTimeStretch (**vùng bảo vệ**) · **7.683** dòng C/C++ tự viết |
 | `packages/` | `in4up_core`, `in4up_stt`, `in4up_ai` — cộng hai package `vipsound_*` legacy đã loại khỏi analyze |
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |

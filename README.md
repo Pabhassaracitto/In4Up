@@ -10,9 +10,9 @@ These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
 - Kanban: **271** rows; **140** done, **106** in flight, **21** proposed, **4** blocked.
-- **1028** Dart files; **422,527** lines in `lib/`; **499** `*_test.dart` files.
-- **94** ADR files; **58** PLAN entries; **26** ARB catalogues; **634** message keys.
-- **29** self-contained domain modules; **600 files** in features; **7,683** lines native; 15 workflows.
+- **1030** Dart files; **428,473** lines in `lib/`; **499** `*_test.dart` files.
+- **94** ADR files; **58** PLAN entries; **26** ARB catalogues; **649** message keys.
+- **29** self-contained domain modules; **602 files** in features; **7,683** lines native; 15 workflows.
 - Roadmap: **106** cards in flight; CI/review/device gates remain per card.
 
 
@@ -89,7 +89,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Accepted plans | **58** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Code size | **1013** Dart files · **415,485** lines in `lib/` · **491** `*_test.dart` files |
 | Hand-written native code | **7,683** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
-| UI locales | **26** ARB catalogues · **634** message keys in `app_en.arb` |
+| UI locales | **26** ARB catalogues · **649** message keys in `app_en.arb` |
 | CI oracles (15 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `size_guard.yml` (release size budget) |
 | Known blockers | None for **building**; several cards wait on the owner's **on-device acceptance** (each Kanban card lists its own) |
 
@@ -447,7 +447,7 @@ flowchart TB
 | `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **39 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **16 files** |
 | `lib/core/` | Language catalogue (26 locales), responsive system, i18n runtime — **30 files** |
-| `lib/l10n/` | 26 ARB catalogues × **634** keys + generated localisations |
+| `lib/l10n/` | 26 ARB catalogues × **649** keys + generated localisations |
 | `lib/ffi/`, `lib/native/`, `native/` | UltraTimeStretch bindings and C++ sources (**protected**) · **7,683** lines hand-written C/C++ |
 | `packages/` | `in4up_core`, `in4up_stt`, `in4up_ai` — plus two legacy `vipsound_*` packages excluded from analysis |
 | `third_party/` | Submodules `llama.cpp` and `audio.cpp` (checked out by CI before native builds) |

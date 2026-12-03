@@ -30,10 +30,11 @@ class WebBundleServerException implements Exception {
 }
 
 class WebBundleServer {
-  WebBundleServer._(this._server, this._root, this._port);
+  WebBundleServer._(this._server, this._root, this._entry, this._port);
 
   final HttpServer _server;
   final String _root;
+  final String _entry;
   final int _port;
 
   /// Khởi động server phục vụ thư mục bundle.
@@ -45,7 +46,7 @@ class WebBundleServer {
     required String entry,
   }) async {
     final server = await HttpServer.bind('127.0.0.1', 0);
-    final instance = WebBundleServer._(server, root, server.port);
+    final instance = WebBundleServer._(server, root, entry, server.port);
     server.listen(instance._handleRequest, onError: (Object error) {
       // Một request lỗi không nên sập server.
       // ignore: avoid_print
@@ -94,25 +95,25 @@ class WebBundleServer {
       }
 
       final file = File(target);
-      if (await file.isFile()) {
-        await _sendFile(response, file, decoded, headOnly: request.method == 'HEAD');
+      if (await file.exists()) {
+        await _sendFile(response, file, decoded, headOnly: request.method == "HEAD");
         return;
       }
 
       // Directory (hoặc root) → serve entry (index.html hoặc manifest.entry).
       final indexFile = File(p.join(target, 'index.html'));
-      if (await indexFile.isFile()) {
+      if (await indexFile.exists()) {
         await _sendFile(response, indexFile, 'index.html',
-            headOnly: request.method == 'HEAD');
+            headOnly: request.method == "HEAD");
         return;
       }
 
       // Root đặc biệt: serve trang đầu của bundle.
       if (p.normalize(target) == normalizedRoot) {
-        final entryFile = File(p.join(_root, entry));
-        if (await entryFile.isFile()) {
-          await _sendFile(response, entryFile, entry,
-              headOnly: request.method == 'HEAD');
+        final entryFile = File(p.join(_root, _entry));
+        if (await entryFile.exists()) {
+          await _sendFile(response, entryFile, _entry,
+              headOnly: request.method == "HEAD");
           return;
         }
       }
@@ -179,7 +180,7 @@ class WebBundleServer {
     return switch (ext) {
       '.html' || '.htm' => ContentType.text.html,
       '.css' => ContentType('text', 'css', charset: 'utf-8'),
-      '.js' => ContentType.text.javascript,
+      '.js' => ContentType('text', 'javascript'),
       '.json' => ContentType.application.json,
       '.svg' => ContentType('image', 'svg+xml'),
       '.png' => ContentType('image', 'png'),

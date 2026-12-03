@@ -121,10 +121,8 @@ class WebBundleServer {
       await _send(response, HttpStatus.notFound, 'not-found',
           contentType: ContentType('text', 'plain; charset=utf-8'));
     } catch (e) {
-      if (!response.isClosed) {
-        await _send(response, HttpStatus.internalServerError, 'server-error',
-            contentType: ContentType('text', 'plain; charset=utf-8'));
-      }
+      await _send(response, HttpStatus.internalServerError, 'server-error',
+          contentType: ContentType('text', 'plain; charset=utf-8'));
     }
   }
 
@@ -138,8 +136,8 @@ class WebBundleServer {
     response
       ..statusCode = HttpStatus.ok
       ..headers.contentType = _contentTypeFor(relativePath)
-      ..headers.setContentLength(bytes.length)
-      ..headers.setHeader('Cache-Control', 'no-store');
+      ..headers.contentLength = bytes.length
+      ..headers['Cache-Control'] = 'no-store';
     if (headOnly) {
       await response.close();
       return;
@@ -178,7 +176,7 @@ class WebBundleServer {
   static ContentType _contentTypeFor(String path) {
     final ext = p.extension(path).toLowerCase();
     return switch (ext) {
-      '.html' || '.htm' => ContentType.text.html,
+      '.html' || '.htm' => ContentType('text', 'html'),
       '.css' => ContentType('text', 'css', charset: 'utf-8'),
       '.js' => ContentType('text', 'javascript'),
       '.json' => ContentType.application.json,

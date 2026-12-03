@@ -11180,3 +11180,20 @@ rename class công khai vì private identifier là library-scoped:
 - **Chưa kiểm (máy thật):** cài đè 1.34.0-Beta (37) → 1.34.0 (38) · Design 2 Understand & Remember P0–P2 · LISTEN-DESIGN3-01 2 trục phụ đề · TPI-LEARN-002 · 3 linh vật 06/07/08 · offline web bundle · import nền + Cabin «…» · CABIN-BG-RESUME · Sara lip-sync · SEA-G2P trong APK.
 - **Lịch sử:**
   - 2026-12-03 | created→in_progress | agent `arena/01a0251e-in4up` | tip `c688eeee` (70 commit từ 1.34.0-Beta, 28 feat, **0 merge**) → bump `1.34.0+38` (`1724d6e3`) → CI 28/28 🟢 → tag `1.34.0` → build `47198486356`: Android ✅ Linux ✅ Windows ✅ iOS ❌ cancelled (capacity) → rerun ×2
+
+#### REL-1.34.0 — cập nhật: ✅ **5/5 job 🟢, đủ 5 asset**
+- **iOS đã xanh sau 2 lần rerun** — `Build iOS IPA (sideload)` ✅, kéo theo `Publish SHA256SUMS.txt` ✅.
+- **Release `1.34.0`** — `isDraft:false`, `isPrerelease:false`, published `2026-12-03T20:44:45Z`, **5 asset**:
+
+| asset | size |
+|---|---|
+| `in4up-Android-arm64-v8a-1.34.0-1724d.apk` | 206.028.028 B |
+| `in4up-iOS-1.34.0.ipa` | 96.693.632 B |
+| `in4up-Linux-1.34.0.tar.gz` | 52.840.331 B |
+| `in4up-Windows-1.34.0.zip` | 55.427.987 B |
+| `SHA256SUMS.txt` | 827 B |
+
+- **So với `1.34.0-Beta`:** APK 205.674.154 → **206.028.028** (+353.874 B) · IPA 96.328.962 → **96.693.632** (+364.670) · Linux 52.480.057 → **52.840.331** (+360.274) · Windows 55.097.920 → **55.427.987** (+330.067).
+- **So với `1.33.0`:** APK 205,62 → **206,03 MB** (+0,41) · IPA 96,26 → **96,69 MB** (+0,43) · Linux 52,42 → **52,84 MB** (+0,42) · Windows 55,04 → **55,43 MB** (+0,39).
+- **Bài học hạ tầng:** job macOS arm64 có thể `cancelled` ngay cả khi *"the job was not acquired by Runner"* — **không phải lỗi code**; `gh run rerun --failed` giải quyết được (lần này cần **2 lần**).
+- **Trạng thái:** ✅ done — **chờ nghiệm thu máy thật**.

@@ -32,6 +32,20 @@ const List<String> _psrc222UiStrings = <String>[
   'Định dạng .doc (Word 97–2003) chưa hỗ trợ — hãy lưu lại thành .docx hoặc .txt.',
   'Định dạng tệp này chưa được In4Up hỗ trợ ({value0}).',
   'Không mở được tệp: {value0}',
+  'Web Offline',
+  'Gói web offline (.i4ubnd/.zip) — đọc không cần mạng, update thủ công.',
+  'Thêm từ file',
+  'Xoá gói web',
+  'Mở',
+  'Đã nhập gói web: {value0}',
+  'Gói web không hợp lệ (thiếu manifest hoặc checksum sai).',
+  'Không nhập được gói web: {value0}',
+  'Không khởi động được gói web offline',
+  'Định dạng .chm cần chuyển đổi bằng tool trước khi mở — hãy tạo gói .i4ubnd/.zip rồi import.',
+  'Xoá gói «{value0}» khỏi thiết bị? Nội dung sẽ không còn đọc offline được.',
+  'Chưa có gói web nào. Bấm «Thêm từ file» để import gói .i4ubnd/.zip.',
+  'Không có gói web nào khớp với từ khoá này.',
+  'Không mở được gói web: {value0}',
 ];
 
 const List<String> _requiredLocales = <String>[
@@ -106,6 +120,14 @@ class _FakeOpenHost implements IncomingFileOpenHost {
   }
 
   @override
+  Future<void> openWebBundle({
+    required String localPath,
+    required String displayName,
+  }) async {
+    opened.add(_RecordedOpen('web_bundle', localPath, displayName));
+  }
+
+  @override
   void showUnsupportedMessage({
     required IncomingUnsupportedReason reason,
     required String displayName,
@@ -164,6 +186,49 @@ void main() {
       expect(
         IncomingFileClassifier.classify(displayName: 'anh_viet.mdx').category,
         IncomingFileCategory.dictionary,
+      );
+    });
+
+    test('nhận diện gói web offline theo đuôi tệp (.i4ubnd/.zip/.chm)', () {
+      expect(
+        IncomingFileClassifier.classify(displayName: 'goi_web.i4ubnd').category,
+        IncomingFileCategory.webBundle,
+      );
+      expect(
+        IncomingFileClassifier.classify(displayName: 'goi_web.zip').category,
+        IncomingFileCategory.webBundle,
+      );
+      expect(
+        IncomingFileClassifier.classify(displayName: 'tu_lieu.chm').category,
+        IncomingFileCategory.webBundle,
+      );
+      // MIME khi hệ điều hành không kèm đuôi tệp.
+      expect(
+        IncomingFileClassifier.classify(
+          displayName: 'shared_bundle',
+          mimeType: 'application/zip',
+        ).category,
+        IncomingFileCategory.webBundle,
+      );
+      expect(
+        IncomingFileClassifier.classify(
+          displayName: 'tu_lieu',
+          mimeType: 'application/vnd.ms-htmlhelp',
+        ).canonicalExtension,
+        'chm',
+      );
+      expect(
+        IncomingFileClassifier.classify(
+          displayName: 'shared_bundle',
+          mimeType: 'application/zip',
+        ).canonicalExtension,
+        'zip',
+      );
+      // Thư mục lưu durable đúng.
+      expect(
+        IncomingFileClassifier.classify(displayName: 'goi_web.i4ubnd')
+            .appStorageSubfolder,
+        'in4up_web_bundles',
       );
     });
 
@@ -396,9 +461,20 @@ void main() {
         'source': 'android_view',
       });
 
+      now = now.add(const Duration(seconds: 2));
+      final bundleStage = File('${incomingStage.path}/goi_web.i4ubnd')
+        ..writeAsBytesSync(List<int>.filled(128, 7));
+      await pushFromOs(<String, Object?>{
+        'localPath': bundleStage.path,
+        'displayName': 'goi_web.i4ubnd',
+        'mimeType': 'application/zip',
+        'originalUri': 'content://provider/bundle/5',
+        'source': 'android_view',
+      });
+
       expect(
         host.opened.map((e) => e.route).toList(),
-        <String>['pdf', 'audio', 'text', 'video'],
+        <String>['pdf', 'audio', 'text', 'video', 'web_bundle'],
       );
       for (final item in host.opened) {
         expect(item.localPath, startsWith(appDocs.path),

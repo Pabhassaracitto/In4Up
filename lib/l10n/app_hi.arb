@@ -702,5 +702,20 @@
   "glImportWhereVocab": "इसे Memory Garden में देखें।",
   "glImportWhereAudio": "इसे Listen टैब › Audio Library में देखें।",
   "glImportWhereImage": "इमेज फ़्लैशकार्ड इमेज बैंक में सहेजी गईं और मेल खाते शब्दों से जोड़ी गईं।",
-  "glImportAgain": "फिर से इम्पोर्ट करें"
+  "glImportAgain": "फिर से इम्पोर्ट करें",
+  "webOfflineTitle": "वेब ऑफ़लाइन",
+  "webOfflineSubtitle": "ऑफ़लाइन वेब बंडल (.i4ubnd/.zip) — नेटवर्क बिना पढ़ें, मैन्युअल अपडेट.",
+  "webOfflineAddFromFile": "फ़ाइल से जोड़ें",
+  "webOfflineDelete": "बंडल हटाएँ",
+  "webOfflineOpen": "खोलें",
+  "webOfflineImported": "वेब बंडल imported: {value0}",
+  "webOfflineInvalid": "अमान्य वेब बंडल (manifest अस्वास्थ्यक या checksum त्रुटि).",
+  "webOfflineImportFailed": "वेब बंडल import नहीं हो सका: {value0}",
+  "webOfflineStartFailed": "ऑफ़लाइन वेब बंडल शुरू नहीं हो सका",
+  "webOfflineChmHint": ".chm प्रारूप खोलने से पहले tool से रूपांतरण आवश्यक है — .i4ubnd/.zip बंडल बनाएँ और import करें।",
+  "webOfflineDeleteConfirm": " डिवाइस से बंडल «{value0}» हटाएँ? यह अब ऑफ़लाइन पढ़ा नहीं जा सकेगा।",
+  "webOfflineDeleteTitle": "वेब बंडल हटाएँ",
+  "webOfflineEmpty": "अभी कोई वेब बंडल नहीं है। .i4ubnd/.zip बंडल import करने के लिए «फ़ाइल से जोड़ें» पर टैप करें।",
+  "webOfflineNoMatch": "इस Keyword से कोई वेब बंडल मेल नहीं खाता।",
+  "webOfflineOpenFailed": "वेब बंडल नहीं खोला जा सका: {value0}"
 }

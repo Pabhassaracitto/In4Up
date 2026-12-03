@@ -736,5 +736,20 @@
   "glImportWhereVocab": "Xem trong Vườn Nhớ.",
   "glImportWhereAudio": "Xem trong tab Nghe › Thư viện nghe.",
   "glImportWhereImage": "Ảnh đã vào kho ảnh flashcard và gắn vào từ trùng khớp trong Vườn Nhớ.",
-  "glImportAgain": "Nhập lại"
+  "glImportAgain": "Nhập lại",
+  "webOfflineTitle": "Web Offline",
+  "webOfflineSubtitle": "Gói web offline (.i4ubnd/.zip) — đọc không cần mạng, update thủ công.",
+  "webOfflineAddFromFile": "Thêm từ file",
+  "webOfflineDelete": "Xoá gói",
+  "webOfflineOpen": "Mở",
+  "webOfflineImported": "Đã nhập gói web: {value0}",
+  "webOfflineInvalid": "Gói web không hợp lệ (thiếu manifest hoặc checksum sai).",
+  "webOfflineImportFailed": "Không nhập được gói web: {value0}",
+  "webOfflineStartFailed": "Không khởi động được gói web offline",
+  "webOfflineChmHint": "Định dạng .chm cần chuyển đổi bằng tool trước khi mở — hãy tạo gói .i4ubnd/.zip rồi import.",
+  "webOfflineDeleteConfirm": "Xoá gói «{value0}» khỏi thiết bị? Nội dung sẽ không còn đọc offline được.",
+  "webOfflineDeleteTitle": "Xoá gói web",
+  "webOfflineEmpty": "Chưa có gói web nào. Bấm «Thêm từ file» để import gói .i4ubnd/.zip.",
+  "webOfflineNoMatch": "Không có gói web nào khớp với từ khoá này.",
+  "webOfflineOpenFailed": "Không mở được gói web: {value0}"
 }

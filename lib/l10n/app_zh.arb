@@ -702,5 +702,20 @@
   "glImportWhereVocab": "可在「记忆花园」中查看。",
   "glImportWhereAudio": "可在「听」标签页 ›「音频库」中查看。",
   "glImportWhereImage": "图片已存入闪卡图库，并关联到匹配的单词。",
-  "glImportAgain": "重新导入"
+  "glImportAgain": "重新导入",
+  "webOfflineTitle": "离线网页",
+  "webOfflineSubtitle": "离线网页包（.i4ubnd/.zip）— 无需网络阅读，手动更新。",
+  "webOfflineAddFromFile": "从文件添加",
+  "webOfflineDelete": "删除包",
+  "webOfflineOpen": "打开",
+  "webOfflineImported": "已导入网页包：{value0}",
+  "webOfflineInvalid": "网页包无效（缺少 manifest 或校验和不匹配）。",
+  "webOfflineImportFailed": "无法导入网页包：{value0}",
+  "webOfflineStartFailed": "无法启动离线网页包",
+  "webOfflineChmHint": ".chm 格式需先用工具转换再打开 — 创建 .i4ubnd/.zip 包后导入。",
+  "webOfflineDeleteConfirm": "从设备删除包 «{value0}»？将无法再离线阅读。",
+  "webOfflineDeleteTitle": "删除网页包",
+  "webOfflineEmpty": "暂无网页包。点「从文件添加」导入 .i4ubnd/.zip 包。",
+  "webOfflineNoMatch": "没有与该关键词匹配的网页包。",
+  "webOfflineOpenFailed": "无法打开网页包：{value0}"
 }

@@ -32,6 +32,8 @@ import '../../widgets/selection_save_sheet.dart';
 import '../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import '../web_core/linux_external_browser_screen.dart';
 import 'js/web_reader_js.dart';
+import 'services/web_bundle.dart';
+import 'services/web_bundle_server.dart';
 import 'web_reader_controller.dart';
 import 'widgets/web_extraction_batch_sheet.dart';
 import 'widgets/web_page_translate_sheet.dart';
@@ -49,12 +51,18 @@ class WebReaderScreen extends StatelessWidget {
   /// chỉ là một trình đọc độc lập.
   final bool writingMode;
 
+  /// PLAN-064 — Thư mục bundle offline (đã giải nén, có manifest.json).
+  /// Khi có giá trị, reader khởi động local HTTP server (127.0.0.1) và
+  /// render nội dung offline thay vì load URL online.
+  final String? initialBundleDir;
+
   const WebReaderScreen({
     super.key,
     this.initialUrl,
     this.initialFocusTerm,
     this.initialFocusContext,
     this.writingMode = false,
+    this.initialBundleDir,
   });
 
   @override
@@ -70,6 +78,7 @@ class WebReaderScreen extends StatelessWidget {
       initialFocusTerm: initialFocusTerm,
       initialFocusContext: initialFocusContext,
       writingMode: writingMode,
+      initialBundleDir: initialBundleDir,
     );
   }
 }
@@ -79,12 +88,14 @@ class _EmbeddedWebReaderScreen extends StatefulWidget {
   final String? initialFocusTerm;
   final VocabContext? initialFocusContext;
   final bool writingMode;
+  final String? initialBundleDir;
 
   const _EmbeddedWebReaderScreen({
     this.initialUrl,
     this.initialFocusTerm,
     this.initialFocusContext,
     required this.writingMode,
+    this.initialBundleDir,
   });
 
   @override
@@ -104,10 +115,19 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
   bool _lastSpeaking = false;
   bool _lastPaused = false;
 
+  /// PLAN-064 — Local HTTP server phục vụ bundle offline.
+  WebBundleServer? _bundleServer;
+  String? _bundleEntry;
+  bool _bundleMode = false;
+
   @override
   void initState() {
     super.initState();
-    _showDashboard = widget.initialUrl == null || widget.initialUrl!.trim().isEmpty;
+    _bundleMode = widget.initialBundleDir != null &&
+        widget.initialBundleDir!.trim().isNotEmpty;
+    _showDashboard =
+        !_bundleMode &&
+            (widget.initialUrl == null || widget.initialUrl!.trim().isEmpty);
     _controller = WebReaderController();
     _controller.addListener(_onStateChanged);
 
@@ -115,6 +135,36 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
       _initWindows();
     } else {
       _initMobile();
+    }
+
+    if (_bundleMode) {
+      _startBundleServer();
+    }
+  }
+
+  Future<void> _startBundleServer() async {
+    final dir = widget.initialBundleDir!;
+    try {
+      final manifest = WebBundleStore.readManifestFromDir(dir);
+      _bundleEntry = manifest.entry;
+      _bundleServer = await WebBundleServer.start(
+        root: dir,
+        entry: manifest.entry,
+      );
+      _bundleMode = true;
+      final url = _bundleServer!.entryUrl(manifest.entry);
+      if (mounted) {
+        setState(() => _showDashboard = false);
+      }
+      if (Platform.isWindows) {
+        await _winCtrl?.loadRequest(Uri.parse(url));
+      } else {
+        await _mobileCtrl?.loadRequest(Uri.parse(url));
+      }
+    } catch (e) {
+      debugPrint('WebReader bundle server error: $e');
+      _bundleMode = false;
+      _showSnack('Không khởi động được gói web offline');
     }
   }
 
@@ -192,17 +242,36 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
             debugPrint('WebReader error: ${err.description}');
           }
         },
-        onNavigationRequest: (req) => req.isMainFrame
-            ? NavigationDecision.navigate
-            : NavigationDecision.prevent,
+        onNavigationRequest: (req) => _bundleMode
+            ? (req.isMainFrame && _isBundleOrigin(req.url)
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent)
+            : (req.isMainFrame
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent),
       ));
 
+    if (_bundleMode && _bundleServer != null) {
+      final url = _bundleServer!.entryUrl(_bundleEntry ?? 'index.html');
+      _mobileCtrl!.loadRequest(Uri.parse(url));
+      return;
+    }
     final url = widget.initialUrl == null
         ? ''
         : WebReaderController.normalizeUrl(widget.initialUrl!);
     if (url.isNotEmpty) {
       _mobileCtrl!.loadRequest(Uri.parse(url));
     }
+  }
+
+  /// PLAN-064 — Chỉ cho phép navigation vào origin localhost của bundle
+  /// server (chặn link ra ngoài — CHM cũ có thể chứa script gọi ra ngoài).
+  bool _isBundleOrigin(Uri uri) {
+    final server = _bundleServer;
+    if (server == null) return false;
+    return uri.scheme == 'http' &&
+        uri.host == '127.0.0.1' &&
+        uri.port == server.port;
   }
 
   void _initWindows() {
@@ -229,11 +298,20 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
         onWebResourceError: (err) {
           debugPrint('WebReader Windows error: ${err.description}');
         },
-        onNavigationRequest: (req) => req.isMainFrame
-            ? NavigationDecision.navigate
-            : NavigationDecision.prevent,
+        onNavigationRequest: (req) => _bundleMode
+            ? (req.isMainFrame && _isBundleOrigin(req.url)
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent)
+            : (req.isMainFrame
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent),
       ));
 
+    if (_bundleMode && _bundleServer != null) {
+      final url = _bundleServer!.entryUrl(_bundleEntry ?? 'index.html');
+      _winCtrl!.loadRequest(Uri.parse(url));
+      return;
+    }
     final url = widget.initialUrl == null
         ? ''
         : WebReaderController.normalizeUrl(widget.initialUrl!);
@@ -267,6 +345,21 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     if (urlOrCommand == '__forward__') {
       await _mobileCtrl?.goForward();
       await _winCtrl?.goForward();
+      return;
+    }
+
+    if (_bundleMode && _bundleServer != null) {
+      // Bundle mode: chỉ cho phép navigation vào origin localhost.
+      final uri = Uri.tryParse(urlOrCommand);
+      if (uri != null && _isBundleOrigin(uri)) {
+        if (mounted) {
+          setState(() {
+            _showDashboard = false;
+          });
+        }
+        await _mobileCtrl?.loadRequest(uri);
+        await _winCtrl?.loadRequest(uri);
+      }
       return;
     }
 
@@ -1253,6 +1346,10 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
   void dispose() {
     _controller.removeListener(_onStateChanged);
     _controller.dispose();
+    final server = _bundleServer;
+    if (server != null) {
+      unawaited(server.stop());
+    }
     super.dispose();
   }
 
@@ -1292,6 +1389,14 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
                 ? WebReaderHomeView(
                     controller: _controller,
                     onNavigate: _navigate,
+                    onOpenBundle: (directory) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              WebReaderScreen(initialBundleDir: directory),
+                        ),
+                      );
+                    },
                   )
                 : Stack(
                     children: [

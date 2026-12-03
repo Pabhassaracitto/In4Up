@@ -61,6 +61,7 @@ import '../providers/focus_provider.dart';
 import '../features/cabin/widgets/live_caption_bubble.dart';
 import '../features/pdf_reader/pdf_reader_screen.dart';
 import '../features/web_reader/web_reader_screen.dart';
+import '../features/web_reader/services/web_bundle.dart';
 import '../features/tipitaka/tipitaka.dart';
 import '../features/understand_ai/understand_ai_context.dart';
 import '../features/youtube/youtube_explorer_screen.dart';
@@ -814,6 +815,37 @@ class _MainShellState extends State<MainShell> {
         builder: (_) => const DictManagerScreen(),
       ),
     );
+  }
+
+  /// PLAN-064 — Mở gói web offline (.i4ubnd / .zip có manifest) từ
+  /// «Mở bằng in4up». .chm được nhận vào classifier nhưng báo cần
+  /// chuyển đổi bằng tool P0 trước.
+  Future<void> _openIncomingWebBundle(String localPath, String displayName) async {
+    if (!mounted) return;
+    final ext = displayName.toLowerCase().split('.').last;
+    if (ext == 'chm') {
+      _showIncomingSnack(
+        'Định dạng .chm cần chuyển đổi bằng tool trước khi mở — hãy tạo gói .i4ubnd/.zip rồi import.',
+      );
+      return;
+    }
+    _popOverlaysToShellRoot();
+    try {
+      final info =
+          await WebBundleStore.instance.installFromZip(File(localPath));
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => WebReaderScreen(initialBundleDir: info.directory),
+        ),
+      );
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      _showIncomingSnack('Gói web không hợp lệ (thiếu manifest hoặc checksum sai).');
+    } on Object catch (e) {
+      if (!mounted) return;
+      _showIncomingSnack('Không mở được gói web: $displayName');
+    }
   }
 
   /// PLAN-050 · ADR-0036: thực thi hành động 1-chạm từ Home Screen Widget,
@@ -3558,6 +3590,13 @@ class _MainShellIncomingFileHost implements IncomingFileOpenHost {
     required String displayName,
   }) =>
       _shell._openIncomingDictionary();
+
+  @override
+  Future<void> openWebBundle({
+    required String localPath,
+    required String displayName,
+  }) =>
+      _shell._openIncomingWebBundle(localPath, displayName);
 
   @override
   void showUnsupportedMessage({

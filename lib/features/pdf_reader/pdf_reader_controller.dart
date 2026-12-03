@@ -82,6 +82,8 @@ class PdfReaderViewerCommands {
 
 class PdfReaderController extends ChangeNotifier {
   final String pdfPath;
+  bool _isDisposed = false;
+  bool get isDisposed => _isDisposed;
   final PdfAnnotationStorage _storage = PdfAnnotationStorage();
   final PdfTextExtractor _extractor = PdfTextExtractor();
   final TtsService _tts = TtsService();
@@ -1800,6 +1802,7 @@ class PdfReaderController extends ChangeNotifier {
   // ─── Dispose ─────────────────────────────────────────────
   @override
   void dispose() {
+    _isDisposed = true;
     // Đổi phiên trước khi tháo: callback TTS đến muộn không được đụng vào
     // controller đã dispose (notifyListeners sau dispose = crash).
     _speedRestart?.cancel();

@@ -6,6 +6,7 @@ import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/features/ocr/ocr_flow.dart';
 import 'package:in4up/features/ocr/ocr_result_dialog.dart';
 import 'package:in4up/features/ocr/ocr_script.dart';
+import 'package:in4up/features/ocr/ocr_service.dart';
 import 'package:in4up/features/ocr/ocr_script_picker.dart';
 import 'package:in4up/features/ocr/ocr_study_document.dart';
 import 'package:in4up/features/ocr/ocr_study_store.dart';
@@ -117,39 +118,82 @@ void main() {
     expect(accepted!.pages.last.imagePath, '/second.png');
   });
 
-  testWidgets('closing preview never replaces the current document', (
-    tester,
-  ) async {
-    final provider = TextProvider()..loadFromString('Original document.');
-    bool? loaded;
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: provider,
-        child: MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () async {
-                  // No native dependency: this exercises the confirmation boundary.
-                  loaded = await OcrFlow.reopenDocument(
-                    context,
-                    '/missing/study.i4u-ocr.json',
-                  );
-                },
-                child: const Text('Open'),
+  for (final action in ['cancel', 'stale', 'failure', 'accept']) {
+    testWidgets('confirmation boundary: $action', (tester) async {
+      final root = await Directory.systemTemp.createTemp('ocr-confirm-test-');
+      addTearDown(() => root.delete(recursive: true));
+      final source = await File('${root.path}/synthetic.png').writeAsBytes([1]);
+      final study = OcrStudyDocument(
+        title: 'Synthetic',
+        pages: [OcrStudyPage(text: 'Scanned text.', imagePath: source.path)],
+      );
+      final provider = TextProvider()..loadFromString('Original document.');
+      bool? loaded;
+      var accepted = false;
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: provider,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async {
+                    loaded = await OcrFlow.presentResult(
+                      context,
+                      OcrResult(text: study.content),
+                      suggestedTitle: study.title,
+                      document: study,
+                      studyStore: OcrStudyStore(documents: () async => root),
+                      onAccepted: (_) => accepted = true,
+                    );
+                  },
+                  child: const Text('Preview'),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    expect(loaded, isFalse);
-    expect(provider.fullText, 'Original document.');
-    await tester.pumpWidget(const SizedBox());
-    provider.dispose();
-  });
+      );
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Edited scan.');
+      expect(provider.fullText, 'Original document.');
+      expect(accepted, isFalse);
+      if (action == 'stale') provider.loadFromString('Newer document.');
+      if (action == 'failure') await source.delete();
+      if (action == 'cancel') {
+        await tester.tap(find.byType(OutlinedButton));
+      } else {
+        await tester.tap(find.byIcon(Icons.save_alt));
+      }
+      await tester.pumpAndSettle();
+      // Real filesystem operations may finish outside the fake frame clock.
+      await tester.runAsync(() async {
+        for (var i = 0; i < 50 && loaded == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(loaded, action == 'accept');
+      expect(accepted, action == 'accept');
+      expect(
+        provider.fullText,
+        action == 'accept'
+            ? 'Edited scan.'
+            : action == 'stale'
+            ? 'Newer document.'
+            : 'Original document.',
+      );
+      if (action == 'accept') {
+        final reopened = await tester.runAsync(
+          () => OcrStudyStore.instance.load(provider.currentTextPath!),
+        );
+        expect(reopened!.content, 'Edited scan.');
+      }
+      await tester.pumpWidget(const SizedBox());
+      provider.dispose();
+    });
+  }
 
   testWidgets(
     'script picker cancels without selecting and returns explicit script',
@@ -179,6 +223,11 @@ void main() {
       await tester.tap(find.text('Devanagari script'));
       await tester.pumpAndSettle();
       expect(picked, OcrScript.devanagari);
+      await tester.tap(find.text('Choose'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(picked, isNull);
     },
   );
 

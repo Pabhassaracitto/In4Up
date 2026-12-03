@@ -276,6 +276,7 @@ class OcrFlow {
     int initialPage = 0,
     bool Function()? isCurrent,
     void Function(OcrStudyDocument)? onAccepted,
+    OcrStudyStore? studyStore,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     final tp = context.read<TextProvider>();
@@ -343,7 +344,10 @@ class OcrFlow {
           ).every((same) => same);
       manifest = unchanged
           ? existingPath!
-          : await OcrStudyStore.instance.save(study, isCurrent: current);
+          : await (studyStore ?? OcrStudyStore.instance).save(
+              study,
+              isCurrent: current,
+            );
     } on OcrStudySaveCancelled {
       return false;
     } catch (_) {

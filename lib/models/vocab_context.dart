@@ -9,7 +9,7 @@ class VocabContext {
   final String? sourceName; // "ML_101.pdf", "https://...", "YouTube: TED Talk"
   final String? pageOrPosition; // "trang 42", "02:15", "dòng 3"
   final String? sourceRef; // reopenable ref: path / url / cloud id if available
-  final String? sourceRefType; // pdfPath | webUrl | localText | cloudText | ocrImage
+  final String? sourceRefType; // pdfPath | webUrl | localText | cloudText | ocrImage | ocrDocument
   final String surroundingText; // Câu/đoạn văn chứa từ
   final DateTime encounteredAt;
 

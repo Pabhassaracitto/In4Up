@@ -145,7 +145,7 @@ class _SegmentsListContent extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.bookmark_border, size: 48, color: Colors.grey[700]),
+          Icon(Icons.bookmark_border, size: 48, color: AppColors.textMuted),
           const SizedBox(height: 12),
           Text(
             'Chưa có segment nào',

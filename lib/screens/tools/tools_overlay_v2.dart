@@ -479,7 +479,7 @@ class _ToolCardState extends State<_ToolCard> {
                       style: TextStyle(
                         color: isAvailable
                             ? tool.color.withValues(alpha: 0.78)
-                            : Colors.grey[700],
+                            : AppColors.textMuted,
                         fontSize: 11,
                       ),
                       maxLines: 1,

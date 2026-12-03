@@ -399,7 +399,7 @@ class _BarBtn extends StatelessWidget {
             icon,
             size: 19,
             color: onTap == null
-                ? Colors.grey[700]
+                ? AppColors.textMuted
                 : (active ? const Color(0xFF64B5F6) : Colors.white70),
           ),
         ),

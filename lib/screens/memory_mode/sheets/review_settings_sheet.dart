@@ -104,7 +104,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

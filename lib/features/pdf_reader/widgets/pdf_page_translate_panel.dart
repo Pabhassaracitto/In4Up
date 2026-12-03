@@ -200,7 +200,7 @@ class PdfPageTranslatePanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.image_not_supported_outlined,
-                size: 26, color: Colors.grey[700]),
+                size: 26, color: AppColors.textMuted),
             const SizedBox(height: 8),
             Text(
               context.uiText(
@@ -219,7 +219,7 @@ class PdfPageTranslatePanel extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 26, color: Colors.grey[700]),
+            Icon(Icons.cloud_off_outlined, size: 26, color: AppColors.textMuted),
             const SizedBox(height: 8),
             Text(
               context.uiText(
@@ -293,7 +293,7 @@ class PdfPageTranslatePanel extends StatelessWidget {
               Text(
                 '—',
                 style: TextStyle(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   fontSize: 12,
                 ),
               ),
@@ -328,7 +328,7 @@ class _HeaderBtn extends StatelessWidget {
           child: Icon(
             icon,
             size: 17,
-            color: onTap == null ? Colors.grey[700] : Colors.white70,
+            color: onTap == null ? AppColors.textMuted : Colors.white70,
           ),
         ),
       ),

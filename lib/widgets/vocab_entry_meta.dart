@@ -445,7 +445,7 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

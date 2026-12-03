@@ -683,7 +683,7 @@ class _ModelCard extends StatelessWidget {
                 if (info.isDownloading) ...[
                   LinearProgressIndicator(
                     value: info.downloadProgress,
-                    backgroundColor: Colors.grey.shade800,
+                    backgroundColor: AppColors.textMuted,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1101,7 +1101,7 @@ class _SileroVadCardState extends State<_SileroVadCard> {
                 if (info.isDownloading) ...[
                   LinearProgressIndicator(
                     value: info.downloadProgress,
-                    backgroundColor: Colors.grey.shade800,
+                    backgroundColor: AppColors.textMuted,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1316,7 +1316,7 @@ class _PiperModelCardState extends State<_PiperModelCard> {
                 if (info.isDownloading) ...[
                   LinearProgressIndicator(
                     value: info.downloadProgress,
-                    backgroundColor: Colors.grey.shade800,
+                    backgroundColor: AppColors.textMuted,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1928,7 +1928,7 @@ class _PiperVoiceRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade800),
+        border: Border.all(color: AppColors.textMuted),
       ),
       child: Row(
         children: [
@@ -2054,7 +2054,7 @@ class _GemmaChatModelCard extends StatelessWidget {
                     value: facade.importStage == AiImportStage.loading
                         ? null
                         : facade.importProgress,
-                    backgroundColor: Colors.grey.shade800,
+                    backgroundColor: AppColors.textMuted,
                   ),
                   const SizedBox(height: 4),
                   Row(
@@ -2532,7 +2532,7 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                         value: info.downloadProgress > 0
                             ? info.downloadProgress
                             : null,
-                        backgroundColor: Colors.grey.shade800,
+                        backgroundColor: AppColors.textMuted,
                       ),
                       const SizedBox(height: 4),
                       Text(

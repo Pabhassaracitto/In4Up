@@ -1035,7 +1035,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
       ),
       child: Column(
         children: [
-          Icon(icon, color: Colors.grey[700], size: 34),
+          Icon(icon, color: AppColors.textMuted, size: 34),
           const SizedBox(height: 12),
           Text(
             context.uiText(title),

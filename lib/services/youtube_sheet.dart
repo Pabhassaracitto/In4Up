@@ -312,7 +312,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
                   height: 60,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) =>
-                      Container(width: 80, height: 60, color: Colors.grey[800]),
+                      Container(width: 80, height: 60, color: AppColors.textMuted),
                 ),
               ),
               const SizedBox(width: 12),

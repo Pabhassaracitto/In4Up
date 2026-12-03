@@ -17,6 +17,8 @@ import '../core/background/background_task_tray.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_glass.dart';
 import '../core/theme/tab_accent.dart';
+import '../core/theme/app_spacing.dart';
+import '../core/theme/design_tokens.dart';
 import 'main_shell_workspace_widgets.dart';
 import '../features/learn_by_heart/screens/learn_by_heart_hub_screen.dart';
 import '../features/home_widgets/models/widget_action_link.dart';
@@ -2579,13 +2581,22 @@ class _MainShellState extends State<MainShell> {
       // SHELL-MINI-002: mini player nằm TRONG `bottomNavigationBar`, xếp
       // trên nav bằng Column — Flutter tự cộng chiều cao thật của cả cụm, nên
       // không còn 3 hằng số ma thuật (74 / 78 / 66) từng đè lên thanh nav.
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_shouldShowShellMiniPlayer) _buildShellMiniPlayer(context),
-          _buildBottomNav(context),
-        ],
-      ),
+      // DESIGN-TOKENS-001 — trên tablet ngang (>=1024pt) 5 tab ở đáy buộc ngón
+      // cái đi xa nhất có thể. Đưa sang rail dọc: ngón cái nằm cạnh nội dung.
+      // Dưới ngưỡng đó thì giữ nguyên bottom nav — đổi bố cục là thay đổi thói
+      // quen, chỉ đáng làm khi có chỗ thật để đổi lấy.
+      bottomNavigationBar:
+          DesignTokens.deviceClassOf(MediaQuery.sizeOf(context).width) ==
+                  DeviceClass.large
+              ? _buildSideRail(context)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_shouldShowShellMiniPlayer)
+                      _buildShellMiniPlayer(context),
+                    _buildBottomNav(context),
+                  ],
+                ),
         ),
       ),
     );
@@ -3322,9 +3333,11 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _buildListenNavItem(AppLocalizations l10n) {
-    return Expanded(
-      child: BottomNavItem(
+  /// Widget THUẦN (không bọc `Expanded`): bottom nav tự bọc `Expanded`,
+  /// còn rail dọc thì không có khái niệm "giãn ngang". Trước đây hàm này trả
+  /// `Expanded` nên không tái dùng được cho thanh dọc.
+  Widget _listenNavItem(AppLocalizations l10n) {
+    return BottomNavItem(
         key: _tourKeyTabListen, // MASCOT-008 tour
         label: l10n.listen,
         selected: _currentTab == _PrimaryTab.listen,
@@ -3344,13 +3357,11 @@ class _MainShellState extends State<MainShell> {
                 _setListenMode(1);
               }
             : null,
-      ),
     );
   }
 
-  Widget _buildReadNavItem(AppLocalizations l10n) {
-    return Expanded(
-      child: BottomNavItem(
+  Widget _readNavItem(AppLocalizations l10n) {
+    return BottomNavItem(
         key: _tourKeyTabRead, // MASCOT-008 tour
         label: l10n.read,
         selected: _currentTab == _PrimaryTab.read,
@@ -3370,7 +3381,6 @@ class _MainShellState extends State<MainShell> {
                 _setReadMode(1);
               }
             : null,
-      ),
     );
   }
 
@@ -3441,16 +3451,113 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  /// DESIGN-TOKENS-001 — rail dọc cho màn rộng (>=1024pt).
+  ///
+  /// Vì sao không dùng `NavigationRail` của Material: nó tự vẽ nền/chỉ số theo
+  /// Material 3, sẽ phá bảng màu kính của app. Ở đây tái dùng đúng các
+  /// `BottomNavItem` đã có (cùng icon, cùng nhãn, cùng haptic, cùng tour key)
+  /// để hai bố cục không bao giờ lệch nội dung.
+  ///
+  /// Mini player vẫn nằm dưới rail — nó thuộc về "đang phát", không thuộc
+  /// điều hướng, nên đứng ngoài nhóm tab.
+  Widget _buildSideRail(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final items = <Widget>[];
+
+    void add(Widget Function() build) => items.add(build());
+
+    add(() => BottomNavItem(
+          key: _tourKeyTabHome,
+          label: l10n.home,
+          selected: _currentTab == _PrimaryTab.home,
+          color: Colors.white,
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _setPrimaryTab(_PrimaryTab.home);
+          },
+        ));
+
+    if (_listenFirst) {
+      add(() => _listenNavItem(l10n));
+      add(() => _readNavItem(l10n));
+    } else {
+      add(() => _readNavItem(l10n));
+      add(() => _listenNavItem(l10n));
+    }
+
+    add(() => BottomNavItem(
+          key: _tourKeyTabUnderstand,
+          label: l10n.understand,
+          selected: _currentTab == _PrimaryTab.understand,
+          color: _currentTab == _PrimaryTab.understand
+              ? _currentAccent
+              : const Color(0xFFFFB300),
+          icon: Icons.lightbulb_outline,
+          selectedIcon: Icons.lightbulb,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _setPrimaryTab(_PrimaryTab.understand);
+          },
+        ));
+
+    add(() => BottomNavItem(
+          key: _tourKeyTabRemember,
+          label: l10n.remember,
+          selected: _currentTab == _PrimaryTab.remember,
+          color: _currentTab == _PrimaryTab.remember
+              ? _currentAccent
+              : const Color(0xFF4CAF50),
+          icon: Icons.psychology_outlined,
+          selectedIcon: Icons.psychology,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _setPrimaryTab(_PrimaryTab.remember);
+          },
+        ));
+
+    return SizedBox(
+      width: 96,
+      child: AppleGlassSurface(
+        layer: AppGlassLayer.bar,
+        solidColor: AppColors.surfaceElevated,
+        accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+        glassAlpha: 0.88,
+        glassBorder: const Border(
+          right: BorderSide(color: AppColors.borderJade),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: item,
+                ),
+              if (_shouldShowShellMiniPlayer) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _buildShellMiniPlayer(context),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomNav(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final orderedContentTabs = _listenFirst
         ? <Widget>[
-            _buildListenNavItem(l10n),
-            _buildReadNavItem(l10n),
+            Expanded(child: _listenNavItem(l10n)),
+            Expanded(child: _readNavItem(l10n)),
           ]
         : <Widget>[
-            _buildReadNavItem(l10n),
-            _buildListenNavItem(l10n),
+            Expanded(child: _readNavItem(l10n)),
+            Expanded(child: _listenNavItem(l10n)),
           ];
 
     return AppleGlassSurface(

@@ -1065,7 +1065,7 @@ class _TranslationEngineSettingsSheetState
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
             hintText: context.uiText('Để trống → dùng Google Free'),
-            hintStyle: TextStyle(color: Colors.grey[700], fontSize: 12),
+            hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ),
         const SizedBox(height: 4),
@@ -1717,7 +1717,7 @@ class _ModeChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected ? color.withValues(alpha: 0.2) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isSelected ? color : Colors.grey.shade700),
+          border: Border.all(color: isSelected ? color : AppColors.textMuted),
         ),
         child: Row(
           children: [

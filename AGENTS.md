@@ -8,6 +8,13 @@
 - **`docs/skills/ci-red-debugging/SKILL.md`** — bắt buộc đọc khi CI GitHub Actions đỏ
   mà không tải được log (`gh run view --log` EOF) hoặc không có Flutter SDK local.
   Kèm script 1-lệnh `scripts/ci_check.sh` trong cùng folder.
+- **`docs/skills/design-tokens/SKILL.md`** — bắt buộc đọc trước khi đổi MÀU,
+  CHỮ, KHOẢNG CÁCH hoặc BỐ CỤC. Nối hai skill nền (`ui-ux-pro-max` —
+  `docs/skills/ui-ux-pro-max/`, và `frontend-design` — `docs/skills/frontend-design/`)
+  với bộ token thật `lib/core/theme/design_tokens.dart`. Cổng CI: `tool/design_lint.py`.
+  Luật quan trọng nhất: **skill là kho tra cứu, không phải mệnh lệnh** —
+  `design_system.py` sinh palette landing-page khác nhau mỗi lần chạy, không dùng
+  làm màu app.
 - **`docs/skills/i18n-localization/SKILL.md`** — bắt buộc đọc khi thêm hoặc sửa UI,
   đặc biệt các chức năng mới. Phải kiểm tra chrome, ARB parity và đủ bản dịch
   `hi`/`zh`/`zh_TW`/`si` trước khi coi task hoàn tất.

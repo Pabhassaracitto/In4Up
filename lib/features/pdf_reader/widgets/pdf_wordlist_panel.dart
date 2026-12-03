@@ -171,18 +171,18 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.bookmark_border, size: 36, color: Colors.grey[800]),
+          Icon(Icons.bookmark_border, size: 36, color: AppColors.textMuted),
           const SizedBox(height: 8),
           Text(
             'Chưa có từ\nnào được lưu',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[700], fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
           const SizedBox(height: 8),
           Text(
             'Tap từ trên PDF\nhoặc bôi đen → 🔖',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[800], fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
         ],
       ),
@@ -278,7 +278,7 @@ class _MiniWordItem extends StatelessWidget {
               // Delete
               GestureDetector(
                 onTap: onDelete,
-                child: Icon(Icons.close, size: 12, color: Colors.grey[700]),
+                child: Icon(Icons.close, size: 12, color: AppColors.textMuted),
               ),
             ],
           ),

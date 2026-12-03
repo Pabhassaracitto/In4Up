@@ -435,7 +435,7 @@ class _CreateSegmentContentState extends State<_CreateSegmentContent> {
                 : null,
             child: Icon(Icons.remove_circle_outline,
                 size: 22,
-                color: value > min ? _selectedColor : Colors.grey[700]),
+                color: value > min ? _selectedColor : AppColors.textMuted),
           ),
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -453,7 +453,7 @@ class _CreateSegmentContentState extends State<_CreateSegmentContent> {
                 : null,
             child: Icon(Icons.add_circle_outline,
                 size: 22,
-                color: value < max ? _selectedColor : Colors.grey[700]),
+                color: value < max ? _selectedColor : AppColors.textMuted),
           ),
         ]),
       ]),

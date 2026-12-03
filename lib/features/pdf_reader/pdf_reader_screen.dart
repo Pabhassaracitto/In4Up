@@ -1816,7 +1816,7 @@ class _SavedWordRecallSheetState extends State<_SavedWordRecallSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -2108,7 +2108,7 @@ class _PdfAnnotationManager extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.note_alt_outlined,
-                              size: 42, color: Colors.grey[700]),
+                              size: 42, color: AppColors.textMuted),
                           const SizedBox(height: 10),
                           Text(
                             'Chưa có ghi chú nào',

@@ -476,7 +476,7 @@ class _WordImportSheetState extends State<WordImportSheet>
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1041,13 +1041,13 @@ class _WordImportSheetState extends State<WordImportSheet>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.article_outlined, size: 48, color: Colors.grey[700]),
+                Icon(Icons.article_outlined, size: 48, color: AppColors.textMuted),
                 const SizedBox(height: 12),
                 Text('Chưa có văn bản nào được mở',
                     style: TextStyle(color: Colors.grey[500])),
                 const SizedBox(height: 4),
                 Text('Mở văn bản trong tab "Đọc" trước',
-                    style: TextStyle(color: Colors.grey[700], fontSize: 12)),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
               ],
             ),
           );
@@ -1269,7 +1269,7 @@ class _WordImportSheetState extends State<WordImportSheet>
                           size: 13,
                           color: w.selected
                               ? const Color(0xFF9C8FFF)
-                              : Colors.grey[700],
+                              : AppColors.textMuted,
                         ),
                         const SizedBox(width: 6),
                         Flexible(

@@ -116,7 +116,7 @@ class SmartGroupsSheet extends StatelessWidget {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                      color: Colors.grey[700],
+                      color: AppColors.textMuted,
                       borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 16),
           const Text('Smart Groups',
@@ -255,7 +255,7 @@ class SortSheet extends StatelessWidget {
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                        color: Colors.grey[700],
+                        color: AppColors.textMuted,
                         borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 16),
             const Text('Sắp xếp',
@@ -345,7 +345,7 @@ class SettingsSheetState extends State<SettingsSheet> {
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                        color: Colors.grey[700],
+                        color: AppColors.textMuted,
                         borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 16),
             const Text('Hiển thị',

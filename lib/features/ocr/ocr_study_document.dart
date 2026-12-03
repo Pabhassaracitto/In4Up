@@ -35,7 +35,7 @@ class OcrStudyDocument {
   }) : pages = List.unmodifiable(pages),
        plannedPages = plannedPages ?? pages.length {
     if (pages.isEmpty ||
-        pages.length > 1000 ||
+        pages.length > maxPages ||
         this.plannedPages < pages.length) {
       throw const FormatException('Invalid OCR page count');
     }
@@ -51,6 +51,7 @@ class OcrStudyDocument {
       .where((text) => text.isNotEmpty)
       .join('\n\n');
 
+  static const maxPages = 1000;
   static const manifestName = 'study.i4u-ocr.json';
   static bool isManifest(String path) => path.endsWith('.i4u-ocr.json');
   static String pageRef(String path, int page) => '$path#ocr-page=$page';

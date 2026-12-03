@@ -1759,7 +1759,7 @@ Package: `video_player: ^2.8.0` (Flutter official)
 - Nguồn: owner (2026-12-03) — lưu khảo sát ML Kit và tiến hành đề xuất chốt;
   có thể xuất prompt giao agent Arena khác làm cùng.
 - Trạng thái: doing — P1 Language Identification đã code + CI 6/6 xanh, chờ review/thiết bị;
-  P2/P3 đã xuất prompt bàn giao, chưa có agent khác được tự khởi chạy;
+  P2/P3 đã triển khai trên cùng nhánh (không chạy agent song song), chờ CI cuối/native QA;
   GenAI chỉ lưu hướng optional, chưa bật.
 - Milestone đề xuất: M2 (Đọc/Hiểu/Nhớ); GenAI sau nghiệm thu pipeline nền.
 - Chi tiết: [PLAN-064](../plans/PLAN-064-mlkit-learning-pipeline.md),
@@ -1771,3 +1771,4 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | owner yêu cầu lưu và tiến hành đề xuất.
   - 2026-12-03 | 19:18 UTC | proposed→doing | agent `arena/2e233497-in4up` | P1 `dcb4357`, CI run 47183584788; lưu roadmap và hai prompt P2/P3.
   - 2026-12-03 | 19:38 UTC | doing→doing | agent `arena/2e233497-in4up` | `96231be`, [CI 47185237985](https://github.com/Pabhassaracitto/In4Up/actions/runs/47185237985) xanh 6/6; cập nhật README theo bộ đo để Docs stats guard khớp. Chưa QA thiết bị, native build, dung lượng/pin.
+  - 2026-12-03 | 20:42 UTC | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu thực hiện hai prompt; `3008187`, `a34c3d5`: P2/P3 scripts + study snapshot/page provenance, ADR-0075, tests và reports. CI sau sửa test I/O đang chạy; chưa native build/binary delta/device QA, không release.

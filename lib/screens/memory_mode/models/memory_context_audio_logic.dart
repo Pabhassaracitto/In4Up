@@ -234,7 +234,9 @@ MemorySourceDescriptor? resolveMemorySourceDescriptor(
 
     final tipitaka = entry.latestTipitakaAnchor;
     if (tipitaka != null) {
-      final title = (tipitaka.bookName ?? tipitaka.bookCode ?? 'Tipiṭaka').trim();
+      final title = tipitaka.reference.trim().isNotEmpty
+          ? tipitaka.reference.trim()
+          : tipitaka.bookCode.trim();
       return MemorySourceDescriptor(
         kind: MemorySourceKind.tipitaka,
         sourceRef: tipitaka.stableKey,

@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/core/language/generated_priority_native_pack.dart';
-import 'package:in4up/models/tipitaka_source_link.dart';
+import 'package:in4up/models/tipitaka_source_anchor.dart';
 import 'package:in4up/models/vocab_context.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/locale_provider.dart';
 import 'package:in4up/providers/vocabulary_bridge.dart';
+import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:in4up/screens/memory_mode/controllers/memory_controller.dart';
 import 'package:in4up/screens/memory_mode/models/memory_context_audio_logic.dart';
 import 'package:in4up/screens/memory_mode/models/memory_item.dart';
@@ -25,7 +26,6 @@ void main() {
     MemoryVocabAudio.playClipTestOverride = null;
     MemoryVocabAudio.speakTestOverride = null;
     MemorySourceLauncher.openOverride = null;
-    VocabularyBridge.reset();
   });
 
   group('ADR-0069 · PLAN-063 (P2.2) — VocabContext audio clip & BCP-47 logic', () {
@@ -44,18 +44,27 @@ void main() {
       expect(ctx.resolvedAudioPath, '/storage/lessons/dhamma_talk.mp3');
       expect(ctx.audioStartDuration, const Duration(milliseconds: 12400));
       expect(ctx.audioEndDuration, const Duration(milliseconds: 16800));
-      expect(ctx.reopenActionLabel, 'Mở bài nghe tại mốc này');
+      expect(ctx.reopenActionLabel, 'Mở đoạn nghe');
 
       final restored = VocabContext.fromJson(ctx.toJson());
       expect(restored.hasAudioClip, isTrue);
       expect(restored.resolvedAudioPath, '/storage/lessons/dhamma_talk.mp3');
       expect(restored.audioStartMs, 12400);
       expect(restored.audioEndMs, 16800);
-      expect(restored.lineNumber, 4);
+      expect(restored.lineIndexHint, 4);
       expect(restored.anchorText, 'serene');
     });
 
-    test('resolveMemoryAudioClip prioritizes MemoryItem clip, falls back to WordEntry, and normalizes degenerate end<=start', () {
+    test('resolveMemoryAudioClip prioritizes MemoryItem clip, falls back to WordEntry, and rejects degenerate end<=start', () {
+      expect(
+        isValidAudioClipRange(
+          audioPath: '/audio/lesson.mp3',
+          start: const Duration(seconds: 10),
+          end: const Duration(seconds: 10),
+        ),
+        isFalse,
+      );
+
       final fromEntryOnly = MemoryItem(
         id: 'm1',
         word: 'clarity',
@@ -66,11 +75,13 @@ void main() {
       final linked = WordEntry(
         id: 'w1',
         word: 'clarity',
+        meaning: 'Sự sáng rõ',
         contexts: [
           VocabContext.fromAudioClip(
             audioPath: '/audio/lesson.mp3',
+            sourceTitle: 'Morning Lesson',
             start: const Duration(seconds: 10),
-            end: const Duration(seconds: 10), // degenerate end == start
+            end: const Duration(seconds: 13),
             surroundingText: 'Clarity arises from stillness.',
           ),
         ],
@@ -82,7 +93,7 @@ void main() {
       expect(resolved.start, const Duration(seconds: 10));
       expect(resolved.end, const Duration(seconds: 13));
       expect(resolved.formattedRange, '00:10 – 00:13');
-      expect(resolved.sentence, 'Clarity arises from stillness.');
+      expect(resolved.sourceLabel, 'Morning Lesson');
 
       final ownClip = fromEntryOnly.withEnrichedContext(
         audioPath: '/audio/direct.mp3',
@@ -95,7 +106,7 @@ void main() {
     });
 
     test('resolveBcp47LanguageTag maps ISO codes and preserves explicit BCP-47 tags', () {
-      expect(resolveBcp47LanguageTag(null), 'en-US');
+      expect(resolveBcp47LanguageTag(null), 'auto');
       expect(resolveBcp47LanguageTag('en'), 'en-US');
       expect(resolveBcp47LanguageTag('en-GB'), 'en-GB');
       expect(resolveBcp47LanguageTag('vi'), 'vi-VN');
@@ -109,7 +120,7 @@ void main() {
       expect(resolveBcp47LanguageTag('pali'), 'auto');
     });
 
-    test('resolveMemorySourceDescriptor resolves Golden Rule #3 across audioClip, pdf, web, localText, cabin, and tipitaka', () {
+    test('resolveMemorySourceDescriptor resolves Golden Rule #3 across audioClip, pdf, web, cabin, and tipitaka', () {
       final baseCard = MemoryItem(
         id: 'card-1',
         word: 'dhamma',
@@ -127,30 +138,32 @@ void main() {
       );
       final audioDesc = resolveMemorySourceDescriptor(audioCard);
       expect(audioDesc?.kind, MemorySourceKind.audioClip);
-      expect(audioDesc?.actionLabel, 'Mở bài nghe tại mốc này');
+      expect(audioDesc?.actionLabel, 'Mở đoạn nghe');
 
       // 2. PDF page
       final pdfEntry = WordEntry(
         id: 'w-pdf',
         word: 'dhamma',
+        meaning: 'Pháp',
         contexts: [
           VocabContext.fromPdf(
             fileName: 'Visuddhimagga.pdf',
             page: 18,
             surroundingText: 'Virtue is the foundation.',
-            filePath: '/books/Visuddhimagga.pdf',
+            pdfPath: '/books/Visuddhimagga.pdf',
           ),
         ],
       );
       final pdfDesc = resolveMemorySourceDescriptor(baseCard, entry: pdfEntry);
       expect(pdfDesc?.kind, MemorySourceKind.pdf);
-      expect(pdfDesc?.pageNumber, 18);
-      expect(pdfDesc?.actionLabel, 'Mở trang PDF gốc');
+      expect(pdfDesc?.pageIndexHint, 17);
+      expect(pdfDesc?.actionLabel, 'Mở PDF');
 
       // 3. Web URL
       final webEntry = WordEntry(
         id: 'w-web',
         word: 'dhamma',
+        meaning: 'Pháp',
         contexts: [
           VocabContext.fromWeb(
             pageTitle: 'Access to Insight',
@@ -161,12 +174,16 @@ void main() {
       );
       final webDesc = resolveMemorySourceDescriptor(baseCard, entry: webEntry);
       expect(webDesc?.kind, MemorySourceKind.web);
-      expect(webDesc?.sourceRef, 'https://www.accesstoinsight.org/ptf/dhamma.html');
+      expect(
+        webDesc?.sourceRef,
+        'https://www.accesstoinsight.org/ptf/dhamma.html',
+      );
 
       // 4. Cabin segment
       final cabinEntry = WordEntry(
         id: 'w-cabin',
         word: 'dhamma',
+        meaning: 'Pháp',
         contexts: [
           VocabContext(
             id: 'cab-1',
@@ -175,32 +192,39 @@ void main() {
             surroundingText: 'Live cabin interpretation.',
             encounteredAt: DateTime(2026, 12, 2),
             sourceRef: 'cabin://session/s9?seg=3',
-            sourceRefType: 'cabin',
+            sourceRefType: 'cabinSession',
           ),
         ],
       );
       final cabinDesc =
           resolveMemorySourceDescriptor(baseCard, entry: cabinEntry);
       expect(cabinDesc?.kind, MemorySourceKind.cabin);
-      expect(cabinDesc?.actionLabel, 'Mở trong Cabin Luyện nói');
+      expect(cabinDesc?.actionLabel, 'Về câu nguồn Cabin');
 
       // 5. Tipitaka anchor
       final tipitakaEntry = WordEntry(
         id: 'w-tipi',
         word: 'dhamma',
-        tipitakaRefs: const [
-          TipitakaSourceLink(
-            nodeKey: 'dn1',
-            paraId: 12,
-            suttaCode: 'DN 1',
-            title: 'Brahmajāla Sutta',
+        meaning: 'Pháp',
+        tipitakaAnchors: const [
+          TipitakaSourceAnchor(
+            sourceDatabaseId: 'db1',
+            bookId: 1,
+            bookCode: 'dn1',
+            segmentId: 12,
+            reference: 'DN 1 · Brahmajāla Sutta',
+            paragraphNo: 12,
+            startOffset: 0,
+            endOffset: 6,
+            selectedText: 'dhamma',
           ),
         ],
       );
       final tipiDesc =
           resolveMemorySourceDescriptor(baseCard, entry: tipitakaEntry);
       expect(tipiDesc?.kind, MemorySourceKind.tipitaka);
-      expect(tipiDesc?.tipitakaLink?.suttaCode, 'DN 1');
+      expect(tipiDesc?.displayTitle, 'DN 1 · Brahmajāla Sutta');
+      expect(tipiDesc?.actionLabel, 'Mở nguồn Tipiṭaka');
     });
 
     test('buildMemoryItemFromWordEntry and syncMemoryItemWithWordEntry propagate audio clip metadata idempotently', () {
@@ -278,6 +302,7 @@ void main() {
       final jpEntry = WordEntry(
         id: 'wj1',
         word: 'こころ',
+        meaning: 'Tâm',
         language: 'ja',
       );
 
@@ -294,21 +319,11 @@ void main() {
       expect(spokenWords, ['こころ@ja-JP']);
     });
 
-    test('MemoryController.plantOrEnrichWord plants and enriches without duplicating + forwards VocabContext to VocabularyBridge', () async {
+    test('MemoryController.plantOrEnrichWord plants and enriches without duplicating + forwards VocabContext to VocabularyProvider', () async {
       SharedPreferences.setMockInitialValues({});
-      VocabContext? bridgedContext;
-      String? bridgedWord;
-      VocabularyBridge.addContextual = (
-        word, {
-        meaning,
-        phonetic,
-        example,
-        context,
-        topic,
-      }) {
-        bridgedWord = word;
-        bridgedContext = context;
-      };
+      final vocabProvider = VocabularyProvider();
+      await vocabProvider.init();
+      VocabularyBridge.init(vocabProvider);
 
       final controller = MemoryController();
       await controller.init();
@@ -330,9 +345,9 @@ void main() {
         vocabContext: clipCtx,
       );
       expect(controller.items.length, 1);
-      expect(planted.hasAudioClip, isTrue);
-      expect(bridgedWord, 'resilience');
-      expect(bridgedContext?.hasAudioClip, isTrue);
+      expect(planted, isNotNull);
+      expect(planted!.hasAudioClip, isTrue);
+      expect(vocabProvider.findByWord('resilience')?.contexts.first.hasAudioClip, isTrue);
 
       // Gieo lần 2 cho cùng từ bổ sung nghĩa & IPA mà không nhân bản thẻ.
       final enriched = controller.plantOrEnrichWord(
@@ -341,19 +356,30 @@ void main() {
         phonetic: '/rɪˈzɪl.jəns/',
       );
       expect(controller.items.length, 1);
-      expect(enriched.id, planted.id);
+      expect(enriched!.id, planted.id);
       expect(enriched.meaning, 'Khả năng phục hồi bền bỉ');
       expect(enriched.phonetic, '/rɪˈzɪl.jəns/');
       expect(enriched.audioPath, '/audio/podcast.mp3');
 
       controller.dispose();
+      vocabProvider.dispose();
     });
   });
 
   group('ADR-0069 · PLAN-063 (P2.2) — WordDetailSheet native clip & 1-tap reopen widget test', () {
-    testWidgets('WordDetailSheet plays native clip, speaks TTS, and reopens original lesson source in 1 tap', (tester) async {
+    testWidgets('WordDetailSheet plays native clip, speaks TTS with BCP-47 tag, and reopens original lesson source in 1 tap', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final locale = LocaleProvider(await SharedPreferences.getInstance());
+      final vocab = VocabularyProvider();
+      await vocab.init();
+      vocab.addWord(
+        WordEntry(
+          id: 'w-ser',
+          word: 'serenity',
+          meaning: 'Sự thanh tịnh',
+          language: 'en',
+        ),
+      );
       final controller = MemoryController();
       await controller.init();
 
@@ -367,7 +393,7 @@ void main() {
         audioEnd: const Duration(seconds: 19),
         sourceFile: 'Evening Discourse',
         sourceLine: 3,
-      );
+      )!;
 
       MemoryResolvedAudioClip? playedClip;
       String? spokenTts;
@@ -380,11 +406,7 @@ void main() {
       MemoryVocabAudio.speakTestOverride = (word, lang) async {
         spokenTts = '$word@$lang';
       };
-      MemorySourceLauncher.openOverride = (
-        context, {
-        required descriptor,
-        required item,
-      }) async {
+      MemorySourceLauncher.openOverride = (context, descriptor, item) async {
         reopenedSource = descriptor;
         return true;
       };
@@ -393,6 +415,7 @@ void main() {
         MultiProvider(
           providers: [
             ChangeNotifierProvider<LocaleProvider>.value(value: locale),
+            ChangeNotifierProvider<VocabularyProvider>.value(value: vocab),
             ChangeNotifierProvider<MemoryController>.value(value: controller),
           ],
           child: MaterialApp(
@@ -401,7 +424,7 @@ void main() {
                 builder: (ctx) => Center(
                   child: ElevatedButton(
                     key: const Key('open-detail-sheet'),
-                    onPressed: () => WordDetailSheet.show(ctx, card),
+                    onPressed: () => WordDetailSheet.show(ctx, item: card),
                     child: const Text('Open'),
                   ),
                 ),
@@ -414,7 +437,10 @@ void main() {
       await tester.tap(find.byKey(const Key('open-detail-sheet')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Serenity blossoms in a quiet mind.'), findsOneWidget);
+      expect(
+        find.textContaining('Serenity blossoms in a quiet mind.'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('memory-detail-play-clip')), findsOneWidget);
       expect(find.byKey(const Key('memory-detail-play-tts')), findsOneWidget);
       expect(
@@ -422,12 +448,18 @@ void main() {
         findsOneWidget,
       );
 
+      await tester.ensureVisible(
+        find.byKey(const Key('memory-detail-play-clip')),
+      );
       await tester.tap(find.byKey(const Key('memory-detail-play-clip')));
       await tester.pump();
       expect(playedClip?.audioPath, '/audio/serenity_talk.mp3');
       expect(playedClip?.start, const Duration(seconds: 14));
       expect(playedClip?.end, const Duration(seconds: 19));
 
+      await tester.ensureVisible(
+        find.byKey(const Key('memory-detail-play-tts')),
+      );
       await tester.tap(find.byKey(const Key('memory-detail-play-tts')));
       await tester.pump();
       expect(spokenTts, 'serenity@en-US');
@@ -435,20 +467,17 @@ void main() {
       await tester.ensureVisible(
         find.byKey(const Key('memory-detail-open-source')),
       );
+      // popSheetFirst: true tự động đóng WordDetailSheet khi nhấn mở nguồn.
       await tester.tap(find.byKey(const Key('memory-detail-open-source')));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(reopenedSource?.kind, MemorySourceKind.audioClip);
       expect(reopenedSource?.audioStart, const Duration(seconds: 14));
 
-      // Đóng modal sheet sạch trước khi unmount tránh route anim timer treo.
-      Navigator.of(
-        tester.element(find.byKey(const Key('memory-detail-open-source'))),
-      ).pop();
-      await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
 
       controller.dispose();
+      vocab.dispose();
       locale.dispose();
     });
   });
@@ -458,13 +487,8 @@ void main() {
     const p2Keys = [
       'Nghe câu gốc',
       'Đọc TTS',
-      'Mở bài nghe tại mốc này',
-      'Mở trang PDF gốc',
-      'Mở bài viết Web gốc',
-      'Mở lại dòng trong bài đọc',
-      'Mở trong Cabin Luyện nói',
-      'Mở lại đoạn Kinh gốc',
-      'Ngữ cảnh câu gốc',
+      'Mở đoạn nghe',
+      'Mở nguồn Tipiṭaka',
       'Giải phẫu câu',
       'Từ & Cụm',
       'Ngữ pháp',

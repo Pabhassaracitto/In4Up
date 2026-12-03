@@ -868,6 +868,9 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                         // Dùng đúng chiều cao viewport của tab Nghe, không dùng
                         // MediaQuery toàn màn hình (bao gồm app bar + bottom
                         // navigation). Sai lệch đó chính là nguồn overflow ~126px.
+                        // Design 3 (không gian sóng): sàn waveformMin=64 giữ
+                        // cho kéo trần rèm; khi rèm MỞ, sóng còn bị gói gọn
+                        // tối đa waveformOpenH=112 — phần dư chuyển cho lời.
                         final bottomPad =
                             MediaQuery.of(context).padding.bottom + 4;
                         const controlsBase = 178.0;
@@ -900,6 +903,24 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                               setState(() => _lrcHeight = normalized);
                             }
                           });
+                        }
+                        // Design 3 (không gian sóng): khi rèm LRC mở, thanh
+                        // sóng gói gọn tối đa waveformOpenH — phần dư chuyển
+                        // cho lời phụ đề (mặc định _lrcHeight=220 vẫn là "cửa
+                        // số" thô; giá trị render luôn ≥ openFloor). Sóng tự
+                        // lấp đầy vùng còn lại nhờ RollingWaveformView co theo
+                        // constraint, không còn khoảng chết trên máy cao.
+                        // Sàn 64 (waveformMin ở maxH) vẫn giữ cho kéo trần.
+                        const waveformOpenH = 112.0;
+                        final openFloor = (listenViewportH -
+                                songInfoH -
+                                controlsBase -
+                                panelReserve -
+                                bottomPad -
+                                waveformOpenH)
+                            .clamp(_lrcMinHeight, maxH);
+                        if (displayHeight < openFloor) {
+                          displayHeight = openFloor;
                         }
                         final compactCurtain = displayHeight < 150;
 

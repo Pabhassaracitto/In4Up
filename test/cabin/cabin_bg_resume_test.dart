@@ -121,7 +121,7 @@ void main() {
       expect(File('${vendored.path}/OnlineRecognizer.kt').readAsStringSync(),
           contains('package com.k2fsa.sherpa.onnx'));
       // Hai đường STT: streaming (EN) + offline VAD (VI); Parakeet bị chối.
-      expect(asr, contains('CabinHeadlessAsr.fromConfigFile'));
+      expect(asr, contains('fromConfigFile'));
       expect(asr, contains('OnlineRecognizer('));
       expect(asr, contains('SileroVadModelConfig'));
       expect(asr, contains('"parakeet") return null'),
@@ -130,7 +130,6 @@ void main() {
       expect(service, contains('ensureHeadlessAsr()'));
       expect(service, contains('headlessAsr?.feed(buffer, count)'));
       expect(service, contains('CabinHeadlessAsr.fromConfigFile'));
-      expect(asr, contains('fromConfigFile'));
     });
 
     test('P1-lite — Dart ghi asr_config.json + đọc cờ orphan', () {

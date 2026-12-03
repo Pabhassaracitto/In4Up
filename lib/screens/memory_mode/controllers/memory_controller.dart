@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../models/learning_activity.dart';
+import '../../../models/vocab_context.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_bridge.dart';
 import '../../../services/learning_activity_service.dart';
@@ -249,6 +250,92 @@ class MemoryController extends ChangeNotifier {
 
     debugPrint('🧠 ✅ Added word: "$word" → total: ${_allItems.length}');
     return true;
+  }
+
+  /// Kiểm tra từ/cụm đã có trong Vườn Nhớ hay chưa (theo khóa chuẩn hóa).
+  bool hasWord(String word) {
+    final key = normalizeRememberEntryKey(word);
+    if (key.isEmpty) return false;
+    return _allItems.any((i) => normalizeRememberEntryKey(i.word) == key);
+  }
+
+  /// ADR-0069 · PLAN-063 (P2.1 & P2.2): Gieo từ/cụm mới vào Vườn Nhớ hoặc bổ sung
+  /// phi phá hủy đoạn cắt âm thanh gốc `[audioStart..audioEnd]` + ngữ cảnh nguồn
+  /// nếu từ đã có sẵn; đồng thời tích lũy [VocabContext] vào [VocabularyBridge].
+  MemoryItem? plantOrEnrichWord({
+    required String word,
+    String? meaning,
+    String? phonetic,
+    String? example,
+    String? context,
+    String? audioPath,
+    Duration? audioStart,
+    Duration? audioEnd,
+    String? wordType,
+    String? cefrLevel,
+    String? sourceFile,
+    int? sourceLine,
+    VocabContext? vocabContext,
+    String language = 'en',
+  }) {
+    final normalizedKey = normalizeRememberEntryKey(word);
+    if (normalizedKey.isEmpty) return null;
+
+    if (vocabContext != null) {
+      VocabularyBridge.addContextual(
+        text: word.trim(),
+        meaning: meaning ?? '',
+        phonetic: phonetic,
+        example: example,
+        context: vocabContext,
+        language: language,
+      );
+    }
+
+    final existingIdx = _allItems.indexWhere(
+      (i) => normalizeRememberEntryKey(i.word) == normalizedKey,
+    );
+    if (existingIdx >= 0) {
+      final enriched = _allItems[existingIdx].withEnrichedContext(
+        meaning: meaning,
+        phonetic: phonetic,
+        example: example,
+        context: context,
+        audioPath: audioPath,
+        audioStart: audioStart,
+        audioEnd: audioEnd,
+        sourceFile: sourceFile,
+        sourceLine: sourceLine,
+      );
+      _allItems[existingIdx] = enriched;
+      for (var q = 0; q < _reviewQueue.length; q++) {
+        if (_reviewQueue[q].id == enriched.id) {
+          _reviewQueue[q] = enriched;
+        }
+      }
+      _persist();
+      notifyListeners();
+      return enriched;
+    }
+
+    addWord(
+      word: word,
+      meaning: meaning,
+      phonetic: phonetic,
+      example: example,
+      context: context,
+      audioPath: audioPath,
+      audioStart: audioStart,
+      audioEnd: audioEnd,
+      wordType: wordType,
+      cefrLevel: cefrLevel,
+      sourceFile: sourceFile,
+      sourceLine: sourceLine,
+    );
+    final addedIdx = _allItems.indexWhere(
+      (i) => normalizeRememberEntryKey(i.word) == normalizedKey,
+    );
+    return addedIdx >= 0 ? _allItems[addedIdx] : null;
   }
 
   /// ADR-0069 (D1) · PLAN-063 (P1.1): Gieo mầm và bổ sung metadata tự động
@@ -600,12 +687,13 @@ class MemoryController extends ChangeNotifier {
     _isCardFlipped = !_isCardFlipped;
     HapticFeedback.lightImpact();
     notifyListeners();
-    // AUDIT v1.30.1 (mục 8): tự đọc từ vựng khi LẬT thẻ (sang mặt đáp án) —
-    // đây là lúc người ôn cần nghe phát âm để gắn âm với nghĩa.
+    // AUDIT v1.30.1 (mục 8) & PLAN-063 (P2.2): tự phát đoạn cắt câu gốc (hoặc
+    // fallback TTS BCP-47) khi LẬT thẻ sang mặt đáp án.
     if (_isCardFlipped && MemoryVocabAudio.instance.autoRead.value) {
-      final word = currentCard?.word;
-      if (word != null && word.trim().isNotEmpty) {
-        speakMemoryVocab(word);
+      final card = currentCard;
+      if (card != null && card.word.trim().isNotEmpty) {
+        final linked = VocabularyBridge.findByWord(card.word);
+        unawaited(MemoryVocabAudio.instance.speakItem(card, entry: linked));
       }
     }
   }

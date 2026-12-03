@@ -69,6 +69,9 @@ class MemoryItem {
   });
 
   // ==================== COMPUTED PROPERTIES ====================
+  /// ADR-0069 · PLAN-063 (P2.2) — thẻ có đính đường dẫn âm thanh người thật gốc.
+  bool get hasAudioClip => (audioPath ?? '').trim().isNotEmpty;
+
   bool get needsReview {
     if (nextReviewAt == null) return true;
     return DateTime.now().isAfter(nextReviewAt!);
@@ -367,6 +370,56 @@ class MemoryItem {
     return secondary.isEmpty
         ? _copyWith(clearImageUrl: true)
         : _copyWith(imageUrl: secondary, clearImageUrl2: true);
+  }
+
+  /// ADR-0069 · PLAN-063 (P2.2) — bổ sung phi phá hủy đoạn cắt âm thanh gốc
+  /// và thông tin nguồn bài học khi người học gặp lại/gieo lại từ ở câu có audio.
+  MemoryItem withEnrichedContext({
+    String? meaning,
+    String? phonetic,
+    String? example,
+    String? context,
+    String? audioPath,
+    Duration? audioStart,
+    Duration? audioEnd,
+    String? sourceFile,
+    int? sourceLine,
+  }) {
+    String? keepOrFill(String? existing, String? incoming) {
+      if ((existing ?? '').trim().isNotEmpty) return existing;
+      final trimmed = (incoming ?? '').trim();
+      return trimmed.isEmpty ? existing : trimmed;
+    }
+
+    final useIncomingAudio =
+        !hasAudioClip && (audioPath ?? '').trim().isNotEmpty;
+
+    return MemoryItem(
+      id: id,
+      word: word,
+      meaning: keepOrFill(this.meaning, meaning),
+      phonetic: keepOrFill(this.phonetic, phonetic),
+      example: keepOrFill(this.example, example),
+      context: keepOrFill(this.context, context),
+      imageUrl: imageUrl,
+      imageUrl2: imageUrl2,
+      audioPath: useIncomingAudio ? audioPath!.trim() : this.audioPath,
+      audioStart: useIncomingAudio ? audioStart : this.audioStart,
+      audioEnd: useIncomingAudio ? audioEnd : this.audioEnd,
+      stage: stage,
+      correctCount: correctCount,
+      totalReviews: totalReviews,
+      incorrectCount: incorrectCount,
+      easeFactor: easeFactor,
+      createdAt: createdAt,
+      lastReviewedAt: lastReviewedAt,
+      nextReviewAt: nextReviewAt,
+      wordType: wordType,
+      cefrLevel: cefrLevel,
+      sourceFile: keepOrFill(this.sourceFile, sourceFile),
+      sourceLine: this.sourceLine ?? sourceLine,
+      tags: tags,
+    );
   }
 
   @override

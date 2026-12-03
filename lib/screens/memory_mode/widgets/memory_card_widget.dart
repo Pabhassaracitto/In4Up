@@ -1,7 +1,9 @@
 // lib/screens/memory_mode/widgets/memory_card_widget.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../providers/vocabulary_provider.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
 import '../services/memory_vocab_audio.dart';
@@ -74,9 +76,9 @@ class MemoryCardWidget extends StatelessWidget {
                         : const Color(0xFFFF9800),
                     size: stage == MemoryStage.seed ? 10 : 6,
                   ),
-                // ADR-0069 (D2) — loa cục bộ trên từng thẻ: chạm là đọc ngay từ
-                // của thẻ này (không tắt công tắc Tự đọc toàn cục của cả vườn).
-                _MemoryVocabSpeaker(word: item.word, stage: stage),
+                // ADR-0069 (D2, P2.2) — loa cục bộ trên từng thẻ: ưu tiên đoạn
+                // cắt âm thanh gốc `[audioStart..audioEnd]` rồi fallback TTS.
+                _MemoryVocabSpeaker(item: item, stage: stage),
               ],
             ),
             if (stage == MemoryStage.seed) const SizedBox(height: 6),
@@ -184,15 +186,16 @@ class _StrengthBar extends StatelessWidget {
 }
 
 
-/// Loa phát âm cục bộ của một thẻ nhớ (ADR-0069 D2).
+/// Loa phát âm cục bộ của một thẻ nhớ (ADR-0069 D2 · PLAN-063 P2.2).
 ///
-/// Chạm vào loa luôn phát ngay đúng từ của thẻ đó qua [MemoryVocabAudio.speakOnce],
-/// không đảo ngược công tắc toàn cục «Tự đọc» của cả vườn.
+/// Chạm vào loa ưu tiên phát đoạn cắt âm thanh gốc `[audioStart..audioEnd]`
+/// qua [MemoryVocabAudio.speakItem] (fallback sang TTS chuẩn BCP-47), không
+/// đảo ngược công tắc toàn cục «Tự đọc» của cả vườn.
 class _MemoryVocabSpeaker extends StatelessWidget {
-  final String word;
+  final MemoryItem item;
   final MemoryStage stage;
 
-  const _MemoryVocabSpeaker({required this.word, required this.stage});
+  const _MemoryVocabSpeaker({required this.item, required this.stage});
 
   @override
   Widget build(BuildContext context) {
@@ -200,12 +203,17 @@ class _MemoryVocabSpeaker extends StatelessWidget {
         ? 32.0
         : (stage.index <= 2 ? 26.0 : 22.0);
     final iconSize = stage == MemoryStage.seed ? 17.0 : 14.0;
+    final hasClip = item.hasAudioClip;
     return Tooltip(
-      message: context.uiText('Nghe phát âm'),
+      message: context.uiText(hasClip ? 'Nghe câu gốc' : 'Nghe phát âm'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          MemoryVocabAudio.instance.speakOnce(word);
+          final entry = Provider.of<VocabularyProvider?>(
+            context,
+            listen: false,
+          )?.findByWord(item.word);
+          MemoryVocabAudio.instance.speakItem(item, entry: entry);
         },
         child: Container(
           width: size,
@@ -216,7 +224,7 @@ class _MemoryVocabSpeaker extends StatelessWidget {
             borderRadius: BorderRadius.circular(size / 2),
           ),
           child: Icon(
-            Icons.volume_up_rounded,
+            hasClip ? Icons.graphic_eq_rounded : Icons.volume_up_rounded,
             size: iconSize,
             color: stage.primaryColor,
           ),

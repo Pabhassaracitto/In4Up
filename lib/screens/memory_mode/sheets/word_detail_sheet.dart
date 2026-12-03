@@ -3,8 +3,13 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/vocabulary_provider.dart';
+import '../models/memory_context_audio_logic.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
+import '../services/memory_source_launcher.dart';
+import '../services/memory_vocab_audio.dart';
 
 /// Chi tiết một từ trong vườn nhớ
 /// Hiện: word, meaning, phonetic, example, context, stats, history
@@ -55,6 +60,12 @@ class WordDetailSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final stage = item.stage;
     final screenHeight = MediaQuery.of(context).size.height;
+    final linkedEntry = Provider.of<VocabularyProvider?>(
+      context,
+    )?.findByWord(item.word);
+    final resolvedClip = resolveMemoryAudioClip(item, entry: linkedEntry);
+    final sourceDescriptor =
+        resolveMemorySourceDescriptor(item, entry: linkedEntry);
 
     return Container(
       constraints: BoxConstraints(maxHeight: screenHeight * 0.85),
@@ -152,8 +163,8 @@ class WordDetailSheet extends StatelessWidget {
                     const SizedBox(height: 20),
                   ],
 
-                  // ===== CONTEXT (dòng gốc) =====
-                  if (item.context != null) ...[
+                  // ===== CONTEXT & SOURCE ANCHOR (Quy tắc vàng #3 · P2.2) =====
+                  if (item.context != null || sourceDescriptor != null) ...[
                     const _SectionTitle(
                         label: 'Ngữ cảnh gốc', icon: Icons.article),
                     const SizedBox(height: 8),
@@ -161,16 +172,87 @@ class WordDetailSheet extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.02),
-                        borderRadius: BorderRadius.circular(8),
+                        color: Colors.white.withValues(alpha: 0.03),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.borderSubtle),
                       ),
-                      child: Text(
-                        context.uiText('📖 ${item.context!}'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey[500],
-                          height: 1.5,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (item.context != null &&
+                              item.context!.trim().isNotEmpty)
+                            Text(
+                              context.uiText('📖 ${item.context!}'),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.grey[300],
+                                height: 1.5,
+                              ),
+                            ),
+                          if (sourceDescriptor != null) ...[
+                            if (item.context != null &&
+                                item.context!.trim().isNotEmpty)
+                              const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Icon(
+                                  sourceDescriptor.kind ==
+                                          MemorySourceKind.audioClip
+                                      ? Icons.headphones_rounded
+                                      : Icons.link_rounded,
+                                  size: 14,
+                                  color: AppColors.accentRemember,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    sourceDescriptor.positionLabel != null
+                                        ? '${sourceDescriptor.displayTitle} · ${sourceDescriptor.positionLabel}'
+                                        : sourceDescriptor.displayTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.white70,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                TextButton.icon(
+                                  key: const Key('memory-detail-open-source'),
+                                  onPressed: () => MemorySourceLauncher.open(
+                                    context,
+                                    descriptor: sourceDescriptor,
+                                    item: item,
+                                    popSheetFirst: true,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.open_in_new_rounded,
+                                    size: 15,
+                                  ),
+                                  label: Text(
+                                    context.uiText(
+                                      sourceDescriptor.actionLabel,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.accentRemember,
+                                    minimumSize: const Size(44, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -190,11 +272,49 @@ class WordDetailSheet extends StatelessWidget {
                   _buildStageJourney(stage),
                   const SizedBox(height: 24),
 
+                  // ===== NATIVE CONTEXT CLIP BUTTON (PLAN-063 P2.2) =====
+                  if (resolvedClip != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        key: const Key('memory-detail-play-clip'),
+                        onPressed: () async {
+                          final ok = await MemoryVocabAudio.instance
+                              .playContextClip(resolvedClip);
+                          if (!ok) {
+                            await MemoryVocabAudio.instance.speakOnce(
+                              item.word,
+                              languageCode: linkedEntry?.language,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.graphic_eq_rounded, size: 18),
+                        label: Text(
+                          resolvedClip.formattedRange != null
+                              ? '${context.uiText('Nghe câu gốc')} (${resolvedClip.formattedRange})'
+                              : context.uiText('Nghe câu gốc'),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor:
+                              AppColors.accentRemember.withValues(alpha: 0.16),
+                          foregroundColor: AppColors.accentRemember,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
                   // ===== AUDIO BUTTON =====
                   if (onPlayAudio != null) ...[
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
+                        key: const Key('memory-detail-play-tts'),
                         onPressed: onPlayAudio,
                         icon: const Icon(Icons.volume_up_rounded, size: 18),
                         label: const Text('Nghe phát âm'),

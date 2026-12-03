@@ -1,6 +1,6 @@
 # PLAN-063 — I4U Design 2: Quy hoạch Kiến trúc, Ngôn ngữ & Trải nghiệm Tab Hiểu và Tab Nhớ (Apple HIG Calm Bento)
 
-- **Trạng thái**: Đã hoàn thành Pha P0 & Pha P1; sẵn sàng Pha P2 (`doing`)
+- **Trạng thái**: Hoàn thành toàn diện 3 pha P0, P1 & P2 (`done`)
 - **Ngày**: 2026-12-02
 - **ADR liên quan**: `docs/adr/0069-apple-hig-understand-remember-design2.md`
 - **Kế thừa**: `PLAN-057` (`ADR-0055`), `PLAN-058` (`ADR-0062`), `PLAN-059` (`ADR-0064`), `ADR-0015`, `ADR-0027`
@@ -87,6 +87,7 @@ Hoàn thiện nửa sau của vòng lặp học tập 5 trục trong **In4Up** t
 
 ---
 
-### Pha P2 — Khai mở "Comprehension Studio" & Âm thanh Ngữ cảnh Gốc (Chiến lược)
-1. **Inline Sentence Inspector trong Tab Hiểu**: Chạm vào câu mở ngăn giải phẫu ngay bên dưới câu đó (Cấu trúc ngữ pháp `features/grammar` · Pop tra từ `word_mini_pop` · Hỏi Sara trả lời trực tiếp tại chỗ không chuyển màn · Gieo vào Vườn Nhớ 1 chạm).
-2. **Phát đoạn cắt Audio người thật trên Thẻ Nhớ**: Ưu tiên phát đoạn âm thanh gốc `audioPath [audioStart..audioEnd]` của câu chứa từ trước khi fallback sang TTS theo mã ngôn ngữ `BCP-47`, kèm liên kết mở lại đúng trang PDF / dòng đọc / mốc nghe nguồn (Quy tắc vàng #3).
+### Pha P2 — Khai mở "Comprehension Studio" & Âm thanh Ngữ cảnh Gốc (Đã hoàn thành)
+1. [x] **Inline Sentence Inspector trong Tab Hiểu (`sentence_inspector_logic.dart` · `inline_sentence_inspector.dart`)**: Chạm vào câu (hoặc bật nút `Giải phẫu câu`) ở cả chế độ Karaoke Đồng bộ lẫn chế độ Văn bản độc lập (`Text-only`) mở ngăn giải phẫu 3 ngăn `[ Từ & Cụm | Ngữ pháp | Hỏi Sara ]` ngay trong Tab Hiểu mà không rời màn hình bài học: chạm từ bất kỳ xem nghĩa + IPA tức thì, phân tích cấu trúc câu `StructureSection` + từ loại `GrammarAnalysisService`, nhờ Sara giải thích ngữ nghĩa – ngữ pháp tại chỗ, và **1 chạm gieo vào Vườn Nhớ** kèm nguyên đoạn cắt âm thanh gốc `[audioStart..audioEnd]` cùng neo nguồn (giữ **0% xung đột file** với cụm `karaoke_*` của Tab Nghe).
+2. [x] **Phát đoạn cắt Audio người thật & Mở lại nguồn gốc 1 chạm trên Thẻ Nhớ (`memory_context_audio_logic.dart` · `memory_vocab_audio.dart` · `memory_source_launcher.dart`)**: Mở rộng phi phá hủy `VocabContext.fromAudioClip(...)`, đồng bộ `audioPath [audioStart..audioEnd]` qua `VocabularyProvider ⇄ MemoryController`, ưu tiên phát đoạn cắt giọng người thật trên `MemoryCardWidget`, `MemoryListView`, `WordDetailSheet` và `FlashcardPresenter` trước khi tự động fallback sang TTS chuẩn `BCP-47`, đồng thời cung cấp nút **1 chạm mở lại đúng nguồn gốc** (bài nghe tại mốc A–B, trang PDF, bài Web, dòng Đọc, Cabin Luyện nói, đoạn Kinh Tipiṭaka — Quy tắc vàng #3).
+3. [x] **Đa ngôn ngữ 8 Locale & Kiểm thử Hồi quy P2 (`memory_audio_clip_and_source_p2_test.dart` · `understand_inline_inspector_p2_test.dart`)**: Phủ đầy đủ 34 chuỗi UI mới trên 8 ngôn ngữ (`en, hi, zh, zh_TW, si, my, th, ja`) trong `priority_native_pack.json` và khóa chặt toàn bộ logic + luồng tương tác P2.1 / P2.2.

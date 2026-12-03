@@ -5,6 +5,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:provider/provider.dart';
+import '../../../providers/vocabulary_provider.dart';
 import '../../../services/storage_service.dart';
 
 import '../controllers/memory_controller.dart';
@@ -153,15 +154,22 @@ class _MemoryGardenViewState extends State<MemoryGardenView> {
     MemoryItem item,
   ) {
     HapticFeedback.selectionClick();
+    final linkedEntry = Provider.of<VocabularyProvider?>(
+      context,
+      listen: false,
+    )?.findByWord(item.word);
     if (MemoryVocabAudio.instance.autoRead.value) {
-      speakMemoryVocab(item.word);
+      MemoryVocabAudio.instance.speakItem(item, entry: linkedEntry);
     }
     final originalIndex =
         controller.allItems.indexWhere((entry) => entry.id == item.id);
     WordDetailSheet.show(
       context,
       item: item,
-      onPlayAudio: () => MemoryVocabAudio.instance.speakOnce(item.word),
+      onPlayAudio: () => MemoryVocabAudio.instance.speakOnce(
+        item.word,
+        languageCode: linkedEntry?.language,
+      ),
       onEdit: () => showEditMemoryCardDialog(context, item, controller),
       onDelete: () {
         controller.removeItem(item.id);

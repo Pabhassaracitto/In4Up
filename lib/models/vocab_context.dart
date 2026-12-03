@@ -22,6 +22,12 @@ class VocabContext {
   final double? scrollProgressHint;
   final Rect? rectHint;
 
+  /// ADR-0069 · PLAN-063 (P2.2) — móc đoạn âm thanh người thật gốc
+  /// `[audioStartMs..audioEndMs]` của câu chứa từ (additive, dữ liệu cũ đọc null).
+  final String? audioPath;
+  final int? audioStartMs;
+  final int? audioEndMs;
+
   const VocabContext({
     required this.id,
     required this.sourceType,
@@ -38,7 +44,31 @@ class VocabContext {
     this.textEndOffset,
     this.scrollProgressHint,
     this.rectHint,
+    this.audioPath,
+    this.audioStartMs,
+    this.audioEndMs,
   });
+
+  bool get hasAudioClip {
+    final resolvedPath = (audioPath ?? '').trim().isNotEmpty
+        ? audioPath!.trim()
+        : (sourceRefType == 'audioClip' ? (sourceRef ?? '').trim() : '');
+    return resolvedPath.isNotEmpty;
+  }
+
+  String? get resolvedAudioPath {
+    if ((audioPath ?? '').trim().isNotEmpty) return audioPath!.trim();
+    if (sourceRefType == 'audioClip' && (sourceRef ?? '').trim().isNotEmpty) {
+      return sourceRef!.trim();
+    }
+    return null;
+  }
+
+  Duration? get audioStartDuration =>
+      audioStartMs == null ? null : Duration(milliseconds: audioStartMs!);
+
+  Duration? get audioEndDuration =>
+      audioEndMs == null ? null : Duration(milliseconds: audioEndMs!);
 
   /// Source name remains user/document content; generated position labels are
   /// exposed separately so presentation code can localize only that UI value.
@@ -84,6 +114,8 @@ class VocabContext {
       case 'tipitaka':
         return '📜';
       case 'cabin':
+      case 'listen':
+      case 'understand':
         return '🎧';
       case 'ocr':
         // Nguồn ảnh đã quét chữ (ADR-0009 · OCR-001).
@@ -108,6 +140,10 @@ class VocabContext {
       case 'localText':
       case 'cloudText':
         return 'Mở vào Đọc';
+      case 'audioClip':
+        return 'Mở đoạn nghe';
+      case 'tipitaka':
+        return 'Mở nguồn Tipiṭaka';
       case 'ocrImage':
         // ADR-0009 · OCR-001: nguồn là ẢNH đã quét, không phải file text —
         // mở lại nghĩa là chạy OCR lại trên ảnh đó. Không dùng 'localText'
@@ -178,6 +214,9 @@ class VocabContext {
     int? textEndOffset,
     double? scrollProgressHint,
     Rect? rectHint,
+    String? audioPath,
+    int? audioStartMs,
+    int? audioEndMs,
   }) {
     return VocabContext(
       id: id ?? this.id,
@@ -195,6 +234,9 @@ class VocabContext {
       textEndOffset: textEndOffset ?? this.textEndOffset,
       scrollProgressHint: scrollProgressHint ?? this.scrollProgressHint,
       rectHint: rectHint ?? this.rectHint,
+      audioPath: audioPath ?? this.audioPath,
+      audioStartMs: audioStartMs ?? this.audioStartMs,
+      audioEndMs: audioEndMs ?? this.audioEndMs,
     );
   }
 
@@ -258,6 +300,9 @@ class VocabContext {
       textEndOffset: other.textEndOffset ?? textEndOffset,
       scrollProgressHint: other.scrollProgressHint ?? scrollProgressHint,
       rectHint: other.rectHint ?? rectHint,
+      audioPath: chooseText(audioPath, other.audioPath),
+      audioStartMs: other.audioStartMs ?? audioStartMs,
+      audioEndMs: other.audioEndMs ?? audioEndMs,
     );
   }
 
@@ -284,6 +329,10 @@ class VocabContext {
                 'right': rectHint!.right,
                 'bottom': rectHint!.bottom,
               },
+        if (audioPath != null && audioPath!.trim().isNotEmpty)
+          'audioPath': audioPath,
+        if (audioStartMs != null) 'audioStartMs': audioStartMs,
+        if (audioEndMs != null) 'audioEndMs': audioEndMs,
       };
 
   factory VocabContext.fromJson(Map<String, dynamic> json) {
@@ -323,6 +372,9 @@ class VocabContext {
               (rectMap['right'] as num?)?.toDouble() ?? 0,
               (rectMap['bottom'] as num?)?.toDouble() ?? 0,
             ),
+      audioPath: json['audioPath'] as String?,
+      audioStartMs: (json['audioStartMs'] as num?)?.toInt(),
+      audioEndMs: (json['audioEndMs'] as num?)?.toInt(),
     );
   }
 
@@ -422,6 +474,60 @@ class VocabContext {
         textStartOffset: textStartOffset,
         textEndOffset: textEndOffset,
       );
+
+  /// ADR-0069 · PLAN-063 (P2.2) — Tạo context gắn kèm đoạn cắt âm thanh gốc
+  /// `[start..end]` từ Tab Hiểu / Tab Nghe (Quy tắc vàng #3).
+  factory VocabContext.fromAudioClip({
+    required String audioPath,
+    String? sourceTitle,
+    Duration? start,
+    Duration? end,
+    required String surroundingText,
+    int? lineIndex,
+    String? anchorText,
+    int? textStartOffset,
+    int? textEndOffset,
+  }) {
+    final cleanPath = audioPath.trim();
+    final inferredTitle = (sourceTitle != null && sourceTitle.trim().isNotEmpty)
+        ? sourceTitle.trim()
+        : cleanPath.replaceAll('\\', '/').split('/').last;
+    final posLabel = _formatTimestampRange(start, end) ??
+        (lineIndex != null ? 'dòng ${lineIndex + 1}' : null);
+
+    return VocabContext(
+      id: 'ctx_${DateTime.now().millisecondsSinceEpoch}',
+      sourceType: 'understand',
+      sourceName: inferredTitle,
+      pageOrPosition: posLabel,
+      sourceRef: cleanPath.isEmpty ? null : cleanPath,
+      sourceRefType: cleanPath.isEmpty ? null : 'audioClip',
+      surroundingText: surroundingText,
+      encounteredAt: DateTime.now(),
+      anchorText: anchorText,
+      lineIndexHint: lineIndex,
+      textStartOffset: textStartOffset,
+      textEndOffset: textEndOffset,
+      audioPath: cleanPath.isEmpty ? null : cleanPath,
+      audioStartMs: start?.inMilliseconds,
+      audioEndMs: end?.inMilliseconds,
+    );
+  }
+
+  static String? _formatTimestampRange(Duration? start, Duration? end) {
+    if (start == null) return null;
+    String fmt(Duration d) {
+      final totalSec = d.inSeconds < 0 ? 0 : d.inSeconds;
+      final min = (totalSec ~/ 60).toString().padLeft(2, '0');
+      final sec = (totalSec % 60).toString().padLeft(2, '0');
+      return '$min:$sec';
+    }
+
+    if (end != null && end > start) {
+      return '${fmt(start)}–${fmt(end)}';
+    }
+    return fmt(start);
+  }
 
   static int? _parseNumericHint(String? raw) {
     final text = raw ?? '';

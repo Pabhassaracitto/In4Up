@@ -663,5 +663,20 @@
   "webOfflineDeleteTitle": "Delete web bundle",
   "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
   "webOfflineNoMatch": "No web bundle matches this keyword.",
-  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}",
+  "webOfflineTitle": "الويب غير متصل",
+  "webOfflineSubtitle": "حزم الويب غير المتصلة (.i4ubnd/.zip) — القراءة دون اتصال بالشبكة، تحديث يدوي.",
+  "webOfflineAddFromFile": "إضافة من ملف",
+  "webOfflineDelete": "حذف الحزمة",
+  "webOfflineOpen": "فتح",
+  "webOfflineImported": "تم استيراد حزمة الويب: {value0}",
+  "webOfflineInvalid": "حزمة الويب غير صالحة (manifest مفقود أو تحقق المجموع فاشل).",
+  "webOfflineImportFailed": "تعذّر استيراد حزمة الويب: {value0}",
+  "webOfflineStartFailed": "تعذّر تشغيل حزمة الويب غير المتصلة",
+  "webOfflineChmHint": "يتطلب تنسيق .chm تحويلاً بالأداة قبل الفتح — أنشئ حزمة .i4ubnd/.zip ثم استوردها.",
+  "webOfflineDeleteConfirm": "حذف الحزمة «{value0}» من الجهاز؟ لن تعود قابلة للقراءة دون اتصال.",
+  "webOfflineDeleteTitle": "حذف حزمة الويب",
+  "webOfflineEmpty": "لا توجد حزم ويب حتى الآن. اضغط «إضافة من ملف» لاستيراده حزمة .i4ubnd/.zip.",
+  "webOfflineNoMatch": "لا توجد حزمة ويب تطابق هذا الكلمة المفتاحية.",
+  "webOfflineOpenFailed": "تعذّر فتح حزمة الويب: {value0}"
 }

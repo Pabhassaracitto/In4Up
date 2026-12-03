@@ -663,5 +663,20 @@
   "webOfflineDeleteTitle": "Delete web bundle",
   "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
   "webOfflineNoMatch": "No web bundle matches this keyword.",
-  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}",
+  "webOfflineTitle": "오프라인 웹",
+  "webOfflineSubtitle": "오프라인 웹 번들 (.i4ubnd/.zip) — 네트워크 없이 읽기, 수동 업데이트.",
+  "webOfflineAddFromFile": "파일에서 추가",
+  "webOfflineDelete": "번들 삭제",
+  "webOfflineOpen": "열기",
+  "webOfflineImported": "웹 번들 가져오기 완료: {value0}",
+  "webOfflineInvalid": "웹 번들이 유효하지 않습니다 (manifest 없음 또는 체크섬 불일치).",
+  "webOfflineImportFailed": "웹 번들을 가져올 수 없습니다: {value0}",
+  "webOfflineStartFailed": "오프라인 웹 번들을 시작할 수 없습니다",
+  "webOfflineChmHint": ".chm 형식은 열기 전에 도구로 변환해야 합니다 — .i4ubnd/.zip 번들을 만들고 가져오세요.",
+  "webOfflineDeleteConfirm": "기기에서 번들 «{value0}»을(를) 삭제하시겠어요? 오프라인으로 더 이상 읽을 수 없습니다.",
+  "webOfflineDeleteTitle": "웹 번들 삭제",
+  "webOfflineEmpty": "아직 웹 번들이 없습니다. «파일에서 추가»를 눌러 .i4ubnd/.zip 번들을 가져오세요.",
+  "webOfflineNoMatch": "이 키워드와 일치하는 웹 번들이 없습니다.",
+  "webOfflineOpenFailed": "웹 번들을 열 수 없습니다: {value0}"
 }

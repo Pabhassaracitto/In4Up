@@ -663,5 +663,20 @@
   "webOfflineDeleteTitle": "Delete web bundle",
   "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
   "webOfflineNoMatch": "No web bundle matches this keyword.",
-  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}",
+  "webOfflineTitle": "Web sin conexión",
+  "webOfflineSubtitle": "Paquetes web sin conexión (.i4ubnd/.zip) — lectura sin red, actualización manual.",
+  "webOfflineAddFromFile": "Añadir desde archivo",
+  "webOfflineDelete": "Eliminar paquete",
+  "webOfflineOpen": "Abrir",
+  "webOfflineImported": "Paquete web importado: {value0}",
+  "webOfflineInvalid": "Paquete web no válido (falta manifest o coincidencia de checksum incorrecta).",
+  "webOfflineImportFailed": "No se pudo importar el paquete web: {value0}",
+  "webOfflineStartFailed": "No se pudo iniciar el paquete web sin conexión",
+  "webOfflineChmHint": "El formato .chm requiere conversión con la herramienta antes de abrirlo — crea un paquete .i4ubnd/.zip e impórtalo.",
+  "webOfflineDeleteConfirm": "¿Eliminar el paquete «{value0}» del dispositivo? No podrá leerse sin conexión.",
+  "webOfflineDeleteTitle": "Eliminar paquete web",
+  "webOfflineEmpty": "Aún no hay paquetes web. Toca «Añadir desde archivo» para importar un paquete .i4ubnd/.zip.",
+  "webOfflineNoMatch": "Ningún paquete web coincide con esta palabra clave.",
+  "webOfflineOpenFailed": "No se pudo abrir el paquete web: {value0}"
 }

@@ -663,5 +663,20 @@
   "webOfflineDeleteTitle": "Delete web bundle",
   "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
   "webOfflineNoMatch": "No web bundle matches this keyword.",
-  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}",
+  "webOfflineTitle": "เว็บออฟไลน์",
+  "webOfflineSubtitle": "เว็บแบนด์ออฟไลน์ (.i4ubnd/.zip) — อ่านได้โดยไม่ต้องเชื่อมต่อเครือข่าย อัปเดตด้วยตนเอง",
+  "webOfflineAddFromFile": "เพิ่มจากไฟล์",
+  "webOfflineDelete": "ลบแบนด์",
+  "webOfflineOpen": "เปิด",
+  "webOfflineImported": "เว็บแบนด์ imported แล้ว: {value0}",
+  "webOfflineInvalid": "เว็บแบนด์ไม่ถูกต้อง (ขาด manifest หรือ checksum ไม่ตรง)",
+  "webOfflineImportFailed": "ไม่สามารถ import เว็บแบนด์ได้: {value0}",
+  "webOfflineStartFailed": "ไม่สามารถเริ่มเว็บแบนด์ออฟไลน์",
+  "webOfflineChmHint": "รูปแบบ .chm ต้องแปลงด้วยเครื่องมือก่อนเปิด — ให้สร้างแพ็ก .i4ubnd/.zip แล้ว import",
+  "webOfflineDeleteConfirm": "ลบแพ็ก «{value0}» ออกจากอุปกรณ์? จะอ่านแบบออฟไลน์ไม่ได้อีก",
+  "webOfflineDeleteTitle": "ลบเว็บแบนด์",
+  "webOfflineEmpty": "ยังไม่มีเว็บแบนด์ แตะ «เพิ่มจากไฟล์» เพื่อ import แพ็ก .i4ubnd/.zip",
+  "webOfflineNoMatch": "ไม่มีเว็บแบนด์ใดตรงกับคำค้นหานี้",
+  "webOfflineOpenFailed": "เปิดเว็บแบนด์ไม่สำเร็จ: {value0}"
 }

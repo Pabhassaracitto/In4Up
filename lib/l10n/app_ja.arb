@@ -663,5 +663,20 @@
   "webOfflineDeleteTitle": "Delete web bundle",
   "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
   "webOfflineNoMatch": "No web bundle matches this keyword.",
-  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}",
+  "webOfflineTitle": "オフラインウェブ",
+  "webOfflineSubtitle": "オフライン用ウェブバンドル (.i4ubnd/.zip) — ネットワークなしで読め、手動更新。",
+  "webOfflineAddFromFile": "ファイルから追加",
+  "webOfflineDelete": "バンドルを削除",
+  "webOfflineOpen": "開く",
+  "webOfflineImported": "ウェブバンドルを入力しました: {value0}",
+  "webOfflineInvalid": "ウェブバンドルが無効です（manifest の欠落またはチェックサム不一致）。",
+  "webOfflineImportFailed": "ウェブバンドルを入力できませんでした: {value0}",
+  "webOfflineStartFailed": "オフライン用ウェブバンドルを起動できませんでした",
+  "webOfflineChmHint": ".chm 形式はツールで変換してから開いてください — .i4ubnd/.zip バンドルを作成して入力してください。",
+  "webOfflineDeleteConfirm": "デバイスからバンドル «{value0}» を削除しますか？オフラインで読めなくなります。",
+  "webOfflineDeleteTitle": "ウェブバンドルを削除",
+  "webOfflineEmpty": "ウェブバンドルはまだありません。「ファイルから追加」を押して .i4ubnd/.zip バンドルを入力してください。",
+  "webOfflineNoMatch": "このキーワードに一致するウェブバンドルはありません。",
+  "webOfflineOpenFailed": "ウェブバンドルを開けませんでした: {value0}"
 }

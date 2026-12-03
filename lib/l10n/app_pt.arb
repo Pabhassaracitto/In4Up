@@ -663,5 +663,20 @@
   "webOfflineDeleteTitle": "Delete web bundle",
   "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
   "webOfflineNoMatch": "No web bundle matches this keyword.",
-  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}",
+  "webOfflineTitle": "Web offline",
+  "webOfflineSubtitle": "Bundles web offline (.i4ubnd/.zip) — leitura sem rede, atualização manual.",
+  "webOfflineAddFromFile": "Adicionar de arquivo",
+  "webOfflineDelete": "Excluir bundle",
+  "webOfflineOpen": "Abrir",
+  "webOfflineImported": "Bundle web importado: {value0}",
+  "webOfflineInvalid": "Bundle web inválido (manifest ausente ou checksum incorreto).",
+  "webOfflineImportFailed": "Não foi possível importar o bundle web: {value0}",
+  "webOfflineStartFailed": "Não foi possível iniciar o bundle web offline",
+  "webOfflineChmHint": "O formato .chm precisa de conversão com a ferramenta antes de abrir — crie um bundle .i4ubnd/.zip e importe-o.",
+  "webOfflineDeleteConfirm": "Excluir o bundle «{value0}» do dispositivo? Ele não poderá mais ser lido offline.",
+  "webOfflineDeleteTitle": "Excluir bundle web",
+  "webOfflineEmpty": "Ainda não há bundles web. Toque em «Adicionar de arquivo» para importar um bundle .i4ubnd/.zip.",
+  "webOfflineNoMatch": "Nenhum bundle web corresponde a esta palavra-chave.",
+  "webOfflineOpenFailed": "Não foi possível abrir o bundle web: {value0}"
 }

@@ -296,18 +296,21 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
     final s = widget.sentence;
     final clipLabel = formatAudioClipRange(s.audioStart, s.audioEnd);
 
-    return Container(
-      key: const Key('understand-inline-inspector'),
-      constraints: BoxConstraints(maxHeight: maxInspectorHeight),
-      margin: const EdgeInsets.fromLTRB(10, 4, 10, 6),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.accentUnderstand.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxInspectorHeight),
+        child: Material(
+          key: const Key('understand-inline-inspector'),
+          color: AppColors.surfaceElevated,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: AppColors.accentUnderstand.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // ── Thanh tiêu đề gọn (44pt touch targets) ──
@@ -436,6 +439,8 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

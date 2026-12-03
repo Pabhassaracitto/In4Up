@@ -2,4 +2,6 @@
 <resources>
     <string name="cabin_caption_collapse">စာတန်းကို ချုံ့ရန်</string>
     <string name="cabin_caption_expand">စာတန်းကို ချဲ့ရန်</string>
+    <string name="cabin_audio_headless_body">ဘာသာပြန်ခြင်း မပါဘဲ အသံသွင်းနေသည်။ ဆက်လက်ဖမ်းယူရန် နှိပ်ပါ။</string>
+    <string name="cabin_audio_resume_action">ဖမ်းယူခြင်း ပြန်ဆက်ရန်</string>
 </resources>

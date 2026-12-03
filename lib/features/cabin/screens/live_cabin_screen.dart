@@ -84,9 +84,20 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       await CabinSessionStore.instance.recoverInterrupted(
         activeId: _service.sessionRecorder?.session.id,
       );
-      _checkPendingSession();
+      // CABIN-BG-RESUME-001 — save sheet cho phiên từ bong bóng mở trước.
+      final hadPending = _service.pendingSession != null;
+      await _checkPendingSession();
       // CABIN-BG-EXIT-001 — phiên trước bị dừng khi thoát app → giải thích.
       final bgExitAt = await CabinAndroidCapture.consumeBackgroundExitMarker();
+      // CABIN-BG-RESUME-001 — «Hồi sinh 1 chạm»: native đã thu ngầm PCM→WAV
+      // trong lúc Dart chết; nhập lại thành phiên audio-only và mở save sheet.
+      // Bỏ qua nếu phiên bong bóng vừa xử lý (tránh hai save sheet liên tiếp).
+      if (mounted && !hadPending) {
+        final revived = await _service.reviveBackgroundSession();
+        if (mounted && revived != null) {
+          await handleFinishedCabinSession(context, revived);
+        }
+      }
       if (!mounted || bgExitAt == null) return;
       setState(() => _bgExitNotice = true);
     });

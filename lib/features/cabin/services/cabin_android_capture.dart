@@ -65,6 +65,30 @@ class CabinAndroidCapture {
     return null;
   }
 
+  /// CABIN-BG-RESUME-001 — file WAV thu ngầm mới nhất (Phase A «hồi sinh 1
+  /// chạm»): khi Dart chết giữa phiên, native tự dừng capture và ghi PCM ra
+  /// WAV (app filesDir). Mở lại app, tra method này để nhận metadata; Dart
+  /// import WAV vào phiên Cabin (repair header) rồi xoá bằng
+  /// [clearBackgroundResumeWav]. null khi không có file / capture đang chạy.
+  ///
+  /// Vì sao cần: consent MediaProjection chết cùng tiến trình — không thể
+  /// tự động nối lại STT; nhưng tiếng đã thu KHÔNG mất nữa.
+  static Future<Map<String, dynamic>?> takeBackgroundResumeWav() async {
+    try {
+      final data = await _methods.invokeMethod<dynamic>('takeBackgroundResumeWav');
+      if (data is Map) {
+        return data.map((k, v) => MapEntry(k.toString(), v));
+      }
+    } catch (_) {
+      // Channel chưa sẵn sàng / desktop / web — không có bản thu ngầm.
+    }
+    return null;
+  }
+
+  /// Dart đã nhận xong bản thu ngầm — dọn thư mục filesDir/cabin_bg_resume.
+  static Future<void> clearBackgroundResumeWav() =>
+      _methods.invokeMethod<void>('clearBackgroundResumeWav');
+
   Future<Stream<Uint8List>> open({bool overlay = false}) async {
     if (_opened || _closed) throw StateError('Capture session already used');
     _opened = true;

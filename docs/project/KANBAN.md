@@ -281,6 +281,8 @@
 | OPT-001 | Tối ưu I4U — Phase 0: gỡ 5 dependency/asset dư · refresh README số liệu · CI guards (stats + size) · **Phase 1: lazy-init khởi động + audit hiệu năng** · **Phase 2: split 5 màn hình lớn** | 🔨 doing (Phase 0 + P1-1/P1-2/P1-3 + **P2 split 5 màn hình xong**; chờ `flutter pub get` + CI validate + nghiệm thu build + benchmark i18n) | Kế hoạch: [OPTIMIZATION_PLAN_I4U_v1.md](OPTIMIZATION_PLAN_I4U_v1.md); audit: [OPTIMIZATION_PHASE1_AUDIT.md](OPTIMIZATION_PHASE1_AUDIT.md); dep dư đã gỡ `pubspec.yaml`; baseline kích thước [tool/baseline_app_sizes.json](../../tool/baseline_app_sizes.json) |
 | MASCOT-LIPSYNC-001 | Khẩu hình Linh vật Sara P0 & P1 (`PLAN-062`, `ADR-0065..0068`) — `i4u.viseme.v1` 15 Viseme × 7 kênh, định thời A/B/C, `R0-Vector` + mặt cắt lưỡi–răng + `PhonemeScrubber`, 3 công tắc ngữ cảnh, cue VAD mic + replay âm sai, Spike `R1-3D` Push-Once WebView + `MascotModelGate` | 🔨 doing (code P0+P1 + 10 suite test + 8 locale i18n xong; chờ nghiệm thu máy thật) | [PLAN-062](../plans/PLAN-062-lipsync-sara.md), [ADR-0065](../adr/0065-sara-lipsync-architecture-amend-0041-d7.md)..`0068`, nhánh `arena/b88f963c-in4up` |
 | REL-1.34.0-Beta | Release **1.34.0-Beta** (`1.34.0+37`, prerelease đủ 4 nền tảng + `SHA256SUMS.txt`) rebase tuyến tính từ `251e` (`1.33.0`) + khẩu hình Sara `PLAN-062` | ✅ done (5/5 job 🟢 — build **46546040344**; chờ nghiệm thu máy thật) | tag [`1.34.0-Beta`](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.34.0-Beta) (`9894b15c`, `versionCode 36 → 37`) |
+| CABIN-BG-RESUME-001 | Cabin **«Hồi sinh 1 chạm»**: app bị Android giết giữa phiên thu ⇒ thông báo «Tiếp tục thu âm» xin consent lại trực tiếp (không mở app) + audio thu ngầm PCM→WAV được phục hồi thành phiên audio-only | 🔨 doing (code + test xong; chờ CI + nghiệm thu thiết bị Android) | Pha A của CABIN-NATIVE-FGS — service START_STICKY + ACTION_IDLE + `reviveBackgroundSession()`; xem card chi tiết |
+| CABIN-NATIVE-FGS | Lộ trình native Cabin **lưu phương thức** để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) → P1-lite (STT headless Zipformer nhỏ trong service) → P2 (ML Kit dịch native) → P3 (TTS native) | 📋 proposed (chi tiết kỹ thuật đã ghi đủ trong card để triển khai 1 chạm; Pha A đã tách làm ngay = CABIN-BG-RESUME-001) | card chi tiết CABIN-NATIVE-FGS — sherpa-onnx v1.13.8 JNI, Zipformer nhỏ, KHÔNG Parakeet headless |
 
 ## Card chi tiết
 
@@ -11110,3 +11112,37 @@ rename class công khai vì private identifier là library-scoped:
 - **Chưa kiểm (máy thật):** import chạy nền thật khi chuyển app/ra khỏi app · huỷ task giữa chừng · Cabin bong bóng hiện bản dịch khi nói liên mạch (không còn «…») · Thư Viện Chung khi catalog rỗng/stale · tab Nhớ đủ tool · `tool/pack_builder/build_pack.py` với pack thật · Cabin Android capture.
 - **Lịch sử:**
   - 2026-12-02 | created→done | agent `arena/01a0251e-in4up` | rebase `6e490ef1`→`9fcadb98` (2 xung đột README số liệu) → FF `a3a69766..9fcadb98` → CI 59/59 🟢
+### CABIN-BG-RESUME-001 — (2026-12-02) Cabin «Hồi sinh 1 chạm» sau khi app bị giết giữa phiên thu
+- **Trạng thái:** 🔨 doing (code + test xong; chờ CI App Analyze + nghiệm thu thiết bị Android)
+- **Nguồn:** owner 2026-12-02 — *"lưu các phương thức để sau muốn triển khai thì chỉ làm, hiện tại thì triển khai A"* (Pha A của CABIN-NATIVE-FGS).
+- **Vấn đề:** consent MediaProjection sống cùng tiến trình — process chết ⇒ token chết. Trước Pha A, vuốt tắt app giữa phiên thu hệ thống = mất toàn bộ audio đã thu (chỉ còn banner giải thích CABIN-BG-EXIT-001) và không có đường hồi sinh nào ngoài mở app thủ công.
+- **Nội dung đã làm:**
+  * `CabinSystemAudioService` **START_STICKY**: restart với intent null (tiến trình bị giết) → nếu còn trong cửa sổ 30 phút (`markActive`/`recentlyActive`, luôn được làm mới mỗi ~30 giây khi thu ngầm) nở lại FGS với thông báo hồi sinh thay vì im lặng chết; ngoài cửa sổ → stopSelf sạch sẽ.
+  * `ACTION_IDLE` — plugin `detach()` khi capture active: KHÔNG stopService nữa, gửi `ACTION_IDLE` ⇒ service dừng capture (thả projection) rồi chuyển sang thông báo «Tiếp tục thu âm» (action PendingIntent nở `CabinCaptureRequestActivity` + `FLAG_ACTIVITY_NEW_TASK`, request ID MỚI — xin consent MỚI trực tiếp; `fail()` khi headless cũng chuyển thông báo hồi sinh thay vì lỗi mơ hồ).
+  * **Type FGS đặc biệt:** Android 14+ từ chối `startForeground(type mediaProjection)` khi không có consent MỚI ⇒ trạng thái hồi sinh dùng **specialUse** (manifest `mediaProjection|specialUse` + PROPERTY_SPECIAL_USE_FGS_SUBTYPE, cùng pattern ScreenTranslateService).
+  * **Thu ngầm PCM→WAV (headless)**: khi Dart đã chết (listener null), readLoop không stopSelf nữa mà ghi PCM vào `filesDir/cabin_bg_resume/cabin_headless_<ts>.wav` (16 kHz mono 16-bit, header ghi lúc đóng file qua `CabinWavWriter.repairHeader` tương đương; cap ~90 phút ⇒ tự chuyển sang trạng thái hồi sinh). Dọn file cũ >7 ngày khi bắt đầu một lần headless mới; consent từ thông báo với listener null ⇒ tự động headless; TAKEOVER khi Dart bắt đầu phiên mới (teardown nhưng GIỮ file).
+  * Method channel: `takeBackgroundResumeWav` (metadata path/bytes/startedAtMs của file mới nhất, null nếu capture đang chạy) + `clearBackgroundResumeWav` (xoá thư mục); Dart `CabinAndroidCapture` bọc 2 method này (desktop/web ⇒ null an toàn).
+  * `SttsCabinService.reviveBackgroundSession()`: nhận WAV ngầm → copy vào phiên mới (engine/ngôn ngữ theo lựa chọn hiện tại), `repairHeader`, `recovered: true`, `status unsaved`, `writeMeta` → save sheet xử lý như phiên thường (tự lưu hoặc hỏi lưu; save sheet đã có nhãn `recovered` sẵn). Đang có phiên sống ⇒ giữ nguyên file, không clear.
+  * `live_cabin_screen` postFrame: sau `recoverInterrupted` + save sheet bong bóng (nếu có), gọi revive rồi `handleFinishedCabinSession`; banner CABIN-BG-EXIT-001 giữ nguyên.
+  * i18n native: `cabin_audio_headless_body` + `cabin_audio_resume_action` đủ 10 file `strings_cabin_audio.xml` (en/vi/hi/ja/my/si/th/zh/zh-rCN/zh-rTW). Chrome Dart mới: không thêm (tái dùng save sheet).
+- **Chưa làm:** STT chạy tiếp khi Dart chết (P1-lite — xem CABIN-NATIVE-FGS).
+- **Lịch sử:**
+  - 2026-12-02 | created→doing | agent `arena/e91e0d8c-in4up` | Pha A: Kotlin service + plugin + strings ×10 + Dart revive + test `test/cabin/cabin_bg_resume_test.dart`.
+
+### CABIN-NATIVE-FGS — Lộ trình native Cabin (lưu phương thức để sau "chỉ làm")
+- **Trạng thái:** 📋 proposed — roadmap chủ đích; chi tiết đủ để một phiên làm việc khác triển khai mà không phải khảo sát lại.
+- **Nguồn:** owner 2026-12-02 — chấp thuận lưu phương thức, chỉ triển khai Pha A ngay (CABIN-BG-RESUME-001).
+- **Đánh giá đã chốt (2026-12-02):**
+  * Ảnh hưởng đa nền tảng = **0** — kiến trúc platform-split: mọi thứ nằm trong `android/app/src/main/kotlin/com/in4up/cabin/`; Windows/iOS/Web không đổi.
+  * Rủi ro Android: lag THẤP (readLoop + STT đều worker threads); pin TRUNG BÌNH (FGS lâu + STT liên tục); OEM kill MIUI/Funtouch vẫn có thể giết FGS — giảm nhẹ qua `battery_optimization_service` (đã có trong repo) + START_STICKY.
+  * **Giới hạn cứng Android:** token consent projection KHÔNG thể sống qua process death — mọi phương án đều phải xin consent lại; tránh xa mọi trick lưu token (vi phạm AOSP).
+- **Pha A — Hồi sinh 1 chạm:** ✅ đã tách thành **CABIN-BG-RESUME-001** và triển khai NGAY (START_STICKY + thông báo «Tiếp tục thu âm» + thu ngầm WAV + revive Dart).
+- **P1-lite — STT headless native trong service (không Flutter):**
+  * Nhúng sherpa-onnx Android JNI qua plugin `sherpa_onnx_android_arm64` v1.13.8 (namespace `com.k2fsa.sherpa.onnx.arm64`, compileSdk 34, minSdk 21, ndk từ app). LƯU Ý: package Dart `sherpa_onnx` 1.13.8 KHÔNG có thư mục `android/` gradle — JNI phải thêm như plugin Android riêng.
+  * Model: CHỈ Zipformer streaming NHỎ (~70–100 MB); **TUYỆT ĐỐI KHÔNG** dùng Parakeet (~670 MB — nặng hơn cả app) cho headless; `numThreads ≤ 2` tránh đá RAM → OEM kill.
+  * Service nhận PCM từ readLoop trực tiếp (bỏ qua Dart), chữ xuất `captions.jsonl` + cập nhật `CabinCaptionOverlay` native; khi Dart mở lại ⇒ gắn listener như Pha A, journal được ghi nhận vào phiên đang chạy.
+- **P2 — Dịch native trong service (tuỳ chọn):** ML Kit on-device translate (`com.google.mlkit:translate`, ~30 MB/ngôn ngữ, offline) — cho phép khi Dart chết vẫn có bản dịch trong overlay.
+- **P3 — TTS native trong service (tuỳ chọn):** sherpa-onnx TTS vits nhỏ hoặc Android `TextToSpeech` — đọc bản dịch khi Flutter chết.
+- **Lý do KHÔNG làm P1→P3 ngay:** Pha A đã xử lý nỗi đau lớn nhất (mất audio + không đường hồi sinh); P1-lite thêm ~100 MB model + runtime STT trong FGS làm tăng rủi ro kill/pin, cần đánh giá trên máy thật trước khi cam kết.
+- **Lịch sử:**
+  - 2026-12-02 | created→proposed | agent `arena/e91e0d8c-in4up` | lưu phương thức theo yêu cầu owner; Pha A tách thành CABIN-BG-RESUME-001 làm trước.

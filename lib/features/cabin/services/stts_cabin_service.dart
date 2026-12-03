@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:in4up_stt/in4up_stt.dart';
@@ -17,6 +18,7 @@ import 'package:in4up/features/cabin/services/cabin_finalization_dedup.dart';
 import 'package:in4up/features/cabin/models/cabin_session.dart';
 import 'package:in4up/features/cabin/services/cabin_session_recorder.dart';
 import 'package:in4up/features/cabin/services/cabin_session_store.dart';
+import 'package:in4up/features/cabin/services/cabin_wav_writer.dart';
 import 'package:in4up/features/cabin/services/cabin_session_settings.dart';
 import 'package:in4up/features/cabin/services/cabin_audio_source.dart';
 import 'package:in4up/features/cabin/services/cabin_pcm_gate.dart';
@@ -185,6 +187,74 @@ class SttsCabinService extends ChangeNotifier {
     if (r == null) return;
     final s = await r.finish();
     if (s != null) _pendingSession = s;
+  }
+
+  /// CABIN-BG-RESUME-001 — Phase A «Hồi sinh 1 chạm»: khi Dart chết giữa
+  /// phiên (vuốt tắt app), native vẫn thu ngầm PCM ra WAV. Hàm này nhận file
+  /// đó, đóng gói thành một phiên Cabin audio-only (chưa có transcript — có
+  /// thể nhập Whisper sau từ Thư viện) và xoá bản native. Trả về phiên
+  /// `unsaved` để caller chạy save sheet (tự lưu / hỏi lưu như thường).
+  ///
+  /// Vì sao audio-only: STT offline cần model Whisper; việc nhận dạng một bản
+  /// thu dài có thể chờ lâu. An toàn nhất là CHẤT âm thanh trước, dịch sau.
+  /// Đang có phiên sống ⇒ giữ nguyên file (không clear) để lần sau phục hồi.
+  Future<CabinSession?> reviveBackgroundSession() async {
+    final wav = await CabinAndroidCapture.takeBackgroundResumeWav();
+    if (wav == null) return null;
+    final nativePath = wav['path'] as String?;
+    final bytes = (wav['bytes'] as num?)?.toInt() ?? 0;
+    if (nativePath == null || bytes <= 0) {
+      await CabinAndroidCapture.clearBackgroundResumeWav();
+      return null;
+    }
+    if (isListening || isPaused || isStartingSystemAudio) {
+      debugPrint('⚠️ Cabin revive: phiên đang sống — giữ bản thu ngầm lại');
+      return null;
+    }
+    try {
+      final native = File(nativePath);
+      if (!await native.exists()) {
+        await CabinAndroidCapture.clearBackgroundResumeWav();
+        return null;
+      }
+      final store = CabinSessionStore.instance;
+      final now = DateTime.now();
+      final dir = await store.createSessionDir(now);
+      final id = dir.path.split(RegExp(r'[\\/]')).last;
+      var session = CabinSession(
+        id: id,
+        dirPath: dir.path,
+        title: _revivedTitle(now),
+        createdAt: now,
+        sourceLang: sourceLanguage,
+        targetLang: _targetLanguage,
+        engine: _sttEngineType.name,
+        status: CabinSessionStatus.recording,
+        hasAudio: true,
+        textMode: CabinSessionSettings.instance.textMode,
+        recovered: true,
+      );
+      await native.copy(session.audioPath);
+      final dataBytes = await CabinWavWriter.repairHeader(session.audioPath);
+      session = session.copyWith(
+        duration: CabinWavWriter.durationForBytes(dataBytes),
+        status: CabinSessionStatus.unsaved,
+      );
+      await store.writeMeta(session);
+      debugPrint('🎙️ Cabin revive: phục hồi ${dataBytes ~/ 32000}s thu ngầm');
+      return session;
+    } catch (e) {
+      debugPrint('⚠️ Cabin revive: không nhập được bản thu ngầm: $e');
+      return null;
+    } finally {
+      await CabinAndroidCapture.clearBackgroundResumeWav();
+    }
+  }
+
+  static String _revivedTitle(DateTime t) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return 'Cabin hồi sinh ${two(t.day)}/${two(t.month)} '
+        '${two(t.hour)}:${two(t.minute)}';
   }
 
   // ── Getters ───────────────────────────────────────────────────────────────

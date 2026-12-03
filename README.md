@@ -4,17 +4,19 @@
 
 # In4Up
 
-## Current branch measurements — 2026-11-29
+## Current branch measurements — 2026-12-03
 
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **271** rows; **140** done, **106** in flight, **21** proposed, **4** blocked.
-- **1031** Dart files; **429,302** lines in `lib/`; **500** `*_test.dart` files.
-- **94** ADR files; **58** PLAN entries; **26** ARB catalogues; **649** message keys.
-- **29** self-contained domain modules; **602 files** in features; **7,683** lines native; 15 workflows.
-- Roadmap: **106** cards in flight; CI/review/device gates remain per card.
+- Kanban: **275** rows; **140** done, **107** in flight, **24** proposed, **4** blocked.
+- **1031** Dart files; **422,796** lines in `lib/`; **501** `*_test.dart` files.
+- **95** ADR files; **59** PLAN entries; **26** ARB catalogues; **634** message keys.
+- **29** self-contained domain modules; **603 files** in features; **7,683** lines native; 15 workflows.
+- Roadmap: **107** cards in flight; CI/review/device gates remain per card.
 
+
+ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto language-ID code/CI ready; device QA and OCR follow-ups remain open.
 
 ---
 

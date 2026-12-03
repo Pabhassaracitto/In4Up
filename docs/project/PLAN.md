@@ -1758,7 +1758,7 @@ Package: `video_player: ^2.8.0` (Flutter official)
 ### PLAN-064 — ML Kit: Auto ngôn ngữ và vòng học từ sách scan
 - Nguồn: owner (2026-12-03) — lưu khảo sát ML Kit và tiến hành đề xuất chốt;
   có thể xuất prompt giao agent Arena khác làm cùng.
-- Trạng thái: doing — P1 Language Identification đã code, chờ CI/review/thiết bị;
+- Trạng thái: doing — P1 Language Identification đã code + CI 6/6 xanh, chờ review/thiết bị;
   P2/P3 đã xuất prompt bàn giao, chưa có agent khác được tự khởi chạy;
   GenAI chỉ lưu hướng optional, chưa bật.
 - Milestone đề xuất: M2 (Đọc/Hiểu/Nhớ); GenAI sau nghiệm thu pipeline nền.
@@ -1770,3 +1770,4 @@ Package: `video_player: ^2.8.0` (Flutter official)
 - Lịch sử:
   - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | owner yêu cầu lưu và tiến hành đề xuất.
   - 2026-12-03 | 19:18 UTC | proposed→doing | agent `arena/2e233497-in4up` | P1 `dcb4357`, CI run 47183584788; lưu roadmap và hai prompt P2/P3.
+  - 2026-12-03 | 19:38 UTC | doing→doing | agent `arena/2e233497-in4up` | `96231be`, [CI 47185237985](https://github.com/Pabhassaracitto/In4Up/actions/runs/47185237985) xanh 6/6; cập nhật README theo bộ đo để Docs stats guard khớp. Chưa QA thiết bị, native build, dung lượng/pin.

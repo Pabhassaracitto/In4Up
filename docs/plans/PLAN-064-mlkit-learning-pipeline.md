@@ -50,9 +50,9 @@ Chi tiết và hạn chế ở ADR-0074. Không tuyên bố mọi caller TTS/vi�
 
 ### Cổng nghiệm thu tự động
 
-- [ ] Resolve package đúng 0.14.0, analyze không error.
-- [ ] Hai suite `auto_language_identifier_test`, `auto_language_integration_test`.
-- [ ] Hồi quy nguồn dịch explicit/Auto, mixed-language, Rule 5/locale, TTS.
+- [x] Resolve package đúng 0.14.0, analyze không error (CI 47185237985).
+- [x] Hai suite `auto_language_identifier_test`, `auto_language_integration_test` (job ML Kit riêng xanh).
+- [x] Hồi quy nguồn dịch explicit/Auto, mixed-language, Rule 5/locale, TTS (wide job và job riêng xanh).
 - [ ] Review độc lập đối với race khi đổi tài liệu/cancel/pin/target/dispose.
 
 ### QA thiết bị (chưa thực hiện)
@@ -164,3 +164,12 @@ cho kinh văn; non-English pair dùng English trung gian có thể mất nghĩa.
   không bị skip khi step legacy phía trước lỗi. Run đầu fail TTS source-scan:
   marker `String _resolveLanguage` đã thành `Future<String>`; cập nhật marker
   và giữ nguyên assertion dispatch Edge, chờ run kế tiếp xác nhận.
+- 2026-12-03 | `96231be` | [CI 47185237985](https://github.com/Pabhassaracitto/In4Up/actions/runs/47185237985)
+  **success 6/6**: ML Kit regressions, wide analyze/locale/OCR/PDF/TTS/Read,
+  Knowledge, Vocabulary, review/audio và web compile. Workflow Read translation
+  regression cũng xanh. Workflow có tên Deploy web đã build thành công nhưng
+  **step Publish bị skip** trên nhánh này (chỉ main được publish); không deploy.
+- 2026-12-03 | Docs stats guard phát hiện số liệu README chưa tăng theo code/
+  ADR/PLAN/card mới: refresh riêng khối số liệu nhánh hiện tại bằng kết quả đo
+  `tool/refresh_readme_stats.py`, giữ snapshot lịch sử bên dưới. QA thiết bị,
+  native Android/iOS build, binary delta/latency/pin và review độc lập vẫn mở.

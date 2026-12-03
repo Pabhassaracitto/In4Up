@@ -290,10 +290,19 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Cabin playback capture uses its own single-use MediaProjection consent. -->
+        <!-- CABIN-BG-RESUME-001 — type thêm `specialUse` cho TRẠNG THÁI HỒI
+             SINH (app bị Android giết giữa phiên): Android 14+ từ chối
+             startForeground(type mediaProjection) khi không có consent MỚI,
+             nên trạng thái chờ hồi sinh dùng specialUse; consent mới chỉ xin
+             qua thông báo «Tiếp tục thu âm» (nở CabinCaptureRequestActivity). -->
         <service
             android:name="com.in4up.cabin.CabinSystemAudioService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Cabin playback-capture resume wait: keeps a mid-capture session recoverable after Android kills the app process" />
+        </service>
         <activity
             android:name="com.in4up.cabin.CabinCaptureRequestActivity"
             android:exported="false"

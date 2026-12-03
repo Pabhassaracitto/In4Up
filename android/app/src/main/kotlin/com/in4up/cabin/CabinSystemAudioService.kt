@@ -33,6 +33,10 @@ import android.widget.TextView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import kotlin.math.abs
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import com.in4up.R
 
 /**
@@ -52,15 +56,48 @@ class CabinSystemAudioService : Service() {
     companion object {
         const val ACTION_START = "com.in4up.cabin.START"
         const val ACTION_STOP = "com.in4up.cabin.STOP"
+
+        // CABIN-BG-RESUME-001 — Flutter engine chết giữa phiên (vuốt tắt app):
+        // plugin gửi ACTION_IDLE thay vì stop service ⇒ service chuyển sang
+        // trạng thái chờ hồi sinh («Chạm để tiếp tục thu»). START_STICKY bảo
+        // đảm service được restart (intent null) nếu tiến trình bị giết.
+        const val ACTION_IDLE = "com.in4up.cabin.IDLE"
+
+        /** Thu ngầm (headless): không có Flutter listener — PCM ghi ra WAV. */
+        const val EXTRA_HEADLESS = "headless"
+
+        /** Dart bắt đầu phiên mới ⇒ chiếm quyền từ capture headless đang chạy. */
+        const val EXTRA_TAKEOVER = "takeover"
         const val EXTRA_RESULT_CODE = "resultCode"
         const val EXTRA_RESULT_DATA = "resultData"
         const val EXTRA_REQUEST_ID = "requestId"
         const val EXTRA_OVERLAY = "overlay"
         private const val CHANNEL = "in4up_cabin_audio"
         private const val NOTIFICATION = 0x6C12
+        private const val PREFS_BG = "in4up_cabin_bg"
+        private const val KEY_LAST_ACTIVE_AT = "last_active_at"
+
+        /** Trần dung lượng thu ngầm (~90 phút @16kHz mono 16-bit). */
+        private const val HEADLESS_MAX_BYTES = 172_800_000L
+
+        /** Thư mục file WAV thu ngầm chờ Dart nhận (app filesDir). */
+        const val BG_RESUME_DIR = "cabin_bg_resume"
+
+        /** Cửa sổ coi phiên còn "mới" để hiện thông báo hồi sinh (sticky restart). */
+        private const val RESUME_WINDOW_MS = 30 * 60_000L
+
         @Volatile var listener: Listener? = null
         @Volatile private var requestId = 0L
         @Volatile private var runningService: CabinSystemAudioService? = null
+
+        /**
+         * CABIN-BG-RESUME-001 — service đang ở TRẠNG THÁI HỒI SINH (không
+         * capture, chỉ chờ user bấm «Tiếp tục thu âm»). Plugin detach KHÔNG
+         * được stopService khi cờ này bật — thông báo hồi sinh là đường hồi
+         * sinh duy nhất của user.
+         */
+        @Volatile var isIdleResume: Boolean = false
+            private set
 
         @Synchronized fun newRequest(): Long { requestId += 1; return requestId }
         @Synchronized fun cancelRequest() { requestId += 1 }
@@ -76,7 +113,49 @@ class CabinSystemAudioService : Service() {
             val service = runningService ?: return
             service.main.post { service.setCaption(text) }
         }
+
+        private fun bgPrefs(context: Context) =
+            context.getSharedPreferences(PREFS_BG, Context.MODE_PRIVATE)
+
+        /** Đánh dấu "vừa có phiên thu" — sticky restart tra để hiện hồi sinh. */
+        fun markActive(context: Context) {
+            try {
+                bgPrefs(context).edit()
+                    .putLong(KEY_LAST_ACTIVE_AT, System.currentTimeMillis())
+                    .apply()
+            } catch (_: Exception) {}
+        }
+
+        private fun recentlyActive(context: Context): Boolean = try {
+            System.currentTimeMillis() - bgPrefs(context)
+                .getLong(KEY_LAST_ACTIVE_AT, 0L) < RESUME_WINDOW_MS
+        } catch (_: Exception) { false }
+
+        /**
+         * CABIN-BG-RESUME-001 — metadata file WAV thu ngầm mới nhất (Phase A).
+         * null khi capture đang chạy (chưa đóng file) hoặc không có file.
+         * Dart nhận xong phải gọi [clearBackgroundResumeWav].
+         */
+        @Synchronized fun takeBackgroundResumeWav(context: Context): Map<String, Any?>? {
+            if (isActiveCapture()) return null
+            val dir = File(context.filesDir, BG_RESUME_DIR)
+            val files = dir.listFiles { f -> f.name.endsWith(".wav") } ?: return null
+            val newest = files.filter { it.length() > 44 }.maxByOrNull { it.lastModified() }
+                ?: return null
+            return mapOf(
+                "path" to newest.absolutePath,
+                // WAV 16kHz mono 16-bit: data = tổng file - 44 header.
+                "bytes" to (newest.length() - 44),
+                "startedAtMs" to newest.lastModified(),
+            )
+        }
+
+        /** Dart đã nhận xong — dọn thư mục thu ngầm. */
+        @Synchronized fun clearBackgroundResumeWav(context: Context) {
+            try { File(context.filesDir, BG_RESUME_DIR).deleteRecursively() } catch (_: Exception) {}
+        }
     }
+
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var stopping = false
@@ -85,6 +164,12 @@ class CabinSystemAudioService : Service() {
     private var worker: Thread? = null
     private var active = false
     private var ownerListener: Listener? = null
+
+    /** CABIN-BG-RESUME-001 — sink WAV khi thu ngầm (Dart đã chết). */
+    @Volatile private var headlessSink: HeadlessWavSink? = null
+
+    /** Mốc byte gần nhất đã markActive (giữ cửa sổ hồi sinh luôn mới). */
+    private var headlessMarkBytes = 0L
     private val overlay = CabinCaptionOverlay(this)
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -99,7 +184,27 @@ class CabinSystemAudioService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action != ACTION_START || active) return START_NOT_STICKY
+        // CABIN-BG-RESUME-001 — sticky restart sau khi tiến trình bị giết giữa
+        // phiên (vuốt tắt app): hiện thông báo hồi sinh thay vì im lặng chết.
+        if (intent == null) {
+            if (!recentlyActive(this)) { stopSelf(); return START_NOT_STICKY }
+            startResumeForeground()
+            return START_STICKY
+        }
+        if (intent.action == ACTION_IDLE) {
+            // Flutter engine đã chết giữa phiên: dừng capture (thả projection),
+            // chuyển thông báo sang «Chạm để tiếp tục thu» và GIỮ service nở.
+            teardownCapture()
+            startResumeForeground()
+            return START_NOT_STICKY
+        }
+        // CABIN-BG-RESUME-001 — Dart mở lại app và bắt đầu phiên mới khi
+        // capture headless còn chạy: chiếm quyền (teardown nhưng GIỮ file WAV
+        // đã thu cho reviveBackgroundSession) rồi chạy phiên mới bình thường.
+        val takeover = intent.action == ACTION_START && active &&
+            intent.getBooleanExtra(EXTRA_TAKEOVER, false)
+        if (intent.action != ACTION_START || (active && !takeover)) return START_NOT_STICKY
+        if (intent.action == ACTION_START) stopping = false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             fail("unsupported")
             return START_NOT_STICKY
@@ -109,16 +214,25 @@ class CabinSystemAudioService : Service() {
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
         val id = intent.getLongExtra(EXTRA_REQUEST_ID, -1)
         if (!isCurrent(id)) { stopSelf(); return START_NOT_STICKY }
-        if (data == null || resultCode != Activity.RESULT_OK || listener == null ||
+        val headless = intent.getBooleanExtra(EXTRA_HEADLESS, false)
+        // Headless không có Flutter listener (Dart đã chết) — chỉ cần consent
+        // mới + quyền RECORD_AUDIO (bắt buộc cho AudioPlaybackCapture).
+        if (data == null || resultCode != Activity.RESULT_OK ||
+            (!headless && listener == null) ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             fail("permission_or_consent")
             return START_NOT_STICKY
         }
         ownerListener = listener
+        if (headless) {
+            headlessSink = HeadlessWavSink(File(filesDir, BG_RESUME_DIR))
+            headlessMarkBytes = 0L
+        }
+        markActive(this)
         try {
             // Android 14 requires a user-granted token before starting the
             // mediaProjection FGS, and that FGS before getMediaProjection.
-            startCaptureForeground()
+            startCaptureForeground(headless)
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val p = manager.getMediaProjection(resultCode, data)
                 ?: throw IllegalStateException("MediaProjection unavailable")
@@ -148,12 +262,12 @@ class CabinSystemAudioService : Service() {
             if (intent.getBooleanExtra(EXTRA_OVERLAY, false)) showOverlay()
             active = true
             runningService = this
-            ownerListener?.onStarted()
+            if (ownerListener != null) ownerListener?.onStarted()
             worker = Thread({ readLoop(recorder) }, "cabin-playback-capture").also { it.start() }
         } catch (_: Exception) {
             fail("capture_failed")
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun readLoop(recorder: AudioRecord) {
@@ -167,11 +281,35 @@ class CabinSystemAudioService : Service() {
                 }
                 if (count > 0) {
                     val target = ownerListener
-                    if (target == null || listener !== target) {
+                    val sink = headlessSink
+                    if (target == null) {
+                        // CABIN-BG-RESUME-001 — thu ngầm: PCM ghi WAV; hết Flutter
+                        // listener là bình thường trong trạng thái headless.
+                        if (sink == null) {
+                            main.post { stopSelf() }
+                            return
+                        }
+                        sink.write(buffer, count)
+                        // Cửa sổ hồi sinh phải luôn "mới" khi thu ngầm dài:
+                        // đánh dấu lại mỗi ~30 giây audio (960 kB @32 kB/s).
+                        if (sink.dataBytes > headlessMarkBytes) {
+                            headlessMarkBytes = sink.dataBytes + 960_000L
+                            markActive(applicationContext)
+                        }
+                        if (sink.dataBytes > HEADLESS_MAX_BYTES) {
+                            main.post {
+                                teardownCapture()
+                                startResumeForeground()
+                                stopSelf()
+                            }
+                            return
+                        }
+                    } else if (listener !== target) {
                         main.post { stopSelf() }
                         return
+                    } else {
+                        target.onPcm(buffer.copyOf(count))
                     }
-                    target.onPcm(buffer.copyOf(count))
                 }
             }
         } catch (_: Exception) {
@@ -182,20 +320,29 @@ class CabinSystemAudioService : Service() {
     private fun fail(code: String) {
         if (stopping) return
         (ownerListener ?: listener)?.onError(code)
+        if (ownerListener == null && listener == null) {
+            // Thu ngầm lỗi (consent chết, projection bị thu hồi) — chuyển sang
+            // thông báo hồi sinh thay vì nhảy thông báo lỗi lên người dùng.
+            try { teardownCapture() } catch (_: Exception) {}
+            try { startResumeForeground() } catch (_: Exception) {}
+        }
         stopSelf()
     }
 
-    private fun startCaptureForeground() {
+    private fun startCaptureForeground(headless: Boolean = false) {
+        CabinSystemAudioService.isIdleResume = false
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(NotificationChannel(CHANNEL,
             getString(R.string.cabin_audio_channel), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, NOTIFICATION,
             Intent(this, CabinSystemAudioService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val body = getString(if (headless) R.string.cabin_audio_headless_body
+            else R.string.cabin_audio_notification_body)
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(getString(R.string.cabin_audio_notification_title))
-            .setContentText(getString(R.string.cabin_audio_notification_body))
+            .setContentText(body)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.cabin_audio_stop), stop).build())
             .build()
@@ -206,17 +353,87 @@ class CabinSystemAudioService : Service() {
         }
     }
 
+    /**
+     * CABIN-BG-RESUME-001 — thông báo «Chạm để tiếp tục thu»: ném lên khi
+     * Flutter chết giữa phiên hoặc sticky restart. Bấm vào nở
+     * CabinCaptureRequestActivity xin consent MỚI mà không cần mở app.
+     *
+     * Android 14+ từ chối startForeground(type mediaProjection) khi không có
+     * consent MỚI trong tiến trình này — trạng thái hồi sinh dùng specialUse
+     * (manifest khai báo cả hai type, xem AndroidManifest).
+     */
+    private fun startResumeForeground() {
+        CabinSystemAudioService.isIdleResume = true
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(NotificationChannel(CHANNEL,
+            getString(R.string.cabin_audio_channel), NotificationManager.IMPORTANCE_LOW))
+        val resume = PendingIntent.getActivity(this, NOTIFICATION,
+            Intent(this, CabinCaptureRequestActivity::class.java)
+                // CABIN-BG-RESUME-001 — request ID MỚI để consent là hợp lệ
+                // (isCurrent) sau khi tiến trình chết đã huỷ request cũ.
+                .putExtra(EXTRA_REQUEST_ID, CabinSystemAudioService.newRequest())
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val dismiss = PendingIntent.getService(this, NOTIFICATION + 1,
+            Intent(this, CabinSystemAudioService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle(getString(R.string.cabin_audio_notification_title))
+            .setContentText(getString(R.string.cabin_audio_resume_action))
+            .setOngoing(true)
+            .setContentIntent(resume)
+            .addAction(Notification.Action.Builder(null,
+                getString(R.string.cabin_audio_resume_action), resume).build())
+            .addAction(Notification.Action.Builder(null,
+                getString(R.string.cabin_audio_stop), dismiss).build())
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(NOTIFICATION, notification)
+        }
+    }
+
+    /** Dừng capture + đóng WAV ngầm nhưng KHÔNG stopSelf (cho trạng thái IDLE). */
+    private fun teardownCapture() {
+        // Ngắt luồng đọc TRƯỚC khi thả AudioRecord: blocking read trả lỗi,
+        // và `stopping` chặn fail() của vòng lặp cũ đè lên listener MỚI
+        // (takeover từ Dart). Join có trần 500 ms — read đã được giải phóng.
+        stopping = true
+        val w = worker
+        worker = null
+        try { record?.stop() } catch (_: Exception) {}
+        try { record?.release() } catch (_: Exception) {}
+        record = null
+        try { headlessSink?.close() } catch (_: Exception) {}
+        headlessSink = null
+        try { overlay.hide() } catch (_: Exception) {}
+        try { projection?.unregisterCallback(projectionCallback) } catch (_: Exception) {}
+        try { projection?.stop() } catch (_: Exception) {}
+        projection = null
+        ownerListener = null
+        active = false
+        if (runningService === this) runningService = null
+        try { w?.join(500) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+    }
+
     private fun showOverlay() = overlay.show()
     private fun setCaption(value: String) = overlay.setCaption(value)
 
     override fun onDestroy() {
         stopping = true
+        CabinSystemAudioService.isIdleResume = false
         if (runningService === this) runningService = null
         overlay.hide()
         try { record?.stop() } catch (_: Exception) {}
         try { worker?.join(1000) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         try { record?.release() } catch (_: Exception) {}
         record = null
+        try { headlessSink?.close() } catch (_: Exception) {}
+        headlessSink = null
         projection?.unregisterCallback(projectionCallback)
         projection?.stop()
         projection = null
@@ -375,5 +592,73 @@ internal class CabinCaptionOverlay(private val context: Context) {
         root = null
         source = null
         target = null
+    }
+}
+
+/**
+ * CABIN-BG-RESUME-001 — sink WAV cho thu ngầm (Dart đã chết): PCM 16 kHz mono
+ * 16-bit ghi thẳng vào file. Header ghi TRƯỚC với data=0 (giữ chỗ 44 byte) —
+ * Dart tự sửa header theo chiều dài thật trên đĩa khi nhận
+ * (CabinWavWriter.repairHeader), nên tiến trình chết ở bất kỳ đâu cũng để lại
+ * một file WAV chữa được thay vì vứt sạch âm thanh đã thu.
+ */
+class HeadlessWavSink(dir: File) {
+    // CABIN-BG-RESUME-001 — tên riêng theo thời điểm bắt đầu: nhiều lần thu
+    // ngầm KHÔNG đè mất bản ngầm trước đó chưa kịp import (Dart lấy file mới
+    // nhất theo lastModified).
+    private val file = File(dir, "cabin_headless_" + System.currentTimeMillis() + ".wav")
+    private val out: RandomAccessFile
+    var dataBytes = 0L
+        private set
+
+    init {
+        dir.mkdirs()
+        // Dọn bản ngầm cũ hơn 7 ngày — quá lâu thì không còn phiên để gắn lại.
+        val cutoff = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        dir.listFiles()?.forEach { old ->
+            if (old.isFile && old.lastModified() < cutoff) old.delete()
+        }
+        out = RandomAccessFile(file, "rw")
+        out.setLength(0)
+        out.write(header(0))
+    }
+
+    fun write(data: ByteArray, count: Int) {
+        out.write(data, 0, count)
+        dataBytes += count
+    }
+
+    fun close() {
+        try {
+            // Byte lẻ cuối bị cắt bớt rồi mới chốt header (PCM 16-bit).
+            var bytes = dataBytes
+            if (bytes % 2 != 0L) bytes -= 1
+            out.setLength(44 + bytes)
+            out.seek(0)
+            out.write(header(bytes))
+        } catch (_: Exception) {} finally {
+            try { out.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun header(dataBytes: Long): ByteArray {
+        val h = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        fun ascii(offset: Int, s: String) {
+            for (i in s.indices) h.put(offset + i, s[i].code.toByte())
+        }
+        ascii(0, "RIFF")
+        h.putInt(4, (36 + dataBytes).toInt())
+        ascii(8, "WAVE")
+        ascii(12, "fmt ")
+        h.putInt(16, 16)        // chunk fmt = 16
+        h.putShort(20, 1)       // PCM
+        h.putShort(22, 1)       // mono
+        h.putInt(24, 16000)     // sample rate
+        h.putInt(28, 32000)     // byte rate = 16000 * 1 * 16 / 8
+        h.putShort(32, 2)       // block align
+        h.putShort(34, 16)      // bits per sample
+        ascii(36, "data")
+        h.putInt(40, dataBytes.toInt())
+        return h.array()
     }
 }

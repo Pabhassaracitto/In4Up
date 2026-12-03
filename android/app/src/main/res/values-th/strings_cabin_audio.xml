@@ -2,4 +2,6 @@
 <resources>
     <string name="cabin_caption_collapse">ย่อคำบรรยาย</string>
     <string name="cabin_caption_expand">ขยายคำบรรยาย</string>
+    <string name="cabin_audio_headless_body">บันทึกเสียงโดยไม่แปล แตะดำเนินการต่อเพื่อจับเสียง</string>
+    <string name="cabin_audio_resume_action">จับเสียงต่อ</string>
 </resources>

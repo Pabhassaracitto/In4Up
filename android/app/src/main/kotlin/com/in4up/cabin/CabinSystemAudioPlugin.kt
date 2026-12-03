@@ -102,6 +102,15 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
                         }
                         result.success(if (at > 0) at else null)
                     }
+                    "takeBackgroundResumeWav" -> {
+                        // CABIN-BG-RESUME-001 — file WAV thu ngầm mới nhất (nếu có):
+                        // Dart quyết định phục hồi phiên (import WAV → STT).
+                        result.success(CabinSystemAudioService.takeBackgroundResumeWav(activity))
+                    }
+                    "clearBackgroundResumeWav" -> {
+                        CabinSystemAudioService.clearBackgroundResumeWav(activity)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -181,8 +190,28 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
                     .putLong(KEY_BG_EXIT_AT, System.currentTimeMillis())
                     .apply()
             } catch (_: Exception) {}
+            // CABIN-BG-RESUME-001 — KHÔNG stopService: chuyển service sang
+            // trạng thái hồi sinh (ACTION_IDLE ⇒ dừng capture, PCM→WAV ngầm,
+            // thông báo «Chạm để tiếp tục thu»). Service START_STICKY tự sống
+            // lại nếu tiến trình bị giết sau đó.
+            try {
+                activity.startService(
+                    Intent(activity, CabinSystemAudioService::class.java)
+                        .setAction(CabinSystemAudioService.ACTION_IDLE))
+            } catch (_: Exception) {}
+        } else if (!CabinSystemAudioService.isIdleResume) {
+            // Không có capture thật và không ở trạng thái hồi sinh — hành vi
+            // cũ: dừng service nếu còn (consent dialog mồ côi v.v.).
+            try {
+                activity.stopService(Intent(activity, CabinSystemAudioService::class.java))
+            } catch (_: Exception) {}
         }
-        stop()
+        CabinSystemAudioService.cancelRequest()
+        generation = 0
+        busy = false
+        CabinSystemAudioService.listener = null
+        sink?.endOfStream()
+        sink = null
         methods?.setMethodCallHandler(null)
         events?.setStreamHandler(null)
         methods = null

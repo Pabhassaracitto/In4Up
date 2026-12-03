@@ -1003,6 +1003,22 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 14),
+                    // TPI-LEARN-002 F6 — karaoke từng từ (mặc định TẮT): đọc
+                    // trọn câu mượt, chỉ tô nền đoạn; bật để highlight từng chữ.
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(context.uiText('Hiện karaoke từng từ')),
+                      subtitle: Text(
+                        context.uiText(
+                          'Tắt (mặc định): đọc trọn câu, TTS mượt, chỉ tô nền đoạn đang đọc.',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      value: _appearance.karaokeWordByWord,
+                      onChanged: (value) =>
+                          _appearance.karaokeWordByWord = value,
+                    ),
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
@@ -1427,9 +1443,14 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     int generation,
   ) async {
     // TPI-LEARN-002 F5 — read-along: lặp mỗi đoạn N lần (shadowing), nghỉ
-    // giữa các lượt theo `readAloudGapMs`. Karaoke vẫn nhảy theo từng cụm.
+    // giữa các lượt theo `readAloudGapMs`.
+    // TPI-LEARN-002 F6 — karaoke từng từ mặc định TẮT: TTS đọc TRỌN chunk một
+    // lượt (mượt như bình thường), chỉ tô nền block đoạn đang phát (do
+    // `isSpeaking`), KHÔNG quét màu từng chữ. Bật `karaokeWordByWord` để lùi
+    // về karaoke K1 cũ (highlight từng cụm — có thể đứt quãng TTS).
     final repeats = _appearance.readAloudRepeats;
     final gapMs = _appearance.readAloudGapMs;
+    final wordByWord = _appearance.karaokeWordByWord;
     for (var repeat = 0; repeat < repeats; repeat++) {
       if (repeat > 0 && gapMs > 0) {
         await Future.delayed(Duration(milliseconds: gapMs));
@@ -1437,33 +1458,51 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       }
       for (final chunk in _speechChunks(segment)) {
         if (generation != _globalTtsGeneration) return;
-        // TPI-LEARN-002 F3 — karaoke K1: đọc từng cụm từ, highlight nhảy
-        // theo đúng thứ tự. Chữ khớp hiển thị ([displayText]), giọng vẫn
-        // nhận dạng chuẩn hoá (Pāli qua `preparePaliForTts`).
-        final clusters = splitKaraokeClusters(chunk.displayText);
-        setState(() {
-          _karaoke = TipitakaKaraoke(
-            clusters: clusters,
-            activeIndex: -1,
-            isPali: chunk.isPali,
-            languageCode: chunk.languageCode,
-          );
-        });
-        for (var i = 0; i < clusters.length; i++) {
-          if (generation != _globalTtsGeneration) return;
+        if (wordByWord) {
+          // TPI-LEARN-002 F3 — karaoke K1: đọc từng cụm từ, highlight nhảy
+          // theo đúng thứ tự. Chữ khớp hiển thị ([displayText]), giọng vẫn
+          // nhận dạng chuẩn hoá (Pāli qua `preparePaliForTts`).
+          final clusters = splitKaraokeClusters(chunk.displayText);
           setState(() {
             _karaoke = TipitakaKaraoke(
               clusters: clusters,
-              activeIndex: i,
+              activeIndex: -1,
               isPali: chunk.isPali,
               languageCode: chunk.languageCode,
             );
           });
-          // Pāli: cluster lấy từ chữ gốc nên cần qua chuẩn hoá cho giọng
-          // Hindi (idempotent — khớp nguyên chunk); bản dịch đọc nguyên văn.
-          final spoken =
-              chunk.isPali ? preparePaliForTts(clusters[i]) : clusters[i];
-          await _tts.speak(spoken, reader: TtsReader.tipitaka,
+          for (var i = 0; i < clusters.length; i++) {
+            if (generation != _globalTtsGeneration) return;
+            setState(() {
+              _karaoke = TipitakaKaraoke(
+                clusters: clusters,
+                activeIndex: i,
+                isPali: chunk.isPali,
+                languageCode: chunk.languageCode,
+              );
+            });
+            // Pāli: cluster lấy từ chữ gốc nên cần qua chuẩn hoá cho giọng
+            // Hindi (idempotent — khớp nguyên chunk); bản dịch đọc nguyên văn.
+            final spoken =
+                chunk.isPali ? preparePaliForTts(clusters[i]) : clusters[i];
+            await _tts.speak(spoken, reader: TtsReader.tipitaka,
+                language: chunk.languageCode, matchVoiceLanguage: true);
+            if (_tts.playbackUnavailable) {
+              _clearKaraoke();
+              return;
+            }
+          }
+        } else {
+          // TPI-LEARN-002 F6 (mặc định) — đọc TRỌN chunk một lượt, TTS trơn
+          // tru; KHÔNG set `_karaoke` nên renderer chỉ giữ nền block đoạn
+          // đang phát (isSpeaking), không highlight từng chữ. Đảm bảo state
+          // sạch (tránh di tích karaoke từ lần bật trước / đoạn trước).
+          if (_karaoke != null) {
+            setState(() {
+              _karaoke = null;
+            });
+          }
+          await _tts.speak(chunk.text, reader: TtsReader.tipitaka,
               language: chunk.languageCode, matchVoiceLanguage: true);
           if (_tts.playbackUnavailable) {
             _clearKaraoke();

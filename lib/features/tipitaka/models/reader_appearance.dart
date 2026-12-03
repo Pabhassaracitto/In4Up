@@ -81,6 +81,10 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   static const _kReadAloudPasses = 'tipitaka.reader.read_aloud_passes';
   static const _kReadAloudGapMs = 'tipitaka.reader.read_aloud_gap_ms';
   static const _kReadAloudRepeats = 'tipitaka.reader.read_aloud_repeats';
+  // TPI-LEARN-002 F6 — mặc định TẮT: TTS đọc trọn chunk (trơn tru), chỉ tô
+  // nền block đoạn đang phát; bật lên để highlight từng từ (karaoke cũ,
+  // có thể làm TTS đứt quãng trên một số engine).
+  static const _kKaraokeWordByWord = 'tipitaka.reader.karaoke_word_by_word';
 
   static const minFontScale = 0.8;
   static const maxFontScale = 1.6;
@@ -105,6 +109,7 @@ class TipitakaReaderAppearance extends ChangeNotifier {
   int _readAloudPasses = 1;
   int _readAloudGapMs = 500;
   int _readAloudRepeats = 1;
+  bool _karaokeWordByWord = false;
 
   TipitakaDisplayMode get displayMode => _displayMode;
   TipitakaAudioMode get audioMode => _audioMode;
@@ -124,6 +129,13 @@ class TipitakaReaderAppearance extends ChangeNotifier {
 
   /// Số lần đọc lại mỗi đoạn (1–5) — phục vụ shadowing.
   int get readAloudRepeats => _readAloudRepeats;
+
+  /// Karaoke từng từ (TPI-LEARN-002 F6):
+  ///  • `false` (mặc định) — TTS đọc TRỌN chunk một lượt, trơn tru như bình
+  ///    thường; chỉ tô nền block đoạn đang phát, không quét màu từng chữ.
+  ///  • `true` — highlight từng cụm từ theo TTS (karaoke K1 cũ), có thể làm
+  ///    giọng đọc đứt quãng trên một số engine.
+  bool get karaokeWordByWord => _karaokeWordByWord;
 
   /// Loads persisted values once. Safe to call from every reader `initState`.
   Future<void> ensureLoaded() async {
@@ -168,6 +180,8 @@ class TipitakaReaderAppearance extends ChangeNotifier {
       _readAloudRepeats = (prefs.getInt(_kReadAloudRepeats) ?? 1)
           .clamp(minReadAloudRepeats, maxReadAloudRepeats)
           .toInt();
+      // TPI-LEARN-002 F6 — key mới, mặc định TẮT (đọc trọn câu mượt).
+      _karaokeWordByWord = prefs.getBool(_kKaraokeWordByWord) ?? false;
     } catch (_) {
       // Preferences are best-effort: keep in-memory defaults on failure.
     }
@@ -271,6 +285,14 @@ class TipitakaReaderAppearance extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bật/tắt karaoke từng từ (TPI-LEARN-002 F6).
+  set karaokeWordByWord(bool value) {
+    if (value == _karaokeWordByWord) return;
+    _karaokeWordByWord = value;
+    _persist();
+    notifyListeners();
+  }
+
   /// Restores factory defaults (bilingual, Vietnamese, 100%, system theme).
   void reset() {
     _displayMode = TipitakaDisplayMode.bilingual;
@@ -285,6 +307,7 @@ class TipitakaReaderAppearance extends ChangeNotifier {
     _readAloudPasses = 1;
     _readAloudGapMs = 500;
     _readAloudRepeats = 1;
+    _karaokeWordByWord = false;
     _persist();
     notifyListeners();
   }
@@ -305,6 +328,7 @@ class TipitakaReaderAppearance extends ChangeNotifier {
       await prefs.setInt(_kReadAloudPasses, _readAloudPasses);
       await prefs.setInt(_kReadAloudGapMs, _readAloudGapMs);
       await prefs.setInt(_kReadAloudRepeats, _readAloudRepeats);
+      await prefs.setBool(_kKaraokeWordByWord, _karaokeWordByWord);
     } catch (_) {
       // Persistence failures must never break reading.
     }

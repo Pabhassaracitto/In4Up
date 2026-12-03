@@ -216,7 +216,9 @@ void main() {
       shadowing = _ShadowingStub();
       locale = LocaleProvider(await SharedPreferences.getInstance());
       memoryController = MemoryController();
-      await memoryController.init();
+      while (!memoryController.isLoaded) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
 
       player = _TestPlayer(audio: audio, understand: understand);
       await player.startQueue([
@@ -333,8 +335,8 @@ void main() {
       await tester.tap(find.byKey(const Key('understand-inspector-plant-word')));
       await tester.pump();
 
-      expect(memoryController.items.length, 1);
-      final planted = memoryController.items.first;
+      expect(memoryController.allItems.length, 1);
+      final planted = memoryController.allItems.first;
       expect(planted.word, 'Mindfulness');
       expect(planted.meaning, 'Chánh niệm tỉnh giác');
       expect(planted.context, 'Mindfulness calms every storm.');

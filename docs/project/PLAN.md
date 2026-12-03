@@ -1753,3 +1753,20 @@ Package: `video_player: ^2.8.0` (Flutter official)
 - Chi tiết: rebase tuyến tính `arena/b88f963c-in4up` lên `1.33.0+36`, nâng MINOR lên `1.34.0+37` (`versionCode 36 → 37` để cài đè `1.33.0`/`1.32.0` trên Android), phát hành tag `1.34.0-Beta` (`prerelease: true` đủ 4 nền tảng + `SHA256SUMS.txt`, build `46546040344` 5/5 🟢).
 - Lịch sử:
   - 2026-11-30 | created→done | agent `arena/b88f963c-in4up` | phát hành `1.34.0-Beta` 5/5 job 🟢, tiếp tục rebase lên `dce534f` (`PLAN-059`) để hợp nhất tuyến tính vào `251e`.
+
+
+### PLAN-064 — ML Kit: Auto ngôn ngữ và vòng học từ sách scan
+- Nguồn: owner (2026-12-03) — lưu khảo sát ML Kit và tiến hành đề xuất chốt;
+  có thể xuất prompt giao agent Arena khác làm cùng.
+- Trạng thái: doing — P1 Language Identification đã code, chờ CI/review/thiết bị;
+  P2/P3 đã xuất prompt bàn giao, chưa có agent khác được tự khởi chạy;
+  GenAI chỉ lưu hướng optional, chưa bật.
+- Milestone đề xuất: M2 (Đọc/Hiểu/Nhớ); GenAI sau nghiệm thu pipeline nền.
+- Chi tiết: [PLAN-064](../plans/PLAN-064-mlkit-learning-pipeline.md),
+  [ADR-0074](../adr/0074-optional-mlkit-language-identification.md).
+- Card: `MLKIT-LANG-001`, `MLKIT-STUDY-001`, `MLKIT-SCRIPT-001`, `MLKIT-GENAI-001`.
+- Không đổi version/release, không thêm tab, không tự tải model lúc bootstrap,
+  không thay nguồn user đã chọn hoặc gửi cloud khi local thiếu hỗ trợ.
+- Lịch sử:
+  - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | owner yêu cầu lưu và tiến hành đề xuất.
+  - 2026-12-03 | 19:18 UTC | proposed→doing | agent `arena/2e233497-in4up` | P1 `dcb4357`, CI run 47183584788; lưu roadmap và hai prompt P2/P3.

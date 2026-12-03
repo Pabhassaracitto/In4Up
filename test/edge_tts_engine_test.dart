@@ -761,9 +761,13 @@ void main() {
       // Check the two playback contracts, not case counts across the file.
       for (final (start, end) in [
         ('Future<void> speak(String', 'Future<bool> _speakPreparedChunks('),
-        ('Future<List<TtsEngine>> _getOnlineEngines(', 'String _resolveLanguage('),
+        ('Future<List<TtsEngine>> _getOnlineEngines(', 'Future<String> _resolveLanguage('),
       ]) {
-        final body = source.substring(source.indexOf(start), source.indexOf(end));
+        final startIndex = source.indexOf(start);
+        final endIndex = source.indexOf(end, startIndex);
+        expect(startIndex, greaterThanOrEqualTo(0), reason: start);
+        expect(endIndex, greaterThan(startIndex), reason: end);
+        final body = source.substring(startIndex, endIndex);
         expect(body, contains("case 'edge_tts':"));
       }
     });

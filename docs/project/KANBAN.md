@@ -11054,3 +11054,31 @@ rename class công khai vì private identifier là library-scoped:
 - **CI:** PR #265 → **35 success + 1 skipped** (`build-and-publish`, đúng vì không phải tag) trên `0ada4cbc`. Sau khi FF vào 251e, CI đầy đủ trên cùng SHA: **43 success + 2 skipped, 0 pending** 🟢 — bao gồm `analyze-and-locale-test`, `Docs stats guard`, `web-build-validation`, `read-translation-regressions`, `knowledge-regressions`, `review-audio-regressions`, `vocabulary-tools`, `android-resolver-compile` và toàn bộ job `test (...)`.
 - **Lịch sử:**
   - 2026-12-02 | created→done | agent `arena/01a0251e-in4up` | nghiệm thu `0ada4cbc` (parent `740062d9`, FF sạch) → push `740062d9..0ada4cbc` → PR #265 `MERGED` → CI 43/43 🟢
+
+### TPI-LEARN-002 — (2026-12-02) Nghiệm thu PR #269: F0–F5 đồng bộ đánh giá từ vựng, karaoke, âm thanh tùy chọn, độ phủ + ôn từ khó
+- **Trạng thái:** ✅ done (CI 57/57 🟢) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-12-02 — *"PR #269 … Tương tự hãy nghiệm thu tuyến tính"*.
+- **Commit map:** **11 commit**, `a976c3ee` → `96ddeb64`, parent `2517b569` = đúng tip 251e ⇒ **fast-forward sạch**, **0 commit ngược lại**, **0 merge** từ tag `1.33.0`.
+- **Nghiệm thu:** `git merge --ff-only` → `2517b569..96ddeb64` đã push lên `arena/01a0251e-in4up`. PR #269 `CLEAN`/`MERGEABLE` → `MERGED`.
+- **Quy mô:** 32 file, **+2636 / −240**; thêm **4 test suite** (`tipitaka_coverage_test` 17 test · `tipitaka_karaoke_test` · `tipitaka_vocab_sync_test` 6 · `vocab_level_normalize_test` 5 · `tipitaka_audio_mode_test` 12).
+- **Nội dung đã kiểm:**
+  * **F0** `a976c3ee` plan `docs/tipitaka_vocab_karaoke_plan.md` (+256 dòng).
+  * **Chuẩn hoá dùng chung** `7dea48b8` — `normalizeVocabKey` (regex `[^\p{L}\p{M}\p{N}']+`, giữ dấu Pāli/Việt) áp cho **mọi đường ghi** độ khó: `tipitaka_word_difficulty_store` (5 chỗ), `pdf_reader_controller:1750`, `YtCoverageService.isKnownWord`. Đây là fix gốc cho lỗi `"dhammā."` không tra được entry `dhammā`.
+  * **F1** `26b2ff66` — đồng bộ đánh giá từ vựng Tipiṭaka ↔ kho chung, hết Pali-only; store thêm `ratingsForBook(bookKey)` (dòng 87).
+  * **F2** `c554a643` — chip + lọc theo độ khó dùng chung (`word_list_screen` +56).
+  * **F3** `65d5179b` — karaoke K1: highlight cụm từ theo TTS + auto-follow 5s (`tipitaka_karaoke.dart` 76 dòng).
+  * **F4** `6095def6` + `f7e752c3` — ngôn ngữ phát âm độc lập hiển thị; `dragDetails = ScrollUpdateNotification`; reader nối `audioMode`.
+  * **F5** `3add3205` — ① **độ phủ từ đã biết (%)**: `tipitaka_coverage.dart` (thuần Dart, không plugin ⇒ unit test được trong CI) + `tipitaka_book_coverage.dart` đo trên **mẫu 300 đoạn đầu** (`limit: 300`); ② **ôn từ khó của sách này** — đọc khó → dễ giống `speakDifficultWordsFirst`, lặp/tốc độ theo `repeatCount`/`ttsSpeed`, **Pāli qua giọng Hindi** (`languageCode: 'hi'`); ③ **read-along settings** — `read_aloud_passes` / `read_aloud_repeats` / `read_aloud_gap_ms` persist trong `TipitakaReaderAppearance`, nối vào `_toggleArticleTts` (:1525 `passes`) và `_speakSegmentChunks` (:1431 `repeats`, `gapMs`). Có **generation guard** (`_globalTtsGeneration`) chống race khi stop giữa chừng — đúng pattern của repo.
+  * **Fix giữa chừng** `0d2a2bde` — `Map.remove` trả về giá trị, so sánh `!= null` trong `removeLevel`.
+  * **Fix CI** `3608cf25` — bỏ import `material` trực tiếp trong `TipitakaBookCoverage`, `Text` mơ hồ với shim `localized_material`.
+- **Điểm cần lưu ý về mô tả:** mô tả nói *"kế thừa `YtCoverageService`"* — thực tế `TipitakaCoverage` là **class riêng** (`class TipitakaCoverage`), chỉ **kế thừa ý tưởng** (comment ghi rõ: *"Kế thừa `YtCoverageService` … 'cấp độ' = tỉ lệ từ đã biết / tổng từ"*). Không phải quan hệ `extends`. Code hợp lý và **tốt hơn** cho test (thuần Dart), chỉ là cách gọi gây hiểu nhầm.
+- **Cổng dự án trên `96ddeb64`:**
+  * `generate_priority_native_pack.py --check` → **OK — 4317 entry, khớp** ✅
+  * `refresh_readme_stats.py --check` → **OK** — README đã sửa tay: 1011→**1013** file Dart · 414.383→**415.012** dòng · 594→**596** file features (mô tả ghi 414.383 là số của **giữa chừng**, trước 3 commit `fix`/`docs` cuối) ✅
+  * HIG `fontSize < 11` = **0** · màu nền tím-đen cũ = **0** · `tooltip/labelText/hintText` tiếng Việt không qua `uiText` = **0** ✅
+  * `lib/ffi/` **không bị đụng** ✅
+- **i18n:** 7 key mới đủ **8 locale** (en, hi, ja, my, si, th, zh, zh_TW) trong `priority_native_pack.json`; `priority_ui_overrides.dart` +92 dòng.
+- **CI:** PR head `96ddeb64` → **29 success + 1 skipped**; sau khi FF vào 251e → **57 success + 2 skipped, 0 đỏ** 🟢 (gồm `analyze-and-locale-test`, `guard` ×2, `read-translation-regressions`, `review-audio-regressions`, `knowledge-regressions`, `vocabulary-tools`, `web-build-validation`, `android-resolver-compile`, toàn bộ job `test (...)`).
+- **Chưa kiểm (máy thật):** độ phủ % hiển thị đúng ở reader header + library card · ôn từ khó của sách (thứ tự khó→dễ, lặp/tốc độ theo mức, giọng Hindi cho Pāli) · read-along N lượt cả bài + khoảng nghỉ giữa đoạn · karaoke highlight cụm từ + auto-follow 5s · chip lọc độ khó ở Word List · đồng bộ đánh giá Tipiṭaka ↔ tab Đọc.
+- **Lịch sử:**
+  - 2026-12-02 | created→done | agent `arena/01a0251e-in4up` | nghiệm thu `96ddeb64` (parent `2517b569`, FF sạch, 11 commit) → push `2517b569..96ddeb64` → PR #269 `MERGED` → CI 57/57 🟢

@@ -142,6 +142,33 @@ void main() {
       expect(appearance.readAloudGapMs, 500);
       expect(appearance.readAloudRepeats, 1);
     });
+
+    // TPI-LEARN-002 F6 — karaoke từng từ mặc định TẮT (đọc trọn câu, TTS mượt).
+    test('karaokeWordByWord mặc định tắt, toggle + persist + reset', () async {
+      final appearance = TipitakaReaderAppearance.instance;
+      await appearance.ensureLoaded();
+      expect(appearance.karaokeWordByWord, isFalse);
+      var notified = 0;
+      appearance.addListener(() => notified++);
+      appearance.karaokeWordByWord = true;
+      expect(appearance.karaokeWordByWord, isTrue);
+      expect(notified, 1);
+      // _persist là async — đợi để setBool chạy.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(
+        (await SharedPreferences.getInstance())
+            .getBool('tipitaka.reader.karaoke_word_by_word'),
+        isTrue,
+      );
+      appearance.reset();
+      expect(appearance.karaokeWordByWord, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(
+        (await SharedPreferences.getInstance())
+            .getBool('tipitaka.reader.karaoke_word_by_word'),
+        isFalse,
+      );
+    });
   });
 
   group('reader/library wiring (source pins)', () {
@@ -188,6 +215,23 @@ void main() {
       expect(reader, contains('_appearance.readAloudPasses'));
       expect(reader, contains('_appearance.readAloudGapMs'));
       expect(reader, contains('_appearance.readAloudRepeats'));
+    });
+
+    // TPI-LEARN-002 F6 — karaoke mặc định TẮT: TTS đọc trọn chunk (mượt),
+    // chỉ bật highlight từng từ khi user chọn trong sheet cài đặt.
+    test('F6: karaoke mặc định tắt — đọc trọn chunk, toggle trong sheet', () {
+      expect(reader, contains("uiText('Hiện karaoke từng từ')"));
+      expect(reader,
+          contains('Tắt (mặc định): đọc trọn câu, TTS mượt, chỉ tô nền đoạn đang đọc.'));
+      expect(reader, contains('_appearance.karaokeWordByWord'));
+      expect(reader, contains('final wordByWord = _appearance.karaokeWordByWord;'));
+      // Mặc định đọc TRỌN chunk (không chia cụm) ⇒ TTS trơn tru.
+      expect(reader, contains('await _tts.speak(chunk.text,'));
+      // Cài đặt: key + getter + persist trong appearance.
+      expect(appearance, contains("'tipitaka.reader.karaoke_word_by_word'"));
+      expect(appearance,
+          contains('prefs.setBool(_kKaraokeWordByWord, _karaokeWordByWord)'));
+      expect(appearance, contains('bool get karaokeWordByWord'));
     });
 
     test('store có ratingsForBook cho ôn từ khó', () {

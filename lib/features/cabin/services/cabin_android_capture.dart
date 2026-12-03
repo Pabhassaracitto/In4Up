@@ -89,6 +89,23 @@ class CabinAndroidCapture {
   static Future<void> clearBackgroundResumeWav() =>
       _methods.invokeMethod<void>('clearBackgroundResumeWav');
 
+  /// CABIN-BG-RESUME-001 P1-lite — capture ngầm NATIVE còn chạy (Dart chết,
+  /// service giữ FGS thu tiếp + STT native như bong bóng dịch)? Desktop/web
+  /// ⇒ false. True ⇒ caller nên [stopOrphanCapture] rồi revive WAV+journal.
+  static Future<bool> isOrphanCaptureRunning() async {
+    try {
+      return await _methods.invokeMethod<bool>('isOrphanCaptureRunning') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Dừng capture ngầm ĐỒNG BỘ theo thứ tự main-thread: intent được xử lý
+  /// trước message channel kế tiếp ⇒ gọi [takeBackgroundResumeWav] ngay sau
+  /// đây thấy file đã đóng + journal ghép cặp sẵn.
+  static Future<void> stopOrphanCapture() =>
+      _methods.invokeMethod<void>('stopOrphanCapture');
+
   Future<Stream<Uint8List>> open({bool overlay = false}) async {
     if (_opened || _closed) throw StateError('Capture session already used');
     _opened = true;

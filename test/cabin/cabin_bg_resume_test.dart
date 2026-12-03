@@ -81,18 +81,73 @@ void main() {
       expect(service, contains('RESUME_WINDOW_MS'));
     });
 
-    test('ACTION_IDLE — detach giữa phiên KHÔNG stopService', () {
-      expect(plugin, contains('CabinSystemAudioService.ACTION_IDLE'));
+    test('P1-lite — ACTION_ORPHAN: Dart chết ⇒ capture TIẾP TỤC chạy ngầm', () {
+      // detach KHÔNG dừng capture (tiến trình sống, consent còn hiệu lực):
+      // PCM→WAV + STT native cập nhật bong bóng — như bong bóng dịch.
+      expect(plugin, contains('CabinSystemAudioService.ACTION_ORPHAN'));
       expect(plugin, contains('activity.startService('),
-          reason: 'detach phải chuyển service sang trạng thái hồi sinh');
-      expect(service, contains("intent.action == ACTION_IDLE"));
-      expect(service, contains('teardownCapture()'));
-      // Nhánh detach cũ gọi stop() → stopService: ngày nay CHỈ được dùng
-      // khi người dùng chủ động dừng; ACTION_IDLE không được stopService.
-      final idleBlock = service.substring(
-          service.indexOf('if (intent.action == ACTION_IDLE)'),
+          reason: 'detach chuyển service sang trạng thái thu ngầm');
+      expect(service, contains('const val ACTION_ORPHAN'));
+      final orphanBlock = service.substring(
+          service.indexOf('if (intent.action == ACTION_ORPHAN)'),
+          service.indexOf('if (intent.action == ACTION_END_ORPHAN)'));
+      expect(orphanBlock, contains('enterHeadlessMode()'),
+          reason: 'capture vẫn chạy — KHÔNG teardown');
+      expect(orphanBlock, isNot(contains('teardownCapture()')));
+      // END_ORPHAN — Dart mở lại app yêu cầu dừng đồng bộ.
+      final endBlock = service.substring(
+          service.indexOf('if (intent.action == ACTION_END_ORPHAN)'),
           service.indexOf('if (intent.action != ACTION_START'));
-      expect(idleBlock, isNot(contains('stopSelf')));
+      expect(endBlock, contains('teardownCapture()'));
+      expect(endBlock, contains('stopSelf()'));
+      // Sau khi tiến trình bị giết thật (intent null) ⇒ thông báo hồi sinh
+      // (consent đã chết cùng tiến trình — đường Plan A giữ nguyên).
+      expect(service, contains('startResumeForeground()'));
+    });
+
+    test('P1-lite — STT native headless (CabinHeadlessAsr + sherpa vendored)',
+        () {
+      final asr = File(
+          'android/app/src/main/kotlin/com/in4up/cabin/CabinHeadlessAsr.kt')
+          .readAsStringSync();
+      // Vendored kotlin-api giữ nguyên package để khớp JNI symbol của .so.
+      final vendored = Directory(
+          'android/app/src/main/kotlin/com/k2fsa/sherpa/onnx');
+      expect(vendored.existsSync(), isTrue);
+      for (final f in ['OnlineRecognizer.kt', 'OnlineStream.kt',
+        'OfflineRecognizer.kt', 'OfflineStream.kt', 'Vad.kt', 'FeatureConfig.kt']) {
+        expect(File('${vendored.path}/$f').existsSync(), isTrue, reason: f);
+      }
+      expect(File('${vendored.path}/OnlineRecognizer.kt').readAsStringSync(),
+          contains('package com.k2fsa.sherpa.onnx'));
+      // Hai đường STT: streaming (EN) + offline VAD (VI); Parakeet bị chối.
+      expect(asr, contains('CabinHeadlessAsr.fromConfigFile'));
+      expect(asr, contains('OnlineRecognizer('));
+      expect(asr, contains('SileroVadModelConfig'));
+      expect(asr, contains('"parakeet") return null'),
+          reason: 'KHÔNG nạp Parakeet ~670MB trong service');
+      // Service nạp ASR nền + feed PCM từ readLoop.
+      expect(service, contains('ensureHeadlessAsr()'));
+      expect(service, contains('headlessAsr?.feed(buffer, count)'));
+      expect(service, contains('CabinHeadlessAsr.fromConfigFile'));
+    });
+
+    test('P1-lite — Dart ghi asr_config.json + đọc cờ orphan', () {
+      final stts = File('lib/features/cabin/services/stts_cabin_service.dart')
+          .readAsStringSync();
+      expect(stts, contains("asr_config.json"));
+      expect(stts, contains('_writeHeadlessAsrConfig()'));
+      expect(stts, contains("'family': paths.family.name"),
+          reason: 'Kotlin dựa family để TỪ CHỐI Parakeet');
+      final capture = File(
+          'lib/features/cabin/services/cabin_android_capture.dart')
+          .readAsStringSync();
+      expect(capture, contains('isOrphanCaptureRunning'));
+      expect(capture, contains('stopOrphanCapture'));
+      final live = File('lib/features/cabin/screens/live_cabin_screen.dart')
+          .readAsStringSync();
+      expect(live, contains('isOrphanCaptureRunning()'));
+      expect(live, contains('stopOrphanCapture()'));
     });
 
     test('thông báo hồi sinh nở CabinCaptureRequestActivity trực tiếp', () {
@@ -122,11 +177,15 @@ void main() {
       expect(service, contains('startResumeForeground() } catch (_: Exception)'));
     });
 
-    test('method channel nhận+dọn bản thu ngầm', () {
+    test('method channel nhận+dọn bản thu ngầm (+ journal P1-lite)', () {
       expect(service, contains('fun takeBackgroundResumeWav(context: Context)'));
       expect(service, contains('fun clearBackgroundResumeWav(context: Context)'));
       expect(service, contains('if (isActiveCapture()) return null'),
           reason: 'capture đang chạy thì chưa trả file');
+      expect(service, contains('"journal" to'),
+          reason: 'metadata phải kèm journal STT native ghép cặp WAV');
+      expect(plugin, contains('"isOrphanCaptureRunning"'));
+      expect(plugin, contains('"stopOrphanCapture"'));
       expect(plugin, contains('"takeBackgroundResumeWav"'));
       expect(plugin, contains('"clearBackgroundResumeWav"'));
       final capture = File(
@@ -162,6 +221,8 @@ void main() {
             reason: '$locale: body thu ngầm');
         expect(text, contains('name="cabin_audio_resume_action"'),
             reason: '$locale: action «Tiếp tục thu âm»');
+        expect(text, contains('name="cabin_audio_open_app"'),
+            reason: '$locale: action «Mở lại app» của thu ngầm');
       }
     });
   });
@@ -247,6 +308,42 @@ void main() {
       // Native đã được dọn.
       expect(calls, contains('takeBackgroundResumeWav'));
       expect(calls, contains('clearBackgroundResumeWav'));
+    });
+
+    test('P1-lite — journal STT native nhập thành transcript của phiên', () async {
+      final wav = writeCrashWav(nativeDir, dataBytes: 64000); // 2 giây
+      // Journal JSONL do CabinHeadlessAsr ghi — format khớp CabinTranscriptEntry.
+      final journal = File('${nativeDir.path}/'
+          '${wav.uri.pathSegments.last.replaceAll('.wav', '')}.jsonl');
+      await journal.writeAsString(
+        '{"ms":0,"endMs":2400,"src":"Xin chào thế giới","sourceLang":"vi","targetLang":"en"}\n'
+        '{"ms":2400,"endMs":6000,"src":"Second line","sourceLang":"vi","targetLang":"en"}\n',
+        flush: true,
+      );
+      takeResult = {'path': wav.path, 'bytes': 64000, 'startedAtMs': 5, 'journal': journal.path};
+
+      final session = await SttsCabinService().reviveBackgroundSession();
+
+      expect(session, isNotNull);
+      expect(session!.entryCount, 2,
+          reason: 'transcript thu ngầm native phải vào phiên');
+      final stored = File(session.journalPath).readAsStringSync();
+      expect(stored, contains('Xin chào thế giới'));
+      expect(stored, contains('"tgt":""'));
+      // Transcripts xuất bản đã ghi (xem/sửa trong review).
+      expect(await CabinSessionStore.instance.loadEntries(session), hasLength(2));
+      expect(calls, contains('clearBackgroundResumeWav'));
+    });
+
+    test('P1-lite — journal hỏng ⇒ vẫn tạo phiên (audio-only), không crash',
+        () async {
+      final wav = writeCrashWav(nativeDir, dataBytes: 32000);
+      final journal = File('${nativeDir.path}/broken.jsonl');
+      await journal.writeAsString('không phải json\n', flush: true);
+      takeResult = {'path': wav.path, 'bytes': 32000, 'startedAtMs': 5, 'journal': journal.path};
+      final session = await SttsCabinService().reviveBackgroundSession();
+      expect(session, isNotNull);
+      expect(session!.entryCount, 0);
     });
 
     test('file không tồn tại ⇒ null + vẫn dọn, không tạo phiên', () async {

@@ -8,4 +8,5 @@
     <string name="cabin_caption_expand">Mở rộng phụ đề</string>
     <string name="cabin_audio_headless_body">Đang thu âm không dịch. Nhấn Tiếp tục để thu tiếp.</string>
     <string name="cabin_audio_resume_action">Tiếp tục thu âm</string>
+    <string name="cabin_audio_open_app">Mở lại app</string>
 </resources>

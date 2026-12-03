@@ -57,13 +57,17 @@ class CabinSystemAudioService : Service() {
         const val ACTION_START = "com.in4up.cabin.START"
         const val ACTION_STOP = "com.in4up.cabin.STOP"
 
-        // CABIN-BG-RESUME-001 — Flutter engine chết giữa phiên (vuốt tắt app):
-        // plugin gửi ACTION_IDLE thay vì stop service ⇒ service chuyển sang
-        // trạng thái chờ hồi sinh («Chạm để tiếp tục thu»). START_STICKY bảo
-        // đảm service được restart (intent null) nếu tiến trình bị giết.
-        const val ACTION_IDLE = "com.in4up.cabin.IDLE"
+        // CABIN-BG-RESUME-001 P1-lite — Flutter engine chết giữa phiên (vuốt
+        // tắt app) NHƯNG tiến trình còn sống (FGS giữ): plugin gửi ACTION_ORPHAN
+        // ⇒ capture VẪN CHẠY, PCM ghi WAV + STT NATIVE (CabinHeadlessAsr) cập
+        // nhật bong bóng — dùng được khi ẩn app như bong bóng dịch. Consent
+        // projection còn hiệu lực trong tiến trình ⇒ KHÔNG cần xin lại.
+        const val ACTION_ORPHAN = "com.in4up.cabin.ORPHAN"
 
-        /** Thu ngầm (headless): không có Flutter listener — PCM ghi ra WAV. */
+        /** Dart yêu cầu dừng capture ngầm (đã đồng bộ đóng WAV + journal). */
+        const val ACTION_END_ORPHAN = "com.in4up.cabin.END_ORPHAN"
+
+        /** Thu ngầm (headless): không có Flutter listener — PCM ghi WAV. */
         const val EXTRA_HEADLESS = "headless"
 
         /** Dart bắt đầu phiên mới ⇒ chiếm quyền từ capture headless đang chạy. */
@@ -97,6 +101,14 @@ class CabinSystemAudioService : Service() {
          * sinh duy nhất của user.
          */
         @Volatile var isIdleResume: Boolean = false
+            private set
+
+        /**
+         * CABIN-BG-RESUME-001 P1-lite — capture đang chạy NGẦM (không có
+         * Dart listener): PCM→WAV + STT native. Dart tra qua
+         * `isOrphanCaptureRunning` để quyết định stop+revive khi mở lại app.
+         */
+        @Volatile var isHeadlessCapture: Boolean = false
             private set
 
         @Synchronized fun newRequest(): Long { requestId += 1; return requestId }
@@ -142,11 +154,15 @@ class CabinSystemAudioService : Service() {
             val files = dir.listFiles { f -> f.name.endsWith(".wav") } ?: return null
             val newest = files.filter { it.length() > 44 }.maxByOrNull { it.lastModified() }
                 ?: return null
+            // P1-lite — journal JSONL ghép cặp với WAV (cùng timestamp gốc):
+            // Dart revive nhập thành transcript của phiên hồi sinh.
+            val journal = File(dir, newest.nameWithoutExtension + ".jsonl")
             return mapOf(
                 "path" to newest.absolutePath,
                 // WAV 16kHz mono 16-bit: data = tổng file - 44 header.
                 "bytes" to (newest.length() - 44),
                 "startedAtMs" to newest.lastModified(),
+                "journal" to (if (journal.isFile && journal.length() > 0) journal.absolutePath else null),
             )
         }
 
@@ -170,6 +186,16 @@ class CabinSystemAudioService : Service() {
 
     /** Mốc byte gần nhất đã markActive (giữ cửa sổ hồi sinh luôn mới). */
     private var headlessMarkBytes = 0L
+
+    /**
+     * CABIN-BG-RESUME-001 P1-lite — STT native khi thu ngầm. Nạp model trên
+     * worker thread (1–3s); null/đang nạp ⇒ PCM vẫn ghi WAV bình thường.
+     */
+    @Volatile private var headlessAsr: CabinHeadlessAsr? = null
+    @Volatile private var headlessAsrLoading = false
+
+    /** Bong bóng caption có đang bật trước khi Dart chết không. */
+    private var overlayVisible = false
     private val overlay = CabinCaptionOverlay(this)
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -191,11 +217,24 @@ class CabinSystemAudioService : Service() {
             startResumeForeground()
             return START_STICKY
         }
-        if (intent.action == ACTION_IDLE) {
-            // Flutter engine đã chết giữa phiên: dừng capture (thả projection),
-            // chuyển thông báo sang «Chạm để tiếp tục thu» và GIỮ service nở.
+        if (intent.action == ACTION_ORPHAN) {
+            // P1-lite — Dart chết nhưng tiến trình sống (FGS giữ): capture
+            // TIẾP TỤC chạy ngầm + STT native cập nhật bong bóng — dùng được
+            // khi ẩn app như bong bóng dịch; consent projection còn hiệu lực.
+            if (active) {
+                enterHeadlessMode()
+            } else {
+                // Capture chưa thật sự chạy (consent dialog còn treo) — không
+                // giữ được gì: chuyển thông báo hồi sinh cho lần mở sau.
+                startResumeForeground()
+            }
+            return START_STICKY
+        }
+        if (intent.action == ACTION_END_ORPHAN) {
+            // Dart mở lại app yêu cầu dừng ngầm (đồng bộ: WAV + journal đóng
+            // xong mới trả control cho Dart revive).
             teardownCapture()
-            startResumeForeground()
+            stopSelf()
             return START_NOT_STICKY
         }
         // CABIN-BG-RESUME-001 — Dart mở lại app và bắt đầu phiên mới khi
@@ -225,8 +264,9 @@ class CabinSystemAudioService : Service() {
         }
         ownerListener = listener
         if (headless) {
-            headlessSink = HeadlessWavSink(File(filesDir, BG_RESUME_DIR))
-            headlessMarkBytes = 0L
+            // P1-lite — consent từ thông báo hồi sinh (listener null ⇒ headless):
+            // sink WAV + STT native như trạng thái orphan sau ACTION_ORPHAN.
+            enterHeadlessMode()
         }
         markActive(this)
         try {
@@ -290,6 +330,9 @@ class CabinSystemAudioService : Service() {
                             return
                         }
                         sink.write(buffer, count)
+                        // P1-lite — STT native trên luồng đọc (worker thread):
+                        // decode nhanh hơn realtime ⇒ không cần thread riêng.
+                        try { headlessAsr?.feed(buffer, count) } catch (_: Exception) {}
                         // Cửa sổ hồi sinh phải luôn "mới" khi thu ngầm dài:
                         // đánh dấu lại mỗi ~30 giây audio (960 kB @32 kB/s).
                         if (sink.dataBytes > headlessMarkBytes) {
@@ -331,6 +374,7 @@ class CabinSystemAudioService : Service() {
 
     private fun startCaptureForeground(headless: Boolean = false) {
         CabinSystemAudioService.isIdleResume = false
+        CabinSystemAudioService.isHeadlessCapture = headless
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(NotificationChannel(CHANNEL,
             getString(R.string.cabin_audio_channel), NotificationManager.IMPORTANCE_LOW))
@@ -364,6 +408,7 @@ class CabinSystemAudioService : Service() {
      */
     private fun startResumeForeground() {
         CabinSystemAudioService.isIdleResume = true
+        CabinSystemAudioService.isHeadlessCapture = false
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(NotificationChannel(CHANNEL,
             getString(R.string.cabin_audio_channel), NotificationManager.IMPORTANCE_LOW))
@@ -399,6 +444,7 @@ class CabinSystemAudioService : Service() {
 
     /** Dừng capture + đóng WAV ngầm nhưng KHÔNG stopSelf (cho trạng thái IDLE). */
     private fun teardownCapture() {
+        CabinSystemAudioService.isHeadlessCapture = false
         // Ngắt luồng đọc TRƯỚC khi thả AudioRecord: blocking read trả lỗi,
         // và `stopping` chặn fail() của vòng lặp cũ đè lên listener MỚI
         // (takeover từ Dart). Join có trần 500 ms — read đã được giải phóng.
@@ -408,9 +454,13 @@ class CabinSystemAudioService : Service() {
         try { record?.stop() } catch (_: Exception) {}
         try { record?.release() } catch (_: Exception) {}
         record = null
+        try { headlessAsr?.close() } catch (_: Exception) {}
+        headlessAsr = null
+        headlessAsrLoading = false
         try { headlessSink?.close() } catch (_: Exception) {}
         headlessSink = null
         try { overlay.hide() } catch (_: Exception) {}
+        overlayVisible = false
         try { projection?.unregisterCallback(projectionCallback) } catch (_: Exception) {}
         try { projection?.stop() } catch (_: Exception) {}
         projection = null
@@ -420,14 +470,83 @@ class CabinSystemAudioService : Service() {
         try { w?.join(500) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
     }
 
-    private fun showOverlay() = overlay.show()
+    /**
+     * P1-lite — chuyển sang thu ngầm: PCM→WAV (sink) + STT native (journal +
+     * bong bóng caption). Capture KHÔNG dừng — consent projection còn hiệu
+     * lực trong tiến trình, audio không bị đứt quãng.
+     */
+    private fun enterHeadlessMode() {
+        ownerListener = null
+        if (headlessSink == null) {
+            headlessSink = HeadlessWavSink(File(filesDir, BG_RESUME_DIR))
+            headlessMarkBytes = 0L
+        }
+        ensureHeadlessAsr()
+        CabinSystemAudioService.isHeadlessCapture = true
+        updateOrphanNotification()
+    }
+
+    private fun ensureHeadlessAsr() {
+        if (headlessAsr != null || headlessAsrLoading) return
+        val sink = headlessSink ?: return
+        val journal = File(File(filesDir, BG_RESUME_DIR),
+            sink.file.nameWithoutExtension + ".jsonl")
+        headlessAsrLoading = true
+        Thread({
+            val asr = CabinHeadlessAsr.fromConfigFile(filesDir, journal) { text ->
+                main.post { if (overlayVisible) overlay.setCaption(text) }
+            }
+            headlessAsr = asr
+            headlessAsrLoading = false
+        }, "cabin-headless-asr-init").start()
+    }
+
+    /**
+     * P1-lite — cập nhật thông báo sang trạng thái «đang thu ngầm»: tap mở
+     * lại app (không xin consent lại — capture vẫn chạy), action Dừng kết thúc.
+     */
+    private fun updateOrphanNotification() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(NotificationChannel(CHANNEL,
+            getString(R.string.cabin_audio_channel), NotificationManager.IMPORTANCE_LOW))
+        val openApp = PendingIntent.getActivity(this, NOTIFICATION + 2,
+            packageManager.getLaunchIntentForPackage(packageName)?.setFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK) ?: Intent(),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, NOTIFICATION,
+            Intent(this, CabinSystemAudioService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle(getString(R.string.cabin_audio_notification_title))
+            .setContentText(getString(R.string.cabin_audio_headless_body))
+            .setOngoing(true)
+            .setContentIntent(openApp)
+            .addAction(Notification.Action.Builder(null,
+                getString(R.string.cabin_audio_open_app), openApp).build())
+            .addAction(Notification.Action.Builder(null,
+                getString(R.string.cabin_audio_stop), stop).build())
+            .build()
+        // Service đã nở FGS type mediaProjection từ startCaptureForeground —
+        // chỉ cập nhật nội dung thông báo, KHÔNG startForeground lại.
+        manager.notify(NOTIFICATION, notification)
+    }
+
+
+    private fun showOverlay() {
+        overlayVisible = true
+        overlay.show()
+    }
     private fun setCaption(value: String) = overlay.setCaption(value)
 
     override fun onDestroy() {
         stopping = true
         CabinSystemAudioService.isIdleResume = false
+        CabinSystemAudioService.isHeadlessCapture = false
         if (runningService === this) runningService = null
         overlay.hide()
+        try { headlessAsr?.close() } catch (_: Exception) {}
+        headlessAsr = null
         try { record?.stop() } catch (_: Exception) {}
         try { worker?.join(1000) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         try { record?.release() } catch (_: Exception) {}
@@ -606,7 +725,7 @@ class HeadlessWavSink(dir: File) {
     // CABIN-BG-RESUME-001 — tên riêng theo thời điểm bắt đầu: nhiều lần thu
     // ngầm KHÔNG đè mất bản ngầm trước đó chưa kịp import (Dart lấy file mới
     // nhất theo lastModified).
-    private val file = File(dir, "cabin_headless_" + System.currentTimeMillis() + ".wav")
+    val file = File(dir, "cabin_headless_" + System.currentTimeMillis() + ".wav")
     private val out: RandomAccessFile
     var dataBytes = 0L
         private set

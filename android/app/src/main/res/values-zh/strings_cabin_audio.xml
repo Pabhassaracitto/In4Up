@@ -8,4 +8,5 @@
     <string name="cabin_caption_expand">展开字幕</string>
     <string name="cabin_audio_headless_body">正在录音（未翻译）。点按“继续”以继续捕获。</string>
     <string name="cabin_audio_resume_action">继续捕获</string>
+    <string name="cabin_audio_open_app">重新打开应用</string>
 </resources>

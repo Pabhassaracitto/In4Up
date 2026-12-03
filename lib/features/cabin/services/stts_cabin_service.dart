@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
@@ -203,6 +204,7 @@ class SttsCabinService extends ChangeNotifier {
     if (wav == null) return null;
     final nativePath = wav['path'] as String?;
     final bytes = (wav['bytes'] as num?)?.toInt() ?? 0;
+    final journalPath = wav['journal'] as String?;
     if (nativePath == null || bytes <= 0) {
       await CabinAndroidCapture.clearBackgroundResumeWav();
       return null;
@@ -216,6 +218,20 @@ class SttsCabinService extends ChangeNotifier {
       if (!await native.exists()) {
         await CabinAndroidCapture.clearBackgroundResumeWav();
         return null;
+      }
+      // P1-lite — journal STT native (nếu có): JSONL khớp CabinTranscriptEntry.
+      final entries = <CabinTranscriptEntry>[];
+      if (journalPath != null) {
+        try {
+          for (final line in LineSplitter().split(await File(journalPath).readAsString())) {
+            final trimmed = line.trim();
+            if (trimmed.isEmpty) continue;
+            entries.add(CabinTranscriptEntry.fromJson(
+                jsonDecode(trimmed) as Map<String, dynamic>));
+          }
+        } catch (e) {
+          debugPrint('⚠️ Cabin revive journal: $e');
+        }
       }
       final store = CabinSessionStore.instance;
       final now = DateTime.now();
@@ -239,9 +255,17 @@ class SttsCabinService extends ChangeNotifier {
       session = session.copyWith(
         duration: CabinWavWriter.durationForBytes(dataBytes),
         status: CabinSessionStatus.unsaved,
+        entryCount: entries.length,
       );
+      if (entries.isNotEmpty) {
+        await File(session.journalPath).writeAsString(
+            '${entries.map((e) => jsonEncode(e.toJson())).join('\n')}\n',
+            flush: true);
+        await store.writeTranscripts(session, entries, session.textMode);
+      }
       await store.writeMeta(session);
-      debugPrint('🎙️ Cabin revive: phục hồi ${dataBytes ~/ 32000}s thu ngầm');
+      debugPrint('🎙️ Cabin revive: phục hồi ${dataBytes ~/ 32000}s'
+          '${entries.isEmpty ? '' : ', ${entries.length} câu transcript'}');
       return session;
     } catch (e) {
       debugPrint('⚠️ Cabin revive: không nhập được bản thu ngầm: $e');
@@ -761,6 +785,10 @@ class SttsCabinService extends ChangeNotifier {
         throw StateError('Capture cancelled');
       }
       _captureOverlayVisible = _systemOverlay;
+      // CABIN-BG-RESUME-001 P1-lite — ghi cấu hình model CHO STT HEADLESS
+      // NATIVE (service đọc khi Dart chết): model đang dùng cho ngôn ngữ
+      // nguồn + Silero VAD + ngôn ngữ đích cho journal.
+      unawaited(_writeHeadlessAsrConfig());
       if (_captureOverlayVisible) _pushSystemCaption(_activeCaption);
       return stream;
     }
@@ -772,6 +800,38 @@ class SttsCabinService extends ChangeNotifier {
       _pushSystemCaption(_activeCaption);
     }
     return cabinLoopbackStream(CabinWindowsLoopback.new);
+  }
+
+  /// CABIN-BG-RESUME-001 P1-lite — cấu hình model cho STT headless NATIVE
+  /// trong service (Kotlin đọc khi Dart chết — ẩn app/vuốt tắt vẫn caption
+  /// như bong bóng dịch). Ghi vào `cabin_sessions/asr_config.json` (Kotlin
+  /// tra `filesDir/app_flutter/cabin_sessions` — cùng tệp vật lý). Model
+  /// Parakeet (~670MB) có cờ `family: parakeet` để Kotlin TỪ CHỐI nạp.
+  Future<void> _writeHeadlessAsrConfig() async {
+    try {
+      final paths = SherpaModelManager().getAsrModelPaths(sourceLanguage);
+      final dir = await CabinSessionStore.instance.rootDir();
+      final config = <String, dynamic>{
+        'language': sourceLanguage,
+        'targetLang': _targetLanguage,
+        if (paths != null) ...{
+          'encoder': paths.encoder,
+          'decoder': paths.decoder,
+          'joiner': paths.joiner,
+          'tokens': paths.tokens,
+          'numThreads': paths.numThreads,
+          'isStreaming': paths.isStreaming,
+          'family': paths.family.name,
+        },
+        'vad': '${dir.parent.path}/'
+            '${SherpaModelManager.vadFolderName}/'
+            '${SherpaModelManager.vadFileName}',
+      };
+      await File('${dir.path}/asr_config.json')
+          .writeAsString(jsonEncode(config), flush: true);
+    } catch (e) {
+      debugPrint('⚠️ Cabin headless ASR config: $e');
+    }
   }
 
   Stream<Uint8List> _watchSystemAudio(Stream<Uint8List> source, int generation) {

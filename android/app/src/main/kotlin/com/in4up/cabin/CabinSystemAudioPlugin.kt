@@ -111,6 +111,21 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
                         CabinSystemAudioService.clearBackgroundResumeWav(activity)
                         result.success(null)
                     }
+                    "isOrphanCaptureRunning" -> {
+                        // P1-lite — capture ngầm native còn chạy khi Dart mở lại?
+                        result.success(CabinSystemAudioService.isHeadlessCapture)
+                    }
+                    "stopOrphanCapture" -> {
+                        // Dừng ngầm ĐỒNG BỘ theo thứ tự main-thread: intent được
+                        // xử lý trước message channel kế tiếp ⇒ Dart gọi
+                        // takeBackgroundResumeWav ngay sau đây sẽ thấy file đóng.
+                        try {
+                            activity.startService(
+                                Intent(activity, CabinSystemAudioService::class.java)
+                                    .setAction(CabinSystemAudioService.ACTION_END_ORPHAN))
+                        } catch (_: Exception) {}
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -144,7 +159,9 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
             }
             override fun onPcm(data: ByteArray) {
                 if (failed.get()) return
-                if (queued.incrementAndGet() > 30) {
+                // P1-lite — 120 packet ≈ 12 giây buffer: app ẨN (Dart sống, bị
+                // throttle) không còn làm capture chết vì event_overflow.
+                if (queued.incrementAndGet() > 120) {
                     queued.decrementAndGet()
                     emitError("event_overflow")
                     return
@@ -190,14 +207,15 @@ class CabinSystemAudioPlugin(private val activity: Activity) {
                     .putLong(KEY_BG_EXIT_AT, System.currentTimeMillis())
                     .apply()
             } catch (_: Exception) {}
-            // CABIN-BG-RESUME-001 — KHÔNG stopService: chuyển service sang
-            // trạng thái hồi sinh (ACTION_IDLE ⇒ dừng capture, PCM→WAV ngầm,
-            // thông báo «Chạm để tiếp tục thu»). Service START_STICKY tự sống
-            // lại nếu tiến trình bị giết sau đó.
+            // CABIN-BG-RESUME-001 P1-lite — KHÔNG stopService, KHÔNG dừng
+            // capture: tiến trình còn sống (FGS giữ) ⇒ capture VẪN CHẠY ngầm
+            // + STT native cập nhật bong bóng (như bong bóng dịch). Consent
+            // projection còn hiệu lực ⇒ không cần xin lại. Nếu sau đó tiến
+            // trình bị giết, START_STICKY nở lại thông báo hồi sinh.
             try {
                 activity.startService(
                     Intent(activity, CabinSystemAudioService::class.java)
-                        .setAction(CabinSystemAudioService.ACTION_IDLE))
+                        .setAction(CabinSystemAudioService.ACTION_ORPHAN))
             } catch (_: Exception) {}
         } else if (!CabinSystemAudioService.isIdleResume) {
             // Không có capture thật và không ở trạng thái hồi sinh — hành vi

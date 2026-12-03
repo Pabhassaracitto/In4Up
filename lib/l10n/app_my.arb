@@ -654,5 +654,20 @@
   "glImportWhereVocab": "Find it in Memory Garden.",
   "glImportWhereAudio": "Find it in Listen tab › Audio Library.",
   "glImportWhereImage": "Images are in the flashcard image bank and attached to matching words.",
-  "glImportAgain": "Re-import"
+  "glImportAgain": "Re-import",
+  "webOfflineTitle": "Web Offline",
+  "webOfflineSubtitle": "Offline web bundles (.i4ubnd/.zip) — read without network, manual update.",
+  "webOfflineAddFromFile": "Add from file",
+  "webOfflineDelete": "Delete bundle",
+  "webOfflineOpen": "Open",
+  "webOfflineImported": "Web bundle imported: {value0}",
+  "webOfflineInvalid": "Invalid web bundle (missing manifest or checksum mismatch).",
+  "webOfflineImportFailed": "Could not import web bundle: {value0}",
+  "webOfflineStartFailed": "Could not start the offline web bundle",
+  "webOfflineChmHint": "The .chm format needs conversion with the tool before opening — create a .i4ubnd/.zip bundle and import it.",
+  "webOfflineDeleteConfirm": "Delete bundle «{value0}» from the device? It will no longer be readable offline.",
+  "webOfflineDeleteTitle": "Delete web bundle",
+  "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
+  "webOfflineNoMatch": "No web bundle matches this keyword.",
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
 }

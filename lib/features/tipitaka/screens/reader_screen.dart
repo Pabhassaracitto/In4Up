@@ -234,81 +234,125 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     return out;
   }
 
-  void _rateWord(String word) => _openWordRatingSheet(word);
+  void _rateWord(String word, String language) =>
+      _openWordRatingSheet(word, language);
 
-  void _openWordRatingSheet(String word) {
+  void _openWordRatingSheet(String word, String language) {
     final store = TipitakaWordDifficultyStore.instance;
     final key = normalizeTipitakaWord(word);
     if (key.isEmpty || !mounted) return;
     final current = store.levelFor(key);
+    // TPI-LEARN-002 F7 — danh sách ngôn ngữ có thể chấm: Pāli + các ngôn ngữ
+    // bản dịch hiện có trong sách + English; luôn bao gồm ngôn ngữ của từ
+    // đang được chấm (dù nó không nằm trong danh sách trên).
+    final candidates = <String>{'pi'};
+    for (final code in _availableLanguages) {
+      if (code != 'pi') candidates.add(code);
+    }
+    candidates.add('en');
+    if (language.isNotEmpty) candidates.add(language);
+    final languageOptions = candidates.toList()..sort();
+    String selectedLang =
+        languageOptions.contains(language) ? language : 'pi';
     showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
       backgroundColor: AppColors.surfaceModal,
       context: context,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                context.uiText('Đánh giá độ khó từ'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                word,
-                style: const TextStyle(
-                  fontStyle: FontStyle.italic,
-                  fontSize: 18,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  context.uiText('Đánh giá độ khó từ'),
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  // 4 mức dùng chung toàn app (Đọc/PDF/Web/YouTube/wordlist)
-                  // — chấm trong này hiện màu ở mọi tab, không còn enum riêng.
-                  for (final level in DifficultyLevel.values)
-                    _WordRatingButton(
-                      level: level,
-                      selected: current == level,
-                      onTap: () async {
-                        // Source links may open the reader without a full book.
-                        // Resolve it before attaching provenance; never guess it.
-                        TipitakaBook? book = widget.book;
-                        if (book == null) {
-                          try {
-                            final db = await TipitakaDb.openReady();
-                            book = await TipitakaDb.getBookById(db, widget.bookId);
-                          } catch (_) {
-                            // Keep the global rating even if lookup fails.
-                          }
-                        }
-                        await store.setLevel(key, level,
-                            bookKey: book == null
-                                ? null
-                                : tipitakaVocabularyBookKey(book));
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                      },
-                    ),
-                ],
-              ),
-              if (current != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  word,
+                  style: const TextStyle(
+                    fontStyle: FontStyle.italic,
+                    fontSize: 18,
+                  ),
+                ),
                 const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed: () async {
-                    await store.removeLevel(key);
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(context.uiText('Xoá đánh giá')),
+                // TPI-LEARN-002 F7 — chọn ngôn ngữ của từ được chấm (mặc định =
+                // ngôn ngữ khối đang hiển thị; user có thể đổi nếu muốn).
+                Row(
+                  children: [
+                    Text(context.uiText('Ngôn ngữ')),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        value: selectedLang,
+                        isExpanded: true,
+                        items: [
+                          for (final code in languageOptions)
+                            DropdownMenuItem(
+                              value: code,
+                              child: Text(tipitakaLanguageLabel(code)),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setSheetState(() => selectedLang = value);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    // 4 mức dùng chung toàn app (Đọc/PDF/Web/YouTube/wordlist)
+                    // — chấm trong này hiện màu ở mọi tab, không còn enum riêng.
+                    for (final level in DifficultyLevel.values)
+                      _WordRatingButton(
+                        level: level,
+                        selected: current == level,
+                        onTap: () async {
+                          // Source links may open the reader without a full book.
+                          // Resolve it before attaching provenance; never guess it.
+                          TipitakaBook? book = widget.book;
+                          if (book == null) {
+                            try {
+                              final db = await TipitakaDb.openReady();
+                              book =
+                                  await TipitakaDb.getBookById(db, widget.bookId);
+                            } catch (_) {
+                              // Keep the global rating even if lookup fails.
+                            }
+                          }
+                          await store.setLevel(key, level,
+                              language: selectedLang,
+                              bookKey: book == null
+                                  ? null
+                                  : tipitakaVocabularyBookKey(book));
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                        },
+                      ),
+                  ],
+                ),
+                if (current != null) ...[
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await store.removeLevel(key);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(context.uiText('Xoá đánh giá')),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -2362,7 +2406,7 @@ class _SectionBlock extends StatelessWidget {
   final Future<void> Function(TipitakaSegment segment)? onLearnSegment;
   final TipitakaWordDifficultyStore? wordStore;
   final bool fadeKnownWords;
-  final void Function(String word)? onRateWord;
+  final void Function(String word, String language)? onRateWord;
 
   const _SectionBlock({
     super.key,
@@ -2492,6 +2536,7 @@ class _SectionBlock extends StatelessWidget {
               wordStore: wordStore,
               fadeKnownWords: fadeKnownWords,
               karaoke: karaokeOnPali ? activeKaraoke : null,
+              language: 'pi',
               onRateWord: onRateWord,
               onSelectionChanged: onPaliSelection == null
                   ? null
@@ -2509,6 +2554,8 @@ class _SectionBlock extends StatelessWidget {
               color: scheme.onSurface,
               tinted: true,
               karaoke: karaokeOnTranslation ? activeKaraoke : null,
+              language: translation.language ?? primaryLanguage,
+              onRateWord: onRateWord,
             ),
           ],
           if (showEnglishBlock) ...[
@@ -2520,6 +2567,8 @@ class _SectionBlock extends StatelessWidget {
               color: scheme.onSurface,
               tinted: true,
               karaoke: karaokeOnEnglish ? activeKaraoke : null,
+              language: 'en',
+              onRateWord: onRateWord,
             ),
           ],
           if (!hasVisibleText)
@@ -2949,7 +2998,8 @@ class _WordDifficultyPaliText extends StatelessWidget {
 
   /// TPI-LEARN-002 F3 — karaoke: cụm từ đang phát (null = không tô).
   final TipitakaKaraoke? karaoke;
-  final void Function(String word)? onRateWord;
+  final void Function(String word, String language)? onRateWord;
+  final String language;
 
   const _WordDifficultyPaliText({
     required this.text,
@@ -2959,6 +3009,7 @@ class _WordDifficultyPaliText extends StatelessWidget {
     required this.wordStore,
     required this.fadeKnownWords,
     this.karaoke,
+    required this.language,
     this.onRateWord,
   });
 
@@ -2995,7 +3046,7 @@ class _WordDifficultyPaliText extends StatelessWidget {
           activeKaraoke.isTokenSpoken(i);
       widgets.add(
         GestureDetector(
-          onTap: onRateWord == null ? null : () => onRateWord!(token),
+          onTap: onRateWord == null ? null : () => onRateWord!(token, language),
           child: Text(
             token,
             style: _style(color).copyWith(
@@ -3087,7 +3138,8 @@ class _TextBlock extends StatelessWidget {
 
   /// TPI-LEARN-002 F3 — karaoke: cụm từ đang phát (null = không tô).
   final TipitakaKaraoke? karaoke;
-  final void Function(String word)? onRateWord;
+  final void Function(String word, String language)? onRateWord;
+  final String language;
 
   const _TextBlock({
     required this.label,
@@ -3101,6 +3153,7 @@ class _TextBlock extends StatelessWidget {
     this.wordStore,
     this.fadeKnownWords = false,
     this.karaoke,
+    required this.language,
     this.onRateWord,
   });
 
@@ -3144,6 +3197,7 @@ class _TextBlock extends StatelessWidget {
               wordStore: wordStore!,
               fadeKnownWords: fadeKnownWords,
               karaoke: karaoke,
+              language: language,
               onRateWord: onRateWord,
             ),
           ],

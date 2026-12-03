@@ -234,6 +234,23 @@ void main() {
       expect(appearance, contains('bool get karaokeWordByWord'));
     });
 
+    // TPI-LEARN-002 F7 — chấm từ mọi ngôn ngữ: nối onRateWord cho bản dịch/
+    // English + truyền ngôn ngữ thực vào setLevel (không ép 'pi').
+    test('F7: chấm từ mọi ngôn ngữ — nối onRateWord + truyền language', () {
+      expect(reader, contains("language: translation.language ?? primaryLanguage"));
+      expect(reader, contains("language: 'en'"));
+      expect(reader, contains("language: 'pi'"));
+      // Cả 3 khối (Pāli/bản dịch/EN) đều nối onRateWord.
+      final onRateCount =
+          'onRateWord: onRateWord'.allMatches(reader).length;
+      expect(onRateCount, greaterThanOrEqualTo(3));
+      // Sheet truyền ngôn ngữ đã chọn vào setLevel.
+      expect(reader, contains('language: selectedLang'));
+      expect(reader, contains("uiText('Ngôn ngữ')"));
+      // onRateWord mang theo (word, language).
+      expect(reader, contains('onRateWord!(token, language)'));
+    });
+
     test('store có ratingsForBook cho ôn từ khó', () {
       expect(store, contains('Map<String, DifficultyLevel> ratingsForBook('));
     });

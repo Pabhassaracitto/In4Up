@@ -9,8 +9,8 @@
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
 | MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code + CI 6/6 xanh, chờ review/QA thiết bị | ADR-0074, PLAN-064, `96231be`, run 47185237985 |
-| MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 🔨 doing — snapshot/page provenance đã code; chờ CI/QA native | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
-| MLKIT-SCRIPT-001 | OCR Chinese + Devanagari optional, Latin mặc định | 🔨 doing — scripts/native config đã code; chờ CI/build/size/device | PLAN-064 §4, `PROMPT_AGENT_MLKIT_OCR_SCRIPTS.md` |
+| MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 🔨 doing — CI 6/6 xanh; chờ review/QA native | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
+| MLKIT-SCRIPT-001 | OCR Chinese + Devanagari optional, Latin mặc định | 🔨 doing — CI 6/6 xanh; chờ native build/size/device | PLAN-064 §4, `PROMPT_AGENT_MLKIT_OCR_SCRIPTS.md` |
 | MLKIT-GENAI-001 | Khảo sát GenAI như engine optional sau pipeline nền | 📋 proposed — chưa bật AICore/GenAI | PLAN-064 §5 |
 | VOCAB-MASTERY-001 | Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn | 🔨 doing (CI sau rebase xanh; chờ review/thiết bị và output) | ADR-0025, [PR #149](https://github.com/Pabhassaracitto/In4Up/pull/149), [run 42413018969](https://github.com/Pabhassaracitto/In4Up/actions/runs/42413018969) trên `fde949a` |
 | READ-UI-121 | Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA | 🔨 doing (code + ADR-0024 + test pin; chờ CI + nghiệm thu máy 360×640) | [ADR-0024](../adr/0024-doc-tab-khoi-phuc-thanh-cong-cu-va-tu-cuon.md), PLAN-044, rebase 251e `95f9e2f` |
@@ -11219,7 +11219,7 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-03 | 19:38 UTC | doing→doing | agent `arena/2e233497-in4up` | `96231be`: app_analyze run 47185237985 **success 6/6**, gồm ML Kit riêng, wide analyze/Rule 5/OCR/PDF/TTS/Read, Knowledge, Vocabulary, review-audio và web compile không publish. Read translation regression cũng xanh; Docs stats guard cần refresh số liệu README sau thêm code/card/ADR. Chưa QA máy thật/native build/binary delta.
 
 ### MLKIT-STUDY-001 — Quét sách thành bài học và giữ đúng nguồn
-- **Trạng thái:** doing — đã triển khai, chờ CI cuối/review và QA native; chưa done.
+- **Trạng thái:** doing — CI host 6/6 xanh; chờ review/native build/size/device, chưa done.
 - **Nguồn:** owner 2026-12-03, đề xuất chốt mục 2.
 - **Kế hoạch:** PLAN-064 §3/§6.
 - **Phạm vi:** audit hiện trạng OCR mới trước; draft nhiều trang, lỗi/hủy một
@@ -11229,9 +11229,10 @@ rename class công khai vì private identifier là library-scoped:
 - **Lịch sử:**
   - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | lưu yêu cầu owner + prompt, chưa có bằng chứng code/CI.
   - 2026-12-03 | 20:42 UTC | proposed→doing | agent `arena/2e233497-in4up` | owner yêu cầu chạy cả hai prompt; `3008187`, `a34c3d5`: snapshot immutable nhiều trang, nguồn bền/reopen, guard job và PDF chỉ apply sau accept. Run 47198188168 bắt test fake-clock I/O, đã sửa; run 47198497637 đang chạy. Báo cáo `card_updates/MLKIT-STUDY-001.md`; native build/size/device chưa nghiệm thu.
+  - 2026-12-03 | 20:57 UTC | doing→doing | agent `arena/2e233497-in4up` | `d3b2f72`, [run 47199882887](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882887) **success 6/6**, gồm cả `test/ocr`, analyzer/locale/PDF/Read/TTS/Knowledge/Vocabulary/review-audio/web compile. [Docs 47199882977](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882977) xanh. Native link/build/binary delta/device QA và ADR review chưa chạy; giữ doing.
 
 ### MLKIT-SCRIPT-001 — OCR thêm Chinese và Devanagari có chọn lọc
-- **Trạng thái:** doing — đã triển khai, chờ CI cuối/review và QA native; chưa done.
+- **Trạng thái:** doing — CI host 6/6 xanh; chờ review/native build/size/device, chưa done.
 - **Nguồn:** owner 2026-12-03 cho phép tiến hành mở rộng 1–2 hệ chữ; Chinese +
   Devanagari là phạm vi ban đầu điều phối đề xuất từ nhóm ưu tiên hiện có.
 - **Kế hoạch:** PLAN-064 §4/§6.
@@ -11242,6 +11243,7 @@ rename class công khai vì private identifier là library-scoped:
 - **Lịch sử:**
   - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | lưu prompt và hợp đồng không tranh file; chưa có code/CI.
   - 2026-12-03 | 20:42 UTC | proposed→doing | agent `arena/2e233497-in4up` | owner yêu cầu chạy cả hai prompt; `3008187`, `a34c3d5`: script Latin/Chinese/Devanagari per request, picker, native model config + mock-channel tests. Run 47198188168 bắt test fake-clock I/O, đã sửa; run 47198497637 đang chạy. Báo cáo `card_updates/MLKIT-SCRIPT-001.md`; native build/size/device chưa nghiệm thu.
+  - 2026-12-03 | 20:57 UTC | doing→doing | agent `arena/2e233497-in4up` | `d3b2f72`, [run 47199882887](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882887) **success 6/6**, gồm cả `test/ocr`, analyzer/locale/PDF/Read/TTS/Knowledge/Vocabulary/review-audio/web compile. [Docs 47199882977](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882977) xanh. Native link/build/binary delta/device QA và ADR review chưa chạy; giữ doing.
 
 ### MLKIT-GENAI-001 — GenAI optional, chưa làm phụ thuộc nền
 - **Trạng thái:** proposed — chỉ lưu hướng sau P1–P3, chưa bật AICore/GenAI.

@@ -702,5 +702,20 @@
   "glImportWhereVocab": "可在『記憶花園』中查看。",
   "glImportWhereAudio": "可在『聆聽』分頁 ›『音訊庫』中查看。",
   "glImportWhereImage": "圖片已存入字卡圖庫，並連結到相符的單字。",
-  "glImportAgain": "重新匯入"
+  "glImportAgain": "重新匯入",
+  "webOfflineTitle": "離線網頁",
+  "webOfflineSubtitle": "離線網頁包（.i4ubnd/.zip）— 無需網路閱讀，手動更新。",
+  "webOfflineAddFromFile": "從檔案新增",
+  "webOfflineDelete": "刪除套件",
+  "webOfflineOpen": "開啟",
+  "webOfflineImported": "已匯入網頁包：{value0}",
+  "webOfflineInvalid": "網頁包無效（缺少 manifest 或校驗和不匹配）。",
+  "webOfflineImportFailed": "無法匯入網頁包：{value0}",
+  "webOfflineStartFailed": "無法啟動離線網頁包",
+  "webOfflineChmHint": ".chm 格式需先用工具轉換再開啟 — 建立 .i4ubnd/.zip 包後匯入。",
+  "webOfflineDeleteConfirm": "從裝置刪除包 «{value0}»？將無法再離線閱讀。",
+  "webOfflineDeleteTitle": "刪除網頁包",
+  "webOfflineEmpty": "暫無網頁包。點「從檔案新增」匯入 .i4ubnd/.zip 包。",
+  "webOfflineNoMatch": "沒有與該關鍵字匹配的網頁包。",
+  "webOfflineOpenFailed": "無法開啟網頁包：{value0}"
 }

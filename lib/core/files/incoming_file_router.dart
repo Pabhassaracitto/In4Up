@@ -55,6 +55,11 @@ abstract class IncomingFileOpenHost {
     required String displayName,
   });
 
+  Future<void> openWebBundle({
+    required String localPath,
+    required String displayName,
+  });
+
   void showUnsupportedMessage({
     required IncomingUnsupportedReason reason,
     required String displayName,
@@ -313,6 +318,11 @@ class IncomingFileRouter {
           );
         case IncomingFileCategory.dictionary:
           await host.openDictionary(
+            localPath: persistentPath,
+            displayName: normalizedDisplayName,
+          );
+        case IncomingFileCategory.webBundle:
+          await host.openWebBundle(
             localPath: persistentPath,
             displayName: normalizedDisplayName,
           );

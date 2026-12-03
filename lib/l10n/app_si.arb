@@ -702,5 +702,20 @@
   "glImportWhereVocab": "Memory Garden එකේ බලන්න.",
   "glImportWhereAudio": "Listen ටැබය › Audio Library එකේ බලන්න.",
   "glImportWhereImage": "පින්තූර ෆ්ලෑෂ්කාඩ් පින්තූර තොගයට සුරැකී ගැලපෙන වචනවලට බැඳ ඇත.",
-  "glImportAgain": "නැවත ආයාත කරන්න"
+  "glImportAgain": "නැවත ආයාත කරන්න",
+  "webOfflineTitle": "වෙබ් අපොයිට්ලයින්",
+  "webOfflineSubtitle": "අපොයිට්ලයින් වෙබ් බන්ඩල් (.i4ubnd/.zip) — ජාලය නැතුව කියවන්න, අතින් නැවත දැමීම.",
+  "webOfflineAddFromFile": "දේවල් වලින් එකතු කරන්න",
+  "webOfflineDelete": "බන්ඩල් ඉවත් කරන්න",
+  "webOfflineOpen": "විවෘත කරන්න",
+  "webOfflineImported": "වෙබ් බන්ඩල් ආයාත කළා: {value0}",
+  "webOfflineInvalid": "අවනු වෙබ් බන්ඩල් (manifest අඩු හෝ checksum දෝෂ).",
+  "webOfflineImportFailed": "වෙබ් බන්ඩල් ආයාත කළ නොහැක: {value0}",
+  "webOfflineStartFailed": "අපොයිට්ලයින් වෙබ් බන්ඩල් ආරම්භ කළ නොහැක",
+  "webOfflineChmHint": ".chm ප්‍රභේදය විවෘත කිරීමට මුලින් tool වලින් පරිවර්තනය කළ යුතුය — .i4ubnd/.zip බන්ඩල් සෑදී ආයාත කරන්න.",
+  "webOfflineDeleteConfirm": "උපකරණයෙන් බන්ඩල් «{value0}» ඉවත් කරන්නද? එය තවදුරටත් අපොයිට්ලයින්ව කියවිය නොහැක.",
+  "webOfflineDeleteTitle": "වෙබ් බන්ඩල් ඉවත් කරන්න",
+  "webOfflineEmpty": "තවම වෙබ් බන්ඩල් නැත. .i4ubnd/.zip බන්ඩල් ආයාත කිරීමට «දේවල් වලින් එකතු කරන්න» මෘදුකාංගය ඔබන්න.",
+  "webOfflineNoMatch": "මෙම වචනයට වෙබ් බන්ඩල් නැත.",
+  "webOfflineOpenFailed": "වෙබ් බන්ඩල් විවෘත කළ නොහැක: {value0}"
 }

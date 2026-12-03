@@ -18,6 +18,7 @@ enum IncomingFileCategory {
   audio,
   video,
   dictionary,
+  webBundle,
   unsupported,
 }
 
@@ -98,6 +99,8 @@ class IncomingFileClassification {
         return 'in4up_videos';
       case IncomingFileCategory.dictionary:
         return 'in4up_dicts';
+      case IncomingFileCategory.webBundle:
+        return 'in4up_web_bundles';
       case IncomingFileCategory.unsupported:
         return 'in4up_incoming';
     }
@@ -152,6 +155,15 @@ class IncomingFileClassifier {
   static const Set<String> dictionaryExtensions = <String>{
     'mdx',
     'mdd',
+  };
+
+  // PLAN-064 — Offline Web Bundle: `.i4ubnd` (ZIP có manifest) hoặc `.zip`
+  // (chỉ nhận khi bên trong có manifest.json — WebBundleStore verify).
+  // `.chm` cũng nhận vào category này để báo «cần chuyển đổi bằng tool P0».
+  static const Set<String> webBundleExtensions = <String>{
+    'i4ubnd',
+    'zip',
+    'chm',
   };
 
   static const Set<String> blockedExtensions = <String>{
@@ -376,6 +388,12 @@ class IncomingFileClassifier {
         canonicalExtension: ext,
       );
     }
+    if (webBundleExtensions.contains(ext)) {
+      return IncomingFileClassification(
+        category: IncomingFileCategory.webBundle,
+        canonicalExtension: ext,
+      );
+    }
     return null;
   }
 
@@ -426,6 +444,15 @@ class IncomingFileClassifier {
       return const IncomingFileClassification(
         category: IncomingFileCategory.textDocument,
         canonicalExtension: 'json',
+      );
+    }
+    // PLAN-064 — Offline Web Bundle qua MIME (khi hệ điều hành không kèm
+    // đuôi .i4ubnd). Bên trong có manifest.json mới được WebBundleStore nhận.
+    if (mime == 'application/zip' || mime == 'application/x-zip-compressed' ||
+        mime == 'application/vnd.ms-htmlhelp') {
+      return const IncomingFileClassification(
+        category: IncomingFileCategory.webBundle,
+        canonicalExtension: mime == 'application/vnd.ms-htmlhelp' ? 'chm' : 'zip',
       );
     }
     if (mime.startsWith('text/')) {

@@ -243,7 +243,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
           }
         },
         onNavigationRequest: (req) => _bundleMode
-            ? (req.isMainFrame && _isBundleOrigin(req.url)
+            ? (req.isMainFrame && _isBundleOrigin(Uri.parse(req.url))
                 ? NavigationDecision.navigate
                 : NavigationDecision.prevent)
             : (req.isMainFrame
@@ -299,7 +299,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
           debugPrint('WebReader Windows error: ${err.description}');
         },
         onNavigationRequest: (req) => _bundleMode
-            ? (req.isMainFrame && _isBundleOrigin(req.url)
+            ? (req.isMainFrame && _isBundleOrigin(Uri.parse(req.url))
                 ? NavigationDecision.navigate
                 : NavigationDecision.prevent)
             : (req.isMainFrame

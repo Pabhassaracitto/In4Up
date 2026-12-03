@@ -450,7 +450,7 @@ class IncomingFileClassifier {
     // đuôi .i4ubnd). Bên trong có manifest.json mới được WebBundleStore nhận.
     if (mime == 'application/zip' || mime == 'application/x-zip-compressed' ||
         mime == 'application/vnd.ms-htmlhelp') {
-      return const IncomingFileClassification(
+      return IncomingFileClassification(
         category: IncomingFileCategory.webBundle,
         canonicalExtension: mime == 'application/vnd.ms-htmlhelp' ? 'chm' : 'zip',
       );

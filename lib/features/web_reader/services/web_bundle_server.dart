@@ -151,7 +151,7 @@ class WebBundleServer {
     HttpResponse response,
     int status,
     String body, {
-    ContentType contentType = const ContentType.text.plain,
+    ContentType contentType = ContentType.text,
   }) async {
     response
       ..statusCode = status
@@ -176,26 +176,25 @@ class WebBundleServer {
   static ContentType _contentTypeFor(String path) {
     final ext = p.extension(path).toLowerCase();
     return switch (ext) {
-      '.html' || '.htm' => const ContentType.text.html,
-      '.css' => const ContentType(
-          'text', 'css', charset: 'utf-8'),
-      '.js' => const ContentType.text.javascript,
-      '.json' => const ContentType.application.json,
-      '.svg' => const ContentType('image', 'svg+xml'),
-      '.png' => const ContentType('image', 'png'),
-      '.jpg' || '.jpeg' => const ContentType('image', 'jpeg'),
-      '.gif' => const ContentType('image', 'gif'),
-      '.webp' => const ContentType('image', 'webp'),
-      '.ico' => const ContentType('image', 'x-icon'),
-      '.woff' => const ContentType('font', 'woff'),
-      '.woff2' => const ContentType('font', 'woff2'),
-      '.ttf' => const ContentType('font', 'ttf'),
-      '.otf' => const ContentType('font', 'otf'),
-      '.mp4' => const ContentType('video', 'mp4'),
-      '.webm' => const ContentType('video', 'webm'),
-      '.mp3' => const ContentType('audio', 'mpeg'),
-      '.ogg' => const ContentType('audio', 'ogg'),
-      '.pdf' => const ContentType('application', 'pdf'),
+      '.html' || '.htm' => ContentType.text.html,
+      '.css' => ContentType('text', 'css', charset: 'utf-8'),
+      '.js' => ContentType.text.javascript,
+      '.json' => ContentType.application.json,
+      '.svg' => ContentType('image', 'svg+xml'),
+      '.png' => ContentType('image', 'png'),
+      '.jpg' || '.jpeg' => ContentType('image', 'jpeg'),
+      '.gif' => ContentType('image', 'gif'),
+      '.webp' => ContentType('image', 'webp'),
+      '.ico' => ContentType('image', 'x-icon'),
+      '.woff' => ContentType('font', 'woff'),
+      '.woff2' => ContentType('font', 'woff2'),
+      '.ttf' => ContentType('font', 'ttf'),
+      '.otf' => ContentType('font', 'otf'),
+      '.mp4' => ContentType('video', 'mp4'),
+      '.webm' => ContentType('video', 'webm'),
+      '.mp3' => ContentType('audio', 'mpeg'),
+      '.ogg' => ContentType('audio', 'ogg'),
+      '.pdf' => ContentType('application', 'pdf'),
       '.txt' => ContentType.text,
       _ => ContentType.text,
     };

@@ -93,6 +93,9 @@ dependencies:
   # Flutter 3.44.1 (Dart 3.11.5) → version solving fail. API 0.14.0 ==
   # 0.15.1 (đã đối chiếu source flutter-ml/google_ml_kit_flutter).
   google_mlkit_translation: ^0.14.0
+  # ADR-0074: bundled language ID, lazy on Android/iOS; no download at boot.
+  # 0.14.0 API verified at flutter-ml commit f29f844 (Dart >=3.8).
+  google_mlkit_language_id: 0.14.0
 
   # OCR — nhận dạng chữ từ ảnh (ADR-0009, KANBAN OCR-001): sách scan, ảnh
   # chụp trang sách, PDF image-only → văn bản nạp vào Text Studio.

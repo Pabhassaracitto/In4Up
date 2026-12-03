@@ -685,6 +685,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.5.0"
+  google_mlkit_language_id:
+    dependency: "direct main"
+    description:
+      name: google_mlkit_language_id
+      sha256: f733dcd9e0d0b396232c82dbda2dcb968e954df4885f5d5a12f7771657723ed9
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.14.0"
   google_mlkit_subject_segmentation:
     dependency: "direct main"
     description:

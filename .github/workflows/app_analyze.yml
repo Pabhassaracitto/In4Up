@@ -1115,7 +1115,9 @@ jobs:
                    test/read_chrome_layout_test.dart \
                    test/safe_haptics_test.dart \
                    test/read_ui_121_contract_test.dart \
-                   test/translation/mixed_language_test.dart; do
+                   test/translation/mixed_language_test.dart \
+                   test/tts/auto_language_identifier_test.dart \
+                   test/translation/auto_language_integration_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then

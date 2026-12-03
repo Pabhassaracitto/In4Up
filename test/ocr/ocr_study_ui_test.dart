@@ -120,9 +120,13 @@ void main() {
 
   for (final action in ['cancel', 'stale', 'failure', 'accept']) {
     testWidgets('confirmation boundary: $action', (tester) async {
-      final root = await Directory.systemTemp.createTemp('ocr-confirm-test-');
+      final root = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('ocr-confirm-test-'),
+      ))!;
       addTearDown(() => root.delete(recursive: true));
-      final source = await File('${root.path}/synthetic.png').writeAsBytes([1]);
+      final source = (await tester.runAsync(
+        () => File('${root.path}/synthetic.png').writeAsBytes([1]),
+      ))!;
       final study = OcrStudyDocument(
         title: 'Synthetic',
         pages: [OcrStudyPage(text: 'Scanned text.', imagePath: source.path)],
@@ -160,7 +164,7 @@ void main() {
       expect(provider.fullText, 'Original document.');
       expect(accepted, isFalse);
       if (action == 'stale') provider.loadFromString('Newer document.');
-      if (action == 'failure') await source.delete();
+      if (action == 'failure') await tester.runAsync(source.delete);
       if (action == 'cancel') {
         await tester.tap(find.byType(OutlinedButton));
       } else {

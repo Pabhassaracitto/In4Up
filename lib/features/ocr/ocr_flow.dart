@@ -100,6 +100,13 @@ class OcrFlow {
     OcrScript script = OcrScript.latin,
   }) async {
     if (paths.isEmpty || !OcrService.instance.isAvailable) return false;
+    if (paths.length > OcrStudyDocument.maxPages) {
+      _snack(
+        context,
+        'Mỗi lượt chỉ lưu tối đa 1000 trang. Hãy chọn ít trang hơn.',
+      );
+      return false;
+    }
     final tp = context.read<TextProvider>();
     final current = beginJob(tp);
     final messenger = ScaffoldMessenger.of(context);

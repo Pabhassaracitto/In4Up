@@ -48,6 +48,8 @@ class OcrStudyStore {
           await source.copy(p.join(staging.path, image));
         } else if (page.pdfPath == null ||
             page.pdfIdentity == null ||
+            page.pdfPath!.isEmpty ||
+            page.pdfIdentity!.isEmpty ||
             page.pdfPageIndex == null ||
             page.pdfPageIndex! < 0) {
           throw const FormatException('OCR page has no durable source');
@@ -100,12 +102,13 @@ class OcrStudyStore {
         raw['version'] != 1 ||
         raw['pages'] is! List ||
         raw['title'] is! String ||
+        raw['script'] is! String ||
         raw['partial'] is! bool ||
         raw['plannedPages'] is! int) {
       throw const FormatException('Unsupported OCR manifest');
     }
     final entries = raw['pages'] as List;
-    if (entries.isEmpty || entries.length > 1000)
+    if (entries.isEmpty || entries.length > OcrStudyDocument.maxPages)
       throw const FormatException('Invalid OCR pages');
     final pages = <OcrStudyPage>[];
     for (final entry in entries) {

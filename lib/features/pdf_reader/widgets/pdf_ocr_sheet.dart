@@ -379,6 +379,18 @@ Future<void> runPdfOcrBatchFlow({
   }
   if (request.pages.isEmpty) return;
 
+  if (request.pages.length > OcrStudyDocument.maxPages) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.uiText(
+            'Mỗi lượt chỉ lưu tối đa 1000 trang. Hãy chọn ít trang hơn.',
+          ),
+        ),
+      ),
+    );
+    return;
+  }
   final provider = context.read<TextProvider>();
   final jobCurrent = OcrFlow.beginJob(provider);
   final initialDocument = controller.document;

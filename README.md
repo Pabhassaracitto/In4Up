@@ -9,11 +9,11 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **275** rows; **140** done, **107** in flight, **24** proposed, **4** blocked.
-- **1031** Dart files; **422,796** lines in `lib/`; **501** `*_test.dart` files.
-- **95** ADR files; **59** PLAN entries; **26** ARB catalogues; **634** message keys.
-- **29** self-contained domain modules; **603 files** in features; **7,683** lines native; 15 workflows.
-- Roadmap: **107** cards in flight; CI/review/device gates remain per card.
+- Kanban: **275** rows; **140** done, **109** in flight, **22** proposed, **4** blocked.
+- **1036** Dart files; **423,865** lines in `lib/`; **504** `*_test.dart` files.
+- **96** ADR files; **59** PLAN entries; **26** ARB catalogues; **634** message keys.
+- **29** self-contained domain modules; **608 files** in features; **7,683** lines native; 15 workflows.
+- Roadmap: **109** cards in flight; CI/review/device gates remain per card.
 
 
 ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto language-ID code/CI ready; device QA and OCR follow-ups remain open.

@@ -1170,7 +1170,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
       title ??= textProvider.currentDocument?.title;
     } catch (_) {}
     try {
-      sourceRef = textProvider.currentContextSourceRef;
+      sourceRef = textProvider.contextSourceRefForLine(textProvider.currentLineIndex);
     } catch (_) {}
     try {
       sourceRefType = textProvider.currentContextSourceRefType;

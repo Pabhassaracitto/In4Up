@@ -505,7 +505,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
       storyTitle: title,
       lineIndex: widget.lineIndex,
       surroundingText: lineContent,
-      sourceRef: tp.currentContextSourceRef,
+      sourceRef: tp.contextSourceRefForLine(widget.lineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: widget.word.word,
     );

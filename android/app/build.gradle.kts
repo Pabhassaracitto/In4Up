@@ -239,6 +239,9 @@ flutter {
 apply(from = "in4up_ci_fixes.gradle")
 
 dependencies {
+    // ADR-0075: bundled models, matched to text_recognition 0.16.0.
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
     // :vieneu dựng libvieneu_tts.so + libaudiocpp.so. Khai báo dependency để AGP
     // đóng gói thư viện native của module vào APK (kiểm bằng
     // .github/workflows/vieneu_engine_build.yml).

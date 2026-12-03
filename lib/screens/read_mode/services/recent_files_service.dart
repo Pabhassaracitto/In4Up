@@ -34,9 +34,9 @@ class RecentFilesService {
       final files = <RecentFile>[];
       for (final item in raw) {
         try {
-          files.add(RecentFile.fromJson(
-            jsonDecode(item) as Map<String, dynamic>,
-          ));
+          files.add(
+            RecentFile.fromJson(jsonDecode(item) as Map<String, dynamic>),
+          );
         } catch (e) {
           debugPrint('[RecentFiles] Parse error: $e');
         }
@@ -54,32 +54,36 @@ class RecentFilesService {
   }
 
   // ── Thêm hoặc cập nhật ──────────────────────────────────────
-  Future<void> addOrUpdate(RecentFile file) async {
+  Future<void> addOrUpdate(
+    RecentFile file, {
+    bool requirePersistence = false,
+  }) async {
     final files = List<RecentFile>.from(await getAll());
 
     // Xóa nếu đã có
-    files.removeWhere((f) =>
-        f.id == file.id ||
-        (file.localPath != null &&
-            f.localPath != null &&
-            f.localPath!.toLowerCase() == file.localPath!.toLowerCase()));
+    files.removeWhere(
+      (f) =>
+          f.id == file.id ||
+          (file.localPath != null &&
+              f.localPath != null &&
+              f.localPath!.toLowerCase() == file.localPath!.toLowerCase()),
+    );
 
     // Thêm lên đầu với timestamp mới
-    files.insert(
-      0,
-      file.copyWith(lastOpened: DateTime.now()),
-    );
+    files.insert(0, file.copyWith(lastOpened: DateTime.now()));
 
     // Giới hạn
     final trimmed = files.take(_maxItems).toList();
-    await _saveToDisk(trimmed);
+    await _saveToDisk(trimmed, requirePersistence: requirePersistence);
 
     // HOME-STREAK-001: mở/đọc một tài liệu là hoạt động học thật.
     // Khoá theo id tài liệu ⇒ mở lại cùng tài liệu trong ngày không đếm lặp.
-    unawaited(LearningActivityService.instance.record(
-      LearningActivityKind.readDocument,
-      sourceKey: file.id,
-    ));
+    unawaited(
+      LearningActivityService.instance.record(
+        LearningActivityKind.readDocument,
+        sourceKey: file.id,
+      ),
+    );
   }
 
   // ── Cập nhật tiến độ ────────────────────────────────────────
@@ -116,13 +120,20 @@ class RecentFilesService {
   }
 
   // ── Ghi disk ────────────────────────────────────────────────
-  Future<void> _saveToDisk(List<RecentFile> files) async {
-    _cache = List.unmodifiable(files);
+  Future<void> _saveToDisk(
+    List<RecentFile> files, {
+    bool requirePersistence = false,
+  }) async {
+    if (!requirePersistence) _cache = List.unmodifiable(files);
     try {
       final prefs = await SharedPreferences.getInstance();
       final encoded = files.map((f) => jsonEncode(f.toJson())).toList();
-      await prefs.setStringList(_key, encoded);
+      final saved = await prefs.setStringList(_key, encoded);
+      if (requirePersistence && !saved)
+        throw StateError('Recent-file persistence failed');
+      _cache = List.unmodifiable(files);
     } catch (e) {
+      if (requirePersistence) rethrow;
       debugPrint('[RecentFiles] Save error: $e');
     }
   }

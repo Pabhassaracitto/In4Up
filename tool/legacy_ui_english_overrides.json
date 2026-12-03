@@ -4451,5 +4451,17 @@
   "Nghe câu mẫu rồi tự nhại lại. Chưa ghi âm hoặc chấm phát âm.": "Listen to the sample, then repeat it yourself. Recording and pronunciation scoring are not available yet.",
   "Dừng mẫu": "Stop sample",
   "Nghe câu mẫu": "Play sample sentence",
-  "Không phát được câu mẫu. Hãy thử lại.": "Could not play the sample sentence. Please try again."
+  "Không phát được câu mẫu. Hãy thử lại.": "Could not play the sample sentence. Please try again.",
+  "Hệ chữ OCR": "OCR script",
+  "Latin (Việt, Anh, Pāḷi Roman)": "Latin (Vietnamese, English, Roman Pāḷi)",
+  "Chữ Trung": "Chinese script",
+  "Chữ Devanagari": "Devanagari script",
+  "Nguồn đã mất hoặc thay đổi. Bản sửa vẫn được giữ.": "The source is missing or changed. Your edits are preserved.",
+  "Kết quả chưa đầy đủ. Chỉ các trang đã xong được giữ lại.": "Partial results. Only completed pages are retained.",
+  "Đã quét {value0}/{value1} trang": "Scanned {value0}/{value1} pages",
+  "Trang {value0}/{value1}": "Page {value0}/{value1}",
+  "Mở nguồn trang": "Open page source",
+  "Không lưu được bản quét. Kiểm tra dung lượng rồi thử lại.": "Could not save the scan. Check free space and try again.",
+  "Không tìm thấy bản quét đã lưu.": "Saved scan not found.",
+  "Mở bản quét đã lưu": "Open saved scan"
 }

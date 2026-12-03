@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
 // lib/features/ocr/ocr_flow.dart
 //
 // Điều phối toàn bộ luồng OCR (ADR-0009 · KANBAN OCR-001 · PLAN-033):
@@ -9,15 +12,15 @@
 // tích sẵn có (ngắt dòng, CEFR, SyntaxHighlighter, TextDocument) — không xây
 // pipeline song song.
 //
-// Rule vàng #3: `localPath` giữ đường dẫn ảnh gốc → `currentContextSourceRefType`
-// trả 'ocrImage' để chỗ reopen QUÉT LẠI ảnh, không gọi loadTextFile trên JPEG.
+// ADR-0075: immutable study manifest preserves edited text and per-page sources.
+// Legacy ocrImage refs remain readable; new refs use ocrDocument.
 //
 // Desktop/web: `OcrService.isAvailable == false` → [start] trả về false ngay;
 // UI cũng ẩn nút nên bình thường không tới được đây.
 
 import 'dart:typed_data' show Uint8List;
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, ValueListenable;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
@@ -30,9 +33,27 @@ import 'ocr_precheck.dart';
 import 'ocr_result_dialog.dart';
 import 'ocr_service.dart';
 import 'ocr_source_sheet.dart';
+import 'ocr_script.dart';
+import 'ocr_script_picker.dart';
+import 'ocr_study_document.dart';
+import 'ocr_study_store.dart';
+import '../../screens/read_mode/models/recent_file.dart';
+import '../../screens/read_mode/services/recent_files_service.dart';
 
 class OcrFlow {
   OcrFlow._();
+
+  static final _jobs = Expando<Object>('ocr-jobs');
+
+  /// A newer job invalidates older work even before either changes the reader.
+  static bool Function() beginJob(TextProvider provider) {
+    final identity = Object();
+    final revision = provider.translationDocumentRevision;
+    _jobs[provider] = identity;
+    return () =>
+        identical(_jobs[provider], identity) &&
+        provider.translationDocumentRevision == revision;
+  }
 
   /// Luồng đầy đủ từ đầu: hỏi nguồn → lấy ảnh → OCR → preview → nạp.
   ///
@@ -44,13 +65,18 @@ class OcrFlow {
       return false;
     }
 
+    final provider = context.read<TextProvider>();
+    final current = beginJob(provider);
+    final script = await OcrScriptPicker.show(context);
+    if (script == null || !context.mounted || !current()) return false;
     final source = await OcrSourceSheet.show(context);
     if (source == null || !context.mounted) return false;
 
     final paths = await _acquireImages(context, source);
     if (paths.isEmpty || !context.mounted) return false;
 
-    return runOnImages(context, paths);
+    if (!current()) return false;
+    return runOnImages(context, paths, script: script);
   }
 
   /// OCR một ảnh ĐÃ BIẾT đường dẫn — bỏ qua bước hỏi nguồn.
@@ -68,26 +94,64 @@ class OcrFlow {
   }
 
   /// Phần dùng chung: OCR danh sách ảnh → preview/sửa → nạp.
-  static Future<bool> runOnImages(BuildContext context, List<String> paths) async {
-    // Capture TRƯỚC mọi await: dùng context sau async là nguồn bug kinh điển
-    // (use_build_context_synchronously). Provider read một lần, dùng lại.
+  static Future<bool> runOnImages(
+    BuildContext context,
+    List<String> paths, {
+    OcrScript script = OcrScript.latin,
+  }) async {
+    if (paths.isEmpty || !OcrService.instance.isAvailable) return false;
+    final tp = context.read<TextProvider>();
+    final current = beginJob(tp);
     final messenger = ScaffoldMessenger.of(context);
     final token = OcrCancelToken();
-    final progress = _OcrProgressHandle.show(context, token);
-
-    final result = await OcrService.instance.recognizeFiles(
-      paths,
-      cancelToken: token,
+    final counter = ValueNotifier<String>('0/${paths.length}');
+    final progress = _OcrProgressHandle.show(context, token, counter: counter);
+    late final OcrResult result;
+    try {
+      result = await OcrService.instance.recognizeFiles(
+        paths,
+        script: script,
+        cancelToken: token,
+        onProgress: (done, total) {
+          if (context.mounted && current()) {
+            counter.value = '$done/$total';
+          } else {
+            token.cancel();
+          }
+        },
+      );
+    } finally {
+      progress.close();
+      counter.dispose();
+    }
+    if (!context.mounted || !current()) return false;
+    if (!result.hasPartialText &&
+        _reportInterrupted(context, messenger, result))
+      return false;
+    final completed = result.pages.where((page) => page.isSuccess).toList();
+    if (completed.isEmpty)
+      return presentResult(
+        context,
+        result,
+        suggestedTitle: suggestTitleFor(paths.first),
+      );
+    final document = OcrStudyDocument(
+      title: suggestTitleFor(paths.first),
+      pages: [
+        for (final page in completed)
+          OcrStudyPage(text: page.text, imagePath: page.sourceImagePath),
+      ],
+      script: script,
+      partial: !result.isSuccess || completed.length < paths.length,
+      plannedPages: paths.length,
     );
-    progress.close();
-
-    // Qua await rồi mới đụng context → phải guard (use_build_context_synchronously).
-    if (!context.mounted) return false;
-    if (_reportInterrupted(context, messenger, result)) return false;
+    // Partial output is explicitly labelled in preview; closing discards it.
     return presentResult(
       context,
-      result,
-      suggestedTitle: suggestTitleFor(paths.first),
+      OcrResult(text: document.content),
+      suggestedTitle: document.title,
+      document: document,
+      isCurrent: current,
     );
   }
 
@@ -103,7 +167,10 @@ class OcrFlow {
     required int width,
     required int height,
     required String suggestedTitle,
+    OcrScript script = OcrScript.latin,
   }) async {
+    final provider = context.read<TextProvider>();
+    final current = beginJob(provider);
     final messenger = ScaffoldMessenger.of(context);
     final token = OcrCancelToken();
     final progress = _OcrProgressHandle.show(context, token);
@@ -113,12 +180,49 @@ class OcrFlow {
       width: width,
       height: height,
       cancelToken: token,
+      script: script,
     );
     progress.close();
 
     if (!context.mounted) return false;
     if (_reportInterrupted(context, messenger, result)) return false;
-    return presentResult(context, result, suggestedTitle: suggestedTitle);
+    if (!current() || !result.isSuccess || result.isEmpty) return false;
+    Directory? staging;
+    try {
+      staging = await (await getTemporaryDirectory()).createTemp('ocr-bitmap-');
+      final source = File('${staging.path}/page.png');
+      final image = img.Image.fromBytes(
+        width: width,
+        height: height,
+        bytes: pixels.buffer,
+        bytesOffset: pixels.offsetInBytes,
+        order: img.ChannelOrder.bgra,
+        numChannels: 4,
+      );
+      await source.writeAsBytes(img.encodePng(image), flush: true);
+      if (!context.mounted || !current()) return false;
+      return await presentResult(
+        context,
+        OcrResult(text: result.text, sourceImagePath: source.path),
+        suggestedTitle: suggestedTitle,
+        document: OcrStudyDocument(
+          title: suggestedTitle,
+          pages: [OcrStudyPage(text: result.text, imagePath: source.path)],
+          script: script,
+        ),
+        isCurrent: current,
+      );
+    } catch (_) {
+      if (context.mounted)
+        _snack(
+          context,
+          'Không lưu được bản quét. Kiểm tra dung lượng rồi thử lại.',
+        );
+      return false;
+    } finally {
+      if (staging != null && await staging.exists())
+        await staging.delete(recursive: true);
+    }
   }
 
   /// Hủy / hết giờ KHÔNG phải "lỗi OCR" — nói đúng chuyện rồi dừng, để
@@ -142,10 +246,12 @@ class OcrFlow {
     if (result.isTimeout) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(_tr(
-            context,
-            'Quá lâu không nhận dạng xong — thử ảnh nhỏ hơn hoặc rõ hơn',
-          )),
+          content: Text(
+            _tr(
+              context,
+              'Quá lâu không nhận dạng xong — thử ảnh nhỏ hơn hoặc rõ hơn',
+            ),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -165,9 +271,16 @@ class OcrFlow {
     BuildContext context,
     OcrResult result, {
     required String suggestedTitle,
+    OcrStudyDocument? document,
+    String? existingPath,
+    int initialPage = 0,
+    bool Function()? isCurrent,
+    void Function(OcrStudyDocument)? onAccepted,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     final tp = context.read<TextProvider>();
+    final guard = isCurrent ?? beginJob(tp);
+    bool current() => context.mounted && guard();
 
     if (!result.isSuccess) {
       messenger.showSnackBar(
@@ -183,10 +296,12 @@ class OcrFlow {
     if (result.isEmpty) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(_tr(
-            context,
-            'Không tìm thấy chữ trong ảnh. Thử ảnh rõ hơn, đủ sáng.',
-          )),
+          content: Text(
+            _tr(
+              context,
+              'Không tìm thấy chữ trong ảnh. Thử ảnh rõ hơn, đủ sáng.',
+            ),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -203,16 +318,68 @@ class OcrFlow {
       text: result.text,
       suggestedTitle: suggestedTitle,
       imagePath: result.sourceImagePath,
+      pages: document?.pages,
+      initialPage: initialPage,
+      partial: document?.partial ?? false,
+      plannedPages: document?.plannedPages,
     );
-    if (draft == null) return false;
-
+    if (draft == null || !current()) return false;
+    final study = OcrStudyDocument(
+      title: draft.title,
+      pages: draft.pages,
+      script: document?.script ?? OcrScript.latin,
+      partial: document?.partial ?? false,
+      plannedPages: document?.plannedPages,
+    );
+    String manifest;
+    try {
+      final unchanged =
+          existingPath != null &&
+          document != null &&
+          study.pages.length == document.pages.length &&
+          List.generate(
+            study.pages.length,
+            (i) => study.pages[i].text == document.pages[i].text,
+          ).every((same) => same);
+      manifest = unchanged
+          ? existingPath!
+          : await OcrStudyStore.instance.save(study, isCurrent: current);
+    } on OcrStudySaveCancelled {
+      return false;
+    } catch (_) {
+      if (current())
+        _snack(
+          context,
+          'Không lưu được bản quét. Kiểm tra dung lượng rồi thử lại.',
+        );
+      return false;
+    }
+    if (!current()) return false;
+    // Library entry before replacing the current reader. The immutable source
+    // is already durable even if recording recent-file metadata fails.
+    try {
+      await RecentFilesService().addOrUpdate(
+        RecentFile.fromLocalText(manifest).copyWith(title: study.title),
+        requirePersistence: true,
+      );
+    } catch (_) {
+      if (current())
+        _snack(
+          context,
+          'Không lưu được bản quét. Kiểm tra dung lượng rồi thử lại.',
+        );
+      return false;
+    }
+    if (!current()) return false;
+    onAccepted?.call(study);
     tp.loadFromString(
       draft.content,
       title: draft.title,
       sourceType: TextSourceType.ocr,
       // Ảnh gốc = evidence để reopen đúng nguồn (rule vàng #3). Null khi
       // nguồn là pixels PDF (không có file ảnh) — xem doc presentResult.
-      localPath: draft.imagePath,
+      localPath: manifest,
+      ocrPages: study.pages.map((page) => page.text).toList(),
     );
 
     messenger.showSnackBar(
@@ -222,6 +389,28 @@ class OcrFlow {
       ),
     );
     return true;
+  }
+
+  static Future<bool> reopenDocument(BuildContext context, String ref) async {
+    final tp = context.read<TextProvider>();
+    final current = beginJob(tp);
+    try {
+      final anchor = OcrStudyDocument.parseRef(ref);
+      final document = await OcrStudyStore.instance.load(anchor.path);
+      if (!context.mounted || !current()) return false;
+      return await presentResult(
+        context,
+        OcrResult(text: document.content),
+        suggestedTitle: document.title,
+        document: document,
+        existingPath: anchor.path,
+        initialPage: anchor.page ?? 0,
+        isCurrent: current,
+      );
+    } catch (_) {
+      if (context.mounted) _snack(context, 'Không tìm thấy bản quét đã lưu.');
+      return false;
+    }
   }
 
   /// Lấy ảnh theo nguồn user chọn. Trả về rỗng nếu user hủy hoặc lỗi.
@@ -258,6 +447,7 @@ class OcrFlow {
     OcrNativeBridge.instance.attachCrashListener();
 
     final capabilities = await OcrService.instance.probeCapabilities();
+    if (!context.mounted) return const <String>[];
     final decision = OcrPrecheck.decide(capabilities);
     if (!decision.canOpenScanner) {
       debugPrint('🛑 OCR: không mở máy quét — ${decision.status}');
@@ -271,6 +461,7 @@ class OcrFlow {
     }
 
     final outcome = await OcrService.instance.scanDocumentPages();
+    if (!context.mounted) return const <String>[];
     switch (outcome.status) {
       case OcrScanStatus.completed:
         return outcome.pages;
@@ -350,7 +541,9 @@ class OcrFlow {
     final base = dot > 0 ? name.substring(0, dot) : name;
     final trimmed = base.trim();
     if (trimmed.isEmpty) return name;
-    return trimmed.length > 48 ? '${trimmed.substring(0, 48).trim()}...' : trimmed;
+    return trimmed.length > 48
+        ? '${trimmed.substring(0, 48).trim()}...'
+        : trimmed;
   }
 
   static void _snack(BuildContext context, String message) {
@@ -383,21 +576,22 @@ class _OcrProgressHandle {
   final DialogRoute<void> _route;
   bool _closed = false;
 
-  static _OcrProgressHandle show(BuildContext context, OcrCancelToken token) {
+  static _OcrProgressHandle show(
+    BuildContext context,
+    OcrCancelToken token, {
+    ValueListenable<String>? counter,
+  }) {
     final navigator = Navigator.of(context, rootNavigator: true);
     // Giữ theme/locale của cây đang mở (showDialog làm đúng việc này bằng
     // InheritedTheme.capture; ta tự đẩy route nên phải tự capture).
-    final themes = InheritedTheme.capture(
-      from: context,
-      to: navigator.context,
-    );
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
     final route = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
       themes: themes,
-      builder: (_) => _OcrProgress(onCancel: token.cancel),
+      builder: (_) => _OcrProgress(onCancel: token.cancel, counter: counter),
     );
-    navigator.push(route);
+    navigator.push(route).whenComplete(token.cancel);
     return _OcrProgressHandle._(navigator, route);
   }
 
@@ -413,7 +607,9 @@ class _OcrProgressHandle {
 /// Overlay trạng thái đang nhận dạng — chặn tương tác để user không bấm lần 2,
 /// NHƯNG luôn có đường thoát: nút Hủy (F2 — không spinner vô hạn).
 class _OcrProgress extends StatefulWidget {
-  const _OcrProgress({required this.onCancel});
+  const _OcrProgress({required this.onCancel, this.counter});
+
+  final ValueListenable<String>? counter;
 
   final VoidCallback onCancel;
 
@@ -451,6 +647,11 @@ class _OcrProgressState extends State<_OcrProgress> {
                 _cancelling ? 'Đang hủy...' : 'Đang nhận dạng chữ...',
                 style: TextStyle(color: Colors.grey[300], fontSize: 13),
               ),
+              if (widget.counter != null)
+                ValueListenableBuilder<String>(
+                  valueListenable: widget.counter!,
+                  builder: (context, value, _) => Text(value),
+                ),
               const SizedBox(height: 10),
               TextButton(
                 onPressed: _cancelling
@@ -461,7 +662,10 @@ class _OcrProgressState extends State<_OcrProgress> {
                       },
                 child: Text(
                   'Hủy',
-                  style: const TextStyle(color: Color(0xFF90A4AE), fontSize: 13),
+                  style: const TextStyle(
+                    color: Color(0xFF90A4AE),
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],

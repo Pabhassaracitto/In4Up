@@ -47,7 +47,7 @@ void _openFullSave(
       storyTitle: title,
       lineIndex: lineIndex,
       surroundingText: lineContent,
-      sourceRef: tp.currentContextSourceRef,
+      sourceRef: tp.contextSourceRefForLine(lineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: sample,
     ),
@@ -1220,7 +1220,7 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
       storyTitle: title,
       lineIndex: widget.lineIndex,
       surroundingText: lineContent,
-      sourceRef: tp.currentContextSourceRef,
+      sourceRef: tp.contextSourceRefForLine(widget.lineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: widget.word.word,
       textStartOffset: useSelectionAnchor

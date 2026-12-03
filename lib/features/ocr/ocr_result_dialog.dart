@@ -16,6 +16,8 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
 import 'ocr_ai_refine_service.dart';
+import 'ocr_study_document.dart';
+import 'ocr_source_viewer.dart';
 
 /// Kết quả người dùng đã xác nhận từ [OcrResultDialog].
 class OcrDraft {
@@ -28,11 +30,13 @@ class OcrDraft {
   /// Đường dẫn ẢNH NGUỒN — giữ làm evidence để reopen đúng nguồn
   /// (rule vàng #3).
   final String? imagePath;
+  final List<OcrStudyPage> pages;
 
   const OcrDraft({
     required this.content,
     required this.title,
     this.imagePath,
+    this.pages = const [],
   });
 }
 
@@ -40,12 +44,20 @@ class OcrResultDialog extends StatefulWidget {
   final String initialText;
   final String? imagePath;
   final String suggestedTitle;
+  final List<OcrStudyPage>? pages;
+  final int initialPage;
+  final bool partial;
+  final int? plannedPages;
 
   const OcrResultDialog({
     super.key,
     required this.initialText,
     required this.suggestedTitle,
     this.imagePath,
+    this.pages,
+    this.initialPage = 0,
+    this.partial = false,
+    this.plannedPages,
   });
 
   /// Mở dialog. Trả về null nếu user hủy.
@@ -54,6 +66,10 @@ class OcrResultDialog extends StatefulWidget {
     required String text,
     required String suggestedTitle,
     String? imagePath,
+    List<OcrStudyPage>? pages,
+    int initialPage = 0,
+    bool partial = false,
+    int? plannedPages,
   }) {
     return showDialog<OcrDraft>(
       context: context,
@@ -62,6 +78,10 @@ class OcrResultDialog extends StatefulWidget {
         initialText: text,
         suggestedTitle: suggestedTitle,
         imagePath: imagePath,
+        pages: pages,
+        initialPage: initialPage,
+        partial: partial,
+        plannedPages: plannedPages,
       ),
     );
   }
@@ -72,6 +92,8 @@ class OcrResultDialog extends StatefulWidget {
 
 class _OcrResultDialogState extends State<OcrResultDialog> {
   late final TextEditingController _ctrl;
+  late final List<OcrStudyPage> _pages;
+  late int _pageIndex;
   bool _isRefining = false;
   bool _showingBeforeAi = false;
   String? _beforeAiText;
@@ -80,7 +102,12 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
   @override
   void initState() {
     super.initState();
-    _ctrl = TextEditingController(text: widget.initialText);
+    _pages = List.of(
+      widget.pages ??
+          [OcrStudyPage(text: widget.initialText, imagePath: widget.imagePath)],
+    );
+    _pageIndex = widget.initialPage.clamp(0, _pages.length - 1);
+    _ctrl = TextEditingController(text: _pages[_pageIndex].text);
   }
 
   @override
@@ -209,14 +236,31 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
     });
   }
 
+  void _changePage(int index) {
+    if (_isRefining || index < 0 || index >= _pages.length) return;
+    _pages[_pageIndex] = _pages[_pageIndex].withText(_ctrl.text);
+    setState(() {
+      _pageIndex = index;
+      _ctrl.text = _pages[index].text;
+      _beforeAiText = null;
+      _aiText = null;
+      _showingBeforeAi = false;
+    });
+  }
+
   void _submit() {
-    final content = _ctrl.text.trim();
+    _pages[_pageIndex] = _pages[_pageIndex].withText(_ctrl.text);
+    final content = _pages
+        .map((page) => page.text.trim())
+        .where((text) => text.isNotEmpty)
+        .join('\n\n');
     if (content.isEmpty) return;
     Navigator.of(context).pop(
       OcrDraft(
         content: content,
         title: widget.suggestedTitle,
-        imagePath: widget.imagePath,
+        imagePath: _pages.first.imagePath,
+        pages: List.unmodifiable(_pages),
       ),
     );
   }
@@ -227,210 +271,293 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
     // dùng `if (previewPath != null)` là ĐỦ để flow-analysis promote, không cần
     // toán tử `!` (bản cũ viết `File(imagePath!)` bị analyzer bắt
     // unnecessary_non_null_assertion).
-    final imagePath = widget.imagePath;
+    final imagePath = _pages[_pageIndex].imagePath;
     final String? previewPath =
-        imagePath != null && imagePath.isNotEmpty && File(imagePath).existsSync()
-            ? imagePath
-            : null;
+        imagePath != null &&
+            imagePath.isNotEmpty &&
+            File(imagePath).existsSync()
+        ? imagePath
+        : null;
 
-    return Dialog(
-      backgroundColor: AppColors.surfaceModal,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // ---- Header ----
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 20, 16, 16),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF26C6DA).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.text_snippet_outlined,
-                      color: Color(0xFF26C6DA),
-                      size: 20,
+    return SafeArea(
+      child: Dialog(
+        backgroundColor: AppColors.surfaceModal,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ---- Header ----
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 20, 16, 16),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.06),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Kết quả quét',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF26C6DA).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.text_snippet_outlined,
+                        color: Color(0xFF26C6DA),
+                        size: 20,
                       ),
                     ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close, color: Colors.grey[500], size: 20),
-                    onPressed: () => Navigator.of(context).pop(),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-            ),
-
-            // ---- Body ----
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (previewPath != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(
-                          File(previewPath),
-                          height: 132,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const SizedBox(height: 0),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Kết quả quét',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 14),
-                    ],
-                    Text(
-                      'Kiểm tra và sửa chữ trước khi nạp',
-                      style: TextStyle(
-                        color: Colors.grey[400],
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _ctrl,
-                      readOnly: _isRefining,
-                      onChanged: (value) {
-                        if (_aiText != null && !_showingBeforeAi) {
-                          _aiText = value;
-                        }
-                      },
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        height: 1.6,
+                    IconButton(
+                      icon: Icon(
+                        Icons.close,
+                        color: Colors.grey[500],
+                        size: 20,
                       ),
-                      maxLines: 14,
-                      minLines: 6,
-                      decoration: _inputDecoration(),
-                    ),
-                    ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _ctrl,
-                      builder: (_, value, __) {
-                        final words = value.text
-                            .split(RegExp(r'\s+'))
-                            .where((w) => w.isNotEmpty)
-                            .length;
-                        final lines = value.text
-                            .split('\n')
-                            .where((l) => l.trim().isNotEmpty)
-                            .length;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                // Chuỗi mẫu đã có trong overrides ('{value0} từ ·
-                                // {value1} dòng') — dùng uiText để template bắt được.
-                                context.uiText('$words từ · $lines dòng'),
-                                style: TextStyle(color: Colors.grey[600], fontSize: 11),
-                              ),
-                            ),
-                            if (OcrAiRefinePolicy.shouldOffer(value.text)) ...[
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  onPressed: _isRefining ? null : _refineWithAi,
-                                  icon: _isRefining
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
-                                        )
-                                      : const Icon(Icons.auto_fix_high_rounded),
-                                  label: Text(
-                                    _isRefining
-                                        ? 'Đang tinh chỉnh...'
-                                        : 'Tinh chỉnh bằng AI',
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (_aiText != null)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton(
-                                  onPressed: _toggleAiComparison,
-                                  child: Text(
-                                    _showingBeforeAi
-                                        ? 'Xem bản AI'
-                                        : 'Xem bản trước AI',
-                                  ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
+                      onPressed: () => Navigator.of(context).pop(),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
 
-            // ---- Footer ----
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Hủy'),
-                    ),
+              if (widget.partial)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _ctrl,
-                      builder: (_, value, __) {
-                        final canSave = value.text.trim().isNotEmpty && !_isRefining;
-                        return ElevatedButton.icon(
-                          onPressed: canSave ? _submit : null,
-                          icon: const Icon(Icons.save_alt),
-                          label: Text('Nạp vào Đọc'),
-                        );
-                      },
-                    ),
+                  child: Column(
+                    children: [
+                      Text(
+                        context.uiText(
+                          'Kết quả chưa đầy đủ. Chỉ các trang đã xong được giữ lại.',
+                        ),
+                      ),
+                      Text(
+                        context.uiText(
+                          'Đã quét ${_pages.length}/${widget.plannedPages ?? _pages.length} trang',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: context.uiText('Trang trước'),
+                    onPressed: _pageIndex > 0 && !_isRefining
+                        ? () => _changePage(_pageIndex - 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Text(
+                    context.uiText('Trang ${_pageIndex + 1}/${_pages.length}'),
+                  ),
+                  IconButton(
+                    tooltip: context.uiText('Trang sau'),
+                    onPressed: _pageIndex + 1 < _pages.length && !_isRefining
+                        ? () => _changePage(_pageIndex + 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_right),
                   ),
                 ],
               ),
-            ),
-          ],
+              // ---- Body ----
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () =>
+                            openOcrPageSource(context, _pages[_pageIndex]),
+                        icon: const Icon(Icons.open_in_new),
+                        label: Text(context.uiText('Mở nguồn trang')),
+                      ),
+                      if (previewPath != null) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.file(
+                            File(previewPath),
+                            height: 132,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox(height: 0),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      Text(
+                        'Kiểm tra và sửa chữ trước khi nạp',
+                        style: TextStyle(
+                          color: Colors.grey[400],
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _ctrl,
+                        readOnly: _isRefining,
+                        onChanged: (value) {
+                          if (_aiText != null && !_showingBeforeAi) {
+                            _aiText = value;
+                          }
+                        },
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          height: 1.6,
+                        ),
+                        maxLines: 14,
+                        minLines: 6,
+                        decoration: _inputDecoration(),
+                      ),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _ctrl,
+                        builder: (_, value, __) {
+                          final words = value.text
+                              .split(RegExp(r'\s+'))
+                              .where((w) => w.isNotEmpty)
+                              .length;
+                          final lines = value.text
+                              .split('\n')
+                              .where((l) => l.trim().isNotEmpty)
+                              .length;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  // Chuỗi mẫu đã có trong overrides ('{value0} từ ·
+                                  // {value1} dòng') — dùng uiText để template bắt được.
+                                  context.uiText('$words từ · $lines dòng'),
+                                  style: TextStyle(
+                                    color: Colors.grey[600],
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                              if (OcrAiRefinePolicy.shouldOffer(
+                                value.text,
+                              )) ...[
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _isRefining
+                                        ? null
+                                        : _refineWithAi,
+                                    icon: _isRefining
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.auto_fix_high_rounded,
+                                          ),
+                                    label: Text(
+                                      _isRefining
+                                          ? 'Đang tinh chỉnh...'
+                                          : 'Tinh chỉnh bằng AI',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (_aiText != null)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton(
+                                    onPressed: _toggleAiComparison,
+                                    child: Text(
+                                      _showingBeforeAi
+                                          ? 'Xem bản AI'
+                                          : 'Xem bản trước AI',
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // ---- Footer ----
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.06),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Hủy'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _ctrl,
+                        builder: (_, value, __) {
+                          final canSave =
+                              !_isRefining &&
+                              (value.text.trim().isNotEmpty ||
+                                  _pages.asMap().entries.any(
+                                    (entry) =>
+                                        entry.key != _pageIndex &&
+                                        entry.value.text.trim().isNotEmpty,
+                                  ));
+                          return ElevatedButton.icon(
+                            onPressed: canSave ? _submit : null,
+                            icon: const Icon(Icons.save_alt),
+                            label: Text('Nạp vào Đọc'),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

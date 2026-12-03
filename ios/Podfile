@@ -43,6 +43,9 @@ end
 install! 'cocoapods', :deterministic_uuids => false
 $FirebaseSDKVersion = '11.18.0'
 target 'Runner' do
+  # ADR-0075: native script models for text_recognition 0.16.0.
+  pod 'GoogleMLKit/TextRecognitionChinese', '~> 9.0.0'
+  pod 'GoogleMLKit/TextRecognitionDevanagari', '~> 9.0.0'
   # Đảm bảo các thuộc tính này được bật để tương thích với các plugin Swift
   use_frameworks!
   use_modular_headers!

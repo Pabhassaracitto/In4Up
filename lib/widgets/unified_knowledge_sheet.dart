@@ -795,6 +795,14 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
       return;
     }
 
+    if (type == 'ocrDocument') {
+      final loaded = await OcrFlow.reopenDocument(context, ref);
+      if (!mounted || !loaded) return;
+      navigator.pop();
+      navigator.push(MaterialPageRoute(builder: (_) => ReadModeScreen()));
+      return;
+    }
+
     if (type == 'ocrImage') {
       // ADR-0009 · KANBAN OCR-001: nguồn là ẢNH đã quét, không phải file text.
       // "Mở lại" = chạy OCR lại trên ảnh đó. Nếu để rơi vào nhánh 'localText'

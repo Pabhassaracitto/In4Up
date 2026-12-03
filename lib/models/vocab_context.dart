@@ -144,6 +144,8 @@ class VocabContext {
         return 'Mở đoạn nghe';
       case 'tipitaka':
         return 'Mở nguồn Tipiṭaka';
+      case 'ocrDocument':
+        return 'Mở bản quét đã lưu';
       case 'ocrImage':
         // ADR-0009 · OCR-001: nguồn là ẢNH đã quét, không phải file text —
         // mở lại nghĩa là chạy OCR lại trên ảnh đó. Không dùng 'localText'

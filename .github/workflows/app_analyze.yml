@@ -1912,10 +1912,11 @@ jobs:
           cache: true
       - name: Resolve dependencies
         run: flutter pub get
-      - name: Auto language ID, source pinning and TTS routing regressions
+      - name: ML Kit language, OCR scripts and durable study regressions
         run: |
           set +e
           flutter test -r expanded \
+            test/ocr \
             test/tts/auto_language_identifier_test.dart \
             test/translation/auto_language_integration_test.dart \
             test/translation_source_language_test.dart \

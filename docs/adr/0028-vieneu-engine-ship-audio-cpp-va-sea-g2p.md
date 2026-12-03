@@ -139,3 +139,26 @@ audio.cpp lỗi khó hiểu. File người dùng **tự chọn** chỉ kiểm t�
 
 **Chưa làm:** tải nền/khoanh vùng (hiện tải trong lúc mở Cài đặt, có tiến trình);
 hẹn giờ thử lại khi mạng đứt.
+
+## Phụ lục PSRC-G2P-LOAD (2026-12-03, sau beta 1.34.0)
+
+**Triệu chứng máy thật:** import đủ model GGUF + `sea_g2p.bin` + 25 giọng vẫn
+báo `vieneu_tts_create: tạo session thất bại: could not load the sea-g2p library
+by name; set vieneu_v3_turbo.g2p_library`. Lỗi xảy ra ở bước tạo session, **trước**
+mọi bước tìm file giọng.
+
+**Vì sao lọt:** (1) wrapper phó mặc audio.cpp `dlopen` theo TÊN, và audio.cpp
+không giữ `dlerror()` ⇒ không biết vì sao hỏng (thiếu file, sai căn trang, thiếu
+symbol…); (2) `build_final_complete.yml` (workflow PHÁT HÀNH) không kiểm `.so` nào
+trong APK — chỉ `vieneu_engine_build.yml` (APK debug) có kiểm.
+
+**Quyết định — đóng gói thẳng trong APK, KHÔNG tải từ app:** `libsea_g2p_rs.so`
+chỉ ~4,2 MiB (đo ở CI) trên APK ~205 MB ⇒ không có lý do tách ra tải riêng; tải
+native code lúc chạy còn thêm rủi ro bảo mật/chính sách cửa hàng. Đường dự phòng
+vẫn giữ: người dùng chép `libsea_g2p_rs.so` cạnh model thì wrapper ưu tiên bản đó.
+
+| Mảnh | Thay đổi |
+|---|---|
+| Wrapper | `resolve_g2p_library()` trong `native/tts_vieneu/vieneu_tts.cpp`: dò cạnh model → cạnh `libvieneu_tts.so` (`dladdr` = `nativeLibraryDir`, vì `extractNativeLibs="true"`) → theo tên; `dlopen` thử + kiểm `sea_g2p_abi_version`; truyền đường dẫn **tuyệt đối** qua `vieneu_v3_turbo.g2p_library`; hỏng thì trả lỗi kèm nguyên văn `dlerror()` **trước** khi nạp model 188 MB |
+| Cổng phát hành | `scripts/ci/verify_vieneu_native_libs.sh` chạy trong `build_final_complete.yml` (trước `Push APKs to GitHub Release`) và `vieneu_engine_build.yml`: đủ 3 lib, đủ 7 symbol C ABI audio.cpp `bind`, mọi segment LOAD căn ≥ 16 KB |
+| Máy bắt | `test/tts/vieneu_native_engine_contract_test.dart` — khoá cả hai điều trên |

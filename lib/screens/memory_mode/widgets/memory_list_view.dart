@@ -3,6 +3,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../providers/vocabulary_provider.dart';
 import '../controllers/memory_controller.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
@@ -24,9 +25,14 @@ class MemoryListView extends StatelessWidget {
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];
+            final entry = Provider.of<VocabularyProvider?>(
+              context,
+              listen: false,
+            )?.findByWord(item.word);
             return _MemoryListTile(
               item: item,
-              onSpeak: () => MemoryVocabAudio.instance.speakOnce(item.word),
+              onSpeak: () =>
+                  MemoryVocabAudio.instance.speakItem(item, entry: entry),
               onTap: () => _openDetail(context, controller, item),
               onDismissed: () => _deleteWithUndo(context, controller, item),
             );
@@ -42,13 +48,20 @@ class MemoryListView extends StatelessWidget {
     MemoryItem item,
   ) {
     HapticFeedback.selectionClick();
+    final linkedEntry = Provider.of<VocabularyProvider?>(
+      context,
+      listen: false,
+    )?.findByWord(item.word);
     if (MemoryVocabAudio.instance.autoRead.value) {
-      speakMemoryVocab(item.word);
+      MemoryVocabAudio.instance.speakItem(item, entry: linkedEntry);
     }
     WordDetailSheet.show(
       context,
       item: item,
-      onPlayAudio: () => MemoryVocabAudio.instance.speakOnce(item.word),
+      onPlayAudio: () => MemoryVocabAudio.instance.speakOnce(
+        item.word,
+        languageCode: linkedEntry?.language,
+      ),
       onEdit: () => showEditMemoryCardDialog(context, item, controller),
       onDelete: () => _deleteWithUndo(context, controller, item),
     );

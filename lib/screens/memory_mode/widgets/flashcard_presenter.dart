@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../features/vocab_image/vocab_image_picker_sheet.dart';
 import '../../../features/tts/tts_service.dart';
+import '../models/memory_context_audio_logic.dart';
+import '../services/memory_source_launcher.dart';
 import '../services/memory_vocab_audio.dart';
 import '../../../features/vocab_image/vocabulary_media_widget.dart';
 import '../../../providers/vocabulary_provider.dart';
@@ -94,7 +96,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                 (card.meaning ?? '').trim().isNotEmpty &&
                 !controller.isCardFlipped;
             if (hideWordOnFront) return;
-            await _speak(card.word);
+            await _speakCard(card);
           });
         }
 
@@ -116,9 +118,15 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
               children: [
                 IconButton(
                   key: const Key('memory-review-speak'),
-                  tooltip: context.uiText('Nghe phát âm'),
-                  onPressed: () => _speak(card.word),
-                  icon: const Icon(Icons.volume_up_outlined),
+                  tooltip: context.uiText(
+                    card.hasAudioClip ? 'Nghe câu gốc' : 'Nghe phát âm',
+                  ),
+                  onPressed: () => _speakCard(card),
+                  icon: Icon(
+                    card.hasAudioClip
+                        ? Icons.graphic_eq_rounded
+                        : Icons.volume_up_outlined,
+                  ),
                 ),
                 ValueListenableBuilder<bool>(
                   valueListenable: MemoryVocabAudio.instance.autoRead,
@@ -137,7 +145,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                       if (next && !hideWordOnFront && mounted &&
                           _lastCardId == card.id &&
                           audio.autoRead.value && audio.revision == revision) {
-                        await _speak(card.word);
+                        await _speakCard(card);
                       }
                     },
                     icon: Icon(enabled ? Icons.check_box : Icons.check_box_outline_blank),
@@ -212,10 +220,27 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
     );
   }
 
-  Future<void> _speak(String word) async {
+  Future<void> _speakCard(MemoryItem card) async {
+    final linked = Provider.of<VocabularyProvider?>(
+      context,
+      listen: false,
+    )?.findByWord(card.word);
+    final clip = resolveMemoryAudioClip(card, entry: linked);
+    if (clip != null) {
+      final played = await MemoryVocabAudio.instance.playContextClip(clip);
+      if (played) return;
+    }
+    await _speak(card.word, languageCode: linked?.language);
+  }
+
+  Future<void> _speak(String word, {String? languageCode}) async {
     try {
       final tts = TtsService();
-      await tts.speak(word, language: kMemoryVocabSpeakLanguage, matchVoiceLanguage: true);
+      await tts.speak(
+        word,
+        language: resolveBcp47LanguageTag(languageCode),
+        matchVoiceLanguage: true,
+      );
       if (mounted && tts.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tts.error!)));
       }
@@ -936,8 +961,8 @@ class _BackFace extends StatelessWidget {
   String? _mediaUrl(BuildContext context) {
     final own = (item.imageUrl ?? '').trim();
     if (own.isNotEmpty) return own;
-    final provider = context.watch<VocabularyProvider>();
-    final shared = provider.findByWord(item.word)?.imageUrl?.trim() ?? '';
+    final provider = Provider.of<VocabularyProvider?>(context);
+    final shared = provider?.findByWord(item.word)?.imageUrl?.trim() ?? '';
     return shared.isEmpty ? null : shared;
   }
 
@@ -946,8 +971,8 @@ class _BackFace extends StatelessWidget {
   String? _mediaUrl2(BuildContext context) {
     final own = (item.imageUrl2 ?? '').trim();
     if (own.isNotEmpty) return own;
-    final provider = context.watch<VocabularyProvider>();
-    final shared = provider.findByWord(item.word)?.imageUrl2?.trim() ?? '';
+    final provider = Provider.of<VocabularyProvider?>(context);
+    final shared = provider?.findByWord(item.word)?.imageUrl2?.trim() ?? '';
     return shared.isEmpty ? null : shared;
   }
 
@@ -1007,6 +1032,12 @@ class _BackFace extends StatelessWidget {
     final mediaUrl = _mediaUrl(context);
     // VOCAB-MEDIA-003 (ADR-0013) — ảnh thứ hai (slot 2) cũng hiện ở mặt sau.
     final mediaUrl2 = _mediaUrl2(context);
+    final linkedEntry =
+        Provider.of<VocabularyProvider?>(context)?.findByWord(item.word);
+    final resolvedClip = resolveMemoryAudioClip(item, entry: linkedEntry);
+    final sourceDescriptor =
+        resolveMemorySourceDescriptor(item, entry: linkedEntry);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -1018,150 +1049,226 @@ class _BackFace extends StatelessWidget {
           width: 2,
         ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            item.word,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 20),
-          // LOTTIE-001 — minh họa (ẢNH hoặc LOTTIE) ở MẶT SAU: không lộ
-          // đáp án trước khi lật. repeat=true vì user tự nhịp đọc lâu >1s.
-          // VOCAB-MEDIA-003 — có 2 ảnh thì hiện cả hai cạnh nhau.
-          if (mediaUrl != null && mediaUrl2 != null) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: VocabularyMediaWidget(
-                    imageUrl: mediaUrl,
-                    height: 110,
-                    animate: true,
-                    repeat: true,
-                    onMaterialized: (path) =>
-                        _applyMaterializedPath(context, path, slot: 1),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: VocabularyMediaWidget(
-                    imageUrl: mediaUrl2,
-                    height: 110,
-                    animate: true,
-                    repeat: true,
-                    onMaterialized: (path) =>
-                        _applyMaterializedPath(context, path, slot: 2),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ] else if (mediaUrl != null || mediaUrl2 != null) ...[
-            VocabularyMediaWidget(
-              imageUrl: mediaUrl ?? mediaUrl2,
-              height: 120,
-              animate: true,
-              repeat: true,
-              onMaterialized: (path) => _applyMaterializedPath(
-                context,
-                path,
-                slot: mediaUrl != null ? 1 : 2,
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-          if (item.meaning != null)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Color(0xFF4CAF50).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                item.meaning!,
-                style: const TextStyle(
-                  fontSize: 18,
-                  color: Color(0xFF4CAF50),
-                  fontWeight: FontWeight.w600,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          if (item.example != null) ...[
-            const SizedBox(height: 16),
-            Text(
-              context.uiText('"${item.example!}"'),
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[400],
-                fontStyle: FontStyle.italic,
-                height: 1.5,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-          if (item.context != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              context.uiText('📖 ${item.context!}'),
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
-          ],
-          const SizedBox(height: 20),
-          Row(
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (item.wordType != null)
-                _MetaBadge(
-                  label: item.wordType!,
-                  color: const Color(0xFF2196F3),
+              Text(
+                item.word,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
                 ),
-              if (item.cefrLevel != null) ...[
-                const SizedBox(width: 8),
-                _MetaBadge(
-                  label: item.cefrLevel!,
-                  color: const Color(0xFFFF9800),
+              ),
+              const SizedBox(height: 20),
+              // LOTTIE-001 — minh họa (ẢNH hoặc LOTTIE) ở MẶT SAU: không lộ
+              // đáp án trước khi lật. repeat=true vì user tự nhịp đọc lâu >1s.
+              // VOCAB-MEDIA-003 — có 2 ảnh thì hiện cả hai cạnh nhau.
+              if (mediaUrl != null && mediaUrl2 != null) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: VocabularyMediaWidget(
+                        imageUrl: mediaUrl,
+                        height: 110,
+                        animate: true,
+                        repeat: true,
+                        onMaterialized: (path) =>
+                            _applyMaterializedPath(context, path, slot: 1),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: VocabularyMediaWidget(
+                        imageUrl: mediaUrl2,
+                        height: 110,
+                        animate: true,
+                        repeat: true,
+                        onMaterialized: (path) =>
+                            _applyMaterializedPath(context, path, slot: 2),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ] else if (mediaUrl != null || mediaUrl2 != null) ...[
+                VocabularyMediaWidget(
+                  imageUrl: mediaUrl ?? mediaUrl2,
+                  height: 120,
+                  animate: true,
+                  repeat: true,
+                  onMaterialized: (path) => _applyMaterializedPath(
+                    context,
+                    path,
+                    slot: mediaUrl != null ? 1 : 2,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (item.meaning != null)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF4CAF50).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    item.meaning!,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      color: Color(0xFF4CAF50),
+                      fontWeight: FontWeight.w600,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (item.example != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  context.uiText('"${item.example!}"'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey[400],
+                    fontStyle: FontStyle.italic,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
               ],
-              const SizedBox(width: 8),
-              _MetaBadge(
-                label: context.uiText('${item.totalReviews}x ôn'),
-                color: Colors.grey,
+              if (item.context != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  context.uiText('📖 ${item.context!}'),
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (resolvedClip != null || sourceDescriptor != null) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (resolvedClip != null)
+                      OutlinedButton.icon(
+                        key: const Key('memory-flashcard-play-clip'),
+                        onPressed: () async {
+                          final ok = await MemoryVocabAudio.instance
+                              .playContextClip(resolvedClip);
+                          if (!ok) {
+                            await MemoryVocabAudio.instance.speakOnce(
+                              item.word,
+                              languageCode: linkedEntry?.language,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.graphic_eq_rounded, size: 15),
+                        label: Text(
+                          resolvedClip.formattedRange != null
+                              ? '${context.uiText('Nghe câu gốc')} (${resolvedClip.formattedRange})'
+                              : context.uiText('Nghe câu gốc'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.accentRemember,
+                          side: BorderSide(
+                            color:
+                                AppColors.accentRemember.withValues(alpha: 0.35),
+                          ),
+                          minimumSize: const Size(44, 38),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                    if (sourceDescriptor != null)
+                      OutlinedButton.icon(
+                        key: const Key('memory-flashcard-open-source'),
+                        onPressed: () => MemorySourceLauncher.open(
+                          context,
+                          descriptor: sourceDescriptor,
+                          item: item,
+                        ),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                        label: Text(
+                          context.uiText(sourceDescriptor.actionLabel),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white70,
+                          side: BorderSide(color: AppColors.borderSubtle),
+                          minimumSize: const Size(44, 38),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (item.wordType != null)
+                    _MetaBadge(
+                      label: item.wordType!,
+                      color: const Color(0xFF2196F3),
+                    ),
+                  if (item.cefrLevel != null) ...[
+                    const SizedBox(width: 8),
+                    _MetaBadge(
+                      label: item.cefrLevel!,
+                      color: const Color(0xFFFF9800),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  _MetaBadge(
+                    label: context.uiText('${item.totalReviews}x ôn'),
+                    color: Colors.grey,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // LOTTIE-001 — đổi/thêm/bỏ minh họa ngay trên thẻ (picker dùng
+              // chung với WordList: ảnh mạng, ảnh máy, dán URL Lottie/ảnh).
+              TextButton.icon(
+                onPressed: () => _changeIllustration(context),
+                icon: Icon(
+                  mediaUrl == null
+                      ? Icons.add_photo_alternate_outlined
+                      : Icons.image_outlined,
+                  size: 15,
+                ),
+                label: Text(
+                  context.uiText(
+                    mediaUrl == null ? 'Thêm minh họa' : 'Đổi minh họa',
+                  ),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: Colors.grey[400],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          // LOTTIE-001 — đổi/thêm/bỏ minh họa ngay trên thẻ (picker dùng
-          // chung với WordList: ảnh mạng, ảnh máy, dán URL Lottie/ảnh).
-          TextButton.icon(
-            onPressed: () => _changeIllustration(context),
-            icon: Icon(
-              mediaUrl == null
-                  ? Icons.add_photo_alternate_outlined
-                  : Icons.image_outlined,
-              size: 15,
-            ),
-            label: Text(
-              context.uiText(
-                mediaUrl == null ? 'Thêm minh họa' : 'Đổi minh họa',
-              ),
-              style: const TextStyle(fontSize: 12),
-            ),
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              foregroundColor: Colors.grey[400],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -29,6 +29,7 @@ import '../listen_mode/controllers/rolling_waveform_controller.dart';
 import '../listen_mode/listen_mode_screen.dart';
 import '../listen_mode/widgets/rolling_waveform_view.dart';
 // Import để dùng GenerateLrcButton
+import 'models/sentence_inspector_logic.dart';
 import 'models/understand_input_mode.dart';
 import 'services/lrc_translation_resolver.dart';
 import 'services/understand_ai_coach_launcher.dart';
@@ -36,6 +37,7 @@ import 'sheets/loop_control_sheet.dart';
 import 'sheets/speed_control_sheet.dart';
 import 'widgets/auto_scroll_button.dart';
 import 'widgets/guide_step.dart';
+import 'widgets/inline_sentence_inspector.dart';
 import 'widgets/progress_item.dart';
 import 'widgets/quick_button.dart';
 import 'widgets/shadowing_button.dart';
@@ -75,6 +77,10 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
 
   // ADR-0069 (D4): câu đang tập trung ở chế độ Text-only (Đọc hiểu + Shadowing TTS).
   int _focusedTextLineIndex = 0;
+
+  // ADR-0069 (D5) · PLAN-063 (P2.1): trạng thái ngăn «Giải phẫu câu tại chỗ».
+  bool _inspectorExpanded = false;
+  int? _inspectedSyncLineIndex;
 
   @override
   void initState() {
@@ -522,8 +528,16 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               // Keep controls outside the scrolling viewport so they cannot
               // cover the first/current lyric on a small screen.
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildInspectorToolbarToggle(
+                        toggleKey: const Key('understand-toggle-inspector'),
+                      ),
+                    ),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.tune, color: Colors.grey, size: 20),
                     tooltip: context.uiText('Tuỳ chỉnh karaoke'),
@@ -542,26 +556,121 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                     if (provider.lrcLines.isEmpty) {
                       return _buildMissingLrcState(context, textProvider);
                     }
-                    return KaraokeTranscriptView(
-                      key: const ValueKey('understand-karaoke-view'),
-                      lines: provider.lrcLines,
-                      currentLineIndex: provider.currentLineIndex,
-                      currentWordIndex: provider.currentWordIndex,
-                      wordsForLine: provider.wordsForLine,
-                      style: karaoke.style,
-                      autoFollow: _autoScroll,
-                      translationForLine: (line) => resolveLrcTranslation(
-                        textProvider.lines,
-                        line.text,
-                      ),
-                      onLineTap: (line) =>
-                          context.read<PlayerProvider>().seek(line.timestamp),
-                      onLineLongPress: (line) => _loopSentenceFromLrcLine(
-                        context,
-                        player,
-                        provider.lrcLines,
-                        line,
-                      ),
+                    final activeIdx = resolveActiveInspectorIndex(
+                      lineCount: provider.lrcLines.length,
+                      explicitSelection: _inspectedSyncLineIndex,
+                      fallbackCurrentIndex: provider.currentLineIndex,
+                    );
+                    final timestamps = provider.lrcLines
+                        .map((l) => l.timestamp)
+                        .toList(growable: false);
+                    final trackDur = player.state.duration > Duration.zero
+                        ? player.state.duration
+                        : null;
+                    final clipRange = activeIdx >= 0
+                        ? computeSentenceClipRange(
+                            timestamps: timestamps,
+                            index: activeIdx,
+                            trackDuration: trackDur,
+                          )
+                        : null;
+                    final meta = _safeSourceMetadata(player, textProvider);
+
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: KaraokeTranscriptView(
+                            key: const ValueKey('understand-karaoke-view'),
+                            lines: provider.lrcLines,
+                            currentLineIndex: provider.currentLineIndex,
+                            currentWordIndex: provider.currentWordIndex,
+                            wordsForLine: provider.wordsForLine,
+                            style: karaoke.style,
+                            autoFollow: _autoScroll,
+                            translationForLine: (line) => resolveLrcTranslation(
+                              textProvider.lines,
+                              line.text,
+                            ),
+                            onLineTap: (line) {
+                              final tappedIdx = provider.lrcLines.indexOf(line);
+                              setState(() {
+                                if (tappedIdx >= 0) {
+                                  _inspectedSyncLineIndex = tappedIdx;
+                                }
+                                _inspectorExpanded = true;
+                              });
+                              if (tappedIdx != provider.currentLineIndex) {
+                                context
+                                    .read<PlayerProvider>()
+                                    .seek(line.timestamp);
+                              }
+                            },
+                            onLineLongPress: (line) => _loopSentenceFromLrcLine(
+                              context,
+                              player,
+                              provider.lrcLines,
+                              line,
+                            ),
+                          ),
+                        ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          child: (_inspectorExpanded &&
+                                  activeIdx >= 0 &&
+                                  clipRange != null)
+                              ? InlineSentenceInspector(
+                                  sentence: UnderstandInspectedSentence(
+                                    index: activeIdx,
+                                    totalCount: provider.lrcLines.length,
+                                    text: provider.lrcLines[activeIdx].text,
+                                    translation: resolveLrcTranslation(
+                                      textProvider.lines,
+                                      provider.lrcLines[activeIdx].text,
+                                    ),
+                                    audioPath: player.currentSongPath,
+                                    audioStart: clipRange.start,
+                                    audioEnd: clipRange.end,
+                                    sourceTitle: meta.title,
+                                    sourceRef:
+                                        player.currentSongPath ?? meta.sourceRef,
+                                    sourceRefType:
+                                        player.currentSongPath != null
+                                            ? 'audioClip'
+                                            : meta.sourceRefType,
+                                    sourceLineIndex: activeIdx,
+                                  ),
+                                  onClose: () => setState(
+                                    () => _inspectorExpanded = false,
+                                  ),
+                                  onPreviousSentence: activeIdx > 0
+                                      ? () => setState(
+                                            () => _inspectedSyncLineIndex =
+                                                activeIdx - 1,
+                                          )
+                                      : null,
+                                  onNextSentence: activeIdx <
+                                          provider.lrcLines.length - 1
+                                      ? () => setState(
+                                            () => _inspectedSyncLineIndex =
+                                                activeIdx + 1,
+                                          )
+                                      : null,
+                                  onPlaySentence: () {
+                                    player.seek(clipRange.start);
+                                    if (!player.isPlaying) {
+                                      player.togglePlayPause();
+                                    }
+                                  },
+                                  onOpenFullAiCoach: () =>
+                                      openUnderstandAiCoach(
+                                    context,
+                                    focusLineIndex: activeIdx,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -682,7 +791,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                       _pickAudio(context);
                     },
                   ),
-                  if (sentences.isNotEmpty)
+                  if (sentences.isNotEmpty) ...[
                     FilledButton.tonalIcon(
                       key: const Key('understand-text-only-speak-current'),
                       style: FilledButton.styleFrom(
@@ -711,6 +820,11 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                         );
                       },
                     ),
+                    _buildInspectorToolbarToggle(
+                      toggleKey:
+                          const Key('understand-text-only-toggle-inspector'),
+                    ),
+                  ],
                 ],
               ),
             ],
@@ -796,6 +910,20 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                                 ),
                                 _buildSentenceActionChip(
                                   chipKey: ValueKey(
+                                    'understand-text-inspect-$index',
+                                  ),
+                                  icon: Icons.biotech_rounded,
+                                  label: 'Giải phẫu câu',
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _focusedTextLineIndex = index;
+                                      _inspectorExpanded = true;
+                                    });
+                                  },
+                                ),
+                                _buildSentenceActionChip(
+                                  chipKey: ValueKey(
                                     'understand-text-ai-$index',
                                   ),
                                   icon: Icons.psychology_alt_rounded,
@@ -829,8 +957,129 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             },
           ),
         ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          child: (_inspectorExpanded && sentences.isNotEmpty)
+              ? Builder(
+                  builder: (context) {
+                    final target = sentences[activeIdx];
+                    final meta = _safeSourceMetadata(
+                      context.read<PlayerProvider>(),
+                      textProvider,
+                    );
+                    return InlineSentenceInspector(
+                      sentence: UnderstandInspectedSentence(
+                        index: activeIdx,
+                        totalCount: sentences.length,
+                        text: target.text,
+                        translation: target.translation,
+                        sourceTitle: meta.title,
+                        sourceRef: meta.sourceRef,
+                        sourceRefType: meta.sourceRefType,
+                        sourceLineIndex: target.sourceIndex,
+                      ),
+                      onClose: () =>
+                          setState(() => _inspectorExpanded = false),
+                      onPreviousSentence: activeIdx > 0
+                          ? () => setState(
+                                () => _focusedTextLineIndex = activeIdx - 1,
+                              )
+                          : null,
+                      onNextSentence: activeIdx < sentences.length - 1
+                          ? () => setState(
+                                () => _focusedTextLineIndex = activeIdx + 1,
+                              )
+                          : null,
+                      onPlaySentence: () => textProvider.speak(
+                        target.text,
+                        lineIndex: target.sourceIndex,
+                      ),
+                      onOpenFullAiCoach: () => openUnderstandAiCoach(
+                        context,
+                        focusLineIndex: activeIdx,
+                      ),
+                    );
+                  },
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
+  }
+
+  Widget _buildInspectorToolbarToggle({required Key toggleKey}) {
+    return Material(
+      color: _inspectorExpanded
+          ? AppColors.accentUnderstand.withValues(alpha: 0.18)
+          : Colors.white.withValues(alpha: 0.05),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: toggleKey,
+        borderRadius: BorderRadius.circular(18),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _inspectorExpanded = !_inspectorExpanded);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 38),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.biotech_rounded,
+                  size: 16,
+                  color: _inspectorExpanded
+                      ? AppColors.accentUnderstand
+                      : Colors.white70,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    'Giải phẫu câu',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _inspectorExpanded ? Colors.white : Colors.white70,
+                      fontSize: 12,
+                      fontWeight: _inspectorExpanded
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Đọc metadata nguồn an toàn kể cả với test stub dùng `implements TextProvider`.
+  ({String? title, String? sourceRef, String? sourceRefType})
+      _safeSourceMetadata(
+    PlayerProvider player,
+    TextProvider textProvider,
+  ) {
+    String? title;
+    String? sourceRef;
+    String? sourceRefType;
+    try {
+      title = player.currentSongTitle;
+    } catch (_) {}
+    try {
+      title ??= textProvider.currentDocument?.title;
+    } catch (_) {}
+    try {
+      sourceRef = textProvider.currentContextSourceRef;
+    } catch (_) {}
+    try {
+      sourceRefType = textProvider.currentContextSourceRefType;
+    } catch (_) {}
+    return (title: title, sourceRef: sourceRef, sourceRefType: sourceRefType);
   }
 
   Widget _buildSentenceActionChip({
@@ -1018,27 +1267,17 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     LrcLine line,
   ) {
     final idx = lines.indexOf(line);
-    final start = line.timestamp;
-    Duration? end;
-    if (idx >= 0) {
-      for (var j = idx + 1; j < lines.length; j++) {
-        if (lines[j].timestamp > start) {
-          end = lines[j].timestamp;
-          break;
-        }
-      }
-    }
-    if (end == null) {
-      final trackDuration = player.state.duration;
-      end = trackDuration > start + const Duration(milliseconds: 500)
-          ? trackDuration
-          : start + const Duration(seconds: 4);
-    }
+    final range = computeSentenceClipRange(
+      timestamps: lines.map((l) => l.timestamp).toList(growable: false),
+      index: idx >= 0 ? idx : 0,
+      trackDuration:
+          player.state.duration > Duration.zero ? player.state.duration : null,
+    );
 
     HapticFeedback.mediumImpact();
     player.setLoop(
-      start,
-      end,
+      range.start,
+      range.end,
       repeatCount: player.maxLoopCount,
       gapSeconds: player.gapDuration,
       startImmediately: true,

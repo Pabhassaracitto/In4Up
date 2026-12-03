@@ -7,6 +7,7 @@
 //
 // Tách thuần logic dữ liệu (không phụ thuộc plugin/storage) để unit test trực tiếp.
 
+import '../../../models/vocab_context.dart';
 import '../../../models/word_entry.dart';
 import 'memory_item.dart';
 import 'memory_stage.dart';
@@ -56,12 +57,10 @@ MemoryItem buildMemoryItemFromWordEntry(
   DateTime? now,
 }) {
   final clock = now ?? DateTime.now();
-  final firstContext = entry.contexts.isNotEmpty
-      ? entry.contexts.first.surroundingText.trim()
-      : null;
-  final sourceName = entry.contexts.isNotEmpty
-      ? entry.contexts.first.sourceName?.trim()
-      : null;
+  final latestCtx = entry.latestContext;
+  final firstContext = latestCtx?.surroundingText.trim();
+  final sourceName = latestCtx?.sourceName?.trim();
+  final audioCtx = _latestAudioContext(entry);
   final mergedTags = <String>{
     ...entry.tags.map((t) => t.trim()).where((t) => t.isNotEmpty),
     ...entry.topics.map((t) => t.trim()).where((t) => t.isNotEmpty),
@@ -91,6 +90,9 @@ MemoryItem buildMemoryItemFromWordEntry(
     imageUrl2: (entry.imageUrl2 ?? '').trim().isEmpty
         ? null
         : entry.imageUrl2!.trim(),
+    audioPath: audioCtx?.resolvedAudioPath,
+    audioStart: audioCtx?.audioStartDuration,
+    audioEnd: audioCtx?.audioEndDuration,
     stage: mapZoneToMemoryStage(entry.zone, totalReviews: entry.totalReviews),
     correctCount: entry.correctReviews,
     totalReviews: entry.totalReviews,
@@ -101,8 +103,19 @@ MemoryItem buildMemoryItemFromWordEntry(
     nextReviewAt: nextReviewAt,
     wordType: entry.vocabType.name,
     sourceFile: (sourceName == null || sourceName.isEmpty) ? null : sourceName,
+    sourceLine: audioCtx?.lineIndexHint ?? latestCtx?.lineIndexHint,
     tags: mergedTags,
   );
+}
+
+VocabContext? _latestAudioContext(WordEntry entry) {
+  if (entry.contexts.isEmpty) return null;
+  final sorted = List<VocabContext>.from(entry.contexts)
+    ..sort((a, b) => b.encounteredAt.compareTo(a.encounteredAt));
+  for (final ctx in sorted) {
+    if (ctx.hasAudioClip) return ctx;
+  }
+  return null;
 }
 
 /// Bổ sung metadata còn trống và đồng bộ lịch ôn mới hơn từ [WordEntry] sang
@@ -121,15 +134,27 @@ MemoryItem? syncMemoryItemWithWordEntry(
     return i.isEmpty ? current : i;
   }
 
-  final firstContext = entry.contexts.isNotEmpty
-      ? entry.contexts.first.surroundingText.trim()
-      : null;
+  final latestCtx = entry.latestContext;
+  final firstContext = latestCtx?.surroundingText.trim();
+  final audioCtx = _latestAudioContext(entry);
   final nextMeaning = pickNonEmpty(existing.meaning, entry.meaning);
   final nextPhonetic = pickNonEmpty(existing.phonetic, entry.phonetic);
   final nextExample = pickNonEmpty(existing.example, entry.example);
   final nextContext = pickNonEmpty(existing.context, firstContext);
   final nextImage1 = pickNonEmpty(existing.imageUrl, entry.imageUrl);
   final nextImage2 = pickNonEmpty(existing.imageUrl2, entry.imageUrl2);
+  final fillAudio = !existing.hasAudioClip && audioCtx != null;
+  final nextAudioPath =
+      fillAudio ? audioCtx.resolvedAudioPath : existing.audioPath;
+  final nextAudioStart =
+      fillAudio ? audioCtx.audioStartDuration : existing.audioStart;
+  final nextAudioEnd =
+      fillAudio ? audioCtx.audioEndDuration : existing.audioEnd;
+  final nextSourceFile =
+      pickNonEmpty(existing.sourceFile, latestCtx?.sourceName);
+  final nextSourceLine = existing.sourceLine ??
+      audioCtx?.lineIndexHint ??
+      latestCtx?.lineIndexHint;
 
   var nextStage = existing.stage;
   var nextLastReviewed = existing.lastReviewedAt;
@@ -166,7 +191,12 @@ MemoryItem? syncMemoryItemWithWordEntry(
       nextExample != existing.example ||
       nextContext != existing.context ||
       nextImage1 != existing.imageUrl ||
-      nextImage2 != existing.imageUrl2;
+      nextImage2 != existing.imageUrl2 ||
+      nextAudioPath != existing.audioPath ||
+      nextAudioStart != existing.audioStart ||
+      nextAudioEnd != existing.audioEnd ||
+      nextSourceFile != existing.sourceFile ||
+      nextSourceLine != existing.sourceLine;
 
   final scheduleChanged = nextStage != existing.stage ||
       nextLastReviewed != existing.lastReviewedAt ||
@@ -187,9 +217,9 @@ MemoryItem? syncMemoryItemWithWordEntry(
     context: nextContext,
     imageUrl: nextImage1,
     imageUrl2: nextImage2,
-    audioPath: existing.audioPath,
-    audioStart: existing.audioStart,
-    audioEnd: existing.audioEnd,
+    audioPath: nextAudioPath,
+    audioStart: nextAudioStart,
+    audioEnd: nextAudioEnd,
     stage: nextStage,
     correctCount: nextCorrect,
     totalReviews: nextTotalReviews,
@@ -200,8 +230,8 @@ MemoryItem? syncMemoryItemWithWordEntry(
     nextReviewAt: nextDueAt,
     wordType: existing.wordType,
     cefrLevel: existing.cefrLevel,
-    sourceFile: existing.sourceFile,
-    sourceLine: existing.sourceLine,
+    sourceFile: nextSourceFile,
+    sourceLine: nextSourceLine,
     tags: existing.tags,
   );
 }

@@ -156,12 +156,12 @@ class ReadEmptyState extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.swipe_right,
-                          color: Colors.grey[700], size: 18),
+                          color: AppColors.textMuted, size: 18),
                       const SizedBox(width: 8),
                       Text(
                         'Swipe → mở Text Library',
                         style: TextStyle(
-                          color: Colors.grey[700],
+                          color: AppColors.textMuted,
                           fontSize: 11,
                         ),
                       ),

@@ -295,7 +295,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                       onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.grey,
-                        side: BorderSide(color: Colors.grey[700]!),
+                        side: BorderSide(color: AppColors.textMuted!),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -312,7 +312,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                       label: const Text('Lưu'),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF2196F3),
-                        disabledBackgroundColor: Colors.grey[800],
+                        disabledBackgroundColor: AppColors.textMuted,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -479,7 +479,7 @@ class _EditField extends StatelessWidget {
         ),
         decoration: InputDecoration(
           hintText: context.uiText(hintText),
-          hintStyle: TextStyle(color: Colors.grey[700], fontSize: 13),
+          hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 13),
           border: InputBorder.none,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

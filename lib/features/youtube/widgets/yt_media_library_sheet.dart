@@ -410,7 +410,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.folder_off_outlined,
-                  size: 36, color: Colors.grey[700]),
+                  size: 36, color: AppColors.textMuted),
               const SizedBox(height: 10),
               Text(
                 context.uiText('Chưa có phụ đề hay âm thanh nào được tải'),

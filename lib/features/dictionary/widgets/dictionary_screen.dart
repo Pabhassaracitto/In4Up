@@ -609,7 +609,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.menu_book_outlined, size: 64, color: Colors.grey[800]),
+            Icon(Icons.menu_book_outlined, size: 64, color: AppColors.textMuted),
             const SizedBox(height: 16),
             Text(
               context.uiText('Chưa có từ điển nào'),
@@ -772,7 +772,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           children: [
-            Icon(Icons.search_off, size: 48, color: Colors.grey[800]),
+            Icon(Icons.search_off, size: 48, color: AppColors.textMuted),
             const SizedBox(height: 12),
             Text(
               context.uiText('Không tìm thấy "$_query"'),

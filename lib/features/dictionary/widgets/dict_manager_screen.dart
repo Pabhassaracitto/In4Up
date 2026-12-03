@@ -318,7 +318,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.menu_book, size: 64, color: Colors.grey[800]),
+          Icon(Icons.menu_book, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 16),
           Text(
             context.uiText('Chưa có từ điển nào'),
@@ -337,7 +337,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
                 'hoặc sao chép vào app.',
               ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[700], fontSize: 13),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
           ),
         ],

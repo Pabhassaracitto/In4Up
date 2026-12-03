@@ -346,7 +346,7 @@ class _YtTabAudioState extends State<YtTabAudio>
                         : 'Tải nhanh'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.grey,
-                      side: BorderSide(color: Colors.grey.shade700),
+                      side: BorderSide(color: AppColors.textMuted),
                       padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                   ),
@@ -580,7 +580,7 @@ class _YtTabAudioState extends State<YtTabAudio>
         padding: const EdgeInsets.all(32),
         child: Column(
           children: [
-            Icon(Icons.music_video_outlined, size: 56, color: Colors.grey[700]),
+            Icon(Icons.music_video_outlined, size: 56, color: AppColors.textMuted),
             const SizedBox(height: 12),
             const Text('Dán URL YouTube ở trên để bắt đầu',
                 style: TextStyle(color: Colors.white70, fontSize: 14),
@@ -675,7 +675,7 @@ class _QualitySheet extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2)),
             ),
           ),
@@ -766,14 +766,14 @@ class _QualitySheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                Expanded(child: Divider(color: Colors.grey[800])),
+                Expanded(child: Divider(color: AppColors.textMuted)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text('Chọn cụ thể',
                       style:
                           TextStyle(color: Colors.grey[600], fontSize: 11)),
                 ),
-                Expanded(child: Divider(color: Colors.grey[800])),
+                Expanded(child: Divider(color: AppColors.textMuted)),
               ]),
             ),
             Wrap(

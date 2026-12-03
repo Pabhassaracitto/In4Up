@@ -830,7 +830,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.movie_outlined, size: 64, color: Colors.grey[700]),
+          Icon(Icons.movie_outlined, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 12),
           Text(
             context.uiText(VideoPlaybackSupport.externalOnlyReasonKey),
@@ -861,7 +861,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.error_outline, size: 64, color: Colors.grey[700]),
+          Icon(Icons.error_outline, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 12),
           Text(
             context.uiText('Không phát được video này'),

@@ -523,7 +523,7 @@ class _MainRow extends StatelessWidget {
                     children: [
                       _SmallIconBtn(
                         icon: Icons.skip_previous_rounded,
-                        color: controller.isRunning ? Colors.white60 : Colors.grey[700]!,
+                        color: controller.isRunning ? Colors.white60 : AppColors.textMuted!,
                         onTap: controller.isRunning ? () => controller.skip(-1) : null,
                       ),
                       _PlayBtn(
@@ -535,7 +535,7 @@ class _MainRow extends StatelessWidget {
                       ),
                       _SmallIconBtn(
                         icon: Icons.skip_next_rounded,
-                        color: controller.isRunning ? Colors.white60 : Colors.grey[700]!,
+                        color: controller.isRunning ? Colors.white60 : AppColors.textMuted!,
                         onTap: controller.isRunning ? () => controller.skip(1) : null,
                       ),
                     ],
@@ -648,7 +648,7 @@ class _MainRow extends StatelessWidget {
                 // Prev
                 _SmallIconBtn(
                   icon: Icons.skip_previous_rounded,
-                  color: controller.isRunning ? Colors.white60 : Colors.grey[700]!,
+                  color: controller.isRunning ? Colors.white60 : AppColors.textMuted!,
                   onTap: controller.isRunning ? () => controller.skip(-1) : null,
                 ),
                 SizedBox(width: isSmall ? 2 : 6),
@@ -667,7 +667,7 @@ class _MainRow extends StatelessWidget {
                 // Next
                 _SmallIconBtn(
                   icon: Icons.skip_next_rounded,
-                  color: controller.isRunning ? Colors.white60 : Colors.grey[700]!,
+                  color: controller.isRunning ? Colors.white60 : AppColors.textMuted!,
                   onTap: controller.isRunning ? () => controller.skip(1) : null,
                 ),
               ],
@@ -1621,7 +1621,7 @@ class _StepBtn extends StatelessWidget {
           child: Icon(
             icon,
             size: 18,
-            color: enabled ? Colors.white70 : Colors.grey[800],
+            color: enabled ? Colors.white70 : AppColors.textMuted,
           ),
         ),
       ),

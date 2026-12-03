@@ -699,7 +699,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
             subtitle: hasA
                 ? null
                 : Text('Cần đặt điểm A trước',
-                    style: TextStyle(fontSize: 11, color: Colors.grey[700])),
+                    style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
             enabled: hasA,
             onTap: hasA
                 ? () {
@@ -930,7 +930,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                             margin: const EdgeInsets.symmetric(horizontal: 8),
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: Colors.grey[900],
+                              color: AppColors.textMuted,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Center(
@@ -1448,7 +1448,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.graphic_eq, color: Colors.grey[700], size: 36),
+                Icon(Icons.graphic_eq, color: AppColors.textMuted, size: 36),
                 const SizedBox(height: 8),
                 Text('Không hiển thị được sóng âm',
                     style: TextStyle(color: Colors.grey[600], fontSize: 12)),
@@ -2761,7 +2761,7 @@ class GenerateLrcButton extends StatelessWidget {
                               value: hasChunkInfo
                                   ? (progress.chunkIndex + 1) / progress.chunkCount
                                   : progress.progress,
-                              backgroundColor: Colors.grey.shade800,
+                              backgroundColor: AppColors.textMuted,
                               valueColor: AlwaysStoppedAnimation<Color>(
                                 progress.status == SttFacadeStatus.error
                                     ? Colors.red

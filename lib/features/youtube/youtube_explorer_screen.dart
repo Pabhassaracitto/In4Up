@@ -796,7 +796,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -876,7 +876,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1300,7 +1300,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
                             .uiText('GỢI Ý: 1 - {value0}')
                             .replaceAll('{value0}', '${_channels.length}'),
                         style: TextStyle(
-                            color: Colors.grey[700],
+                            color: AppColors.textMuted,
                             fontSize: 11,
                             letterSpacing: 0.4),
                       ),
@@ -1538,7 +1538,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
                     isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                     size: 12,
                     color:
-                        isPinned ? const Color(0xFF9C27B0) : Colors.grey[700],
+                        isPinned ? const Color(0xFF9C27B0) : AppColors.textMuted,
                   ),
                 ),
               ],
@@ -1693,7 +1693,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
                         ? Icons.gpp_maybe_outlined
                         : Icons.wifi_off,
                 size: 44,
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
               ),
               const SizedBox(height: 10),
               Text(
@@ -1977,7 +1977,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.school_outlined, size: 44, color: Colors.grey[700]),
+            Icon(Icons.school_outlined, size: 44, color: AppColors.textMuted),
             const SizedBox(height: 10),
             Text(
               msg ?? context.uiText('Tìm video ở thanh trên hoặc dán URL YouTube'),

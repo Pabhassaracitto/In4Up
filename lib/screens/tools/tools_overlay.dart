@@ -352,11 +352,11 @@ class _ToolsOverlayScreenState extends State<_ToolsOverlayScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.extension, size: 12, color: Colors.grey[700]),
+            Icon(Icons.extension, size: 12, color: AppColors.textMuted),
             const SizedBox(width: 6),
             Text(
               'Tính năng sẽ tiếp tục được thêm vào',
-              style: TextStyle(color: Colors.grey[700], fontSize: 11),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
           ],
         ),
@@ -475,7 +475,7 @@ class _ToolCardState extends State<_ToolCard> {
                     style: TextStyle(
                       color: isAvailable
                           ? tool.color.withValues(alpha: 0.7)
-                          : Colors.grey[700],
+                          : AppColors.textMuted,
                       fontSize: 11,
                     ),
                     maxLines: 1,

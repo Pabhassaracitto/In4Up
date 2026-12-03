@@ -303,7 +303,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.music_off, size: 44, color: Colors.grey[700]),
+                      Icon(Icons.music_off, size: 44, color: AppColors.textMuted),
                       const SizedBox(height: 12),
                       Text('Chưa có bài nào đang phát',
                           style:
@@ -311,7 +311,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                       const SizedBox(height: 6),
                       Text('Chọn file để bắt đầu',
                           style:
-                              TextStyle(color: Colors.grey[700], fontSize: 11)),
+                              TextStyle(color: AppColors.textMuted, fontSize: 11)),
                     ],
                   ),
                 );
@@ -460,7 +460,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Icon(Icons.info_outline, size: 12, color: Colors.grey[700]),
+              Icon(Icons.info_outline, size: 12, color: AppColors.textMuted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -469,7 +469,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                       : 'Vuốt từ cạnh phải để mở',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.grey[700], fontSize: 11),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 11),
                 ),
               ),
             ],

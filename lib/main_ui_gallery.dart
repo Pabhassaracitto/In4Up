@@ -149,6 +149,11 @@ class _GalleryHomeState extends State<GalleryHome> {
       case 'ghichu':
       case 'about':
         return 5;
+      case 'token':
+      case 'tokens':
+      case 'mau':
+      case 'design':
+        return 6;
       default:
         return 0;
     }
@@ -205,6 +210,7 @@ class _GalleryHomeState extends State<GalleryHome> {
                   2 => const _SheetsSection(),
                   3 => _LocalesSection(onLocaleChanged: widget.onLocaleChanged),
                   4 => const _GreatLibrarySection(),
+                  6 => const DesignTokenSection(),
                   _ => const _AboutSection(),
                 },
               ),
@@ -212,6 +218,393 @@ class _GalleryHomeState extends State<GalleryHome> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// DESIGN-TOKENS-001 — xem bộ token và TỰ ĐO tương phản ngay trên màn hình.
+///
+/// Vì sao có section này: chủ dự án báo "màu, font chữ đang có vấn đề".
+/// Con số gây ra cảm giác đó là những ô "Trước" ở dưới — `Colors.grey[800]`
+/// trên `#06121E` chỉ 1.88:1, gần như không thấy. Ô "Sau" là cùng vị trí với
+/// token thật.
+///
+/// Mọi tỉ lệ tương phản ở đây được TÍNH từ màu đang vẽ, không gõ tay — nên
+/// nếu ai đổi `AppColors`, con số đổi theo và không nói dối.
+class DesignTokenSection extends StatelessWidget {
+  const DesignTokenSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cls = context.deviceClass;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _H('Bảng màu — 3 bậc nền, 3 mức chữ, 1 điểm nhấn'),
+        _SurfaceLadder(),
+        const SizedBox(height: 20),
+
+        _H('Chữ trên nền — đo thật, không ước lượng'),
+        _ContrastMatrix(),
+        const SizedBox(height: 20),
+
+        _H('Lỗi đã sửa: xám Material trên nền tối'),
+        _BeforeAfter(),
+        const SizedBox(height: 20),
+
+        _H('Thang chữ — 15 slot, không slot nào bỏ trống'),
+        _TypeScaleTable(),
+        const SizedBox(height: 20),
+
+        _H('Lớp thiết bị: ${cls.name} · lề ${context.deviceGutter.toInt()}pt '
+            '· ${DesignTokens.gridColumns(cls)} cột'),
+        _DeviceClassTable(current: cls),
+        const SizedBox(height: 20),
+
+        _H('Giãn dòng theo vai'),
+        for (final e in DesignTokens.lineHeight.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 72,
+                  child: Text(e.key,
+                      style: TextStyle(
+                          fontSize: 11, color: AppColors.textMuted)),
+                ),
+                Expanded(
+                  child: Text(
+                    'Chữ ở vai "${e.key}" giãn ${e.value} — '
+                    '${e.key == "body" ? "thoáng cho người đọc lâu" : e.key == "display" ? "chặt để khối tiêu đề đọc như một hình" : "vừa phải"}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: e.value,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 24),
+        Text(
+          'Nguồn: lib/core/theme/design_tokens.dart · '
+          'cổng CI: python3 tool/design_lint.py',
+          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Tra cứu quy tắc: docs/skills/ui-ux-pro-max · '
+          'docs/skills/frontend-design/SKILL.md',
+          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+      ],
+    );
+  }
+}
+
+class _H extends StatelessWidget {
+  const _H(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      );
+}
+
+/// Ba bậc nền xếp chồng — đây là "bậc thang thị giác" của app.
+class _SurfaceLadder extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (DesignTokens.canvas, 'canvas — nền gốc', 'bgBase'),
+      (DesignTokens.surfaceRaised, 'surfaceRaised — thanh/card', 'surfaceElevated'),
+      (DesignTokens.surfaceOverlay, 'surfaceOverlay — sheet/modal', 'surfaceModal'),
+    ];
+    return Column(
+      children: [
+        for (final (t, label, token) in items)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            decoration: BoxDecoration(
+              color: t.color,
+              borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(label,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: t.onColor)),
+                ),
+                Text(token,
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: t.onColor.withValues(alpha: 0.55))),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Ma trận tương phản chữ × nền, đo bằng công thức WCAG.
+class _ContrastMatrix extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final tone in DesignTokens.tones)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(tone.name,
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary)),
+                ),
+                for (final surface in DesignTokens.surfaces)
+                  Expanded(
+                    flex: 4,
+                    child: _RatioChip(tone.contrastWith(surface.color)),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            const Expanded(flex: 3, child: SizedBox.shrink()),
+            for (final surface in DesignTokens.surfaces)
+              Expanded(
+                flex: 4,
+                child: Text(surface.name.replaceFirst('surface', 'surf.'),
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textMuted)),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _RatioChip extends StatelessWidget {
+  const _RatioChip(this.ratio);
+  final double ratio;
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = ratio >= 4.5;
+    final color = ok ? AppColors.jade : (ratio >= 3 ? AppColors.gold : AppColors.danger);
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          ratio.toStringAsFixed(2),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+        ),
+      ),
+    );
+  }
+}
+
+/// Trước/sau — đúng chỗ gây ra cảm giác "màu có vấn đề".
+class _BeforeAfter extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    const pairs = <(String, Color, String, Color)>[
+      // Các nhãn dưới đây là DỮ LIỆU minh hoạ (in tên token cũ cho người
+      // xem so sánh) — không phải màu được vẽ. Mau thật ở cột "SAU".
+      ('Colors.grey[800]', Color(0xFF424242), 'AppColors.textMuted', AppColors.textMuted), // design-lint:ignore
+      ('Colors.grey[700]', Color(0xFF616161), 'AppColors.textSecondary', AppColors.textSecondary), // design-lint:ignore
+      ('Colors.grey[900]', Color(0xFF212121), 'AppColors.textPrimary', AppColors.textPrimary), // design-lint:ignore
+    ];
+    return Column(
+      children: [
+        for (final (badName, bad, goodName, good) in pairs)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.bgBase,
+              borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('TRƯỚC',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  letterSpacing: 0.4,
+                                  color: AppColors.textMuted)),
+                          Text('Chưa lưu từ nào',
+                              style: TextStyle(fontSize: 14, color: bad)),
+                          Text(badName,
+                              style: TextStyle(fontSize: 11, color: bad)),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('SAU',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  letterSpacing: 0.4,
+                                  color: AppColors.textMuted)),
+                          Text('Chưa lưu từ nào',
+                              style: TextStyle(fontSize: 14, color: good)),
+                          Text(goodName,
+                              style: TextStyle(fontSize: 11, color: good)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'tương phản trên #06121E: '
+                  '${TokenColor(bad).contrastWith(AppColors.bgBase).toStringAsFixed(2)}:1 '
+                  '→ ${TokenColor(good).contrastWith(AppColors.bgBase).toStringAsFixed(2)}:1',
+                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _TypeScaleTable extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final theme = DesignTokens.textTheme();
+    final map = <String, TextStyle?>{
+      'displayLarge': theme.displayLarge,
+      'displayMedium': theme.displayMedium,
+      'displaySmall': theme.displaySmall,
+      'headlineLarge': theme.headlineLarge,
+      'headlineMedium': theme.headlineMedium,
+      'headlineSmall': theme.headlineSmall,
+      'titleLarge': theme.titleLarge,
+      'titleMedium': theme.titleMedium,
+      'titleSmall': theme.titleSmall,
+      'bodyLarge': theme.bodyLarge,
+      'bodyMedium': theme.bodyMedium,
+      'bodySmall': theme.bodySmall,
+      'labelLarge': theme.labelLarge,
+      'labelMedium': theme.labelMedium,
+      'labelSmall': theme.labelSmall,
+    };
+    return Column(
+      children: [
+        for (final e in map.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Text('Aa · ${e.key}', style: e.value),
+                ),
+                Text('${e.value?.fontSize?.toInt()}pt',
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textMuted)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DeviceClassTable extends StatelessWidget {
+  const _DeviceClassTable({required this.current});
+  final DeviceClass current;
+
+  @override
+  Widget build(BuildContext context) {
+    const rows = [
+      (DeviceClass.compact, '< 600pt', '16pt', '1 cột', 'bottom nav'),
+      (DeviceClass.regular, '600–1023pt', '24pt', '2 cột', 'bottom nav'),
+      (DeviceClass.large, '≥ 1024pt', '32pt', '3 cột', 'rail dọc'),
+    ];
+    return Column(
+      children: [
+        for (final (cls, w, gutter, cols, nav) in rows)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: cls == current
+                  ? AppColors.jade.withValues(alpha: 0.10)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: cls == current ? AppColors.borderJade : AppColors.borderSubtle,
+              ),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 66,
+                  child: Text(cls.name,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: cls == current ? AppColors.jade : AppColors.textSecondary)),
+                ),
+                Expanded(
+                  child: Text('$w · lề $gutter · $cols · $nav',
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.textMuted)),
+                ),
+                if (cls == current)
+                  const Text('← đang xem',
+                      style: TextStyle(fontSize: 11, color: AppColors.jade)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -229,6 +622,7 @@ class _SectionTabs extends StatelessWidget {
     '8 locale',
     'Thư viện',
     'Ghi chú',
+    'Token ✔',
   ];
 
   @override

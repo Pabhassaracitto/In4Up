@@ -69,7 +69,7 @@ class TimelineView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.timeline, size: 52, color: Colors.grey[800]),
+            Icon(Icons.timeline, size: 52, color: AppColors.textMuted),
             const SizedBox(height: 16),
             Text('Chưa có lịch sử',
                 style: TextStyle(color: Colors.grey[500], fontSize: 15)),

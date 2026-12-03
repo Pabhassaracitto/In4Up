@@ -365,7 +365,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                   height: 2,
                   color: hasAudio && hasText
                       ? const Color(0xFFFFB300)
-                      : Colors.grey[700],
+                      : AppColors.textMuted,
                 ),
                 StatusCircle(
                   icon: Icons.menu_book,

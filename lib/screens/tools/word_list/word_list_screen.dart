@@ -434,7 +434,7 @@ class _WordListScreenState extends State<WordListScreen> {
                           : Text(
                               'Lọc theo thực thể, trạng thái, ngôn ngữ...',
                               style: TextStyle(
-                                  color: Colors.grey[700], fontSize: 11),
+                                  color: AppColors.textMuted, fontSize: 11),
                             ),
                     ),
                     const SizedBox(width: 6),
@@ -748,7 +748,7 @@ class _WordListScreenState extends State<WordListScreen> {
           decoration: InputDecoration(
             hintText: context.uiText('Nhập mã/tên ngôn ngữ (VD: Pali, Sanskrit...)'),
             hintStyle: TextStyle(color: Colors.grey[600], fontSize: 12),
-            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.grey[800]!)),
+            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.textMuted!)),
             focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF42A5F5))),
           ),
         ),
@@ -787,7 +787,7 @@ class _WordListScreenState extends State<WordListScreen> {
           decoration: InputDecoration(
             hintText: context.uiText('Nhập chủ đề (VD: Phật Pháp/Kinh Đoạn, Đời Sống...)'),
             hintStyle: TextStyle(color: Colors.grey[600], fontSize: 12),
-            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.grey[800]!)),
+            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppColors.textMuted!)),
             focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF42A5F5))),
           ),
         ),
@@ -1043,7 +1043,7 @@ class _WordListScreenState extends State<WordListScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(isSearching ? Icons.search_off : Icons.library_books_outlined,
-              size: 52, color: Colors.grey[800]),
+              size: 52, color: AppColors.textMuted),
           const SizedBox(height: 16),
           Text(
               context.uiText(isSearching
@@ -1058,7 +1058,7 @@ class _WordListScreenState extends State<WordListScreen> {
               isSearching
                   ? 'Bạn có muốn lưu từ này vào danh sách?'
                   : 'Bôi đen từ khi đọc hoặc thêm thủ công',
-              style: TextStyle(color: Colors.grey[700], fontSize: 12)),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           if (isSearching) ...[
             const SizedBox(height: 20),
             ElevatedButton.icon(
@@ -1199,7 +1199,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 20),
                 decoration: BoxDecoration(
-                    color: Colors.grey[800],
+                    color: AppColors.textMuted,
                     borderRadius: BorderRadius.circular(2)),
               ),
               _addMenuItem(
@@ -1272,7 +1272,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, color: Colors.grey[700]),
+            Icon(Icons.chevron_right, color: AppColors.textMuted),
           ],
         ),
       ),
@@ -2324,7 +2324,7 @@ class _CompactListItem extends StatelessWidget {
 
               // Expand indicator
               Icon(isExpanded ? Icons.expand_less : Icons.expand_more,
-                  size: 16, color: Colors.grey[700]),
+                  size: 16, color: AppColors.textMuted),
             ]),
           ),
 

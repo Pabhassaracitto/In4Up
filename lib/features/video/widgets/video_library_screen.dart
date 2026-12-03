@@ -549,7 +549,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[800]),
+          Icon(Icons.video_library_outlined, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 16),
           Text(
             context.uiText('Không tải được thư viện video'),
@@ -574,7 +574,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[800]),
+          Icon(Icons.video_library_outlined, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 16),
           const Text(
             'Chưa có video nào',
@@ -587,7 +587,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
           Text(
             context.uiText('Chọn một thư mục để quét video, hoặc thêm từng file'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[700], fontSize: 13),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(

@@ -4,6 +4,7 @@ import 'app_colors.dart';
 import 'app_glass.dart';
 import 'app_radius.dart';
 import 'app_typography.dart';
+import 'design_tokens.dart';
 
 export 'app_colors.dart';
 export 'app_glass.dart';
@@ -12,6 +13,7 @@ export 'glass_scaffold_surface.dart';
 export 'app_radius.dart';
 export 'app_spacing.dart';
 export 'app_typography.dart';
+export 'design_tokens.dart';
 
 /// Unified In4Up ThemeData wired to the 3-tier Apple Dark Mode token system.
 ///
@@ -40,7 +42,10 @@ abstract final class AppTheme {
       onSurfaceVariant: AppColors.textMuted,
       outlineVariant: glass ? AppColors.borderJade : AppColors.borderSubtle,
       primary: glass ? AppColors.jade : AppColors.accentPrimary,
-      onPrimary: glass ? AppColors.glassDeep : Colors.white,
+      // onPrimary TÍNH từ nền chứ không đoán: nền jade (#53D6BD) cần chữ tối
+      // (11.7:1), chữ trắng chỉ 1.79:1 — trước đây để `Colors.white` nên nút
+      // tô đặc gần như không đọc được.
+      onPrimary: glass ? AppColors.glassDeep : Colors.black,
       secondary: glass ? AppColors.jadeSoft : null,
       tertiary: glass ? AppColors.gold : null,
     );
@@ -51,7 +56,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.bgBase,
       canvasColor: AppColors.bgBase,
       colorScheme: scheme,
-      textTheme: AppTypography.darkTextTheme(),
+      textTheme: DesignTokens.textTheme(),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       appBarTheme: AppBarTheme(
         elevation: 0,

@@ -943,7 +943,7 @@ class _FrontFace extends StatelessWidget {
             allowRateBeforeFlip
                 ? 'Tap để lật · hoặc chấm luôn bên dưới'
                 : 'Tap để lật',
-            style: TextStyle(color: Colors.grey[700], fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ],
       ),

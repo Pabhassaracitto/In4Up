@@ -1115,13 +1115,13 @@ class _StoryWordlistPanel extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.bookmark_border,
-                                size: 28, color: Colors.grey[800]),
+                                size: 28, color: AppColors.textMuted),
                             const SizedBox(height: 6),
                             Text(
                               'Chưa lưu từ nào\ntừ story này',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                  color: Colors.grey[700], fontSize: 11),
+                                  color: AppColors.textMuted, fontSize: 11),
                             ),
                           ],
                         ),
@@ -1179,7 +1179,7 @@ class _StoryWordlistPanel extends StatelessWidget {
                                     GestureDetector(
                                       onTap: () => provider.removeWord(w.id),
                                       child: Icon(Icons.close,
-                                          size: 11, color: Colors.grey[700]),
+                                          size: 11, color: AppColors.textMuted),
                                     ),
                                   ],
                                 ),
@@ -1188,7 +1188,7 @@ class _StoryWordlistPanel extends StatelessWidget {
                                   Text(
                                     w.meaning,
                                     style: TextStyle(
-                                        color: Colors.grey[600], fontSize: 11),
+                                        color: AppColors.textMuted, fontSize: 11),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),

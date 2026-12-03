@@ -334,7 +334,7 @@ class _YtMyChannelsSheetState extends State<_YtMyChannelsSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.subscriptions_outlined,
-                size: 34, color: Colors.grey[700]),
+                size: 34, color: AppColors.textMuted),
             const SizedBox(height: 10),
             Text(
               context.uiText(

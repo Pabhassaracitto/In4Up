@@ -123,7 +123,7 @@ class _GoogleDriveBrowserState extends State<GoogleDriveBrowser>
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -353,7 +353,7 @@ class _GoogleDriveBrowserState extends State<GoogleDriveBrowser>
             const SizedBox(height: 20),
             Text(
               'Chỉ đọc file — không chỉnh sửa hay xóa',
-              style: TextStyle(color: Colors.grey[700], fontSize: 11),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
           ],
         ),
@@ -472,7 +472,7 @@ class _GoogleDriveBrowserState extends State<GoogleDriveBrowser>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.audio_file_outlined, size: 48, color: Colors.grey[700]),
+          Icon(Icons.audio_file_outlined, size: 48, color: AppColors.textMuted),
           const SizedBox(height: 12),
           Text(
             _searchCtrl.text.isNotEmpty

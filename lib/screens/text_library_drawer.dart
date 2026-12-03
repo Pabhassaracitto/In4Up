@@ -234,13 +234,13 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          Icon(Icons.swipe, size: 14, color: Colors.grey[700]),
+          Icon(Icons.swipe, size: 14, color: AppColors.textMuted),
           const SizedBox(width: 6),
           Text(
             widget.isLeft
                 ? 'Vuốt từ cạnh trái để mở'
                 : 'Vuốt từ cạnh phải để mở',
-            style: TextStyle(color: Colors.grey[700], fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
         ],
       ),
@@ -1431,7 +1431,7 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 44, color: Colors.grey[700]),
+            Icon(icon, size: 44, color: AppColors.textMuted),
             const SizedBox(height: 14),
             Text(
               title,
@@ -1444,7 +1444,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: TextStyle(color: Colors.grey[700], fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               textAlign: TextAlign.center,
             ),
             if (action != null) ...[

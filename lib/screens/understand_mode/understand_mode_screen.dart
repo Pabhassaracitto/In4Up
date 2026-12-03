@@ -763,6 +763,27 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                       ),
                     ),
                   ),
+                  if (sentences.isNotEmpty)
+                    IconButton(
+                      key: const Key('understand-text-only-toggle-inspector'),
+                      tooltip: context.uiText('Giải phẫu câu'),
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        setState(
+                          () => _inspectorExpanded = !_inspectorExpanded,
+                        );
+                      },
+                      icon: Icon(
+                        Icons.biotech_rounded,
+                        size: 18,
+                        color: _inspectorExpanded
+                            ? AppColors.accentUnderstand
+                            : Colors.white70,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 38, minHeight: 38),
+                    ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -791,7 +812,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                       _pickAudio(context);
                     },
                   ),
-                  if (sentences.isNotEmpty) ...[
+                  if (sentences.isNotEmpty)
                     FilledButton.tonalIcon(
                       key: const Key('understand-text-only-speak-current'),
                       style: FilledButton.styleFrom(
@@ -820,11 +841,6 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                         );
                       },
                     ),
-                    _buildInspectorToolbarToggle(
-                      toggleKey:
-                          const Key('understand-text-only-toggle-inspector'),
-                    ),
-                  ],
                 ],
               ),
             ],
@@ -910,20 +926,6 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                                 ),
                                 _buildSentenceActionChip(
                                   chipKey: ValueKey(
-                                    'understand-text-inspect-$index',
-                                  ),
-                                  icon: Icons.biotech_rounded,
-                                  label: 'Giải phẫu câu',
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _focusedTextLineIndex = index;
-                                      _inspectorExpanded = true;
-                                    });
-                                  },
-                                ),
-                                _buildSentenceActionChip(
-                                  chipKey: ValueKey(
                                     'understand-text-ai-$index',
                                   ),
                                   icon: Icons.psychology_alt_rounded,
@@ -943,6 +945,20 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                                     shadowing.setPracticeText(sentence.text);
                                     _tabController.animateTo(1);
                                     _syncLearningModeToProvider();
+                                  },
+                                ),
+                                _buildSentenceActionChip(
+                                  chipKey: ValueKey(
+                                    'understand-text-inspect-$index',
+                                  ),
+                                  icon: Icons.biotech_rounded,
+                                  label: 'Giải phẫu câu',
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _focusedTextLineIndex = index;
+                                      _inspectorExpanded = true;
+                                    });
                                   },
                                 ),
                               ],
@@ -1036,10 +1052,12 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                       : Colors.white70,
                 ),
                 const SizedBox(width: 5),
-                Flexible(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 150),
                   child: Text(
                     'Giải phẫu câu',
                     maxLines: 1,
+                    softWrap: false,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: _inspectorExpanded ? Colors.white : Colors.white70,

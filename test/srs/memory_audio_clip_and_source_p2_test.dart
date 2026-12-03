@@ -19,6 +19,24 @@ import 'package:in4up/screens/memory_mode/sheets/word_detail_sheet.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<MemoryController> _loadedController({WidgetTester? tester}) async {
+  final controller = MemoryController();
+  var waited = Duration.zero;
+  while (!controller.isLoaded) {
+    const delay = Duration(milliseconds: 5);
+    waited += delay;
+    if (waited > const Duration(seconds: 5)) {
+      fail('MemoryController did not finish loading within 5s');
+    }
+    if (tester != null) {
+      await tester.pump(delay);
+    } else {
+      await Future<void>.delayed(delay);
+    }
+  }
+  return controller;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -320,13 +338,11 @@ void main() {
     });
 
     test('MemoryController.plantOrEnrichWord plants and enriches without duplicating + forwards VocabContext to VocabularyProvider', () async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'ipa_save_source': 'off'});
       final vocabProvider = VocabularyProvider();
-      await vocabProvider.init();
       VocabularyBridge.init(vocabProvider);
 
-      final controller = MemoryController();
-      await controller.init();
+      final controller = await _loadedController();
 
       final clipCtx = VocabContext.fromAudioClip(
         audioPath: '/audio/podcast.mp3',
@@ -338,13 +354,14 @@ void main() {
 
       final planted = controller.plantOrEnrichWord(
         word: 'resilience',
+        phonetic: '/rɪˈzɪl.jəns/',
         context: 'Resilience grows through patience.',
         audioPath: '/audio/podcast.mp3',
         audioStart: const Duration(seconds: 20),
         audioEnd: const Duration(seconds: 24),
         vocabContext: clipCtx,
       );
-      expect(controller.items.length, 1);
+      expect(controller.allItems.length, 1);
       expect(planted, isNotNull);
       expect(planted!.hasAudioClip, isTrue);
       expect(vocabProvider.findByWord('resilience')?.contexts.first.hasAudioClip, isTrue);
@@ -355,7 +372,7 @@ void main() {
         meaning: 'Khả năng phục hồi bền bỉ',
         phonetic: '/rɪˈzɪl.jəns/',
       );
-      expect(controller.items.length, 1);
+      expect(controller.allItems.length, 1);
       expect(enriched!.id, planted.id);
       expect(enriched.meaning, 'Khả năng phục hồi bền bỉ');
       expect(enriched.phonetic, '/rɪˈzɪl.jəns/');
@@ -368,20 +385,22 @@ void main() {
 
   group('ADR-0069 · PLAN-063 (P2.2) — WordDetailSheet native clip & 1-tap reopen widget test', () {
     testWidgets('WordDetailSheet plays native clip, speaks TTS with BCP-47 tag, and reopens original lesson source in 1 tap', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final locale = LocaleProvider(await SharedPreferences.getInstance());
+      SharedPreferences.setMockInitialValues({'ipa_save_source': 'off'});
+      final locale = LocaleProvider(
+        await tester.runAsync(() => SharedPreferences.getInstance()) ??
+            (throw StateError('prefs')),
+      );
       final vocab = VocabularyProvider();
-      await vocab.init();
       vocab.addWord(
         WordEntry(
           id: 'w-ser',
           word: 'serenity',
           meaning: 'Sự thanh tịnh',
+          phonetic: '/səˈren.ə.ti/',
           language: 'en',
         ),
       );
-      final controller = MemoryController();
-      await controller.init();
+      final controller = await _loadedController(tester: tester);
 
       final card = controller.plantOrEnrichWord(
         word: 'serenity',

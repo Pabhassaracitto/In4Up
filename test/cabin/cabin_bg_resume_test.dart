@@ -18,6 +18,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:in4up/features/cabin/models/cabin_session.dart';
 import 'package:in4up/features/cabin/services/cabin_android_capture.dart';
 import 'package:in4up/features/cabin/services/cabin_session_store.dart';
@@ -45,6 +46,19 @@ void _mockCabinChannel(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // CABIN-BG-RESUME-001 — SttsCabinService() là singleton sống (dùng
+  // TranslationService → GlossaryStore → Hive). Khởi tạo Hive vào thư mục
+  // tạm trước khi test nào chạm service (pattern của cabin_vocab_bridge_test).
+  late Directory hiveRoot;
+  setUpAll(() async {
+    hiveRoot = await Directory.systemTemp.createTemp('cabin_resume_hive_');
+    Hive.init(hiveRoot.path);
+  });
+  tearDownAll(() async {
+    await Hive.close();
+    await hiveRoot.delete(recursive: true);
+  });
 
   // ── Tầng 1: contract nguồn ──────────────────────────────────────────────
   group('CABIN-BG-RESUME-001 — contract native', () {

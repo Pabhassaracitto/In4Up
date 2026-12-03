@@ -64,23 +64,26 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
     }
   }
 
+  /// PLAN-064 — Mở file picker cho gói web (.i4ubnd/.zip), trả path hoặc null.
+  Future<String?> _pickBundleFile() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: <String>['i4ubnd', 'zip'],
+    );
+    if (result == null || result.files.isEmpty) return null;
+    return result.files.first.path;
+  }
+
   Future<void> _importBundle() async {
     if (_importingBundle) return;
     setState(() => _importingBundle = true);
+    final pickedPath = await _pickBundleFile();
+    final filePath = pickedPath;
+    if (filePath == null || filePath.isEmpty) {
+      if (mounted) setState(() => _importingBundle = false);
+      return;
+    }
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: <String>['i4ubnd', 'zip'],
-      );
-      if (result == null || result.files.isEmpty) {
-        if (mounted) setState(() => _importingBundle = false);
-        return;
-      }
-      final filePath = result.files.first.path;
-      if (filePath == null || filePath.isEmpty) {
-        if (mounted) setState(() => _importingBundle = false);
-        return;
-      }
       final info =
           await WebBundleStore.instance.installFromZip(File(filePath));
       if (!mounted) return;

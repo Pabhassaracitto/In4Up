@@ -193,11 +193,11 @@ class WebBundleServer {
       '.otf' => const ContentType('font', 'otf'),
       '.mp4' => const ContentType('video', 'mp4'),
       '.webm' => const ContentType('video', 'webm'),
-      '.mp3' => const ContentType.audio.mpeg,
-      '.ogg' => const ContentType.audio.ogg,
-      '.pdf' => const ContentType.application.pdf,
-      '.txt' => const ContentType.text.plainCharsetUtf8,
-      _ => const ContentType.text.plainCharsetUtf8,
+      '.mp3' => const ContentType('audio', 'mpeg'),
+      '.ogg' => const ContentType('audio', 'ogg'),
+      '.pdf' => const ContentType('application', 'pdf'),
+      '.txt' => ContentType.text,
+      _ => ContentType.text,
     };
   }
 }

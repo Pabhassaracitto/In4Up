@@ -782,7 +782,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                       ),
                       padding: EdgeInsets.zero,
                       constraints:
-                          const BoxConstraints(minWidth: 38, minHeight: 38),
+                          const BoxConstraints(minWidth: 40, minHeight: 40),
                     ),
                 ],
               ),
@@ -1038,7 +1038,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
           setState(() => _inspectorExpanded = !_inspectorExpanded);
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 38),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(
@@ -1116,18 +1116,24 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 15, color: AppColors.accentUnderstand),
                 const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

@@ -29,7 +29,7 @@ Future<MemoryController> _loadedController({WidgetTester? tester}) async {
       fail('MemoryController did not finish loading within 5s');
     }
     if (tester != null) {
-      await tester.pump(delay);
+      await tester.runAsync(() => Future<void>.delayed(delay));
     } else {
       await Future<void>.delayed(delay);
     }

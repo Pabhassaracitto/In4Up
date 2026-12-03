@@ -223,7 +223,7 @@ class SttsCabinService extends ChangeNotifier {
       final entries = <CabinTranscriptEntry>[];
       if (journalPath != null) {
         try {
-          for (final line in LineSplitter().split(await File(journalPath).readAsString())) {
+          for (final line in const LineSplitter().convert(await File(journalPath).readAsString())) {
             final trimmed = line.trim();
             if (trimmed.isEmpty) continue;
             entries.add(CabinTranscriptEntry.fromJson(

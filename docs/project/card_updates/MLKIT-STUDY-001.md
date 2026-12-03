@@ -1,7 +1,7 @@
 # MLKIT-STUDY-001 — Báo cáo triển khai
 
 Ngày 2026-12-03 · nhánh `arena/2e233497-in4up` · **doing**.
-Implementation `3008187`, hardening/test I/O `a34c3d5`; chờ CI cuối và QA native.
+Implementation `3008187`, hardening/test I/O `a34c3d5`; CI host đã xanh, còn review/QA native.
 
 ## Audit và lỗ hổng đã sửa
 
@@ -62,10 +62,10 @@ Ma trận chi tiết tại ADR-0075. Không xây lại OCR subsystem:
   regressions; wide oracle tiếp tục test PDF/OCR guard/Knowledge/Vocabulary/
   Read và compile web. Không thay engine review/SM-2/DSP/FFI.
 - `47198188168` bắt test I/O fake-clock sai trong bản đầu; đã sửa ở `a34c3d5`.
-  Kết quả CI cuối sẽ append vào lịch sử card.
+  Bản cuối `d3b2f72` đã xanh run **47199882887**; xem bằng chứng bên dưới.
 - Priority native pack generator check và `git diff --check`: qua.
-- Generator legacy fallback toàn repo hiện báo 1067 override stale ngay ở
-  catalog cũ (ví dụ template giọng mẫu), không tái sinh/xóa catalog hàng loạt.
+- Generator legacy fallback toàn repo hiện báo 1062 override stale ở
+  catalog cũ (đã tái hiện cùng số lỗi trên archive baseline `bf64b53`) (ví dụ template giọng mẫu), không tái sinh/xóa catalog hàng loạt.
   Nhãn mới dùng pack priority có English canonical fallback; không nới guard.
 
 ## Chưa nghiệm thu / giới hạn công khai
@@ -78,3 +78,18 @@ Ma trận chi tiết tại ADR-0075. Không xây lại OCR subsystem:
 - Không có phát hiện hệ chữ tự động, camera live, handwriting, GenAI hoặc
   language-pack download bootstrap. Hệ chữ ngoài Latin/Chinese/Devanagari
   không được quảng cáo là native OCR hỗ trợ.
+
+## Kết quả chốt CI host — 20:57 UTC
+
+- Code `d3b2f72`, [App Analyze run 47199882887](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882887): **success 6/6**:
+  - `analyze-and-locale-test`: full analyzer, locale/Rule 5 và hồi quy rộng OCR/PDF/Read/TTS.
+  - `mlkit-language-regressions`: cả thư mục `test/ocr` + Language-ID/source pinning/TTS routing.
+  - `web-build-validation`: compile entrypoint web, không publish.
+  - `knowledge-regressions`, `vocabulary-tools`, `review-audio-regressions`: success.
+- [Docs stats 47199882977](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882977): success.
+- `b830ea2` còn lỗi finder test nút Hủy bị trùng loại với nút AI;
+  `d3b2f72` dùng key riêng, giữ nguyên test/các nhánh accept/cancel/stale/failure,
+  không skip hoặc nới assertion để làm xanh. Các run cũ được lưu làm lịch sử;
+  hai run superseded 47198497637/47198857162 đã hủy để tiết kiệm runner.
+- Native build/link, binary delta, QA thiết bị và review ADR vẫn chưa nghiệm thu.
+  **Giữ card doing**, không tuyên bố release-ready chỉ vì host CI xanh.

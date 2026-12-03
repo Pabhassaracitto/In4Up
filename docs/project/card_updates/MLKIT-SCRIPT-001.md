@@ -50,7 +50,7 @@ Trạng thái **doing**, không nghiệm thu native chỉ bằng CI host.
   lane ML Kit bắt được lỗi test filesystem trong fake clock (kết quả chưa về
   khi assert). `a34c3d5` thay bằng test confirmation thật có `runAsync` cho I/O,
   thêm accept/cancel/stale/write-failure và guard controller dispose.
-- CI sau sửa: sẽ được bổ sung vào lịch sử card khi có kết quả.
+- CI cuối trên `d3b2f72`: run **47199882887 success 6/6** (xem bên dưới).
 - Native Android/iOS build, pod resolution/link, binary delta: **chưa chạy/đo**.
   Không dispatch workflow full-build hiện có vì workflow đó có bước publish
   Release; không tự phát hành artifact trong nhiệm vụ này.
@@ -66,3 +66,18 @@ Trạng thái **doing**, không nghiệm thu native chỉ bằng CI host.
 UI chỉ import `ocr_script.dart` và picker; service giữ default Latin cho call
 site cũ. Lane study đã được cùng điều phối tích hợp trên nhánh này (không có
 agent song song). Nhật ký study: `MLKIT-STUDY-001.md`.
+
+## Kết quả chốt CI host — 20:57 UTC
+
+- Code `d3b2f72`, [App Analyze run 47199882887](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882887): **success 6/6**:
+  - `analyze-and-locale-test`: full analyzer, locale/Rule 5 và hồi quy rộng OCR/PDF/Read/TTS.
+  - `mlkit-language-regressions`: cả thư mục `test/ocr` + Language-ID/source pinning/TTS routing.
+  - `web-build-validation`: compile entrypoint web, không publish.
+  - `knowledge-regressions`, `vocabulary-tools`, `review-audio-regressions`: success.
+- [Docs stats 47199882977](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882977): success.
+- `b830ea2` còn lỗi finder test nút Hủy bị trùng loại với nút AI;
+  `d3b2f72` dùng key riêng, giữ nguyên test/các nhánh accept/cancel/stale/failure,
+  không skip hoặc nới assertion để làm xanh. Các run cũ được lưu làm lịch sử;
+  hai run superseded 47198497637/47198857162 đã hủy để tiết kiệm runner.
+- Native build/link, binary delta, QA thiết bị và review ADR vẫn chưa nghiệm thu.
+  **Giữ card doing**, không tuyên bố release-ready chỉ vì host CI xanh.

@@ -663,5 +663,20 @@
   "webOfflineDeleteTitle": "Delete web bundle",
   "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
   "webOfflineNoMatch": "No web bundle matches this keyword.",
-  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}",
+  "webOfflineTitle": "Веб без сети",
+  "webOfflineSubtitle": "Офлайн-веб-бандлы (.i4ubnd/.zip) — чтение без сети, ручное обновление.",
+  "webOfflineAddFromFile": "Добавить из файла",
+  "webOfflineDelete": "Удалить бандл",
+  "webOfflineOpen": "Открыть",
+  "webOfflineImported": "Веб-бандл импортирован: {value0}",
+  "webOfflineInvalid": "Недействительный веб-бандл (отсутствует manifest или неверная контрольная сумма).",
+  "webOfflineImportFailed": "Не удалось импортировать веб-бандл: {value0}",
+  "webOfflineStartFailed": "Не удалось запустить офлайн-веб-бандл",
+  "webOfflineChmHint": "Формат .chm требует конвертации инструментом перед открытием — создайте бандл .i4ubnd/.zip и импортируйте его.",
+  "webOfflineDeleteConfirm": "Удалить бандл «{value0}» с устройства? Он больше не будет доступен для чтения офлайн.",
+  "webOfflineDeleteTitle": "Удалить веб-бандл",
+  "webOfflineEmpty": "Веб-бандлов пока нет. Нажмите «Добавить из файла», чтобы импортировать бандл .i4ubnd/.zip.",
+  "webOfflineNoMatch": "Нет веб-бандлов, соответствующих этому ключевому слову.",
+  "webOfflineOpenFailed": "Не удалось открыть веб-бандл: {value0}"
 }

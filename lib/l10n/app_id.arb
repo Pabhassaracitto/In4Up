@@ -663,5 +663,20 @@
   "webOfflineDeleteTitle": "Delete web bundle",
   "webOfflineEmpty": "No web bundles yet. Tap «Add from file» to import a .i4ubnd/.zip bundle.",
   "webOfflineNoMatch": "No web bundle matches this keyword.",
-  "webOfflineOpenFailed": "Could not open the web bundle: {value0}"
+  "webOfflineOpenFailed": "Could not open the web bundle: {value0}",
+  "webOfflineTitle": "Web offline",
+  "webOfflineSubtitle": "Paket web offline (.i4ubnd/.zip) — baca tanpa jaringan, pembaruan manual.",
+  "webOfflineAddFromFile": "Tambah dari file",
+  "webOfflineDelete": "Hapus paket",
+  "webOfflineOpen": "Buka",
+  "webOfflineImported": "Paket web diimpor: {value0}",
+  "webOfflineInvalid": "Paket web tidak valid (manifest hilang atau ceksum tidak cocok).",
+  "webOfflineImportFailed": "Tidak dapat mengimpor paket web: {value0}",
+  "webOfflineStartFailed": "Tidak dapat memulai paket web offline",
+  "webOfflineChmHint": "Format .chm perlu dikonversi dengan alat sebelum dibuka — buat paket .i4ubnd/.zip lalu impor.",
+  "webOfflineDeleteConfirm": "Hapus paket «{value0}» dari perangkat? Paket tidak akan bisa dibaca offline lagi.",
+  "webOfflineDeleteTitle": "Hapus paket web",
+  "webOfflineEmpty": "Belum ada paket web. Ketuk «Tambah dari file» untuk mengimpor paket .i4ubnd/.zip.",
+  "webOfflineNoMatch": "Tidak ada paket web yang cocok dengan kata kunci ini.",
+  "webOfflineOpenFailed": "Tidak dapat membuka paket web: {value0}"
 }

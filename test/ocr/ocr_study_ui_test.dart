@@ -169,7 +169,7 @@ void main() {
       if (action == 'stale') provider.loadFromString('Newer document.');
       if (action == 'failure') await tester.runAsync(source.delete);
       if (action == 'cancel') {
-        await tester.tap(find.byType(OutlinedButton));
+        await tester.tap(find.byKey(const ValueKey('ocr-preview-cancel')));
       } else {
         await tester.tap(find.byIcon(Icons.save_alt));
       }

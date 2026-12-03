@@ -527,6 +527,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
+                        key: const ValueKey('ocr-preview-cancel'),
                         onPressed: () => Navigator.of(context).pop(),
                         child: const Text('Hủy'),
                       ),

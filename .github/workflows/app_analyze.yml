@@ -1929,7 +1929,7 @@ jobs:
             python3 - <<'PYLOG'
           import pathlib
           text = pathlib.Path('mlkit_language_test.log').read_text()
-          for marker in ('[E]', 'Error:', 'Expected:', 'Failed to load'):
+          for marker in ('EXCEPTION CAUGHT', '[E]', 'Error:', 'Expected:', 'Failed to load'):
               pos = text.find(marker)
               if pos >= 0:
                   msg = text[max(0, pos - 400):pos + 6000]

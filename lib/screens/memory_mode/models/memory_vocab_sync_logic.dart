@@ -11,8 +11,11 @@ import '../../../models/word_entry.dart';
 import 'memory_item.dart';
 import 'memory_stage.dart';
 
-/// Khóa chuẩn hóa để đối sánh từ/cụm giữa hai kho (không phân biệt hoa thường).
-String normalizeVocabKey(String raw) => raw.trim().toLowerCase();
+/// Khóa chuẩn hóa để đối sánh từ/cụm giữa hai kho (không phân biệt hoa thường,
+/// giữ khoảng trắng đơn giữa các từ để không trộn lẫn cụm từ nhiều từ; đặt tên
+/// riêng để không đụng `normalizeVocabKey` đơn-token của `in4up_core`).
+String normalizeRememberEntryKey(String raw) =>
+    raw.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
 
 /// Thống kê hợp nhất không trùng lặp giữa [VocabularyProvider] và [MemoryController].
 class RememberUnifiedCounts {
@@ -215,14 +218,14 @@ RememberUnifiedCounts computeUnifiedRememberCounts({
   final clock = now ?? DateTime.now();
   final vocabByKey = <String, WordEntry>{};
   for (final entry in vocabWords) {
-    final key = normalizeVocabKey(entry.word);
+    final key = normalizeRememberEntryKey(entry.word);
     if (key.isEmpty) continue;
     vocabByKey.putIfAbsent(key, () => entry);
   }
 
   final memoryByKey = <String, MemoryItem>{};
   for (final item in memoryItems) {
-    final key = normalizeVocabKey(item.word);
+    final key = normalizeRememberEntryKey(item.word);
     if (key.isEmpty) continue;
     memoryByKey.putIfAbsent(key, () => item);
   }

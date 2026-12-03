@@ -130,6 +130,7 @@ void main() {
       expect(service, contains('ensureHeadlessAsr()'));
       expect(service, contains('headlessAsr?.feed(buffer, count)'));
       expect(service, contains('CabinHeadlessAsr.fromConfigFile'));
+      expect(asr, contains('fromConfigFile'));
     });
 
     test('P1-lite — Dart ghi asr_config.json + đọc cờ orphan', () {

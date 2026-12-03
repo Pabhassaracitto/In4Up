@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/features/ocr/ocr_flow.dart';
@@ -125,7 +126,9 @@ void main() {
       ))!;
       addTearDown(() => root.delete(recursive: true));
       final source = (await tester.runAsync(
-        () => File('${root.path}/synthetic.png').writeAsBytes([1]),
+        () => File(
+          '${root.path}/synthetic.png',
+        ).writeAsBytes(img.encodePng(img.Image(width: 2, height: 2))),
       ))!;
       final study = OcrStudyDocument(
         title: 'Synthetic',
@@ -172,11 +175,12 @@ void main() {
       }
       await tester.pumpAndSettle();
       // Real filesystem operations may finish outside the fake frame clock.
-      await tester.runAsync(() async {
-        for (var i = 0; i < 50 && loaded == null; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      });
+      for (var i = 0; i < 100 && loaded == null; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
       expect(loaded, action == 'accept');
       expect(accepted, action == 'accept');

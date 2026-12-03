@@ -345,7 +345,7 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
                     color: Colors.white70,
                     padding: EdgeInsets.zero,
                     constraints:
-                        const BoxConstraints(minWidth: 38, minHeight: 38),
+                        const BoxConstraints(minWidth: 40, minHeight: 40),
                   ),
                   IconButton(
                     key: const Key('understand-inspector-next'),
@@ -355,7 +355,7 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
                     color: Colors.white70,
                     padding: EdgeInsets.zero,
                     constraints:
-                        const BoxConstraints(minWidth: 38, minHeight: 38),
+                        const BoxConstraints(minWidth: 40, minHeight: 40),
                   ),
                 ],
                 if (widget.onPlaySentence != null)
@@ -461,7 +461,7 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
           }
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 34),
+          constraints: const BoxConstraints(minHeight: 40),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -620,7 +620,7 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
                       color: Colors.white70,
                       padding: EdgeInsets.zero,
                       constraints:
-                          const BoxConstraints(minWidth: 38, minHeight: 38),
+                          const BoxConstraints(minWidth: 40, minHeight: 40),
                     ),
                   ],
                 ),

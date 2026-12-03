@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/shadowing/models/shadowing_result.dart';
 import 'package:in4up/features/shadowing/providers/shadowing_provider.dart';
 import 'package:in4up/features/shadowing/services/lrc_ab_suggestions.dart';
+import 'package:in4up/features/word_lookup/services/word_insight_service.dart';
 import 'package:in4up/models/audio_queue_item.dart';
 import 'package:in4up/models/text_item.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
@@ -12,8 +13,11 @@ import 'package:in4up/providers/soundlist_provider.dart';
 import 'package:in4up/providers/text_provider.dart';
 import 'package:in4up/providers/waveform_provider.dart';
 import 'package:in4up/screens/listen_mode/listen_mode_screen.dart';
+import 'package:in4up/screens/memory_mode/controllers/memory_controller.dart';
 import 'package:in4up/screens/understand_mode/understand_mode_screen.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
+import 'package:in4up/screens/understand_mode/widgets/inline_sentence_inspector.dart';
+import 'package:in4up_ai/in4up_ai.dart';
 import 'package:in4up_stt/stt_lrc_converter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -356,5 +360,95 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+  });
+
+  testWidgets('ADR-0069 D5 (P2.1): tapping active lyric opens InlineSentenceInspector (Words + Plant clip + Grammar + Sara inline)', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(() {
+      InlineSentenceInspector.wordResolverOverride = null;
+      InlineSentenceInspector.sentenceAnalyzerOverride = null;
+    });
+
+    final memController = MemoryController();
+    var waited = Duration.zero;
+    while (!memController.isLoaded) {
+      const delay = Duration(milliseconds: 5);
+      waited += delay;
+      if (waited > const Duration(seconds: 5)) {
+        fail('MemoryController load timeout');
+      }
+      await tester.runAsync(() => Future<void>.delayed(delay));
+    }
+
+    InlineSentenceInspector.wordResolverOverride = (word) async => WordInsight(
+          word: word,
+          ipa: '/ˈmaɪnd.fəl.nəs/',
+          meaning: 'Chánh niệm tỉnh giác',
+          partOfSpeech: 'noun',
+        );
+    InlineSentenceInspector.sentenceAnalyzerOverride = (sentence) async =>
+        AiAnalysis.fromJson({
+          'summary': 'Giải thích câu ngay tại chỗ.',
+          'grammar': {
+            'subject': 'AI',
+            'verb': 'line',
+            'object': '17',
+            'pattern': 'NP',
+            'explanation_vi': 'Cấu trúc danh ngữ ngắn gọn.',
+          },
+          'success': true,
+        }, sentence);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<PlayerProvider>.value(value: player),
+          ChangeNotifierProvider<UnderstandProvider>.value(value: understand),
+          ChangeNotifierProvider<KaraokeSettingsProvider>.value(value: karaoke),
+          ChangeNotifierProvider<TextProvider>.value(value: text),
+          ChangeNotifierProvider<WaveformProvider>.value(value: waveform),
+          ChangeNotifierProvider<SoundlistProvider>.value(value: soundlist),
+          ChangeNotifierProvider<ShadowingProvider>.value(value: shadowing),
+          ChangeNotifierProvider<LocaleProvider>.value(value: locale),
+          ChangeNotifierProvider<MemoryController>.value(value: memController),
+        ],
+        child: const MaterialApp(home: Scaffold(body: UnderstandModeScreen())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byKey(const ValueKey('karaoke-line-17')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.byKey(const Key('understand-inline-inspector')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('inspector-word-0')));
+    await tester.pump();
+    expect(find.text('Chánh niệm tỉnh giác'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('understand-inspector-plant-word')),
+    );
+    await tester.tap(find.byKey(const Key('understand-inspector-plant-word')));
+    await tester.pump();
+    expect(memController.allItems.length, 1);
+    expect(memController.allItems.first.audioPath, 'https://example.test/audio.mp3');
+    expect(memController.allItems.first.audioStart, const Duration(seconds: 17));
+    expect(memController.allItems.first.audioEnd, const Duration(seconds: 18));
+
+    await tester.tap(find.byKey(const Key('understand-inspector-mode-grammar')));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('understand-inspector-mode-sara')));
+    await tester.pump();
+    expect(find.text('Giải thích câu ngay tại chỗ.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    memController.dispose();
   });
 }

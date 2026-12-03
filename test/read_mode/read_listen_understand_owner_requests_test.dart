@@ -289,8 +289,8 @@ void main() {
           File('lib/screens/memory_mode/painters/garden_painter.dart')
               .readAsStringSync();
 
-      // Loa cục bộ trên từng thẻ gọi speakOnce, còn công tắc toàn cục nằm ở TopBar.
-      expect(cardWidget, contains('MemoryVocabAudio.instance.speakOnce(word)'));
+      // Loa cục bộ trên từng thẻ gọi speakItem (ưu tiên đoạn cắt gốc + fallback speakOnce), còn công tắc toàn cục nằm ở TopBar.
+      expect(cardWidget, contains('MemoryVocabAudio.instance.speakItem(item'));
       expect(cardWidget, isNot(contains('MemoryVocabAudio.instance.toggleFor')));
       expect(topBar, contains("Key('memory-top-auto-read')"));
       expect(topBar, contains("Key('memory-top-review-settings')"));
@@ -467,6 +467,83 @@ void main() {
       expect(
         AppUITranslations.translate('Nghe TTS', 'ja'),
         'TTS再生',
+      );
+    });
+  });
+
+  group('ADR-0069 / PLAN-063 — Gói P2 (Inline Sentence Inspector & Native Audio Clips)', () {
+    test('P2.1 & P2.2: nối InlineSentenceInspector trong Tab Hiểu (0% xung đột karaoke_*) + phát đoạn cắt gốc & mở nguồn 1 chạm trên Thẻ Nhớ', () {
+      final understandScreen =
+          File('lib/screens/understand_mode/understand_mode_screen.dart')
+              .readAsStringSync();
+      final inspector =
+          File('lib/screens/understand_mode/widgets/inline_sentence_inspector.dart')
+              .readAsStringSync();
+      final wordDetail =
+          File('lib/screens/memory_mode/sheets/word_detail_sheet.dart')
+              .readAsStringSync();
+      final presenter =
+          File('lib/screens/memory_mode/widgets/flashcard_presenter.dart')
+              .readAsStringSync();
+      final audioService =
+          File('lib/screens/memory_mode/services/memory_vocab_audio.dart')
+              .readAsStringSync();
+      final launcher =
+          File('lib/screens/memory_mode/services/memory_source_launcher.dart')
+              .readAsStringSync();
+
+      // P2.1: Inline Sentence Inspector neo gọn trong understand_mode.
+      expect(understandScreen, contains('InlineSentenceInspector('));
+      expect(understandScreen, contains("Key('understand-toggle-inspector')"));
+      expect(inspector, contains("Key('understand-inline-inspector')"));
+      expect(inspector, contains("Key('understand-inspector-plant-word')"));
+      expect(inspector, contains('StructureSection('));
+
+      // P2.2: Ưu tiên phát đoạn cắt gốc [audioStart..audioEnd] + fallback BCP-47 TTS + 1-tap reopen.
+      expect(audioService, contains('Future<bool> speakItem('));
+      expect(audioService, contains('resolveBcp47LanguageTag('));
+      expect(wordDetail, contains("Key('memory-detail-play-clip')"));
+      expect(wordDetail, contains("Key('memory-detail-open-source')"));
+      expect(presenter, contains("Key('memory-flashcard-play-clip')"));
+      expect(presenter, contains("Key('memory-flashcard-open-source')"));
+      expect(launcher, contains('ShellNavigationRequest.openUnderstand()'));
+    });
+
+    test('Quy tắc vàng #5 — toàn bộ chuỗi mới của Design 2 P2 phủ đủ 8 ngôn ngữ ưu tiên', () {
+      const locales = ['en', 'hi', 'zh', 'zh_TW', 'si', 'my', 'th', 'ja'];
+      const keys = [
+        'Nghe câu gốc',
+        'Đọc TTS',
+        'Mở đoạn nghe',
+        'Mở nguồn Tipiṭaka',
+        'Giải phẫu câu',
+        'Từ & Cụm',
+        'Ngữ pháp',
+        'Hỏi Sara',
+        'Gieo vào Vườn Nhớ',
+        'Gieo cả câu',
+        'Đã gieo vào Vườn Nhớ kèm ngữ cảnh câu',
+        'Giải thích tại chỗ',
+        'Mở hội thoại đầy đủ',
+      ];
+      for (final key in keys) {
+        final entry = generatedPriorityNativePack[key];
+        expect(entry, isNotNull, reason: 'Thiếu pack cho "$key"');
+        for (final locale in locales) {
+          expect(
+            (entry![locale] ?? '').trim().isNotEmpty,
+            isTrue,
+            reason: '"$key" thiếu locale $locale',
+          );
+        }
+      }
+      expect(
+        AppUITranslations.translate('Giải phẫu câu', 'en'),
+        'Sentence Inspector',
+      );
+      expect(
+        AppUITranslations.translate('Nghe câu gốc', 'ja'),
+        '元の音声クリップを再生',
       );
     });
   });

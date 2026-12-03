@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/models/tipitaka_source_anchor.dart';
 import 'package:in4up/models/vocab_context.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/screens/memory_mode/models/garden_row_layout.dart';
+import 'package:in4up/screens/memory_mode/models/memory_context_audio_logic.dart';
 import 'package:in4up/screens/memory_mode/models/memory_item.dart';
 import 'package:in4up/screens/memory_mode/models/memory_stage.dart';
 import 'package:in4up/screens/memory_mode/models/memory_vocab_sync_logic.dart';
+import 'package:in4up/screens/understand_mode/models/sentence_inspector_logic.dart';
 import 'package:in4up/screens/understand_mode/models/understand_input_mode.dart';
 
 void main() {
@@ -242,6 +245,83 @@ void main() {
       expect(sentences[1].sourceIndex, 3);
       expect(sentences[1].text, 'Second line.');
       expect(sentences[1].translation, 'Dòng hai.');
+    });
+  });
+
+  group('ADR-0069 D3/D5 (P2.1 & P2.2) — Sentence Inspector & Native Audio Clip logic', () {
+    test('tokenizeInspectableWords and computeSentenceClipRange preserve exact offsets and LRC bounds', () {
+      const sentence = "Don't lose mindfulness, chánh niệm!";
+      final spans = tokenizeInspectableWords(sentence);
+      expect(spans.map((s) => s.surface).toList(), [
+        "Don't",
+        'lose',
+        'mindfulness',
+        'chánh',
+        'niệm',
+      ]);
+      for (final s in spans) {
+        expect(sentence.substring(s.startOffset, s.endOffset), s.surface);
+      }
+
+      final range = computeSentenceClipRange(
+        timestamps: const [
+          Duration(seconds: 5),
+          Duration(seconds: 11),
+        ],
+        index: 0,
+      );
+      expect(range.start, const Duration(seconds: 5));
+      expect(range.end, const Duration(seconds: 11));
+    });
+
+    test('VocabContext.fromAudioClip, resolveMemoryAudioClip, BCP-47 & Golden Rule #3 source descriptors', () {
+      final now = DateTime(2026, 12, 2, 16, 0);
+      final clipCtx = VocabContext.fromAudioClip(
+        audioPath: '/audio/retreat.mp3',
+        sourceTitle: 'Retreat Talk',
+        start: const Duration(seconds: 12),
+        end: const Duration(seconds: 17),
+        surroundingText: 'Serenity arises in silence.',
+        lineIndex: 4,
+      );
+      final roundTrip = VocabContext.fromJson(clipCtx.toJson());
+      expect(roundTrip.hasAudioClip, isTrue);
+      expect(roundTrip.audioStartDuration, const Duration(seconds: 12));
+      expect(roundTrip.audioEndDuration, const Duration(seconds: 17));
+
+      final entry = WordEntry(
+        id: 'w-p2',
+        word: 'serenity',
+        meaning: 'Sự thanh tịnh',
+        language: 'ja',
+        contexts: [roundTrip],
+        tipitakaAnchors: const [
+          TipitakaSourceAnchor(
+            sourceDatabaseId: 'db1',
+            bookId: 1,
+            bookCode: 'dn1',
+            segmentId: 10,
+            reference: 'DN 1',
+            paragraphNo: 10,
+            startOffset: 0,
+            endOffset: 8,
+            selectedText: 'serenity',
+          ),
+        ],
+      );
+
+      final planted = buildMemoryItemFromWordEntry(entry, now: now);
+      expect(planted.hasAudioClip, isTrue);
+      expect(planted.audioStart, const Duration(seconds: 12));
+      expect(planted.audioEnd, const Duration(seconds: 17));
+
+      final resolvedClip = resolveMemoryAudioClip(planted, entry: entry);
+      expect(resolvedClip?.formattedRange, '00:12 – 00:17');
+      expect(resolveBcp47LanguageTag(entry.language), 'ja-JP');
+
+      final sourceDesc = resolveMemorySourceDescriptor(planted, entry: entry);
+      expect(sourceDesc?.kind, MemorySourceKind.audioClip);
+      expect(sourceDesc?.actionLabel, 'Mở đoạn nghe');
     });
   });
 }

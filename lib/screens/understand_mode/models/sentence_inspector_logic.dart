@@ -6,6 +6,9 @@
 // Karaoke Đồng bộ lẫn chế độ Văn bản độc lập (Text-only), hoàn toàn không sửa
 // vào cụm tệp `karaoke_*` dùng chung với Tab Nghe.
 
+import '../../../models/subtitle_visibility.dart';
+import '../../../providers/karaoke_settings_provider.dart';
+
 /// Ba góc nhìn chuyên sâu bên trong Inline Sentence Inspector.
 enum SentenceInspectorTab {
   words,
@@ -136,4 +139,25 @@ int resolveActiveInspectorIndex({
     return fallbackCurrentIndex;
   }
   return 0;
+}
+
+/// Chốt chặn #2 (LISTEN-DESIGN3-01 × Design 2):
+/// Tab Nghe giữ nguyên `KaraokeSettingsProvider` gốc (2 trục Gốc × Dịch + các
+/// preset «Luyện nghe» / «Chép chính tả»). Khi sang Tab Hiểu:
+///   - Dòng gốc LUÔN hiển thị rõ (`SubtitleVisibility.clear`) để các preset ẩn
+///     hoặc làm mờ bên Tab Nghe không bao giờ làm trống hay nhoè Tab Hiểu.
+///   - Lớp Dịch có pill điều khiển riêng bên Tab Hiểu ([translationOverride]):
+///     khi `null` thì kế thừa ý định bật/tắt bản dịch nhưng luôn hiển thị rõ
+///     (`clear`); khi khác `null` thì bật/tắt độc lập mà không ghi đè cấu hình
+///     của Tab Nghe.
+KaraokeStyle resolveUnderstandKaraokeStyle(
+  KaraokeStyle listenStyle, {
+  bool? translationOverride,
+}) {
+  final showTranslation = translationOverride ?? listenStyle.showTranslation;
+  return listenStyle.copyWith(
+    sourceVisibility: SubtitleVisibility.clear,
+    translationVisibility:
+        showTranslation ? SubtitleVisibility.clear : SubtitleVisibility.hidden,
+  );
 }

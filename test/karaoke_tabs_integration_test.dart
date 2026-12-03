@@ -5,6 +5,7 @@ import 'package:in4up/features/shadowing/providers/shadowing_provider.dart';
 import 'package:in4up/features/shadowing/services/lrc_ab_suggestions.dart';
 import 'package:in4up/features/word_lookup/services/word_insight_service.dart';
 import 'package:in4up/models/audio_queue_item.dart';
+import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:in4up/models/text_item.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
 import 'package:in4up/providers/locale_provider.dart';
@@ -450,5 +451,83 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     memController.dispose();
+  });
+
+  testWidgets('LISTEN-DESIGN3-01 × Design 2 (Chốt chặn #1 & #2): Dictation/Listen hide presets never blank Tab Hiểu, independent translation pill preserves Tab Nghe provider, and active-line tap does not seek', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 680));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    // Giả lập người dùng bật preset «Chép chính tả» (ẩn gốc + ẩn dịch) ở Tab Nghe.
+    await tester.runAsync(
+      () => karaoke.update(
+        karaoke.style.copyWith(
+          sourceVisibility: SubtitleVisibility.hidden,
+          translationVisibility: SubtitleVisibility.hidden,
+        ),
+      ),
+    );
+
+    final translatedDoc = _PlainTextStub([
+      TextItem(
+        id: 't17',
+        content: 'AI line 17',
+        translation: 'Dòng AI số 17 bản dịch rõ',
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<PlayerProvider>.value(value: player),
+          ChangeNotifierProvider<UnderstandProvider>.value(value: understand),
+          ChangeNotifierProvider<KaraokeSettingsProvider>.value(value: karaoke),
+          ChangeNotifierProvider<TextProvider>.value(value: translatedDoc),
+          ChangeNotifierProvider<WaveformProvider>.value(value: waveform),
+          ChangeNotifierProvider<SoundlistProvider>.value(value: soundlist),
+          ChangeNotifierProvider<ShadowingProvider>.value(value: shadowing),
+          ChangeNotifierProvider<LocaleProvider>.value(value: locale),
+        ],
+        child: const MaterialApp(home: Scaffold(body: UnderstandModeScreen())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Chốt chặn #2: dù Tab Nghe đang «Chép chính tả» (hidden/hidden), Tab Hiểu
+    // vẫn hiển thị rõ câu gốc qua karaoke RichText (không trống, không icon ẩn).
+    expect(
+      find.byKey(const ValueKey('karaoke-line-17')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('AI line 17', findRichText: true), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
+    expect(find.text('Dòng AI số 17 bản dịch rõ'), findsNothing);
+
+    // Bật pill «Bản dịch» riêng của Tab Hiểu → hiện bản dịch rõ ở Tab Hiểu
+    // nhưng KHÔNG ghi đè cấu hình «Chép chính tả» của Tab Nghe.
+    await tester.tap(find.byKey(const Key('understand-toggle-translation')));
+    await tester.pump();
+    expect(find.text('Dòng AI số 17 bản dịch rõ'), findsOneWidget);
+    expect(karaoke.style.sourceVisibility, SubtitleVisibility.hidden);
+    expect(karaoke.style.translationVisibility, SubtitleVisibility.hidden);
+
+    // Chốt chặn #1: chạm dòng ĐANG phát (line 17) mở Inspector tại chỗ, KHÔNG seek;
+    // chạm dòng khác (line 18) mới seek.
+    final seeksBefore = audio.seeks.length;
+    await tester.tap(find.byKey(const ValueKey('karaoke-line-17')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.byKey(const Key('understand-inline-inspector')), findsOneWidget);
+    expect(audio.seeks.length, seeksBefore);
+
+    await tester.tap(find.byKey(const ValueKey('karaoke-line-18')));
+    await tester.pump();
+    expect(audio.seeks.length, greaterThan(seeksBefore));
+    expect(audio.seeks.last, const Duration(seconds: 18));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    translatedDoc.dispose();
   });
 }

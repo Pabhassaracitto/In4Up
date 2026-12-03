@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/shadowing/models/shadowing_result.dart';
@@ -5,6 +7,7 @@ import 'package:in4up/features/shadowing/providers/shadowing_provider.dart';
 import 'package:in4up/features/shadowing/services/lrc_ab_suggestions.dart';
 import 'package:in4up/features/word_lookup/services/word_insight_service.dart';
 import 'package:in4up/models/audio_queue_item.dart';
+import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:in4up/models/text_item.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
 import 'package:in4up/providers/locale_provider.dart';
@@ -190,6 +193,47 @@ void main() {
       );
       expect(lastWithoutTrack.start, const Duration(seconds: 15));
       expect(lastWithoutTrack.end, const Duration(seconds: 19));
+    });
+
+    test('Chốt chặn #2 & #4 (LISTEN-DESIGN3-01 × Design 2): resolveUnderstandKaraokeStyle keeps Tab Hiểu clear while karaoke_* stays 0% coupled', () {
+      const dictationPreset = KaraokeStyle(
+        sourceVisibility: SubtitleVisibility.hidden,
+        translationVisibility: SubtitleVisibility.hidden,
+      );
+      final inUnderstand = resolveUnderstandKaraokeStyle(dictationPreset);
+      expect(inUnderstand.sourceVisibility, SubtitleVisibility.clear);
+      expect(inUnderstand.translationVisibility, SubtitleVisibility.hidden);
+
+      final toggledTrans = resolveUnderstandKaraokeStyle(
+        dictationPreset,
+        translationOverride: true,
+      );
+      expect(toggledTrans.sourceVisibility, SubtitleVisibility.clear);
+      expect(toggledTrans.translationVisibility, SubtitleVisibility.clear);
+
+      const listenBlurPreset = KaraokeStyle(
+        sourceVisibility: SubtitleVisibility.blurred,
+        translationVisibility: SubtitleVisibility.blurred,
+      );
+      final unblurredInUnderstand =
+          resolveUnderstandKaraokeStyle(listenBlurPreset);
+      expect(unblurredInUnderstand.sourceVisibility, SubtitleVisibility.clear);
+      expect(
+        unblurredInUnderstand.translationVisibility,
+        SubtitleVisibility.clear,
+      );
+
+      // Chốt chặn #4: karaoke_transcript_view.dart & karaoke_lyrics_line.dart
+      // hoàn toàn không bị nhồi InlineSentenceInspector / StructureSection.
+      for (final path in [
+        'lib/widgets/karaoke_transcript_view.dart',
+        'lib/widgets/karaoke_lyrics_line.dart',
+      ]) {
+        final src = File(path).readAsStringSync();
+        expect(src, isNot(contains('InlineSentenceInspector')));
+        expect(src, isNot(contains('StructureSection')));
+        expect(src, isNot(contains('understand_mode')));
+      }
     });
   });
 

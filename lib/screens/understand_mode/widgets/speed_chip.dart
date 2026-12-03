@@ -31,7 +31,7 @@ class SpeedChip extends StatelessWidget {
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           child: Center(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
               decoration: BoxDecoration(
                 color: isNormal
                     ? Colors.white.withValues(alpha: 0.06)
@@ -52,12 +52,17 @@ class SpeedChip extends StatelessWidget {
                     color: isNormal ? Colors.white70 : activeColor,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    context.uiText('${speed.toStringAsFixed(1)}x'),
-                    style: TextStyle(
-                      color: isNormal ? Colors.white70 : activeColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      context.uiText('${speed.toStringAsFixed(1)}x'),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isNormal ? Colors.white70 : activeColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],

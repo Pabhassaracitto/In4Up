@@ -82,6 +82,10 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
   bool _inspectorExpanded = false;
   int? _inspectedSyncLineIndex;
 
+  // Chốt chặn #2 (LISTEN-DESIGN3-01 × Design 2): pill bật/tắt bản dịch độc lập
+  // của Tab Hiểu (không ghi đè KaraokeSettingsProvider của Tab Nghe).
+  bool? _understandTranslationOverride;
+
   @override
   void initState() {
     super.initState();
@@ -531,11 +535,35 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 children: [
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: _buildInspectorToolbarToggle(
-                        toggleKey: const Key('understand-toggle-inspector'),
-                      ),
+                    child: Consumer<KaraokeSettingsProvider>(
+                      builder: (context, karaoke, _) {
+                        final effectiveShowTranslation =
+                            _understandTranslationOverride ??
+                                karaoke.style.showTranslation;
+                        return Row(
+                          children: [
+                            Flexible(
+                              child: _buildInspectorToolbarToggle(
+                                toggleKey:
+                                    const Key('understand-toggle-inspector'),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: _buildUnderstandTranslationToggle(
+                                active: effectiveShowTranslation,
+                                onToggle: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() {
+                                    _understandTranslationOverride =
+                                        !effectiveShowTranslation;
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                   IconButton(
@@ -585,7 +613,11 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                             currentLineIndex: provider.currentLineIndex,
                             currentWordIndex: provider.currentWordIndex,
                             wordsForLine: provider.wordsForLine,
-                            style: karaoke.style,
+                            style: resolveUnderstandKaraokeStyle(
+                              karaoke.style,
+                              translationOverride:
+                                  _understandTranslationOverride,
+                            ),
                             autoFollow: _autoScroll,
                             translationForLine: (line) => resolveLrcTranslation(
                               textProvider.lines,
@@ -1052,8 +1084,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                       : Colors.white70,
                 ),
                 const SizedBox(width: 5),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 150),
+                Flexible(
                   child: Text(
                     'Giải phẫu câu',
                     maxLines: 1,
@@ -1065,6 +1096,53 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                       fontWeight: _inspectorExpanded
                           ? FontWeight.w700
                           : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUnderstandTranslationToggle({
+    required bool active,
+    required VoidCallback onToggle,
+  }) {
+    return Material(
+      color: active
+          ? AppColors.accentUnderstand.withValues(alpha: 0.18)
+          : Colors.white.withValues(alpha: 0.05),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: const Key('understand-toggle-translation'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onToggle,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.translate_rounded,
+                  size: 15,
+                  color: active ? AppColors.accentUnderstand : Colors.white70,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    'Bản dịch',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? Colors.white : Colors.white70,
+                      fontSize: 12,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -1334,7 +1412,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Row(
             key: const Key('understand-studio-5slot-bar'),
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -1384,93 +1462,100 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 onPressed: () => player.forward10(),
               ),
               // Slot 4: Lặp A–B (chạm: đặt A -> đặt B -> mở sheet; giữ: xóa/hướng dẫn)
-              Tooltip(
-                message: context.uiText(
-                  player.isLooping
-                      ? 'Chạm tinh chỉnh · Nhấn giữ để tắt lặp'
-                      : hasPendingA
-                          ? 'Chạm để đặt điểm B'
-                          : 'Đặt lặp A–B (nhấn giữ xem hướng dẫn)',
-                ),
-                child: GestureDetector(
-                  key: const Key('understand-studio-ab-loop'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    if (player.isLooping) {
-                      showLoopControlSheet(context, player);
-                    } else if (player.pendingLoopA != null) {
+              Flexible(
+                child: Tooltip(
+                  message: context.uiText(
+                    player.isLooping
+                        ? 'Chạm tinh chỉnh · Nhấn giữ để tắt lặp'
+                        : hasPendingA
+                            ? 'Chạm để đặt điểm B'
+                            : 'Đặt lặp A–B (nhấn giữ xem hướng dẫn)',
+                  ),
+                  child: GestureDetector(
+                    key: const Key('understand-studio-ab-loop'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (player.isLooping) {
+                        showLoopControlSheet(context, player);
+                      } else if (player.pendingLoopA != null) {
+                        HapticFeedback.mediumImpact();
+                        player.setLoopPointB(player.state.position);
+                      } else {
+                        HapticFeedback.selectionClick();
+                        player.setLoopPointA(player.state.position);
+                      }
+                    },
+                    onLongPress: () {
                       HapticFeedback.mediumImpact();
-                      player.setLoopPointB(player.state.position);
-                    } else {
-                      HapticFeedback.selectionClick();
-                      player.setLoopPointA(player.state.position);
-                    }
-                  },
-                  onLongPress: () {
-                    HapticFeedback.mediumImpact();
-                    if (player.isLooping || player.pendingLoopA != null) {
-                      player.clearLoopPoints();
-                    } else {
-                      _showSetLoopGuide(context);
-                    }
-                  },
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(minWidth: 44, minHeight: 44),
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: player.isLooping
-                              ? const Color(0xFF4CAF50).withValues(alpha: 0.18)
-                              : hasPendingA
-                                  ? AppColors.accentUnderstand
-                                      .withValues(alpha: 0.18)
-                                  : Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
+                      if (player.isLooping || player.pendingLoopA != null) {
+                        player.clearLoopPoints();
+                      } else {
+                        _showSetLoopGuide(context);
+                      }
+                    },
+                    child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minWidth: 44, minHeight: 44),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
                             color: player.isLooping
-                                ? const Color(0xFF4CAF50)
-                                    .withValues(alpha: 0.45)
+                                ? const Color(0xFF4CAF50).withValues(alpha: 0.18)
                                 : hasPendingA
                                     ? AppColors.accentUnderstand
-                                        .withValues(alpha: 0.45)
-                                    : AppColors.borderSubtle,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.repeat_rounded,
-                              size: 15,
+                                        .withValues(alpha: 0.18)
+                                    : Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
                               color: player.isLooping
-                                  ? const Color(0xFF66BB6A)
+                                  ? const Color(0xFF4CAF50)
+                                      .withValues(alpha: 0.45)
                                   : hasPendingA
                                       ? AppColors.accentUnderstand
-                                      : Colors.white70,
+                                          .withValues(alpha: 0.45)
+                                      : AppColors.borderSubtle,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              player.isLooping
-                                  ? context.uiText('${player.loopCount}x')
-                                  : hasPendingA
-                                      ? 'A → B'
-                                      : 'A–B',
-                              style: TextStyle(
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.repeat_rounded,
+                                size: 15,
                                 color: player.isLooping
                                     ? const Color(0xFF66BB6A)
                                     : hasPendingA
                                         ? AppColors.accentUnderstand
                                         : Colors.white70,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  player.isLooping
+                                      ? context.uiText('${player.loopCount}x')
+                                      : hasPendingA
+                                          ? 'A → B'
+                                          : 'A–B',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: player.isLooping
+                                        ? const Color(0xFF66BB6A)
+                                        : hasPendingA
+                                            ? AppColors.accentUnderstand
+                                            : Colors.white70,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1478,9 +1563,11 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 ),
               ),
               // Slot 5: Tốc độ phát
-              SpeedChip(
-                speed: player.state.speed,
-                onTap: () => showSpeedControlSheet(context, player),
+              Flexible(
+                child: SpeedChip(
+                  speed: player.state.speed,
+                  onTap: () => showSpeedControlSheet(context, player),
+                ),
               ),
             ],
           ),

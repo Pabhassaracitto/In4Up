@@ -20,6 +20,10 @@
 #include <sstream>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <dlfcn.h>  // dladdr/dlopen/dlerror — dò libsea_g2p_rs.so (PSRC-G2P-LOAD)
+#endif
+
 namespace fs = std::filesystem;
 
 namespace {
@@ -60,6 +64,98 @@ const char * find_g2p_library(const fs::path & folder) {
         if (file_exists((folder / *name).c_str())) return *name;
     }
     return nullptr;
+}
+
+/// Thư mục chứa CHÍNH `libvieneu_tts.so`. Trên Android (`useLegacyPackaging =
+/// true` ⇒ .so được giải nén) đây là `nativeLibraryDir` của app — nơi Gradle
+/// đặt `libsea_g2p_rs.so` từ jniLibs. Trả rỗng nếu lib nạp thẳng từ APK
+/// (`base.apk!/lib/...`) hoặc không xác định được.
+fs::path own_library_dir() {
+#if defined(_WIN32)
+    return {};
+#else
+    Dl_info info{};
+    if (dladdr(reinterpret_cast<const void *>(&own_library_dir), &info) != 0 &&
+        info.dli_fname != nullptr) {
+        fs::path self(info.dli_fname);
+        if (self.is_absolute()) {
+            fs::path dir = self.parent_path();
+            std::error_code ec;
+            if (fs::is_directory(dir, ec)) return dir;
+        }
+    }
+    return {};
+#endif
+}
+
+/// Kết quả dò SEA-G2P: `path` (tuyệt đối nếu biết) để truyền
+/// `vieneu_v3_turbo.g2p_library`; `ok=false` kèm `error` = chuỗi `dlerror()`
+/// của từng ứng viên.
+struct G2pLibraryResolution {
+    bool ok = false;
+    std::string path;
+    std::string error;
+};
+
+/// PSRC-G2P-LOAD (beta 1.34.0, lỗi máy thật "could not load the sea-g2p
+/// library by name"): KHÔNG phó mặc audio.cpp `dlopen` theo TÊN rồi nuốt mất
+/// lý do. Thứ tự dò (cái nào `dlopen` được trước thì dùng):
+///   1. cạnh model (người dùng tự chép — giữ hành vi cũ, ưu tiên cao nhất);
+///   2. cạnh `libvieneu_tts.so` (= nativeLibraryDir, nơi APK đóng gói sẵn);
+///   3. theo tên (linker namespace của app).
+/// Mỗi ứng viên được `dlopen` THỬ ngay tại đây để bắt `dlerror()` (thiếu file,
+/// sai căn trang 16 KB, thiếu symbol…) — audio.cpp sẽ `dlopen` lại cùng file
+/// (đếm tham chiếu, không nạp hai lần). Handle được giữ mở suốt đời process.
+G2pLibraryResolution resolve_g2p_library(const fs::path & model_dir) {
+    G2pLibraryResolution result;
+    std::vector<std::string> candidates;
+    for (const fs::path & dir : {model_dir, own_library_dir()}) {
+        if (const char * name = find_g2p_library(dir)) {
+            candidates.push_back((dir / name).u8string());
+        }
+    }
+    for (const char * const * name = kG2pLibCandidates; *name; ++name) {
+        candidates.emplace_back(*name);
+    }
+#if defined(_WIN32)
+    // Windows: giữ hành vi cũ — chỉ override khi có .so/.dll cạnh model.
+    result.ok = true;
+    if (const char * name = find_g2p_library(model_dir)) {
+        result.path = (model_dir / name).u8string();
+    }
+    return result;
+#else
+    for (const std::string & candidate : candidates) {
+        dlerror();  // xoá lỗi cũ
+        void * handle = dlopen(candidate.c_str(), RTLD_LAZY | RTLD_LOCAL);
+        if (handle == nullptr) {
+            const char * why = dlerror();
+            if (!result.error.empty()) result.error += " | ";
+            result.error += candidate + ": " + (why ? why : "dlopen trả về NULL");
+            continue;
+        }
+        void * abi = dlsym(handle, "sea_g2p_abi_version");
+        if (abi == nullptr) {
+            // Lib build thiếu `--features capi` (bản PyO3) ⇒ audio.cpp cũng sẽ từ chối.
+            if (!result.error.empty()) result.error += " | ";
+            result.error += candidate +
+                            ": thiếu symbol sea_g2p_abi_version (phải build "
+                            "--no-default-features --features capi)";
+            dlclose(handle);
+            continue;
+        }
+        result.ok = true;
+        result.path = candidate;
+        Dl_info info{};
+        if (dladdr(abi, &info) != 0 && info.dli_fname != nullptr &&
+            fs::path(info.dli_fname).is_absolute() &&
+            file_exists(info.dli_fname)) {
+            result.path = info.dli_fname;  // đường dẫn tuyệt đối thật
+        }
+        return result;  // giữ handle mở (cố ý)
+    }
+    return result;
+#endif
 }
 
 /// Kiểm tra file ref_codes / embedding có nội dung hợp lệ (không phải
@@ -423,10 +519,24 @@ extern "C" VIENEU_TTS_API vieneu_tts_handle vieneu_tts_create(
     // file từ điển `sea_g2p.bin` nằm cạnh model. Nếu người dùng vẫn đặt lib
     // cạnh model (cách cũ) thì ưu tiên đường dẫn tuyệt đối đó.
     if (file_exists(g2p_dict_path.u8string().c_str())) {
-        if (const char * g2p_lib = find_g2p_library(folder)) {
+        // PSRC-G2P-LOAD: dò + `dlopen` thử TRƯỚC, truyền đường dẫn tuyệt đối;
+        // hỏng thì báo nguyên văn `dlerror()` thay cho "by name" mơ hồ.
+        const G2pLibraryResolution g2p = resolve_g2p_library(folder);
+        if (!g2p.ok) {
+            ctx->last_error =
+                "vieneu_tts_create: không nạp được thư viện SEA-G2P "
+                "(libsea_g2p_rs.so) — bản cài thiếu hoặc hỏng thư viện chuyển "
+                "chữ→phoneme; cài lại APK bản có đóng gói lib này. Chi tiết: " +
+                g2p.error;
+            g_last_error = ctx->last_error;
+            delete ctx;
+            audiocpp_options_free(session_options);
+            return nullptr;
+        }
+        if (!g2p.path.empty()) {
             audiocpp_options_set(session_options,
                                  "vieneu_v3_turbo.g2p_library",
-                                 (folder / g2p_lib).u8string().c_str());
+                                 g2p.path.c_str());
         }
         audiocpp_options_set(session_options,
                              "vieneu_v3_turbo.g2p_dict_file",

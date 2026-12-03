@@ -239,6 +239,11 @@ jobs:
               || { echo "::error::Thiếu $lib trong APK"; exit 1; }
           done
 
+      # PSRC-G2P-LOAD: cùng script với workflow phát hành — thêm kiểm symbol
+      # C ABI của SEA-G2P và căn trang 16 KB (Android 15+).
+      - name: Verify VieNeu native libs (symbol SEA-G2P + căn trang 16 KB)
+        run: bash scripts/ci/verify_vieneu_native_libs.sh build/app/outputs/flutter-apk/*.apk
+
       # PSRC-171: audio.cpp v0.9.4 KHÔNG nhúng model_specs/*.json vào
       # libaudiocpp.so (chỉ khi AUDIOCPP_DEPLOYMENT_BUILD=ON, mặc định OFF) ⇒
       # engine chết ở "model spec not found for family 'vietneu_tts'" và UI báo

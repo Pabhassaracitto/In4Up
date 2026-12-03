@@ -1,7 +1,7 @@
 # ADR-0074 — Nhận dạng ngôn ngữ ML Kit như tầng hỗ trợ Auto
 
 - Ngày: 2026-12-03.
-- Trạng thái: triển khai theo yêu cầu owner, **chờ code review, CI và QA thiết bị**.
+- Trạng thái: triển khai theo yêu cầu owner, **CI xanh, chờ code review và QA thiết bị**.
 - Nguồn: owner yêu cầu lưu khảo sát ML Kit và tiến hành đề xuất chốt.
 - Kế hoạch: [PLAN-064](../plans/PLAN-064-mlkit-learning-pipeline.md).
 - Card: `MLKIT-LANG-001`.
@@ -79,7 +79,8 @@ Không để classifier sửa nguồn người dùng đã chọn hoặc tự t�
 - `test/translation/auto_language_integration_test.dart`: service Auto/explicit,
   document Auto/pinned, same-language guard, mixed lines, cancel/new document/
   pin trong khi đợi; wiring pin TTS epoch (không giả là playback test thật).
-- Hai suite nối vào job `Read actions + mixed-language tests` của app_analyze.
+- Hai suite nối vào job `Read actions + mixed-language tests` và job độc lập
+  `mlkit-language-regressions` của app_analyze.
 - Chạy lại hồi quy nguồn dịch, locale và TTS hiện có; QA thiết bị theo PLAN-064.
 
 ## Nguồn tham khảo
@@ -96,3 +97,7 @@ Không để classifier sửa nguồn người dùng đã chọn hoặc tự t�
   chống double-click; thêm test đổi đích. CI đầu resolve/analyze/web compile
   qua, TTS test có marker signature đồng bộ cũ; sửa marker theo async và
   thêm job ML Kit riêng (không phụ thuộc các bước legacy phía trước).
+- 2026-12-03 | `96231be` | CI app_analyze run 47185237985 **success 6/6**,
+  gồm hai suite mới, source explicit/Auto, mixed, Edge TTS/routing và hồi quy
+  OCR/PDF/Read/locale/Knowledge/review-audio/web compile. Chưa build native
+  Android/iOS hoặc QA máy thật; không đồng nhất CI host với nghiệm thu model.

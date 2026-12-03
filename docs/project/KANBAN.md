@@ -8,7 +8,7 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code, chờ CI/review/QA | ADR-0074, PLAN-064, `dcb4357`, run 47183584788 |
+| MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code + CI 6/6 xanh, chờ review/QA thiết bị | ADR-0074, PLAN-064, `96231be`, run 47185237985 |
 | MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 📋 proposed — có prompt bàn giao, chưa chạy agent | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
 | MLKIT-SCRIPT-001 | OCR Chinese + Devanagari optional, Latin mặc định | 📋 proposed — có prompt bàn giao, chưa code | PLAN-064 §4, `PROMPT_AGENT_MLKIT_OCR_SCRIPTS.md` |
 | MLKIT-GENAI-001 | Khảo sát GenAI như engine optional sau pipeline nền | 📋 proposed — chưa bật AICore/GenAI | PLAN-064 §5 |
@@ -11203,7 +11203,7 @@ rename class công khai vì private identifier là library-scoped:
 - **Trạng thái:** ✅ done — **chờ nghiệm thu máy thật**.
 
 ### MLKIT-LANG-001 — Auto language identification bổ trợ dịch/TTS
-- **Trạng thái:** doing — đã code và viết tests, chờ CI/review/QA Android+iOS.
+- **Trạng thái:** doing — code + CI 6/6 xanh (`96231be`, run 47185237985), chờ review/QA Android+iOS.
 - **Nguồn:** owner 2026-12-03, chấp thuận tiến hành đề xuất ML Kit.
 - **Kế hoạch / ADR:** PLAN-064 §2, ADR-0074.
 - **Phạm vi:** bundled language-ID 0.14.0 lazy Android/iOS, confidence/margin,
@@ -11216,6 +11216,7 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | owner yêu cầu thực hiện.
   - 2026-12-03 | 19:18 UTC | proposed→doing | agent `arena/2e233497-in4up` | implementation `dcb4357`, tests và workflow wiring; chưa nghiệm thu thiết bị.
   - 2026-12-03 | 19:29 UTC | doing→doing | agent `arena/2e233497-in4up` | run 47183584788 resolve/analyze/web qua; TTS source-scan dùng marker signature sync cũ sau khi resolver thành async. Sửa marker, thêm busy/cancel/double-click/target tests và job ML Kit độc lập; chờ CI lại.
+  - 2026-12-03 | 19:38 UTC | doing→doing | agent `arena/2e233497-in4up` | `96231be`: app_analyze run 47185237985 **success 6/6**, gồm ML Kit riêng, wide analyze/Rule 5/OCR/PDF/TTS/Read, Knowledge, Vocabulary, review-audio và web compile không publish. Read translation regression cũng xanh; Docs stats guard cần refresh số liệu README sau thêm code/card/ADR. Chưa QA máy thật/native build/binary delta.
 
 ### MLKIT-STUDY-001 — Quét sách thành bài học và giữ đúng nguồn
 - **Trạng thái:** proposed — đã xuất prompt, chưa triển khai/khởi chạy agent.

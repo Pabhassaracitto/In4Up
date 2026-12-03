@@ -19946,6 +19946,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'เปิดข้อความที่เลือกใน Text Studio',
     'ja': '選択範囲を Text Studio で開く',
   },
+  'Mở đoạn nghe': {
+    'en': 'Open audio segment',
+    'zh': '打开音频片段',
+    'zh_TW': '開啟音訊片段',
+    'hi': 'ऑडियो खंड खोलें',
+    'si': 'ශ්‍රව්‍ය කොටස විවෘත කරන්න',
+    'my': 'အသံအပိုင်းကို ဖွင့်ရန်',
+    'th': 'เปิดช่วงเสียงต้นฉบับ',
+    'ja': '音声区間を開く',
+  },
   'Mở đáp án, chép lại đúng chính tả 1 vòng rồi làm lại ngay cùng câu để khóa chính xác mặt chữ.': {
     'en': 'Reveal the answer, copy it once with correct spelling, then immediately retry the same sentence to reinforce its written form.',
     'zh': '打开答案，按正确拼写抄一遍，然后立刻重做同一句，把字形锁住。',

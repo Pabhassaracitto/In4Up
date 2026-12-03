@@ -11,7 +11,6 @@ import 'package:in4up/providers/locale_provider.dart';
 import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/providers/soundlist_provider.dart';
 import 'package:in4up/providers/text_provider.dart';
-import 'package:in4up/providers/vocabulary_bridge.dart';
 import 'package:in4up/providers/waveform_provider.dart';
 import 'package:in4up/screens/memory_mode/controllers/memory_controller.dart';
 import 'package:in4up/screens/understand_mode/models/sentence_inspector_logic.dart';
@@ -269,7 +268,6 @@ void main() {
     tearDown(() async {
       InlineSentenceInspector.wordResolverOverride = null;
       InlineSentenceInspector.sentenceAnalyzerOverride = null;
-      VocabularyBridge.reset();
       player.dispose();
       await Future<void>.delayed(Duration.zero);
       memoryController.dispose();

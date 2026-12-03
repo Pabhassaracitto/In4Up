@@ -100,7 +100,7 @@ void main() {
     expect(document.translationSourceIsPinned, isFalse);
   });
 
-  for (final action in ['cancel', 'new-document', 'pin-source']) {
+  for (final action in ['cancel', 'new-document', 'pin-source', 'target']) {
     test('$action during identification cannot apply a stale result', () async {
       service.dispose();
       final pending = Completer<List<LanguageCandidate>>();
@@ -113,6 +113,10 @@ void main() {
       document.translationServiceForTest = service;
       final request = document.translateLine(0);
       await started.future;
+      expect(document.isTranslating, isTrue);
+      // A second click while identifying must not start a competing run.
+      await document.translateLine(0);
+      expect(engine.calls, 0);
       switch (action) {
         case 'cancel':
           document.cancelTranslation();
@@ -121,6 +125,9 @@ void main() {
           document.resetTranslationForNewDocument();
           document.lines..clear()..add(TextItem(id: 'new', content: 'New document'));
           break;
+        case 'target':
+          await document.setTranslationTargetLanguage('JA', retranslateExisting: false);
+          break;
         case 'pin-source':
           await document.setTranslationSourceLanguage('DE', retranslateExisting: false);
           break;
@@ -128,6 +135,7 @@ void main() {
       pending.complete(french);
       await request;
       expect(engine.calls, 0);
+      expect(document.isTranslating, isFalse);
       expect(document.lines.single.translation, isNull);
       if (action == 'pin-source') {
         expect(document.translationSourceLanguage.translationCode, 'DE');

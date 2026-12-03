@@ -8,6 +8,10 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code, chờ CI/review/QA | ADR-0074, PLAN-064, `dcb4357`, run 47183584788 |
+| MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 📋 proposed — có prompt bàn giao, chưa chạy agent | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
+| MLKIT-SCRIPT-001 | OCR Chinese + Devanagari optional, Latin mặc định | 📋 proposed — có prompt bàn giao, chưa code | PLAN-064 §4, `PROMPT_AGENT_MLKIT_OCR_SCRIPTS.md` |
+| MLKIT-GENAI-001 | Khảo sát GenAI như engine optional sau pipeline nền | 📋 proposed — chưa bật AICore/GenAI | PLAN-064 §5 |
 | VOCAB-MASTERY-001 | Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn | 🔨 doing (CI sau rebase xanh; chờ review/thiết bị và output) | ADR-0025, [PR #149](https://github.com/Pabhassaracitto/In4Up/pull/149), [run 42413018969](https://github.com/Pabhassaracitto/In4Up/actions/runs/42413018969) trên `fde949a` |
 | READ-UI-121 | Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA | 🔨 doing (code + ADR-0024 + test pin; chờ CI + nghiệm thu máy 360×640) | [ADR-0024](../adr/0024-doc-tab-khoi-phuc-thanh-cong-cu-va-tu-cuon.md), PLAN-044, rebase 251e `95f9e2f` |
 | PLAN-039 | Tab Nghe: queue phiên, chuyển bài và phát liên tiếp | 🔨 doing — CI code tích hợp xanh, chờ CI PR, review và nghiệm thu thiết bị | [review](PLAN-039-review.md), nền 251e `de52915` |
@@ -11197,3 +11201,51 @@ rename class công khai vì private identifier là library-scoped:
 - **So với `1.33.0`:** APK 205,62 → **206,03 MB** (+0,41) · IPA 96,26 → **96,69 MB** (+0,43) · Linux 52,42 → **52,84 MB** (+0,42) · Windows 55,04 → **55,43 MB** (+0,39).
 - **Bài học hạ tầng:** job macOS arm64 có thể `cancelled` ngay cả khi *"the job was not acquired by Runner"* — **không phải lỗi code**; `gh run rerun --failed` giải quyết được (lần này cần **2 lần**).
 - **Trạng thái:** ✅ done — **chờ nghiệm thu máy thật**.
+
+### MLKIT-LANG-001 — Auto language identification bổ trợ dịch/TTS
+- **Trạng thái:** doing — đã code và viết tests, chờ CI/review/QA Android+iOS.
+- **Nguồn:** owner 2026-12-03, chấp thuận tiến hành đề xuất ML Kit.
+- **Kế hoạch / ADR:** PLAN-064 §2, ADR-0074.
+- **Phạm vi:** bundled language-ID 0.14.0 lazy Android/iOS, confidence/margin,
+  short/Pali guard, timeout/coalescing/LRU; nối service/Auto tài liệu và TTS
+  facade. Explicit source/locale bỏ qua classifier; desktop/web giữ heuristic.
+- **Bằng chứng:** `dcb4357`; hai suite auto_language_identifier và
+  auto_language_integration nối app_analyze run 47183584788 (chưa kết luận).
+- **Còn lại:** CI, review race/lifecycle, QA máy thật, binary delta/latency/pin.
+- **Lịch sử:**
+  - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | owner yêu cầu thực hiện.
+  - 2026-12-03 | 19:18 UTC | proposed→doing | agent `arena/2e233497-in4up` | implementation `dcb4357`, tests và workflow wiring; chưa nghiệm thu thiết bị.
+  - 2026-12-03 | 19:29 UTC | doing→doing | agent `arena/2e233497-in4up` | run 47183584788 resolve/analyze/web qua; TTS source-scan dùng marker signature sync cũ sau khi resolver thành async. Sửa marker, thêm busy/cancel/double-click/target tests và job ML Kit độc lập; chờ CI lại.
+
+### MLKIT-STUDY-001 — Quét sách thành bài học và giữ đúng nguồn
+- **Trạng thái:** proposed — đã xuất prompt, chưa triển khai/khởi chạy agent.
+- **Nguồn:** owner 2026-12-03, đề xuất chốt mục 2.
+- **Kế hoạch:** PLAN-064 §3/§6.
+- **Phạm vi:** audit hiện trạng OCR mới trước; draft nhiều trang, lỗi/hủy một
+  phần, sửa tay, nguồn bền, mở lại đúng ảnh/PDF page/rect; schema cần ADR review.
+- **Bàn giao:** `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md`; lane B sở hữu flow/draft,
+  không sửa OCR service/script, language-ID, PLAN/KANBAN/pubspec/version.
+- **Lịch sử:**
+  - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | lưu yêu cầu owner + prompt, chưa có bằng chứng code/CI.
+
+### MLKIT-SCRIPT-001 — OCR thêm Chinese và Devanagari có chọn lọc
+- **Trạng thái:** proposed — đã xuất prompt, chưa triển khai/khởi chạy agent.
+- **Nguồn:** owner 2026-12-03 cho phép tiến hành mở rộng 1–2 hệ chữ; Chinese +
+  Devanagari là phạm vi ban đầu điều phối đề xuất từ nhóm ưu tiên hiện có.
+- **Kế hoạch:** PLAN-064 §4/§6.
+- **Phạm vi:** script per request, Latin mặc định, model link Android/iOS đủ,
+  picker i18n/HIG, test file/files/bitmap, đánh giá dung lượng và QA mẫu thật.
+- **Bàn giao:** `PROMPT_AGENT_MLKIT_OCR_SCRIPTS.md`; lane A sở hữu OCR service/
+  script/native config; lane B nối flow sau khi contract sẵn sàng.
+- **Lịch sử:**
+  - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | lưu prompt và hợp đồng không tranh file; chưa có code/CI.
+
+### MLKIT-GENAI-001 — GenAI optional, chưa làm phụ thuộc nền
+- **Trạng thái:** proposed — chỉ lưu hướng sau P1–P3, chưa bật AICore/GenAI.
+- **Nguồn:** khảo sát owner yêu cầu lưu ngày 2026-12-03, đề xuất chốt mục 4.
+- **Kế hoạch:** PLAN-064 §5 — semantic search, Writing/Hiểu engine optional;
+  STT/TTS/dịch giọng nói chỉ sau benchmark và ma trận máy/ngôn ngữ/runtime.
+- **Ràng buộc:** không hứa VI/Pali Summarization, không mặc định embeddings
+  preview sẵn sàng production, không cloud fallback ngầm hoặc thay STT/TTS cũ.
+- **Lịch sử:**
+  - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | lưu kết luận có nguồn tài liệu; chưa có implementation.

@@ -97,6 +97,7 @@ mixin TranslationMixin on ChangeNotifier {
   }
 
   bool _isTranslating = false;
+  int? _preparingSourceRun;
   double _translationProgress = 0.0;
   String? _translationError;
   String _currentEngine = '';
@@ -316,7 +317,8 @@ mixin TranslationMixin on ChangeNotifier {
   }
 
   TranslationDisplayMode get translationDisplayMode => _translationDisplayMode;
-  bool get isTranslating => _isTranslating;
+  bool get isTranslating =>
+      _isTranslating || _preparingSourceRun == _translationRunId;
   double get translationProgress => _translationProgress;
   String? get translationError => _translationError;
   String get currentEngine => _currentEngine;
@@ -354,12 +356,23 @@ mixin TranslationMixin on ChangeNotifier {
     final run = _translationRunId;
     final sample = _languageSample;
     final service = _translationService;
-    final documentSource = await service.identifySourceLanguage(sample);
-    if (run != _translationRunId || sample != _languageSample) return false;
-    if (lineContent != null) {
-      await service.identifySourceLanguage(lineContent, fallback: documentSource);
+    _preparingSourceRun = run;
+    notifyListeners();
+    try {
+      final documentSource = await service.identifySourceLanguage(sample);
+      if (run != _translationRunId || sample != _languageSample) return false;
+      if (lineContent != null) {
+        await service.identifySourceLanguage(lineContent, fallback: documentSource);
+      }
+      return run == _translationRunId && sample == _languageSample;
+    } finally {
+      // A new run/disposal may already own the provider. Never notify or clear
+      // its busy state on behalf of this older native request.
+      if (run == _translationRunId && _preparingSourceRun == run) {
+        _preparingSourceRun = null;
+        notifyListeners();
+      }
     }
-    return run == _translationRunId && sample == _languageSample;
   }
 
   /// Nguồn dịch hiệu dụng của tài liệu: nguồn user GẮN (explicit) nếu có,
@@ -719,14 +732,15 @@ mixin TranslationMixin on ChangeNotifier {
   }
 
   Future<void> translateLine(int index) async {
-    if (_isTranslating) return;
+    if (isTranslating) return;
     if (index < 0 || index >= lines.length) return;
     final line = lines[index];
     if (line.content.trim().isEmpty) return;
     // PSRC-237: dịch lại một dòng khi đang đổi vai sẽ ghi đè văn bản gốc.
     if (_blockedByRoleSwap()) return;
 
-    if (!await _prepareAutoLanguageIdentification(line.content)) return;
+    if (!translationSourceIsPinned &&
+        !await _prepareAutoLanguageIdentification(line.content)) return;
     if (index >= lines.length || lines[index].content != line.content) return;
     final service = _translationService;
     final source = translationSourceLanguage;
@@ -801,7 +815,7 @@ mixin TranslationMixin on ChangeNotifier {
   }
 
   Future<void> translateAll({bool forceRetranslate = false}) async {
-    if (_isTranslating) return;
+    if (isTranslating) return;
     // PSRC-237: đang đổi vai ⇒ dòng dịch là văn bản GỐC, không dịch đè lên.
     // «Dịch lại tất cả» (ý định rõ ràng) được báo lý do; lượt dịch nền tự
     // động (phát song ngữ…) thì im lặng bỏ qua.
@@ -810,7 +824,8 @@ mixin TranslationMixin on ChangeNotifier {
       return;
     }
 
-    if (!await _prepareAutoLanguageIdentification(null)) return;
+    if (!translationSourceIsPinned &&
+        !await _prepareAutoLanguageIdentification(null)) return;
     final service = _translationService;
     final source = translationSourceLanguage;
     final target = translationTargetLanguage;

@@ -1896,3 +1896,51 @@ jobs:
           name: web-build-validation-log
           path: web_build_test.log
           if-no-files-found: ignore
+
+
+  # Keep MLKIT-LANG-001 executable even if an earlier legacy step in the wide
+  # job fails. Native behavior uses fake channels; no model/network required.
+  mlkit-language-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Auto language ID, source pinning and TTS routing regressions
+        run: |
+          set +e
+          flutter test -r expanded \
+            test/tts/auto_language_identifier_test.dart \
+            test/translation/auto_language_integration_test.dart \
+            test/translation_source_language_test.dart \
+            test/translation/mixed_language_test.dart \
+            test/tts/language_voice_routing_test.dart \
+            test/edge_tts_engine_test.dart > mlkit_language_test.log 2>&1
+          code=$?
+          cat mlkit_language_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 - <<'PYLOG'
+          import pathlib
+          text = pathlib.Path('mlkit_language_test.log').read_text()
+          for marker in ('[E]', 'Error:', 'Expected:', 'Failed to load'):
+              pos = text.find(marker)
+              if pos >= 0:
+                  msg = text[max(0, pos - 400):pos + 6000]
+                  msg = msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error title=ML Kit language regression::{msg}')
+          PYLOG
+          fi
+          exit "$code"
+      - name: Upload ML Kit language test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlkit-language-test-log
+          path: mlkit_language_test.log
+          if-no-files-found: ignore

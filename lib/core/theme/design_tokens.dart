@@ -288,10 +288,10 @@ abstract final class DesignTokens {
       titleSmall: style('titleSmall', primary),
       bodyLarge: style('bodyLarge', AppColors.textSecondary),
       bodyMedium: style('bodyMedium', AppColors.textSecondary),
-      bodySmall: style('bodySmall', AppColors.textTertiary),
+      bodySmall: style('bodySmall', AppColors.textMuted),
       labelLarge: style('labelLarge', AppColors.textSecondary),
       labelMedium: style('labelMedium', AppColors.textSecondary),
-      labelSmall: style('labelSmall', AppColors.textTertiary),
+      labelSmall: style('labelSmall', AppColors.textMuted),
     );
   }
 }

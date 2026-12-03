@@ -148,6 +148,30 @@ def check_sources() -> list[str]:
     return problems
 
 
+def check_symbols_exist() -> list[str]:
+    """Bắt lỗi "Member not found" trước khi CI biên dịch.
+
+    Đã từng lọt: design_tokens.dart dùng `AppColors.textTertiary` nhưng
+    AppColors chỉ có `textMuted` — Dart hợp lệ về cú pháp, chỉ đỏ khi biên
+    dịch. Kiểm ở đây thì biết ngay, không phải chờ 6 phút CI.
+    """
+    problems: list[str] = []
+    colors = (ROOT / "lib/core/theme/app_colors.dart").read_text()
+    have = set(re.findall(r"static const Color (\w+)", colors))
+    for rel in ("lib/core/theme/design_tokens.dart",
+                "lib/core/theme/app_theme.dart",
+                "lib/screens/main_shell.dart",
+                "lib/main_ui_gallery.dart"):
+        f = ROOT / rel
+        if not f.exists():
+            continue
+        used = set(re.findall(r"AppColors\.(\w+)", f.read_text()))
+        missing = sorted(used - have)
+        if missing:
+            problems.append(f"{rel}: AppColors không có {', '.join(missing)}")
+    return problems
+
+
 def check_text_theme() -> list[str]:
     """TextTheme phải đủ 15 slot — thiếu slot nào là slot đó rơi về Material."""
     src = (ROOT / "lib/core/theme/design_tokens.dart").read_text()
@@ -196,6 +220,7 @@ def main() -> int:
         "bảng màu (tương phản đo bằng số)": check_palette(),
         "màu Material ngoài bảng màu": check_sources(),
         "TextTheme đủ 15 slot": check_text_theme(),
+        "symbol màu có tồn tại": check_symbols_exist(),
     }
 
     # Ratchet: chỉ báo lỗi khi số vi phạm TĂNG so với baseline đã chốt.

@@ -263,7 +263,7 @@ class MemoryController extends ChangeNotifier {
     var changedCount = 0;
     final indexByKey = <String, int>{};
     for (var i = 0; i < _allItems.length; i++) {
-      final key = normalizeVocabKey(_allItems[i].word);
+      final key = normalizeRememberEntryKey(_allItems[i].word);
       if (key.isNotEmpty) {
         indexByKey.putIfAbsent(key, () => i);
       }
@@ -271,7 +271,7 @@ class MemoryController extends ChangeNotifier {
 
     for (final raw in pendingQueue) {
       final word = (raw['word'] as String? ?? '').trim();
-      final key = normalizeVocabKey(word);
+      final key = normalizeRememberEntryKey(word);
       if (key.isEmpty || indexByKey.containsKey(key)) continue;
       final startMs = raw['audioStart'] as int?;
       final endMs = raw['audioEnd'] as int?;
@@ -298,7 +298,7 @@ class MemoryController extends ChangeNotifier {
     }
 
     for (final entry in entries) {
-      final key = normalizeVocabKey(entry.word);
+      final key = normalizeRememberEntryKey(entry.word);
       if (key.isEmpty) continue;
 
       final existingIdx = indexByKey[key];

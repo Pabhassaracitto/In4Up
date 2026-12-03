@@ -28,7 +28,7 @@ import 'package:in4up_stt/tts/vieneu_model_files.dart';
 import 'package:in4up_stt/tts/vieneu_voice_import.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
-import 'language_detector.dart';
+import 'auto_language_identifier.dart';
 import 'reader_voice_preference.dart';
 import 'tts_candidate_router.dart';
 import 'tts_engine_order_merge.dart';
@@ -568,10 +568,11 @@ class TtsService extends ChangeNotifier {
     // `_awaitLineFinished` không tưởng nhầm là đang dùng giọng máy.
     _usingOfflineEngine = false;
     final lang = language == null
-        ? _resolveLanguage(text)
+        ? await _resolveLanguage(text)
         : language.toLowerCase() == 'auto'
-            ? LanguageDetector.detect(text)
+            ? (await AutoLanguageIdentifier.instance.detect(text)).ttsLocale
             : _normalizeRequestedLocale(language);
+    if (isStaleEpoch(epoch)) return;
     _detectedLanguage = lang;
 
     // 1. Cache: KHÔNG dò bằng engineId 'any' nữa.
@@ -1848,11 +1849,13 @@ class TtsService extends ChangeNotifier {
     return engines;
   }
 
-  String _resolveLanguage(String text) {
+  Future<String> _resolveLanguage(String text) async {
     if (_language != 'auto') {
       return _normalizeRequestedLocale(_language);
     }
-    if (_autoDetectLanguage) return LanguageDetector.detect(text);
+    if (_autoDetectLanguage) {
+      return (await AutoLanguageIdentifier.instance.detect(text)).ttsLocale;
+    }
     return AppLanguageCatalog.english.ttsLocale;
   }
 
@@ -2073,9 +2076,9 @@ class TtsService extends ChangeNotifier {
     if (trimmed.isEmpty) return null;
     await settingsReady;
     final lang = language == 'auto'
-        ? LanguageDetector.detect(trimmed)
+        ? (await AutoLanguageIdentifier.instance.detect(trimmed)).ttsLocale
         : language == null
-            ? _resolveLanguage(trimmed)
+            ? await _resolveLanguage(trimmed)
             : _normalizeRequestedLocale(language);
     final pref = preferenceFor(reader);
     final (_, candidates, edgeVoice) = await _route(lang, pref, reader != null);

@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/language/app_language.dart';
 import '../../models/learning_activity.dart';
 import '../../services/learning_activity_service.dart';
-import '../tts/language_detector.dart';
+import '../tts/auto_language_identifier.dart';
 import 'cache/translation_cache.dart';
 import 'engines/deeplx_endpoint.dart';
 import 'engines/deeplx_engine.dart';
@@ -56,7 +56,9 @@ class TranslationService extends ChangeNotifier {
     Glossary? glossary,
     bool? networkAvailable,
     SharedPreferences? preferences,
-  })  : _cache = TranslationCache(),
+    AutoLanguageIdentifier? languageIdentifier,
+  })  : languageIdentifier = languageIdentifier ?? AutoLanguageIdentifier.instance,
+        _cache = TranslationCache(),
         _engines = onlineEngines ?? <TranslationEngine>[],
         _offlineEngine = offlineEngine ?? OfflineEngine(),
         _mlkit = mlkitEngine ?? MlKitEngine(),
@@ -104,6 +106,7 @@ class TranslationService extends ChangeNotifier {
     Glossary? glossary,
     bool networkAvailable = false,
     SharedPreferences? preferences,
+    AutoLanguageIdentifier? languageIdentifier,
   }) {
     return TranslationService._(
       onlineEngines: onlineEngines,
@@ -113,8 +116,12 @@ class TranslationService extends ChangeNotifier {
       glossary: glossary ?? const Glossary(const <GlossaryEntry>[]),
       networkAvailable: networkAvailable,
       preferences: preferences,
+      languageIdentifier: languageIdentifier ??
+          AutoLanguageIdentifier(platformSupported: false),
     );
   }
+
+  final AutoLanguageIdentifier languageIdentifier;
 
   final TranslationCache _cache;
   final List<TranslationEngine> _engines;
@@ -514,8 +521,13 @@ class TranslationService extends ChangeNotifier {
     );
   }
 
-  AppLanguage detectSourceLanguage(String text) =>
-      LanguageDetector.detectLanguage(text);
+  AppLanguage detectSourceLanguage(String text, {AppLanguage? fallback}) =>
+      languageIdentifier.detectCached(text, fallback: fallback);
+
+  Future<AppLanguage> identifySourceLanguage(
+    String text, {
+    AppLanguage? fallback,
+  }) => languageIdentifier.detect(text, fallback: fallback);
 
   /// Làm ấm pipeline trước lượt dịch ĐẦU TIÊN của bong bóng dịch.
   ///
@@ -634,7 +646,7 @@ class TranslationService extends ChangeNotifier {
     final requestedSource =
         (sourceLang ?? _sourceLang).trim().replaceAll('_', '-').toUpperCase();
     final source = requestedSource == 'AUTO'
-        ? detectSourceLanguage(trimmed)
+        ? await identifySourceLanguage(trimmed)
         : AppLanguageCatalog.fromCode(requestedSource);
     final target = AppLanguageCatalog.fromCode(
       targetLang ?? _targetLang,

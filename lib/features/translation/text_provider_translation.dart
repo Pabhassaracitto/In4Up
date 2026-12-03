@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import '../../core/language/app_language.dart';
 import '../../models/text_item.dart';
 import '../../services/storage_service.dart';
-import '../tts/language_detector.dart';
 import 'cache/translation_cache.dart';
 import 'engines/translation_engine.dart';
 import 'line_role_swap.dart';
@@ -339,13 +338,28 @@ mixin TranslationMixin on ChangeNotifier {
   AppLanguage get translationTargetLanguage =>
       _translationService.targetLanguage;
 
-  AppLanguage get detectedSourceLanguage {
-    final sample = lines
-        .where((line) => line.content.trim().isNotEmpty)
-        .take(24)
-        .map((line) => line.content)
-        .join(' ');
-    return LanguageDetector.detectLanguage(sample);
+  String get _languageSample => lines
+      .where((line) => line.content.trim().isNotEmpty)
+      .take(24)
+      .map((line) => line.content)
+      .join(' ');
+
+  AppLanguage get detectedSourceLanguage =>
+      _translationService.detectSourceLanguage(_languageSample);
+
+  /// Warm only AUTO, never from a build/getter. A document/source/target edit
+  /// or cancellation during the native wait invalidates this preparation.
+  Future<bool> _prepareAutoLanguageIdentification(String? lineContent) async {
+    if (translationSourceIsPinned) return true;
+    final run = _translationRunId;
+    final sample = _languageSample;
+    final service = _translationService;
+    final documentSource = await service.identifySourceLanguage(sample);
+    if (run != _translationRunId || sample != _languageSample) return false;
+    if (lineContent != null) {
+      await service.identifySourceLanguage(lineContent, fallback: documentSource);
+    }
+    return run == _translationRunId && sample == _languageSample;
   }
 
   /// Nguồn dịch hiệu dụng của tài liệu: nguồn user GẮN (explicit) nếu có,
@@ -596,7 +610,9 @@ mixin TranslationMixin on ChangeNotifier {
   /// (XLAT-MLKIT-001: không để câu ngắn đổi tài liệu EN thành DE).
   AppLanguage _lineSourceFor(String content, AppLanguage documentSource) {
     if (translationSourceIsPinned) return documentSource;
-    return LanguageDetector.detectLanguage(content, fallback: documentSource);
+    return _translationService.detectSourceLanguage(
+      content, fallback: documentSource,
+    );
   }
 
   /// XLAT-MIX-001 (audit 1.h) — dòng này có mẩu nào KHÁC ngôn ngữ đích
@@ -645,18 +661,30 @@ mixin TranslationMixin on ChangeNotifier {
     required String targetCode,
     required bool skipCache,
   }) async {
+    final run = _translationRunId;
+    var appliedSource = translationSourceIsPinned
+        ? documentSource
+        : await service.identifySourceLanguage(content, fallback: lineSource);
+    if (run != _translationRunId) {
+      return (TranslationResult.failure(
+        original: content,
+        error: 'Translation cancelled',
+        engine: 'cancelled',
+        errorCode: 'cancelled',
+      ), appliedSource);
+    }
     var result = await service.translateText(
       content,
-      sourceLang: lineSource.translationCode,
+      sourceLang: appliedSource.translationCode,
       targetLang: targetCode,
       skipCache: skipCache,
     );
-    var appliedSource = lineSource;
     if (!result.isSuccess &&
         !translationSourceIsPinned &&
-        lineSource.translationCode != documentSource.translationCode &&
+        run == _translationRunId &&
+        appliedSource.translationCode != documentSource.translationCode &&
         (result.missingModelCodes ?? const <String>[])
-            .contains(lineSource.translationCode)) {
+            .contains(appliedSource.translationCode)) {
       final retry = await service.translateText(
         content,
         sourceLang: documentSource.translationCode,
@@ -698,6 +726,8 @@ mixin TranslationMixin on ChangeNotifier {
     // PSRC-237: dịch lại một dòng khi đang đổi vai sẽ ghi đè văn bản gốc.
     if (_blockedByRoleSwap()) return;
 
+    if (!await _prepareAutoLanguageIdentification(line.content)) return;
+    if (index >= lines.length || lines[index].content != line.content) return;
     final service = _translationService;
     final source = translationSourceLanguage;
     final target = translationTargetLanguage;
@@ -780,6 +810,7 @@ mixin TranslationMixin on ChangeNotifier {
       return;
     }
 
+    if (!await _prepareAutoLanguageIdentification(null)) return;
     final service = _translationService;
     final source = translationSourceLanguage;
     final target = translationTargetLanguage;

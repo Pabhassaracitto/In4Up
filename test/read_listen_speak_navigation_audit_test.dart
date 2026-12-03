@@ -67,6 +67,11 @@ void main() {
       expect(layout, contains('.clamp(_lrcMinHeight, 650.0)'));
       expect(layout, contains('displayHeight > maxH'));
       expect(layout, contains('_lrcHeight = normalized'));
+      // Design 3 — không gian sóng: khi rèm mở, sóng gói gọn ≤112dp,
+      // phần dư chuyển cho lời phụ đề (openFloor trước compactCurtain).
+      expect(layout, contains('const waveformOpenH = 112.0'));
+      expect(layout, contains('final openFloor = (listenViewportH'));
+      expect(layout, contains('if (displayHeight < openFloor)'));
       expect(signal, contains('widget.player.lrcJustGenerated'));
       expect(signal, contains('widget.onLrcGenerated()'));
     });

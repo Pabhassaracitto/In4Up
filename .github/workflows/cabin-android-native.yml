@@ -48,6 +48,7 @@ jobs:
             const val cabin_caption_expand = 6
             const val cabin_audio_headless_body = 7
             const val cabin_audio_resume_action = 8
+            const val cabin_audio_open_app = 9
           } }
           KOTLIN
           cat > "$RUNNER_TEMP/FlutterChannels.kt" <<'KOTLIN'
@@ -67,6 +68,8 @@ jobs:
           set +e
           kotlinc -classpath "$ANDROID_HOME/platforms/android-36/android.jar" \
             "$RUNNER_TEMP/CabinR.kt" "$RUNNER_TEMP/FlutterChannels.kt" \
+            android/app/src/main/kotlin/com/k2fsa/sherpa/onnx/*.kt \
+            android/app/src/main/kotlin/com/in4up/cabin/CabinHeadlessAsr.kt \
             android/app/src/main/kotlin/com/in4up/cabin/CabinSystemAudioPlugin.kt \
             android/app/src/main/kotlin/com/in4up/cabin/CabinCaptureRequestActivity.kt \
             android/app/src/main/kotlin/com/in4up/cabin/CabinSystemAudioService.kt \

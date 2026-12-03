@@ -19,7 +19,9 @@ void main() {
     final main = File('android/app/src/main/kotlin/com/in4up/MainActivity.kt').readAsStringSync();
     expect(plugin, contains('Settings.canDrawOverlays(activity)'));
     expect(plugin, contains('CabinSystemAudioService.cancelRequest()'));
-    expect(plugin, contains('queued.incrementAndGet() > 30'));
+    // CABIN-BG-RESUME-001 P1-lite — 120 packet ≈ 12s buffer: app ẩn (Dart
+    // bị throttle) không còn giết capture vì event_overflow.
+    expect(plugin, contains('queued.incrementAndGet() > 120'));
     expect(plugin, contains('sink?.endOfStream()'));
     expect(activity, contains('CabinSystemAudioService.isCurrent(requestId)'));
     expect(service, contains('WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY'));

@@ -8,4 +8,5 @@
     <string name="cabin_caption_expand">Expand captions</string>
     <string name="cabin_audio_headless_body">Recording without translation. Tap Resume to continue capture.</string>
     <string name="cabin_audio_resume_action">Resume capture</string>
+    <string name="cabin_audio_open_app">Reopen app</string>
 </resources>

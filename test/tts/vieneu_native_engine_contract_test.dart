@@ -78,12 +78,75 @@ void main() {
         wrapper.contains('"vieneu_v3_turbo.g2p_dict_file"'),
         isTrue,
       );
+      // PSRC-G2P-LOAD (beta 1.34.0, máy thật): KHÔNG phó mặc audio.cpp
+      // `dlopen` theo TÊN rồi nuốt lý do ("could not load the sea-g2p library
+      // by name"). Wrapper phải tự dò (cạnh model → cạnh libvieneu_tts.so =
+      // nativeLibraryDir → theo tên), `dlopen` thử, truyền đường dẫn TUYỆT ĐỐI
+      // và báo nguyên văn `dlerror()` khi hỏng.
       expect(
-        wrapper.contains('if (const char * g2p_lib = find_g2p_library(folder))'),
+        wrapper.contains(
+            'const G2pLibraryResolution g2p = resolve_g2p_library(folder);'),
         isTrue,
-        reason:
-            'Phải chỉ set g2p_library khi .so nằm cạnh model; còn lại để audio.cpp dlopen theo tên',
+        reason: 'create() phải dò SEA-G2P trước khi tạo session',
       );
+      expect(wrapper.contains('own_library_dir()'), isTrue,
+          reason: 'Phải tìm libsea_g2p_rs.so cạnh libvieneu_tts.so (jniLibs)');
+      expect(wrapper.contains('find_g2p_library(dir)'), isTrue,
+          reason: 'Lib người dùng chép cạnh model vẫn được ưu tiên');
+      expect(wrapper.contains('dlerror()'), isTrue,
+          reason: 'Lỗi nạp phải kèm lý do thật của linker');
+      expect(wrapper.contains('"sea_g2p_abi_version"'), isTrue,
+          reason: 'Phải từ chối bản build thiếu C ABI (PyO3)');
+      expect(
+        wrapper.contains('"vieneu_v3_turbo.g2p_library",') &&
+            wrapper.contains('g2p.path.c_str()'),
+        isTrue,
+        reason: 'Đường dẫn đã dò phải được truyền cho audio.cpp',
+      );
+    });
+
+    test('workflow PHÁT HÀNH chặn APK thiếu/hỏng lib VieNeu (PSRC-G2P-LOAD)', () {
+      const script = 'scripts/ci/verify_vieneu_native_libs.sh';
+      final body = _read(script);
+      for (final lib in <String>[
+        'libvieneu_tts.so',
+        'libaudiocpp.so',
+        'libsea_g2p_rs.so',
+      ]) {
+        expect(body.contains(lib), isTrue, reason: '$script phải kiểm $lib');
+      }
+      // Đúng 7 symbol audio.cpp `bind` trong text_frontend.cpp.
+      for (final sym in <String>[
+        'sea_g2p_abi_version',
+        'sea_g2p_last_error',
+        'sea_g2p_open',
+        'sea_g2p_close',
+        'sea_g2p_string_free',
+        'sea_g2p_phonemize',
+        'sea_g2p_normalize',
+      ]) {
+        expect(body.contains(sym), isTrue, reason: '$script phải kiểm $sym');
+      }
+      expect(body.contains('MIN_ALIGN=16384'), isTrue,
+          reason: 'Phải kiểm căn trang 16 KB (Android 15+)');
+
+      final release = _read('.github/workflows/build_final_complete.yml');
+      final verifyAt = release.indexOf('bash $script');
+      final releaseAt = release.indexOf('Push APKs to GitHub Release');
+      expect(verifyAt, greaterThan(0),
+          reason: 'build_final_complete.yml phải chạy $script — bản 1.34.0 '
+              'lên Release mà không ai kiểm libsea_g2p_rs.so');
+      expect(verifyAt, lessThan(releaseAt),
+          reason: 'Phải kiểm TRƯỚC khi đẩy APK lên Release');
+      expect(
+        release.contains(
+            'test -s android/app/src/main/jniLibs/arm64-v8a/libsea_g2p_rs.so'),
+        isTrue,
+        reason: 'Bước cargo-ndk phải fail nếu không tạo ra .so',
+      );
+
+      final engine = _read('.github/workflows/vieneu_engine_build.yml');
+      expect(engine.contains('bash $script'), isTrue);
     });
 
     test('hai submodule engine được khai báo trong .gitmodules', () {

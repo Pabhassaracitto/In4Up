@@ -8,7 +8,7 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| SARA-DOC-001 | Sara: mở lại PDF gần nhất, nền cho lệnh tài liệu có ngữ cảnh | 🔨 doing — P2a code/test, chờ CI và QA | ADR-0077 |
+| SARA-DOC-001 | Sara: mở lại PDF gần nhất, nền cho lệnh tài liệu có ngữ cảnh | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0077 |
 | SARA-ACTION-001 | Sara: action receipts, PDF thật, hủy và playback | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0076 |
 | MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code + CI 6/6 xanh, chờ review/QA thiết bị | ADR-0074, PLAN-064, `96231be`, run 47185237985 |
 | MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 🔨 doing — CI 6/6 xanh; chờ review/QA native | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
@@ -11288,7 +11288,7 @@ rename class công khai vì private identifier là library-scoped:
 - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu gom commit và giải quyết xung đột PR #280; dựng lại riêng delta Sara trên `6a60582`, giữ nguyên cập nhật nhánh đích. CI của head viết lại chờ chạy; không thay gate review/QA thiết bị.
 
 ### SARA-DOC-001 — Lệnh tài liệu theo ngữ cảnh, bắt đầu từ PDF gần nhất
-- **Trạng thái:** doing — P2a code/test; chờ CI/review và QA thiết bị.
+- **Trạng thái:** doing — P2a host CI 6/6 xanh; chờ review và QA thiết bị.
 - **Nguồn:** owner 2026-12-03 yêu cầu tiếp tục các phần sau Sara Action Reliability.
 - **ADR:** 0077; kế thừa action receipts/epoch/offline policy của ADR-0076.
 - **P2a:** lệnh VI/EN chính xác mở lại PDF cục bộ có lần mở gần nhất;
@@ -11299,3 +11299,5 @@ rename class công khai vì private identifier là library-scoped:
 - **Lịch sử:**
   - 2026-12-03 | created→proposed | agent `arena/2e233497-in4up` | owner yêu cầu tiếp tục các phần khác của kế hoạch.
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | P2a helper + shell/registry/policy + regression seams; chưa QA thiết bị.
+
+  - 2026-12-04 | 03:36 UTC | doing→doing | agent `arena/2e233497-in4up` | SARA-DOC-001: `19a2758`, app CI 47258674697 success 6/6 (gồm test Sara/PDF mới + web build), Docs 47258674582 success; chưa review/QA thiết bị.

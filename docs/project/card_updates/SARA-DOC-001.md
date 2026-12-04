@@ -30,3 +30,18 @@ Owner requested continuing after PR #280; not a request to ship preview ML Kit.
 Named-book resolution with explicit disambiguation; page commands bound to a
 live document; selected-text OCR/translation/vocabulary actions. ML Kit GenAI
 remains a separate optional experiment. No DSP/FFI/SRS/version/schema changes.
+
+## Verification update — 2026-12-04 03:36 UTC
+
+Application/test commit `19a2758cc887c30471e60649f63fbbc656fa4580` passed
+[app run 47258674697](https://github.com/Pabhassaracitto/In4Up/actions/runs/47258674697)
+**6/6 jobs**, including the complete mascot test directory (new recent-PDF
+filesystem/service/hub/controller/wiring cases), full-app analysis gate,
+locale regression suite and web build.
+[Docs guard 47258674582](https://github.com/Pabhassaracitto/In4Up/actions/runs/47258674582)
+also passed. Local generated priority pack, README measurements, Dart syntax
+parsing and whitespace checks passed.
+
+This supersedes the pending-CI note at creation. It does not close native/device
+bookmark/render QA or review; P2 as a whole remains incomplete. The follow-up
+verification commit changes project records only, not tested application code.

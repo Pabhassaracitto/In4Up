@@ -1837,3 +1837,7 @@ Package: `video_player: ^2.8.0` (Flutter official)
   generation bằng AI. Không thêm preview dependency hoặc release mới.
 - Lịch sử:
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | triển khai trên 251e `8fd6f2e`, giữ tab palette mới; tests mới và bằng chứng CI sẽ cập nhật sau khi chạy.
+
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | source/study app 47414126533 + 47414163285 success 6/6 trên `088ee08`; refresh lên 251e `caa7e8b` (`7346a42`), giữ Design guard và bảng màu. App/test tree giống bản xanh; chờ fresh integrated checks/review/native QA, không release.
+
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | `b71d175` fresh app 47416595846/47416604189 success 6/6 và docs/design guards xanh; tiếp tục refresh 251e `54a5d2e` để giữ dictionary media mới. ADR Sara chuyển 0081 (0080 đã thuộc từ điển), pack 4456×8; combined CI/review/native QA còn mở.

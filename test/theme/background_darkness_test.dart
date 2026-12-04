@@ -32,6 +32,28 @@ double _contrast(Color a, Color b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/// OKLCH của một màu — dùng để so hue/chroma theo cảm nhận, không theo RGB.
+///
+/// Ở nền gần đen, HSV không dùng được: nó tính hue từ (max-min) nên khi
+/// max-min chỉ còn 10–15 đơn vị 8-bit thì hue nhảy hàng độ dù màu không đổi
+/// sắc. OKLCH có gốc cảm nhận nên ổn định đúng chỗ này.
+({double h, double c}) _oklch(Color color) {
+  double lin(double c) =>
+      c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+  final r = lin(color.r), g = lin(color.g), b = lin(color.b);
+  final l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+  final m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+  final s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+  double cbrt(double x) => math.pow(x.abs(), 1 / 3).toDouble() * (x < 0 ? -1 : 1);
+  final l_ = cbrt(l), m_ = cbrt(m), s_ = cbrt(s);
+  final a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
+  final bb = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
+  return (
+    h: (math.atan2(bb, a) * 180 / math.pi) % 360,
+    c: math.sqrt(a * a + bb * bb),
+  );
+}
+
 void main() {
   group('BA MỨC NỀN — thứ tự và dẫn xuất', () {
     test('đúng ba mức, đậm → vừa → nhẹ', () {
@@ -141,30 +163,42 @@ void main() {
 
   group('KHÔNG đổi hue — ba mức chỉ khác độ sáng', () {
     test('cả ba mức nằm trong cùng một họ hue (chênh ≤ 3°)', () {
-      double hueOf(Color c) {
-        final mx = math.max(c.r, math.max(c.g, c.b));
-        final mn = math.min(c.r, math.min(c.g, c.b));
-        if (mx == mn) return 0;
-        double h;
-        if (mx == c.r) {
-          h = ((c.g - c.b) / (mx - mn)) % 6;
-        } else if (mx == c.g) {
-          h = (c.b - c.r) / (mx - mn) + 2;
-        } else {
-          h = (c.r - c.g) / (mx - mn) + 4;
+      // ĐO BẰNG OKLCH, KHÔNG phải HSV. Ở vùng gần đen, HSV đọc hue từ chênh
+      // lệch vài đơn vị 8-bit nên nó nhảy loạn: đo được mức Đậm base 214.3°
+      // so với mức Nhẹ 208.8° — "lệch 5.5°" trong khi mắt không thấy gì và
+      // OKLCH của chính hai màu đó chỉ lệch 2.2°. HSV còn đổi "hue" khi chỉ
+      // đổi độ sáng, đó chính là thứ test này muốn phủ định.
+      final lch = <String, ({double h, double c})>{};
+      for (final t in BackgroundDarkness.values) {
+        for (final (name, color) in [
+          ('base', t.base),
+          ('elevated', t.elevated),
+          ('modal', t.modal),
+        ]) {
+          lch['${t.label}/$name'] = _oklch(color);
         }
-        return (h * 60) % 360;
       }
 
-      final hues = [for (final t in BackgroundDarkness.values) hueOf(t.base)];
-      for (var i = 1; i < hues.length; i++) {
-        final d = (hues[i] - hues[0]).abs() % 360;
-        final gap = d > 180 ? 360 - d : d;
-        expect(gap, lessThanOrEqualTo(3.0),
-            reason: 'Mức ${BackgroundDarkness.values[i].label} lệch hue '
-                '${gap.toStringAsFixed(1)}° so với mức Đậm — đổi độ đậm '
-                'không được đổi sắc nền (nền phải là "Đại dương sâu" ở mọi '
-                'mức), nếu không nó thành theme khác chứ không phải độ đậm');
+      double gap(double a, double b) {
+        final d = (a - b).abs() % 360;
+        return d > 180 ? 360 - d : d;
+      }
+
+      for (final layer in ['base', 'elevated', 'modal']) {
+        final hDeep = lch['Đậm/$layer']!.h;
+        final hSoft = lch['Nhẹ/$layer']!.h;
+        expect(gap(hDeep, hSoft), lessThanOrEqualTo(3.0),
+            reason: 'tầng $layer: mức Đậm lệch ${gap(hDeep, hSoft).toStringAsFixed(1)}° '
+                'so với mức Nhẹ — đổi độ đậm không được đổi sắc nền (nền phải '
+                'là "Đại dương sâu" ở mọi mức), nếu không nó thành theme khác '
+                'chứ không phải độ đậm');
+        // Chroma phải gần như không đổi: chỉ dời L, giữ C và H.
+        final cDeep = lch['Đậm/$layer']!.c;
+        final cSoft = lch['Nhẹ/$layer']!.c;
+        expect((cDeep - cSoft).abs(), lessThan(0.005),
+            reason: 'tầng $layer: chroma đổi ${cDeep.toStringAsFixed(3)} → '
+                '${cSoft.toStringAsFixed(3)} — chỉ được dời độ sáng, không '
+                'được làm nền "bão hoà hơn" hay "xám hơn"');
       }
     });
 

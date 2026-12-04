@@ -11,6 +11,7 @@ import '../../../models/ipa_display_mode.dart';
 import '../../../providers/text_provider.dart';
 import '../../../services/ipa_styling.dart';
 import '../../../widgets/collapsible_action_bar.dart';
+import '../../../features/tts/vieneu_render/vieneu_render_screen.dart';
 import '../controllers/read_mode_controller.dart';
 import '../sheets/auto_split_sheet.dart';
 import '../sheets/read_settings_sheet.dart';
@@ -140,6 +141,18 @@ class ReadTopBar extends StatelessWidget {
             icon: Icons.view_quilt_outlined,
             onPressed: () => showReadDisplaySheet(context, controller: controller),
           ),
+          // PSRC-VIENEU-RENDER · ADR-0083: tạo trước bản nghe VieNeu (file +
+          // phụ đề theo câu) cho văn bản đang mở.
+          if (tp.lines.isNotEmpty)
+            CollapsibleAction(
+              label: context.uiText('Tạo bản đọc'),
+              icon: Icons.library_music_outlined,
+              onPressed: () => openVieneuRenderScreen(
+                context,
+                text: tp.lines.map((line) => line.content).join('\n'),
+                title: tp.currentDocument?.title,
+              ),
+            ),
           // 6) Cài đặt đọc
           CollapsibleAction(
             label: context.uiText('Cài đặt'),

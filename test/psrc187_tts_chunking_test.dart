@@ -152,6 +152,9 @@ void main() {
     test('giới hạn đoạn của Piper / online đúng như đã chốt', () {
       expect(kPiperTtsChunkChars, 280);
       expect(kOnlineTtsChunkChars, 600);
+      // PSRC-VIENEU-SPEED: VieNeu ~một câu/lượt (= text_chunk_size của
+      // audio.cpp) — trước đây 3000 ⇒ cả đoạn văn một lượt.
+      expect(kVieneuTtsChunkChars, 200);
     });
   });
 

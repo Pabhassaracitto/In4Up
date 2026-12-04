@@ -27,6 +27,10 @@ import 'reader_voice_tile.dart';
 import '../engines/tts_engine.dart';
 import '../piper_voice_prefs.dart';
 import '../tts_service.dart';
+import '../vieneu_render/vieneu_render_screen.dart';
+import 'vieneu_speed_panel.dart';
+import 'package:provider/provider.dart' show Provider;
+import '../../../providers/text_provider.dart';
 import '../../../services/saf_model_folder_service.dart';
 import '../tts_settings.dart';
 
@@ -69,6 +73,33 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
   void initState() {
     super.initState();
     AiProviderStore.instance.ensureLoaded();
+  }
+
+  /// PSRC-VIENEU-RENDER: tạo bản đọc cho văn bản đang mở ở tab Đọc. Chưa mở
+  /// văn bản nào ⇒ hướng dẫn nhẹ nhàng thay vì mở màn rỗng.
+  void _openVieneuRender() {
+    TextProvider? provider;
+    try {
+      provider = Provider.of<TextProvider>(context, listen: false);
+    } catch (_) {
+      provider = null; // màn cài đặt mở ngoài cây Provider (test/desktop)
+    }
+    if (provider == null || provider.lines.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            context.uiText('Mở một văn bản ở tab Đọc trước, rồi bấm «Tạo bản đọc».'),
+          ),
+        ),
+      );
+      return;
+    }
+    openVieneuRenderScreen(
+      context,
+      text: provider.lines.map((line) => line.content).join('\n'),
+      title: provider.currentDocument?.title,
+    );
   }
 
   bool _isLegacyHiddenEngine(TtsEngineInfo engine) {
@@ -200,6 +231,10 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
                 children: [
                   // Keep the voice control above the long model setup section.
                   const _VieneuVoicePicker(),
+                  const SizedBox(height: 10),
+                  // PSRC-VIENEU-SPEED / ADR-0083: tốc độ tạo giọng THẬT của
+                  // máy này + lối vào «Tạo bản đọc» (render trước rồi nghe).
+                  VieneuSpeedPanel(onCreateRendering: _openVieneuRender),
                   const SizedBox(height: 14),
                   _AppleSubDisclosureBar(
                     tapKey: const Key('tts-sub-vieneu-model'),

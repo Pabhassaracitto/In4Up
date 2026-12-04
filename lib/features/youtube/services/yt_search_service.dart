@@ -221,6 +221,74 @@ class YtSearchService {
     return const YtFetchResult(<YtSearchHit>[], YtFetchFailure.network);
   }
 
+  /// CURATED-001 — video của một PLAYLIST (quản trị viên đề xuất), keyless.
+  ///
+  /// Cùng 2 tầng như kênh: `youtube_explode_dart` → parse `ytInitialData` của
+  /// trang `/playlist?list=` (node `playlistVideoRenderer` có `videoId` +
+  /// `title` nên `collectVideoRenderers` bắt được).
+  Future<YtFetchResult> fetchPlaylistVideosResult(
+    String playlistId, {
+    int maxResults = 50,
+  }) async {
+    final id = playlistId.trim();
+    if (id.isEmpty) return const YtFetchResult.ok(<YtSearchHit>[]);
+
+    try {
+      final yt = yt_exp.YoutubeExplode();
+      try {
+        final videos =
+            await yt.playlists.getVideos(id).take(maxResults).toList();
+        if (videos.isNotEmpty) {
+          debugPrint('✅ playlist explode: ${videos.length} video của $id');
+          return YtFetchResult.ok(videos.map(_fromVideo).toList());
+        }
+      } finally {
+        yt.close();
+      }
+    } catch (e) {
+      debugPrint('playlist explode failed: $e');
+    }
+
+    try {
+      final resp = await http.get(
+        Uri.parse('https://www.youtube.com/playlist?list=$id'),
+        headers: {'User-Agent': _ua, 'Accept-Language': 'en'},
+      ).timeout(const Duration(seconds: 15));
+      if (resp.statusCode != 200) {
+        return const YtFetchResult(<YtSearchHit>[], YtFetchFailure.network);
+      }
+      if (_looksBlocked(resp.body)) {
+        return const YtFetchResult(<YtSearchHit>[], YtFetchFailure.blocked);
+      }
+      final hits = parseYtInitialDataHtml(resp.body, maxResults: maxResults);
+      if (hits.isNotEmpty) return YtFetchResult.ok(hits);
+      if (!resp.body.contains('ytInitialData')) {
+        return const YtFetchResult(<YtSearchHit>[], YtFetchFailure.blocked);
+      }
+      return const YtFetchResult(<YtSearchHit>[], YtFetchFailure.parseFailed);
+    } catch (e) {
+      debugPrint('playlist ytInitialData failed: $e');
+    }
+    return const YtFetchResult(<YtSearchHit>[], YtFetchFailure.network);
+  }
+
+  /// CURATED-001 — tên playlist (để admin không phải gõ tay). `null` khi lỗi.
+  Future<String?> fetchPlaylistTitle(String playlistId) async {
+    try {
+      final yt = yt_exp.YoutubeExplode();
+      try {
+        final p = await yt.playlists.get(playlistId.trim());
+        final title = p.title.trim();
+        return title.isEmpty ? null : title;
+      } finally {
+        yt.close();
+      }
+    } catch (e) {
+      debugPrint('fetchPlaylistTitle failed: $e');
+      return null;
+    }
+  }
+
   /// Key InnerTube lấy từ HTML lần tải gần nhất (không hard-code — YouTube
   /// đổi key theo thời gian).
   static String? _innertubeKey;

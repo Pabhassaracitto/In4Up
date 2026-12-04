@@ -22,6 +22,7 @@ import '../../providers/vocabulary_bridge.dart';
 import '../../screens/memory_mode/memory_provider.dart';
 import '../../services/reader_display_settings.dart';
 import '../../services/syntax_highlighter_service.dart';
+import '../curated/services/curated_feed.dart';
 import 'models/web_collection.dart';
 import 'services/reader_cues.dart';
 import '../pdf_reader/services/reader_follow_policy.dart';
@@ -232,8 +233,13 @@ class WebReaderController extends ChangeNotifier {
   List<WebCollection> get userCollections =>
       List.unmodifiable(List<WebCollection>.from(_userCollections)
         ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase())));
-  List<WebCollection> get allCollections =>
-      List.unmodifiable([...presetCollections, ...userCollections]);
+  /// CURATED-001 — thư mục web quản trị viên đề xuất (đã lọc mục ẩn / tắt).
+  /// Chỉ đọc; muốn sửa thì "Lưu vào nhóm của tôi" để có bản sao riêng.
+  List<WebCollection> get curatedCollections => List.unmodifiable(
+        CuratedFeed.instance.webCollections.map((i) => i.toWebCollection()),
+      );
+  List<WebCollection> get allCollections => List.unmodifiable(
+      [...curatedCollections, ...presetCollections, ...userCollections]);
   List<WebCollection> get pinnedCollections => List.unmodifiable(
         allCollections.where((c) => _pinnedCollectionIds.contains(c.id)).toList()
           ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase())),
@@ -307,6 +313,12 @@ class WebReaderController extends ChangeNotifier {
     _loadGrammarPresetLibrary();
     _loadGrammarSettings();
     ReaderDisplaySettings().addListener(_onReaderDisplaySettingsChanged);
+    CuratedFeed.instance.addListener(_onCuratedFeedChanged);
+  }
+
+  void _onCuratedFeedChanged() {
+    if (_disposed) return;
+    notifyListeners();
   }
 
   // ─── URL Navigation ──────────────────────────────────────
@@ -1936,6 +1948,7 @@ class WebReaderController extends ChangeNotifier {
     ++_readingSession;
     _stopLoadWatchdog();
     ReaderDisplaySettings().removeListener(_onReaderDisplaySettingsChanged);
+    CuratedFeed.instance.removeListener(_onCuratedFeedChanged);
     _tts.stop();
     super.dispose();
   }

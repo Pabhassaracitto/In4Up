@@ -10,9 +10,9 @@ These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
 - Kanban: **277** rows; **140** done, **112** in flight, **21** proposed, **4** blocked.
-- **1055** Dart files; **433,906** lines in `lib/`; **516** `*_test.dart` files.
-- **102** ADR files; **59** PLAN entries; **26** ARB catalogues; **649** message keys.
-- **29** self-contained domain modules; **625 files** in features; **7,697** lines native; 16 workflows.
+- **1060** Dart files; **436,704** lines in `lib/`; **517** `*_test.dart` files.
+- **103** ADR files; **59** PLAN entries; **26** ARB catalogues; **649** message keys.
+- **30** self-contained domain modules; **630 files** in features; **7,697** lines native; 16 workflows.
 - Roadmap: **112** cards in flight; CI/review/device gates remain per card.
 
 
@@ -444,7 +444,7 @@ flowchart TB
 | Path | What lives there |
 |---|---|
 | `lib/screens/` | Shell, five tabs, Studio modes, tools, settings — **190 files** |
-| `lib/features/` | **29** self-contained domain modules — **594 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **30** self-contained domain modules — **594 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Knowledge MVA + six-axis models, review store, attention, grounding — **35 files** |
 | `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **39 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **16 files** |

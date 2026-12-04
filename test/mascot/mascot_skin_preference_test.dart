@@ -1,0 +1,369 @@
+// test/mascot/mascot_skin_preference_test.dart
+//
+// Kiểm thử 2 diện mạo linh vật chính thức của Sara / I4U AI Chat hợp nhất với
+// hệ thống khẩu hình 7 kênh (`PLAN-062`):
+//   1. Mặc định: `MascotSkin.originLotusBoy` (cậu bé tóc sen nguyên mẫu 03D).
+//   2. Tuỳ chọn thứ 2: `MascotSkin.waterLotusBoy` (cậu bé tóc sen nước trong suốt 05).
+//   3. Đồng bộ trực tiếp với `SaraArticulatoryView` / `SaraLipSyncStage` /
+//      `MascotAvatar` và trung thực âm–hình (`busy: true, speaking: false` giữ
+//      0 Ticker; khi `TtsLipSyncCoordinator` phát giọng thật thì mở khẩu hình).
+//
+// Lưu ý: Hive dùng file I/O thật (`dart:io`) nên chỉ mở trong `test(...)` thuần
+// và đóng sạch trước khi sang `testWidgets(...)` (`FakeAsync`).
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:in4up/core/language/app_ui_translations.dart';
+import 'package:in4up/features/mascot/lipsync/lipsync.dart';
+import 'package:in4up/features/mascot/mascot_bubble_visibility.dart';
+import 'package:in4up/features/mascot/widgets/mascot_avatar.dart';
+import 'package:in4up/services/storage_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory tempDir;
+
+  setUpAll(() {
+    tempDir = Directory.systemTemp.createTempSync('mascot_skin_pref_');
+    Hive.init(tempDir.path);
+  });
+
+  tearDownAll(() {
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
+
+  setUp(() {
+    MascotSkinPreference.instance.debugReset(skin: MascotSkin.originLotusBoy);
+    MascotBubbleVisibility.instance.debugReset(visible: true);
+    MascotLipSyncSettings.instance.debugReset(
+      reading: false,
+      chat: true,
+      practice: true,
+      focusMode: false,
+    );
+  });
+
+  group('MascotSkinPreference (Hive persistence)', () {
+    test('mặc định luôn là cậu bé tóc sen gốc (originLotusBoy)', () {
+      final pref = MascotSkinPreference.instance;
+      pref.debugReset();
+      expect(pref.skin, MascotSkin.originLotusBoy);
+      expect(
+        pref.skin.assetPath,
+        'assets/icons/mascot_lotus_boy_origin.webp',
+      );
+      expect(
+        MascotSkin.waterLotusBoy.assetPath,
+        'assets/icons/mascot_lotus_boy_water.webp',
+      );
+      for (final skin in MascotSkin.values) {
+        expect(
+          File(skin.assetPath).existsSync(),
+          isTrue,
+          reason: 'Thiếu file asset cho ${skin.name}: ${skin.assetPath}',
+        );
+      }
+    });
+
+    test('lưu bền & khôi phục chuẩn xác cả 5 diện mạo qua Hive settings',
+        () async {
+      final box = await Hive.openBox<dynamic>('settings');
+      try {
+        final pref = MascotSkinPreference.instance;
+        for (final target in MascotSkin.values) {
+          await pref.setSkin(target);
+          expect(pref.skin, target);
+          expect(
+            StorageService().getSetting<String>(kMascotSkinPrefKey),
+            target.id,
+          );
+          pref.debugReset(skin: MascotSkin.originLotusBoy);
+          pref.load();
+          expect(pref.skin, target);
+        }
+      } finally {
+        await box.close();
+      }
+    });
+
+    test('chọn cậu bé tóc sen nước → notify + lưu bền vào Hive settings',
+        () async {
+      final box = await Hive.openBox<dynamic>('settings');
+      try {
+        final pref = MascotSkinPreference.instance;
+        pref.debugReset();
+
+        var notified = 0;
+        void listener() => notified++;
+        pref.addListener(listener);
+        addTearDown(() => pref.removeListener(listener));
+
+        await pref.setSkin(MascotSkin.waterLotusBoy);
+        expect(pref.skin, MascotSkin.waterLotusBoy);
+        expect(notified, 1);
+        expect(
+          StorageService().getSetting<String>(kMascotSkinPrefKey),
+          'water_lotus_boy',
+        );
+
+        // Giả lập khởi động lại app: reset RAM rồi load() từ Hive.
+        pref.debugReset(skin: MascotSkin.originLotusBoy);
+        pref.load();
+        expect(pref.skin, MascotSkin.waterLotusBoy);
+      } finally {
+        await box.close();
+      }
+    });
+
+    test('toggleSkin đổi qua lại giữa 2 diện mạo và không notify thừa',
+        () async {
+      final box = await Hive.openBox<dynamic>('settings');
+      try {
+        final pref = MascotSkinPreference.instance;
+        await pref.setSkin(MascotSkin.originLotusBoy);
+        expect(pref.skin, MascotSkin.originLotusBoy);
+
+        var notified = 0;
+        void listener() => notified++;
+        pref.addListener(listener);
+        addTearDown(() => pref.removeListener(listener));
+
+        await pref.setSkin(MascotSkin.originLotusBoy);
+        expect(notified, 0);
+
+        await pref.toggleSkin();
+        expect(pref.skin, MascotSkin.waterLotusBoy);
+        expect(notified, 1);
+
+        await pref.toggleSkin();
+        expect(pref.skin, MascotSkin.originLotusBoy);
+        expect(notified, 2);
+      } finally {
+        await box.close();
+      }
+    });
+
+    test('giá trị lạ hoặc box đóng đều rơi an toàn về mặc định originLotusBoy',
+        () async {
+      final box = await Hive.openBox<dynamic>('settings');
+      try {
+        final pref = MascotSkinPreference.instance;
+        await StorageService().saveSetting(kMascotSkinPrefKey, 'unknown_skin_99');
+        pref.load();
+        expect(pref.skin, MascotSkin.originLotusBoy);
+
+        await pref.setSkin(MascotSkin.waterLotusBoy);
+      } finally {
+        await box.close();
+      }
+
+      MascotSkinPreference.instance.load();
+      expect(
+        MascotSkinPreference.instance.skin,
+        MascotSkin.originLotusBoy,
+        reason: 'khi Hive chưa mở vẫn phải giữ mặc định cậu bé tóc sen gốc',
+      );
+    });
+  });
+
+  group('MascotAvatar, MascotSkinSelectorCard & SaraLipSyncStage integration', () {
+    testWidgets(
+      'idle và busy-silent không chặn pumpAndSettle; speaking chạy mượt rồi dừng sạch',
+      (tester) async {
+        final coord = TtsLipSyncCoordinator();
+        addTearDown(coord.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: MascotAvatar(
+                  size: 54,
+                  busy: true,
+                  speaking: false,
+                  coordinator: coord,
+                ),
+              ),
+            ),
+          ),
+        );
+        // busy=true nhưng speaking=false (AI đang sinh chữ im lặng) => 0 Ticker!
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Chuyển sang trạng thái xem thử đang nói (6 khẩu hình ArticulatoryRig7).
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: MascotAvatar(
+                  size: 54,
+                  speaking: true,
+                  coordinator: coord,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 220));
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(tester.takeException(), isNull);
+
+        // Ngừng nói => Ticker dừng hẳn, pumpAndSettle hoàn tất ngay.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: MascotAvatar(
+                  size: 54,
+                  speaking: false,
+                  coordinator: coord,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'SaraLipSyncStage đồng bộ tức thì khi đổi giữa 2 mẫu Cậu bé tóc sen',
+      (tester) async {
+        final coord = TtsLipSyncCoordinator();
+        addTearDown(coord.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SaraLipSyncStage(
+                  surface: MascotLipSyncSurface.chat,
+                  coordinator: coord,
+                  size: 54,
+                  allowModeToggle: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        Image currentImg() => tester.widget<Image>(find.byType(Image));
+        expect(
+          (currentImg().image as AssetImage).assetName,
+          'assets/icons/mascot_lotus_boy_origin.webp',
+        );
+
+        await MascotSkinPreference.instance.setSkin(MascotSkin.waterLotusBoy);
+        await tester.pumpAndSettle();
+        expect(
+          (currentImg().image as AssetImage).assetName,
+          'assets/icons/mascot_lotus_boy_water.webp',
+        );
+
+        // Chạm đổi sang mặt cắt dọc lưỡi – răng (sagittal) => ẩn ảnh, vẽ mặt cắt.
+        await tester.tap(find.byType(SaraLipSyncStage));
+        await tester.pump();
+        expect(find.byType(Image), findsNothing);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is SaraArticulatoryPainter,
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('MascotSkinSelectorCard chuyển qua lại 2 mẫu linh vật',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 380,
+                child: MascotSkinSelectorCard(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
+
+      await tester.tap(find.byKey(const Key('mascot-skin-water')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.waterLotusBoy);
+
+      await tester.tap(find.byKey(const Key('mascot-skin-sara-bodhi')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.saraBodhiGirl);
+
+      await tester.tap(find.byKey(const Key('mascot-skin-bodhi-sprout')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.sunnyBodhiSprout);
+
+      await tester.tap(find.byKey(const Key('mascot-skin-kalyana-kid')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.kalyanaLotusKid);
+
+      await tester.tap(find.byKey(const Key('mascot-skin-origin')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('i18n 5 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
+    const sources = <String>[
+      'Diện mạo linh vật',
+      'Đổi diện mạo linh vật',
+      'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.',
+      'Phiên bản thân thiện đại chúng (Đời & Đạo)',
+      'Cậu bé tóc sen',
+      'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà',
+      'Cậu bé tóc sen nước',
+      'Cánh sen nước trong suốt phát sáng nhụy vàng',
+      'Sara Bồ Đề',
+      'Đời & Đạo',
+      'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng',
+      'Mầm sương nắng',
+      'Đại chúng',
+      'Giọt nắng kem đào · lá Bồ Đề nâng nụ sen vàng',
+      'Tiểu đồng sen hồng',
+      'Sen hồng ấm',
+      'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen',
+      'Đang dùng',
+    ];
+
+    test('dịch đủ cho en, hi, zh, zh_TW, si, my, th, ja, fr', () {
+      for (final locale in [
+        'en',
+        'hi',
+        'zh',
+        'zh_TW',
+        'si',
+        'my',
+        'th',
+        'ja',
+        'fr',
+      ]) {
+        for (final src in sources) {
+          final translated = AppUITranslations.translate(src, locale);
+          expect(
+            translated,
+            isNot(equals(src)),
+            reason: 'Chuỗi "$src" chưa dịch cho locale=$locale',
+          );
+        }
+      }
+    });
+  });
+}

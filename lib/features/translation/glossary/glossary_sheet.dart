@@ -10,6 +10,7 @@
 import 'dart:async';
 
 import '../../../core/language/localized_material.dart';
+import '../../../core/theme/app_colors.dart';
 import 'glossary_store.dart';
 import 'translation_glossary.dart';
 
@@ -18,15 +19,18 @@ Future<void> showGlossarySheet(
   BuildContext context, {
   Color accentColor = const Color(0xFF6C63FF),
 }) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF1A1A2E),
+    backgroundColor: AppColors.surfaceModal,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => GlossarySheet(accentColor: accentColor),
+    builder: (ctx) => SafeArea(
+      top: false,
+      child: GlossarySheet(accentColor: accentColor),
+    ),
   );
 }
 
@@ -212,7 +216,7 @@ class _GlossarySheetState extends State<GlossarySheet> {
                     context.uiText('${entry.sourceLang.toUpperCase()} → '
                     '${entry.targetLang.toUpperCase()} · '
                     '${_domainLabel(context, entry.domain)}'),
-                    style: TextStyle(color: Colors.grey[600], fontSize: 10),
+                    style: TextStyle(color: Colors.grey[600], fontSize: 11),
                   ),
                 ],
               ),
@@ -250,21 +254,24 @@ class _GlossarySheetState extends State<GlossarySheet> {
 
   Future<void> _showEditor(BuildContext context,
       {GlossaryEntry? entry}) async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => _GlossaryEditorSheet(
-        store: _store,
-        entry: entry,
-        accentColor: widget.accentColor,
-        onSaved: () {
-          if (mounted) setState(() {});
-        },
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: _GlossaryEditorSheet(
+          store: _store,
+          entry: entry,
+          accentColor: widget.accentColor,
+          onSaved: () {
+            if (mounted) setState(() {});
+          },
+        ),
       ),
     );
   }
@@ -374,7 +381,7 @@ class _GlossaryEditorSheetState extends State<_GlossaryEditorSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         title: Text(
           context.uiText('Xóa thuật ngữ này?'),
           style: const TextStyle(color: Colors.white),

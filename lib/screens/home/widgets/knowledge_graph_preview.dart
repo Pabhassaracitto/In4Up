@@ -1,4 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 
 import '../../tools/word_list/knowledge_graph_screen.dart';
@@ -22,15 +24,17 @@ class KnowledgeGraphPreview extends StatelessWidget {
       child: InkWell(
         onTap: () => _openKnowledgeGraph(context),
         borderRadius: BorderRadius.circular(24),
-        child: Container(
-          width: double.infinity,
-          height: 180,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.02),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-          ),
-          child: Stack(
+        child: AppleGlassSurface(
+          solidColor: AppColors.glassCard,
+          accentTint: const Color(0xFF60A5FA),
+          sigma: 20,
+          glassAlpha: 0.86,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppColors.borderJade),
+          child: SizedBox(
+            width: double.infinity,
+            height: 180,
+            child: Stack(
             children: [
               // Background "Graph" pattern
               Positioned.fill(
@@ -94,6 +98,7 @@ class KnowledgeGraphPreview extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

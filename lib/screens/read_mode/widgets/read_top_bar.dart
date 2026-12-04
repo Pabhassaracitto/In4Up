@@ -1,6 +1,7 @@
 // lib/screens/read_mode/widgets/read_top_bar.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -11,6 +12,7 @@ import '../../../providers/text_provider.dart';
 import '../../../services/ipa_styling.dart';
 import '../../../widgets/collapsible_action_bar.dart';
 import '../controllers/read_mode_controller.dart';
+import '../sheets/auto_split_sheet.dart';
 import '../sheets/read_settings_sheet.dart';
 import 'read_display_controls.dart';
 import 'read_line_hint.dart';
@@ -60,7 +62,7 @@ class ReadTopBar extends StatelessWidget {
                       tp.activeGrammarPreset.name,
                       style: const TextStyle(
                         color: Color(0xFFB8B5FF),
-                        fontSize: 9.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -126,8 +128,15 @@ class ReadTopBar extends StatelessWidget {
             icon: Icons.help_outline,
             onPressed: () => ReadLineHint.showSheet(context),
           ),
+          // PSRC-236 / ADR-0030 D3: bố cục «Công cụ ở trên» không có dock
+          // ⇒ lối vào «Tách dòng tự động» (đã rời bảng Cài đặt) nằm ở đây.
           CollapsibleAction(
-            label: context.uiText('Hiển thị'),
+            label: context.uiText('Tách dòng tự động'),
+            icon: Icons.auto_fix_high,
+            onPressed: () => showAutoSplitSheet(context),
+          ),
+          CollapsibleAction(
+            label: context.uiText('Bố cục đọc'),
             icon: Icons.view_quilt_outlined,
             onPressed: () => showReadDisplaySheet(context, controller: controller),
           ),
@@ -154,7 +163,7 @@ class ReadTopBar extends StatelessWidget {
             vertical: isSmallHeight ? 4 : 8,
           ),
           decoration: BoxDecoration(
-            color: const Color(0xFF1A1A2E),
+            color: AppColors.surfaceElevated,
             border: Border(
               bottom: BorderSide(
                 color: Colors.white.withValues(alpha: 0.05),
@@ -205,20 +214,24 @@ class ReadTopBar extends StatelessWidget {
     final readController = controller;
     final listenables = <Listenable>[tp];
     if (readController != null) listenables.add(readController);
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       builder: (sheetContext) => AnimatedBuilder(
         animation: Listenable.merge(listenables),
         builder: (context, _) => SafeArea(
+          top: false,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(context.uiText('Hiển thị'),
+                // PSRC-235: sheet này từng tên «Hiển thị» (trùng tab dock +
+                // popup). Nội dung là preset + vị trí bản dịch + IPA + một
+                // dòng ⇒ «Bố cục đọc».
+                Text(context.uiText('Bố cục đọc'),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 4, children: [
@@ -421,7 +434,7 @@ class _TitleButton extends StatelessWidget {
                 child: Text(
                   controller.readingProgressText,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: Colors.grey[500],
                     fontFamily: 'monospace',
                   ),
@@ -457,7 +470,7 @@ class ReadFocusTitleBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-      color: const Color(0xFF0D1520),
+      color: AppColors.surfaceElevated,
       child: Row(
         children: [
           const Icon(Icons.article_outlined, size: 14, color: Colors.white38),

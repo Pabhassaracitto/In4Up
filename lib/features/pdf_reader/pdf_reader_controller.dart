@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 import 'package:uuid/uuid.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/grammar/models/grammar_category.dart';
 import '../../features/grammar/models/grammar_highlight_preset.dart';
@@ -30,9 +31,13 @@ import 'services/pdf_annotation_sidecar.dart' show mergeSidecarAnnotations;
 import 'services/pdf_file_identity.dart';
 import 'services/pdf_page_ocr.dart';
 import 'services/pdf_page_translate.dart';
+import 'services/pdf_tts_language.dart';
 import 'services/pdf_text_extractor.dart';
 import 'services/pdf_text_layer_probe.dart';
 import 'services/pdf_tts_machine.dart';
+import 'services/pdf_reading_pages.dart';
+import 'services/reader_follow_policy.dart';
+import 'services/reader_speed.dart';
 
 // `PdfTtsState` nay sống trong `services/pdf_tts_machine.dart` cùng máy trạng
 // thái đọc to (I4U18-PDF-OCR-TTS-001 F3). Re-export để mọi widget đang
@@ -77,6 +82,8 @@ class PdfReaderViewerCommands {
 
 class PdfReaderController extends ChangeNotifier {
   final String pdfPath;
+  bool _isDisposed = false;
+  bool get isDisposed => _isDisposed;
   final PdfAnnotationStorage _storage = PdfAnnotationStorage();
   final PdfTextExtractor _extractor = PdfTextExtractor();
   final TtsService _tts = TtsService();
@@ -156,6 +163,8 @@ class PdfReaderController extends ChangeNotifier {
   bool get showRecallMarkers => _showRecallMarkers;
 
   PdfReaderController({required this.pdfPath}) {
+    _ttsSpeed = readerSpeed(_tts.speed);
+    _tts.addListener(_onTtsSettingsChanged);
     _init();
     ReaderDisplaySettings().addListener(_onDisplaySettingsChanged);
   }
@@ -177,6 +186,16 @@ class PdfReaderController extends ChangeNotifier {
   // ─── TTS ────────────────────────────────────────────────
   /// Trọng tài Play/Pause/Stop/Next: số phiên + guard double-tap
   /// (xem `services/pdf_tts_machine.dart` — F3).
+  final ReaderFollowPolicy followPolicy = ReaderFollowPolicy();
+  void toggleKaraoke() {
+    followPolicy.karaoke = !followPolicy.karaoke;
+    notifyListeners();
+  }
+  void toggleFollow() {
+    followPolicy.autoScroll = !followPolicy.autoScroll;
+    notifyListeners();
+  }
+
   final PdfTtsMachine _ttsMachine = PdfTtsMachine();
   PdfTtsState get ttsState => _ttsMachine.state;
   String? _currentSpeakingWord;
@@ -218,13 +237,14 @@ class PdfReaderController extends ChangeNotifier {
   }
 
   /// Rect đang được đọc cho overlay (null khi không đọc).
-  List<Rect> get ttsCueRects => currentCue?.lineRects ?? const [];
+  List<Rect> get ttsCueRects => followPolicy.karaoke && isReadingActive
+      ? currentCue?.lineRects ?? const [] : const [];
   int? get ttsCuePageIndex => _ttsMachine.isActive ? _readingPageIndex : null;
 
   /// "câu 3/12 · trang 5" cho thanh TTS.
   /// '0.9x · EN' cho nhãn phụ ở thanh TTS.
   String get ttsSpeedLabel =>
-      '${_ttsSpeed.toStringAsFixed(1)}x · ${_ttsLanguage == 'vi-VN' ? 'VI' : 'EN'}';
+      '${readerSpeedLabel(_ttsSpeed)} · ${_ttsLanguage.split('-').first.toUpperCase()}';
 
   String get readingProgressLabel {
     if (_readingCues.isEmpty) return '';
@@ -254,11 +274,16 @@ class PdfReaderController extends ChangeNotifier {
   int _focusCueVersion = 0;
   int get focusCueVersion => _focusCueVersion;
 
-  String _ttsLanguage = 'en-US'; // 'en-US' | 'vi-VN' (bilingual chưa khả dụng)
+  String _ttsLanguage = 'auto';
   String get ttsLanguage => _ttsLanguage;
 
   /// Bản dịch từng câu cho chế độ song ngữ chưa được nối trong reader, nên
   /// không mời người dùng chọn nó (xem docs/pdf_reader_readera_upgrade.md P0-4).
+  ///
+  /// AUDIT v1.30.1 (mục 1): giá trị vẫn là `false` — nhưng nay KHÔNG còn là
+  /// lý do duy nhất để bảng chỉ có 2 ngôn ngữ. Danh sách ngôn ngữ đọc lấy từ
+  /// `AppLanguageCatalog` (26 ngôn ngữ + «Tự động») — xem
+  /// `services/pdf_tts_language.dart` và `_TtsLanguageSelector`.
   bool get isBilingualTtsAvailable => false;
 
   double _ttsSpeed = 0.9;
@@ -315,6 +340,18 @@ class PdfReaderController extends ChangeNotifier {
   }
 
   Future<void> _init() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(kPdfTtsLocalePrefKey);
+      if (saved != null && saved.trim().isNotEmpty) {
+        // AUDIT v1.30.1 (mục 1): trước đây chỉ nhận đúng 'en-US'/'vi-VN' nên
+        // mọi lựa chọn khác bị nuốt khi mở lại file. Nay nhận mọi mã trong
+        // catalog ngôn ngữ dùng chung (26 ngôn ngữ) + 'auto'.
+        _ttsLanguage = normalizePdfTtsLanguage(saved);
+      }
+    } catch (e) {
+      debugPrint('PDF TTS locale: $e');
+    }
     try {
       await _storage.initialize();
       final identity = await PdfFileIdentity.resolve(pdfPath);
@@ -709,22 +746,81 @@ class PdfReaderController extends ChangeNotifier {
     }
     notifyListeners();
 
-    if (_extractedFullText.isEmpty && !_isExtractingText) {
+    if (!_isExtractingText) {
       _isExtractingText = true;
       _extractProgress = 0;
       _extractProgressLabel = '';
+      _extractor.clearEmptyTextCache();
       notifyListeners();
-      _extractedFullText = await _extractor.extractFullText(
-        _document!,
-        onProgress: (i, total) {
-          _extractProgress = total == 0 ? 1 : (i + 1) / total;
-          _extractProgressLabel = '${i + 1}';
-          notifyListeners();
-        },
-      );
-      _isExtractingText = false;
-      notifyListeners();
+      try {
+        var extracted = await _extractor.extractFullText(
+          _document!,
+          onProgress: (i, total) {
+            _extractProgress = total == 0 ? 1 : (i + 1) / total;
+            _extractProgressLabel = '${i + 1}';
+            notifyListeners();
+          },
+        );
+        // PSRC-208: nếu tài liệu gắn với viewer bị giải phóng tạm thời khiến
+        // trích xuất rỗng hoặc hụt trang, mở trực tiếp từ pdfPath để lấy đủ mọi trang.
+        if (extracted.trim().isEmpty && pdfPath.isNotEmpty) {
+          PdfDocument? fallbackDoc;
+          try {
+            fallbackDoc = await PdfDocument.openFile(pdfPath);
+            extracted = await _extractor.extractFullText(
+              fallbackDoc,
+              onProgress: (i, total) {
+                _extractProgress = total == 0 ? 1 : (i + 1) / total;
+                _extractProgressLabel = '${i + 1}';
+                notifyListeners();
+              },
+            );
+          } catch (e) {
+            debugPrint('PdfReaderController.switchToTextMode fallback open error: $e');
+          } finally {
+            await fallbackDoc?.dispose();
+          }
+        }
+        _extractedFullText = extracted;
+      } finally {
+        _isExtractingText = false;
+        notifyListeners();
+      }
     }
+  }
+
+  /// Đọc lớp chữ có sẵn của 1 trang (kèm fallback mở file nếu handle viewer cũ).
+  Future<String> extractPageTextByIndex(
+    int pageIndex, {
+    PdfDocument? fallbackDocument,
+  }) async {
+    final activeDoc = _document;
+    if (activeDoc != null &&
+        pageIndex >= 0 &&
+        pageIndex < activeDoc.pages.length) {
+      final text = await _extractor.extractPageText(
+        activeDoc.pages[pageIndex],
+        pageIndex,
+      );
+      if (text.trim().isNotEmpty) return text;
+    }
+    if (fallbackDocument != null &&
+        pageIndex >= 0 &&
+        pageIndex < fallbackDocument.pages.length) {
+      return _extractor.extractPageText(
+        fallbackDocument.pages[pageIndex],
+        pageIndex,
+      );
+    }
+    return '';
+  }
+
+  /// Cập nhật nội dung Chế độ văn bản (TT) ngay sau khi quét OCR nhiều trang.
+  void applyMergedOcrText(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    _extractedFullText = trimmed;
+    notifyListeners();
   }
 
   void switchToPdfMode() {
@@ -791,21 +887,20 @@ class PdfReaderController extends ChangeNotifier {
 
       while (_ttsMachine.isCurrent(session) && pageIndex < doc.pages.length) {
         _pageHasNoTextLayer = false;
-        final cues =
-            await _extractor.extractSentences(doc.pages[pageIndex], pageIndex);
-        if (!_ttsMachine.isCurrent(session)) return;
+        final next = await nextPdfReadingPage<PdfSentenceCue>(
+          from: pageIndex,
+          pageCount: doc.pages.length,
+          load: (page) => _extractor.extractSentences(doc.pages[page], page),
+          isCurrent: () => _ttsMachine.isCurrent(session),
+          skipEmpty: _ttsAutoAdvance,
+          onEmpty: () => _pageHasNoTextLayer = true,
+        );
+        if (next == null || !_ttsMachine.isCurrent(session)) break;
+        if (next.page != pageIndex) cueIndex = 0;
+        pageIndex = next.page;
+        final cues = next.cues;
         _readingCues = cues;
         _readingPageIndex = pageIndex;
-
-        if (cues.isEmpty) {
-          // Trang không có lớp chữ (scan) → dừng ở đây thay vì im lặng đọc
-          // xuyên sang trang khác; UI sẽ hiện gợi ý OCR/Text Mode.
-          _pageHasNoTextLayer = true;
-          _ttsMachine.markFinished(session);
-          _currentSpeakingWord = null;
-          notifyListeners();
-          return;
-        }
 
         if (cueIndex >= cues.length) {
           cueIndex = 0;
@@ -813,10 +908,6 @@ class PdfReaderController extends ChangeNotifier {
           continue;
         }
 
-        _tts.configure(
-          speed: _ttsSpeed,
-          language: _ttsLanguage == 'bilingual' ? 'en-US' : _ttsLanguage,
-        );
         _ttsMachine.markPlaying(session);
         notifyListeners();
 
@@ -830,21 +921,23 @@ class PdfReaderController extends ChangeNotifier {
         final texts = cueOffset == 0 ? allTexts : allTexts.sublist(cueOffset);
         await _tts.speakLines(
           texts,
+          reader: TtsReader.pdf,
+          language: _ttsLanguage,
           pauseBetween: const Duration(milliseconds: 140),
           onLineChanged: (i) {
             // Callback của phiên đã chết = nguồn gốc "lướt nhiều dòng".
             if (!_ttsMachine.isCurrent(session)) return;
             final index = cueOffset + i;
             if (index < 0 || index >= cues.length) return;
+            debugPrint('PdfReader: page ${pageIndex + 1}/${doc.pages.length}, cue ${index + 1}/${cues.length}');
             _readingCueIndex = index;
             _currentSpeakingWord = _firstWordOf(cues[index].speakText);
-            if (i > 0 && cues[index].pageIndex != cues[index - 1].pageIndex) {
-              _maybeJumpToCue(cues[index]);
-            }
+            _maybeJumpToCue(cues[index]);
             notifyListeners();
           },
         );
         if (!_ttsMachine.isCurrent(session)) return;
+        if (_tts.error != null) break;
         _readingCueIndex = cues.length - 1;
         notifyListeners();
 
@@ -852,7 +945,6 @@ class PdfReaderController extends ChangeNotifier {
         if (_ttsAutoAdvance && pageIndex + 1 < doc.pages.length) {
           pageIndex += 1;
           cueIndex = 0;
-          goToPage(pageIndex);
           continue;
         }
         break;
@@ -886,6 +978,11 @@ class PdfReaderController extends ChangeNotifier {
 
   Future<void> resumeReading() async {
     if (!_ttsMachine.isPaused) return;
+    if (_rateChangedWhilePaused) {
+      _rateChangedWhilePaused = false;
+      await _restartAtCurrentRate();
+      return;
+    }
     if (!_ttsMachine.beginTransition()) return;
     final session = _ttsMachine.session;
     try {
@@ -939,8 +1036,8 @@ class PdfReaderController extends ChangeNotifier {
   }
 
   void _maybeJumpToCue(PdfSentenceCue cue) {
-    if (cue.pageIndex == _currentPage) return;
-    goToPage(cue.pageIndex);
+    if (!followPolicy.shouldReveal(now: DateTime.now(), visible: false)) return;
+    viewerCommands.revealRect?.call(cue.pageIndex, cue.bounds);
   }
 
   static String? _firstWordOf(String text) {
@@ -951,7 +1048,32 @@ class PdfReaderController extends ChangeNotifier {
   Future<void> speakSelectedText() async {
     final text = _selectedText?.trim() ?? '';
     if (text.isEmpty) return;
-    await speakText(text);
+    final fragment = _selectionFragments.isNotEmpty ? _selectionFragments.first : null;
+    final doc = _document;
+    if (doc == null) return;
+    int page;
+    int offset;
+    if (_selectionSource == PdfSelectionSource.textMode && fragment != null) {
+      final position = await pdfTextModePosition(
+        offset: fragment.startOffset,
+        pageCount: doc.pages.length,
+        load: (page) => _extractor.extractPageText(doc.pages[page], page),
+      );
+      if (position == null) return;
+      page = position.page;
+      offset = position.offset;
+    } else if (fragment != null) {
+      page = fragment.pageIndex;
+      offset = fragment.startOffset;
+    } else {
+      final resolved = await resolveTextModeSelectionToPage(text);
+      page = resolved.pageIndex;
+      offset = resolved.startOffset ?? 0;
+    }
+    final cues = await _extractor.extractSentences(doc.pages[page], page);
+    final index = cues.indexWhere((cue) => cue.endOffset > offset);
+    await stopReading();
+    await startReading(fromPage: page, fromCue: index < 0 ? 0 : index);
   }
 
   /// Đọc một đoạn rời (chạm từ, đọc vùng chọn).
@@ -962,24 +1084,67 @@ class PdfReaderController extends ChangeNotifier {
   Future<void> speakText(String text) async {
     if (text.trim().isEmpty) return;
     if (_ttsMachine.isActive) await stopReading();
-    _tts.configure(
-      speed: _ttsSpeed,
-      language: _ttsLanguage == 'bilingual' ? 'en-US' : _ttsLanguage,
-    );
-    await _tts.speak(text);
+
+    await _tts.speak(text, reader: TtsReader.pdf, language: _ttsLanguage, matchVoiceLanguage: true);
   }
 
   Future<void> stopTts() => stopReading();
 
-  void setTtsLanguage(String lang) {
-    _ttsLanguage = lang;
+  /// AUDIT v1.30.1 (mục 1 + 3): đổi ngôn ngữ/giọng đọc phải NGHE ĐƯỢC NGAY.
+  ///
+  /// Trước đây hàm này chỉ gán field + ghi SharedPreferences; phiên TTS đang
+  /// chạy vẫn giữ voice cũ tới hết CÂU hiện tại (có khi vài chục giây với câu
+  /// dài) ⇒ thử nhanh nhiều giọng gần như không làm được. Nay dùng đúng
+  /// đường của đổi tốc độ (`_restartAtCurrentRate`): dừng phiên, mở lại từ
+  /// đúng câu đang đọc với voice mới.
+  ///
+  /// Không restart khi đang PAUSE: người dùng đang dừng để nghe lại; phát lại
+  /// ngay sẽ cướp trạng thái dừng. Lần Play kế tiếp dùng voice mới.
+  Future<void> setTtsLanguage(String lang) async {
+    final normalized = normalizePdfTtsLanguage(lang);
+    final changed = normalized != _ttsLanguage;
+    _ttsLanguage = normalized;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kPdfTtsLocalePrefKey, normalized);
+    if (!changed) return;
+    if (_ttsMachine.isPlaying) {
+      // Cùng nhịp debounce với thanh tốc độ: kéo/ bấm liên tiếp nhiều giọng
+      // chỉ tạo đúng một lượt phát lại (tránh nhấp nháy âm thanh).
+      _speedRestart?.cancel();
+      _speedRestart = Timer(const Duration(milliseconds: 100), () {
+        if (_ttsMachine.isPlaying) unawaited(_restartAtCurrentRate());
+      });
+    }
+  }
+
+  Timer? _speedRestart;
+  bool _rateChangedWhilePaused = false;
+
+  void _onTtsSettingsChanged() {
+    final next = readerSpeed(_tts.speed);
+    if (next == _ttsSpeed) return;
+    _ttsSpeed = next;
+    _rateChangedWhilePaused = _ttsMachine.isPaused;
+    if (_ttsMachine.isPlaying) {
+      _speedRestart?.cancel();
+      _speedRestart = Timer(const Duration(milliseconds: 100), () {
+        if (_ttsMachine.isPlaying) unawaited(_restartAtCurrentRate());
+      });
+    }
     notifyListeners();
   }
 
+  Future<void> _restartAtCurrentRate() async {
+    final page = _readingPageIndex;
+    final cue = _readingCueIndex < 0 ? 0 : _readingCueIndex;
+    await stopReading();
+    await startReading(fromPage: page, fromCue: cue);
+  }
+
   void setTtsSpeed(double speed) {
-    _ttsSpeed = speed.clamp(0.25, 2.0);
-    _tts.configure(speed: _ttsSpeed);
-    notifyListeners();
+    // The service notifies this controller and any open settings panel.
+    _tts.configure(speed: readerSpeed(speed));
   }
 
   /// Trích text trang hiện tại (dùng cho TTS + lưu hàng loạt).
@@ -1040,6 +1205,21 @@ class PdfReaderController extends ChangeNotifier {
     notifyListeners();
     if (_pageTranslations[_currentPage] == null) {
       unawaited(translateCurrentPage());
+    }
+  }
+
+  /// AUDIT v1.30.1 (mục 2): ngôn ngữ ĐÍCH vừa đổi ⇒ bản dịch của trang đang
+  /// hiện là của ngôn ngữ cũ. Xoá cache của trang đó và dịch lại NGAY (chỉ khi
+  /// panel đang mở — đóng panel thì lần mở sau `showPageTranslatePanel` tự dịch
+  /// bằng ngôn ngữ mới).
+  Future<void> retranslateCurrentPage() async {
+    final doc = _document;
+    if (doc == null) return;
+    if (_currentPage < 0 || _currentPage >= doc.pages.length) return;
+    _pageTranslations.remove(_currentPage);
+    notifyListeners();
+    if (_pageTranslatePanelVisible) {
+      await translateCurrentPage(force: true);
     }
   }
 
@@ -1566,8 +1746,10 @@ class PdfReaderController extends ChangeNotifier {
       s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
 
   bool markWordDifficulty(PdfWordInfo wordInfo, DifficultyLevel difficulty) {
-    final word =
-        wordInfo.text.replaceAll(RegExp(r'[^\w\s]'), '').trim().toLowerCase();
+    // Khoá chuẩn hoá dùng chung (in4up_core) — đồng bộ với tab Đọc/Web/
+    // YouTube; bản cũ `[^\w\s]` (ASCII) cắt mất dấu tiếng Việt/Pāli nên màu
+    // ghi hôm nay không tìm lại được ngày mai.
+    final word = normalizeVocabKey(wordInfo.text);
     if (word.isEmpty) return false;
 
     final context = buildWordContext(
@@ -1585,8 +1767,10 @@ class PdfReaderController extends ChangeNotifier {
       difficulty: difficulty,
       meaning: wordInfo.analyzed?.meaning ?? '',
       phonetic: wordInfo.analyzed?.phonetic,
-      forceType:
-          word.contains(' ') ? VocabularyType.phrase : VocabularyType.word,
+      // Phân loại theo chữ GỐC (khoá chuẩn hoá đã bỏ khoảng trắng).
+      forceType: wordInfo.text.trim().contains(' ')
+          ? VocabularyType.phrase
+          : VocabularyType.word,
       context: context,
     );
 
@@ -1618,8 +1802,11 @@ class PdfReaderController extends ChangeNotifier {
   // ─── Dispose ─────────────────────────────────────────────
   @override
   void dispose() {
+    _isDisposed = true;
     // Đổi phiên trước khi tháo: callback TTS đến muộn không được đụng vào
     // controller đã dispose (notifyListeners sau dispose = crash).
+    _speedRestart?.cancel();
+    _tts.removeListener(_onTtsSettingsChanged);
     _ttsMachine.markStopped();
     ReaderDisplaySettings().removeListener(_onDisplaySettingsChanged);
     _tts.stop();

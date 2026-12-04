@@ -1,6 +1,7 @@
 // lib/screens/tools/word_list/single_word_review_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -35,11 +36,11 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
       builder: (_, provider, __) {
         final word = provider.findByWord(widget.word.word) ?? widget.word;
 
-        return Scaffold(
-          backgroundColor: const Color(0xFF080B1A),
-          appBar: AppBar(
-            backgroundColor: const Color(0xFF0D1520),
-            elevation: 0,
+    return Scaffold(
+      backgroundColor: AppColors.bgBase,
+      appBar: AppBar(
+        backgroundColor: AppColors.surfaceElevated,
+        elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.close, color: Colors.white70, size: 20),
               onPressed: () => Navigator.pop(context),
@@ -77,7 +78,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
               IconButton(
                 icon: const Icon(Icons.volume_up,
                     color: Colors.white54, size: 20),
-                onPressed: () => _tts.speak(word.word),
+                onPressed: () => _tts.speak(word.word, language: word.language, matchVoiceLanguage: true),
               ),
             ],
           ),
@@ -95,10 +96,10 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
 
     return Column(
       children: [
-        // ── Skill tabs ──
-        Container(
-          color: const Color(0xFF0D1520),
-          child: Row(
+          // ── Skill tabs ──
+          Container(
+            color: AppColors.surfaceElevated,
+            child: Row(
             children: Skill.values.map((s) {
               final rated = _ratings[s];
               final isSelected = s == _currentSkill;
@@ -208,7 +209,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
         return Column(
           children: [
             GestureDetector(
-              onTap: () => _tts.speak(w.word),
+              onTap: () => _tts.speak(w.word, language: w.language, matchVoiceLanguage: true),
               child: Container(
                 width: 80,
                 height: 80,
@@ -394,7 +395,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
+        color: AppColors.surfaceElevated,
         border: Border(
           top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),

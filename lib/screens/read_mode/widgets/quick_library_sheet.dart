@@ -5,6 +5,8 @@
 // Bấm "Xem tất cả" → TextProvider.clearText() → về ReadLibraryScreen
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -13,16 +15,18 @@ import '../../../features/pdf_reader/services/pdf_open_preflight.dart';
 import '../../../features/pdf_reader/widgets/pdf_open_messages.dart';
 import '../../../providers/text_provider.dart';
 import '../../../services/text_library_service.dart';
+import '../../../services/text_source_loader.dart';
 import '../models/recent_file.dart';
 import '../services/recent_files_service.dart';
 import 'cloud_picker_sheet.dart';
+import 'library_screen.dart';
 
 class QuickLibrarySheet extends StatefulWidget {
   const QuickLibrarySheet({super.key});
 
   /// Hiện sheet — dùng static helper
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -70,7 +74,18 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
     switch (file.type) {
       case RecentFileType.localText:
         if (file.localPath == null) return;
-        await tp.loadTextFile(file.localPath!);
+        final loaded = await tp.loadTextFile(file.localPath!, title: file.title);
+        if (!loaded || !tp.hasLyrics) {
+          if (nav.mounted) {
+            ScaffoldMessenger.maybeOf(nav.context)?.showSnackBar(
+              SnackBar(
+                content: Text(tp.lastLoadError ?? TextSourceLoader.openFailedHint),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+          return;
+        }
         await _service.addOrUpdate(
           file.copyWith(
             lastOpened: DateTime.now(),
@@ -155,30 +170,38 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
     }
   }
 
-  // ── Về thư viện đầy đủ ──────────────────────────────────────
+  // ── Về thư viện đầy đủ (không xóa văn bản đang đọc — ADR-0054) ──
   void _openFullLibrary() {
-    final tp = context.read<TextProvider>();
-    Navigator.pop(context); // đóng sheet
-    // Clear text → ReadModeScreen sẽ tự hiện ReadLibraryScreen
-    tp.clearText();
+    final nav = Navigator.of(context);
+    nav.pop(); // đóng sheet
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ReadLibraryScreen(showBackButton: true),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF141D2E),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHandle(),
-          _buildHeader(),
-          const Divider(color: Colors.white12, height: 1),
-          _buildBody(),
-          _buildFooter(),
-        ],
+    return AppleGlassSurface(
+      // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
+      // khi bật gương; tắt gương ⇒ nền đặc y như trước.
+      layer: AppGlassLayer.sheet,
+      solidColor: AppColors.surfaceModal,
+      borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(22)),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHandle(),
+            _buildHeader(),
+            const Divider(color: Colors.white12, height: 1),
+            _buildBody(),
+            _buildFooter(),
+          ],
+        ),
       ),
     );
   }
@@ -431,7 +454,7 @@ class _QuickFileRow extends StatelessWidget {
                           file.typeLabel,
                           style: TextStyle(
                             color: _typeColor,
-                            fontSize: 9,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -500,8 +523,8 @@ class _CircularProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 28,
-      height: 28,
+      width: 34,
+      height: 34,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -511,12 +534,18 @@ class _CircularProgress extends StatelessWidget {
             backgroundColor: Colors.white.withValues(alpha: 0.08),
             valueColor: AlwaysStoppedAnimation<Color>(_progressColor),
           ),
-          Text(
-            context.uiText('${(value * 100).round()}%'),
-            style: TextStyle(
-              color: _progressColor,
-              fontSize: 7,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(
+                context.uiText('${(value * 100).round()}%'),
+                style: TextStyle(
+                  color: _progressColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ),
         ],

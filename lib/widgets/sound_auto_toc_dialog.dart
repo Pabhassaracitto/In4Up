@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_ai/in4up_ai.dart' show AiProviderStore, AiRouteCapability;
 import 'package:in4up_stt/in4up_stt.dart';
 import 'package:provider/provider.dart';
@@ -123,7 +124,7 @@ Future<_AutoTocSelection?> _showModeDialog(
             settings: vad,
           );
           return AlertDialog(
-            backgroundColor: const Color(0xFF232841),
+            backgroundColor: AppColors.surfaceModal,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: const Text(
               '⚡ Tự tạo mục lục',
@@ -232,7 +233,7 @@ Future<_AutoTocSelection?> _showModeDialog(
                   Container(
                     height: 56,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1A1F31),
+                      color: AppColors.surfaceElevated,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -249,7 +250,7 @@ Future<_AutoTocSelection?> _showModeDialog(
                   Text(
                     '⬇ Kéo các thanh trượt bên dưới — vạch vàng là nơi file sẽ được cắt. '
                     'Nếu không có vạch nào, app sẽ tự chia đều.',
-                    style: const TextStyle(color: Colors.white38, fontSize: 10.5, height: 1.4),
+                    style: const TextStyle(color: Colors.white38, fontSize: 11, height: 1.4),
                   ),
                   const SizedBox(height: 10),
 

@@ -1,18 +1,22 @@
 // lib/features/tts/widgets/voice_clone_section.dart
 //
-// TTS-CLONE-001 — Giao diện clone giọng VieNeu-TTS từ mẫu âm thanh.
-// Cho phép người dùng thu âm mẫu giọng, tạo speaker embedding, và chọn
-// giọng đã clone để đọc TTS.
+// TTS-CLONE-001 / PSRC-171 — Giao diện tạo giọng VieNeu-TTS từ mẫu âm thanh.
+// Cho phép người dùng thu âm mẫu giọng, tạo **ref codes** (mã hoá giọng của
+// chính model), và chọn giọng đó để đọc TTS.
 //
 // Quy trình:
 //   1. Nhập tên giọng mới (ví dụ: "Giọng tôi").
-//   2. Thu âm 3–5 câu mẫu (tổng cộng 30–60 giây).
-//   3. Bấm "Tạo giọng" → sinh speaker.emb.txt qua native encoder.
-//   4. Giọng mới xuất hiện trong dropdown giọng VieNeu-TTS.
+//   2. Thu âm 3–5 câu mẫu (tổng cộng 30–60 giây; native dùng tối đa 8 giây
+//      đầu — đó là trần của model).
+//   3. Bấm "Tạo giọng" → native mã hoá mẫu thành `ref_codes.txt`
+//      (`encode_reference_only` của audio.cpp) bằng chính bộ mã hoá trong
+//      model, nên giọng đọc ra đúng giọng người dùng.
+//   4. Giọng mới xuất hiện trong danh sách/giọng VieNeu-TTS và sống qua lần
+//      mở app sau.
 //
-// Lưu ý: VieNeu-TTS v3 Turbo dùng x-vector 256 chiều. Nếu chưa có encoder
-// native (libspeaker_encoder.so), embedding sẽ là placeholder — giọng sẽ
-// nghe giống giọng mặc định embed trong GGUF.
+// PSRC-171: bản trước KHÔNG mã hoá gì — nó ghi `speaker.emb.txt` 256 số 0 và
+// vẫn báo thành công, còn audio.cpp thì từ chối file embedding đó ("must
+// contain exactly 192 float values") ⇒ "Không thể tạo giọng" mãi không hết.
 
 import 'dart:async';
 import 'dart:io';
@@ -22,12 +26,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/l10n/app_localizations.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
+import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
+import '../tts_service.dart';
 
 /// Thời lượng tối đa thu âm mỗi mẫu (giây).
 const int _maxSampleSeconds = 60;
@@ -38,7 +45,19 @@ const int _maxSamplesPerVoice = 5;
 // Keep message kinds instead of translated strings so a locale change also
 // updates any error or status that is already visible.
 enum _RecordingIssue { permissionRequired, permissionDenied, failed }
-enum _CloneNotice { needName, needSample, success, failed }
+enum _CloneNotice {
+  needName,
+  needSample,
+  importedSamples,
+
+  /// Đã tạo `ref_codes.txt` từ mẫu — giọng dùng được ngay (PSRC-171).
+  success,
+
+  /// Engine chưa nạp được (thiếu model / native / sea_g2p.bin / model spec)
+  /// — PSRC-218 + PSRC-171.
+  notReady,
+  failed,
+}
 
 /// Widget clone giọng VieNeu-TTS.
 class VoiceCloneSection extends StatefulWidget {
@@ -74,6 +93,15 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
   _CloneNotice? _cloneNotice;
   String? _cloneNoticeDetail;
 
+  /// Lỗi native NGUYÊN VĂN của lần tạo giọng gần nhất (để log/issue).
+  String? _cloneErrorDetail;
+  int _sampleCount = 0;
+
+  /// PSRC-249-B — danh sách mẫu WAV đang chờ tạo giọng. Trước đây UI chỉ có
+  /// MỘT con số ⇒ người dùng import xong vẫn "không thấy gì trong danh sách"
+  /// và tưởng import hỏng. Giờ hiện tên file + dung lượng + nút xoá từng mẫu.
+  List<File> _tempSamples = const [];
+
   @override
   void initState() {
     super.initState();
@@ -81,12 +109,100 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
   }
 
   Future<void> _init() async {
-    _clonedVoicesDir = (Platform.isAndroid || Platform.isIOS)
-        ? (await getApplicationDocumentsDirectory()).path
-        : Directory.current.path;
-    _clonedVoicesDir = '$_clonedVoicesDir/vieneu_tts/cloned_voices';
+    // PSRC-184: bản cũ dùng `Directory.current` trên desktop trong khi
+    // TtsService/engine dùng documents ⇒ UI liệt kê giọng ở nơi KHÁC với
+    // nơi native ghi embedding. Dùng chung một thư mục documents.
+    _clonedVoicesDir =
+        p.join(Directory.current.path, 'vieneu_tts', 'cloned_voices');
+    // Hỏi quyền micro TRƯỚC khi chờ path_provider: hai lời gọi platform
+    // channel liên tiếp làm thông báo quyền xuất hiện muộn hơn khung pump đầu
+    // tiên của widget test. Gốc documents được cập nhật ngay sau đó, trước
+    // khi đọc danh sách giọng / số mẫu tạm.
     await _requestPermissions();
+    if (!mounted) return;
+    try {
+      final root = (await getApplicationDocumentsDirectory()).path;
+      if (!mounted) return;
+      _clonedVoicesDir = p.join(root, 'vieneu_tts', 'cloned_voices');
+    } catch (_) {
+      // path_provider chưa sẵn sàng trong test thuần: giữ gốc fallback.
+    }
     await _loadClonedVoices();
+    await _refreshSampleCount();
+  }
+
+  /// PSRC-184/185 — đếm / dọn mẫu tạm TRỰC TIẾP trên đĩa. Không gọi
+  /// `TtsService()` ở đây: singleton đó kéo theo platform channel của
+  /// just_audio và làm test widget thuần (voice_clone_localization_test)
+  /// văng MissingPluginException ngay trong `initState`.
+  String get _tempSamplesDir =>
+      p.join(_clonedVoicesDir, vieneuTempSamplesDirName);
+
+  Future<int> _countTempSamples() async {
+    final dir = Directory(_tempSamplesDir);
+    if (!await dir.exists()) return 0;
+    var count = 0;
+    await for (final entity in dir.list()) {
+      if (entity is File && isVieneuVoiceSampleFile(entity.path)) count++;
+    }
+    return count;
+  }
+
+  Future<void> _clearTempSamples() async {
+    final dir = Directory(_tempSamplesDir);
+    if (!await dir.exists()) return;
+    await for (final entity in dir.list()) {
+      if (entity is File) {
+        try {
+          await entity.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> _refreshSampleCount() async {
+    var files = <File>[];
+    try {
+      final dir = Directory(_tempSamplesDir);
+      if (await dir.exists()) {
+        await for (final entity in dir.list()) {
+          if (entity is File && isVieneuVoiceSampleFile(entity.path)) {
+            files.add(entity);
+          }
+        }
+      }
+    } catch (_) {
+      // path_provider chưa sẵn sàng trong test: giữ rỗng.
+    }
+    files.sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+    if (!mounted) return;
+    setState(() {
+      _tempSamples = files;
+      _sampleCount = files.length;
+    });
+  }
+
+  /// Nhãn dung lượng ngắn (KB) để mắt thường phát hiện file rỗng/hỏng.
+  String _formatSampleSize(File file) {
+    try {
+      final bytes = file.lengthSync();
+      if (bytes >= 1024 * 1024) {
+        return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+      }
+      return '${(bytes / 1024).round()} KB';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Xoá MỘT mẫu khỏi vùng tạm (không đụng mẫu khác, không đụng giọng đã tạo).
+  Future<void> _deleteTempSample(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (e) {
+      debugPrint('Xoá mẫu tạm lỗi: $e');
+    }
+    await _refreshSampleCount();
   }
 
   Future<void> _requestPermissions() async {
@@ -112,7 +228,9 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
     await for (final entity in dir.list()) {
       if (entity is! Directory) continue;
       final voiceId = p.basename(entity.path);
-      final embFile = File(p.join(entity.path, 'speaker.emb.txt'));
+      // `_temp_samples` là vùng chứa mẫu CHƯA tạo giọng — không phải giọng.
+      if (voiceId.startsWith('_') || voiceId == vieneuTempSamplesDirName) continue;
+      final refCodesFile = File(p.join(entity.path, 'ref_codes.txt'));
       final samplesDir = Directory(p.join(entity.path, 'samples'));
       final sampleCount =
           await samplesDir.exists()
@@ -120,7 +238,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
               : 0;
       voices.add(_ClonedVoice(
         id: voiceId,
-        embeddingPath: await embFile.exists() ? embFile.path : null,
+        refCodesPath: await refCodesFile.exists() ? refCodesFile.path : null,
         sampleCount: sampleCount,
         createdAt: await entity.stat().then((s) => s.modified),
       ));
@@ -142,6 +260,10 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
     if (_isRecording) return;
     if (!await Permission.microphone.isGranted) {
       if (!mounted) return;
+      // Lúc MỞ màn đã báo `permissionRequired` ("cần quyền micro").
+      // Khi user CHỦ ĐỘNG bấm ghi mà quyền vẫn bị từ chối thì phải nói khác:
+      // "quyền chưa được cấp" — nếu lặp lại câu đầu, user bấm mà không thấy
+      // phản hồi gì (đúng lỗi voice_clone_localization_test bắt được).
       setState(() => _recordingIssue = _RecordingIssue.permissionDenied);
       return;
     }
@@ -218,34 +340,106 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
     });
   }
 
-  // Lưu mẫu thu âm vào thư mục giọng mới (chưa tạo embedding).
-  Future<void> _saveSampleToVoiceDir(String voiceId) async {
-    if (_currentRecordingPath == null) return;
-
-    final dir = await getApplicationDocumentsDirectory();
-    final voiceDir = Directory(p.join(dir.path, 'vieneu_tts', 'cloned_voices', voiceId, 'samples'));
-    if (!await voiceDir.exists()) {
-      await voiceDir.create(recursive: true);
+  /// PSRC-185 — import mẫu từ thư mục có sẵn (người dùng đã có bộ sưu tập
+  /// WAV). Ưu tiên chọn thư mục; platform không hỗ trợ (Android/SAF) thì
+  /// chọn nhiều file. Chỉ nhận `.wav` — đúng định dạng native đọc được.
+  Future<void> _importSamplesFromFolder() async {
+    String? dirPath;
+    try {
+      dirPath = await FilePicker.getDirectoryPath(
+        dialogTitle: context.uiText('Chọn thư mục chứa mẫu giọng'),
+      );
+    } catch (_) {}
+    try {
+      int count;
+      if (dirPath != null) {
+        count = await TtsService().importVieneuSamplesFromDirectory(dirPath);
+      } else {
+        final result = await FilePicker.pickFiles(
+          allowMultiple: true,
+          type: FileType.custom,
+          allowedExtensions: const ['wav'],
+          dialogTitle: context.uiText('Chọn file mẫu giọng WAV'),
+        );
+        if (result == null || result.files.isEmpty) return;
+        count = await TtsService().importVieneuSampleFiles(
+          result.files.map((f) => f.path).whereType<String>().toList(),
+        );
+      }
+      await _refreshSampleCount();
+      if (!mounted) return;
+      setState(() {
+        _cloneNotice = _CloneNotice.importedSamples;
+        _cloneNoticeDetail = '$count';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.uiText('Đã import $count mẫu WAV'))),
+      );
+    } catch (e) {
+      debugPrint('Import samples error: $e');
+      if (!mounted) return;
+      setState(() {
+        _cloneNotice = _CloneNotice.failed;
+        _cloneNoticeDetail = null;
+      });
     }
-
-    final dest = p.join(voiceDir.path, p.basename(_currentRecordingPath!));
-    await File(_currentRecordingPath!).copy(dest);
-    await File(_currentRecordingPath!).delete();
-
-    if (!mounted) return;
-    setState(() {
-      _currentRecordingPath = null;
-      _recordingSeconds = 0;
-    });
-    await _loadClonedVoices();
   }
 
-  // ════════════════════════════════════════════════════════════════════════
+  /// Copy TẤT CẢ mẫu WAV từ vùng tạm vào `<voiceId>/samples/` TRƯỚC khi gọi
+  /// native clone. PSRC-184: bản cũ chỉ copy file cuối và XOÁ vùng tạm ngay
+  /// lập tức — một lần clone lỗi là mất hết mẫu đã thu. Vùng tạm chỉ được
+  /// dọn sau khi clone thành công (trong `_createClonedVoice`).
+  Future<void> _prepareSamplesForVoice(String voiceId) async {
+    final docDir = await getApplicationDocumentsDirectory();
+    final tempDir = Directory(p.join(docDir.path, 'vieneu_tts',
+        'cloned_voices', vieneuTempSamplesDirName));
+    final voiceSamplesDir = Directory(
+        p.join(docDir.path, 'vieneu_tts', 'cloned_voices', voiceId, 'samples'));
+    if (!await voiceSamplesDir.exists()) {
+      await voiceSamplesDir.create(recursive: true);
+    }
+
+    var copied = 0;
+    if (await tempDir.exists()) {
+      await for (final entity in tempDir.list()) {
+        if (entity is! File || !isVieneuVoiceSampleFile(entity.path)) continue;
+        final dest = File(p.join(voiceSamplesDir.path, p.basename(entity.path)));
+        if (await dest.exists()) {
+          copied++;
+          continue;
+        }
+        try {
+          await entity.copy(dest.path);
+          copied++;
+        } catch (_) {}
+      }
+    }
+    // File recording vừa dừng có thể chưa flush vào temp dir.
+    final current = _currentRecordingPath;
+    if (current != null && isVieneuVoiceSampleFile(current)) {
+      final cur = File(current);
+      final dest = File(p.join(voiceSamplesDir.path, p.basename(current)));
+      if (await cur.exists() && !await dest.exists()) {
+        try {
+          await cur.copy(dest.path);
+          copied++;
+        } catch (_) {}
+      }
+    }
+    if (copied == 0) {
+      throw StateError('Không có mẫu WAV hợp lệ để tạo giọng');
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
   // TẠO GIỌNG
   // ═════════════════════════════════════════════════════════════════════════
 
   Future<void> _createClonedVoice() async {
-    if (_newVoiceId.trim().isEmpty) {
+    // PSRC-184: tên giọng là TÊN THƯ MỤC — phải chuẩn hoá trước khi đưa
+    // xuống native (`../`, `/`, ký tự điều khiển tạo sai đường dẫn).
+    final voiceId = sanitizeVieneuVoiceId(_newVoiceId);
+    if (voiceId.isEmpty) {
       setState(() {
         _cloneNotice = _CloneNotice.needName;
         _cloneNoticeDetail = null;
@@ -254,17 +448,11 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
     }
     if (_isCloning) return;
 
-    // Kiểm tra có mẫu thu âm nào không.
-    final tempDir = Directory(p.join(
-      (await getApplicationDocumentsDirectory()).path,
-      'vieneu_tts',
-      'cloned_voices',
-      '_temp_samples',
-    ));
+    // Đếm đúng số file WAV (bản cũ đếm mọi entity, kể cả thư mục rác).
     int sampleCount = 0;
-    if (await tempDir.exists()) {
-      sampleCount = await tempDir.list().toList().then((list) => list.length);
-    }
+    try {
+      sampleCount = await _countTempSamples();
+    } catch (_) {}
     if (!mounted) return;
     if (sampleCount == 0) {
       setState(() {
@@ -274,7 +462,6 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
       return;
     }
 
-    final voiceId = _newVoiceId.trim();
     setState(() {
       _isCloning = true;
       _cloneNotice = null;
@@ -282,18 +469,68 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
     });
 
     try {
-      await _ttsCore.cloneVoice(
+      await _prepareSamplesForVoice(voiceId);
+      final samplesDir = p.join(_clonedVoicesDir, voiceId, 'samples');
+
+      // PSRC-184: đi qua TtsService ⇒ engine.init có lock, chờ native init
+      // XONG rồi mới clone. Bản cũ kiểm tra `_ttsCore.isInitialized` (true
+      // ngay sau handshake) rồi gửi `clone_voice` trong lúc worker còn đang
+      // nạp 170 MB ⇒ trả "Chưa init" ⇒ "Không thể tạo giọng".
+      //
+      // PSRC-218: `ensureVieneuWorkerReady` ném VieneuEngineNotReadyException
+      // mang ĐÚNG lý do (chưa có model / thiếu lib native / thiếu sea_g2p.bin)
+      // thay vì StateError chung chung như trước.
+      await TtsService().ensureVieneuWorkerReady();
+      // PSRC-171: native mã hoá chính bản ghi âm thành reference codes của
+      // model (encode_reference_only) và trả đường dẫn `ref_codes.txt`. Không
+      // còn embedding placeholder, nên không còn nhánh "đã tạo giọng nhưng
+      // bằng embedding tạm".
+      final refCodesPath = await _ttsCore.cloneVoice(
         voiceId: voiceId,
-        samplesDir: tempDir.path,
+        samplesDir: samplesDir,
       );
+
+      // Chỉ dọn vùng tạm SAU KHI đã có ref codes; thất bại ở trên giữ nguyên
+      // mẫu để người dùng bấm lại mà không phải thu âm lại.
+      await _clearTempSamples();
+      // Giọng mới dùng được NGAY và sống qua lần mở app sau: ghi lựa chọn vào
+      // prefs + áp ngay cho engine (nếu worker đã sẵn sàng).
+      try {
+        await TtsService().setSelectedVieneuVoiceId(voiceId);
+        TtsService().configure(voiceId: voiceId);
+      } catch (e) {
+        debugPrint('Voice clone: không lưu được lựa chọn giọng: $e');
+      }
+      try {
+        await _ttsCore.selectVoice(
+          voiceId,
+          p.join(p.dirname(_clonedVoicesDir), 'voices'),
+          clonedVoicesDir: _clonedVoicesDir,
+          refCodesFile: refCodesPath,
+        );
+      } catch (e) {
+        debugPrint('Voice clone: engine chưa áp giọng mới ngay: $e');
+      }
+      TtsService().notifyVoicesChanged();
+      await _refreshSampleCount();
       if (!mounted) return;
       setState(() {
         _isCloning = false;
         _cloneNotice = _CloneNotice.success;
         _cloneNoticeDetail = voiceId;
+        _cloneErrorDetail = null;
         _newVoiceId = '';
       });
       await _loadClonedVoices();
+    } on VieneuEngineNotReadyException catch (e) {
+      debugPrint('Voice creation not ready: ${e.message} ${e.detail ?? ''}');
+      if (!mounted) return;
+      setState(() {
+        _isCloning = false;
+        _cloneNotice = _CloneNotice.notReady;
+        _cloneNoticeDetail = e.message;
+        _cloneErrorDetail = e.detail;
+      });
     } catch (e, stack) {
       // Native errors may be Vietnamese even when the app locale is not.
       debugPrint('Voice creation failed: $e\n$stack');
@@ -302,6 +539,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
         _isCloning = false;
         _cloneNotice = _CloneNotice.failed;
         _cloneNoticeDetail = null;
+        _cloneErrorDetail = e.toString();
       });
     }
   }
@@ -316,6 +554,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
       await dir.delete(recursive: true);
     }
     await _loadClonedVoices();
+    TtsService().notifyVoicesChanged();
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -335,10 +574,24 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
       null => null,
       _CloneNotice.needName => l10n.ttsCloneVoiceNeedName,
       _CloneNotice.needSample => l10n.ttsCloneVoiceNeedSample,
+      _CloneNotice.importedSamples => context.uiText(
+          'Đã import ${_cloneNoticeDetail ?? '0'} mẫu WAV'),
       _CloneNotice.success => l10n.ttsCloneVoiceSuccess(_cloneNoticeDetail ?? ''),
-      _CloneNotice.failed => l10n.ttsCloneVoiceCreateError,
+      // PSRC-218 + PSRC-171: engine chưa nạp được — nêu đúng mảnh còn thiếu
+      // (chưa có model / thiếu lib native / thiếu sea_g2p.bin / thiếu model
+      // spec / dữ liệu giọng hỏng), không gộp thành "kiểm tra mô hình TTS và
+      // mẫu thu âm".
+      _CloneNotice.notReady => context
+          .uiText('Không thể tạo giọng: {value0}')
+          .replaceAll('{value0}', context.uiText(_cloneNoticeDetail ?? '')),
+      _CloneNotice.failed => _cloneErrorDetail == null
+          ? l10n.ttsCloneVoiceCreateError
+          : context
+              .uiText('Không thể tạo giọng: {value0}')
+              .replaceAll('{value0}', _cloneErrorDetail!),
     };
-    final cloneIsError = _cloneNotice != _CloneNotice.success;
+    final cloneIsError = _cloneNotice != _CloneNotice.success &&
+        _cloneNotice != _CloneNotice.importedSamples;
     final sampleStatus = _isRecording
         ? l10n.ttsCloneVoiceRecording
         : _currentRecordingPath != null
@@ -424,7 +677,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
                     const SizedBox(height: 4),
                     Text(
                       '${_recordingSeconds}s / ${_maxSampleSeconds}s',
-                      style: const TextStyle(fontSize: 10, color: Color(0xFF9E9E9E)),
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF9E9E9E)),
                     ),
                   ],
                 ),
@@ -439,7 +692,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
                     tooltip: l10n.ttsCloneVoiceStopRecording,
                   ),
                   const SizedBox(height: 4),
-                  Text(l10n.ttsCloneVoiceStop, style: TextStyle(fontSize: 9, color: Colors.red[300])),
+                  Text(l10n.ttsCloneVoiceStop, style: TextStyle(fontSize: 11, color: Colors.red[300])),
                 ],
               ),
           ],
@@ -449,9 +702,87 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               recordingError,
-              style: TextStyle(fontSize: 10, color: Colors.red[300]),
+              style: TextStyle(fontSize: 11, color: Colors.red[300]),
             ),
           ),
+        const SizedBox(height: 4),
+        Text(
+          l10n.ttsCloneVoiceSamplesCount(_sampleCount),
+          style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+        ),
+        if (_tempSamples.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Container(
+            key: const Key('voice-clone-sample-list'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final file in _tempSamples)
+                  Row(
+                    children: [
+                      const Icon(Icons.audiotrack,
+                          size: 13, color: Colors.white54),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          p.basename(file.path),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey[300],
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _formatSampleSize(file),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                      InkWell(
+                        key: Key('voice-clone-sample-delete-${p.basename(file.path)}'),
+                        onTap: () => _deleteTempSample(file),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(Icons.close,
+                              size: 13, color: Colors.white54),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+
+        // ── IMPORT MẪU TỪ THƯ MỤC (PSRC-185) ──
+        OutlinedButton.icon(
+          onPressed: _importSamplesFromFolder,
+          icon: const Icon(Icons.folder_open, size: 16),
+          label: Text(
+            context.uiText('Thêm mẫu từ thư mục'),
+            style: const TextStyle(fontSize: 11),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white70,
+            side: BorderSide(color: Colors.grey[600]!),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          context.uiText(
+              'Chọn thư mục chứa file WAV (hoặc nhiều file) để thêm vào danh sách mẫu.'),
+          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+        ),
         const SizedBox(height: 8),
 
         // ── NÚT TẠO GIỌNG ──
@@ -496,10 +827,12 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: (cloneIsError ? Colors.red : Colors.green).withValues(alpha: 0.1),
+                color: (cloneIsError ? Colors.red : Colors.green)
+                    .withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: (cloneIsError ? Colors.red : Colors.green).withValues(alpha: 0.35),
+                  color: (cloneIsError ? Colors.red : Colors.green)
+                      .withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
@@ -515,8 +848,10 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
                     child: material.Text(
                       cloneStatus,
                       style: TextStyle(
-                        fontSize: 10,
-                        color: cloneIsError ? Colors.red[200] : Colors.green[200],
+                        fontSize: 11,
+                        color: cloneIsError
+                            ? Colors.red[200]
+                            : Colors.green[200],
                       ),
                     ),
                   ),
@@ -572,20 +907,24 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
 /// Thông tin một giọng đã clone.
 class _ClonedVoice {
   final String id;
-  final String? embeddingPath;
+
+  /// `cloned_voices/<id>/ref_codes.txt` — dữ liệu giọng do native mã hoá
+  /// (PSRC-171; trước 1.29 là `speaker.emb.txt` placeholder).
+  final String? refCodesPath;
   final int sampleCount;
   final DateTime createdAt;
 
   _ClonedVoice({
     required this.id,
-    required this.embeddingPath,
+    required this.refCodesPath,
     required this.sampleCount,
     required this.createdAt,
   });
 }
 
-/// Một dòng trong danh sách giọng đã clone.
-class _ClonedVoiceTile extends StatelessWidget {
+/// Một dòng trong danh sách giọng đã clone (có thể mở rộng để xem các mẫu
+/// thành phần trong `cloned_voices/<id>/samples/`).
+class _ClonedVoiceTile extends StatefulWidget {
   final _ClonedVoice voice;
   final Color primaryColor;
   final Future<void> Function(_ClonedVoice) onDelete;
@@ -597,42 +936,7 @@ class _ClonedVoiceTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final embeddingStatus = voice.embeddingPath != null
-        ? l10n.ttsCloneVoiceHasEmbedding
-        : l10n.ttsCloneVoiceNoEmbedding;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: ListTile(
-        dense: true,
-        // Voice IDs are user content, not presentation strings.
-        title: material.Text(
-          voice.id,
-          style: const TextStyle(fontSize: 12, color: Colors.white),
-        ),
-        subtitle: Text(
-          '${l10n.ttsCloneVoiceSamplesCount(voice.sampleCount)} · $embeddingStatus',
-          style: TextStyle(fontSize: 10, color: Colors.grey[600]),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: Icon(Icons.delete, color: Colors.red[300], size: 18),
-              onPressed: () => onDelete(voice),
-              tooltip: l10n.ttsCloneVoiceDelete,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<_ClonedVoiceTile> createState() => _ClonedVoiceTileState();
 
   @override
   bool operator ==(Object other) =>
@@ -643,4 +947,118 @@ class _ClonedVoiceTile extends StatelessWidget {
 
   @override
   int get hashCode => voice.hashCode;
+}
+
+class _ClonedVoiceTileState extends State<_ClonedVoiceTile> {
+  bool _expanded = false;
+  List<File>? _sampleFiles;
+
+  Future<void> _toggleExpand() async {
+    final next = !_expanded;
+    setState(() => _expanded = next);
+    if (next && _sampleFiles == null) {
+      try {
+        final docDir = await getApplicationDocumentsDirectory();
+        final samplesDir = Directory(
+          p.join(docDir.path, 'vieneu_tts', 'cloned_voices', widget.voice.id, 'samples'),
+        );
+        if (await samplesDir.exists()) {
+          final files = await samplesDir
+              .list(followLinks: false)
+              .where((e) => e is File)
+              .cast<File>()
+              .toList();
+          files.sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+          if (mounted) setState(() => _sampleFiles = files);
+        } else {
+          if (mounted) setState(() => _sampleFiles = const []);
+        }
+      } catch (_) {
+        if (mounted) setState(() => _sampleFiles = const []);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final voice = widget.voice;
+    // PSRC-171: dữ liệu giọng là `ref_codes.txt` (mã hoá thật), không còn là
+    // `speaker.emb.txt` placeholder. Giọng cũ tạo bằng bản 1.28 không có ref
+    // codes ⇒ hiện trạng thái "chưa có dữ liệu giọng" để người dùng tạo lại.
+    final embeddingStatus = voice.refCodesPath != null
+        ? l10n.ttsCloneVoiceHasEmbedding
+        : l10n.ttsCloneVoiceNoEmbedding;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            dense: true,
+            onTap: voice.sampleCount > 0 ? _toggleExpand : null,
+            // Voice IDs are user content, not presentation strings.
+            title: material.Text(
+              voice.id,
+              style: const TextStyle(fontSize: 12, color: Colors.white),
+            ),
+            subtitle: Text(
+              '${l10n.ttsCloneVoiceSamplesCount(voice.sampleCount)} · $embeddingStatus',
+              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (voice.sampleCount > 0)
+                  IconButton(
+                    icon: Icon(
+                      _expanded ? Icons.expand_less : Icons.expand_more,
+                      color: Colors.grey[400],
+                      size: 18,
+                    ),
+                    onPressed: _toggleExpand,
+                  ),
+                IconButton(
+                  icon: Icon(Icons.delete, color: Colors.red[300], size: 18),
+                  onPressed: () => widget.onDelete(voice),
+                  tooltip: l10n.ttsCloneVoiceDelete,
+                ),
+              ],
+            ),
+          ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: _sampleFiles == null
+                  ? const SizedBox(
+                      height: 20,
+                      child: Center(
+                        child: CircularProgressIndicator(strokeWidth: 1.5),
+                      ),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final f in _sampleFiles!)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: material.Text(
+                              '• ${p.basename(f.path)} (${(f.lengthSync() / 1024).toStringAsFixed(0)} KB)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey[400],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
 }

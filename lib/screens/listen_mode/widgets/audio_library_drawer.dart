@@ -2,31 +2,20 @@
 // FIX 1: Thêm tab YouTube (3 tabs: Thiết bị / Drive / YouTube)
 // FIX 2: Chọn nhiều file → hiển thị playlist, phát được từng bài
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../features/dharma/screens/dharma_library_screen.dart';
 import '../../../features/youtube/youtube_sheet.dart';
-import '../../../models/audio_queue_item.dart';
 import '../../../providers/player_provider.dart';
-import '../../../services/audio_import_service.dart';
+import '../services/unified_audio_import_service.dart';
 import 'google_drive_browser.dart';
+import 'listen_library_screen.dart';
 import 'playback_queue_sheet.dart';
-
-/// Một file đã chọn & đã đảm bảo path persistent (SHADOW-FILE-001):
-/// file_picker trả path trong cache — đã copy sang audio_imports/ trước khi
-/// đưa vào playlist, nên item này không chết khi hệ thống dọn cache.
-class _ImportedAudioItem {
-  final String path;
-  final String name;
-  const _ImportedAudioItem({
-    required this.path,
-    required this.name,
-  });
-}
 
 class AudioLibraryDrawer extends StatefulWidget {
   /// True when this drawer is attached to Scaffold.drawer (left edge).
@@ -58,29 +47,35 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: cùng khung kính Sara với AppBar/BottomNav.
     return Drawer(
-      backgroundColor: const Color(0xFF0D1520),
-      width: MediaQuery.of(context).size.width * 0.82,
-      child: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildTabBar(),
-            Expanded(
-              child: TabBarView(
-                controller: _tabCtrl,
-                children: [
-                  _LocalAudioTab(
-                    isLeft: widget.isLeft,
-                    onClose: () => Navigator.pop(context),
-                  ),
-                  const GoogleDriveBrowser(),
-                  _YouTubeTab(onClose: () => Navigator.pop(context)),
-                  const DharmaLibraryScreen(),
-                ],
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(),
+      elevation: 0,
+      child: AppGlassDrawerSurface(
+        isLeft: widget.isLeft,
+        width: MediaQuery.of(context).size.width * 0.82,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              _buildTabBar(),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabCtrl,
+                  children: [
+                    _LocalAudioTab(
+                      isLeft: widget.isLeft,
+                      onClose: () => Navigator.pop(context),
+                    ),
+                    const GoogleDriveBrowser(),
+                    _YouTubeTab(onClose: () => Navigator.pop(context)),
+                    const DharmaLibraryScreen(),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -90,11 +85,15 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
+        // GLASS-SYNC-001: quầng đầu drawer theo ngọc bích Sara (trước là
+        // indigo 0xFF6C63FF lệch tông với kính xanh).
         gradient: LinearGradient(
           colors: [
-            Color(0xFF6C63FF).withValues(alpha: 0.15),
+            AppColors.jade.withValues(alpha: 0.16),
+            AppColors.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
+          stops: const [0.0, 0.55, 1.0],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -104,11 +103,14 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Color(0xFF6C63FF).withValues(alpha: 0.2),
+              color: AppColors.jade.withValues(alpha: 0.20),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.jade.withValues(alpha: 0.30),
+              ),
             ),
             child: const Icon(Icons.library_music,
-                color: Color(0xFF6C63FF), size: 22),
+                color: AppColors.jade, size: 22),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -219,127 +221,32 @@ class _LocalAudioTab extends StatefulWidget {
 class _LocalAudioTabState extends State<_LocalAudioTab> {
   bool _importing = false;
 
-  /// Copy file vừa chọn vào audio_imports/ (persistent, dedup an toàn).
-  /// Trả null khi không đọc được nguồn — caller hiện thông báo, không crash.
-  Future<_ImportedAudioItem?> _importOne(PlatformFile file) async {
-    final path = file.path;
-    if (path == null) return null;
-    try {
-      final res = await AudioImportService.instance.ensurePersistent(
-        sourcePath: path,
-        displayName: file.name,
-      );
-      return _ImportedAudioItem(
-        path: res.path,
-        name: file.name,
-      );
-    } catch (e) {
-      debugPrint('[Drawer] Import audio thất bại (${file.name}): $e');
-      return null;
-    }
+  Future<void> _pickAudioFiles() async {
+    await UnifiedAudioImportService.instance.pickAndPlayAudio(
+      context,
+      allowMultiple: true,
+      onImportingChanged: (busy) {
+        if (mounted) setState(() => _importing = busy);
+      },
+      onSingleTrackLoaded: widget.onClose,
+    );
   }
 
-  void _showSnack(String message, {Color color = Colors.orange}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.uiText(message)),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 3),
+  void _openFullListenLibrary() {
+    final nav = Navigator.of(context);
+    widget.onClose();
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ListenLibraryScreen(showBackButton: true),
       ),
     );
-  }
-
-  Future<void> _pickSingleFile() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.audio,
-      allowMultiple: false,
-    );
-    if (result == null || result.files.single.path == null) return;
-
-    final file = result.files.single;
-    setState(() => _importing = true);
-    final item = await _importOne(file);
-    if (!mounted) return;
-    setState(() => _importing = false);
-    if (item == null) {
-      _showSnack(
-          'Không lưu được file audio vào thư viện — vui lòng thử lại.');
-      return;
-    }
-
-    await context.read<PlayerProvider>().loadSong(
-          path: item.path,
-          title: item.name,
-          autoPlay: true,
-        );
-    if (!mounted) return;
-    final player = context.read<PlayerProvider>();
-    // Path cache cũ (nếu file đã bị dọn trước khi import kịp) → hướng dẫn,
-    // không crash.
-    if (player.lastLoadError == AudioLoadErrorKind.missingFile) {
-      _showSnack(
-          'File đã bị hệ thống dọn cache — hãy chọn lại file để lưu vào thư viện.');
-      return;
-    }
-    widget.onClose();
-  }
-
-  Future<void> _pickMultipleFiles() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.audio,
-      allowMultiple: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-
-    // Lọc file có path hợp lệ
-    final valid = result.files.where((f) => f.path != null).toList();
-    if (valid.isEmpty) return;
-
-    // Import từng file vào thư mục persistent (dedup nếu đã import trước).
-    setState(() => _importing = true);
-    final items = <_ImportedAudioItem>[];
-    var failed = 0;
-    for (final f in valid) {
-      final item = await _importOne(f);
-      if (item != null) {
-        items.add(item);
-      } else {
-        failed++;
-      }
-    }
-    if (!mounted) return;
-    if (items.isEmpty) {
-      setState(() => _importing = false);
-      _showSnack(
-          'Không lưu được file audio vào thư viện — vui lòng thử lại.');
-      return;
-    }
-
-    setState(() => _importing = false);
-    if (failed > 0) {
-      _showSnack('Một số file không lưu được — danh sách phát chỉ gồm các file đã lưu.');
-    }
-
-    final loaded = await context.read<PlayerProvider>().startQueue(
-      items.map((item) => AudioQueueItem(
-        source: item.path,
-        title: item.name,
-      )).toList(growable: false),
-      skipFailures: true,
-    );
-    if (!mounted) return;
-    if (!loaded) _showSnack('Không phát được bài này');
-    // Keep the drawer open so the shared queue remains visible.
   }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Buttons chọn file
+        // Buttons chọn file + mở Thư viện nghe đầy đủ
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
           child: Column(
@@ -347,17 +254,17 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
               _ActionTile(
                 icon: Icons.audio_file_outlined,
                 label: 'Chọn file âm thanh',
-                subtitle: 'MP3, M4A, WAV, FLAC...',
+                subtitle: 'Một hoặc nhiều file · Tự gắn lời .LRC/.SRT',
                 color: const Color(0xFF6C63FF),
-                onTap: _importing ? () {} : _pickSingleFile,
+                onTap: _importing ? () {} : _pickAudioFiles,
               ),
               const SizedBox(height: 8),
               _ActionTile(
-                icon: Icons.playlist_add,
-                label: 'Chọn nhiều file',
-                subtitle: 'Tạo playlist từ nhiều file',
+                icon: Icons.library_music_outlined,
+                label: 'Mở Thư viện nghe',
+                subtitle: 'Gần đây · Thiết bị · Playlist',
                 color: const Color(0xFF4CAF50),
-                onTap: _importing ? () {} : _pickMultipleFiles,
+                onTap: _openFullListenLibrary,
               ),
             ],
           ),
@@ -396,7 +303,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.music_off, size: 44, color: Colors.grey[700]),
+                      Icon(Icons.music_off, size: 44, color: AppColors.textMuted),
                       const SizedBox(height: 12),
                       Text('Chưa có bài nào đang phát',
                           style:
@@ -404,7 +311,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                       const SizedBox(height: 6),
                       Text('Chọn file để bắt đầu',
                           style:
-                              TextStyle(color: Colors.grey[700], fontSize: 11)),
+                              TextStyle(color: AppColors.textMuted, fontSize: 11)),
                     ],
                   ),
                 );
@@ -525,7 +432,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                             context.uiText('${player.getSegmentsForCurrentSong().length}'),
                             style: const TextStyle(
                                 color: Color(0xFF9C8FFF),
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -553,7 +460,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Icon(Icons.info_outline, size: 12, color: Colors.grey[700]),
+              Icon(Icons.info_outline, size: 12, color: AppColors.textMuted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -562,7 +469,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                       : 'Vuốt từ cạnh phải để mở',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.grey[700], fontSize: 11),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 11),
                 ),
               ),
             ],
@@ -897,7 +804,7 @@ class _SegmentTile extends StatelessWidget {
                         const TextStyle(color: Colors.white70, fontSize: 12)),
                 Text(
                   context.uiText('${_fmt(segment.startTime)} → ${_fmt(segment.endTime)}'),
-                  style: TextStyle(color: Colors.grey[600], fontSize: 10),
+                  style: TextStyle(color: Colors.grey[600], fontSize: 11),
                 ),
               ],
             ),

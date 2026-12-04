@@ -12,12 +12,15 @@
 
 import 'dart:io';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_glass.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 // KHÔNG `show Text` từ material: shim `Text` của `localized_material.dart` là
 // thứ dịch chuỗi (luật #5). `show Text` ở đây sẽ che shim ⇒ chuỗi không dịch.
 import 'package:flutter/material.dart' hide Text;
 
+import '../media_export_actions.dart';
 import '../models/media_export_models.dart';
 import '../services/media_export_diagnostics.dart';
 import '../widgets/ffmpeg_install_sheet.dart';
@@ -65,19 +68,24 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
     final path = picked?.files.single.path;
     if (path == null || !mounted) return;
     final name = picked!.files.single.name;
-    await showMediaExportSheet(
+    // PSRC-202: hộp thoại "Đã xuất xong" do LỐI VÀO mở (context còn sống),
+    // không phải do sheet vừa bị pop.
+    await completeExportWithFollowUp(
       context,
-      initialRequest: MediaExportRequest(
-        inputPath: path,
-        preset: MediaExportPreset.recommended(
-          inputExtension: name.contains('.')
-              ? name.substring(name.lastIndexOf('.'))
-              : '',
+      () => showMediaExportSheet(
+        context,
+        initialRequest: MediaExportRequest(
+          inputPath: path,
+          preset: MediaExportPreset.recommended(
+            inputExtension: name.contains('.')
+                ? name.substring(name.lastIndexOf('.'))
+                : '',
+          ),
+          inputKind: _looksLikeVideo(name)
+              ? MediaExportInputKind.video
+              : MediaExportInputKind.audio,
+          title: name,
         ),
-        inputKind: _looksLikeVideo(name)
-            ? MediaExportInputKind.video
-            : MediaExportInputKind.audio,
-        title: name,
       ),
     );
   }
@@ -92,10 +100,20 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: trang Công cụ media cũng theo công tắc gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: glassOn ? Colors.transparent : AppColors.surfaceModal,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
         toolbarHeight: widget.showBackButton ? kToolbarHeight : 40,
         leading: widget.showBackButton
             ? IconButton(
@@ -115,60 +133,63 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _diagnosticsCard(context),
-              const SizedBox(height: 14),
-              Text(
-                context.uiText('Chuyển đổi & cắt'),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.4,
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _diagnosticsCard(context),
+                const SizedBox(height: 14),
+                Text(
+                  context.uiText('Chuyển đổi & cắt'),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.4,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              _actionTile(
-                context,
-                icon: Icons.swap_horiz_rounded,
-                titleKey: 'Chuyển định dạng file',
-                subtitleKey: 'MP4/M4A → MP3, WAV, Opus… (giữ file gốc)',
-                onTap: _pickAndConvert,
-              ),
-              _actionTile(
-                context,
-                icon: Icons.content_cut,
-                titleKey: 'Cắt một đoạn',
-                subtitleKey: 'Từ tab Nghe: đặt A–B rồi bấm «Xuất đoạn»',
-                onTap: null,
-              ),
-              _actionTile(
-                context,
-                icon: Icons.video_library_outlined,
-                titleKey: 'Tách âm thanh từ video',
-                subtitleKey: 'Mở video → menu ⋮ → Tách âm thanh',
-                onTap: null,
-              ),
-              _actionTile(
-                context,
-                icon: Icons.menu_book_outlined,
-                titleKey: 'Tách theo mục lục',
-                subtitleKey: 'Cần file đã có Âm mục/chương',
-                onTap: null,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                context.uiText(
-                  'Mẹo: mọi bản xuất đều được thêm vào tab Nghe (nếu bật) và giữ lời (LRC) đã chỉnh mốc — nhờ vậy vẫn karaoke và lặp A–B được.',
+                const SizedBox(height: 8),
+                _actionTile(
+                  context,
+                  icon: Icons.swap_horiz_rounded,
+                  titleKey: 'Chuyển định dạng file',
+                  subtitleKey: 'MP4/M4A → MP3, WAV, Opus… (giữ file gốc)',
+                  onTap: _pickAndConvert,
                 ),
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
-              ),
-            ],
+                _actionTile(
+                  context,
+                  icon: Icons.content_cut,
+                  titleKey: 'Cắt một đoạn',
+                  subtitleKey: 'Từ tab Nghe: đặt A–B rồi bấm «Xuất đoạn»',
+                  onTap: null,
+                ),
+                _actionTile(
+                  context,
+                  icon: Icons.video_library_outlined,
+                  titleKey: 'Tách âm thanh từ video',
+                  subtitleKey: 'Mở video → menu ⋮ → Tách âm thanh',
+                  onTap: null,
+                ),
+                _actionTile(
+                  context,
+                  icon: Icons.menu_book_outlined,
+                  titleKey: 'Tách theo mục lục',
+                  subtitleKey: 'Cần file đã có Âm mục/chương',
+                  onTap: null,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  context.uiText(
+                    'Mẹo: mọi bản xuất đều được thêm vào tab Nghe (nếu bật) và giữ lời (LRC) đã chỉnh mốc — nhờ vậy vẫn karaoke và lặp A–B được.',
+                  ),
+                  style: const TextStyle(color: Colors.white38, fontSize: 11),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -264,7 +285,7 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
                   report.binaryPath!,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white30, fontSize: 10),
+                  style: const TextStyle(color: Colors.white30, fontSize: 11),
                 ),
               ],
               if (!report.available) ...[
@@ -297,14 +318,14 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
                 Text(
                   report.selfTestDetail!,
                   style:
-                      const TextStyle(color: Color(0xFFEF5350), fontSize: 10),
+                      const TextStyle(color: Color(0xFFEF5350), fontSize: 11),
                 ),
               ],
               if (report.platformNote != null) ...[
                 const Divider(color: Colors.white12, height: 16),
                 Text(
                   context.uiText(report.platformNote!),
-                  style: const TextStyle(color: Colors.white38, fontSize: 10),
+                  style: const TextStyle(color: Colors.white38, fontSize: 11),
                 ),
               ],
             ],
@@ -325,7 +346,7 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
           context.uiText(key),
           style: TextStyle(
             color: ok ? const Color(0xFF00E676) : const Color(0xFFEF5350),
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
         ),

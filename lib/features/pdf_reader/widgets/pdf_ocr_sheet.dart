@@ -19,7 +19,14 @@
 // có sẵn nút Dịch.
 
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/text_provider.dart';
+import '../../ocr/ocr_script.dart';
+import '../../ocr/ocr_script_picker.dart';
+import '../../ocr/ocr_study_document.dart';
+import '../services/pdf_file_identity.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 
 import '../../ocr/ocr_cancel_token.dart';
@@ -34,6 +41,7 @@ class PdfOcrRequest {
   const PdfOcrRequest({
     required this.pages,
     required this.skipPagesWithTextLayer,
+    this.script = OcrScript.latin,
   });
 
   /// Trang sẽ quét (0-based, đã resolve).
@@ -41,6 +49,7 @@ class PdfOcrRequest {
 
   /// Bỏ qua trang đã có lớp chữ.
   final bool skipPagesWithTextLayer;
+  final OcrScript script;
 }
 
 class PdfOcrSheet extends StatefulWidget {
@@ -59,17 +68,17 @@ class PdfOcrSheet extends StatefulWidget {
     required PdfReaderController controller,
     PdfOcrScope initialScope = PdfOcrScope.currentPage,
   }) {
-    return showModalBottomSheet<PdfOcrRequest>(
+    return showAppGlassModalSheet<PdfOcrRequest>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => PdfOcrSheet(
-        controller: controller,
-        initialScope: initialScope,
+      builder: (_) => SafeArea(
+        top: false,
+        child: PdfOcrSheet(controller: controller, initialScope: initialScope),
       ),
     );
   }
@@ -83,6 +92,7 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
   late final TextEditingController _fromController;
   late final TextEditingController _toController;
   bool _skipTextLayer = true;
+  OcrScript _script = OcrScript.latin;
 
   @override
   void initState() {
@@ -92,7 +102,8 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
     // menu ⋮ có thể được bấm trong lúc loading, sheet không được crash.
     final total = widget.controller.totalPages;
     _fromController = TextEditingController(
-      text: '${total > 0 ? (widget.controller.currentPage + 1).clamp(1, total) : 1}',
+      text:
+          '${total > 0 ? (widget.controller.currentPage + 1).clamp(1, total) : 1}',
     );
     _toController = TextEditingController(text: '$total');
   }
@@ -107,12 +118,12 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
   int get _totalPages => widget.controller.totalPages;
 
   List<int> get _plannedPages => resolvePdfOcrPages(
-        scope: _scope,
-        currentPage: widget.controller.currentPage,
-        totalPages: _totalPages,
-        from: int.tryParse(_fromController.text.trim()),
-        to: int.tryParse(_toController.text.trim()),
-      );
+    scope: _scope,
+    currentPage: widget.controller.currentPage,
+    totalPages: _totalPages,
+    from: int.tryParse(_fromController.text.trim()),
+    to: int.tryParse(_toController.text.trim()),
+  );
 
   /// Số trang sẽ thực sự quét sau khi trừ trang bị bỏ qua KHÔNG tính trước được
   /// (phải dò từng trang) — tổng kết trên UI dùng tổng danh sách kế hoạch.
@@ -133,12 +144,16 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          OcrScriptField(
+            value: _script,
+            onChanged: (value) => setState(() => _script = value),
+          ),
           Center(
             child: Container(
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -146,8 +161,11 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(Icons.document_scanner_outlined,
-                  size: 18, color: Color(0xFF26C6DA)),
+              const Icon(
+                Icons.document_scanner_outlined,
+                size: 18,
+                color: Color(0xFF26C6DA),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -177,8 +195,7 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
           _ScopeOption(
             icon: Icons.filter_1_outlined,
             label: context.uiText('Trang hiện tại'),
-            detail:
-                '${widget.controller.currentPage + 1}',
+            detail: '${widget.controller.currentPage + 1}',
             selected: _scope == PdfOcrScope.currentPage,
             onTap: () => setState(() => _scope = PdfOcrScope.currentPage),
           ),
@@ -265,7 +282,9 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
               label: Text(
                 context.uiText('Quét ${_plannedCount} trang'),
                 style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -301,8 +320,11 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
         const SizedBox(height: 5),
         Row(
           children: [
-            const Icon(Icons.warning_amber_rounded,
-                size: 13, color: Color(0xFFFFB74D)),
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 13,
+              color: Color(0xFFFFB74D),
+            ),
             const SizedBox(width: 5),
             Expanded(
               child: Text(
@@ -327,7 +349,11 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
     if (pages.isEmpty) return;
     HapticFeedback.mediumImpact();
     Navigator.of(context).pop(
-      PdfOcrRequest(pages: pages, skipPagesWithTextLayer: _skipTextLayer),
+      PdfOcrRequest(
+        pages: List.unmodifiable(pages),
+        skipPagesWithTextLayer: _skipTextLayer,
+        script: _script,
+      ),
     );
   }
 }
@@ -351,26 +377,96 @@ Future<void> runPdfOcrBatchFlow({
     );
     return;
   }
-  final doc = controller.document;
-  if (doc == null || request.pages.isEmpty) return;
+  if (request.pages.isEmpty) return;
 
+  if (request.pages.length > OcrStudyDocument.maxPages) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.uiText(
+            'Mỗi lượt chỉ lưu tối đa 1000 trang. Hãy chọn ít trang hơn.',
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+  final provider = context.read<TextProvider>();
+  final jobCurrent = OcrFlow.beginJob(provider);
+  final initialDocument = controller.document;
+  bool current() =>
+      context.mounted &&
+      !controller.isDisposed &&
+      controller.document == initialDocument &&
+      jobCurrent();
+  PdfFileIdentity.forget(controller.pdfPath);
+  final identity = await PdfFileIdentity.resolve(controller.pdfPath);
+  if (!current() || !identity.hasStat) return;
   final messenger = ScaffoldMessenger.of(context);
   final token = OcrCancelToken();
   final progress = ValueNotifier<PdfBatchOcrProgress?>(null);
   final stopwatch = Stopwatch()..start();
 
+  PdfDocument? openedFallbackDoc;
+  Future<PdfDocument?> ensureFallbackDoc() async {
+    if (openedFallbackDoc != null) return openedFallbackDoc;
+    if (controller.pdfPath.isEmpty) return null;
+    try {
+      openedFallbackDoc = await PdfDocument.openFile(controller.pdfPath);
+    } catch (_) {
+      openedFallbackDoc = null;
+    }
+    return openedFallbackDoc;
+  }
+
   final progressRoute = _BatchProgressRoute.show(context, token, progress);
-  final outcome = await runPdfBatchOcr(
-    pages: request.pages,
-    hasTextLayer: controller.pageHasExtractableText,
-    skipPagesWithTextLayer: request.skipPagesWithTextLayer,
-    cancelToken: token,
-    onProgress: (p) => progress.value = p,
-    recognize: (pageIndex) => _recognizePage(doc, token, pageIndex),
-  );
-  progressRoute.close();
-  stopwatch.stop();
-  if (!context.mounted) return;
+  late final PdfBatchOcrOutcome outcome;
+  try {
+    outcome = await runPdfBatchOcr(
+      pages: request.pages,
+      hasTextLayer: controller.pageHasExtractableText,
+      extractExistingText: (pageIndex) async =>
+          controller.extractPageTextByIndex(
+            pageIndex,
+            fallbackDocument: openedFallbackDoc,
+          ),
+      skipPagesWithTextLayer: request.skipPagesWithTextLayer,
+      cancelToken: token,
+      onProgress: (p) {
+        if (current()) {
+          progress.value = p;
+        } else {
+          token.cancel();
+        }
+      },
+      recognize: (pageIndex) async {
+        final primaryDoc = controller.document;
+        if (primaryDoc != null) {
+          final firstTry = await _recognizePage(
+            primaryDoc,
+            token,
+            pageIndex,
+            request.script,
+          );
+          if (firstTry.status != PdfPageOcrStatus.failed ||
+              firstTry.error != 'render failed') {
+            return firstTry;
+          }
+        }
+        final fallback = await ensureFallbackDoc();
+        if (fallback == null) {
+          return PdfPageOcrOutcome.failure(pageIndex, 'render failed');
+        }
+        return _recognizePage(fallback, token, pageIndex, request.script);
+      },
+    );
+  } finally {
+    progressRoute.close();
+    stopwatch.stop();
+    await openedFallbackDoc?.dispose();
+    progress.dispose();
+  }
+  if (!current()) return;
 
   if (outcome.cancelled) {
     // Hủy giữa chừng nhưng ĐÃ có chữ ở các trang trước đó: vẫn đưa vào preview
@@ -405,13 +501,33 @@ Future<void> runPdfOcrBatchFlow({
     return;
   }
 
+  final study = OcrStudyDocument(
+    title: '${controller.displayTitle} · OCR',
+    script: request.script,
+    partial: outcome.cancelled || outcome.failedCount > 0,
+    plannedPages: request.pages.length,
+    pages: [
+      for (final page in outcome.pages)
+        if (page.status != PdfPageOcrStatus.failed)
+          OcrStudyPage(
+            text: page.text,
+            pdfPath: controller.pdfPath,
+            pdfIdentity: identity.primaryKey,
+            pdfPageIndex: page.pageIndex,
+          ),
+    ],
+  );
   await OcrFlow.presentResult(
     context,
-    OcrResult(
-      text: outcome.joinedText,
-      elapsed: stopwatch.elapsed,
-    ),
-    suggestedTitle: '${controller.displayTitle} · OCR',
+    OcrResult(text: study.content, elapsed: stopwatch.elapsed),
+    suggestedTitle: study.title,
+    document: study,
+    isCurrent: current,
+    onAccepted: (edited) {
+      if (controller.viewMode == PdfViewMode.textMode) {
+        controller.applyMergedOcrText(edited.content);
+      }
+    },
   );
 }
 
@@ -419,16 +535,23 @@ Future<PdfPageOcrOutcome> _recognizePage(
   PdfDocument doc,
   OcrCancelToken token,
   int pageIndex,
+  OcrScript script,
 ) async {
   final raster = await rasterizePdfPage(doc, pageIndex);
   if (raster == null) {
     return PdfPageOcrOutcome.failure(pageIndex, 'render failed');
+  }
+  // PSRC-210 — trang giấy trắng (bìa, trang chèn, trang chỉ có lề) không cần
+  // đẩy sang ML Kit: nhận dạng trên nền trống chỉ sinh khối rỗng/nhiễu.
+  if (raster.isVisuallyBlank) {
+    return PdfPageOcrOutcome.empty(pageIndex);
   }
   final result = await OcrService.instance.recognizeBitmap(
     pixels: raster.pixels,
     width: raster.width,
     height: raster.height,
     cancelToken: token,
+    script: script,
   );
   if (!result.isSuccess) {
     return PdfPageOcrOutcome.failure(pageIndex, result.error ?? 'ocr failed');
@@ -456,10 +579,7 @@ class _BatchProgressRoute {
     ValueNotifier<PdfBatchOcrProgress?> progress,
   ) {
     final navigator = Navigator.of(context, rootNavigator: true);
-    final themes = InheritedTheme.capture(
-      from: context,
-      to: navigator.context,
-    );
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
     final route = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
@@ -470,7 +590,7 @@ class _BatchProgressRoute {
             _BatchProgressDialog(progress: value, onCancel: token.cancel),
       ),
     );
-    navigator.push(route);
+    navigator.push(route).whenComplete(token.cancel);
     return _BatchProgressRoute._(navigator, route);
   }
 
@@ -506,7 +626,7 @@ class _BatchProgressDialogState extends State<_BatchProgressDialog> {
       // được đóng, nếu không route và trạng thái UI lệch nhau.
       canPop: false,
       child: Dialog(
-        backgroundColor: const Color(0xFF0D1520),
+        backgroundColor: AppColors.surfaceModal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 26),
@@ -537,8 +657,7 @@ class _BatchProgressDialogState extends State<_BatchProgressDialog> {
                   value: progress?.fraction,
                   minHeight: 4,
                   backgroundColor: Colors.white12,
-                  valueColor:
-                      const AlwaysStoppedAnimation(Color(0xFF26C6DA)),
+                  valueColor: const AlwaysStoppedAnimation(Color(0xFF26C6DA)),
                 ),
               ),
               const SizedBox(height: 14),
@@ -551,7 +670,10 @@ class _BatchProgressDialogState extends State<_BatchProgressDialog> {
                       },
                 child: Text(
                   context.uiText('Hủy'),
-                  style: const TextStyle(color: Color(0xFF90A4AE), fontSize: 13),
+                  style: const TextStyle(
+                    color: Color(0xFF90A4AE),
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
@@ -660,9 +782,11 @@ class _PageNumberField extends StatelessWidget {
         style: const TextStyle(color: Colors.white, fontSize: 13),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: TextStyle(color: Colors.grey[500], fontSize: 10),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          labelStyle: TextStyle(color: Colors.grey[500], fontSize: 11),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 8,
+          ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(9),
             borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),

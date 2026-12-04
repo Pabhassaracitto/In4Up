@@ -5,8 +5,10 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:in4up_core/heavy_task_monitor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,9 +23,13 @@ import '../engine/ai_route_planner.dart';
 import '../error/ai_error_codes.dart';
 import '../error/ai_error_handler.dart';
 import '../loader/ai_model_loader.dart';
+import '../loader/model_copy_cancel_token.dart';
 import '../models/ai_analysis.dart';
 import '../models/chat_message.dart';
+import '../model/ai_download_preflight.dart';
+import '../model/ai_local_model_fit.dart';
 import '../provider/ai_provider_config.dart';
+import '../provider/ai_provider_fallback.dart';
 import '../provider/ai_provider_store.dart';
 import '../provider/ai_sse.dart';
 
@@ -168,6 +174,8 @@ class AiServiceFacade extends ChangeNotifier {
   /// giữa chừng được — lượt hiện tại vẫn chạy tới watchdog như trước (hàng
   /// đợi/epoch cũ giữ nguyên).
   void stopGenerating() {
+    // A partial reply may remain visible, but is never an action receipt.
+    _activePendingChat?.cancelled = true;
     _activeChatToken?.cancel('user stopped');
   }
 
@@ -182,6 +190,37 @@ class AiServiceFacade extends ChangeNotifier {
   double _importProgress = 0;
   String? _importError;
   bool _modelLoaded = false;
+
+  /// PSRC-23 — Token huỷ copy/download model đang chạy (nút Huỷ).
+  /// Chỉ huỷ khi `copying`/`downloading`; `loading` (nạp vào RAM) không huỷ.
+  ModelCopyCancelToken? _activeImportToken;
+
+  /// True khi đang copy/tải và có thể bấm Huỷ (không gồm `loading`).
+  bool get canCancelImport =>
+      _importStage == AiImportStage.copying ||
+      _importStage == AiImportStage.downloading;
+
+  /// Huỷ copy/download model đang chạy (PSRC-23).
+  ///
+  /// * Dừng copy (token được kiểm tra giữa các chunk).
+  /// * File đích dở dang đã bị loader xoá (không để lại .gguf cụt).
+  /// * `importStage` về trạng thái model cũ đang dùng (ready nếu đã có model,
+  ///   idle nếu chưa) — KHÔNG về `failed`, KHÔNG về "chưa có model" khi
+  ///   thật ra model cũ vẫn còn.
+  /// * `importProgress` reset về 0.
+  /// * Gọi 2 lần / gọi khi chưa copy đều no-op, không ném exception.
+  /// * KHÔNG huỷ khi đang `loading` (nạp model vào RAM) — giai đoạn đó
+  ///   không huỷ an toàn được.
+  void cancelImport() {
+    if (!canCancelImport) return;
+    _activeImportToken?.cancel();
+    // Stage sẽ được importModelFromUser/downloadModel reset về ready/idle
+    // ngay khi loader trả về (kèm xoá file dở). Ở đây chỉ reset progress để
+    // UI dừng nhảy số ngay; stage giữ nguyên `copying`/`downloading` cho tới
+    // khi loader kết thúc (tránh banner chớp "chưa có model" giữa chừng).
+    _importProgress = 0;
+    if (!_disposed) notifyListeners();
+  }
 
   AiImportStage get importStage => _importStage;
   double get importProgress => _importProgress;
@@ -200,6 +239,141 @@ class AiServiceFacade extends ChangeNotifier {
 
   String? get modelFileName => _loader.currentModelName;
   int? get modelSizeBytes => _loader.currentModelSizeBytes;
+
+  // ── PSRC-253: preflight RAM trước khi nạp model local ──
+
+  /// TỔNG RAM thiết bị ĐO ĐƯỢC (byte) do app layer cung cấp (native Android).
+  /// null = nền tảng không trả số liệu ⇒ KHÔNG được giả vờ đã đo.
+  int? _measuredTotalRamBytes;
+  int? get measuredTotalRamBytes => _measuredTotalRamBytes;
+
+  AiMemoryEvidence get memoryEvidence => _measuredTotalRamBytes != null &&
+          _measuredTotalRamBytes! > 0
+      ? AiMemoryEvidence.measuredTotalRam
+      : AiMemoryEvidence.unavailable;
+
+  void setMeasuredTotalRamBytes(int? bytes) {
+    if (bytes != null && bytes <= 0) return;
+    if (bytes == _measuredTotalRamBytes) return;
+    _measuredTotalRamBytes = bytes;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Kết luận gần nhất của preflight (null = chưa từng import/tải model).
+  AiModelFitVerdict? lastModelFitVerdict;
+
+  /// Lựa chọn ưu tiên của người dùng: nhẹ (pin/RAM) ↔ đầy đủ (tốc độ).
+  /// null = tự theo RAM đo được. Lưu local, không đồng bộ cloud.
+  AiLocalProfile? _selectedLocalProfile;
+  AiLocalProfile? get selectedLocalProfile => _selectedLocalProfile;
+  AiLocalProfile get effectiveLocalProfile =>
+      _selectedLocalProfile ?? recommendedProfileForRam(_measuredTotalRamBytes);
+
+  /// Gọi từ UI. Không bao giờ nới quá trần RAM đo được (logic ở fit layer).
+  void selectLocalProfile(AiLocalProfile? profile) {
+    if (profile == _selectedLocalProfile) return;
+    _selectedLocalProfile = profile;
+    if (!_disposed) notifyListeners();
+    unawaited(() async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (profile == null) {
+          await prefs.remove(_localProfileKey);
+        } else {
+          await prefs.setString(_localProfileKey, profile.id);
+        }
+      } catch (_) {
+        // Lưu thất bại ⇒ chỉ giữ trong phiên hiện tại, không làm crash UI.
+      }
+    }());
+  }
+
+  Future<void> _restoreLocalProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final id = prefs.getString(_localProfileKey);
+      if (id == null || id.isEmpty) return;
+      for (final profile in AiLocalProfile.values) {
+        if (profile.id == id) {
+          _selectedLocalProfile = profile;
+          break;
+        }
+      }
+    } catch (_) {
+      // Không có prefs ⇒ dùng mặc định "tự theo RAM".
+    }
+  }
+
+  /// Gọi trước khi nạp file vào native. Trả false + ghi importError khi model
+  /// vượt ngưỡng RAM đo được. Giữ nguyên model cũ đang chạy nếu bị chặn.
+  bool _preflightModelFile(String path, {bool userConfirmedRisk = false}) {
+    int fileBytes;
+    try {
+      fileBytes = File(path).lengthSync();
+    } catch (_) {
+      lastModelFitVerdict = null;
+      return true; // không đo được file ⇒ để engine báo lỗi thật, không chặn oan.
+    }
+    final verdict = assessAiLocalModelFit(
+      modelFileBytes: fileBytes,
+      totalRamBytes: _measuredTotalRamBytes,
+      userConfirmedRisk: userConfirmedRisk,
+      requestedProfile: _selectedLocalProfile,
+    );
+    lastModelFitVerdict = verdict;
+    if (verdict.isBlocked) {
+      _setImportStage(
+        AiImportStage.failed,
+        error: 'Model vượt ngưỡng RAM đo được — chọn profile nhẹ hơn (lite/balanced).',
+      );
+      return false;
+    }
+    return true;
+  }
+
+  /// Thời gian tối đa chờ HEAD — không được làm chậm/chặn tải khi máy chủ
+  /// không phản hồi. Khi hết giờ coi như KHÔNG có số liệu, vẫn cho tải.
+  static const Duration _downloadProbeTimeout = Duration(seconds: 8);
+
+  /// Dò `Content-Length` qua HEAD rồi chạy cùng bộ ngưỡng RAM với preflight
+  /// sau tải. Không có số ⇒ trả probe.unavailable, KHÔNG chặn oan.
+  /// Gọi từ UI trước khi mở dialog tải; `lastModelFitVerdict` được cập nhật
+  /// để UI phân biệt "quá ngưỡng" / "cần xác nhận".
+  Future<AiDownloadSizeProbe> probeModelDownloadFit(String url) async {
+    // P1-1 (OPT-001): init lazy (idempotent).
+    await initializeAsync();
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      lastModelFitVerdict = null;
+      return const AiDownloadSizeProbe.unavailable();
+    }
+    final client = http.Client();
+    try {
+      final response = await client
+          .head(uri, headers: const <String, String>{'Accept': '*/*'})
+          .timeout(_downloadProbeTimeout);
+      final bytes = parseHttpContentLength(response.headers['content-length']);
+      if (response.statusCode >= 400 || bytes == null) {
+        lastModelFitVerdict = null;
+        return const AiDownloadSizeProbe.unavailable();
+      }
+      lastModelFitVerdict = assessAiLocalModelFit(
+        modelFileBytes: bytes,
+        totalRamBytes: _measuredTotalRamBytes,
+        requestedProfile: _selectedLocalProfile,
+      );
+      return AiDownloadSizeProbe(
+        contentLengthBytes: bytes,
+        source: AiDownloadProbeSource.head,
+      );
+    } catch (_) {
+      // HEAD không được hỗ trợ / mạng lỗi / redirect lạ ⇒ bỏ qua bước dò.
+      lastModelFitVerdict = null;
+      return const AiDownloadSizeProbe.unavailable();
+    } finally {
+      client.close();
+    }
+  }
 
   void _setImportStage(
     AiImportStage stage, {
@@ -233,6 +407,7 @@ class AiServiceFacade extends ChangeNotifier {
 
   // ── Chat state (from branches 01a01580/01a019bb) ──
   static const String _chatHistoryKey = 'in4up_ai_chat_history_v1';
+  static const String _localProfileKey = 'in4up_ai_local_profile_v1';
   final List<ChatMessage> _chatMessages = <ChatMessage>[];
   List<ChatMessage> get chatMessages => List.unmodifiable(_chatMessages);
   bool _chatHistoryLoaded = false;
@@ -243,6 +418,7 @@ class AiServiceFacade extends ChangeNotifier {
   // ngay khi `isChatLoading` ⇒ tin thứ hai bị NUỐT (chat screen cũng chặn nút
   // gửi), còn nếu có request khác đang chạy thì engine trả "not ready" giả.
   // Hàng đợi này giữ mọi tin theo thứ tự, mỗi tin được await đúng lượt.
+  _PendingChat? _activePendingChat;
   final List<_PendingChat> _chatQueue = <_PendingChat>[];
   bool _chatDraining = false;
 
@@ -306,6 +482,7 @@ class AiServiceFacade extends ChangeNotifier {
   }
 
   Future<void> clearChat() async {
+    _activePendingChat?.cancelled = true;
     _chatEpoch++;
     for (final item in _chatQueue) {
       if (!item.done.isCompleted) item.done.complete();
@@ -327,21 +504,35 @@ class AiServiceFacade extends ChangeNotifier {
 
   /// Gửi một tin nhắn chat.
   ///
+  /// [oneShotContext] (PSRC-264): ngữ cảnh MỘT LẦN của lượt này (vd snapshot
+  /// tab Hiểu / video YouTube). Nó được lưu RIÊNG khỏi `text` hiển thị và chỉ
+  /// được đưa vào prompt của ĐÚNG lượt này — các lượt sau KHÔNG tái đính, nên
+  /// hỏi tiếp một chuyện khác không còn bị "dính" prompt của tab Hiểu nữa.
+  ///
   /// Tin thứ hai gửi trong lúc tin thứ nhất đang generate KHÔNG bị bỏ: nó vào
   /// hàng đợi (`chatQueueLength`) và tự chạy sau khi tin trước xong — isolate
   /// native vốn xử lý tuần tự nên đây chính là hành vi đúng (DoD AI-CHAT-01 #3:
   /// "hai tin liên tiếp được queue đúng, không trả 'engine not ready' giả").
-  Future<void> sendMessage(String message) async {
+  Future<void> sendMessage(String message, {String? oneShotContext,
+      void Function(ChatMessage? reply)? onReply}) async {
+    // P1-1 (OPT-001): init lazy — lần đầu dùng AI thì chờ init (idempotent:
+    // no-op nếu đã init ở startup hoặc trước đó). Hành vi không đổi — op chỉ
+    // chạy sau khi init xong, nhưng chi phí init chuyển từ khởi động sang
+    // lần dùng AI đầu tiên.
+    await initializeAsync();
     final text = message.trim();
-    if (text.isEmpty) return;
+    final contextText = (oneShotContext ?? '').trim();
+    if (text.isEmpty && contextText.isEmpty) return;
 
     final item = _PendingChat(
       message: ChatMessage(
         id: 'user-${DateTime.now().microsecondsSinceEpoch}',
         role: ChatRole.user,
         text: text,
+        oneShotContext: contextText.isEmpty ? null : contextText,
       ),
       epoch: _chatEpoch,
+      onReply: onReply,
     );
     _chatMessages.add(item.message);
     await _persistChatHistory();
@@ -363,6 +554,8 @@ class AiServiceFacade extends ChangeNotifier {
           if (!item.done.isCompleted) item.done.complete();
           continue;
         }
+        final priorIds = _chatMessages.map((message) => message.id).toSet();
+        _activePendingChat = item;
         _setFacadeState(AiFacadeState.chatting);
         _lastError = null;
         if (!_disposed) notifyListeners();
@@ -378,6 +571,20 @@ class AiServiceFacade extends ChangeNotifier {
           _addAssistantMessage('Có lỗi khi xử lý. Vui lòng thử lại.', isError: true);
         } finally {
           await _persistChatHistory();
+          // Capture only this queue item's new assistant before another item
+          // can start. Never search shared history from a consumer later.
+          ChatMessage? reply;
+          if (!item.cancelled && !_disposed && item.epoch == _chatEpoch && item.actionReplyAllowed) {
+            for (final message in _chatMessages) {
+              if (!priorIds.contains(message.id) && message.role == ChatRole.assistant && !message.isError) {
+                reply = message;
+              }
+            }
+          }
+          try { item.onReply?.call(reply); } catch (error) {
+            debugPrint('[AiFacade] Reply receipt consumer failed: $error');
+          }
+          _activePendingChat = null;
           _setFacadeState(AiFacadeState.idle);
           if (!_disposed) notifyListeners();
           if (!item.done.isCompleted) item.done.complete();
@@ -428,13 +635,24 @@ class AiServiceFacade extends ChangeNotifier {
     }
   }
 
+  /// Nội dung user đưa vào prompt của RIÊNG lượt này = ngữ cảnh một lần (nếu
+  /// có) + câu hỏi, đã clip trong ngân sách. Lịch sử (`prior`) vẫn chỉ chứa
+  /// `text` thuần của các tin trước ⇒ ngữ cảnh một lần KHÔNG bị lặp lại ở các
+  /// lượt sau (PSRC-264).
+  String _composeUserPrompt(_PendingChat item) {
+    final text = item.message.text.trim();
+    final contextText = (item.message.oneShotContext ?? '').trim();
+    final combined =
+        contextText.isEmpty ? text : '$contextText\n\nCâu hỏi: $text';
+    return _chatContext.clipQuestion(combined);
+  }
+
   /// Xử lý 1 tin bằng engine LOCAL (Gemma thật hoặc mock — giữ nguyên toàn bộ
   /// semantics AI-CHAT-01/02). Trả về:
   /// * null — đã có kết cục (câu trả lời đã add, hoặc tin bị bỏ vì epoch).
   /// * failure text — local thất bại; caller quyết định fallback remote hay
   ///   add bubble lỗi.
   Future<String?> _processChatLocal(_PendingChat item) async {
-    final text = item.message.text.trim();
     final engine = _engine;
 
     if (engine == null) {
@@ -467,9 +685,9 @@ class AiServiceFacade extends ChangeNotifier {
     final prior =
         index > 0 ? _chatMessages.sublist(0, index) : const <ChatMessage>[];
     final context = _chatContext.build(prior);
-    // Câu hỏi dán dài (cả đoạn văn) cũng phải nằm trong ngân sách context —
-    // prompt dài hơn n_ctx 2048 ⇒ llama_decode fail ⇒ trả lời rỗng.
-    final promptText = _chatContext.clipQuestion(text);
+    // Câu hỏi (kèm ngữ cảnh MỘT LẦN của lượt này nếu có) phải nằm trong ngân
+    // sách context — prompt dài hơn n_ctx 2048 ⇒ llama_decode fail ⇒ rỗng.
+    final promptText = _composeUserPrompt(item);
     final maxTokens = _chatContext.resolveMaxTokens(
       promptChars:
           context.length + promptText.length + _chatPromptOverheadChars,
@@ -504,6 +722,7 @@ class AiServiceFacade extends ChangeNotifier {
         return 'Mình chưa tạo được câu trả lời cho tin nhắn này.';
       }
       final isRealModel = _modelLoaded && !_useMock;
+      item.actionReplyAllowed = isRealModel && result.success;
       _addAssistantMessage(
         isRealModel
             ? answer
@@ -560,13 +779,38 @@ class AiServiceFacade extends ChangeNotifier {
   /// KẾT CỤC (câu trả lời đủ/một phần, user chủ động dừng, hoặc phiên chat
   /// bị xoá); false khi remote lỗi mà CHƯA thu được token nào — caller bỏ
   /// placeholder và fallback engine kế tiếp trong route.
-  Future<bool> _processChatRemote(_PendingChat item) async {
-    final remote = await _ensureRemoteEngine();
+  Future<bool> _processChatRemote(_PendingChat item,
+      {Set<String>? skipProviderIds}) async {
+    final store = AiProviderStore.instance;
+    final attempted = <String>{...?skipProviderIds};
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (var attempt = 0; attempt < _providerFallback.maxAttempts; attempt++) {
+      final cooling = _providerFallback.coolingIds(nowMs: now);
+      final provider = store.resolveProvider(
+        AiRouteCapability.chat,
+        excludeIds: {...attempted, ...cooling},
+      );
+      if (provider == null) return false;
+      attempted.add(provider.id);
+      final handled = await _processChatRemoteOnce(item, provider);
+      if (handled) return true; // đã có kết cục — KHÔNG fallback thêm (tránh trùng).
+      if (item.epoch != _chatEpoch || _activeChatToken?.isCancelled == true) {
+        return true; // user xoá chat/dừng giữa chừng.
+      }
+      _providerFallback.markFailed(provider.id, nowMs: DateTime.now().millisecondsSinceEpoch);
+    }
+    return false;
+  }
+
+  /// Một lần thử với ĐÚNG một provider. Trả false khi chưa thu được token nào
+  /// ⇒ wrapper được phép sang provider kế; có token ⇒ luôn trả true.
+  Future<bool> _processChatRemoteOnce(
+      _PendingChat item, AiProviderConfig provider) async {
+    final remote = await _ensureRemoteEngine(provider: provider);
     if (remote == null) return false;
     if (_disposed) return true;
     if (item.epoch != _chatEpoch) return true; // phiên chat đã bị xoá.
 
-    final text = item.message.text.trim();
     final index = _chatMessages.indexOf(item.message);
     final prior =
         index > 0 ? _chatMessages.sublist(0, index) : const <ChatMessage>[];
@@ -594,7 +838,7 @@ class AiServiceFacade extends ChangeNotifier {
       final messages = <AiChatMessage>[
         const AiChatMessage('system', _remoteChatSystemPrompt),
         for (final m in history) AiChatMessage(m.role.name, m.text),
-        AiChatMessage('user', _chatContext.clipQuestion(text)),
+        AiChatMessage('user', _composeUserPrompt(item)),
       ];
       await for (final chunk in remote.chatStream(
         messages: messages,
@@ -670,6 +914,7 @@ class AiServiceFacade extends ChangeNotifier {
       // dừng sạch, không treo, không crash.
       finalText += '\n\n⚠️ ${_chatFailureNotice(failure)}';
     }
+    item.actionReplyAllowed = !userStopped && failure == null;
     _chatMessages[idx] =
         _chatMessages[idx].copyWith(text: finalText, isError: failure != null && !userStopped);
     await _persistChatHistory();
@@ -852,6 +1097,7 @@ class AiServiceFacade extends ChangeNotifier {
     // động (router tự đo lần đầu bên trong).
     unawaited(AiConnectivityRouter.instance.ensureStarted());
     await _restoreChatHistory();
+    await _restoreLocalProfile();
     // WP1: nạp cấu hình provider/routing (WP0) để route chat/analysis biết
     // có tầng API nào không. Không chặn khi prefs hỏng — store tự dùng mặc định.
     unawaited(AiProviderStore.instance.ensureLoaded().catchError((Object e) {
@@ -968,13 +1214,23 @@ class AiServiceFacade extends ChangeNotifier {
         .resolve(AiProviderStore.instance.routing.modeOf(AiRouteCapability.chat));
   }
 
+  /// PSRC-254 — provider vừa lỗi bị làm lạnh ngắn hạn; giới hạn số lượt thử
+  /// trong một tin nhắn. Không dùng vòng lặp while không điều kiện.
+  final AiProviderFallbackTracker _providerFallback = AiProviderFallbackTracker();
+
+  /// id provider đã trả lời/đang dùng ở lượt gần nhất (UI có thể hiển thị nếu cần).
+  String? get lastRemoteProviderId => _remoteEngineProviderId;
+  String? _remoteEngineProviderId;
+
+  void clearProviderFallback() => _providerFallback.clearAll();
+
   /// Lấy (hoặc tái tạo) engine remote theo provider đang bật. Trả về null
   /// khi: store chưa nạp / offlineOnly / không provider / provider thiếu
   /// model chat. Tái tạo khi user đổi cấu hình (khác key) — hủy request cũ.
-  Future<AiEngineRemote?> _ensureRemoteEngine() async {
+  Future<AiEngineRemote?> _ensureRemoteEngine({AiProviderConfig? provider}) async {
     final store = AiProviderStore.instance;
     if (!store.isLoaded) return null;
-    final provider = store.resolveProvider(AiRouteCapability.chat);
+    provider ??= store.resolveProvider(AiRouteCapability.chat);
     if (provider == null) return null;
     final key = '${provider.id}|${provider.baseUrl}|${provider.chatModel ?? ''}';
     final existing = _remoteEngine;
@@ -991,6 +1247,8 @@ class AiServiceFacade extends ChangeNotifier {
     }
     _remoteEngine = engine;
     _remoteEngineKey = key;
+    _remoteEngineProviderId = provider.id;
+    _providerFallback.clear(provider.id);
     debugPrint('[AiServiceFacade] 🛰️ Remote engine ready: $key');
     return engine;
   }
@@ -1267,6 +1525,8 @@ class AiServiceFacade extends ChangeNotifier {
   // ── Sentence Analysis — named param to match WriteStudio usage (issue 3) ──
 
   Future<void> analyzeSentence({required String sentence}) async {
+    // P1-1 (OPT-001): init lazy (idempotent).
+    await initializeAsync();
     _retryCount = 0;
     _setFacadeState(AiFacadeState.loading);
     _currentAnalysis = null;
@@ -1373,6 +1633,10 @@ class AiServiceFacade extends ChangeNotifier {
     required Duration localTimeout,
     Duration remoteTimeout = const Duration(seconds: 90),
   }) async {
+    // P1-1 (OPT-001): init lazy (idempotent) — phủ summarize/extractTerms/
+    // generatePao: lần đầu dùng analysis thì chờ init, chi phí chuyển sang
+    // lần dùng AI đầu tiên thay vì khởi động.
+    await initializeAsync();
     final plan = _chatRoutePlan();
 
     Future<AiAnalysis?> tryRemote() => _tryRemoteAnalysis(
@@ -1424,6 +1688,8 @@ class AiServiceFacade extends ChangeNotifier {
   // ── Legacy 3-tier API for word_analysis_sheet ──
 
   Future<void> analyzeWord({required String word, String? sentenceContext, required String? Function(String) localDictLookup, required List<String>? Function(String) ipaPhoneLookup}) async {
+    // P1-1 (OPT-001): init lazy (idempotent).
+    await initializeAsync();
     _retryCount = 0;
     _setFacadeState(AiFacadeState.loading);
     _currentAnalysis = null;
@@ -1486,54 +1752,140 @@ class AiServiceFacade extends ChangeNotifier {
     debugPrint('[AiFacade] Max retries reached, keeping Tier 1/2 result');
   }
 
-  /// Import model .gguf do người dùng chọn file.
-  /// Báo tiến độ liên tục qua [importStage]/[importProgress]:
-  /// copying (0–100%) → loading (native nạp model) → ready/failed.
-  /// UI (chat screen / trung tâm model) chỉ cần lắng nghe ChangeNotifier.
-  Future<bool> importModelFromUser() async {
-    _modelLoaded = false;
+  /// Plugin-free import seam for exercising cancellation in tests.
+  @visibleForTesting
+  Future<ModelLoadResult> Function({
+    void Function(double)? onCopyProgress,
+    ModelCopyCancelToken? cancelToken,
+    void Function()? onTransferComplete,
+  })? debugImportModel;
+
+  /// Import a GGUF model, keeping the current model until transfer succeeds.
+  Future<bool> importModelFromUser({bool userConfirmedRisk = false}) async {
+    // P1-1 (OPT-001): init lazy (idempotent) — restore profile trước khi import.
+    await initializeAsync();
+    if (isImportActive) return false;
+    final token = ModelCopyCancelToken();
+    _activeImportToken = token;
+    final previousStage = _importStage;
     _setImportStage(AiImportStage.copying, progress: 0);
     try {
-      final result = await _loader.importModelFromUser(
-        onCopyProgress: (p) =>
-            _setImportStage(AiImportStage.copying, progress: p, notify: false),
+      final import = debugImportModel ?? _loader.importModelFromUser;
+      final result = await import(
+        cancelToken: token,
+        onCopyProgress: (p) {
+          if (!token.isCancelled) {
+            _setImportStage(AiImportStage.copying, progress: p);
+          }
+        },
+        onTransferComplete: () {
+          _modelLoaded = false;
+          _setImportStage(AiImportStage.loading);
+        },
       );
+      if (token.isCancelled) {
+        _setImportStage(previousStage, progress: 0);
+        return false;
+      }
       _modelStatus = result;
       if (result.success && result.modelPath != null) {
+        if (!_preflightModelFile(result.modelPath!,
+            userConfirmedRisk: userConfirmedRisk)) {
+          return false;
+        }
         return await _adoptModel(result.modelPath!);
       }
       _setImportStage(AiImportStage.failed,
           error: result.errorMessage ?? 'Import thất bại');
       return false;
     } catch (e) {
-      debugPrint('[AiServiceFacade] importModelFromUser error: $e');
-      _setImportStage(AiImportStage.failed, error: 'Lỗi import: $e');
+      if (token.isCancelled) {
+        _setImportStage(previousStage, progress: 0);
+      } else {
+        _setImportStage(AiImportStage.failed, error: 'Lỗi import: $e');
+      }
       return false;
+    } finally {
+      if (identical(_activeImportToken, token)) _activeImportToken = null;
     }
   }
 
-  /// Tải model từ URL (nút "Tải về" trong trung tâm model).
-  /// Tiến độ: downloading (0–100%) → loading → ready/failed.
-  Future<bool> downloadModel(String url) async {
-    _modelLoaded = false;
+  /// Download a model; stop cancellation before persisting the new path.
+  ///
+  /// Mặc định dò `Content-Length` qua HEAD trước khi tải: chặn sớm model quá
+  /// nặng, không tốn băng thông. UI đã tự dò và xác nhận thì truyền
+  /// [skipSizeProbe] = true để khỏi gọi HEAD hai lần. Bỏ qua được thì vẫn còn
+  /// preflight sau khi file có trên máy.
+  Future<bool> downloadModel(
+    String url, {
+    bool userConfirmedRisk = false,
+    bool skipSizeProbe = false,
+  }) async {
+    if (isImportActive) return false;
+    if (!skipSizeProbe) {
+      final probe = await probeModelDownloadFit(url);
+      if (isImportActive) return false;
+      if (probe.hasSize) {
+        final verdict = lastModelFitVerdict;
+        if (verdict?.isBlocked == true) {
+          _setImportStage(
+            AiImportStage.failed,
+            error:
+                'Dung lượng tải vượt ngưỡng RAM đo được — đã chặn trước khi tải.',
+          );
+          return false;
+        }
+        if (verdict?.needsConfirmation == true && !userConfirmedRisk) {
+          _setImportStage(
+            AiImportStage.failed,
+            error: 'Model lớn hơn ngưỡng gợi ý — cần xác nhận trước khi tải.',
+          );
+          return false;
+        }
+      }
+    }
+    final token = ModelCopyCancelToken();
+    _activeImportToken = token;
+    final previousStage = _importStage;
     _setImportStage(AiImportStage.downloading, progress: 0);
     try {
       final result = await _loader.downloadModel(
         url: url,
-        onProgress: (p) =>
-            _setImportStage(AiImportStage.downloading, progress: p, notify: false),
+        cancelToken: token,
+        onProgress: (p) {
+          if (!token.isCancelled) {
+            _setImportStage(AiImportStage.downloading, progress: p);
+          }
+        },
+        onTransferComplete: () {
+          _modelLoaded = false;
+          _setImportStage(AiImportStage.loading);
+        },
       );
+      if (token.isCancelled) {
+        _setImportStage(previousStage, progress: 0);
+        return false;
+      }
       _modelStatus = result;
       if (result.success && result.modelPath != null) {
+        if (!_preflightModelFile(result.modelPath!,
+            userConfirmedRisk: userConfirmedRisk)) {
+          return false;
+        }
         return await _adoptModel(result.modelPath!);
       }
       _setImportStage(AiImportStage.failed,
           error: result.errorMessage ?? 'Download thất bại');
       return false;
     } catch (e) {
-      debugPrint('[AiServiceFacade] downloadModel error: $e');
-      _setImportStage(AiImportStage.failed, error: 'Download thất bại: $e');
+      if (token.isCancelled) {
+        _setImportStage(previousStage, progress: 0);
+      } else {
+        _setImportStage(AiImportStage.failed, error: 'Download thất bại: $e');
+      }
       return false;
+    } finally {
+      if (identical(_activeImportToken, token)) _activeImportToken = null;
     }
   }
 
@@ -1641,6 +1993,8 @@ class AiServiceFacade extends ChangeNotifier {
       if (!item.done.isCompleted) item.done.complete();
     }
     _chatQueue.clear();
+    // PSRC-23: huỷ copy/download đang chạy khi facade dispose.
+    if (canCancelImport) _activeImportToken?.cancel();
     // WP1: hủy request remote đang stream — token không được chảy tiếp sau
     // dispose (AT: đóng màn giữa lúc generate ⇒ dừng sạch).
     _activeChatToken?.cancel('facade disposed');
@@ -1663,7 +2017,11 @@ class AiServiceFacade extends ChangeNotifier {
 /// Một tin nhắn đang trong hàng đợi chat. Giữ Completer để `sendMessage` await
 /// đúng lượt của tin đó (thay vì `return` sớm và nuốt tin khi engine đang bận).
 class _PendingChat {
-  _PendingChat({required this.message, required this.epoch});
+  _PendingChat({required this.message, required this.epoch, this.onReply});
+
+  final void Function(ChatMessage? reply)? onReply;
+  bool cancelled = false;
+  bool actionReplyAllowed = false;
 
   final ChatMessage message;
 

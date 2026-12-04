@@ -3,10 +3,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/language/app_language.dart';
+import '../../core/language/translation_ui_labels.dart';
 import '../../providers/text_provider.dart';
 import '../../screens/read_mode/services/playback_controller.dart';
 import 'engines/deeplx_endpoint.dart';
@@ -14,9 +16,14 @@ import 'engines/deeplx_engine.dart';
 import 'engines/hymt_engine.dart';
 import 'engines/mlkit_engine.dart';
 import 'glossary/glossary_sheet.dart';
+import 'mlkit_pack_catalog.dart';
+import 'mlkit_pack_downloads.dart';
+import 'role_swap_controls.dart';
 import 'translation_display_mode.dart';
 import 'translation_language_picker.dart';
 import 'translation_service.dart';
+import 'widgets/engine_sheet_section.dart';
+import 'widgets/translation_engine_controls.dart';
 
 /// SHELL-GEAR-001: seam log điểm nhấn gear "Cài đặt engine dịch" (ứng viên
 /// gear #2 trong card — gear #1 là drawer "Giao diện shell" ở main_shell).
@@ -42,249 +49,345 @@ class TranslationToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<TextProvider>(
-      builder: (context, textProvider, _) {
-        final isTranslating = textProvider.isTranslating;
-        final hasTranslations = textProvider.translatedLineCount > 0;
-        final displayMode = textProvider.translationDisplayMode;
-        final progress = textProvider.translationProgress;
-        final sourceLanguage = textProvider.detectedSourceLanguage;
-        final targetLanguage = textProvider.translationTargetLanguage;
-        final sameLanguage = textProvider.translationPairUsesSameLanguage;
+      builder: (context, textProvider, _) => AnimatedBuilder(
+        animation: textProvider.translationService,
+        builder: (context, _) {
+          final isTranslating = textProvider.isTranslating;
+          final hasTranslations = textProvider.translatedLineCount > 0;
+          final displayMode = textProvider.translationDisplayMode;
+          final progress = textProvider.translationProgress;
+          // PSRC-238: nguồn HIỆU DỤNG (người dùng chọn, hoặc tự nhận diện).
+          final sourceLanguage = textProvider.translationSourceLanguage;
+          final targetLanguage = textProvider.translationTargetLanguage;
+          final sameLanguage = textProvider.translationPairUsesSameLanguage;
 
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.3),
-            border: Border(
-              bottom: BorderSide(
-                color: primaryColor.withValues(alpha: 0.2),
-                width: 1,
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.3),
+              border: Border(
+                bottom: BorderSide(
+                  color: primaryColor.withValues(alpha: 0.2),
+                  width: 1,
+                ),
               ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final translateButton = _TranslateButton(
-                    isTranslating: isTranslating,
-                    hasTranslations: hasTranslations,
-                    pipelineStale: textProvider.translationPipelineStale,
-                    primaryColor: primaryColor,
-                    progress: progress,
-                    totalLines: textProvider.lines.length,
-                    translatedLines: textProvider.translatedLineCount,
-                    requiresLanguageChoice: sameLanguage,
-                    onTap: () async {
-                      if (isTranslating) {
-                        textProvider.cancelTranslation();
-                      } else if (sameLanguage) {
-                        await _selectTargetLanguage(context, textProvider);
-                      } else {
-                        await textProvider.translateAll(
-                          forceRetranslate:
-                              textProvider.translationPipelineStale,
-                        );
-                      }
-                    },
-                    onLongPress: () =>
-                        _showTranslationOptions(context, textProvider),
-                  );
-                  final languageButton = TranslationLanguagePickerButton(
-                    sourceLanguage: sourceLanguage,
-                    targetLanguage: targetLanguage,
-                    accentColor: primaryColor,
-                    onSelected: (language) =>
-                        _applyTargetLanguage(context, textProvider, language),
-                  );
-                  final settingsButton = Listener(
-                    // SHELL-GEAR-001: raw pointer log — không đổi gesture.
-                    onPointerDown: (_) => _shellGearPointerLog('down'),
-                    onPointerUp: (_) => _shellGearPointerLog('up'),
-                    onPointerCancel: (_) => _shellGearPointerLog('cancel'),
-                    child: IconButton(
-                      onPressed: () =>
-                          _showServerSettings(context, textProvider),
-                      icon: const Icon(Icons.settings_outlined, size: 16),
-                      color: Colors.grey[500],
-                      tooltip: context.uiText('Cài đặt engine dịch'),
-                      constraints:
-                          const BoxConstraints(minWidth: 32, minHeight: 32),
-                      padding: EdgeInsets.zero,
-                    ),
-                  );
-                  final blurButton = IconButton(
-                    tooltip: context.uiText('Làm mờ bản dịch'),
-                    isSelected: textProvider.blurTranslations,
-                    onPressed: displayMode == TranslationDisplayMode.hidden
-                        ? null
-                        : () => textProvider.setBlurTranslations(
-                            !textProvider.blurTranslations),
-                    icon: Icon(textProvider.blurTranslations
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined),
-                    color: textProvider.blurTranslations ? primaryColor : Colors.grey,
-                    visualDensity: VisualDensity.compact,
-                  );
-                  final layoutSelector = _LayoutSelector(
-                    displayMode: displayMode,
-                    primaryColor: primaryColor,
-                    onChanged: textProvider.setTranslationDisplayMode,
-                  );
-
-                  if (constraints.maxWidth < 560) {
-                    return Column(
-                      children: [
-                        Row(
-                          children: [
-                            translateButton,
-                            const SizedBox(width: 8),
-                            languageButton,
-                            const Spacer(),
-                            settingsButton,
-                          ],
-                        ),
-                        if (hasTranslations) ...[
-                          const SizedBox(height: 7),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [layoutSelector, blurButton],
-                            ),
-                          ),
-                        ],
-                      ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final translateButton = _TranslateButton(
+                      isTranslating: isTranslating,
+                      hasTranslations: hasTranslations,
+                      pipelineStale: textProvider.translationPipelineStale,
+                      primaryColor: primaryColor,
+                      progress: progress,
+                      totalLines: textProvider.lines.length,
+                      translatedLines: textProvider.translatedLineCount,
+                      requiresLanguageChoice: sameLanguage,
+                      onTap: () async {
+                        if (isTranslating) {
+                          textProvider.cancelTranslation();
+                        } else if (_blockedWhileSwapped(
+                            context, textProvider)) {
+                          // PSRC-237: đã báo lý do — không dịch đè văn bản gốc.
+                        } else if (sameLanguage) {
+                          // PSRC-238: bảng mở sẵn ở phía đích kèm một đích
+                          // được đề nghị; chọn xong thì dịch luôn (người dùng
+                          // vừa bấm «Dịch»).
+                          await _openLanguagePair(
+                            context,
+                            textProvider,
+                            translateAfter: true,
+                          );
+                        } else {
+                          await textProvider.translateAll(
+                            forceRetranslate:
+                                textProvider.translationPipelineStale,
+                          );
+                        }
+                      },
+                      onLongPress: () =>
+                          _showTranslationOptions(context, textProvider),
                     );
-                  }
-
-                  return Row(
-                    children: [
-                      translateButton,
-                      const SizedBox(width: 8),
-                      languageButton,
-                      if (hasTranslations) ...[
-                        const Spacer(),
-                        layoutSelector,
-                        blurButton,
-                      ] else
-                        const Spacer(),
-                      const SizedBox(width: 4),
-                      settingsButton,
-                    ],
-                  );
-                },
-              ),
-              if (isTranslating) ...[
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                      value: progress,
-                      backgroundColor: Colors.white12,
-                      valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
-                      minHeight: 2),
-                ),
-                // HYMT-002: báo rõ đang dùng Hy-MT OFFLINE (có thể chậm) —
-                // kết thúc luôn ở success/error hữu hạn (isTranslating=false
-                // khi xong; mọi timeout của engine đều hữu hạn).
-                ValueListenableBuilder<String?>(
-                  valueListenable: textProvider.translationEngineNotifier,
-                  builder: (context, engineName, _) {
-                    if (engineName == null || !engineName.contains('Hy-MT')) {
-                      return const SizedBox.shrink();
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        context.uiText(
-                            'Đang dịch bằng Hy-MT offline, có thể chậm'),
-                        style: const TextStyle(
-                            fontSize: 10, color: Colors.white70),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    final languageButton = TranslationLanguagePickerButton(
+                      sourceLanguage: sourceLanguage,
+                      targetLanguage: targetLanguage,
+                      sourceIsAuto: !textProvider.translationSourceIsPinned,
+                      accentColor: primaryColor,
+                      onPressed: () => _openLanguagePair(context, textProvider),
+                    );
+                    final settingsButton = Listener(
+                      // SHELL-GEAR-001: raw pointer log — không đổi gesture.
+                      onPointerDown: (_) => _shellGearPointerLog('down'),
+                      onPointerUp: (_) => _shellGearPointerLog('up'),
+                      onPointerCancel: (_) => _shellGearPointerLog('cancel'),
+                      child: IconButton(
+                        onPressed: () =>
+                            _showServerSettings(context, textProvider),
+                        icon: const Icon(Icons.settings_outlined, size: 16),
+                        color: Colors.grey[500],
+                        tooltip: context.uiText('Cài đặt engine dịch'),
+                        constraints:
+                            const BoxConstraints(minWidth: 40, minHeight: 40),
+                        padding: EdgeInsets.zero,
                       ),
+                    );
+                    final blurButton = IconButton(
+                      tooltip: context.uiText('Làm mờ bản dịch'),
+                      isSelected: textProvider.blurTranslations,
+                      onPressed: displayMode == TranslationDisplayMode.hidden
+                          ? null
+                          : () => textProvider.setBlurTranslations(
+                              !textProvider.blurTranslations),
+                      icon: Icon(textProvider.blurTranslations
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined),
+                      color: textProvider.blurTranslations
+                          ? primaryColor
+                          : Colors.grey,
+                      visualDensity: VisualDensity.compact,
+                    );
+                    // PSRC-237 / ADR-0031: đưa bản dịch lên làm văn bản chính
+                    // để IPA / tô màu / tra từ chạy được trên nó.
+                    final roleSwapButton =
+                        RoleSwapButton(primaryColor: primaryColor);
+                    final layoutSelector = _LayoutSelector(
+                      displayMode: displayMode,
+                      primaryColor: primaryColor,
+                      onChanged: textProvider.setTranslationDisplayMode,
+                    );
+
+                    if (constraints.maxWidth < 560) {
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              translateButton,
+                              const SizedBox(width: 8),
+                              languageButton,
+                              const Spacer(),
+                              settingsButton,
+                            ],
+                          ),
+                          if (hasTranslations) ...[
+                            const SizedBox(height: 7),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  layoutSelector,
+                                  blurButton,
+                                  roleSwapButton,
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        translateButton,
+                        const SizedBox(width: 8),
+                        languageButton,
+                        if (hasTranslations) ...[
+                          const Spacer(),
+                          layoutSelector,
+                          blurButton,
+                          roleSwapButton,
+                        ] else
+                          const Spacer(),
+                        const SizedBox(width: 4),
+                        settingsButton,
+                      ],
                     );
                   },
                 ),
-              ],
-              if (textProvider.translationError != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  context.uiText('Lỗi: ${textProvider.translationError}'),
-                  style: const TextStyle(fontSize: 10, color: Colors.redAccent),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                const SizedBox(height: 8),
+                TranslationEnginePicker(
+                  service: textProvider.translationService,
+                  enabled: !isTranslating,
                 ),
+                TranslationRunStatusPanel(
+                  document: textProvider,
+                  onRetry: isTranslating || textProvider.rolesSwapped
+                      ? null
+                      : () => textProvider.translateAll(forceRetranslate: true),
+                ),
+                if (isTranslating) ...[
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                        value: progress,
+                        backgroundColor: Colors.white12,
+                        valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                        minHeight: 2),
+                  ),
+                  // HYMT-002: báo rõ đang dùng Hy-MT OFFLINE (có thể chậm) —
+                  // kết thúc luôn ở success/error hữu hạn (isTranslating=false
+                  // khi xong; mọi timeout của engine đều hữu hạn).
+                  ValueListenableBuilder<String?>(
+                    valueListenable: textProvider.translationEngineNotifier,
+                    builder: (context, engineName, _) {
+                      if (engineName == null || !engineName.contains('Hy-MT')) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          context.uiText(
+                              'Đang dịch bằng Hy-MT offline, có thể chậm'),
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.white70),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+                if (textProvider.translationBlockedBySamePair)
+                  // PSRC-238: nguồn trùng đích ⇒ đề nghị một đích khác ngay
+                  // tại chỗ thay cho dòng lỗi đỏ.
+                  _SamePairSuggestion(
+                    suggestion: textProvider.suggestedTranslationTarget(
+                      uiLanguageCode:
+                          Localizations.localeOf(context).toLanguageTag(),
+                    ),
+                    primaryColor: primaryColor,
+                    onAccept: (language) => _applyLanguagePair(
+                      context,
+                      textProvider,
+                      TranslationPairChoice(target: language),
+                      translateAfter: true,
+                    ),
+                  ),
               ],
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Future<void> _selectTargetLanguage(
+  /// PSRC-238: mở bảng chọn cả ngôn ngữ nguồn lẫn ngôn ngữ đích.
+  Future<void> _openLanguagePair(
     BuildContext context,
-    TextProvider textProvider,
-  ) async {
-    final selected = await showTranslationLanguagePicker(
+    TextProvider textProvider, {
+    bool translateAfter = false,
+  }) async {
+    // Đang đổi vai ⇒ không đổi được cặp; nói lý do TRƯỚC khi mở bảng.
+    if (_blockedWhileSwapped(context, textProvider)) return;
+    final choice = await showTranslationPairPicker(
       context,
-      sourceLanguage: textProvider.detectedSourceLanguage,
+      detectedSource: textProvider.detectedSourceLanguage,
+      pinnedSourceCode: textProvider.translationSourceIsPinned
+          ? textProvider.translationSourceLanguage.translationCode
+          : null,
       currentTarget: textProvider.translationTargetLanguage,
       accentColor: primaryColor,
     );
-    if (selected != null && context.mounted) {
-      await _applyTargetLanguage(context, textProvider, selected);
-    }
+    if (choice == null || !context.mounted) return;
+    await _applyLanguagePair(
+      context,
+      textProvider,
+      choice,
+      translateAfter: translateAfter,
+    );
   }
 
-  Future<void> _applyTargetLanguage(
+  Future<void> _applyLanguagePair(
     BuildContext context,
     TextProvider textProvider,
-    AppLanguage language,
-  ) async {
+    TranslationPairChoice choice, {
+    bool translateAfter = false,
+  }) async {
+    if (_blockedWhileSwapped(context, textProvider)) return;
     final playback = context.read<PlaybackController>();
     if (playback.isRunning) {
       playback.stop(fileId: textProvider.currentDocument?.id ?? 'unknown');
     }
     await textProvider.stopSpeaking();
-    final changed = await textProvider.setTranslationTargetLanguage(
-      language.translationCode,
+    final targetBefore = textProvider.translationTargetLanguage.translationCode;
+    final changed = await textProvider.setTranslationLanguagePair(
+      sourceCode: choice.sourceCode,
+      targetCode: choice.target?.translationCode,
       retranslateExisting: true,
     );
-    if (changed && context.mounted) {
+    if (!context.mounted) return;
+    if (changed) {
+      final target = textProvider.translationTargetLanguage;
+      final source = textProvider.translationSourceLanguage;
+      final sourceLabel = '${source.flag} ${source.nativeName}';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.uiText('${language.flag} Đã đổi bản dịch và giọng đọc sang ${language.nativeName}'),
+            target.translationCode != targetBefore
+                ? context.uiText(
+                    '${target.flag} Đã đổi bản dịch và giọng đọc sang ${target.nativeName}')
+                : context.uiText('Ngôn ngữ nguồn: $sourceLabel'),
           ),
           duration: const Duration(seconds: 2),
         ),
       );
     }
+    if (translateAfter && !textProvider.translationPairUsesSameLanguage) {
+      await textProvider.translateAll(
+        forceRetranslate: textProvider.translationPipelineStale,
+      );
+    }
+  }
+
+  /// PSRC-237 / ADR-0031 D2: đang đổi vai ⇒ dòng dịch đang giữ văn bản GỐC.
+  /// Dịch / đổi ngôn ngữ sẽ ghi đè lên nó ⇒ chặn và nói rõ cách làm.
+  bool _blockedWhileSwapped(BuildContext context, TextProvider textProvider) {
+    if (!textProvider.rolesSwapped) return false;
+    ScaffoldMessenger.of(context).showSnackBar(roleSwapGuardSnackBar(context));
+    return true;
   }
 
   void _showTranslationOptions(
       BuildContext context, TextProvider textProvider) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Padding(
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (textProvider.canSwapRoles)
+              ListTile(
+                key: const Key('translation-options-role-swap'),
+                leading: Icon(Icons.swap_vert, color: primaryColor),
+                title: Text(
+                  textProvider.rolesSwapped
+                      ? 'Đổi lại'
+                      : 'Đổi vai văn bản ⇄ bản dịch',
+                  style: const TextStyle(color: Colors.white),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  toggleReadRoleSwap(context);
+                },
+              ),
             ListTile(
               leading: Icon(Icons.translate, color: primaryColor),
               title: const Text('Dịch tất cả (bỏ qua đã có)',
                   style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
+                if (_blockedWhileSwapped(context, textProvider)) return;
                 textProvider.translateAll();
               },
             ),
@@ -294,6 +397,7 @@ class TranslationToolbar extends StatelessWidget {
                   style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
+                if (_blockedWhileSwapped(context, textProvider)) return;
                 textProvider.translateAll(forceRetranslate: true);
               },
             ),
@@ -309,6 +413,7 @@ class TranslationToolbar extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -318,19 +423,22 @@ class TranslationToolbar extends StatelessWidget {
     TextProvider textProvider,
   ) {
     // ★ SỬA 1: Tạo instance, không dùng static
-    final service = TranslationService();
+    final service = textProvider.translationService;
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => TranslationEngineSettingsSheet(
-        service: service,
-        accentColor: primaryColor,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: TranslationEngineSettingsSheet(
+          service: service,
+          accentColor: primaryColor,
+        ),
       ),
     ).whenComplete(textProvider.refreshTranslationChrome);
   }
@@ -353,20 +461,28 @@ class TranslationEngineSettingsSheet extends StatefulWidget {
       _TranslationEngineSettingsSheetState();
 }
 
-class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettingsSheet> {
+class _TranslationEngineSettingsSheetState
+    extends State<TranslationEngineSettingsSheet> {
   late final TextEditingController _urlController =
       TextEditingController(text: widget.service.deeplxUrl ?? '');
+  bool _urlEdited = false;
 
-  // Ngôn ngữ có thể tải model ML Kit cho pipeline hiện tại:
-  // EN ↔ VI, EN ↔ HI; HI ↔ VI pivot qua EN.
-  static const _mlkitCodes = <String>['EN', 'VI', 'HI'];
-  final Map<String, bool> _modelDownloaded = <String, bool>{};
-  final Map<String, bool> _downloading = <String, bool>{};
+  /// PSRC-28: danh sách gói ML Kit = 3 ngôn ngữ phổ biến hiện sẵn + phần còn
+  /// lại trong 26 ngôn ngữ của app (mở bằng "Thêm ngôn ngữ").
+  late final MlKitPackCatalog _catalog = MlKitPackCatalog(
+    supported: MlKitEngine.supportsTranslationCode,
+  );
+
+  /// Đã bấm "Thêm ngôn ngữ" chưa. KHÔNG lưu bền: mở lại sheet về trạng thái
+  /// gọn (owner: "danh sách thu gọn, mở khi cần").
+  bool _showAllLanguages = false;
   bool? _offlineOnly;
   HyMtOfflinePreference _enginePref = HyMtOfflinePreference.auto;
   bool _hymtHas = false;
+
   /// Lý do cụ thể khi model hiện có KHÔNG dùng được (null = không có vấn đề).
   String? _hymtIssue;
+
   /// File 2-bit cũ còn chiếm chỗ (~601 MB) và KHÔNG load được — mời xoá.
   bool _hymtLegacy = false;
   bool _hymtBusy = false;
@@ -390,9 +506,17 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
   bool _probeOk = false;
   String? _probeMessage;
 
+  /// PSRC-188: nguồn sự thật của "gói nào đã tải / đang tải" là registry
+  /// trong [TranslationService] — KHÔNG phải State này. Nhờ vậy đóng sheet
+  /// giữa chừng thì lượt tải vẫn chạy và mở lại thấy đúng trạng thái.
+  MlKitPackDownloads get _packs => widget.service.mlkitPacks;
+
   @override
   void initState() {
     super.initState();
+    _packs.addListener(_onPacksChanged);
+    widget.service.addListener(_onRoutingChanged);
+    widget.service.activeEngineNotifier.addListener(_onRoutingChanged);
     _offlineOnly = widget.service.offlineOnly;
     _enginePref = widget.service.offlineEnginePref;
     _llmInfo = _loadLlmInfo();
@@ -422,8 +546,30 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
 
   @override
   void dispose() {
+    _packs.removeListener(_onPacksChanged);
+    widget.service.removeListener(_onRoutingChanged);
+    widget.service.activeEngineNotifier.removeListener(_onRoutingChanged);
     _urlController.dispose();
     super.dispose();
+  }
+
+  void _onRoutingChanged() {
+    if (!mounted) return;
+    setState(() {
+      _offlineOnly = widget.service.offlineOnly;
+      _enginePref = widget.service.offlineEnginePref;
+      if (!_urlEdited) {
+        final url = widget.service.deeplxUrl ?? '';
+        if (_urlController.text != url) _urlController.text = url;
+      }
+    });
+  }
+
+  /// Registry đổi trạng thái (kể cả khi lượt tải chạy tiếp sau khi sheet đã
+  /// đóng rồi mở lại) ⇒ vẽ lại. Không `setState` khi đã unmount.
+  void _onPacksChanged() {
+    if (!mounted) return;
+    setState(() {});
   }
 
   Future<void> _loadModels() async {
@@ -433,78 +579,76 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
       _hymtIssue = _hymtHas ? null : await hymt.modelIssue();
       _hymtLegacy = (await hymt.legacyModelFile()) != null;
     }
-    final mlkit = widget.service.mlkit;
+    // PSRC-188: hỏi registry (sống ngoài sheet) thay vì tự đọc máy rồi lưu
+    // vào State. Gói ĐANG TẢI thì registry giữ nguyên `downloading` — mở lại
+    // sheet giữa chừng vẫn thấy "Đang tải…" chứ không quay về "Chưa tải".
     if (MlKitEngine.platformSupported) {
-      for (final code in _mlkitCodes) {
-        final language = MlKitEngine.languageForCode(code);
-        if (language == null) {
-          _modelDownloaded[code] = false;
-          continue;
-        }
-        _modelDownloaded[code] = await mlkit.isModelDownloaded(language.bcpCode);
-      }
+      await _packs.refresh(_mlkitBCPCodes());
     }
     if (mounted) setState(() {});
   }
 
+  /// Mã BCP-47 của MỌI ngôn ngữ có thể tải (cả nhóm đang ẩn) — refresh một
+  /// lần cho cả danh sách để mở "Thêm ngôn ngữ" là thấy trạng thái đúng ngay.
+  List<String> _mlkitBCPCodes() => <String>[
+        for (final language in _catalog.all)
+          if (MlKitEngine.languageForCode(language.translationCode) != null)
+            MlKitEngine.languageForCode(language.translationCode)!.bcpCode,
+      ];
+
+  /// PSRC-188 — tải gói KHÔNG còn gắn với vòng đời sheet.
+  ///
+  /// Toàn bộ việc tải nằm trong [MlKitPackDownloads] (do
+  /// [TranslationService] giữ): đóng sheet ⇒ future vẫn chạy, mở lại ⇒ thấy
+  /// `downloading` hoặc `ready`. Ở đây chỉ: gọi registry + báo bằng snackbar
+  /// NẾU sheet còn mở.
   Future<void> _downloadModel(String code) async {
     final language = MlKitEngine.languageForCode(code);
     if (language == null) return;
-    setState(() => _downloading[code] = true);
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final ok = await widget.service.mlkit.downloadModel(language.bcpCode);
-      _modelDownloaded[code] = ok;
-      if (!ok) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              context.uiText('Lỗi tải gói $code'),
-            ),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      } else {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              context.uiText('Đã tải gói $code'),
-            ),
-          ),
-        );
-      }
-    } catch (e) {
+    // Không `await` trong setState: hàng UI đổi màu ngay nhờ listener của
+    // registry (bấm xong thấy "Đang tải…" tức thì, kể cả khi chậm 1 nhịp).
+    final future = _packs.start(language.bcpCode);
+    final status = await future;
+    if (!mounted) {
+      // Sheet đã đóng: lượt tải vẫn xong (registry đã cập nhật). Không báo
+      // snackbar lên một cây widget đã tháo.
+      return;
+    }
+    if (status.isReady) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(context.uiText('Đã tải gói $code'))),
+      );
+    } else {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            context.uiText('Lỗi tải gói $code'),
-          ),
+          content: Text(context.uiText('Lỗi tải gói $code')),
           backgroundColor: Colors.redAccent,
         ),
       );
     }
-    if (mounted) setState(() => _downloading[code] = false);
   }
 
   Future<void> _deleteModel(String code) async {
     final language = MlKitEngine.languageForCode(code);
     if (language == null) return;
-    final ok = await widget.service.mlkit.deleteModel(language.bcpCode);
-    if (!mounted) return;
-    setState(() => _modelDownloaded[code] = !ok);
+    // PSRC-182: đọc lại trạng thái THẬT sau khi xoá (plugin trả `false`
+    // không có nghĩa là gói vẫn còn) — hàng UI luôn khớp với máy. Registry
+    // làm việc đó và phát cho mọi nơi đang xem.
+    await _packs.removed(
+      language.bcpCode,
+      (bcpCode) => widget.service.mlkit.deleteModel(bcpCode),
+    );
   }
 
+  /// Nhãn ngôn ngữ trong hàng gói: tên bản ngữ ("日本語") là thứ người dùng
+  /// nhận ra nhanh nhất, không phụ thuộc locale UI.
+  ///
+  /// PSRC-28: trước đây hard-code EN/VI/HI; nay lấy từ danh mục 26 ngôn ngữ để
+  /// 16 ngôn ngữ mới thêm cũng có nhãn đúng.
   String _modelLabel(String code) {
-    switch (code) {
-      case 'EN':
-        return 'English';
-      case 'VI':
-        return context.uiText('Tiếng Việt');
-      case 'HI':
-        return 'Hindi';
-      default:
-        return code;
-    }
+    final language = AppLanguageCatalog.maybeFromCode(code);
+    return language?.nativeName ?? code;
   }
 
   @override
@@ -512,352 +656,71 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
     final mlkitSupported = MlKitEngine.platformSupported;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              context.uiText('⚙️ Engine dịch thuật'),
-              style: const TextStyle(
-                fontSize: 18,
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+            // ── Đầu sheet: tiêu đề + trạng thái engine ĐANG chạy ────────
+            // PSRC-191: trước đây tiêu đề + khối trạng thái + DeepLX + 3 nhóm
+            // model + công tắc + glossary + nút Lưu nằm cùng một cột, cùng cỡ
+            // chữ, cùng khoảng cách ⇒ user không biết đọc từ đâu. Nay mỗi nhóm
+            // là một thẻ có tiêu đề; nhóm nâng cao thu gọn.
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.uiText('⚙️ Engine dịch thuật'),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(context.uiText('Đóng')),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _buildLiveEngineStatus(),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _urlController,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                labelText: context.uiText('DeepLX Server URL (tùy chọn)'),
-                labelStyle: const TextStyle(color: Colors.grey),
-                hintText: context.uiText('Để trống → dùng Google Free'),
-                hintStyle: TextStyle(color: Colors.grey[700], fontSize: 12),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              context.uiText(
-                'Chỉ dán host cũng được — app tự nối /translate (vd: https://xxx.hf.space/translate).',
-              ),
-              style: TextStyle(color: Colors.grey[600], fontSize: 11),
-            ),
-            // XLAT-DEEPLX-001: thử kết nối + dịch câu mẫu ngay trong sheet.
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: _testingDeeplx ? null : _testDeeplxConnection,
-                  icon: _testingDeeplx
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.network_check, size: 16),
-                  label: Text(context.uiText('Thử kết nối DeepLX')),
-                ),
-              ],
-            ),
-            if (_deeplxTestMessage != null)
-              Text(
-                _deeplxTestMessage!,
-                style: TextStyle(
-                  color: _deeplxTestOk ? Colors.greenAccent : Colors.redAccent,
-                  fontSize: 12,
-                ),
-              ),
-            const SizedBox(height: 10),
-            Text(
-              context.uiText(
-                'Ngôn ngữ đích được chọn bằng nút lá cờ trên thanh Dịch.',
-              ),
-              style: TextStyle(color: Colors.grey[500], fontSize: 12),
-            ),
-            const SizedBox(height: 18),
-            // ── Gói dịch offline (ML Kit) ──────────────────────────────
-            Text(
-              context.uiText('Gói dịch offline (ML Kit — Android/iOS)'),
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 6),
-            if (!mlkitSupported)
-              Text(
-                context.uiText('ML Kit chỉ chạy trên Android/iOS.'),
-                style: TextStyle(color: Colors.grey[500], fontSize: 12),
-              )
-            else ...[
-              for (final code in _mlkitCodes) _modelRow(code),
-              Text(
-                context.uiText(
-                  'Chỉ tải khi bạn bấm — không tự tải lúc mở app.',
-                ),
-                style: TextStyle(color: Colors.grey[600], fontSize: 11),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Text(
-              context.uiText('Hy-MT 1.5 (GGUF ~1,1 GB, 33 ngôn ngữ)'),
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _hymtHas
-                  ? context.uiText('Đã có model. Import lại nếu muốn đổi file.')
-                  : context.uiText('Tải bản HY-MT1.5-1.8B-GGUF (Q4_K_M, ~1,1 GB) rồi Import, hoặc bấm Tải về. Không tự tải lúc mở app.'),
-              style: TextStyle(color: Colors.grey[600], fontSize: 11),
-            ),
-            // HYMT-003: nêu ĐÚNG lý do model hiện tại không dùng được (quant
-            // chưa có kernel / sai kiến trúc / file cắt) — bản 2-bit của
-            // AngelSlim cần llama.cpp PR #19357 nên không load được.
-            if (_hymtLegacy)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.uiText(
-                          'Còn file 2-bit cũ (~601 MB) không dùng được — xoá để lấy lại dung lượng.',
-                        ),
-                        style: const TextStyle(
-                          color: Colors.orangeAccent,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _hymtBusy ? null : _deleteLegacyHymt,
-                      child: Text(
-                        context.uiText('Xoá'),
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (!_hymtHas && _hymtIssue != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  _hymtIssue!,
-                  style: const TextStyle(
-                    color: Colors.orangeAccent,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('Tự chọn'),
-                  selected: _enginePref == HyMtOfflinePreference.auto,
-                  onSelected: (_) {
-                    setState(() => _enginePref = HyMtOfflinePreference.auto);
-                    widget.service.offlineEnginePref = HyMtOfflinePreference.auto;
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('Hy-MT'),
-                  selected: _enginePref == HyMtOfflinePreference.hymt,
-                  onSelected: (_) {
-                    setState(() => _enginePref = HyMtOfflinePreference.hymt);
-                    widget.service.offlineEnginePref = HyMtOfflinePreference.hymt;
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('ML Kit'),
-                  selected: _enginePref == HyMtOfflinePreference.mlkit,
-                  onSelected: (_) {
-                    setState(() => _enginePref = HyMtOfflinePreference.mlkit);
-                    widget.service.offlineEnginePref = HyMtOfflinePreference.mlkit;
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (_hymtBusy)
-              LinearProgressIndicator(
-                value: _hymtProgress > 0 ? _hymtProgress : null,
-                minHeight: 4,
-              ),
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: _hymtBusy ? null : _importHymt,
-                  icon: const Icon(Icons.folder_open, size: 16),
-                  label: const Text('Import .gguf'),
-                ),
-                TextButton.icon(
-                  onPressed: _hymtBusy ? null : _downloadHymt,
-                  icon: const Icon(Icons.download, size: 16),
-                  label: const Text('Tải về'),
-                ),
-                if (_hymtHas)
-                  IconButton(
-                    onPressed: _hymtBusy ? null : _deleteHymt,
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    color: Colors.grey,
-                  ),
-              ],
-            ),
             const SizedBox(height: 12),
-            // ── LLM API (WP3/API-004) ────────────────────────────────
-            Text(
-              context.uiText('Dịch bằng LLM (Server & API)'),
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+            _buildEnginePrioritySection(),
+
+            // ── Nhóm THƯỜNG DÙNG (mở sẵn) ────────────────────────────
+            EngineSheetSection(
+              title: context.uiText('Gói dịch offline'),
+              subtitle: context.uiText(
+                'Dịch không cần mạng — chỉ tải khi bạn bấm.',
               ),
+              icon: Icons.cloud_download_outlined,
+              accentColor: widget.accentColor,
+              initiallyExpanded: true,
+              trailing: _offlinePackBadge(),
+              children: _buildOfflinePackChildren(mlkitSupported),
             ),
+            _buildOfflineOnlyCard(),
+            _buildHymtSection(),
+            _buildLlmSection(),
+            _buildDeeplxSection(),
+            _buildGlossaryCard(),
+
             const SizedBox(height: 4),
-            FutureBuilder<(AiProviderConfig?, AiRouteMode)>(
-              future: _llmInfo,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const SizedBox(
-                    height: 16,
-                    width: 16,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 4),
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  );
-                }
-                final info = snapshot.data;
-                final provider = info?.$1;
-                final mode = info?.$2 ?? AiRouteMode.offlineFirst;
-                if (provider == null) {
-                  return Text(
-                    context.uiText(
-                      'Chưa cấu hình — thêm provider trong Cài đặt → Quản lý Model AI → Server & API.',
-                    ),
-                    style: TextStyle(color: Colors.grey[600], fontSize: 11),
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.check_circle,
-                            size: 14, color: widget.accentColor),
-                        const SizedBox(width: 4),
-                        // Label/model là dữ liệu user nhập — không dịch.
-                        Expanded(
-                          child: Text(
-                            context.uiText('${provider.label} · ${provider.chatModel ?? ''}'),
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 12),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      mode == AiRouteMode.onlineFirst
-                          ? context.uiText(
-                              'Routing Dịch: Ưu tiên online — LLM chạy trước các engine miễn phí.',
-                            )
-                          : context.uiText(
-                              'Routing Dịch: Ưu tiên offline — LLM chạy sau Hy-MT/ML Kit, trước từ điển.',
-                            ),
-                      style: TextStyle(color: Colors.grey[600], fontSize: 11),
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            // ── Chỉ offline ────────────────────────────────────────────
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                context.uiText('Chỉ dùng dịch offline'),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+            Align(
+              alignment: Alignment.centerRight,
+              child: ElevatedButton(
+                onPressed: _saveAndClose,
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: widget.accentColor),
+                child: Text(context.uiText('Lưu')),
               ),
-              subtitle: Text(
-                context.uiText(
-                  'Bỏ qua engine online (Hy-MT / ML Kit + từ điển).',
-                ),
-                style: TextStyle(color: Colors.grey[600], fontSize: 11),
-              ),
-              value: _offlineOnly ?? false,
-              activeColor: widget.accentColor,
-              onChanged: (v) {
-                setState(() => _offlineOnly = v);
-                widget.service.offlineOnly = v;
-              },
-            ),
-            Divider(color: Colors.grey.shade800),
-            // ── Glossary ───────────────────────────────────────────────
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.bookmark_border, color: widget.accentColor),
-              title: Text(
-                context.uiText('Thuật ngữ dịch (glossary)'),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-              ),
-              subtitle: Text(
-                context.uiText(
-                  'Khóa thuật ngữ Phật học/Pali — engine không được đè.',
-                ),
-                style: TextStyle(color: Colors.grey[600], fontSize: 11),
-              ),
-              trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-              onTap: () async {
-                await showGlossarySheet(context, accentColor: widget.accentColor);
-                if (mounted) setState(() {});
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                ElevatedButton(
-                  onPressed: () {
-                    final raw = _urlController.text.trim();
-                    final verdict = assessDeepLXEndpoint(raw);
-                    // AUDIT-1.21.0 #6: đừng lưu link bài hướng dẫn/forum làm
-                    // endpoint. Nói rõ ngay trong sheet (không pop im lặng).
-                    if (!verdict.isValid &&
-                        verdict.issue !=
-                            DeepLXEndpointIssue.notConfigured) {
-                      setState(() {
-                        _deeplxTestOk = false;
-                        // verdict.message đã là English canonical (rule #5),
-                        // không cần uiText cho một template chỉ có 1 placeholder.
-                        _deeplxTestMessage = '❌ ${verdict.message}';
-                      });
-                      return;
-                    }
-                    widget.service.configure(deeplxUrl: raw);
-                    Navigator.pop(context);
-                  },
-                  style:
-                      ElevatedButton.styleFrom(backgroundColor: widget.accentColor),
-                  child: const Text('Lưu'),
-                ),
-              ],
             ),
           ],
         ),
@@ -865,6 +728,434 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
     );
   }
 
+  Widget _buildEnginePrioritySection() => EngineSheetSection(
+        title: context.uiText(TranslationUiLabels.order),
+        subtitle: widget.service.selectedEngineName,
+        icon: Icons.reorder,
+        accentColor: widget.accentColor,
+        children: [
+          TranslationEngineOrderList(
+            service: widget.service,
+            accentColor: widget.accentColor,
+          ),
+        ],
+      );
+
+  /// Badge trên tiêu đề nhóm gói offline: cho biết NGAY đã tải được mấy gói
+  /// mà không phải mở thẻ.
+  Widget? _offlinePackBadge() {
+    if (!MlKitEngine.platformSupported) {
+      return Text(
+        context.uiText('Không hỗ trợ'),
+        style: TextStyle(color: Colors.grey[600], fontSize: 11),
+      );
+    }
+    final ready = _catalog.all
+        .where((language) =>
+            _packs.statusOf(_bcpOf(language.translationCode)).isReady)
+        .length;
+    final downloading = _catalog.all.any(
+      (language) =>
+          _packs.statusOf(_bcpOf(language.translationCode)).isDownloading,
+    );
+    final label = downloading
+        ? context.uiText('Đang tải ngầm...')
+        : ready == 0
+            ? context.uiText('Chưa tải')
+            : '$ready/${_catalog.all.length}';
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: downloading
+              ? Colors.amberAccent
+              : ready == 0
+                  ? Colors.grey[600]
+                  : Colors.green,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  /// Nội dung thẻ "Gói dịch offline": danh sách gói + nút mở rộng ngôn ngữ.
+  List<Widget> _buildOfflinePackChildren(bool mlkitSupported) {
+    if (!mlkitSupported) {
+      return <Widget>[
+        EngineSheetHint(context.uiText('ML Kit chỉ chạy trên Android/iOS.')),
+      ];
+    }
+    return <Widget>[
+      // PSRC-28: 3 ngôn ngữ phổ biến hiện sẵn; phần còn lại (tới 19 ngôn ngữ
+      // ML Kit nằm trong danh mục app) chỉ hiện khi user bấm "Thêm ngôn ngữ"
+      // ⇒ danh sách vẫn gọn như bản 1.27.0 nhưng không còn giấu mất 16 ngôn ngữ.
+      for (final language in _catalog.primary)
+        _modelRow(language.translationCode),
+      if (_showAllLanguages)
+        for (final language in _catalog.extra)
+          _modelRow(language.translationCode),
+      if (_catalog.hasExtra)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () =>
+                setState(() => _showAllLanguages = !_showAllLanguages),
+            icon: Icon(
+              _showAllLanguages
+                  ? Icons.expand_less_rounded
+                  : Icons.expand_more_rounded,
+              size: 18,
+            ),
+            label: Text(
+              _showAllLanguages
+                  ? context.uiText('Ẩn bớt ngôn ngữ')
+                  : '${context.uiText('Thêm ngôn ngữ')} (${_catalog.extra.length})',
+            ),
+          ),
+        ),
+      EngineSheetHint(
+        context.uiText('Chỉ tải khi bạn bấm — không tự tải lúc mở app.'),
+      ),
+    ];
+  }
+
+  /// Công tắc "chỉ dùng dịch offline" — nhóm riêng, mở sẵn vì ảnh hưởng ngay
+  /// tới mọi lượt dịch tiếp theo.
+  Widget _buildOfflineOnlyCard() {
+    return Container(
+      margin: const EdgeInsets.only(top: 2, bottom: 10),
+      decoration: BoxDecoration(
+        color: (_offlineOnly ?? false)
+            ? widget.accentColor.withValues(alpha: 0.10)
+            : Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: (_offlineOnly ?? false)
+              ? widget.accentColor.withValues(alpha: 0.55)
+              : Colors.grey.withValues(alpha: 0.25),
+        ),
+      ),
+      // The Material must be ABOVE this card's decoration so ListTile ink
+      // remains visible (and Flutter 3.44's ListTile assertion stays satisfied).
+      child: Material(
+        type: MaterialType.transparency,
+      child: SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        dense: true,
+        title: Text(
+          context.uiText('Chỉ dùng dịch offline'),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+        ),
+        subtitle: Text(
+          context.uiText('Bỏ qua engine online (Hy-MT / ML Kit + từ điển).'),
+          style: TextStyle(color: Colors.grey[600], fontSize: 11),
+        ),
+        value: _offlineOnly ?? false,
+        activeColor: widget.accentColor,
+        onChanged: (v) {
+          setState(() => _offlineOnly = v);
+          widget.service.offlineOnly = v;
+        },
+      ),
+      ),
+    );
+  }
+
+  /// Nhóm Hy-MT (GGUF): thông tin + import/tải/xoá + chọn engine offline.
+  Widget _buildHymtSection() {
+    return EngineSheetSection(
+      title: context.uiText('Hy-MT 1.5 (GGUF ~1,1 GB, 33 ngôn ngữ)'),
+      subtitle: _hymtHas
+          ? context.uiText('Đã có model.')
+          : context.uiText('Tải hoặc Import file .gguf để dịch offline.'),
+      icon: Icons.memory,
+      accentColor: widget.accentColor,
+      trailing: Text(
+        _hymtHas ? context.uiText('Đã tải') : context.uiText('Chưa tải'),
+        style: TextStyle(
+          color: _hymtHas ? Colors.green : Colors.grey[600],
+          fontSize: 11,
+        ),
+      ),
+      children: [
+        EngineSheetHint(
+          _hymtHas
+              ? context.uiText('Đã có model. Import lại nếu muốn đổi file.')
+              : context.uiText(
+                  'Tải bản HY-MT1.5-1.8B-GGUF (Q4_K_M, ~1,1 GB) rồi Import, hoặc bấm Tải về. Không tự tải lúc mở app.',
+                ),
+        ),
+        // HYMT-003: nêu ĐÚNG lý do model hiện tại không dùng được (quant chưa
+        // có kernel / sai kiến trúc / file cắt).
+        if (_hymtLegacy)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.uiText(
+                      'Còn file 2-bit cũ (~601 MB) không dùng được — xoá để lấy lại dung lượng.',
+                    ),
+                    style: const TextStyle(
+                      color: Colors.orangeAccent,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _hymtBusy ? null : _deleteLegacyHymt,
+                  child: Text(
+                    context.uiText('Xoá'),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (!_hymtHas && _hymtIssue != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _hymtIssue!,
+              style: const TextStyle(color: Colors.orangeAccent, fontSize: 11),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Text(
+          context.uiText('Engine offline ưu tiên'),
+          style: TextStyle(color: Colors.grey[500], fontSize: 11),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final entry in <(HyMtOfflinePreference, String)>[
+              (HyMtOfflinePreference.auto, 'Tự chọn'),
+              (HyMtOfflinePreference.hymt, 'Hy-MT'),
+              (HyMtOfflinePreference.mlkit, 'ML Kit'),
+            ])
+              ChoiceChip(
+                label: Text(context.uiText(entry.$2)),
+                selected: _enginePref == entry.$1,
+                onSelected: (_) {
+                  setState(() => _enginePref = entry.$1);
+                  widget.service.offlineEnginePref = entry.$1;
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_hymtBusy)
+          LinearProgressIndicator(
+            value: _hymtProgress > 0 ? _hymtProgress : null,
+            minHeight: 4,
+          ),
+        Wrap(
+          spacing: 4,
+          children: [
+            TextButton.icon(
+              onPressed: _hymtBusy ? null : _importHymt,
+              icon: const Icon(Icons.folder_open, size: 16),
+              label: Text(context.uiText('Import .gguf')),
+            ),
+            TextButton.icon(
+              onPressed: _hymtBusy ? null : _downloadHymt,
+              icon: const Icon(Icons.download, size: 16),
+              label: Text(context.uiText('Tải về')),
+            ),
+            if (_hymtHas)
+              IconButton(
+                onPressed: _hymtBusy ? null : _deleteHymt,
+                icon: const Icon(Icons.delete_outline, size: 16),
+                color: Colors.grey,
+                tooltip: context.uiText('Xóa gói'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Nhóm LLM API (WP3/API-004) — chỉ đọc cấu hình, mở khi cần xem routing.
+  Widget _buildLlmSection() {
+    return EngineSheetSection(
+      title: context.uiText('Dịch bằng LLM (Server & API)'),
+      subtitle: context.uiText('Cấu hình provider trong Cài đặt → Model AI.'),
+      icon: Icons.api,
+      accentColor: widget.accentColor,
+      children: [
+        FutureBuilder<(AiProviderConfig?, AiRouteMode)>(
+          future: _llmInfo,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: SizedBox(
+                  height: 16,
+                  width: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              );
+            }
+            final info = snapshot.data;
+            final provider = info?.$1;
+            final mode = info?.$2 ?? AiRouteMode.offlineFirst;
+            if (provider == null) {
+              return EngineSheetHint(
+                context.uiText(
+                  'Chưa cấu hình — thêm provider trong Cài đặt → Quản lý Model AI → Server & API.',
+                ),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.check_circle,
+                        size: 14, color: widget.accentColor),
+                    const SizedBox(width: 4),
+                    // Label/model là dữ liệu user nhập — không dịch.
+                    Expanded(
+                      child: Text(
+                        context.uiText(
+                            '${provider.label} · ${provider.chatModel ?? ''}'),
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 12),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                EngineSheetHint(
+                  widget.service.savedEnginePriority != null
+                      ? context.uiText(TranslationUiLabels.policyHint)
+                      : mode == AiRouteMode.onlineFirst
+                      ? context.uiText(
+                          'Routing Dịch: Ưu tiên online — LLM chạy trước các engine miễn phí.',
+                        )
+                      : context.uiText(
+                          'Routing Dịch: Ưu tiên offline — LLM chạy sau Hy-MT/ML Kit, trước từ điển.',
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  /// Nhóm DeepLX — trước đây chiếm nửa sheet dù phần lớn user để trống.
+  Widget _buildDeeplxSection() {
+    return EngineSheetSection(
+      title: context.uiText('DeepLX Server URL (tùy chọn)'),
+      subtitle: context.uiText('Để trống → dùng Google Free.'),
+      icon: Icons.dns_outlined,
+      accentColor: widget.accentColor,
+      children: [
+        TextField(
+          controller: _urlController,
+          onChanged: (_) => _urlEdited = true,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            hintText: context.uiText('Để trống → dùng Google Free'),
+            hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
+        ),
+        const SizedBox(height: 4),
+        EngineSheetHint(
+          context.uiText(
+            'Chỉ dán host cũng được — app tự nối /translate (vd: https://xxx.hf.space/translate).',
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _testingDeeplx ? null : _testDeeplxConnection,
+            icon: _testingDeeplx
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.network_check, size: 16),
+            label: Text(context.uiText('Thử kết nối DeepLX')),
+          ),
+        ),
+        if (_deeplxTestMessage != null)
+          Text(
+            _deeplxTestMessage!,
+            style: TextStyle(
+              color: _deeplxTestOk ? Colors.greenAccent : Colors.redAccent,
+              fontSize: 12,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Glossary — một dòng bấm được, đúng bản chất "điều hướng".
+  Widget _buildGlossaryCard() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.25)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+      child: ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        leading: Icon(Icons.bookmark_border, color: widget.accentColor),
+        title: Text(
+          context.uiText('Thuật ngữ dịch (glossary)'),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+        ),
+        subtitle: Text(
+            context
+                .uiText('Khóa thuật ngữ Phật học/Pali — engine không được đè.'),
+          style: TextStyle(color: Colors.grey[600], fontSize: 11),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        onTap: () async {
+          await showGlossarySheet(context, accentColor: widget.accentColor);
+          if (mounted) setState(() {});
+        },
+      ),
+      ),
+    );
+  }
+
+  /// Lưu URL DeepLX (nếu hợp lệ) rồi đóng sheet.
+  ///
+  /// Tách khỏi `build` để PSRC-191 không phải nhúng một closure 20 dòng vào
+  /// cuối cây widget.
+  void _saveAndClose() {
+    final raw = _urlController.text.trim();
+    final verdict = assessDeepLXEndpoint(raw);
+    // AUDIT-1.21.0 #6: đừng lưu link bài hướng dẫn/forum làm endpoint. Nói rõ
+    // ngay trong sheet (không pop im lặng).
+    if (!verdict.isValid &&
+        verdict.issue != DeepLXEndpointIssue.notConfigured) {
+      setState(() {
+        _deeplxTestOk = false;
+        // verdict.message đã là English canonical (rule #5), không cần uiText
+        // cho một template chỉ có 1 placeholder.
+        _deeplxTestMessage = '❌ ${verdict.message}';
+      });
+      return;
+    }
+    widget.service.configure(deeplxUrl: raw);
+    Navigator.pop(context);
+  }
 
   /// XLAT-DEEPLX-001: thử kết nối DeepLX với URL đang nhập — dịch câu mẫu
   /// "Hello" → VI và hiện kết quả inline (xanh = OK, đỏ = lỗi kèm lý do).
@@ -946,8 +1237,7 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
       if (!mounted) return;
       setState(() {
         _probing = false;
-        _probeOk = result.isSuccess &&
-            result.translatedText.trim().isNotEmpty;
+        _probeOk = result.isSuccess && result.translatedText.trim().isNotEmpty;
         if (_probeOk) {
           final engine = result.engineName.trim();
           _probeMessage = engine.isEmpty
@@ -980,10 +1270,19 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
     final routing = service.routingOrder;
     final active = service.activeEngineName?.trim() ?? '';
     final lastUsed = service.lastUsedEngineLabel.trim();
-    final mlkitReady = _modelDownloaded.entries
-        .where((entry) => entry.value)
-        .map((entry) => entry.key)
-        .toList(growable: false);
+    // PSRC-188: trạng thái gói lấy từ registry ngoài sheet — đóng/mở sheet
+    // không làm mất dấu "đang tải".
+    // PSRC-28: chỉ đếm 3 ngôn ngữ PHỔ BIẾN trên pill trạng thái — liệt kê cả
+    // 19 mã sẽ tràn dòng và không đọc được.
+    final mlkitReady = <String>[
+      for (final language in _catalog.primary)
+        if (_packs.statusOf(_bcpOf(language.translationCode)).isReady)
+          language.translationCode,
+    ];
+    final mlkitDownloading = _catalog.all.any(
+      (language) =>
+          _packs.statusOf(_bcpOf(language.translationCode)).isDownloading,
+    );
     final grey = TextStyle(color: Colors.grey[500], fontSize: 11);
 
     return Container(
@@ -1012,8 +1311,10 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
               ),
               Chip(
                 label: Text(
-                  online ? context.uiText('Online') : context.uiText('Chỉ offline'),
-                  style: const TextStyle(fontSize: 10),
+                  online
+                      ? context.uiText('Online')
+                      : context.uiText('Chỉ offline'),
+                  style: const TextStyle(fontSize: 11),
                 ),
                 visualDensity: VisualDensity.compact,
                 backgroundColor:
@@ -1023,6 +1324,8 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          TranslationEnginePicker(service: service),
           const SizedBox(height: 6),
           Text(
             context.uiText('Thứ tự ưu tiên'),
@@ -1059,15 +1362,18 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
                 ),
               if (MlKitEngine.platformSupported)
                 _StatusPill(
-                  text: mlkitReady.isEmpty
-                      ? 'ML Kit · ${context.uiText('Chưa tải')}'
-                      : 'ML Kit · ${mlkitReady.join(', ')}',
+                  text: mlkitDownloading
+                      ? 'ML Kit · ${context.uiText('Đang tải ngầm...')}'
+                      : mlkitReady.isEmpty
+                          ? 'ML Kit · ${context.uiText('Chưa tải')}'
+                          : 'ML Kit · ${mlkitReady.join(', ')}',
                   color: Colors.amberAccent,
                 ),
             ],
           ),
           const SizedBox(height: 8),
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextButton.icon(
                 onPressed: _probing ? null : _probeEngine,
@@ -1080,9 +1386,8 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
                     : const Icon(Icons.science_outlined, size: 16),
                 label: Text(context.uiText('Kiểm tra engine ngay')),
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
+              const SizedBox(height: 4),
+              Text(
                   _probeMessage ??
                       context.uiText(
                         'Dịch thử một câu để biết engine nào thực sự trả lời.',
@@ -1094,7 +1399,6 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
                     fontSize: 11,
                   ),
                 ),
-              ),
             ],
           ),
         ],
@@ -1163,10 +1467,17 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
     });
   }
 
+  /// Mã BCP-47 của ML Kit cho mã ngôn ngữ app ("VI" → "vi").
+  String _bcpOf(String code) =>
+      MlKitEngine.languageForCode(code)?.bcpCode ?? code.toLowerCase();
+
   Widget _modelRow(String code) {
-    final downloaded = _modelDownloaded[code] ?? false;
-    final downloading = _downloading[code] ?? false;
     final supported = MlKitEngine.supportsTranslationCode(code);
+    // PSRC-188: trạng thái đọc từ registry sống ngoài sheet, không từ State.
+    final pack = _packs.statusOf(_bcpOf(code));
+    final downloaded = pack.isReady;
+    final downloading = pack.isDownloading;
+    final failed = pack.hasFailed;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -1197,20 +1508,47 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                 ),
                 Text(
-                  supported
-                      ? (downloaded
+                  !supported
+                      ? context.uiText('Chưa hỗ trợ')
+                      : downloaded
                           ? context.uiText('Đã tải')
-                          : context.uiText('Chưa tải'))
-                      : context.uiText('Chưa hỗ trợ'),
-                  style: TextStyle(color: Colors.grey[600], fontSize: 11),
+                          : downloading
+                              // PSRC-188: nói rõ "vẫn đang chạy" để user
+                              // đóng/mở sheet không tưởng là mất tiến trình.
+                              ? context.uiText('Đang tải ngầm...')
+                              : failed
+                                  ? context.uiText('Lỗi tải gói')
+                                  : context.uiText('Chưa tải'),
+                  // PSRC-182: trạng thái đọc được bằng mắt — gói đã tải
+                  // hiện chữ xanh, không còn lẫn với nút "Tải về".
+                  style: TextStyle(
+                    color: supported && downloaded
+                        ? Colors.green
+                        : failed
+                            ? Colors.redAccent
+                            : Colors.grey[600],
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
           ),
-          if (supported)
-            TextButton(
+          // PSRC-182 (owner 2026-11-10): gói ĐÃ TẢI không được hiện nút
+          // "Tải về" nữa — trước đây nút luôn hiện, user phân vân không biết
+          // gói đã tải xong chưa. Gói đã tải ⇒ chỉ còn dấu ✓ xanh + chữ
+          // "Đã tải" (icon + chữ) ở cột trạng thái, và nút xoá gói.
+          // Gói CHƯA tải ⇒ nút có BIỂU TƯỢNG tải xuống + chữ "Tải về".
+          if (supported && !downloaded)
+            TextButton.icon(
               onPressed: downloading ? null : () => _downloadModel(code),
-              child: Text(
+              icon: downloading
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_rounded, size: 16),
+              label: Text(
                 downloading
                     ? context.uiText('Đang tải...')
                     : context.uiText('Tải về'),
@@ -1222,7 +1560,7 @@ class _TranslationEngineSettingsSheetState extends State<TranslationEngineSettin
               icon: const Icon(Icons.delete_outline, size: 16),
               tooltip: context.uiText('Xóa gói'),
               color: Colors.grey,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               padding: EdgeInsets.zero,
             ),
         ],
@@ -1379,7 +1717,7 @@ class _ModeChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected ? color.withValues(alpha: 0.2) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isSelected ? color : Colors.grey.shade700),
+          border: Border.all(color: isSelected ? color : AppColors.textMuted),
         ),
         child: Row(
           children: [
@@ -1387,7 +1725,7 @@ class _ModeChip extends StatelessWidget {
             const SizedBox(width: 3),
             Text(label,
                 style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: isSelected ? color : Colors.grey,
                     fontWeight:
                         isSelected ? FontWeight.bold : FontWeight.normal)),
@@ -1556,7 +1894,7 @@ class _TranslationTextState extends State<_TranslationText> {
             hidden ? ExcludeSemantics(child: content) : content,
             Text(context.uiText(hidden
                 ? 'Bấm để hiện bản dịch.' : 'Bấm để làm mờ bản dịch.'),
-                style: const TextStyle(color: Colors.white38, fontSize: 10)),
+                style: const TextStyle(color: Colors.white38, fontSize: 11)),
           ],
         ),
       ),
@@ -1584,7 +1922,70 @@ class _StatusPill extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(color: color, fontSize: 10.5),
+        style: TextStyle(color: color, fontSize: 11),
+      ),
+    );
+  }
+}
+
+/// PSRC-238 / ADR-0031 (3b): nguồn trùng đích ⇒ một dòng đề nghị kèm nút,
+/// thay cho dòng lỗi đỏ mà người dùng không biết làm gì tiếp.
+class _SamePairSuggestion extends StatelessWidget {
+  final AppLanguage suggestion;
+  final Color primaryColor;
+  final ValueChanged<AppLanguage> onAccept;
+
+  const _SamePairSuggestion({
+    required this.suggestion,
+    required this.primaryColor,
+    required this.onAccept,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      key: const Key('translation-same-pair-suggestion'),
+      padding: const EdgeInsets.only(top: 4),
+      // Wrap: màn hẹp (320 dp) hoặc tên ngôn ngữ dài thì nút tự xuống dòng,
+      // không cắt cụt câu giải thích.
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.info_outline, size: 14, color: Colors.amber),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  context.uiText(
+                    'Ngôn ngữ nguồn và ngôn ngữ đích đang giống nhau.',
+                  ),
+                  style: const TextStyle(fontSize: 11, color: Colors.white70),
+                ),
+              ),
+            ],
+          ),
+          TextButton(
+            onPressed: () => onAccept(suggestion),
+            style: TextButton.styleFrom(
+              foregroundColor: primaryColor,
+              // Vùng chạm 48 dp dù chữ nhỏ.
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              textStyle: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            // Cờ đứng ngoài chuỗi dịch: khoá i18n là «Dịch sang {value0}».
+            child: Text(
+              '${suggestion.flag} '
+              '${context.uiText('Dịch sang ${suggestion.nativeName}')}',
+            ),
+          ),
+        ],
       ),
     );
   }

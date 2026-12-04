@@ -1,0 +1,46 @@
+name: Release size guard
+
+# Bảo vệ kích thước artefact phát hành: so sánh APK/IPA/Linux/Windows của
+# release vừa publish với baseline tool/baseline_app_sizes.json (REL-1.31.0).
+# Vượt ngân sách (+5% mặc định) ⇒ job đỏ. baseline đổi bằng PR (owner chốt).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag/Release name để tải artefact'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: size-guard-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download release artefacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_TAG:?Release tag is required}"
+          mkdir -p release-assets
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir release-assets
+
+      - name: Size guard vs baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tool/size_guard.py --dir release-assets

@@ -7,22 +7,60 @@ import '../../providers/vocabulary_provider.dart';
 import '../tools/word_list/word_list_screen.dart';
 import 'controllers/memory_controller.dart';
 import 'memory_provider.dart';
+import 'memory_tab_connector.dart' show MemoryBridge;
 import 'widgets/memory_garden_view.dart';
 import 'widgets/memory_top_bar.dart';
-import 'widgets/memory_bottom_bar.dart';
 import 'widgets/flashcard_presenter.dart';
 import 'widgets/memory_list_view.dart';
+import 'services/memory_vocab_audio.dart';
 
-class MemoryModeScreen extends StatelessWidget {
+class MemoryModeScreen extends StatefulWidget {
   const MemoryModeScreen({super.key});
 
   @override
+  State<MemoryModeScreen> createState() => _MemoryModeScreenState();
+}
+
+class _MemoryModeScreenState extends State<MemoryModeScreen> {
+  bool _vocabSyncScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // AUDIT v1.30.1 (mục 8): công tắc «tự đọc từ vựng» sống ngoài controller
+    // (xem MemoryVocabAudio) ⇒ nạp một lần khi mở tab Nhớ.
+    MemoryVocabAudio.instance.ensureLoaded();
+  }
+
+  void _scheduleVocabSync(
+    MemoryController controller,
+    VocabularyProvider? vocab,
+  ) {
+    if (_vocabSyncScheduled || !controller.isLoaded) return;
+    final hasWords = vocab != null && vocab.allWords.isNotEmpty;
+    if (!hasWords && !MemoryBridge.hasPending) return;
+
+    _vocabSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _vocabSyncScheduled = false;
+      if (!mounted || !controller.isLoaded) return;
+      controller.syncWithVocabulary(
+        vocab?.allWords ?? const [],
+        pendingQueue: MemoryBridge.consumePendingWords(),
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final vocab = Provider.of<VocabularyProvider?>(context);
     // Dùng .value để lấy controller ĐÃ CÓ sẵn từ MemoryProvider
     return ChangeNotifierProvider.value(
       value: MemoryProvider.controller, // <--- CHÌA KHÓA LÀ ĐÂY
       child: Consumer<MemoryController>(
         builder: (context, controller, _) {
+          _scheduleVocabSync(controller, vocab);
+
           // Loading
           if (!controller.isLoaded) {
             return const Center(
@@ -50,12 +88,12 @@ class MemoryModeScreen extends StatelessWidget {
             return _buildEmptyState(context, controller);
           }
 
-          // Giao diện chính
+          // Giao diện chính — thanh công cụ gọn phía trên, KHÔNG xếp thêm
+          // thanh đáy thứ hai đè lên BottomNav của MainShell.
           return Column(
             children: [
               const MemoryTopBar(),
               Expanded(child: _buildContent(controller)),
-              const MemoryBottomBar(),
             ],
           );
         },
@@ -197,9 +235,9 @@ class MemoryModeScreen extends StatelessWidget {
             // Guide
             const _GuideCard(
               emoji: '🌰',
-              title: 'Hột giống',
+              title: 'Hạt giống',
               desc: 'Từ mới vừa lưu, cần tưới ngay',
-              color: Color(0xFFFF5252),
+              color: Color(0xFFFF6B6B),
             ),
             const SizedBox(height: 8),
             const _GuideCard(
@@ -211,16 +249,16 @@ class MemoryModeScreen extends StatelessWidget {
             const SizedBox(height: 8),
             const _GuideCard(
               emoji: '🧠',
-              title: 'Spaced Repetition',
+              title: 'Lặp lại ngắt quãng',
               desc: 'Ôn đúng lúc sắp quên = nhớ lâu nhất',
-              color: Color(0xFF2196F3),
+              color: Color(0xFF64B5F6),
             ),
 
             const SizedBox(height: 24),
 
             Text(
-              '💡 Long-press từ trong tab Đọc để lưu',
-              style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              '💡 Nhấn giữ từ trong tab Đọc để lưu',
+              style: TextStyle(color: Colors.grey[500], fontSize: 12),
             ),
           ],
         ),

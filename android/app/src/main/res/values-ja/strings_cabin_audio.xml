@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cabin_caption_collapse">字幕を折りたたむ</string>
+    <string name="cabin_caption_expand">字幕を展開する</string>
+    <string name="cabin_audio_headless_body">翻訳なしで録音中。再開をタップして続行。</string>
+    <string name="cabin_audio_resume_action">キャプチャを再開</string>
+    <string name="cabin_audio_open_app">アプリを再び開く</string>
+</resources>

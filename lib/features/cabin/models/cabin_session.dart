@@ -1,32 +1,59 @@
 import 'package:flutter/foundation.dart';
 
+const cabinStorageWarning = 'Phiên có thể thiếu dữ liệu do lỗi lưu trữ. Hãy kiểm tra dung lượng và quyền lưu trữ.';
+
 /// CABIN-SAVE-001 (PLAN-030) — một câu đã chốt trong phiên Cabin, kèm mốc
 /// thời gian tính từ lúc bắt đầu phiên (khớp vị trí trong file ghi âm).
 @immutable
 class CabinTranscriptEntry {
   /// Mốc bắt đầu câu, tính từ đầu phiên (không tính thời gian tạm dừng).
+  /// Stable identity for edits; absent in journals created by older versions.
+  final String? id;
   final Duration offset;
+
+  /// Optional STT-reported end in the original file, not a guaranteed sentence
+  /// boundary. Legacy/live journals may only have a start timestamp.
+  final Duration? endOffset;
   final String sourceText;
   final String translatedText;
 
+  /// Optional on older journals; each new entry records its own direction
+  /// because the user can swap languages during the same session.
+  final String? sourceLang;
+  final String? targetLang;
+
   const CabinTranscriptEntry({
+    this.id,
     required this.offset,
+    this.endOffset,
     required this.sourceText,
     this.translatedText = '',
+    this.sourceLang,
+    this.targetLang,
   });
 
   Map<String, dynamic> toJson() => {
+        if (id != null) 'id': id,
         'ms': offset.inMilliseconds,
+        if (endOffset != null) 'endMs': endOffset!.inMilliseconds,
         'src': sourceText,
         'tgt': translatedText,
+        if (sourceLang != null) 'sourceLang': sourceLang,
+        if (targetLang != null) 'targetLang': targetLang,
       };
 
-  factory CabinTranscriptEntry.fromJson(Map<String, dynamic> json) =>
-      CabinTranscriptEntry(
-        offset: Duration(milliseconds: (json['ms'] as num?)?.toInt() ?? 0),
-        sourceText: (json['src'] as String?) ?? '',
-        translatedText: (json['tgt'] as String?) ?? '',
-      );
+  factory CabinTranscriptEntry.fromJson(Map<String, dynamic> json) {
+    final offset = Duration(milliseconds: (json['ms'] as num?)?.toInt() ?? 0);
+    final rawEnd = json['endMs'];
+    final end = rawEnd is int && rawEnd > offset.inMilliseconds && rawEnd >= 0
+        ? Duration(milliseconds: rawEnd) : null;
+    return CabinTranscriptEntry(
+      id: json['id'] as String?, offset: offset, endOffset: end,
+      sourceText: (json['src'] as String?) ?? '',
+      translatedText: (json['tgt'] as String?) ?? '',
+      sourceLang: json['sourceLang'] as String?, targetLang: json['targetLang'] as String?,
+    );
+  }
 }
 
 /// Nội dung text xuất ra khi lưu phiên.
@@ -67,6 +94,9 @@ class CabinSession {
   /// Phiên được khôi phục sau khi app bị tắt ngang.
   final bool recovered;
 
+  /// Sticky warning: storage rejected bytes/text; this is not a complete source.
+  final bool storageIncomplete;
+
   const CabinSession({
     required this.id,
     required this.dirPath,
@@ -81,6 +111,7 @@ class CabinSession {
     this.entryCount = 0,
     this.textMode = CabinTextMode.bilingual,
     this.recovered = false,
+    this.storageIncomplete = false,
   });
 
   /// Tên gốc chung của `.wav` và `.lrc` — cùng tên để tab Nghe tự tìm được
@@ -102,6 +133,7 @@ class CabinSession {
     int? entryCount,
     CabinTextMode? textMode,
     bool? recovered,
+    bool? storageIncomplete,
   }) {
     return CabinSession(
       id: id,
@@ -117,6 +149,7 @@ class CabinSession {
       entryCount: entryCount ?? this.entryCount,
       textMode: textMode ?? this.textMode,
       recovered: recovered ?? this.recovered,
+      storageIncomplete: storageIncomplete ?? this.storageIncomplete,
     );
   }
 
@@ -133,6 +166,7 @@ class CabinSession {
         'entryCount': entryCount,
         'textMode': textMode.name,
         'recovered': recovered,
+        if (storageIncomplete) 'storageIncomplete': true,
       };
 
   factory CabinSession.fromJson(Map<String, dynamic> json, String dirPath) {
@@ -161,6 +195,7 @@ class CabinSession {
       textMode: byName(
           CabinTextMode.values, json['textMode'], CabinTextMode.bilingual),
       recovered: json['recovered'] == true,
+      storageIncomplete: json['storageIncomplete'] == true,
     );
   }
 }

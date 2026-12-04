@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -38,11 +39,11 @@ class WebExtractionBatchSheet extends StatefulWidget {
     required bool fromSelection,
     WebExtractionDraft? initialDraft,
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       builder: (_) => WebExtractionBatchSheet(
         controller: controller,
         sourceLabel: sourceLabel,
@@ -848,7 +849,7 @@ class _WebExtractionBatchSheetState extends State<WebExtractionBatchSheet> {
                   ),
                   Text(
                     context.uiText('Đã phân loại $_selectedClassifiedCount / $_selectedCount'),
-                    style: const TextStyle(color: Colors.white38, fontSize: 10.5),
+                    style: const TextStyle(color: Colors.white38, fontSize: 11),
                   ),
                 ],
               ),
@@ -1039,7 +1040,7 @@ class _WebExtractionBatchSheetState extends State<WebExtractionBatchSheet> {
                                         context.uiText('Độ khó'),
                                         style: const TextStyle(
                                           color: Colors.white54,
-                                          fontSize: 10.5,
+                                          fontSize: 11,
                                         ),
                                       ),
                                     ),

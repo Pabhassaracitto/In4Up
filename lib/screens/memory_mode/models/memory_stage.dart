@@ -16,7 +16,7 @@ extension MemoryStageExtension on MemoryStage {
   String get label {
     switch (this) {
       case MemoryStage.seed:
-        return 'Hột giống';
+        return 'Hạt giống';
       case MemoryStage.sprout:
         return 'Cây non';
       case MemoryStage.tree:
@@ -102,68 +102,70 @@ extension MemoryStageExtension on MemoryStage {
   Color get primaryColor {
     switch (this) {
       case MemoryStage.seed:
-        return const Color(0xFFFF5252);
+        return const Color(0xFFFF6B6B);
       case MemoryStage.sprout:
-        return const Color(0xFFFF9800);
+        return const Color(0xFFFFB74D);
       case MemoryStage.tree:
-        return const Color(0xFFFFEB3B);
+        return const Color(0xFFFFEE58);
       case MemoryStage.branch:
-        return const Color(0xFF4CAF50);
+        return const Color(0xFF81C784);
       case MemoryStage.bud:
-        return const Color(0xFF2196F3);
+        return const Color(0xFF64B5F6);
       case MemoryStage.bloom:
-        return const Color(0xFF9C27B0);
+        return const Color(0xFFCE93D8);
     }
   }
 
   Color get backgroundColor {
     switch (this) {
       case MemoryStage.seed:
-        return Color(0xFFFF5252).withValues(alpha: 0.20);
+        return const Color(0xFFFF5252).withValues(alpha: 0.20);
       case MemoryStage.sprout:
-        return Color(0xFFFF9800).withValues(alpha: 0.15);
+        return const Color(0xFFFF9800).withValues(alpha: 0.15);
       case MemoryStage.tree:
-        return Color(0xFFFFEB3B).withValues(alpha: 0.10);
+        return const Color(0xFFFFEB3B).withValues(alpha: 0.10);
       case MemoryStage.branch:
-        return Color(0xFF4CAF50).withValues(alpha: 0.08);
+        return const Color(0xFF4CAF50).withValues(alpha: 0.10);
       case MemoryStage.bud:
-        return Color(0xFF2196F3).withValues(alpha: 0.06);
+        return const Color(0xFF2196F3).withValues(alpha: 0.08);
       case MemoryStage.bloom:
-        return Color(0xFF9C27B0).withValues(alpha: 0.04);
+        return const Color(0xFF9C27B0).withValues(alpha: 0.08);
     }
   }
 
+  /// ADR-0069 (D4): giữ độ tương phản chữ đạt chuẩn WCAG AA (>= 4.5:1) trên nền
+  /// kính tối ngay cả với từ đã thuộc ở giai đoạn [bloom].
   double get textOpacity {
     switch (this) {
       case MemoryStage.seed:
         return 1.0;
       case MemoryStage.sprout:
-        return 0.92;
+        return 0.96;
       case MemoryStage.tree:
-        return 0.80;
+        return 0.94;
       case MemoryStage.branch:
-        return 0.68;
+        return 0.92;
       case MemoryStage.bud:
-        return 0.55;
+        return 0.90;
       case MemoryStage.bloom:
-        return 0.45;
+        return 0.88;
     }
   }
 
   double get borderWidth {
     switch (this) {
       case MemoryStage.seed:
-        return 2.5;
-      case MemoryStage.sprout:
         return 2.0;
+      case MemoryStage.sprout:
+        return 1.6;
       case MemoryStage.tree:
-        return 1.5;
+        return 1.3;
       case MemoryStage.branch:
         return 1.0;
       case MemoryStage.bud:
-        return 0.5;
+        return 0.8;
       case MemoryStage.bloom:
-        return 0.0;
+        return 0.75;
     }
   }
 

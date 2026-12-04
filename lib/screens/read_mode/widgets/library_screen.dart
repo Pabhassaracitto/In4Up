@@ -3,13 +3,15 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
+import '../../../features/home_widgets/services/home_widget_bridge.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
 import '../../../features/pdf_reader/services/pdf_open_preflight.dart';
 import '../../../features/pdf_reader/widgets/pdf_open_messages.dart';
@@ -19,8 +21,14 @@ import '../../../providers/text_provider.dart';
 import '../../../services/text_device_channel.dart';
 import '../../../services/text_library_service.dart';
 import '../../../services/text_source_loader.dart';
+import '../../../features/ocr/ocr_flow.dart';
+import '../../../features/ocr/ocr_service.dart';
+import '../../../features/youtube/youtube_explorer_screen.dart';
+import '../../../screens/text_library/text_entry_dialog.dart';
+import '../../../services/text_library_service.dart';
 import '../models/recent_file.dart';
 import '../services/recent_files_service.dart';
+import '../services/unified_read_import_service.dart';
 import 'cloud_picker_sheet.dart';
 import 'library_add_sheet.dart';
 import 'recent_file_card.dart';
@@ -30,7 +38,12 @@ import 'recent_file_card.dart';
 // ═══════════════════════════════════════════════════════════
 
 class ReadLibraryScreen extends StatefulWidget {
-  const ReadLibraryScreen({super.key});
+  const ReadLibraryScreen({super.key, this.showBackButton});
+
+  /// PSRC-246 — khi thư viện được MỞ như một route (từ panel «Công cụ đọc»
+  /// của tab Đọc) thì phải có nút quay lại; khi nhúng làm nội dung (trường
+  /// hợp rỗng của tab Đọc) thì không. `null` = tự quyết theo `canPop`.
+  final bool? showBackButton;
 
   @override
   State<ReadLibraryScreen> createState() => _ReadLibraryScreenState();
@@ -159,7 +172,8 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
         '.docx',
         '.pdf',
       };
-      if (!knownExt.contains(p.extension(basename).toLowerCase())) {
+      if (!knownExt.contains(p.extension(basename).toLowerCase()) &&
+          await src.length() >= 4) {
         final head = await src.openRead(0, 8).first;
         if (TextSourceLoader.looksLikeZip(head)) {
           basename = '${p.basenameWithoutExtension(basename)}.docx';
@@ -186,6 +200,14 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     );
   }
 
+  void _popIfPushedRoute() {
+    if (!mounted) return;
+    final canPopRoute = widget.showBackButton ?? Navigator.of(context).canPop();
+    if (canPopRoute && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _openFile(RecentFile file) async {
     // Lưu refs TRƯỚC khi await
     final tp = context.read<TextProvider>();
@@ -203,11 +225,11 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
           );
           return;
         }
-        path = await _persistLocalText(path);
-        final loaded = await tp.loadTextFile(path);
+        path = await _persistLocalText(path, preferredName: file.title);
+        final loaded = await tp.loadTextFile(path, title: file.title);
         if (!mounted) return;
         if (!loaded || !tp.hasLyrics) {
-          _showOpenError(TextSourceLoader.openFailedHint);
+          _showOpenError(tp.lastLoadError ?? TextSourceLoader.openFailedHint);
           return;
         }
         await _service.addOrUpdate(
@@ -217,6 +239,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
             totalLines: tp.lines.length,
           ),
         );
+        _popIfPushedRoute();
         break;
 
       // ── PDF ────────────────────────────────────────────────
@@ -266,12 +289,16 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
             ),
           );
           _hideSnack();
+          _popIfPushedRoute();
         } else {
           _hideSnack();
           // Entry bị xoá khỏi cloud → mở CloudPickerSheet để chọn lại
           final loaded = await CloudPickerSheet.show(context);
           if (!mounted) return;
-          if (loaded) await _load();
+          if (loaded) {
+            await _load();
+            _popIfPushedRoute();
+          }
         }
         break;
     }
@@ -279,11 +306,9 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
 
   // ── Open a file SCANNED from the device folder (content:// URI) ──
   // content:// không đọc trực tiếp được → copy cache → persist vào app
-  // docs (ổn định qua restart) → mở như file local thường.
+  // docs (ổn định qua restart) → mở qua cổng nhập thống nhất.
   Future<void> _openDeviceEntry(TextDeviceEntry entry) async {
     SafeHaptics.selectionClick();
-    final tp = context.read<TextProvider>();
-    final nav = Navigator.of(context);
 
     _showLoadingSnack('Đang tải tài liệu từ máy...');
     final local =
@@ -295,115 +320,69 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
       return;
     }
 
-    if (entry.isPdf) {
-      final path = await _persistLocalText(local, subDir: 'in4up_pdfs');
-      final file = RecentFile.fromLocalPdf(path);
-      await _service.addOrUpdate(file);
-      if (!mounted) return;
-      await _load();
-      if (!mounted) return;
-      nav.push(MaterialPageRoute(
-        builder: (_) => PdfReaderScreen(pdfPath: path),
-      ));
-      return;
-    }
-
-    final path = await _persistLocalText(local);
-    final loaded = await tp.loadTextFile(path);
-    if (!mounted) return;
-    if (!loaded || !tp.hasLyrics) {
-      _showOpenError(TextSourceLoader.openFailedHint);
-      return;
-    }
-    await _service.addOrUpdate(
-      RecentFile.fromLocalText(path).copyWith(totalLines: tp.lines.length),
+    await UnifiedReadImportService.instance.importFromLocalPath(
+      context,
+      sourcePath: local,
+      preferredName: entry.name,
+      onCompleted: () async {
+        if (!mounted) return;
+        await _load();
+        if (!entry.isPdf) {
+          _popIfPushedRoute();
+        }
+      },
     );
-    if (!mounted) return;
-    await _load();
   }
 
   // ── Show add sheet ─────────────────────────────────────────
   void _showAddSheet() {
+    // READ-IMPORT-002: đủ TÁM đường nhập, không phải bốn. Ba đường cuối từng
+    // chỉ có trong drawer nên người dùng tưởng đã mất.
     LibraryAddSheet.show(
       context,
       onAddManualText: _handleManualText,
       onPickLocalText: _handlePickLocalText,
       onPickPdf: _handlePickPdf,
       onOpenCloud: _handleOpenCloud,
+      // Chỉ hiện ô «Quét ảnh» khi ML Kit thật sự có mặt trên máy.
+      onScanOcr: OcrService.instance.isAvailable ? _handleScanOcr : null,
+      onOpenYoutube: _handleOpenYoutube,
+      onSaveToCloud: _handleSaveToCloud,
+      onUpdateCloud: _handleUpdateCloud,
     );
   }
 
-  // ── Manual text input ──────────────────────────────────────
   void _handleManualText() => _showManualInputDialog();
 
-  // ── Pick TXT/LRC/SRT ──────────────────────────────────────
+  // ── Pick thống nhất (PDF + Văn bản) ────────────────────────
   Future<void> _handlePickLocalText() async {
-    final tp = context.read<TextProvider>();
-
-    FilePickerResult? result;
-    try {
-      result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const [
-          'txt', 'lrc', 'srt', 'md', 'markdown', 'json', 'docx',
-        ],
-      );
-    } catch (e) {
-      debugPrint('[LibraryScreen] FilePicker error: $e');
-      return;
-    }
-
-    if (result == null || result.files.single.path == null) return;
-    if (!mounted) return;
-
-    final picked = result.files.single.path!;
-    final path = await _persistLocalText(picked);
-    final loaded = await tp.loadTextFile(path);
-    if (!mounted) return;
-    if (!loaded || !tp.hasLyrics) {
-      _showOpenError(
-        'Không đọc được file — .doc cũ vui lòng lưu lại .docx hoặc .txt',
-      );
-      return;
-    }
-
-    final file = RecentFile.fromLocalText(path).copyWith(
-      totalLines: tp.lines.length,
+    await UnifiedReadImportService.instance.pickAndImportDocument(
+      context,
+      allowedExtensions: kUnifiedReadExtensions,
+      onCompleted: () async {
+        if (!mounted) return;
+        await _load();
+        if (context.read<TextProvider>().hasLyrics) {
+          _popIfPushedRoute();
+        }
+      },
     );
-    await _service.addOrUpdate(file);
-    if (!mounted) return;
-    await _load();
   }
 
-  // ── Pick PDF ───────────────────────────────────────────────
+  // ── Pick riêng PDF (luôn hỏi chế độ mở) ────────────────────
   Future<void> _handlePickPdf() async {
-    final nav = Navigator.of(context);
-
-    FilePickerResult? result;
-    try {
-      result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-      );
-    } catch (e) {
-      debugPrint('[LibraryScreen] FilePicker PDF error: $e');
-      return;
-    }
-
-    if (result == null || result.files.single.path == null) return;
-    if (!mounted) return;
-
-    final path = result.files.single.path!;
-    final file = RecentFile.fromLocalPdf(path);
-    await _service.addOrUpdate(file);
-    if (!mounted) return;
-
-    await _load();
-    if (!mounted) return;
-
-    nav.push(MaterialPageRoute(
-      builder: (_) => PdfReaderScreen(pdfPath: path),
-    ));
+    await UnifiedReadImportService.instance.pickAndImportDocument(
+      context,
+      allowedExtensions: const ['pdf'],
+      forceAskPdfIntent: true,
+      onCompleted: () async {
+        if (!mounted) return;
+        await _load();
+        if (context.read<TextProvider>().hasLyrics) {
+          _popIfPushedRoute();
+        }
+      },
+    );
   }
 
   // ── Open Cloud picker ──────────────────────────────────────
@@ -412,9 +391,134 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     if (!mounted) return;
     if (loaded) {
       await _load();
-      // Switch sang tab "Gần đây" để thấy file vừa load
-      _tabCtrl.animateTo(0);
+      if (!mounted) return;
+      if (widget.showBackButton ?? Navigator.of(context).canPop()) {
+        _popIfPushedRoute();
+      } else {
+        _tabCtrl.animateTo(0);
+      }
     }
+  }
+
+  // ── READ-IMPORT-002: ba đường trước đây bị chôn trong drawer ──────────
+
+  /// OCR: chỉ đưa ra khi ML Kit thật sự khả dụng. Nút "bấm vào rồi báo lỗi"
+  /// tệ hơn không có nút (cùng nguyên tắc `text_library_drawer`).
+  Future<void> _handleScanOcr() async {
+    if (!OcrService.instance.isAvailable) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText(
+            'Quét ảnh cần ML Kit — không có trên nền tảng này.',
+          )),
+        ),
+      );
+      return;
+    }
+    final loaded = await OcrFlow.start(context);
+    if (!mounted) return;
+    if (loaded) {
+      await _load();
+      if (mounted && context.read<TextProvider>().hasLyrics) {
+        _popIfPushedRoute();
+      }
+    }
+  }
+
+  Future<void> _handleOpenYoutube() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const YoutubeExplorerScreen()),
+    );
+    if (mounted) await _load();
+  }
+
+  /// Lưu văn bản đang mở lên Cloud — cùng đường với drawer
+  /// (`_uploadCurrentTextToCloud`), không viết lại logic.
+  Future<void> _handleSaveToCloud() async {
+    final tp = context.read<TextProvider>();
+    if (!tp.hasLyrics) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiText('Chưa có văn bản hiện tại để đưa lên Cloud'),
+          ),
+        ),
+      );
+      return;
+    }
+    final title = tp.currentDocument?.title ?? context.uiText('Văn bản mới');
+    final content = tp.fullText;
+
+    final entry = await showDialog<TextLibraryEntry>(
+      context: context,
+      builder: (_) => TextEntryDialog(
+        initialTitle: title,
+        initialContent: content,
+        initialCategory: null,
+      ),
+    );
+    if (entry == null || !mounted) return;
+
+    await RecentFilesService().addOrUpdate(
+      RecentFile.fromCloud(
+        id: entry.id,
+        title: entry.title,
+        category: entry.category,
+        totalLines: entry.lineCount,
+      ),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.uiText('Đã lưu lên Cloud'))),
+    );
+    await _load();
+  }
+
+  /// Cập nhật mục Cloud đang gắn với tài liệu hiện tại.
+  ///
+  /// Chưa gắn Cloud ⇒ KHÔNG im lặng hỏng dữ liệu: nói rõ và chỉ sang
+  /// «Lưu mới lên Cloud» (hai hành động khác nhau, không được lẫn).
+  Future<void> _handleUpdateCloud() async {
+    final tp = context.read<TextProvider>();
+    final cloudId = tp.currentCloudId;
+    if (cloudId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText(
+            'Tài liệu này chưa gắn với Cloud — dùng «Lưu mới lên Cloud».',
+          )),
+        ),
+      );
+      return;
+    }
+    final entry = await TextLibraryService().getById(cloudId);
+    if (!mounted) return;
+    if (entry == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiText('Không tìm thấy mục Cloud — hãy lưu mới.'),
+          ),
+        ),
+      );
+      return;
+    }
+    final updated = await showDialog<TextLibraryEntry>(
+      context: context,
+      builder: (_) => TextEntryDialog(
+        entry: entry,
+        initialTitle: tp.currentDocument?.title ?? entry.title,
+        initialContent: tp.fullText,
+        initialCategory: tp.currentTextCategory ?? entry.category,
+        preferInitialValues: true,
+      ),
+    );
+    if (updated == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.uiText('Đã cập nhật Cloud'))),
+    );
+    await _load();
   }
 
   // ── Delete file from recent ────────────────────────────────
@@ -426,13 +530,14 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
 
   // ── File options (long press) ──────────────────────────────
   void _showFileOptions(RecentFile file) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -492,6 +597,43 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
                 _openFile(file);
               },
             ),
+            if (HomeWidgetBridge.instance.isAndroidHost &&
+                file.type != RecentFileType.cloud)
+              ListTile(
+                leading: const Icon(
+                  Icons.add_to_home_screen_rounded,
+                  color: Color(0xFF00E676),
+                ),
+                title: const Text(
+                  'Đưa ra màn hình chính',
+                  style: TextStyle(color: Colors.white),
+                ),
+                subtitle: const Text(
+                  'Mở nhanh đúng tài liệu này chỉ với 1 chạm',
+                  style: TextStyle(color: Colors.white38, fontSize: 11),
+                ),
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final okMsg = context.uiText(
+                    'Hãy xác nhận hộp thoại để thêm lối tắt 1 chạm ra màn hình chính',
+                  );
+                  final failMsg = context.uiText(
+                    'Trình khởi chạy hiện tại không hỗ trợ ghim lối tắt trực tiếp',
+                  );
+                  Navigator.pop(context);
+                  final ok = await HomeWidgetBridge.instance.pinDocumentShortcut(
+                    resourceId: file.id,
+                    title: file.title,
+                  );
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(ok ? okMsg : failMsg),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+              ),
             ListTile(
               leading: const Icon(
                 Icons.delete_outline,
@@ -517,21 +659,23 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   void _showManualInputDialog() {
     final ctrl = TextEditingController();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (sheetCtx) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
-          left: 20,
-          right: 20,
-          top: 20,
-        ),
-        child: Column(
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+            left: 20,
+            right: 20,
+            top: 20,
+          ),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Center(
@@ -639,6 +783,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
                       await _service.addOrUpdate(file);
                       if (!mounted) return;
                       await _load();
+                      _popIfPushedRoute();
                     },
                     icon: const Icon(
                       Icons.check,
@@ -666,6 +811,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
             ),
             const SizedBox(height: 20),
           ],
+          ),
         ),
       ),
     );
@@ -713,19 +859,17 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
 
   @override
   Widget build(BuildContext context) {
+    final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.bgBase,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildHeader(),
+          if (showBack) _buildActiveReadingBanner(),
           _buildTabBar(),
           // Search bar — hiện khi _isSearching = true
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            child: _isSearching ? _buildSearchBar() : const SizedBox.shrink(),
-          ),
+          if (_isSearching) _buildSearchBar(),
           Expanded(
             child: TabBarView(
               controller: _tabCtrl,
@@ -758,6 +902,97 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     );
   }
 
+  Widget _buildActiveReadingBanner() {
+    return Consumer<TextProvider>(
+      builder: (context, tp, _) {
+        if (!tp.hasLyrics) return const SizedBox.shrink();
+        final activeTitle = tp.currentDocument?.title ??
+            (tp.currentTextPath != null
+                ? p.basenameWithoutExtension(tp.currentTextPath!)
+                : context.uiText('Văn bản hiện tại'));
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: const Key('read-library-resume-banner'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                SafeHaptics.selectionClick();
+                Navigator.of(context).maybePop();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 54),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2196F3).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: const Color(0xFF2196F3).withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color:
+                              const Color(0xFF2196F3).withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.auto_stories_rounded,
+                          color: Color(0xFF64B5F6),
+                          size: 19,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.uiText('Đang đọc · Chạm để đọc tiếp'),
+                              style: const TextStyle(
+                                color: Color(0xFF64B5F6),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            material.Text(
+                              activeTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.play_arrow_rounded,
+                        color: Color(0xFF64B5F6),
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   // ═══════════════════════════════════════════════════════════
   // HEADER
   // ═══════════════════════════════════════════════════════════
@@ -766,7 +1001,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(
             color: Colors.white.withValues(alpha: 0.07),
@@ -775,19 +1010,42 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
       ),
       child: Row(
         children: [
+          if (widget.showBackButton ?? Navigator.of(context).canPop()) ...[
+            IconButton(
+              key: const Key('read-library-back'),
+              tooltip: context.uiText('Quay lại'),
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ],
           // ── Title ────────────────────────────────────────
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '📚 Thư viện đọc',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.3,
-                  ),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.local_library_rounded,
+                      color: Color(0xFF64B5F6),
+                      size: 21,
+                    ),
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Thư viện đọc',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -1166,8 +1424,12 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
       await _service.addOrUpdate(file);
       if (!mounted) return;
 
-      _tabCtrl.animateTo(0);
-      await _load();
+      if (widget.showBackButton ?? Navigator.of(context).canPop()) {
+        _popIfPushedRoute();
+      } else {
+        _tabCtrl.animateTo(0);
+        await _load();
+      }
     } catch (e, st) {
       debugPrint('❌ _loadCloudEntry error: $e\n$st');
       if (!mounted) return;
@@ -1184,12 +1446,17 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   Widget _buildDeviceTab() {
     return _DeviceTab(
       searchQuery: _searchQuery,
-      onFilePicked: (file) async {
-        await _service.addOrUpdate(file);
+      onImportCompleted: () async {
+        if (!mounted) return;
         await _load();
-        if (mounted) _tabCtrl.animateTo(0);
+        if (!mounted) return;
+        if (context.read<TextProvider>().hasLyrics &&
+            (widget.showBackButton ?? Navigator.of(context).canPop())) {
+          _popIfPushedRoute();
+        } else {
+          _tabCtrl.animateTo(0);
+        }
       },
-      onOpenFile: _openFile,
       onOpenDeviceEntry: _openDeviceEntry,
     );
   }
@@ -1381,14 +1648,12 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
 /// Nền tảng khác: giữ 2 nút chọn file thủ công như trước.
 class _DeviceTab extends StatefulWidget {
   final String searchQuery;
-  final Future<void> Function(RecentFile) onFilePicked;
-  final Future<void> Function(RecentFile) onOpenFile;
+  final Future<void> Function() onImportCompleted;
   final Future<void> Function(TextDeviceEntry) onOpenDeviceEntry;
 
   const _DeviceTab({
     required this.searchQuery,
-    required this.onFilePicked,
-    required this.onOpenFile,
+    required this.onImportCompleted,
     required this.onOpenDeviceEntry,
   });
 
@@ -1416,31 +1681,16 @@ class _DeviceTabState extends State<_DeviceTab> {
     }
   }
 
-  Future<void> _pickFile({required bool isPdf}) async {
+  Future<void> _pickFile({bool pdfOnly = false}) async {
     setState(() => _picking = true);
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: isPdf
-            ? ['pdf']
-            : const ['txt', 'lrc', 'srt', 'md', 'markdown', 'json', 'docx'],
-        allowMultiple: false,
+      await UnifiedReadImportService.instance.pickAndImportDocument(
+        context,
+        allowedExtensions:
+            pdfOnly ? const ['pdf'] : kUnifiedReadExtensions,
+        forceAskPdfIntent: pdfOnly,
+        onCompleted: widget.onImportCompleted,
       );
-
-      if (result == null || result.files.single.path == null) return;
-      if (!mounted) return;
-
-      final pickedFile = result.files.single;
-      final path = pickedFile.path!;
-      final file = isPdf
-          ? RecentFile.fromLocalPdf(path)
-          : RecentFile.fromLocalText(path);
-
-      await widget.onFilePicked(file);
-      if (!mounted) return;
-
-      // Mở ngay sau khi pick
-      await widget.onOpenFile(file);
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -1452,13 +1702,14 @@ class _DeviceTabState extends State<_DeviceTab> {
   }
 
   void _showFolderOptions() {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1547,7 +1798,7 @@ class _DeviceTabState extends State<_DeviceTab> {
   Widget build(BuildContext context) {
     final provider = context.watch<TextDeviceProvider>();
 
-    // Nền tảng không hỗ trợ quét (iOS/Linux/Windows): giữ UX cũ.
+    // Nền tảng không hỗ trợ quét (iOS/Linux/Windows): chọn tệp thống nhất.
     if (!provider.supported) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
@@ -1557,22 +1808,21 @@ class _DeviceTabState extends State<_DeviceTab> {
           ),
           const SizedBox(height: 16),
           _DevicePickButton(
+            icon: Icons.upload_file_rounded,
+            label: 'Chọn tệp từ thiết bị',
+            subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
+            color: const Color(0xFF4CAF50),
+            loading: _picking,
+            onTap: () => _pickFile(),
+          ),
+          const SizedBox(height: 10),
+          _DevicePickButton(
             icon: Icons.picture_as_pdf_rounded,
             label: 'Mở file PDF',
             subtitle: 'Định dạng .pdf',
             color: const Color(0xFFEF5350),
             loading: _picking,
-            onTap: () => _pickFile(isPdf: true),
-          ),
-          const SizedBox(height: 10),
-          _DevicePickButton(
-            icon: Icons.text_snippet_rounded,
-            label: 'Mở file văn bản',
-            subtitle:
-                'Định dạng .txt · .md · .json · .docx · .lrc · .srt',
-            color: const Color(0xFF4CAF50),
-            loading: _picking,
-            onTap: () => _pickFile(isPdf: false),
+            onTap: () => _pickFile(pdfOnly: true),
           ),
         ],
       );
@@ -1602,195 +1852,238 @@ class _DeviceTabState extends State<_DeviceTab> {
           ),
           const SizedBox(height: 10),
           _DevicePickButton(
+            icon: Icons.upload_file_rounded,
+            label: 'Chọn tệp từ thiết bị',
+            subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
+            color: const Color(0xFF4CAF50),
+            loading: _picking,
+            onTap: () => _pickFile(),
+          ),
+          const SizedBox(height: 10),
+          _DevicePickButton(
             icon: Icons.picture_as_pdf_rounded,
             label: 'Mở file PDF',
             subtitle: 'Định dạng .pdf',
             color: const Color(0xFFEF5350),
             loading: _picking,
-            onTap: () => _pickFile(isPdf: true),
-          ),
-          const SizedBox(height: 10),
-          _DevicePickButton(
-            icon: Icons.text_snippet_rounded,
-            label: 'Mở file văn bản',
-            subtitle:
-                'Định dạng .txt · .md · .json · .docx · .lrc · .srt',
-            color: const Color(0xFF4CAF50),
-            loading: _picking,
-            onTap: () => _pickFile(isPdf: false),
+            onTap: () => _pickFile(pdfOnly: true),
           ),
         ],
       );
     }
 
-    // ── Đã có thư mục: header + danh sách quét ───────────────
+    // ── Đã có thư mục: header + danh sách quét (ảo hóa bằng SliverList.builder) ──
     final results = provider.search(widget.searchQuery);
+    final scanningLabel = provider.scannedProgressCount > 0
+        ? context.uiText(
+            'Đang quét… (${provider.scannedProgressCount} tài liệu)')
+        : context.uiText('Đang quét…');
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+    return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        // ── Folder header ────────────────────────────────────
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF2196F3).withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: const Color(0xFF2196F3).withValues(alpha: 0.3),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.folder_rounded,
-                  color: Color(0xFF2196F3), size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      provider.folderLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── Folder header ────────────────────────────────────
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2196F3).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFF2196F3).withValues(alpha: 0.3),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      provider.isScanning
-                          ? context.uiText('Đang quét…')
-                          : context.uiText('${provider.count} tài liệu · '
-                              '.txt .md .docx .pdf .lrc .srt .json'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _DeviceTabIconButton(
-                icon: provider.isScanning
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFF2196F3),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.folder_rounded,
+                          color: Color(0xFF2196F3), size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              provider.folderLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              provider.isScanning
+                                  ? scanningLabel
+                                  : context.uiText(
+                                      '${provider.count} tài liệu · '
+                                      '.txt .md .docx .pdf .lrc .srt .json'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.5),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ),
-                      )
-                    : const Icon(Icons.refresh_rounded,
-                        color: Color(0xFF2196F3), size: 18),
-                onTap: () => provider.scan(),
-              ),
-              const SizedBox(width: 4),
-              _DeviceTabIconButton(
-                icon: const Icon(Icons.more_horiz_rounded,
-                    color: Colors.white54, size: 18),
-                onTap: _showFolderOptions,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
+                      ),
+                      if (provider.isScanning)
+                        _DeviceTabIconButton(
+                          icon: const Icon(
+                            Icons.stop_circle_outlined,
+                            color: Color(0xFFEF5350),
+                            size: 18,
+                          ),
+                          onTap: () => provider.cancelScan(),
+                        )
+                      else
+                        _DeviceTabIconButton(
+                          icon: const Icon(Icons.refresh_rounded,
+                              color: Color(0xFF2196F3), size: 18),
+                          onTap: () => provider.scan(),
+                        ),
+                      const SizedBox(width: 4),
+                      _DeviceTabIconButton(
+                        icon: const Icon(Icons.more_horiz_rounded,
+                            color: Colors.white54, size: 18),
+                        onTap: _showFolderOptions,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
 
-        // ── Error / scanning / list ──────────────────────────
-        if (provider.error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              context.uiText('⚠️ Lỗi quét: ${provider.error}'),
-              style: const TextStyle(color: Color(0xFFEF5350), fontSize: 12),
-            ),
-          ),
+                // ── Error / empty / initial scanning ─────────────────
+                if (provider.error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      context.uiText('⚠️ Lỗi quét: ${provider.error}'),
+                      style: const TextStyle(
+                          color: Color(0xFFEF5350), fontSize: 12),
+                    ),
+                  ),
 
-        if (provider.isScanning && provider.entries.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Column(
-              children: [
-                CircularProgressIndicator(
-                    color: Color(0xFF2196F3), strokeWidth: 2),
-                SizedBox(height: 12),
-                Text('Đang quét thư mục…',
-                    style: TextStyle(color: Colors.white54, fontSize: 13)),
+                if (provider.isScanning && provider.entries.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Column(
+                      children: [
+                        const CircularProgressIndicator(
+                            color: Color(0xFF2196F3), strokeWidth: 2),
+                        const SizedBox(height: 12),
+                        Text(
+                          scanningLabel,
+                          style: const TextStyle(
+                              color: Colors.white54, fontSize: 13),
+                        ),
+                        const SizedBox(height: 12),
+                        TextButton.icon(
+                          onPressed: () => provider.cancelScan(),
+                          icon: const Icon(Icons.stop_rounded, size: 16),
+                          label: const Text('Dừng quét'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white70,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (results.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Column(
+                      children: [
+                        const Icon(Icons.search_off_rounded,
+                            size: 44, color: Colors.white24),
+                        const SizedBox(height: 12),
+                        Text(
+                          widget.searchQuery.isNotEmpty
+                              ? context.uiText('Không có tài liệu nào khớp '
+                                  '"${widget.searchQuery}"')
+                              : context.uiText(
+                                  'Không tìm thấy file văn bản/PDF\ntrong thư mục này'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white38,
+                            fontSize: 13,
+                            height: 1.6,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed: _pickFolder,
+                          icon: const Icon(Icons.folder_open, size: 16),
+                          label: const Text('Chọn thư mục khác'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF2196F3),
+                            side: const BorderSide(color: Color(0xFF2196F3)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
-          )
-        else if (results.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
+          ),
+        ),
+        if (results.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverList.builder(
+              itemCount: results.length,
+              itemBuilder: (context, index) {
+                final entry = results[index];
+                return _DeviceEntryTile(
+                  entry: entry,
+                  onTap: () => widget.onOpenDeviceEntry(entry),
+                );
+              },
+            ),
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+          sliver: SliverToBoxAdapter(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.search_off_rounded,
-                    size: 44, color: Colors.white24),
+                const Divider(color: Colors.white12),
                 const SizedBox(height: 12),
-                Text(
-                  widget.searchQuery.isNotEmpty
-                      ? context.uiText('Không có tài liệu nào khớp '
-                          '"${widget.searchQuery}"')
-                      : context.uiText(
-                          'Không tìm thấy file văn bản/PDF\ntrong thư mục này'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 13,
-                    height: 1.6,
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    'File ngoài thư mục — chọn riêng lẻ:',
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
                   ),
                 ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: _pickFolder,
-                  icon: const Icon(Icons.folder_open, size: 16),
-                  label: const Text('Chọn thư mục khác'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2196F3),
-                    side: const BorderSide(color: Color(0xFF2196F3)),
-                  ),
+                const SizedBox(height: 10),
+                _DevicePickButton(
+                  icon: Icons.upload_file_rounded,
+                  label: 'Chọn tệp từ thiết bị',
+                  subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
+                  color: const Color(0xFF4CAF50),
+                  loading: _picking,
+                  onTap: () => _pickFile(),
+                ),
+                const SizedBox(height: 10),
+                _DevicePickButton(
+                  icon: Icons.picture_as_pdf_rounded,
+                  label: 'Mở file PDF',
+                  subtitle: 'Định dạng .pdf',
+                  color: const Color(0xFFEF5350),
+                  loading: _picking,
+                  onTap: () => _pickFile(pdfOnly: true),
                 ),
               ],
             ),
-          )
-        else ...results.map(
-              (entry) => _DeviceEntryTile(
-                entry: entry,
-                onTap: () => widget.onOpenDeviceEntry(entry),
-              ),
-            ),
-
-        const SizedBox(height: 16),
-        const Divider(color: Colors.white12),
-        const SizedBox(height: 12),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4),
-          child: Text(
-            'File ngoài thư mục — chọn riêng lẻ:',
-            style: TextStyle(color: Colors.white38, fontSize: 12),
           ),
-        ),
-        const SizedBox(height: 10),
-        _DevicePickButton(
-          icon: Icons.picture_as_pdf_rounded,
-          label: 'Mở file PDF',
-          subtitle: 'Định dạng .pdf',
-          color: const Color(0xFFEF5350),
-          loading: _picking,
-          onTap: () => _pickFile(isPdf: true),
-        ),
-        const SizedBox(height: 10),
-        _DevicePickButton(
-          icon: Icons.text_snippet_rounded,
-          label: 'Mở file văn bản',
-          subtitle: 'Định dạng .txt · .md · .json · .docx · .lrc · .srt',
-          color: const Color(0xFF4CAF50),
-          loading: _picking,
-          onTap: () => _pickFile(isPdf: false),
         ),
       ],
     );
@@ -2149,7 +2442,7 @@ class _CloudEntryTile extends StatelessWidget {
                             entry.category!,
                             style: const TextStyle(
                               color: Color(0xFF9C8FFF),
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -2290,7 +2583,7 @@ class _TabBadge extends StatelessWidget {
       child: Text(
         count > 99 ? '99+' : '$count',
         style: const TextStyle(
-          fontSize: 9,
+          fontSize: 11,
           fontWeight: FontWeight.w800,
           color: Colors.white,
         ),

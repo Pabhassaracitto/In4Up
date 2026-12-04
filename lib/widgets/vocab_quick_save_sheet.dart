@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
@@ -48,20 +49,23 @@ class VocabQuickSaveSheet extends StatefulWidget {
     String example = '',
     String sourceContext = '',
   }) {
-    return showModalBottomSheet<VocabQuickSaveData>(
+    return showAppGlassModalSheet<VocabQuickSaveData>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => VocabQuickSaveSheet(
-        word: word,
-        meaning: meaning,
-        phonetic: phonetic,
-        example: example,
-        sourceContext: sourceContext,
+      builder: (_) => SafeArea(
+        top: false,
+        child: VocabQuickSaveSheet(
+          word: word,
+          meaning: meaning,
+          phonetic: phonetic,
+          example: example,
+          sourceContext: sourceContext,
+        ),
       ),
     );
   }

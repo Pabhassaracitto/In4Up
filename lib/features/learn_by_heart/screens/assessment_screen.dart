@@ -1,6 +1,7 @@
 // lib/features/learn_by_heart/screens/assessment_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
@@ -68,9 +69,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     final item = widget.item;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.surfaceElevated,
         elevation: 0,
         title: const Text(
           'Kiểm tra thực chất (Assessment)',
@@ -117,7 +118,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                               'CHẾ ĐỘ KHÔNG GỢI Ý',
                               style: TextStyle(
                                 color: Color(0xFF81C784),
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.0,
                               ),

@@ -1,10 +1,14 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../models/dict_entry.dart';
 import '../services/dict_text_cleaner.dart';
 import '../services/dictionary_service.dart';
 import 'dict_definition_view.dart';
+import 'dict_lookup_notice.dart';
+import 'dict_source_entries.dart';
+import 'dictionary_screen.dart';
 
 /// "Trang từ điển" đầy đủ (DICT-CLEAN-001).
 ///
@@ -15,6 +19,7 @@ import 'dict_definition_view.dart';
 class DictEntryDetailSheet extends StatelessWidget {
   final String word;
   final List<DictEntry> entries;
+  final DictLookupReport? lookupReport;
 
   /// IPA dự phòng khi nguồn MDX không có (ví dụ lấy từ mạng).
   final String? fallbackIpa;
@@ -33,6 +38,7 @@ class DictEntryDetailSheet extends StatelessWidget {
     super.key,
     required this.word,
     this.entries = const <DictEntry>[],
+    this.lookupReport,
     this.fallbackIpa,
     this.fallbackMeaning,
     this.partOfSpeech,
@@ -44,30 +50,35 @@ class DictEntryDetailSheet extends StatelessWidget {
     BuildContext context, {
     required String word,
     List<DictEntry> entries = const <DictEntry>[],
+    DictLookupReport? lookupReport,
     String? ipa,
     String? meaning,
     String? partOfSpeech,
     String? originLabel,
     VoidCallback? onSpeak,
   }) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF141A28),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.92,
-        child: DictEntryDetailSheet(
-          word: word,
-          entries: entries,
-          fallbackIpa: ipa,
-          fallbackMeaning: meaning,
-          partOfSpeech: partOfSpeech,
-          originLabel: originLabel,
-          onSpeak: onSpeak,
+      builder: (_) => SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: 0.92,
+          child: DictEntryDetailSheet(
+            word: word,
+            entries: entries,
+            lookupReport: lookupReport,
+            fallbackIpa: ipa,
+            fallbackMeaning: meaning,
+            partOfSpeech: partOfSpeech,
+            originLabel: originLabel,
+            onSpeak: onSpeak,
+          ),
         ),
       ),
     );
@@ -224,11 +235,15 @@ class DictEntryDetailSheet extends StatelessWidget {
           ),
         ),
         const Divider(color: Color(0xFF1E2A3A), height: 16),
+        if (lookupReport != null) DictLookupNotice(
+          report: lookupReport!,
+          onOpenDictionary: () => DictionaryScreen.open(context, query: word, source: 'dictionary_detail'),
+        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             children: <Widget>[
-              if (merged.isEmpty && meaning.isEmpty)
+              if (merged.isEmpty && meaning.isEmpty && entries.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Center(
@@ -253,6 +268,12 @@ class DictEntryDetailSheet extends StatelessWidget {
                     height: 1.55,
                   ),
                 ),
+              DictSourceEntries(
+                entries: entries,
+                initiallyExpanded: merged.isEmpty,
+                onLookupWord: (word, dictId) => DictionaryScreen.open(
+                  context, query: word, source: 'dictionary_entry', dictId: dictId),
+              ),
               if (sources.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 18),

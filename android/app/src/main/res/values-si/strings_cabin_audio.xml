@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="cabin_audio_channel">සජීවී කැබින් ශ්‍රව්‍ය</string>
+    <string name="cabin_audio_notification_title">සජීවී කැබින් පද්ධති ශ්‍රව්‍ය ග්‍රහණය කරයි</string>
+    <string name="cabin_audio_notification_body">ග්‍රහණය අවසන් කිරීමට නවත්වන්න තට්ටු කරන්න.</string>
+    <string name="cabin_audio_stop">නවත්වන්න</string>
+    <string name="cabin_caption_collapse">උපසිරැසි හකුළන්න</string>
+    <string name="cabin_caption_expand">උපසිරැසි දිගහරින්න</string>
+    <string name="cabin_audio_headless_body">පරිවර්තනයෙන් තොරව පටිගත වෙමින්. නැවත ආරම්භ කිරීමට තට්ටු කරන්න.</string>
+    <string name="cabin_audio_resume_action">ග්‍රහණය නැවත ආරම්භ කරන්න</string>
+    <string name="cabin_audio_open_app">යෙදුම නැවත විවෘත කරන්න</string>
+</resources>

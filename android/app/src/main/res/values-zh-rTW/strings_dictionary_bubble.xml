@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">字典浮動球</string>
+    <string name="dict_bubble_notification">點擊浮動球查字</string>
+    <string name="dict_bubble_stop">停止</string>
+    <string name="dict_bubble_error">無法啟動字典浮動球。</string>
+    <string name="dict_bubble_hint">輸入單字或詞語</string>
+    <string name="dict_bubble_search">查詢</string>
+    <string name="dict_bubble_full">完整</string>
+    <string name="dict_bubble_close">關閉</string>
+    <string name="dict_bubble_invalid">最多輸入 64 個字元。</string>
+    <string name="dict_bubble_wait">字典正在啟動，請再試一次。</string>
+    <string name="dict_bubble_loading">正在查詢…</string>
+    <string name="dict_bubble_retry">無法讀取字典，請再試一次。</string>
+    <string name="dict_bubble_no_dict">沒有啟用的字典。</string>
+    <string name="dict_bubble_db_error">部分字典無法讀取。</string>
+    <string name="dict_bubble_incomplete">預覽不完整，請開啟完整字典。</string>
+    <string name="dict_bubble_no_result">沒有結果。</string>
+    <string name="dict_bubble_open_failed">無法開啟應用程式，請手動開啟 In4Up。</string>
+</resources>

@@ -10,6 +10,7 @@
 
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, use_build_context_synchronously, avoid_unnecessary_containers, sized_box_for_whitespace, avoid_print
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -42,12 +43,15 @@ Future<void> showSoundlistPanel(BuildContext context) async {
     await soundlist.load();
   }
   if (!context.mounted) return;
-  await showModalBottomSheet(
+  await showAppGlassModalSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => const SoundlistPanel(),
+    builder: (_) => const SafeArea(
+      top: false,
+      child: SoundlistPanel(),
+    ),
   );
 }
 
@@ -83,7 +87,7 @@ class _SoundlistPanelState extends State<SoundlistPanel>
     return Container(
       height: MediaQuery.of(context).size.height * 0.72,
       decoration: const BoxDecoration(
-        color: Color(0xFF1E2235),
+        color: AppColors.surfaceModal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       child: Column(
@@ -167,11 +171,14 @@ class _SoundlistPanelState extends State<SoundlistPanel>
                   color: const Color(0xFF6C63FF),
                   enabled: player.hasCompletedLoop,
                   onTap: () {
-                    showModalBottomSheet(
+                    showAppGlassModalSheet(
                       context: context,
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
-                      builder: (_) => const SaveSegmentDialog(),
+                      builder: (_) => const SafeArea(
+                        top: false,
+                        child: SaveSegmentDialog(),
+                      ),
                     );
                   },
                 ),
@@ -537,13 +544,14 @@ class _ChapterTile extends StatelessWidget {
   }
 
   Future<void> _showMenu(BuildContext context) async {
-    final result = await showModalBottomSheet<String>(
+    final result = await showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF232841),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -613,9 +621,9 @@ class _ChapterTile extends StatelessWidget {
               controller: controller,
               autofocus: true,
               style: const TextStyle(color: Colors.white, fontSize: 14),
-              decoration: const InputDecoration(
-                hintText: 'Tên mục con',
-                hintStyle: TextStyle(color: Colors.white30),
+              decoration: InputDecoration(
+                hintText: context.uiText('Tên mục con'),
+                hintStyle: const TextStyle(color: Colors.white30),
               ),
             ),
             actions: [
@@ -956,13 +964,14 @@ class _SuggestionChip extends StatelessWidget {
   }
 
   Future<void> _showActions(BuildContext context) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF232841),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

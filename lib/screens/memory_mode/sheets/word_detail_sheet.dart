@@ -1,9 +1,15 @@
 // lib/screens/memory_mode/sheets/word_detail_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/vocabulary_provider.dart';
+import '../models/memory_context_audio_logic.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
+import '../services/memory_source_launcher.dart';
+import '../services/memory_vocab_audio.dart';
 
 /// Chi tiết một từ trong vườn nhớ
 /// Hiện: word, meaning, phonetic, example, context, stats, history
@@ -11,6 +17,7 @@ class WordDetailSheet extends StatelessWidget {
   final MemoryItem item;
   final VoidCallback? onDelete;
   final VoidCallback? onPlayAudio;
+  final VoidCallback? onEdit;
   final ValueChanged<MemoryItem>? onUpdate;
 
   const WordDetailSheet({
@@ -18,6 +25,7 @@ class WordDetailSheet extends StatelessWidget {
     required this.item,
     this.onDelete,
     this.onPlayAudio,
+    this.onEdit,
     this.onUpdate,
   });
 
@@ -27,18 +35,23 @@ class WordDetailSheet extends StatelessWidget {
     required MemoryItem item,
     VoidCallback? onDelete,
     VoidCallback? onPlayAudio,
+    VoidCallback? onEdit,
     ValueChanged<MemoryItem>? onUpdate,
   }) {
     HapticFeedback.mediumImpact();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => WordDetailSheet(
-        item: item,
-        onDelete: onDelete,
-        onPlayAudio: onPlayAudio,
-        onUpdate: onUpdate,
+      builder: (_) => SafeArea(
+        top: false,
+        child: WordDetailSheet(
+          item: item,
+          onDelete: onDelete,
+          onPlayAudio: onPlayAudio,
+          onEdit: onEdit,
+          onUpdate: onUpdate,
+        ),
       ),
     );
   }
@@ -47,11 +60,17 @@ class WordDetailSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final stage = item.stage;
     final screenHeight = MediaQuery.of(context).size.height;
+    final linkedEntry = Provider.of<VocabularyProvider?>(
+      context,
+    )?.findByWord(item.word);
+    final resolvedClip = resolveMemoryAudioClip(item, entry: linkedEntry);
+    final sourceDescriptor =
+        resolveMemorySourceDescriptor(item, entry: linkedEntry);
 
     return Container(
       constraints: BoxConstraints(maxHeight: screenHeight * 0.85),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D0D1A),
+        color: AppColors.surfaceModal,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
           top: BorderSide(
@@ -144,8 +163,8 @@ class WordDetailSheet extends StatelessWidget {
                     const SizedBox(height: 20),
                   ],
 
-                  // ===== CONTEXT (dòng gốc) =====
-                  if (item.context != null) ...[
+                  // ===== CONTEXT & SOURCE ANCHOR (Quy tắc vàng #3 · P2.2) =====
+                  if (item.context != null || sourceDescriptor != null) ...[
                     const _SectionTitle(
                         label: 'Ngữ cảnh gốc', icon: Icons.article),
                     const SizedBox(height: 8),
@@ -153,16 +172,87 @@ class WordDetailSheet extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.02),
-                        borderRadius: BorderRadius.circular(8),
+                        color: Colors.white.withValues(alpha: 0.03),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.borderSubtle),
                       ),
-                      child: Text(
-                        context.uiText('📖 ${item.context!}'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey[500],
-                          height: 1.5,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (item.context != null &&
+                              item.context!.trim().isNotEmpty)
+                            Text(
+                              context.uiText('📖 ${item.context!}'),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.grey[300],
+                                height: 1.5,
+                              ),
+                            ),
+                          if (sourceDescriptor != null) ...[
+                            if (item.context != null &&
+                                item.context!.trim().isNotEmpty)
+                              const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Icon(
+                                  sourceDescriptor.kind ==
+                                          MemorySourceKind.audioClip
+                                      ? Icons.headphones_rounded
+                                      : Icons.link_rounded,
+                                  size: 14,
+                                  color: AppColors.accentRemember,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    sourceDescriptor.positionLabel != null
+                                        ? '${sourceDescriptor.displayTitle} · ${sourceDescriptor.positionLabel}'
+                                        : sourceDescriptor.displayTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.white70,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                TextButton.icon(
+                                  key: const Key('memory-detail-open-source'),
+                                  onPressed: () => MemorySourceLauncher.open(
+                                    context,
+                                    descriptor: sourceDescriptor,
+                                    item: item,
+                                    popSheetFirst: true,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.open_in_new_rounded,
+                                    size: 15,
+                                  ),
+                                  label: Text(
+                                    context.uiText(
+                                      sourceDescriptor.actionLabel,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.accentRemember,
+                                    minimumSize: const Size(44, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -182,20 +272,86 @@ class WordDetailSheet extends StatelessWidget {
                   _buildStageJourney(stage),
                   const SizedBox(height: 24),
 
+                  // ===== NATIVE CONTEXT CLIP BUTTON (PLAN-063 P2.2) =====
+                  if (resolvedClip != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        key: const Key('memory-detail-play-clip'),
+                        onPressed: () async {
+                          final ok = await MemoryVocabAudio.instance
+                              .playContextClip(resolvedClip);
+                          if (!ok) {
+                            await MemoryVocabAudio.instance.speakOnce(
+                              item.word,
+                              languageCode: linkedEntry?.language,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.graphic_eq_rounded, size: 18),
+                        label: Text(
+                          resolvedClip.formattedRange != null
+                              ? '${context.uiText('Nghe câu gốc')} (${resolvedClip.formattedRange})'
+                              : context.uiText('Nghe câu gốc'),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor:
+                              AppColors.accentRemember.withValues(alpha: 0.16),
+                          foregroundColor: AppColors.accentRemember,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
                   // ===== AUDIO BUTTON =====
-                  if (item.audioPath != null && onPlayAudio != null) ...[
+                  if (onPlayAudio != null) ...[
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
+                        key: const Key('memory-detail-play-tts'),
                         onPressed: onPlayAudio,
-                        icon: const Icon(Icons.volume_up, size: 18),
+                        icon: const Icon(Icons.volume_up_rounded, size: 18),
                         label: const Text('Nghe phát âm'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF2196F3),
+                          foregroundColor: const Color(0xFF64B5F6),
                           side: BorderSide(
-                            color: Color(0xFF2196F3).withValues(alpha: 0.3),
+                            color: const Color(0xFF64B5F6).withValues(alpha: 0.35),
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // ===== EDIT BUTTON =====
+                  if (onEdit != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onEdit!();
+                        },
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Chỉnh sửa thẻ nhớ'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.accentRemember,
+                          side: BorderSide(
+                            color: AppColors.accentRemember.withValues(alpha: 0.35),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          minimumSize: const Size.fromHeight(44),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -457,7 +613,7 @@ class WordDetailSheet extends StatelessWidget {
                     child: Center(
                       child: Text(
                         stage.emoji,
-                        style: TextStyle(fontSize: isCurrent ? 16 : 10),
+                        style: TextStyle(fontSize: isCurrent ? 16 : 11),
                       ),
                     ),
                   ),
@@ -478,7 +634,7 @@ class WordDetailSheet extends StatelessWidget {
                   stage.label,
                   style: TextStyle(
                     color: stage.primaryColor,
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -490,10 +646,10 @@ class WordDetailSheet extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context) {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
           'Xóa từ này?',
@@ -584,7 +740,7 @@ class _TagChip extends StatelessWidget {
         label,
         style: TextStyle(
           color: color,
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -623,7 +779,7 @@ class _StatCell extends StatelessWidget {
           ),
           Text(
             label,
-            style: TextStyle(color: Colors.grey[600], fontSize: 10),
+            style: TextStyle(color: Colors.grey[600], fontSize: 11),
           ),
         ],
       ),

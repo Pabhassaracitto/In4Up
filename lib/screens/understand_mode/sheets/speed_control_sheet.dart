@@ -1,16 +1,19 @@
 // lib/screens/understand_mode/sheets/speed_control_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/providers/player_provider.dart';
 
 void showSpeedControlSheet(BuildContext context, PlayerProvider player) {
-  showModalBottomSheet(
+  showAppGlassModalSheet(
     context: context,
-    backgroundColor: const Color(0xFF1A1A2E),
+    backgroundColor: AppColors.surfaceModal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (context) => Padding(
+    builder: (context) => SafeArea(
+      top: false,
+      child: Padding(
       padding: EdgeInsets.fromLTRB(
         20,
         20,
@@ -83,6 +86,7 @@ void showSpeedControlSheet(BuildContext context, PlayerProvider player) {
             ),
           ],
         ),
+      ),
       ),
     ),
   );

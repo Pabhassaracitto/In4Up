@@ -228,6 +228,62 @@ void main() {
       expect(en?.id, 'asr-en-20M-streaming-int8');
     });
 
+    test('streaming không rõ hoặc khác ngôn ngữ không tự nhận là EN', () {
+      for (final folder in [
+        'sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23',
+        'sherpa-onnx-streaming-zipformer-fr-2023-04-14',
+        'unknown-streaming-model',
+        'streaming-zipformer-en-zh',
+        'streaming-nemo-parakeet-zh',
+      ]) {
+        final profile = SherpaModelManager.matchAsrProfile(
+          isStreaming: true,
+          encoderPath: '/models/$folder/encoder.onnx',
+          folderName: folder,
+        );
+        expect(profile, isNull, reason: folder);
+      }
+      expect(
+        SherpaModelManager.matchAsrProfile(
+          isStreaming: true,
+          encoderPath: '/vi/cache/encoder.onnx',
+          folderName: 'sherpa-onnx-streaming-zipformer-en-20M',
+        )?.id,
+        'asr-en-20M-streaming-int8',
+        reason: 'tên thư mục cha không được phủ định tên bundle EN',
+      );
+      expect(
+        SherpaModelManager.matchAsrProfile(
+          isStreaming: true,
+          encoderPath: '/en/cache/encoder.onnx',
+          folderName: 'unknown-streaming-model',
+        ),
+        isNull,
+        reason: 'thư mục cha không phải bằng chứng ngôn ngữ model',
+      );
+    });
+
+    test('không import bundle streaming ZH vào profile EN được chọn', () async {
+      final dir = Directory.systemTemp.createTempSync('asr_foreign_');
+      try {
+        final paths = <String>[];
+        for (final name in ['encoder.onnx', 'decoder.onnx', 'joiner.onnx', 'tokens.txt']) {
+          final file = File('${dir.path}/$name')
+            ..writeAsBytesSync(List<int>.filled(2048, 65));
+          paths.add(file.path);
+        }
+        final result = await SherpaModelManager().importAsrFolderListingResult(
+          paths,
+          sourceLabel: 'sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23',
+          targetProfileId: 'asr-en-20M-streaming-int8',
+        );
+        expect(result.status, SherpaAsrImportStatus.profileMismatch);
+        expect(result.detail, 'streaming-language:zh');
+      } finally {
+        dir.deleteSync(recursive: true);
+      }
+    });
+
     test('matchAsrProfile: streaming tên tiếng Việt → null (app không có '
         'profile VI streaming)', () {
       final profile = SherpaModelManager.matchAsrProfile(

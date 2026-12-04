@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,6 +11,8 @@ import '../../../providers/vocabulary_provider.dart';
 import '../../dictionary/services/dict_text_cleaner.dart';
 import '../../dictionary/widgets/dict_definition_view.dart';
 import '../../dictionary/widgets/dict_entry_detail_sheet.dart';
+import '../../dictionary/widgets/dict_lookup_notice.dart';
+import '../../dictionary/widgets/dictionary_screen.dart';
 import '../../vocab_image/vocab_image_quick_add.dart';
 import '../../word_lookup/services/word_insight_service.dart';
 import '../../../widgets/ipa_source_chip.dart';
@@ -26,14 +29,17 @@ class PdfWordTapSheet {
     PdfWordInfo wordInfo,
     PdfReaderController controller,
   ) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _WordSheet(wordInfo: wordInfo, controller: controller),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _WordSheet(wordInfo: wordInfo, controller: controller),
+      ),
     );
   }
 }
@@ -99,8 +105,9 @@ class _WordSheetState extends State<_WordSheet> {
         (online.hasMeaning || online.hasIpa || online.hasDictionary);
     setState(() {
       if (onlineHasRealData) {
-        _insight = online;
-        _merged = online.hasDictionary ? online.mergedDictionary : _merged;
+        final combined = online.withDictionaryFallback(local);
+        _insight = combined;
+        _merged = combined.hasDictionary ? combined.mergedDictionary : _merged;
       }
       _loading = false;
     });
@@ -125,6 +132,7 @@ class _WordSheetState extends State<_WordSheet> {
       context,
       word: _displayWord,
       entries: insight?.entries ?? const [],
+      lookupReport: insight?.dictionaryReport,
       ipa: insight?.ipa,
       meaning: meaning,
       partOfSpeech: insight?.partOfSpeech,
@@ -202,7 +210,7 @@ class _WordSheetState extends State<_WordSheet> {
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey[700],
+                      color: AppColors.textMuted,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -327,7 +335,7 @@ class _WordSheetState extends State<_WordSheet> {
                 ],
 
                 // ── Từ điển (cô đọng, có nút mở trang đầy đủ) ─────
-                if (merged != null && !merged.isEmpty) ...[
+                if (merged != null && (insight?.hasDictionary ?? false)) ...[
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -373,6 +381,12 @@ class _WordSheetState extends State<_WordSheet> {
                     ),
                   ),
                 ],
+
+                if (insight?.dictionaryReport != null) DictLookupNotice(
+                  report: insight!.dictionaryReport!,
+                  onOpenDictionary: () => DictionaryScreen.open(context,
+                    query: _lookupWord, source: 'pdf'),
+                ),
 
                 if (existing != null) ...[
                   const SizedBox(height: 12),
@@ -537,7 +551,7 @@ class _WordSheetState extends State<_WordSheet> {
                                 Text(
                                   d.label,
                                   style:
-                                      TextStyle(color: d.color, fontSize: 9),
+                                      TextStyle(color: d.color, fontSize: 11),
                                 ),
                               ],
                             ),
@@ -659,7 +673,7 @@ class _OriginChip extends StatelessWidget {
             label,
             style: TextStyle(
               color: _color,
-              fontSize: 9.5,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -678,10 +692,10 @@ Future<void> _showEditSavedNotesDialog(
   final noteCtrl = TextEditingController(text: entry.personalNotes ?? '');
   final shouldSave = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        title: const Text('Ghi chú từ đã lưu'),
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.surfaceModal,
+          title: const Text('Ghi chú từ đã lưu'),
         titleTextStyle: const TextStyle(
           color: Colors.white,
           fontSize: 18,
@@ -1120,7 +1134,7 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
               child: const Text('+ Thêm ngữ cảnh',
                   style: TextStyle(
                       color: Color(0xFFFFB300),
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600)),
             ),
           ),

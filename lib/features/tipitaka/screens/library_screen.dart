@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import 'package:in4up/features/tipitaka/models/book.dart';
+import 'package:in4up/features/tipitaka/models/cscd_catalog.dart';
 import 'package:in4up/features/tipitaka/models/collection.dart';
 import 'package:in4up/features/tipitaka/models/highlight.dart';
 import 'package:in4up/features/tipitaka/models/segment.dart';
@@ -14,6 +16,31 @@ import 'package:in4up/features/tipitaka/services/library_state_store.dart';
 import 'package:in4up/features/tipitaka/services/reading_position_store.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_markup.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_language_resolver.dart';
+import 'package:in4up/features/tipitaka/widgets/opentipitaka_credit.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_word_difficulty_store.dart';
+import 'package:in4up/features/tipitaka/widgets/tipitaka_book_coverage.dart';
+import 'package:in4up/features/tipitaka/widgets/vocabulary_difficulty_rail.dart';
+
+// Source divisions are independent of the collection_id assigned by older
+// importers (which put every unrecognised table under Sutta).
+String _catalogDivisionKey(TipitakaBook book) {
+  final source = book.cscdLocation;
+  return source == null
+      ? 'imported:${book.collectionId}'
+      : 'cscd:${source.section}:${source.division}';
+}
+
+class _CatalogDivision {
+  final String key;
+  final TipitakaCatalogSection section;
+  final TipitakaCollection collection;
+  final String? sourceTitle;
+  final int sortOrder;
+  final Set<int> collectionIds = {};
+
+  _CatalogDivision(this.key, this.section, this.collection,
+      this.sourceTitle, this.sortOrder);
+}
 
 /// Canonical-content tree:
 /// Tam Tạng Chính Văn → Tạng → nhóm/bộ → bài kinh.
@@ -25,9 +52,8 @@ class TipitakaLibraryScreen extends StatefulWidget {
 }
 
 class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
-  List<TipitakaCollection> _collections = const [];
   Map<int, List<TipitakaBook>> _booksByCollection = const {};
-  Map<TipitakaCatalogSection, Set<int>> _sectionCollections = const {};
+  List<_CatalogDivision> _divisions = const [];
   Set<String> _languages = const {};
   List<({TipitakaReadingPosition position, TipitakaBook book})>
       _recentPositions = const [];
@@ -40,6 +66,11 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
   String? _databaseIdentity;
   bool _hasPersistedExpansionState = false;
   int _loadGeneration = 0;
+
+  /// `true` while a cached catalogue is on screen and the database is being
+  /// re-verified behind it (TIPI-PERF-01). Rendered as a hairline progress bar,
+  /// never as a blocking spinner.
+  bool _refreshing = false;
 
   String _sectionKey(TipitakaCatalogSection section) =>
       'section:${section.name}';
@@ -78,18 +109,37 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
     TipitakaLibrarySnapshot snapshot,
     Set<String>? expandedNodes,
   ) {
-    final sectionCollections = <TipitakaCatalogSection, Set<int>>{};
+    final collections = {for (final item in snapshot.collections) item.id: item};
+    final divisions = <String, _CatalogDivision>{};
     for (final book in snapshot.books) {
-      sectionCollections
-          .putIfAbsent(book.catalogSection, () => <int>{})
-          .add(book.collectionId);
+      final collection = collections[book.collectionId];
+      if (collection == null) continue;
+      final source = book.cscdLocation;
+      final key = '${book.catalogSection.name}:${_catalogDivisionKey(book)}';
+      final division = divisions.putIfAbsent(key, () => _CatalogDivision(
+        key, book.catalogSection, collection,
+        source == null ? null : cscdDivisionTitles[source.section][source.division],
+        source == null ? 100000 + collection.orderIndex : source.order,
+      ));
+      division.collectionIds.add(book.collectionId);
     }
+    final sortedDivisions = divisions.values.toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    // Keep already-expanded collection nodes populated across a silent refresh:
+    // resetting this map left an expanded node showing "no books" because the
+    // tile only loads on the first expansion. Stale collections are dropped.
+    final validCollectionIds = {
+      for (final collection in snapshot.collections) collection.id,
+    };
+    final keptBooks = <int, List<TipitakaBook>>{
+      for (final entry in _booksByCollection.entries)
+        if (validCollectionIds.contains(entry.key)) entry.key: entry.value,
+    };
     if (!mounted) return;
     setState(() {
       _databaseIdentity = snapshot.databaseIdentity;
-      _collections = snapshot.collections;
-      _sectionCollections = sectionCollections;
-      _booksByCollection = const {};
+      _divisions = sortedDivisions;
+      _booksByCollection = keptBooks;
       _languages = snapshot.languages;
       _expandedNodeKeys = expandedNodes ?? const {};
       _hasPersistedExpansionState = expandedNodes != null;
@@ -114,6 +164,7 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
   void initState() {
     super.initState();
     TipitakaDb.importRevision.addListener(_onDatabaseImported);
+    unawaited(TipitakaWordDifficultyStore.instance.ensureLoaded());
     _load();
   }
 
@@ -138,47 +189,63 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
 
   Future<void> _load() async {
     final generation = ++_loadGeneration;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+
+    // STEP 1 — paint from disk metadata only. `fileFingerprint` is a single
+    // stat(): no SQLite, no plugin, no full scan. The snapshot is keyed by
+    // path+size+mtime, so an imported/replaced pack can never show a stale
+    // tree, and the library appears before the database is even opened.
+    final identity = await TipitakaDb.fileFingerprint();
+    if (!mounted || generation != _loadGeneration) return;
+    final cached = await TipitakaLibraryStateStore.loadSnapshot(identity);
+    final expandedNodes =
+        await TipitakaLibraryStateStore.loadExpandedNodes(identity);
+    if (!mounted || generation != _loadGeneration) return;
+    if (cached != null) {
+      _applyCatalogSnapshot(cached, expandedNodes);
+      if (mounted) setState(() => _refreshing = true);
+      unawaited(_loadRecentPositions());
+    } else {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+
+    // STEP 2 — verify/replace the cached catalogue in the background. All three
+    // reads are cache-backed after the first open (prewarm already warms them),
+    // so this normally resolves in a few milliseconds without blocking paint.
     try {
       final db = await TipitakaDb.openReady();
-      final identity = await TipitakaDb.sourceIdentity();
-      final cached = await TipitakaLibraryStateStore.loadSnapshot(identity);
-      final expandedNodes =
-          await TipitakaLibraryStateStore.loadExpandedNodes(identity);
-      if (!mounted || generation != _loadGeneration) return;
-      if (cached != null) {
-        // Render the last verified index immediately. Its fingerprint includes
-        // the installed DB's size and modification time, so an imported pack
-        // cannot leave a stale tree on screen.
-        _applyCatalogSnapshot(cached, expandedNodes);
-        unawaited(_loadRecentPositions());
-        return;
-      }
-
-      final collections = await TipitakaDb.getCollections(db);
-      final indexBooks = await TipitakaDb.getCatalogIndexBooks(db);
-      final info = await TipitakaDb.info(db);
+      final results = await Future.wait<Object?>([
+        TipitakaDb.getCollections(db),
+        TipitakaDb.getCatalogIndexBooks(db),
+        TipitakaDb.availableLanguages(db),
+      ]);
       if (!mounted || generation != _loadGeneration) return;
       final snapshot = TipitakaLibrarySnapshot(
         databaseIdentity: identity,
-        collections: collections,
-        books: indexBooks,
-        languages: info.availableLanguages,
+        collections: results[0]! as List<TipitakaCollection>,
+        books: results[1]! as List<TipitakaBook>,
+        languages: results[2]! as Set<String>,
       );
-      await TipitakaLibraryStateStore.saveSnapshot(snapshot);
+      // Persisting the snapshot must never delay the paint.
+      unawaited(TipitakaLibraryStateStore.saveSnapshot(snapshot));
+      if (!mounted || generation != _loadGeneration) return;
       _applyCatalogSnapshot(snapshot, expandedNodes);
+      if (mounted) setState(() => _refreshing = false);
       unawaited(_loadRecentPositions());
     } catch (error) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _loading = false;
-        _collections = const [];
-        _booksByCollection = const {};
-        _sectionCollections = const {};
-        _error = error.toString();
+        _refreshing = false;
+        if (cached == null) {
+          // A cached tree stays on screen; only an empty first paint surfaces
+          // the data-manager path instead of a blank library.
+          _booksByCollection = const {};
+          _divisions = const [];
+          _error = error.toString();
+        }
       });
     }
   }
@@ -300,7 +367,13 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
           ],
         ),
       ),
-      body: TabBarView(
+      body: Column(
+        children: [
+          // Non-blocking refresh hint: while a cached catalogue is on screen
+          // the tree stays interactive (TIPI-PERF-01).
+          if (_refreshing) const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: TabBarView(
         children: [
           _loading
           ? const Center(child: CircularProgressIndicator())
@@ -362,8 +435,11 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
                         ),
                       ],
                       const SizedBox(height: 10),
+                      // PSRC-256 — ghi công nhẹ ở cuối danh sách, không cạnh
+                      // tranh với thao tác đọc/import.
+                      const OpenTipitakaCredit(),
                       for (final section in TipitakaCatalogSection.values)
-                        if (_sectionCollections.containsKey(section))
+                        if (_divisions.any((division) => division.section == section))
                           Card(
                             clipBehavior: Clip.antiAlias,
                             child: ExpansionTile(
@@ -382,45 +458,38 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
                                 context.uiText('Tạng → nhóm/bộ → bài kinh'),
                               ),
                               children: [
-                                for (final collection in _collections)
-                                  if (_sectionCollections[section]
-                                          ?.contains(collection.id) ==
-                                      true)
+                                for (final division in _divisions)
+                                  if (division.section == section)
                                     _CollectionTreeNode(
-                                      key: ValueKey(
-                                        '$_catalogLanguage-${section.name}-${collection.id}',
-                                      ),
+                                      key: ValueKey('$_catalogLanguage-${division.key}'),
                                       section: section,
                                       catalogLanguage: _catalogLanguage,
-                                      collection: collection,
-                                      expandedKey:
-                                          'collection:${section.name}:${collection.id}',
-                                      initiallyExpanded: _isNodeExpanded(
-                                        'collection:${section.name}:${collection.id}',
-                                      ),
+                                      collection: division.collection,
+                                      sourceTitle: division.sourceTitle,
+                                      expandedKey: 'division:${division.key}',
+                                      initiallyExpanded: _isNodeExpanded('division:${division.key}'),
                                       onExpanded: (expanded) => _setNodeExpanded(
-                                        'collection:${section.name}:${collection.id}',
-                                        expanded,
-                                      ),
+                                        'division:${division.key}', expanded),
                                       expandedNodeKeys: _expandedNodeKeys,
                                       onNodeExpanded: _setNodeExpanded,
-                                      books: (_booksByCollection[collection.id] ??
-                                              const <TipitakaBook>[])
-                                          .where((book) =>
-                                              book.catalogSection == section)
-                                          .toList(),
+                                      books: [
+                                        for (final id in division.collectionIds)
+                                          for (final book in _booksByCollection[id] ?? const <TipitakaBook>[])
+                                            if ('${book.catalogSection.name}:${_catalogDivisionKey(book)}' == division.key)
+                                              book,
+                                      ]..sort((a, b) =>
+                                          (a.cscdLocation?.order ?? a.orderIndex)
+                                              .compareTo(b.cscdLocation?.order ?? b.orderIndex)),
                                       onLoadBooks: () async {
                                         final db = await TipitakaDb.openReady();
-                                        final loaded =
-                                            await TipitakaDb.getBooksByCollection(
-                                          db,
-                                          collection.id,
-                                          languageCode: _catalogLanguage,
-                                        );
+                                        final loaded = <int, List<TipitakaBook>>{};
+                                        for (final id in division.collectionIds) {
+                                          loaded[id] = await TipitakaDb.getBooksByCollection(
+                                            db, id, languageCode: _catalogLanguage);
+                                        }
                                         if (mounted) {
                                           setState(() => _booksByCollection = {
-                                                ..._booksByCollection,
-                                                collection.id: loaded,
+                                                ..._booksByCollection, ...loaded,
                                               });
                                         }
                                       },
@@ -432,7 +501,10 @@ class _TipitakaLibraryScreenState extends State<TipitakaLibraryScreen> {
                     ],
                   ),
                 ),
-          _HighlightsView(onOpen: _openHighlight),
+              _HighlightsView(onOpen: _openHighlight),
+            ],
+            ),
+          ),
         ],
       ),
     ));
@@ -622,6 +694,7 @@ class _CollectionTreeNode extends StatefulWidget {
   final TipitakaCatalogSection section;
   final String catalogLanguage;
   final TipitakaCollection collection;
+  final String? sourceTitle;
   final String expandedKey;
   final bool initiallyExpanded;
   final ValueChanged<bool> onExpanded;
@@ -640,6 +713,7 @@ class _CollectionTreeNode extends StatefulWidget {
     required this.section,
     required this.catalogLanguage,
     required this.collection,
+    required this.sourceTitle,
     required this.expandedKey,
     required this.initiallyExpanded,
     required this.onExpanded,
@@ -682,6 +756,16 @@ class _CollectionTreeNodeState extends State<_CollectionTreeNode> {
   }
 
   String _divisionTitle(BuildContext context) {
+    if (widget.sourceTitle != null) {
+      if (widget.section == TipitakaCatalogSection.extraCanonical ||
+          widget.section == TipitakaCatalogSection.sriLanka) {
+        return widget.sourceTitle!;
+      }
+      final title = widget.sourceTitle!.toLowerCase();
+      if (title.startsWith('vinaya')) return context.uiText('Tạng Luật');
+      if (title.startsWith('sutta')) return context.uiText('Tạng Kinh');
+      if (title.startsWith('abhidhamma')) return context.uiText('Tạng Vi Diệu Pháp');
+    }
     final source = '${widget.collection.namePali} ${widget.collection.nameEn} '
             '${widget.collection.nameVi}'
         .toLowerCase();
@@ -697,39 +781,21 @@ class _CollectionTreeNodeState extends State<_CollectionTreeNode> {
     return widget.collection.displayTitle(widget.catalogLanguage);
   }
 
-  Map<String, List<TipitakaBook>> _families() {
+  Map<String, List<TipitakaBook>> _families(List<TipitakaBook> books) {
     final grouped = <String, List<TipitakaBook>>{};
-    for (final book in widget.books) {
-      grouped.putIfAbsent(book.catalogIndex.parallelFamilyCode, () => []).add(book);
+    for (final book in books) {
+      // Source books already have explicit positions; do not merge separate
+      // volumes merely because their identifiers resemble parallel editions.
+      final key = book.cscdLocation == null
+          ? book.catalogIndex.parallelFamilyCode
+          : 'source:${book.id}';
+      grouped.putIfAbsent(key, () => []).add(book);
     }
     return grouped;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final families = _families();
-    return Padding(
-      padding: const EdgeInsets.only(left: 8),
-      child: ExpansionTile(
-        key: PageStorageKey(widget.expandedKey),
-        initiallyExpanded: _expanded,
-        onExpansionChanged: _handleExpansion,
-        leading: CircleAvatar(
-          radius: 17,
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Icon(_catalogSectionIcon(widget.section), size: 18),
-        ),
-        title: Text(
-          _divisionTitle(context),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: _loading
-            ? Text(context.uiText('Đang tải mục lục…'))
-            : Text('${widget.books.length} ${context.uiText('sách')}'),
-        children: _loading
-            ? [const LinearProgressIndicator(minHeight: 2)]
-            : [
-                for (final entry in families.entries)
+  List<Widget> _bookNodes(List<TipitakaBook> books) => [
+    for (final entry in _families(books).entries)
                   if (entry.value.length == 1)
                     _BookTreeNode(
                       key: ValueKey('${widget.catalogLanguage}-${entry.value.single.id}'),
@@ -762,6 +828,49 @@ class _CollectionTreeNodeState extends State<_CollectionTreeNode> {
                       expandedNodeKeys: widget.expandedNodeKeys,
                       onNodeExpanded: widget.onNodeExpanded,
                       onOpen: widget.onOpen,
+                    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = <String, List<TipitakaBook>>{};
+    for (final book in widget.books) {
+      final parents = book.cscdLocation?.parents ?? const <String>[];
+      groups.putIfAbsent(parents.isEmpty ? '' : parents.first, () => []).add(book);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: ExpansionTile(
+        key: PageStorageKey(widget.expandedKey),
+        initiallyExpanded: _expanded,
+        onExpansionChanged: _handleExpansion,
+        leading: CircleAvatar(
+          radius: 17,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          child: Icon(_catalogSectionIcon(widget.section), size: 18),
+        ),
+        title: Text(
+          _divisionTitle(context),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: _loading
+            ? Text(context.uiText('Đang tải mục lục…'))
+            : Text('${widget.books.length} ${context.uiText('sách')}'),
+        children: _loading
+            ? [const LinearProgressIndicator(minHeight: 2)]
+            : [
+                for (final group in groups.entries)
+                  if (group.key.isEmpty)
+                    ..._bookNodes(group.value)
+                  else
+                    ExpansionTile(
+                      key: PageStorageKey('${widget.expandedKey}:group:${group.key}'),
+                      initiallyExpanded: widget.expandedNodeKeys.contains(
+                        '${widget.expandedKey}:group:${group.key}'),
+                      onExpansionChanged: (expanded) => widget.onNodeExpanded(
+                        '${widget.expandedKey}:group:${group.key}', expanded),
+                      title: Text(group.key),
+                      children: _bookNodes(group.value),
                     ),
               ],
       ),
@@ -910,7 +1019,9 @@ class _BookTreeNodeState extends State<_BookTreeNode> {
 
   void _showDetails(BuildContext context) {
     final index = widget.book.catalogIndex;
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -941,33 +1052,38 @@ class _BookTreeNodeState extends State<_BookTreeNode> {
         },
         leading: const Icon(Icons.library_books_outlined),
         title: Text(widget.book.displayTitle(language)),
-        subtitle: edition.isEmpty
-            ? null
-            : Padding(
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (edition.isNotEmpty)
+              Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .secondaryContainer
-                          .withValues(alpha: .55),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      edition,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSecondaryContainer,
-                          ),
-                    ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.secondaryContainer
+                        .withValues(alpha: .55),
+                    borderRadius: BorderRadius.circular(6),
                   ),
+                  child: Text(edition,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSecondaryContainer,
+                      )),
                 ),
               ),
+            VocabularyDifficultyRail(
+              store: TipitakaWordDifficultyStore.instance,
+              bookKey: tipitakaVocabularyBookKey(widget.book),
+            ),
+            // TPI-LEARN-002 F5 — độ phủ từ đã biết của sách này.
+            TipitakaBookCoverage(
+              store: TipitakaWordDifficultyStore.instance,
+              bookKey: tipitakaVocabularyBookKey(widget.book),
+              bookId: widget.book.id,
+            ),
+          ],
+        ),
         trailing: IconButton(
           onPressed: () => _showDetails(context),
           tooltip: context.uiText('Chi tiết kỹ thuật'),

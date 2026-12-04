@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -61,7 +62,7 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
         return RepaintBoundary(
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF080B1A),
+              color: AppColors.bgBase,
               border: Border(
                 left: BorderSide(
                     color: Colors.white.withValues(alpha: 0.08), width: 1),
@@ -86,10 +87,10 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
 
   Widget _buildHeader(int count) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
-        border: Border(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            border: Border(
           bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),
       ),
@@ -124,7 +125,7 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
                   context.uiText('$count'),
                   style: const TextStyle(
                     color: Color(0xFF9C8FFF),
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -170,18 +171,18 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.bookmark_border, size: 36, color: Colors.grey[800]),
+          Icon(Icons.bookmark_border, size: 36, color: AppColors.textMuted),
           const SizedBox(height: 8),
           Text(
             'Chưa có từ\nnào được lưu',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[700], fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
           const SizedBox(height: 8),
           Text(
             'Tap từ trên PDF\nhoặc bôi đen → 🔖',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[800], fontSize: 10),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
         ],
       ),
@@ -236,8 +237,8 @@ class _MiniWordItem extends StatelessWidget {
             children: [
               // Type badge
               Container(
-                width: 16,
-                height: 16,
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 3),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(4),
@@ -247,7 +248,7 @@ class _MiniWordItem extends StatelessWidget {
                   word.vocabType.badge,
                   style: TextStyle(
                     color: color,
-                    fontSize: 8,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -269,7 +270,7 @@ class _MiniWordItem extends StatelessWidget {
               GestureDetector(
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  tts.speak(word.word);
+                  tts.speak(word.word, reader: TtsReader.pdf, language: word.language.isEmpty ? 'auto' : word.language, matchVoiceLanguage: true);
                 },
                 child: Icon(Icons.volume_up, size: 14, color: Colors.grey[600]),
               ),
@@ -277,7 +278,7 @@ class _MiniWordItem extends StatelessWidget {
               // Delete
               GestureDetector(
                 onTap: onDelete,
-                child: Icon(Icons.close, size: 12, color: Colors.grey[700]),
+                child: Icon(Icons.close, size: 12, color: AppColors.textMuted),
               ),
             ],
           ),
@@ -286,7 +287,7 @@ class _MiniWordItem extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               word.meaning,
-              style: TextStyle(color: Colors.grey[600], fontSize: 10),
+              style: TextStyle(color: Colors.grey[600], fontSize: 11),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -341,7 +342,7 @@ class _SortBtn extends StatelessWidget {
             label,
             style: TextStyle(
               color: isSelected ? const Color(0xFF9C8FFF) : Colors.grey[600],
-              fontSize: 9,
+              fontSize: 11,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
             ),
           ),

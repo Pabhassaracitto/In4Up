@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import 'asr_model_routing.dart';
+import 'asr/online_stream_flush.dart';
 import 'models/content_id.dart';
 import 'models/stt_config.dart';
 import 'models/stt_result.dart';
@@ -25,6 +26,11 @@ import 'sherpa_bindings.dart';
 import 'sherpa_model_manager.dart';
 import 'stt_engine.dart';
 import 'vad/sherpa_vad_core.dart';
+import 'vad/live_pre_roll.dart';
+import 'vad/finalize_segment.dart';
+import 'vad/coalescing_async_action.dart';
+import 'vad/buffered_pcm_stream.dart';
+import 'vad/pcm16_chunk_decoder.dart';
 
 /// Tham số model cần cung cấp khi gọi [transcribeFile] / [startListening] / [startLive].
 class SherpaModelPaths {
@@ -61,6 +67,11 @@ class SherpaModelPaths {
         isStreaming: isStreaming,
         family: newFamily,
       );
+
+  /// Identity of an online recognizer configuration. Switching any model
+  /// component or thread setting requires a fresh native recognizer.
+  (String, String, String, String, int) get onlineIdentity =>
+      (encoder, decoder, joiner, tokens, numThreads);
 
   /// `modelType` cho `OfflineModelConfig` (rỗng = sherpa tự nhận diện).
   String get offlineModelType =>
@@ -117,11 +128,13 @@ class SherpaSttEngine implements SttEngine {
   /// được free rồi tạo lại, nếu không Parakeet sẽ decode bằng model Zipformer.
   String? _offlineModelKey;
   sherpa.OnlineRecognizer? _online;
+  (String, String, String, String, int)? _onlineModelIdentity;
   sherpa.OnlineStream? _onlineStream;
   sherpa.VoiceActivityDetector? _vad;
 
   final _liveController = StreamController<SttResult>.broadcast();
   StreamSubscription? _pcmSubscription;
+  late final _stopAction = CoalescingAsyncAction(_stopCurrentSession);
 
   bool _isListening = false;
   String _currentLanguage = 'en';
@@ -130,6 +143,8 @@ class SherpaSttEngine implements SttEngine {
 
   // Dùng cho VI simulated streaming
   final List<double> _viSpeechSamples = [];
+  final LivePreRoll _partialPreRoll = LivePreRoll();
+  final Pcm16ChunkDecoder _pcmDecoder = Pcm16ChunkDecoder();
   final List<double> _vadRemainderSamples = [];
   int _lastViPartialSamplesCount = 0;
 
@@ -167,6 +182,13 @@ class SherpaSttEngine implements SttEngine {
       debugPrint('⚠️ Free OnlineStream lỗi: $e');
     }
     _onlineStream = null;
+    try {
+      _online?.free();
+    } catch (e) {
+      debugPrint('⚠️ Free OnlineRecognizer lỗi: $e');
+    }
+    _online = null;
+    _onlineModelIdentity = null;
     _lastEnPartialText = '';
   }
 
@@ -184,9 +206,10 @@ class SherpaSttEngine implements SttEngine {
     _offlineModelKey = null;
     _viSpeechSamples.clear();
     _vadRemainderSamples.clear();
+    _partialPreRoll.clear();
     _lastViPartialSamplesCount = 0;
     try {
-      _vad?.clear();
+      _vad?.reset();
     } catch (_) {}
   }
 
@@ -250,7 +273,9 @@ class SherpaSttEngine implements SttEngine {
 
   /// Khởi tạo online (streaming) recognizer từ model paths.
   Future<void> _initOnline(SherpaModelPaths paths) async {
-    if (_online != null) return;
+    final identity = paths.onlineIdentity;
+    if (_online != null && _onlineModelIdentity == identity) return;
+    _releaseOnline();
     ensureSherpaBindings();
     final config = sherpa.OnlineRecognizerConfig(
       model: sherpa.OnlineModelConfig(
@@ -264,6 +289,7 @@ class SherpaSttEngine implements SttEngine {
       ),
     );
     _online = sherpa.OnlineRecognizer(config);
+    _onlineModelIdentity = identity;
   }
 
   /// Khởi tạo Silero VAD detector.
@@ -380,6 +406,10 @@ class SherpaSttEngine implements SttEngine {
     SherpaModelPaths? modelPaths,
     String? vadModelPath,
   }) async {
+    // Capture immediately: model/VAD initialization may take several seconds.
+    final bufferedPcm = BufferedPcmStream(pcmStream);
+    var attached = false;
+    try {
     await stopListening();
     _currentLanguage = language;
     _lastError = null;
@@ -462,8 +492,11 @@ class SherpaSttEngine implements SttEngine {
         await _initVad(vadPath);
         _viSpeechSamples.clear();
         _vadRemainderSamples.clear();
+        _partialPreRoll.clear();
         _lastViPartialSamplesCount = 0;
-        _vad?.clear();
+        // sherpa-onnx 1.13.8 clear() empties only the output queue; reset()
+        // also clears Silero state and samples retained from the prior session.
+        _vad?.reset();
       } catch (e) {
         _lastError = 'Khởi tạo Sherpa offline STT thất bại: $e';
         debugPrint('❌ SherpaSttEngine Offline init error: $e');
@@ -474,7 +507,7 @@ class SherpaSttEngine implements SttEngine {
     _isListening = true;
 
     // Lắng nghe luồng PCM
-    _pcmSubscription = pcmStream.listen(
+    _pcmSubscription = bufferedPcm.stream.listen(
       (bytes) {
         if (!_isListening) return;
         acceptPcmBytes(bytes);
@@ -491,14 +524,18 @@ class SherpaSttEngine implements SttEngine {
       cancelOnError: true,
     );
 
+    attached = true;
     debugPrint('🎙️ SherpaSttEngine started live listening ($language, isStreaming=${paths.isStreaming})');
     return true;
+    } finally {
+      if (!attached) await bufferedPcm.dispose();
+    }
   }
 
   /// Nạp các byte PCM 16-bit mono 16kHz vào engine.
   void acceptPcmBytes(List<int> bytes) {
     if (!_isListening) return;
-    final floats = pcm16ToFloat32(bytes);
+    final floats = _pcmDecoder.convert(bytes);
     if (floats.isEmpty) return;
     acceptPcmSamples(floats);
   }
@@ -531,6 +568,9 @@ class SherpaSttEngine implements SttEngine {
 
       final isDetected = vad.isDetected();
       if (isDetected) {
+        if (_viSpeechSamples.isEmpty) {
+          _viSpeechSamples.addAll(_partialPreRoll.take());
+        }
         _viSpeechSamples.addAll(frame);
 
         // Nhận diện từng phần định kỳ khi buffer speech tăng thêm >= 0.5s (8000 mẫu)
@@ -538,6 +578,8 @@ class SherpaSttEngine implements SttEngine {
           _lastViPartialSamplesCount = _viSpeechSamples.length;
           _runOfflinePartialDecode(offline);
         }
+      } else if (_viSpeechSamples.isEmpty) {
+        _partialPreRoll.add(frame);
       }
 
       // Xử lý các segment câu đã hoàn tất từ VAD
@@ -579,42 +621,49 @@ class SherpaSttEngine implements SttEngine {
   }
 
   void _runOfflineSegmentDecode(sherpa.OfflineRecognizer offline, Float32List segSamples) {
-    if (segSamples.length < 3200) return; // Quá ngắn (<0.2s)
     try {
-      final stream = offline.createStream();
-      try {
-        stream.acceptWaveform(
-          samples: segSamples,
-          sampleRate: SherpaVadCore.sampleRate,
-        );
-        offline.decode(stream);
-        final res = offline.getResult(stream);
-        final text = (res.text ?? '').trim();
-        if (text.isNotEmpty) {
-          final segments = _buildSegments(
-            text: text,
-            timestamps: res.timestamps,
-            tokens: res.tokens,
-            audioFingerprint: '',
-          );
-          _liveController.add(SttResult(
-            fullText: text,
-            segments: segments,
-            engineUsed: SttEngineType.sherpa,
-            language: _currentLanguage,
-            processingTime: Duration.zero,
-            audioFingerprint: '',
-            hasWordTimestamps: segments.any((s) => s.words.isNotEmpty),
-            isFinal: true,
-          ));
-        }
-      } finally {
-        stream.free();
-      }
-      _viSpeechSamples.clear();
-      _lastViPartialSamplesCount = 0;
+      finalizeVadSegment(
+        sampleCount: segSamples.length,
+        clearPartial: () {
+          _viSpeechSamples.clear();
+          _lastViPartialSamplesCount = 0;
+        },
+        decode: () {
+          final stream = offline.createStream();
+          try {
+            stream.acceptWaveform(
+              samples: segSamples,
+              sampleRate: SherpaVadCore.sampleRate,
+            );
+            offline.decode(stream);
+            final res = offline.getResult(stream);
+            final text = (res.text ?? '').trim();
+            if (text.isNotEmpty) {
+              final segments = _buildSegments(
+                text: text,
+                timestamps: res.timestamps,
+                tokens: res.tokens,
+                audioFingerprint: '',
+              );
+              _liveController.add(SttResult(
+                fullText: text,
+                segments: segments,
+                engineUsed: SttEngineType.sherpa,
+                language: _currentLanguage,
+                processingTime: Duration.zero,
+                audioFingerprint: '',
+                hasWordTimestamps: segments.any((s) => s.words.isNotEmpty),
+                isFinal: true,
+              ));
+            }
+          } finally {
+            stream.free();
+          }
+        },
+      );
     } catch (e) {
-      debugPrint('⚠️ Sherpa offline segment decode error: $e');
+      _lastError = 'Sherpa offline segment decode error: $e';
+      debugPrint('⚠️ $_lastError');
     }
   }
 
@@ -695,18 +744,23 @@ class SherpaSttEngine implements SttEngine {
         SherpaModelManager().getAsrModelPaths(language);
     if (models == null) return false;
     if (models.isStreaming) {
+      _releaseOffline();
       await _initOnline(models);
       return _online != null;
     } else {
+      _releaseOnline();
       await _initOffline(models);
       return _offline != null;
     }
   }
 
   @override
-  Future<void> stopListening() async {
+  Future<void> stopListening() => _stopAction.run();
+
+  Future<void> _stopCurrentSession() async {
     await _pcmSubscription?.cancel();
     _pcmSubscription = null;
+    _pcmDecoder.reset();
 
     if (_isListening) {
       if (_offline != null && _vad != null) {
@@ -723,32 +777,52 @@ class SherpaSttEngine implements SttEngine {
         }
         _viSpeechSamples.clear();
         _vadRemainderSamples.clear();
+        _partialPreRoll.clear();
         _lastViPartialSamplesCount = 0;
-        _vad?.clear();
+        _vad?.reset();
       } else if (_online != null && _onlineStream != null) {
-        final res = _online!.getResult(_onlineStream!);
-        final finalText = (res.text ?? '').trim();
-        if (finalText.isNotEmpty) {
-          final segments = _buildSegments(
-            text: finalText,
-            timestamps: res.timestamps,
-            tokens: res.tokens,
-            audioFingerprint: '',
+        final online = _online!;
+        final stream = _onlineStream!;
+        try {
+          // sherpa-onnx buffers trailing context. inputFinished + decode must
+          // precede getResult or the final part of the utterance is dropped.
+          final res = finishOnlineStream(
+            inputFinished: stream.inputFinished,
+            isReady: () => online.isReady(stream),
+            decode: () => online.decode(stream),
+            getResult: () => online.getResult(stream),
           );
-          _liveController.add(SttResult(
-            fullText: finalText,
-            segments: segments,
-            engineUsed: SttEngineType.sherpa,
-            language: _currentLanguage,
-            processingTime: Duration.zero,
-            audioFingerprint: '',
-            hasWordTimestamps: segments.any((s) => s.words.isNotEmpty),
-            isFinal: true,
-          ));
+          final finalText = (res.text ?? '').trim();
+          if (finalText.isNotEmpty) {
+            final segments = _buildSegments(
+              text: finalText,
+              timestamps: res.timestamps,
+              tokens: res.tokens,
+              audioFingerprint: '',
+            );
+            _liveController.add(SttResult(
+              fullText: finalText,
+              segments: segments,
+              engineUsed: SttEngineType.sherpa,
+              language: _currentLanguage,
+              processingTime: Duration.zero,
+              audioFingerprint: '',
+              hasWordTimestamps: segments.any((s) => s.words.isNotEmpty),
+              isFinal: true,
+            ));
+          }
+        } catch (e) {
+          _lastError = 'Sherpa streaming finalization failed: $e';
+          debugPrint('⚠️ $_lastError');
+        } finally {
+          try {
+            stream.free();
+          } catch (e) {
+            debugPrint('⚠️ Free OnlineStream lỗi: $e');
+          }
+          _onlineStream = null;
+          _lastEnPartialText = '';
         }
-        _onlineStream?.free();
-        _onlineStream = null;
-        _lastEnPartialText = '';
       }
     }
 
@@ -758,21 +832,13 @@ class SherpaSttEngine implements SttEngine {
   @override
   Future<void> dispose() async {
     await stopListening();
-    try {
-      _onlineStream?.free();
-    } catch (_) {}
-    _onlineStream = null;
+    _releaseOnline();
 
     try {
       _offline?.free();
     } catch (_) {}
     _offline = null;
     _offlineModelKey = null;
-
-    try {
-      _online?.free();
-    } catch (_) {}
-    _online = null;
 
     try {
       _vad?.free();

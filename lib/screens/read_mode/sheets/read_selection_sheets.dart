@@ -16,9 +16,11 @@
 // `lib/core/language/priority_ui_overrides.dart`.
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/language/app_language.dart';
+import '../../../features/dictionary/widgets/dictionary_selection_action.dart';
 import '../../../features/grammar/models/grammar_category.dart';
 import '../../../features/grammar/models/grammar_palette.dart';
 import '../../../features/grammar/models/grammar_token.dart';
@@ -26,8 +28,9 @@ import '../../../features/grammar/services/grammar_analysis_service.dart';
 import '../../../features/grammar/widgets/structure_section.dart';
 import '../../../features/translation/engines/translation_engine.dart';
 import '../../../features/translation/translation_service.dart';
+import '../../tools/quick_add_word_sheet.dart';
 
-const Color _kSheetBackground = Color(0xFF1A1A2E);
+const Color _kSheetBackground = AppColors.surfaceModal;
 
 Widget _sheetFrame({required BuildContext context, required Widget child}) {
   return SafeArea(
@@ -100,11 +103,15 @@ class ReadSelectionTranslateSheet extends StatefulWidget {
     required this.targetCode,
     this.sourceCode,
     this.service,
+    this.showDictionaryAction = false,
     this.titleText = 'Dịch đoạn đang chọn',
   });
 
   final String text;
   final String titleText;
+
+  /// Explicit alternative for ACTION_PROCESS_TEXT; never starts a lookup automatically.
+  final bool showDictionaryAction;
 
   /// Mã ngôn ngữ đích (`VI`, `EN`…) — lấy từ TextProvider để đúng lựa chọn
   /// của người dùng trong toolbar dịch.
@@ -121,9 +128,10 @@ class ReadSelectionTranslateSheet extends StatefulWidget {
     required String text,
     required String targetCode,
     String? sourceCode,
+    bool showDictionaryAction = false,
     String titleText = 'Dịch đoạn đang chọn',
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: _kSheetBackground,
       isScrollControlled: true,
@@ -134,6 +142,7 @@ class ReadSelectionTranslateSheet extends StatefulWidget {
         text: text,
         targetCode: targetCode,
         sourceCode: sourceCode,
+        showDictionaryAction: showDictionaryAction,
         titleText: titleText,
       ),
     );
@@ -188,7 +197,8 @@ class _ReadSelectionTranslateSheetState
 
     return _sheetFrame(
       context: context,
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -211,6 +221,38 @@ class _ReadSelectionTranslateSheetState
           ),
           const SizedBox(height: 12),
           _sourceBlock(context, widget.text),
+          if (widget.showDictionaryAction)
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () => openDictionarySelection(context, widget.text,
+                      source: 'process_text'),
+                  icon: const Icon(Icons.menu_book),
+                  label: Text(context.uiText('Tra từ điển')),
+                ),
+                // §6 — văn bản chia sẻ tới In4Up không chỉ để dịch: người dùng
+                // thường muốn GIỮ lại cụm từ. Trước đây họ phải tự bôi đen
+                // trong app khác rồi chọn PROCESS_TEXT; nay chia sẻ một câu là
+                // thêm được luôn, IPA tự điền sau khi lưu.
+                TextButton.icon(
+                  onPressed: () {
+                    // Mở sheet thêm từ TRƯỚC khi đóng sheet dịch: `QuickAddWordSheet`
+                    // cần context còn sống của Navigator; đóng trước thì sheet
+                    // mới mở trên một context đã bị unmount.
+                    final navigator = Navigator.of(context);
+                    QuickAddWordSheet.show(
+                      context,
+                      initialWord: widget.text,
+                      autoFocus: false,
+                    );
+                    navigator.maybePop();
+                  },
+                  icon: const Icon(Icons.playlist_add_rounded),
+                  label: Text(context.uiText('Lưu vào WordList')),
+                ),
+              ],
+            ),
           const SizedBox(height: 12),
           if (_loading)
             const Padding(
@@ -293,10 +335,11 @@ class _ReadSelectionTranslateSheetState
             const SizedBox(height: 8),
             Text(
               result.engineName,
-              style: TextStyle(color: Colors.grey[600], fontSize: 10.5),
+              style: TextStyle(color: Colors.grey[600], fontSize: 11),
             ),
           ],
         ],
+        ),
       ),
     );
   }
@@ -329,7 +372,7 @@ class ReadSelectionGrammarSheet extends StatelessWidget {
     required int anchorEnd,
     required GrammarPalette palette,
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       backgroundColor: _kSheetBackground,
       isScrollControlled: true,

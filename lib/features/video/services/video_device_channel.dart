@@ -134,6 +134,25 @@ class VideoDeviceChannel {
     }
   }
 
+  /// Best-effort live provider metadata. Null or absent fields mean unknown,
+  /// not unchanged; providers may omit fields or reject queries entirely.
+  static Future<Map<String, int>?> sourceMetadata(String uri) async {
+    if (!supported || !uri.startsWith('content://')) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'videoSourceMetadata', {'uri': uri},
+      );
+      if (raw == null) return null;
+      return {
+        for (final key in const ['sizeBytes', 'modifiedMs'])
+          if (raw[key] is num && (raw[key] as num) > 0) key: (raw[key] as num).toInt(),
+      };
+    } catch (e) {
+      debugPrint('[VideoDevice] sourceMetadata error: $e');
+      return null;
+    }
+  }
+
   /// Copy content:// → file cache (để đọc phụ đề bằng File / phát ổn định).
   static Future<String?> copyContentToCache(String uri) async {
     if (!uri.startsWith('content://')) return uri;

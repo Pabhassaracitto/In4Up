@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 
@@ -41,20 +42,23 @@ class SelectionSaveSheet {
     VocabContext Function(String sampleText)? contextBuilder,
     bool batchMode = false,
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => SelectionSaveSheetView(
-        text: text,
-        sourceLabel: sourceLabel,
-        sourceDetail: sourceDetail,
-        contextBuilder: contextBuilder,
-        batchMode: batchMode,
+      builder: (_) => SafeArea(
+        top: false,
+        child: SelectionSaveSheetView(
+          text: text,
+          sourceLabel: sourceLabel,
+          sourceDetail: sourceDetail,
+          contextBuilder: contextBuilder,
+          batchMode: batchMode,
+        ),
       ),
     );
   }
@@ -698,7 +702,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
                               context.uiText('Đã phân loại $_classifiedCount / ${_candidates.length}'),
                               style: const TextStyle(
                                 color: Colors.white38,
-                                fontSize: 10.5,
+                                fontSize: 11,
                               ),
                             ),
                           ],
@@ -900,7 +904,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
                         context.uiText('Độ khó'),
                         style: const TextStyle(
                           color: Colors.white54,
-                          fontSize: 10.5,
+                          fontSize: 11,
                         ),
                       ),
                     ),
@@ -942,7 +946,7 @@ class _MiniBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(color: color, fontSize: 9.5, fontWeight: FontWeight.w700),
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
       ),
     );
   }

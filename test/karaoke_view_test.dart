@@ -9,6 +9,9 @@ import 'package:in4up_stt/stt_lrc_converter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'karaoke_subtitle_visibility_test.dart'
+    as karaoke_subtitle_visibility_tests;
+
 List<LrcLine> lyrics() => List.generate(120, (index) => LrcLine(
   timestamp: Duration(seconds: index * 2),
   text: index % 5 == 0
@@ -256,6 +259,15 @@ void main() {
       'Mốc thời gian từng từ không còn khớp',
       'Một số dòng đã đổi chữ. Nếu tiếp tục, các dòng đó chỉ giữ thời gian bắt đầu dòng và tô từng từ sẽ được ước lượng. Tệp gốc chỉ thay đổi khi bạn lưu.',
       'LRC đã thay đổi ở nơi khác. Chưa lưu để tránh ghi đè; hãy sao chép chỉnh sửa rồi mở lại trình sửa.',
+      // Design 3 — 2 trục phụ đề Gốc × Dịch trong Tuỳ chỉnh karaoke.
+      'Bản gốc',
+      'Bản dịch',
+      'Song ngữ',
+      'Luyện nghe',
+      'Chép chính tả',
+      'Đang rõ · bấm để làm mờ',
+      'Đang mờ · bấm để ẩn hẳn',
+      'Đang ẩn · bấm để hiện rõ',
     ];
     for (final label in labels) {
       final en = AppUITranslations.translate(label, 'en');
@@ -268,4 +280,6 @@ void main() {
       }
     }
   });
+
+  karaoke_subtitle_visibility_tests.main();
 }

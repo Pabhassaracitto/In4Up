@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import 'package:in4up/features/tipitaka/models/book.dart';
 import 'package:in4up/features/tipitaka/models/collection.dart';
@@ -86,9 +87,10 @@ class _TipitakaWorkspaceScreenState extends State<TipitakaWorkspaceScreen> {
   Future<String> _catalogLanguage() async {
     final uiLanguage = Localizations.localeOf(context).languageCode;
     final db = await TipitakaDb.openReady();
-    final info = await TipitakaDb.info(db);
+    // TIPI-PERF-01: cached language set — no full-canon count/probe per call.
+    final languages = await TipitakaDb.availableLanguages(db);
     return resolveTipitakaDisplayLanguage(
-      availableLanguages: info.availableLanguages,
+      availableLanguages: languages,
       preferredLanguage: TipitakaReaderAppearance.instance.primaryLanguage,
       uiLanguage: uiLanguage,
     );
@@ -268,7 +270,9 @@ class _TipitakaWorkspaceScreenState extends State<TipitakaWorkspaceScreen> {
         );
       }
       if (!mounted) return;
-      final selected = await showModalBottomSheet<TipitakaBook>(
+      final selected = await showAppGlassModalSheet<TipitakaBook>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
@@ -330,7 +334,9 @@ class _TipitakaWorkspaceScreenState extends State<TipitakaWorkspaceScreen> {
       return;
     }
 
-    final selectedId = await showModalBottomSheet<int>(
+    final selectedId = await showAppGlassModalSheet<int>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

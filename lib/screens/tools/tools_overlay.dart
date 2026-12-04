@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 // ─── Model ───────────────────────────────────────────────
@@ -177,8 +178,8 @@ class _ToolsOverlayScreenState extends State<_ToolsOverlayScreen>
           AnimatedBuilder(
             animation: _masterCtrl,
             builder: (_, __) => Container(
-              color: const Color(0xFF080B1A)
-                  .withValues(alpha: _backdropValue() * 0.88),
+                  color: AppColors.bgBase
+                      .withValues(alpha: _backdropValue() * 0.88),
             ),
           ),
 
@@ -351,11 +352,11 @@ class _ToolsOverlayScreenState extends State<_ToolsOverlayScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.extension, size: 12, color: Colors.grey[700]),
+            Icon(Icons.extension, size: 12, color: AppColors.textMuted),
             const SizedBox(width: 6),
             Text(
               'Tính năng sẽ tiếp tục được thêm vào',
-              style: TextStyle(color: Colors.grey[700], fontSize: 11),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
           ],
         ),
@@ -474,8 +475,8 @@ class _ToolCardState extends State<_ToolCard> {
                     style: TextStyle(
                       color: isAvailable
                           ? tool.color.withValues(alpha: 0.7)
-                          : Colors.grey[700],
-                      fontSize: 10,
+                          : AppColors.textMuted,
+                      fontSize: 11,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -497,7 +498,7 @@ class _ToolCardState extends State<_ToolCard> {
                       'SOON',
                       style: TextStyle(
                         color: Colors.grey[500],
-                        fontSize: 8,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
                       ),
@@ -616,7 +617,7 @@ class _PuzzleNavButtonState extends State<PuzzleNavButton>
                 'Tools',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
               ),

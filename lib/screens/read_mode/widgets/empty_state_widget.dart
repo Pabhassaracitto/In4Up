@@ -1,6 +1,7 @@
 // lib/screens/read_mode/widgets/empty_state_widget.dart
 // Thay toàn bộ nội dung cũ bằng redirect sang ReadLibraryScreen
 
+import '../../../core/theme/app_colors.dart';
 import 'package:in4up/core/language/localized_material.dart';
 
 import 'library_screen.dart';
@@ -155,12 +156,12 @@ class ReadEmptyState extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.swipe_right,
-                          color: Colors.grey[700], size: 18),
+                          color: AppColors.textMuted, size: 18),
                       const SizedBox(width: 8),
                       Text(
                         'Swipe → mở Text Library',
                         style: TextStyle(
-                          color: Colors.grey[700],
+                          color: AppColors.textMuted,
                           fontSize: 11,
                         ),
                       ),
@@ -219,10 +220,10 @@ class ReadEmptyState extends StatelessWidget {
   void _showManualInput(BuildContext context) {
     final controller = TextEditingController();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -365,7 +366,7 @@ class _ImportCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: TextStyle(color: Colors.grey[600], fontSize: 9),
+              style: TextStyle(color: Colors.grey[600], fontSize: 11),
               textAlign: TextAlign.center,
             ),
           ],

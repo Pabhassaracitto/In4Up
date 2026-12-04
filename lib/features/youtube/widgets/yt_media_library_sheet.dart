@@ -7,6 +7,7 @@
 //   2. Xoá từng video / xoá hết khi sắp đầy bộ nhớ.
 //   3. Nạp lại vào tab Đọc (phụ đề + âm thanh cùng lúc nếu có đủ cặp).
 
+import '../../../core/theme/app_colors.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -19,12 +20,13 @@ import '../../../core/navigation/shell_navigation_request.dart';
 import '../../../providers/player_provider.dart';
 import '../services/yt_media_store.dart';
 import '../services/yt_read_bridge.dart';
+import '../services/yt_learning_settings_service.dart';
 
 Future<void> showYtMediaLibrarySheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF161B22),
+    backgroundColor: AppColors.surfaceModal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
@@ -48,6 +50,10 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
   YtSaveLocation _location = YtSaveLocation.appPrivate;
   String? _busyId;
 
+  /// YT1-07: người dùng có muốn thấy số MB không (Cài đặt YouTube).
+  /// Mặc định HIỆN — quy tắc "phải biết file chiếm bao nhiêu".
+  bool _hideSize = false;
+
   @override
   void initState() {
     super.initState();
@@ -56,6 +62,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
 
   Future<void> _reload() async {
     final settings = YtMediaStore.loadLocationSetting();
+    final hideSize = YtLearningSettingsService.load().hideMediaSize;
     final folder = await YtMediaStore.displayFolder();
     final items = await YtMediaStore.list();
     final total = items.fold<int>(0, (s, i) => s + i.bytes);
@@ -84,10 +91,13 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
       _captionBytes = captionBytes;
       _folder = folder;
       _location = settings;
+      _hideSize = hideSize;
     });
   }
 
+  /// `•••` khi người dùng chọn ẩn dung lượng — vẫn có chỗ để layout không nhảy.
   String _size(int bytes) {
+    if (_hideSize) return '•••';
     if (bytes >= 1048576) {
       return '${(bytes / 1048576).toStringAsFixed(1)} MB';
     }
@@ -193,7 +203,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161B22),
+        backgroundColor: AppColors.surfaceModal,
         title: Text(context.uiText('Xoá tất cả file đã tải?')),
         content: Text(
           context.uiText(
@@ -296,19 +306,23 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${context.uiText('Tổng dung lượng')}: ${_size(_total)}'
-                      ' · ${_items?.length ?? 0} ${context.uiText('video')}',
+                      _hideSize
+                          // Ẩn số MB ⇒ vẫn nói được SỐ VIDEO, không bỏ trống.
+                          ? '${_items?.length ?? 0} ${context.uiText('video')}'
+                          : '${context.uiText('Tổng dung lượng')}: ${_size(_total)}'
+                              ' · ${_items?.length ?? 0} ${context.uiText('video')}',
                       style: const TextStyle(
                           fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     // YT-MEDIA-LIB-001: nói rõ phần nào nặng để người dùng
                     // biết xoá gì trước khi máy đầy (thường là âm thanh).
-                    Text(
-                      '${context.uiText('Âm thanh')}: ${_size(_audioBytes)}'
-                      ' · ${context.uiText('Phụ đề')}: ${_size(_captionBytes)}',
-                      style: TextStyle(color: Colors.grey[500], fontSize: 10),
-                    ),
+                    if (!_hideSize)
+                      Text(
+                        '${context.uiText('Âm thanh')}: ${_size(_audioBytes)}'
+                        ' · ${context.uiText('Phụ đề')}: ${_size(_captionBytes)}',
+                        style: TextStyle(color: Colors.grey[500], fontSize: 11),
+                      ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
@@ -320,7 +334,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
                             _folder,
                             style: TextStyle(
                                 color: Colors.grey[500],
-                                fontSize: 10,
+                                fontSize: 11,
                                 height: 1.3),
                           ),
                         ),
@@ -329,7 +343,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
                     const SizedBox(height: 10),
                     Text(
                       context.uiText('Nơi lưu phụ đề và âm thanh đã tải'),
-                      style: TextStyle(color: Colors.grey[500], fontSize: 10.5),
+                      style: TextStyle(color: Colors.grey[500], fontSize: 11),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -338,7 +352,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
                         ChoiceChip(
                           label: Text(
                             context.uiText('Bộ nhớ riêng của app (an toàn)'),
-                            style: const TextStyle(fontSize: 10.5),
+                            style: const TextStyle(fontSize: 11),
                           ),
                           selected: _location == YtSaveLocation.appPrivate,
                           selectedColor:
@@ -349,7 +363,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
                         ChoiceChip(
                           label: Text(
                             context.uiText('Thư mục công khai (dễ tìm)'),
-                            style: const TextStyle(fontSize: 10.5),
+                            style: const TextStyle(fontSize: 11),
                           ),
                           selected:
                               _location == YtSaveLocation.externalDownloads,
@@ -373,7 +387,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
                 context.uiText(
                     'Bấm "Nạp vào tab Đọc" để mở phụ đề (kèm âm thanh nếu đã tải) trong tab Đọc, đồng bộ theo mốc thời gian.'),
                 style: TextStyle(
-                    color: Colors.grey[600], fontSize: 10, height: 1.4),
+                    color: Colors.grey[600], fontSize: 11, height: 1.4),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -396,7 +410,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.folder_off_outlined,
-                  size: 36, color: Colors.grey[700]),
+                  size: 36, color: AppColors.textMuted),
               const SizedBox(height: 10),
               Text(
                 context.uiText('Chưa có phụ đề hay âm thanh nào được tải'),
@@ -435,7 +449,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
             '${item.hasCaptions ? context.uiText('phụ đề') : ''}'
             '${item.hasCaptions && item.hasAudio ? ' + ' : ''}'
             '${item.hasAudio ? context.uiText('âm thanh') : ''}',
-            style: TextStyle(color: Colors.grey[500], fontSize: 10.5),
+            style: TextStyle(color: Colors.grey[500], fontSize: 11),
           ),
           trailing: busy
               ? const SizedBox(

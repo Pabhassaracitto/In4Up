@@ -6,12 +6,22 @@ import 'package:flutter/foundation.dart';
 import '../../core/language/app_language.dart';
 import '../../models/text_item.dart';
 import '../../services/storage_service.dart';
-import '../tts/language_detector.dart';
 import 'cache/translation_cache.dart';
 import 'engines/translation_engine.dart';
+import 'line_role_swap.dart';
 import 'mixed_language_segmenter.dart';
 import 'translation_display_mode.dart';
 import 'translation_service.dart';
+import 'translation_source_choice.dart';
+
+enum TranslationRunStatus {
+  idle,
+  translating,
+  succeeded,
+  partial,
+  failed,
+  cancelled
+}
 
 mixin TranslationMixin on ChangeNotifier {
   TranslationDisplayMode _translationDisplayMode =
@@ -35,11 +45,59 @@ mixin TranslationMixin on ChangeNotifier {
     final storage = StorageService();
     if (storage.isInitialized) {
       _blurTranslations = storage.getSetting<bool>('read_blur_translations',
-              defaultValue: false) ?? false;
+              defaultValue: false) ??
+          false;
     }
   }
 
+  TranslationRunStatus _translationStatus = TranslationRunStatus.idle;
+  TranslationRunStatus get translationStatus => _isTranslating
+      ? TranslationRunStatus.translating
+      : _translationError != null
+          ? (_successfulTranslations > 0
+              ? TranslationRunStatus.partial
+              : TranslationRunStatus.failed)
+          : _translationStatus;
+  int _successfulTranslations = 0;
+  int _failedTranslations = 0;
+  int get successfulTranslations => _successfulTranslations;
+  int get failedTranslations => _failedTranslations;
+  TranslationResult? _lastTranslationResult;
+  TranslationResult? get lastTranslationResult => _lastTranslationResult;
+
+  /// All engine selectors/settings observe the same service, including tests.
+  TranslationService get translationService => _translationService;
+
+  void _revealTranslationResult() {
+    if (_translationDisplayMode == TranslationDisplayMode.hidden) {
+      _translationDisplayMode = TranslationDisplayMode.stackedBelow;
+    }
+  }
+
+  void _startTranslation() {
+    _isTranslating = true;
+    _translationStatus = TranslationRunStatus.translating;
+    _successfulTranslations = 0;
+    _failedTranslations = 0;
+    _lastTranslationResult = null;
+    _currentEngine = '';
+    _translationProgress = 0;
+    _translationError = null;
+    // Reveal before awaiting the first result, including single-line actions.
+    // Explicit side-by-side / blur choices are preserved; IPA is independent.
+    _revealTranslationResult();
+    notifyListeners();
+  }
+
+  void _resetTranslationOutcome() {
+    _translationStatus = TranslationRunStatus.idle;
+    _successfulTranslations = 0;
+    _failedTranslations = 0;
+    _lastTranslationResult = null;
+  }
+
   bool _isTranslating = false;
+  int? _preparingSourceRun;
   double _translationProgress = 0.0;
   String? _translationError;
   String _currentEngine = '';
@@ -55,6 +113,19 @@ mixin TranslationMixin on ChangeNotifier {
   /// re-detect từng dòng cho tài liệu hỗn hợp ngôn ngữ.
   String? _pinnedTranslationSourceCode;
 
+  /// PSRC-238: chuỗi lỗi «nguồn trùng đích» gần nhất. So `identical` với
+  /// [_translationError] ⇒ mọi chỗ xoá / ghi đè lỗi tự động tắt gợi ý, không
+  /// phải nhớ hạ thêm một cờ riêng.
+  String? _samePairErrorText;
+
+  /// Seam test: nơi lưu ngôn ngữ nguồn đã chọn theo tài liệu. Production để
+  /// null (dùng Hive qua `StorageService`).
+  @visibleForTesting
+  RoleSwapMarkerStore? translationSourceStoreForTest;
+
+  RoleSwapMarkerStore get _translationSources =>
+      translationSourceStoreForTest ?? const _HiveTranslationSourceStore();
+
   /// Seam test cho lane translation: thay singleton bằng instance
   /// `TranslationService.forTest` có engine giả. Production để null.
   @visibleForTesting
@@ -65,8 +136,189 @@ mixin TranslationMixin on ChangeNotifier {
 
   List<TextItem> get lines;
 
+  // ==================== PSRC-237 / ADR-0031 — ĐỔI VAI ====================
+  //
+  // IPA, tô màu loại từ, CEFR, chạm tra từ chỉ chạy trên `content`. Văn bản
+  // bản xứ đã dịch sang tiếng Anh thì tiếng Anh nằm ở `translation` ⇒ không
+  // công cụ nào với tới. «Đổi vai» hoán đổi hai trường đó cho từng dòng đã
+  // dịch; văn bản GỐC được giữ ở dòng dịch và đổi lại được nguyên vẹn.
+
+  /// Thông báo khi một thao tác bị chặn để BẢO VỆ văn bản gốc (đang nằm ở
+  /// dòng dịch): đổi ngôn ngữ / dịch lại sẽ ghi đè lên nó.
+  static const String roleSwapGuardMessage =
+      'Đang đổi vai — hãy đổi lại trước khi đổi ngôn ngữ hoặc dịch lại.';
+
+  LineRoleSwapState? _roleSwap;
+
+  /// Seam test: nơi lưu dấu đổi vai theo tài liệu. Production để null
+  /// (dùng Hive qua `StorageService`).
+  @visibleForTesting
+  RoleSwapMarkerStore? roleSwapMarkerStoreForTest;
+
+  RoleSwapMarkerStore get _roleSwapMarkers =>
+      roleSwapMarkerStoreForTest ?? const _HiveRoleSwapMarkerStore();
+
+  /// True khi `content` đang là BẢN DỊCH (máy) và văn bản gốc nằm ở dòng dịch.
+  bool get rolesSwapped => _roleSwap != null;
+
+  LineRoleSwapState? get roleSwapState => _roleSwap;
+
+  /// Ngôn ngữ của bản dịch đang được dùng làm văn bản chính (null khi
+  /// không đổi vai).
+  AppLanguage? get roleSwapPromotedLanguage {
+    final swap = _roleSwap;
+    return swap == null ? null : AppLanguageCatalog.fromCode(swap.promotedCode);
+  }
+
+  /// Khoá tài liệu để lưu dấu đổi vai. `null` = không lưu (văn bản dán tay
+  /// không có danh tính bền). `TextProvider` override.
+  @protected
+  String? get roleSwapDocumentKey => null;
+
+  /// Hook: `content` của nhiều dòng vừa bị thay ⇒ lớp chủ phân tích lại từ
+  /// loại, dựng lại toàn văn… Gọi TRƯỚC `notifyListeners`.
+  @protected
+  void onLineRolesSwapped() {}
+
+  /// Số dòng đổi vai được ngay lúc này.
+  int get roleSwappableLineCount => countSwappableLines(
+        lines,
+        _roleSwap?.originalCode ?? translationTargetLanguage.translationCode,
+      );
+
+  /// Có thể bấm «Đổi vai» / «Đổi lại» hay không.
+  bool get canSwapRoles {
+    if (_isTranslating || lines.isEmpty) return false;
+    // Đếm dòng trước (rẻ); chỉ chạy bộ nhận diện ngôn ngữ khi thật sự có
+    // bản dịch để đổi.
+    if (roleSwappableLineCount == 0) return false;
+    return _roleSwap != null || !translationPairUsesSameLanguage;
+  }
+
+  /// Đổi vai văn bản ⇄ bản dịch; gọi lần nữa để đổi lại.
+  ///
+  /// Trả `null` khi không làm gì (đang dịch, chưa có bản dịch, cặp trùng).
+  ///
+  /// Đi kèm với việc hoán đổi dòng:
+  ///   * đích dịch của service đổi theo (chỉ trong bộ nhớ — KHÔNG ghi cài
+  ///     đặt chung của app; mở tài liệu khác thì trả lại đích cũ);
+  ///   * nguồn dịch được GẮN vào ngôn ngữ vừa đưa lên, để cặp ngôn ngữ
+  ///     không phụ thuộc bộ nhận diện trên văn bản dịch máy;
+  ///   * dấu đổi vai được lưu theo tài liệu (xem [restoreSavedRoleSwap]).
+  LineRoleSwapResult? swapTextAndTranslationRoles() {
+    if (_isTranslating || lines.isEmpty) return null;
+    final current = _roleSwap;
+    final String fromCode;
+    final String toCode;
+    if (current == null) {
+      // Tính nguồn TRƯỚC khi thay dòng: nó được nhận diện từ nội dung.
+      fromCode = translationTargetLanguage.translationCode;
+      toCode = translationSourceLanguage.translationCode;
+    } else {
+      fromCode = current.originalCode;
+      toCode = current.promotedCode;
+    }
+    if (fromCode == toCode) return null;
+
+    final result = swapLineRoles(lines, fromCode: fromCode, toCode: toCode);
+    if (result.swapped == 0) {
+      if (current != null) {
+        // Văn bản gốc không còn trong bộ nhớ (vd đã tách dòng lại) ⇒ thôi
+        // coi là đang đổi vai, không để nút «Đổi lại» treo vô dụng.
+        clearRoleSwapState();
+        notifyListeners();
+        return result;
+      }
+      return null;
+    }
+
+    // Vô hiệu mọi lượt dịch đơn dòng còn đang bay.
+    _translationRunId++;
+    for (var index = 0; index < lines.length; index++) {
+      lines[index] = result.lines[index];
+    }
+    _translationService.configure(targetLang: toCode);
+    if (current == null) {
+      _roleSwap = LineRoleSwapState(
+        promotedCode: fromCode,
+        originalCode: toCode,
+        swappedLines: result.swapped,
+        previousPinnedSourceCode: _pinnedTranslationSourceCode,
+      );
+      _pinnedTranslationSourceCode = fromCode;
+      final key = roleSwapDocumentKey;
+      if (key != null) _roleSwapMarkers.write(key, _roleSwap!.encode());
+    } else {
+      _roleSwap = null;
+      _pinnedTranslationSourceCode = current.previousPinnedSourceCode;
+      final key = roleSwapDocumentKey;
+      if (key != null) _roleSwapMarkers.remove(key);
+    }
+    _translationError = null;
+    // Widget dòng dịch khoá theo revision ⇒ dựng lại sạch với nội dung mới.
+    _translationDocumentRevision++;
+    onLineRolesSwapped();
+    notifyListeners();
+    return result;
+  }
+
+  /// Bỏ trạng thái đổi vai mà KHÔNG hoán đổi dòng (dùng khi nội dung đã bị
+  /// thay bằng cách khác, vd «Tách dòng tự động»). Trả đích dịch về như cũ.
+  /// Không tự `notifyListeners`.
+  @protected
+  void clearRoleSwapState() {
+    final current = _roleSwap;
+    if (current == null) return;
+    final key = roleSwapDocumentKey;
+    if (key != null) _roleSwapMarkers.remove(key);
+    dropRoleSwapState();
+    // PSRC-238: vẫn là tài liệu đó ⇒ trả lại nguồn người dùng đã chọn trước
+    // khi đổi vai (đổi vai chỉ MƯỢN chỗ gắn nguồn).
+    _pinnedTranslationSourceCode = current.previousPinnedSourceCode;
+  }
+
+  /// Rời tài liệu đang đổi vai: bỏ trạng thái trong bộ nhớ, trả đích dịch
+  /// về như người dùng đã chọn, nhưng GIỮ dấu đã lưu để lần mở lại tài liệu
+  /// đó còn tự đổi vai. Không tự `notifyListeners`.
+  @protected
+  void dropRoleSwapState() {
+    final current = _roleSwap;
+    if (current == null) return;
+    _roleSwap = null;
+    _pinnedTranslationSourceCode = null;
+    _translationService.configure(targetLang: current.promotedCode);
+  }
+
+  /// Mở lại tài liệu từng đổi vai ⇒ tự đổi vai lại. CHỈ làm khi bản dịch ở
+  /// ngôn ngữ đã đưa lên có ĐỦ như lúc lưu (không dựng ra tài liệu nửa nọ
+  /// nửa kia) và đích dịch hiện tại vẫn là ngôn ngữ đó.
+  bool restoreSavedRoleSwap() {
+    if (_roleSwap != null || _isTranslating || lines.isEmpty) return false;
+    final key = roleSwapDocumentKey;
+    if (key == null) return false;
+    final saved = LineRoleSwapState.decode(_roleSwapMarkers.read(key));
+    if (saved == null) return false;
+    if (translationTargetLanguage.translationCode != saved.promotedCode) {
+      return false;
+    }
+    if (countSwappableLines(lines, saved.promotedCode) < saved.swappedLines) {
+      return false;
+    }
+    return swapTextAndTranslationRoles() != null;
+  }
+
+  /// Chặn thao tác sẽ ghi đè văn bản gốc khi đang đổi vai. Trả true nếu đã
+  /// chặn (và đã báo lý do qua [translationError]).
+  bool _blockedByRoleSwap() {
+    if (_roleSwap == null) return false;
+    _translationError = roleSwapGuardMessage;
+    notifyListeners();
+    return true;
+  }
+
   TranslationDisplayMode get translationDisplayMode => _translationDisplayMode;
-  bool get isTranslating => _isTranslating;
+  bool get isTranslating =>
+      _isTranslating || _preparingSourceRun == _translationRunId;
   double get translationProgress => _translationProgress;
   String? get translationError => _translationError;
   String get currentEngine => _currentEngine;
@@ -75,7 +327,7 @@ mixin TranslationMixin on ChangeNotifier {
   /// "Đang dịch bằng Hy-MT offline, có thể chậm" khi Hy-MT đang xử lý
   /// (HYMT-002). `null` = không có engine chạy.
   ValueNotifier<String?> get translationEngineNotifier =>
-      TranslationService().activeEngineNotifier;
+      _translationService.activeEngineNotifier;
 
   bool get translationPipelineStale {
     final current = _translationService.pipelineTag;
@@ -88,13 +340,39 @@ mixin TranslationMixin on ChangeNotifier {
   AppLanguage get translationTargetLanguage =>
       _translationService.targetLanguage;
 
-  AppLanguage get detectedSourceLanguage {
-    final sample = lines
-        .where((line) => line.content.trim().isNotEmpty)
-        .take(24)
-        .map((line) => line.content)
-        .join(' ');
-    return LanguageDetector.detectLanguage(sample);
+  String get _languageSample => lines
+      .where((line) => line.content.trim().isNotEmpty)
+      .take(24)
+      .map((line) => line.content)
+      .join(' ');
+
+  AppLanguage get detectedSourceLanguage =>
+      _translationService.detectSourceLanguage(_languageSample);
+
+  /// Warm only AUTO, never from a build/getter. A document/source/target edit
+  /// or cancellation during the native wait invalidates this preparation.
+  Future<bool> _prepareAutoLanguageIdentification(String? lineContent) async {
+    if (translationSourceIsPinned) return true;
+    final run = _translationRunId;
+    final sample = _languageSample;
+    final service = _translationService;
+    _preparingSourceRun = run;
+    notifyListeners();
+    try {
+      final documentSource = await service.identifySourceLanguage(sample);
+      if (run != _translationRunId || sample != _languageSample) return false;
+      if (lineContent != null) {
+        await service.identifySourceLanguage(lineContent, fallback: documentSource);
+      }
+      return run == _translationRunId && sample == _languageSample;
+    } finally {
+      // A new run/disposal may already own the provider. Never notify or clear
+      // its busy state on behalf of this older native request.
+      if (run == _translationRunId && _preparingSourceRun == run) {
+        _preparingSourceRun = null;
+        notifyListeners();
+      }
+    }
   }
 
   /// Nguồn dịch hiệu dụng của tài liệu: nguồn user GẮN (explicit) nếu có,
@@ -115,12 +393,16 @@ mixin TranslationMixin on ChangeNotifier {
   /// - Code không có trong catalog → return false, không đổi gì.
   ///
   /// Đổi nguồn sẽ xoá bản dịch cũ và dịch lại như [setTranslationTargetLanguage].
-  /// Nguồn gắn là state phiên/tài liệu (reset bởi [resetTranslationForNewDocument]);
-  /// chưa lưu bền vững — việc lưu + UI chọn nguồn thuộc lane khác.
+  ///
+  /// PSRC-238: lựa chọn được LƯU theo tài liệu (file / cloud) và tự gắn lại
+  /// khi mở lại tài liệu đó — xem [restoreSavedTranslationSource]. Văn bản
+  /// dán tay không có danh tính bền ⇒ chỉ sống trong phiên.
   Future<bool> setTranslationSourceLanguage(
     String code, {
     bool retranslateExisting = true,
   }) async {
+    // PSRC-237: đang đổi vai ⇒ đổi nguồn sẽ xoá dòng dịch = xoá văn bản GỐC.
+    if (_blockedByRoleSwap()) return false;
     final normalized = code.trim().replaceAll('_', '-').toUpperCase();
     final isAuto = normalized.isEmpty || normalized == 'AUTO';
     final language =
@@ -137,7 +419,16 @@ mixin TranslationMixin on ChangeNotifier {
     _isTranslating = false;
     _translationProgress = 0;
     _translationError = null;
+    _resetTranslationOutcome();
     _pinnedTranslationSourceCode = newCode;
+    final key = roleSwapDocumentKey;
+    if (key != null) {
+      if (newCode == null) {
+        _translationSources.remove(key);
+      } else {
+        _translationSources.write(key, newCode);
+      }
+    }
     for (var index = 0; index < lines.length; index++) {
       lines[index] = lines[index].copyWith(clearTranslation: true);
     }
@@ -154,6 +445,100 @@ mixin TranslationMixin on ChangeNotifier {
   bool get translationPairUsesSameLanguage =>
       translationSourceLanguage.translationCode ==
       translationTargetLanguage.translationCode;
+
+  // ============ PSRC-238 / ADR-0031 (3b) — CHỌN NGUỒN, TRÁNH CẶP TRÙNG ============
+
+  /// Vừa nạp một tài liệu ⇒ dùng ngôn ngữ nguồn người dùng đã chọn CHO NÓ:
+  /// mở lại tài liệu cũ thì gắn lại lựa chọn đã lưu; tài liệu chưa từng chọn
+  /// (hoặc văn bản dán tay, không có khoá lưu) thì về «Tự nhận diện» — nguồn
+  /// của tài liệu trước không được kéo sang.
+  ///
+  /// KHÔNG xoá bản dịch và KHÔNG dịch lại (bản dịch đã lưu vốn được tạo với
+  /// chính nguồn này). Phải gọi SAU khi lớp chủ biết danh tính tài liệu và
+  /// TRƯỚC khi tô lại bản dịch từ cache / khôi phục «Đổi vai» — cả hai đều
+  /// đọc nguồn hiệu dụng. Không tự `notifyListeners`; trả true nếu có đổi.
+  bool restoreSavedTranslationSource() {
+    // Đang đổi vai ⇒ chỗ gắn nguồn đang được mượn; không đụng vào.
+    if (_roleSwap != null) return false;
+    final key = roleSwapDocumentKey;
+    final saved = key == null
+        ? null
+        : decodeSavedTranslationSource(_translationSources.read(key));
+    if (saved == _pinnedTranslationSourceCode) return false;
+    _pinnedTranslationSourceCode = saved;
+    return true;
+  }
+
+  /// Dựng lại các dòng của CÙNG một tài liệu (sửa nội dung, bật / tắt tách
+  /// dòng) mà không làm rơi nguồn đã chọn. Cần cho văn bản dán tay: nó không
+  /// có khoá lưu nên không khôi phục được bằng [restoreSavedTranslationSource].
+  @protected
+  void reparseKeepingTranslationSource(void Function() reparse) {
+    final swap = _roleSwap;
+    final kept = swap == null
+        ? _pinnedTranslationSourceCode
+        : swap.previousPinnedSourceCode;
+    reparse();
+    _pinnedTranslationSourceCode = kept;
+  }
+
+  /// True khi lượt bấm «Dịch» gần nhất dừng lại vì nguồn trùng đích và cặp
+  /// vẫn đang trùng. Giao diện dùng nó để ĐỀ NGHỊ một đích khác thay cho
+  /// dòng lỗi đỏ.
+  bool get translationBlockedBySamePair {
+    final error = _translationError;
+    return error != null &&
+        identical(error, _samePairErrorText) &&
+        translationPairUsesSameLanguage;
+  }
+
+  /// Ngôn ngữ đích nên đề nghị khi nguồn trùng đích (không bao giờ trùng
+  /// nguồn hiệu dụng). [uiLanguageCode] = ngôn ngữ giao diện của app.
+  AppLanguage suggestedTranslationTarget({String? uiLanguageCode}) =>
+      suggestTargetAvoidingSource(
+        source: translationSourceLanguage,
+        uiLanguageCode: uiLanguageCode,
+      );
+
+  /// Áp MỘT lần cả nguồn lẫn đích (bảng chọn ngôn ngữ trả về cả hai khi
+  /// người dùng vừa đổi nguồn vừa nhận đích được đề nghị).
+  ///
+  /// [sourceCode] / [targetCode] null = giữ nguyên. Bản dịch cũ bị xoá khi có
+  /// thay đổi và chỉ được dịch lại MỘT lượt, sau khi cả hai đã vào chỗ —
+  /// không dịch dở với cặp trung gian. Trả true nếu có ít nhất một thay đổi.
+  Future<bool> setTranslationLanguagePair({
+    String? sourceCode,
+    String? targetCode,
+    bool retranslateExisting = true,
+  }) async {
+    // Đang đổi vai ⇒ đổi cặp sẽ xoá dòng dịch = xoá văn bản GỐC.
+    if (_blockedByRoleSwap()) return false;
+    final hadTranslations = lines.any(
+      (line) => line.translation != null && line.translation!.trim().isNotEmpty,
+    );
+    var changed = false;
+    if (sourceCode != null) {
+      changed = await setTranslationSourceLanguage(
+            sourceCode,
+            retranslateExisting: false,
+          ) ||
+          changed;
+    }
+    if (targetCode != null) {
+      changed = await setTranslationTargetLanguage(
+            targetCode,
+            retranslateExisting: false,
+          ) ||
+          changed;
+    }
+    if (changed &&
+        retranslateExisting &&
+        hadTranslations &&
+        !translationPairUsesSameLanguage) {
+      unawaited(translateAll(forceRetranslate: true));
+    }
+    return changed;
+  }
 
   int get translatedLineCount {
     final target = translationTargetLanguage.translationCode;
@@ -175,6 +560,8 @@ mixin TranslationMixin on ChangeNotifier {
     String code, {
     bool retranslateExisting = true,
   }) async {
+    // PSRC-237: đang đổi vai ⇒ đổi đích sẽ xoá dòng dịch = xoá văn bản GỐC.
+    if (_blockedByRoleSwap()) return false;
     final language = AppLanguageCatalog.maybeFromCode(code);
     if (language == null) return false;
 
@@ -189,6 +576,7 @@ mixin TranslationMixin on ChangeNotifier {
     _isTranslating = false;
     _translationProgress = 0;
     _translationError = null;
+    _resetTranslationOutcome();
     service.configure(targetLang: language.translationCode);
     final storage = StorageService();
     if (storage.isInitialized) {
@@ -235,7 +623,9 @@ mixin TranslationMixin on ChangeNotifier {
   /// (XLAT-MLKIT-001: không để câu ngắn đổi tài liệu EN thành DE).
   AppLanguage _lineSourceFor(String content, AppLanguage documentSource) {
     if (translationSourceIsPinned) return documentSource;
-    return LanguageDetector.detectLanguage(content, fallback: documentSource);
+    return _translationService.detectSourceLanguage(
+      content, fallback: documentSource,
+    );
   }
 
   /// XLAT-MIX-001 (audit 1.h) — dòng này có mẩu nào KHÁC ngôn ngữ đích
@@ -284,18 +674,30 @@ mixin TranslationMixin on ChangeNotifier {
     required String targetCode,
     required bool skipCache,
   }) async {
+    final run = _translationRunId;
+    var appliedSource = translationSourceIsPinned
+        ? documentSource
+        : await service.identifySourceLanguage(content, fallback: lineSource);
+    if (run != _translationRunId) {
+      return (TranslationResult.failure(
+        original: content,
+        error: 'Translation cancelled',
+        engine: 'cancelled',
+        errorCode: 'cancelled',
+      ), appliedSource);
+    }
     var result = await service.translateText(
       content,
-      sourceLang: lineSource.translationCode,
+      sourceLang: appliedSource.translationCode,
       targetLang: targetCode,
       skipCache: skipCache,
     );
-    var appliedSource = lineSource;
     if (!result.isSuccess &&
         !translationSourceIsPinned &&
-        lineSource.translationCode != documentSource.translationCode &&
+        run == _translationRunId &&
+        appliedSource.translationCode != documentSource.translationCode &&
         (result.missingModelCodes ?? const <String>[])
-            .contains(lineSource.translationCode)) {
+            .contains(appliedSource.translationCode)) {
       final retry = await service.translateText(
         content,
         sourceLang: documentSource.translationCode,
@@ -330,10 +732,16 @@ mixin TranslationMixin on ChangeNotifier {
   }
 
   Future<void> translateLine(int index) async {
+    if (isTranslating) return;
     if (index < 0 || index >= lines.length) return;
     final line = lines[index];
     if (line.content.trim().isEmpty) return;
+    // PSRC-237: dịch lại một dòng khi đang đổi vai sẽ ghi đè văn bản gốc.
+    if (_blockedByRoleSwap()) return;
 
+    if (!translationSourceIsPinned &&
+        !await _prepareAutoLanguageIdentification(line.content)) return;
+    if (index >= lines.length || lines[index].content != line.content) return;
     final service = _translationService;
     final source = translationSourceLanguage;
     final target = translationTargetLanguage;
@@ -347,44 +755,77 @@ mixin TranslationMixin on ChangeNotifier {
       target: target,
       documentSource: source,
     )) {
-      _translationError =
+      _translationError = _samePairErrorText =
           'Ngôn ngữ nguồn và ngôn ngữ đích đang giống nhau.';
       notifyListeners();
       return;
     }
-    final runId = _translationRunId;
-    TranslationService().activeEngineNotifier.value = null;
-    final (result, appliedSource) = await _translateLineContent(
-      service,
-      content: line.content,
-      documentSource: source,
-      lineSource: lineSource,
-      targetCode: target.translationCode,
-      skipCache: true,
-    );
-
-    if (runId != _translationRunId || index >= lines.length) return;
-    if (service.targetLang != target.translationCode) return;
-
-    if (result.isSuccess && result.translatedText.trim().isNotEmpty) {
-      lines[index] = line.copyWith(
-        translation: result.translatedText,
-        sourceLanguageCode:
-            result.detectedLang ?? appliedSource.translationCode,
-        translationLanguageCode: target.translationCode,
+    final runId = ++_translationRunId;
+    _startTranslation();
+    try {
+      await service.settingsReady;
+      await service.refreshRoutingPolicy();
+      if (runId != _translationRunId) return;
+      final pipelineTag = service.pipelineTag;
+      final (result, appliedSource) = await _translateLineContent(
+        service,
+        content: line.content,
+        documentSource: source,
+        lineSource: lineSource,
+        targetCode: target.translationCode,
+        skipCache: true,
       );
-      _currentEngine = service.lastUsedEngine;
-      _appliedPipelineTag = service.pipelineTag;
-      _translationError = null;
-    } else {
-      _translationError = _translationErrorFor(result, lineSource: lineSource);
+      if (runId != _translationRunId || index >= lines.length) return;
+      if (service.targetLang != target.translationCode) {
+        _translationStatus = TranslationRunStatus.cancelled;
+        return;
+      }
+
+      _lastTranslationResult = result;
+      if (result.isSuccess && result.translatedText.trim().isNotEmpty) {
+        lines[index] = line.copyWith(
+          translation: result.translatedText,
+          sourceLanguageCode:
+              result.detectedLang ?? appliedSource.translationCode,
+          translationLanguageCode: target.translationCode,
+        );
+        _currentEngine = result.engineName;
+        _appliedPipelineTag = pipelineTag;
+        _successfulTranslations = 1;
+        _translationStatus = TranslationRunStatus.succeeded;
+      } else {
+        _failedTranslations = 1;
+        _translationError =
+            _translationErrorFor(result, lineSource: lineSource);
+        _translationStatus = TranslationRunStatus.failed;
+      }
+      _translationProgress = 1;
+    } catch (error) {
+      if (runId == _translationRunId) {
+        _failedTranslations = 1;
+        _translationError = error.toString();
+        _translationStatus = TranslationRunStatus.failed;
+      }
+    } finally {
+      if (runId == _translationRunId) {
+        _isTranslating = false;
+        notifyListeners();
+      }
     }
-    notifyListeners();
   }
 
   Future<void> translateAll({bool forceRetranslate = false}) async {
-    if (_isTranslating) return;
+    if (isTranslating) return;
+    // PSRC-237: đang đổi vai ⇒ dòng dịch là văn bản GỐC, không dịch đè lên.
+    // «Dịch lại tất cả» (ý định rõ ràng) được báo lý do; lượt dịch nền tự
+    // động (phát song ngữ…) thì im lặng bỏ qua.
+    if (_roleSwap != null) {
+      if (forceRetranslate) _blockedByRoleSwap();
+      return;
+    }
 
+    if (!translationSourceIsPinned &&
+        !await _prepareAutoLanguageIdentification(null)) return;
     final service = _translationService;
     final source = translationSourceLanguage;
     final target = translationTargetLanguage;
@@ -393,17 +834,26 @@ mixin TranslationMixin on ChangeNotifier {
     // dịch. Tài liệu lẫn lộn Việt–Anh bị gộp mẫu thành "VI" vẫn phải dịch
     // được các dòng/mẩu tiếng Anh sang tiếng Việt.
     if (sameAsTarget && !_documentNeedsTranslation(source, target)) {
-      _translationError =
+      // PSRC-238: vẫn ghi chuỗi lỗi (màn hình khác còn đọc nó), nhưng đánh
+      // dấu để thanh dịch đề nghị một đích khác thay vì dừng ở dòng đỏ.
+      _translationError = _samePairErrorText =
           '${source.flag} ${source.nativeName} đã là ngôn ngữ đích. '
-          'Hãy chọn một ngôn ngữ khác.';
+              'Hãy chọn một ngôn ngữ khác.';
       notifyListeners();
       return;
     }
 
+    final previousResult = _lastTranslationResult;
+    final previousEngine = _currentEngine;
+    final runId = ++_translationRunId;
+    _startTranslation();
+    await service.settingsReady;
+    await service.refreshRoutingPolicy();
+    if (runId != _translationRunId) return;
     final targetCode = target.translationCode;
     final pipelineTag = service.pipelineTag;
-    final pipelineChanged = _appliedPipelineTag != null &&
-        _appliedPipelineTag != pipelineTag;
+    final pipelineChanged =
+        _appliedPipelineTag != null && _appliedPipelineTag != pipelineTag;
     final force = forceRetranslate || pipelineChanged;
     final toTranslate = <int>[];
     for (var index = 0; index < lines.length; index++) {
@@ -434,29 +884,32 @@ mixin TranslationMixin on ChangeNotifier {
 
     if (toTranslate.isEmpty) {
       _appliedPipelineTag = pipelineTag;
-      if (_translationDisplayMode == TranslationDisplayMode.hidden) {
-        _translationDisplayMode = TranslationDisplayMode.stackedBelow;
+      _isTranslating = false;
+      _translationStatus = translatedLineCount > 0
+          ? TranslationRunStatus.succeeded
+          : TranslationRunStatus.idle;
+      _translationProgress = 1;
+      _successfulTranslations = translatedLineCount;
+      if (previousResult?.isSuccess == true) {
+        _lastTranslationResult = previousResult;
+        _currentEngine = previousEngine;
       }
       notifyListeners();
       return;
     }
 
-    final runId = ++_translationRunId;
-    _isTranslating = true;
-    _translationProgress = 0;
-    _translationError = null;
-    // HYMT-002: hint engine sạch cho run mới (engine sẽ tự set khi chạy).
-    service.activeEngineNotifier.value = null;
-    notifyListeners();
-
     var consecutiveErrors = 0;
     var doneCount = 0;
+    var targetChanged = false;
     const notifyEvery = 5;
 
     try {
       for (var position = 0; position < toTranslate.length; position++) {
         if (!_isTranslating || runId != _translationRunId) break;
-        if (service.targetLang != targetCode) break;
+        if (service.targetLang != targetCode) {
+          targetChanged = true;
+          break;
+        }
 
         final lineIndex = toTranslate[position];
         if (lineIndex >= lines.length) continue;
@@ -471,18 +924,24 @@ mixin TranslationMixin on ChangeNotifier {
           skipCache: force,
         );
 
-        if (runId != _translationRunId || service.targetLang != targetCode) {
+        if (runId != _translationRunId) break;
+        if (service.targetLang != targetCode) {
+          targetChanged = true;
           break;
         }
+        _lastTranslationResult = result;
+        final succeeded =
+            result.isSuccess && result.translatedText.trim().isNotEmpty;
         if (lineIndex < lines.length) {
-          if (result.isSuccess && result.translatedText.trim().isNotEmpty) {
+          if (succeeded) {
             lines[lineIndex] = line.copyWith(
               translation: result.translatedText,
               sourceLanguageCode:
                   result.detectedLang ?? appliedSource.translationCode,
               translationLanguageCode: targetCode,
             );
-            _currentEngine = service.lastUsedEngine;
+            _currentEngine = result.engineName;
+            _successfulTranslations++;
             consecutiveErrors = 0;
           } else {
             _translationError = _translationErrorFor(
@@ -490,9 +949,11 @@ mixin TranslationMixin on ChangeNotifier {
               lineSource: lineSource,
             );
             consecutiveErrors++;
+            _failedTranslations++;
             if (consecutiveErrors >= 5) {
-              _translationError =
-                  'Dừng sau 5 lỗi liên tiếp. Kiểm tra kết nối mạng.';
+              // Keep the actual model/engine error, not an invented network
+              // diagnosis. Count the failed attempt even when stopping early.
+              doneCount++;
               break;
             }
           }
@@ -501,17 +962,19 @@ mixin TranslationMixin on ChangeNotifier {
         doneCount++;
         _translationProgress = doneCount / toTranslate.length;
         final isLast = position == toTranslate.length - 1;
-        if (isLast || doneCount % notifyEvery == 0) notifyListeners();
+        if (doneCount == 1 ||
+            (succeeded && _successfulTranslations == 1) ||
+            isLast ||
+            doneCount % notifyEvery == 0) {
+          notifyListeners();
+        }
 
         if (!isLast) {
           await Future<void>.delayed(const Duration(milliseconds: 200));
         }
       }
 
-      if (_translationDisplayMode == TranslationDisplayMode.hidden &&
-          translatedLineCount > 0) {
-        _translationDisplayMode = TranslationDisplayMode.stackedBelow;
-      }
+      if (runId != _translationRunId) return;
 
       // Issue2: tự động lưu translations vào cache/cloud sau khi dịch xong
       try {
@@ -524,10 +987,23 @@ mixin TranslationMixin on ChangeNotifier {
         debugPrint('⚠️ auto-save translations error: $e');
       }
     } catch (error) {
-      _translationError = error.toString();
+      if (runId == _translationRunId) {
+        _translationError = error.toString();
+        _failedTranslations++;
+      }
     } finally {
       if (runId == _translationRunId) {
         _isTranslating = false;
+        if (targetChanged) {
+          _translationError = null;
+          _translationStatus = TranslationRunStatus.cancelled;
+        } else {
+          _translationStatus = _failedTranslations == 0
+              ? TranslationRunStatus.succeeded
+              : _successfulTranslations > 0
+                  ? TranslationRunStatus.partial
+                  : TranslationRunStatus.failed;
+        }
         _translationProgress = doneCount / toTranslate.length;
         _appliedPipelineTag = pipelineTag;
         notifyListeners();
@@ -538,14 +1014,20 @@ mixin TranslationMixin on ChangeNotifier {
   void cancelTranslation() {
     _translationRunId++;
     _isTranslating = false;
-    TranslationService().activeEngineNotifier.value = null;
+    _translationStatus = TranslationRunStatus.cancelled;
+    _translationError = null;
     notifyListeners();
   }
 
   void clearAllTranslations() {
+    // PSRC-237: đang đổi vai ⇒ «bản dịch» cần xoá là bản dịch MÁY đang ở
+    // `content`. Đổi lại trước, rồi mới xoá — văn bản gốc không bao giờ mất.
+    if (_roleSwap != null) {
+      _isTranslating = false;
+      swapTextAndTranslationRoles();
+    }
     _translationRunId++;
     _isTranslating = false;
-    TranslationService().activeEngineNotifier.value = null;
     for (var index = 0; index < lines.length; index++) {
       lines[index] = lines[index].copyWith(clearTranslation: true);
     }
@@ -553,6 +1035,7 @@ mixin TranslationMixin on ChangeNotifier {
     _translationProgress = 0;
     _translationError = null;
     _currentEngine = '';
+    _resetTranslationOutcome();
     _appliedPipelineTag = null;
     notifyListeners();
   }
@@ -567,10 +1050,15 @@ mixin TranslationMixin on ChangeNotifier {
     _translationProgress = 0;
     _translationError = null;
     _currentEngine = '';
+    _resetTranslationOutcome();
     _appliedPipelineTag = null;
     _translationDisplayMode = TranslationDisplayMode.hidden;
     // Nguồn explicit gắn cho tài liệu CŨ không kéo sang tài liệu mới.
     _pinnedTranslationSourceCode = null;
+    // PSRC-237: đổi vai chỉ MƯỢN đích dịch cho một tài liệu ⇒ rời tài liệu
+    // thì trả đích về như người dùng đã chọn. Dấu đã lưu được giữ nguyên để
+    // lần mở lại tài liệu đó còn tự đổi vai.
+    dropRoleSwapState();
     // Không notify ở đây — caller sẽ notify sau khi parse lines
   }
 
@@ -590,6 +1078,10 @@ mixin TranslationMixin on ChangeNotifier {
   /// After reopen: paint saved translations onto lines (no network).
   Future<int> rehydrateTranslationsFromCache() async {
     if (lines.isEmpty) return 0;
+    // PSRC-237: đang đổi vai ⇒ dòng thiếu «bản dịch» là dòng chưa từng dịch;
+    // không tô gì lên đó.
+    if (_roleSwap != null) return 0;
+    final revision = _translationDocumentRevision;
     final cache = TranslationCache();
     final target = translationTargetLanguage.translationCode;
     var hits = 0;
@@ -621,7 +1113,83 @@ mixin TranslationMixin on ChangeNotifier {
       }
       notifyListeners();
     }
-    debugPrint('[Translation] rehydrated $hits/${lines.length} lines from cache');
+    debugPrint(
+        '[Translation] rehydrated $hits/${lines.length} lines from cache');
+    // PSRC-237: tài liệu này lần trước đọc ở dạng đổi vai ⇒ đổi vai lại
+    // (chỉ khi vẫn là tài liệu đó và bản dịch đã về đủ).
+    if (hits > 0 && revision == _translationDocumentRevision) {
+      restoreSavedRoleSwap();
+    }
     return hits;
+  }
+
+  @override
+  void dispose() {
+    // Pending engine work may outlive a Read provider. Invalidate its results
+    // without clearing another screen's service-wide active-engine status.
+    _translationRunId++;
+    _isTranslating = false;
+    super.dispose();
+  }
+}
+
+/// Lưu dấu đổi vai vào hộp cài đặt Hive (qua `StorageService`). Chưa khởi
+/// tạo storage (test, web sớm) ⇒ im lặng bỏ qua.
+class _HiveRoleSwapMarkerStore implements RoleSwapMarkerStore {
+  const _HiveRoleSwapMarkerStore();
+
+  @override
+  String? read(String documentKey) {
+    final storage = StorageService();
+    if (!storage.isInitialized) return null;
+    final raw = storage.getSetting<dynamic>(roleSwapStorageKey(documentKey));
+    return raw is String && raw.isNotEmpty ? raw : null;
+  }
+
+  @override
+  void write(String documentKey, String value) {
+    final storage = StorageService();
+    if (!storage.isInitialized) return;
+    unawaited(storage.saveSetting(roleSwapStorageKey(documentKey), value));
+  }
+
+  @override
+  void remove(String documentKey) {
+    final storage = StorageService();
+    if (!storage.isInitialized) return;
+    unawaited(storage.saveSetting(roleSwapStorageKey(documentKey), ''));
+  }
+}
+
+/// PSRC-238: lưu ngôn ngữ nguồn người dùng đã chọn cho từng tài liệu vào hộp
+/// cài đặt Hive. Chưa khởi tạo storage (test, web sớm) ⇒ im lặng bỏ qua.
+class _HiveTranslationSourceStore implements RoleSwapMarkerStore {
+  const _HiveTranslationSourceStore();
+
+  @override
+  String? read(String documentKey) {
+    final storage = StorageService();
+    if (!storage.isInitialized) return null;
+    final raw =
+        storage.getSetting<dynamic>(translationSourceStorageKey(documentKey));
+    return raw is String && raw.isNotEmpty ? raw : null;
+  }
+
+  @override
+  void write(String documentKey, String value) {
+    final storage = StorageService();
+    if (!storage.isInitialized) return;
+    unawaited(
+      storage.saveSetting(translationSourceStorageKey(documentKey), value),
+    );
+  }
+
+  @override
+  void remove(String documentKey) {
+    final storage = StorageService();
+    if (!storage.isInitialized) return;
+    unawaited(
+      storage.saveSetting(translationSourceStorageKey(documentKey), ''),
+    );
   }
 }

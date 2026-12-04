@@ -315,7 +315,7 @@ class _SaveButton extends StatelessWidget {
 
   void _showMeaningDialog(BuildContext context) {
     final ctrl = TextEditingController();
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (_) => AlertDialog(
         title: Row(
@@ -421,11 +421,14 @@ class _AlreadySavedChip extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        showModalBottomSheet(
+        showAppGlassModalSheet(
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          builder: (_) => _QuickWordInfo(word: entry),
+          builder: (_) => SafeArea(
+            top: false,
+            child: _QuickWordInfo(word: entry),
+          ),
         );
       },
       child: Container(

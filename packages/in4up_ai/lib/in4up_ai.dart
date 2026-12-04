@@ -13,6 +13,11 @@ export 'src/chat/chat_context_policy.dart';
 // Defensive model-output parsing
 export 'src/mapper/ai_model_mapper.dart';
 
+// PSRC-253 — preflight RAM / profile model local (thuần logic, test được).
+export 'src/model/ai_local_model_fit.dart';
+// PSRC-253 bổ sung — dò Content-Length trước khi tải model.
+export 'src/model/ai_download_preflight.dart';
+
 // Loader - cho UI hiển thị trạng thái model
 export 'src/loader/ai_model_loader.dart'
     show AiModelLoader, ModelLoadResult, ModelSource, AiModelConfig;
@@ -51,9 +56,10 @@ export 'src/engine/ai_connectivity_routing.dart';
 // routing offline/online, client OpenAI-compatible duy nhất.
 // WP3 (API-004) thêm chatCompletion + OpenAiChatMessage (dịch bằng LLM).
 export 'src/provider/ai_provider_config.dart';
+export 'src/provider/ai_provider_fallback.dart';
 export 'src/provider/builtin_ai_providers.dart';
 export 'src/provider/ai_provider_store.dart'
-    show AiProviderStore;
+    show AiProviderStore, reorderAiProviders;
 
 // API-SYNC-001 — đồng bộ cấu hình Server & API lên Firebase (phần THUẦN:
 // snapshot + hòa giải LWW + bia mộ; I/O nằm ở app layer).

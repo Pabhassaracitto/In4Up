@@ -10,6 +10,7 @@
 // ignore_for_file: use_build_context_synchronously
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -26,7 +27,7 @@ Future<String?> _promptName(BuildContext context, {String initial = ''}) {
   return showDialog<String>(
     context: context,
     builder: (dialogCtx) => AlertDialog(
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.surfaceModal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(dialogCtx.uiText('Tên playlist'),
           style: const TextStyle(color: Colors.white, fontSize: 16)),
@@ -67,6 +68,7 @@ class AudioPlaylistsSheet extends StatelessWidget {
     final provider = context.watch<AudioLibraryProvider>();
     final playlists = provider.playlists;
     return SafeArea(
+      top: false,
       child: Padding(
         padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -194,6 +196,7 @@ class AddToPlaylistSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<AudioLibraryProvider>();
     return SafeArea(
+      top: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -298,9 +301,9 @@ class PlaylistDetailScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF141D2E),
+        backgroundColor: AppColors.surfaceElevated,
         title: material.Text(playlist?.name ?? context.uiText('Playlist'),
             style: const TextStyle(color: Colors.white)),
         iconTheme: const IconThemeData(color: Colors.white),

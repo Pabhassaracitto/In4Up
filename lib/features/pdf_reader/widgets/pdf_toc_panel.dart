@@ -1,6 +1,7 @@
 // Panel mục lục (document outline). Đọc từ `PdfDocument.loadOutline()` — file
 // không có outline thì hiện thông báo thật, không bịa danh sách rỗng vô nghĩa.
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 
 import '../services/pdf_outline_index.dart';
@@ -180,12 +181,13 @@ Future<bool?> showPdfReadingNavigator({
   required ValueChanged<int> onSelectPage,
   PdfDocument? document,
 }) {
-  return showModalBottomSheet<bool>(
+  return showAppGlassModalSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF161B22),
+    backgroundColor: AppColors.surfaceModal,
     builder: (sheetContext) {
       return SafeArea(
+        top: false,
         child: SizedBox(
           height: MediaQuery.sizeOf(sheetContext).height * 0.72,
           child: DefaultTabController(

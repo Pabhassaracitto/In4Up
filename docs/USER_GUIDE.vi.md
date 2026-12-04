@@ -282,3 +282,18 @@ Ghi lại: phiên bản/build, thiết bị + OS, locale, đường đi tới m�
 kết quả thử lại. Với API, che toàn bộ key/token; chỉ cung cấp provider, base URL
 đã xóa thông tin riêng, HTTP status và mã lỗi. Dùng checklist nghiệm thu tại
 [`manual_qa_I4U18_DOCS_001.md`](manual_qa_I4U18_DOCS_001.md).
+
+### Ôn tập, Cabin và nghe thử giọng
+
+- Trong **Ôn tập → Nghe**, bấm biểu tượng loa để nghe từ; cần cấu hình giọng
+  đọc phù hợp trong Cài đặt. Ở ôn **Đọc**, công cụ phát âm hiện sau khi mở đáp án.
+  Có thể ghi âm, nghe lại và xem lời máy nhận dạng theo ngôn ngữ của từ;
+  tính năng cần quyền micro và model nhận dạng file phù hợp. Bản chép lời chỉ
+  để tham khảo, **không phải điểm hay chẩn đoán độ chính xác phát âm**.
+- Khi ôn thẻ trong Vườn nhớ, nút loa đọc một lần; **Tự đọc** bật hoặc tắt đọc
+  khi chuyển thẻ. Nhấn giữ thẻ hoặc bấm bút để sửa nghĩa, phiên âm và ví dụ
+  của **thẻ nhớ**; mục tương ứng trong danh sách từ không tự thay đổi.
+- Bong bóng Cabin trong ứng dụng có nút mở toàn bộ phụ đề; ở overlay Android,
+  cuộn nội dung trong vùng phụ đề để xem câu dài.
+- Trong danh sách tải giọng Piper, nút phát cạnh giọng thử mẫu từ Hugging Face
+  qua mạng; có thể dừng mẫu. Một số giọng có thể không có mẫu ở nguồn.

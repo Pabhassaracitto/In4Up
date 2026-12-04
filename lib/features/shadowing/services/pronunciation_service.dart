@@ -7,9 +7,15 @@ import '../models/phoneme_models.dart';
 import '../models/shadowing_result.dart';
 import 'cmu_dictionary_service.dart';
 import 'phoneme_analyzer.dart';
+import 'pronunciation_diff.dart';
+import 'shadowing_text_scorer.dart';
 
 class PronunciationService {
-  /// So sánh text và tính điểm
+  /// So sánh toàn bộ câu mẫu bằng alignment thuần, không dùng điểm ngẫu nhiên.
+  ///
+  /// PRON-DIFF-001: điểm TỪ (độ phủ câu, PSRC-227) giữ nguyên; thêm chẩn đoán
+  /// ÂM VỊ thật cho tiếng Anh — so âm vị của từ mẫu với âm vị của từ máy nghe
+  /// được, thay vì gán cùng một điểm cho mọi âm vị của từ.
   static ShadowingResult analyze({
     required String originalText,
     required String recognizedText,
@@ -18,31 +24,31 @@ class PronunciationService {
     Duration originalDuration = Duration.zero,
     Duration userDuration = Duration.zero,
   }) {
-    final originalWords = _normalize(originalText).split(' ');
-    final recognizedWords = _normalize(recognizedText).split(' ');
-
+    final textScore = ShadowingTextScorer.score(originalText, recognizedText);
+    final phonemeMode = supportsPhonemes(originalText);
     final wordResults = <WordResult>[];
-
-    for (int i = 0; i < originalWords.length; i++) {
-      final expected = originalWords[i];
-      final recognized = i < recognizedWords.length ? recognizedWords[i] : null;
-
-      final phonemeResult = PhonemeAnalyzer.getPhonemes(expected);
-      final phonemeScores = _estimatePhonemeScores(
-        expected,
-        recognized,
-        phonemeResult.phonemes,
-      );
-
-      final wordScore = _calculateWordScore(expected, recognized);
-      final status = _getWordStatus(expected, recognized);
-
+    for (final alignment in textScore.alignments) {
+      final expected = alignment.expected;
+      final recognized = alignment.recognized;
+      final status = alignment.isCorrect
+          ? WordStatus.correct
+          : recognized == null
+              ? WordStatus.missed
+              : WordStatus.substituted;
+      final phonemeResult =
+          phonemeMode ? PhonemeAnalyzer.getPhonemes(expected) : null;
       wordResults.add(WordResult(
         expectedWord: expected,
         recognizedWord: recognized,
         status: status,
-        score: wordScore,
-        phonemeScores: phonemeScores,
+        score: alignment.credit,
+        phonemeScores: phonemeResult == null
+            ? const []
+            : phonemeScoresFor(
+                expectedPhonemes: phonemeResult.phonemes,
+                recognizedWord: recognized,
+                wordCredit: alignment.credit,
+              ),
         phonemeResult: phonemeResult,
       ));
     }
@@ -56,6 +62,7 @@ class PronunciationService {
       originalText: originalText,
       recognizedText: recognizedText,
       wordResults: wordResults,
+      extraWordCount: textScore.extraWordCount,
       acousticAnalysis: acousticAnalysis,
       originalWaveform: originalWaveform,
       userWaveform: userWaveform,
@@ -64,169 +71,80 @@ class PronunciationService {
     );
   }
 
-  static String _normalize(String text) {
-    return text
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^\w\s]'), '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+  static final RegExp _englishWord = RegExp(r"^[a-z']+$");
+
+  /// Âm vị CMU/G2P chỉ có nghĩa với tiếng Anh. Văn bản tiếng Việt (hoặc có
+  /// chữ ngoài a–z) chỉ được chẩn đoán ở mức ký tự/dấu thanh.
+  static bool supportsPhonemes(String text) {
+    if (text.trim().isEmpty) return false;
+    if (ShadowingTextScorer.detectNumberLanguage(text) !=
+        ShadowingNumberLanguage.english) {
+      return false;
+    }
+    final tokens = ShadowingTextScorer.normalizeTokens(
+      text,
+      numberLanguage: ShadowingNumberLanguage.english,
+    );
+    return tokens.isNotEmpty && tokens.every(_englishWord.hasMatch);
   }
 
-  static double _calculateWordScore(String expected, String? recognized) {
-    if (recognized == null) return 0.0;
-    if (expected.toLowerCase() == recognized.toLowerCase()) return 1.0;
-
-    // Jaro-Winkler similarity
-    return _jaroWinkler(expected.toLowerCase(), recognized.toLowerCase());
+  /// So âm vị từ mẫu với từ nghe được. `null` [recognized] = bỏ sót cả từ.
+  static List<DiffSegment> phonemeDiff(String expected, String? recognized) {
+    final exp = PhonemeAnalyzer.getPhonemes(expected).phonemes;
+    final heard = recognized == null
+        ? null
+        : PhonemeAnalyzer.getPhonemes(recognized).phonemes;
+    return PronunciationDiff.phonemes(exp, heard);
   }
 
-  static WordStatus _getWordStatus(String expected, String? recognized) {
-    if (recognized == null) return WordStatus.missed;
-    if (expected.toLowerCase() == recognized.toLowerCase()) {
-      return WordStatus.correct;
+  /// Điểm TỪNG âm vị (xác định): khớp 1.0, gần đúng 0.6, thay thế 0.25,
+  /// bỏ sót 0. Từ đúng hoàn toàn (credit 1) ⇒ mọi âm vị đúng — không suy
+  /// diễn lỗi khi STT đã nghe ra đúng từ.
+  static List<PhonemeScore> phonemeScoresFor({
+    required List<String> expectedPhonemes,
+    required String? recognizedWord,
+    required double wordCredit,
+  }) {
+    final List<DiffSegment> diff;
+    if (recognizedWord != null && wordCredit >= 1.0) {
+      diff = PronunciationDiff.phonemes(expectedPhonemes, expectedPhonemes);
+    } else {
+      diff = PronunciationDiff.phonemes(
+        expectedPhonemes,
+        recognizedWord == null
+            ? null
+            : PhonemeAnalyzer.getPhonemes(recognizedWord).phonemes,
+      );
     }
-    return WordStatus.substituted;
-  }
-
-  static List<PhonemeScore> _estimatePhonemeScores(
-    String expectedWord,
-    String? recognizedWord,
-    List<String> expectedPhonemes,
-  ) {
-    if (recognizedWord == null) {
-      return expectedPhonemes
-          .map((p) => PhonemeScore(
-                phoneme: p,
-                type: CMUDictionaryService.getPhonemeType(p),
-                score: 0.0,
-                status: PhonemeStatus.missed,
-              ))
-          .toList();
-    }
-
-    if (expectedWord.toLowerCase() == recognizedWord.toLowerCase()) {
-      // Từ đúng - cho điểm cao
-      final random = math.Random();
-      return expectedPhonemes
-          .map((p) => PhonemeScore(
-                phoneme: p,
-                type: CMUDictionaryService.getPhonemeType(p),
-                score: 0.85 + random.nextDouble() * 0.15,
-                status: PhonemeStatus.correct,
-              ))
-          .toList();
-    }
-
-    // Từ gần đúng - phân tích chi tiết
-    final diffPositions =
-        _findDifferencePositions(expectedWord, recognizedWord);
-
-    return expectedPhonemes.asMap().entries.map((entry) {
-      final idx = entry.key;
-      final phoneme = entry.value;
-      final phonemePosition = idx / expectedPhonemes.length;
-
-      bool isInErrorZone = diffPositions.any((pos) {
-        final normalizedPos = pos / expectedWord.length;
-        return (normalizedPos - phonemePosition).abs() < 0.2;
-      });
-
-      double score;
-      PhonemeStatus status;
-
-      if (isInErrorZone) {
-        score = 0.3 + math.Random().nextDouble() * 0.4;
-        status = PhonemeStatus.needsWork;
-      } else {
-        score = 0.75 + math.Random().nextDouble() * 0.25;
-        status =
-            score >= 0.8 ? PhonemeStatus.correct : PhonemeStatus.acceptable;
+    final scores = <PhonemeScore>[];
+    for (final segment in diff) {
+      if (segment.op == DiffOp.extra) continue;
+      final double score;
+      final PhonemeStatus status;
+      switch (segment.op) {
+        case DiffOp.match:
+          score = 1.0;
+          status = PhonemeStatus.correct;
+        case DiffOp.near:
+          score = 0.6;
+          status = PhonemeStatus.acceptable;
+        case DiffOp.substitute:
+          score = 0.25;
+          status = PhonemeStatus.needsWork;
+        case DiffOp.missing:
+        case DiffOp.extra:
+          score = 0.0;
+          status = PhonemeStatus.missed;
       }
-
-      return PhonemeScore(
-        phoneme: phoneme,
-        type: CMUDictionaryService.getPhonemeType(phoneme),
+      scores.add(PhonemeScore(
+        phoneme: segment.expected,
+        type: CMUDictionaryService.getPhonemeType(segment.expected),
         score: score,
         status: status,
-      );
-    }).toList();
-  }
-
-  static List<int> _findDifferencePositions(String a, String b) {
-    final positions = <int>[];
-    final minLen = math.min(a.length, b.length);
-
-    for (int i = 0; i < minLen; i++) {
-      if (a[i].toLowerCase() != b[i].toLowerCase()) {
-        positions.add(i);
-      }
+        heard: segment.op == DiffOp.match ? null : segment.heard,
+      ));
     }
-
-    if (a.length != b.length) {
-      positions.add(minLen);
-    }
-
-    return positions;
-  }
-
-  static double _jaroWinkler(String s1, String s2) {
-    if (s1 == s2) return 1.0;
-    if (s1.isEmpty || s2.isEmpty) return 0.0;
-
-    final jaro = _jaro(s1, s2);
-
-    int prefix = 0;
-    for (int i = 0; i < math.min(4, math.min(s1.length, s2.length)); i++) {
-      if (s1[i] == s2[i]) {
-        prefix++;
-      } else {
-        break;
-      }
-    }
-
-    return jaro + (prefix * 0.1 * (1 - jaro));
-  }
-
-  static double _jaro(String s1, String s2) {
-    final len1 = s1.length;
-    final len2 = s2.length;
-
-    final matchWindow = (math.max(len1, len2) / 2 - 1).floor();
-
-    final s1Matches = List<bool>.filled(len1, false);
-    final s2Matches = List<bool>.filled(len2, false);
-
-    int matches = 0;
-    int transpositions = 0;
-
-    for (int i = 0; i < len1; i++) {
-      final start = math.max(0, i - matchWindow);
-      final end = math.min(i + matchWindow + 1, len2);
-
-      for (int j = start; j < end; j++) {
-        if (s2Matches[j] || s1[i] != s2[j]) continue;
-        s1Matches[i] = s2Matches[j] = true;
-        matches++;
-        break;
-      }
-    }
-
-    if (matches == 0) return 0.0;
-
-    int k = 0;
-    for (int i = 0; i < len1; i++) {
-      if (!s1Matches[i]) continue;
-      while (!s2Matches[k]) {
-        k++;
-      }
-      if (s1[i] != s2[k]) transpositions++;
-      k++;
-    }
-
-    return (matches / len1 +
-            matches / len2 +
-            (matches - transpositions / 2) / matches) /
-        3;
+    return scores;
   }
 
   static AcousticAnalysis _analyzeAcoustics(

@@ -1,18 +1,26 @@
+import '../pdf_reader/services/reader_speed.dart';
+import 'js/reader_follow_js.dart';
 // ignore_for_file: use_build_context_synchronously
 //
 // ★ FIX WINDOWS: dùng webview_win_floating (như YouGlishWidget)
 //   thay vì placeholder text "đang được phát triển"
 // Android: giữ nguyên webview_flutter
 
+import 'dart:async';
+
+import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
+import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_win_floating/webview_win_floating.dart';
 
+import '../../features/dictionary/widgets/dictionary_selection_action.dart';
 import '../../features/grammar/grammar.dart';
 import '../../features/writing/models/writing_source_request.dart';
 import '../../screens/read_mode/sheets/read_selection_sheets.dart';
@@ -21,7 +29,11 @@ import '../../models/vocab_context.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/text_provider.dart';
 import '../../widgets/selection_save_sheet.dart';
+import '../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
+import '../web_core/linux_external_browser_screen.dart';
 import 'js/web_reader_js.dart';
+import 'services/web_bundle.dart';
+import 'services/web_bundle_server.dart';
 import 'web_reader_controller.dart';
 import 'widgets/web_extraction_batch_sheet.dart';
 import 'widgets/web_page_translate_sheet.dart';
@@ -30,7 +42,7 @@ import '../../utils/system_insets.dart';
 import 'widgets/web_reader_toolbar.dart';
 import 'widgets/web_word_tap_sheet.dart';
 
-class WebReaderScreen extends StatefulWidget {
+class WebReaderScreen extends StatelessWidget {
   final String? initialUrl;
   final String? initialFocusTerm;
   final VocabContext? initialFocusContext;
@@ -39,19 +51,58 @@ class WebReaderScreen extends StatefulWidget {
   /// chỉ là một trình đọc độc lập.
   final bool writingMode;
 
+  /// PLAN-064 — Thư mục bundle offline (đã giải nén, có manifest.json).
+  /// Khi có giá trị, reader khởi động local HTTP server (127.0.0.1) và
+  /// render nội dung offline thay vì load URL online.
+  final String? initialBundleDir;
+
   const WebReaderScreen({
     super.key,
     this.initialUrl,
     this.initialFocusTerm,
     this.initialFocusContext,
     this.writingMode = false,
+    this.initialBundleDir,
   });
 
   @override
-  State<WebReaderScreen> createState() => _WebReaderScreenState();
+  Widget build(BuildContext context) {
+    if (Platform.isLinux) {
+      return LinuxExternalBrowserScreen(
+        initialInput: initialUrl ?? '',
+        normalizeInput: WebReaderController.normalizeUrl,
+      );
+    }
+    return _EmbeddedWebReaderScreen(
+      initialUrl: initialUrl,
+      initialFocusTerm: initialFocusTerm,
+      initialFocusContext: initialFocusContext,
+      writingMode: writingMode,
+      initialBundleDir: initialBundleDir,
+    );
+  }
 }
 
-class _WebReaderScreenState extends State<WebReaderScreen> {
+class _EmbeddedWebReaderScreen extends StatefulWidget {
+  final String? initialUrl;
+  final String? initialFocusTerm;
+  final VocabContext? initialFocusContext;
+  final bool writingMode;
+  final String? initialBundleDir;
+
+  const _EmbeddedWebReaderScreen({
+    this.initialUrl,
+    this.initialFocusTerm,
+    this.initialFocusContext,
+    required this.writingMode,
+    this.initialBundleDir,
+  });
+
+  @override
+  State<_EmbeddedWebReaderScreen> createState() => _WebReaderScreenState();
+}
+
+class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
   late final WebReaderController _controller;
 
   WebViewController? _mobileCtrl;
@@ -64,10 +115,19 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
   bool _lastSpeaking = false;
   bool _lastPaused = false;
 
+  /// PLAN-064 — Local HTTP server phục vụ bundle offline.
+  WebBundleServer? _bundleServer;
+  String? _bundleEntry;
+  bool _bundleMode = false;
+
   @override
   void initState() {
     super.initState();
-    _showDashboard = widget.initialUrl == null || widget.initialUrl!.trim().isEmpty;
+    _bundleMode = widget.initialBundleDir != null &&
+        widget.initialBundleDir!.trim().isNotEmpty;
+    _showDashboard =
+        !_bundleMode &&
+            (widget.initialUrl == null || widget.initialUrl!.trim().isEmpty);
     _controller = WebReaderController();
     _controller.addListener(_onStateChanged);
 
@@ -76,8 +136,39 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
     } else {
       _initMobile();
     }
+
+    if (_bundleMode) {
+      _startBundleServer();
+    }
   }
 
+  Future<void> _startBundleServer() async {
+    final dir = widget.initialBundleDir!;
+    try {
+      final manifest = WebBundleStore.readManifestFromDir(dir);
+      _bundleEntry = manifest.entry;
+      _bundleServer = await WebBundleServer.start(
+        root: dir,
+        entry: manifest.entry,
+      );
+      _bundleMode = true;
+      final url = _bundleServer!.entryUrl(manifest.entry);
+      if (mounted) {
+        setState(() => _showDashboard = false);
+      }
+      if (Platform.isWindows) {
+        await _winCtrl?.loadRequest(Uri.parse(url));
+      } else {
+        await _mobileCtrl?.loadRequest(Uri.parse(url));
+      }
+    } catch (e) {
+      debugPrint('WebReader bundle server error: $e');
+      _bundleMode = false;
+      _showSnack('Không khởi động được gói web offline');
+    }
+  }
+
+  int? _selectionReadingOffset;
   ColorMode _lastColorMode = ColorMode.none;
   int _lastHighlightVersion = 0;
 
@@ -92,6 +183,13 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
     final colorModeChanged = _controller.colorMode != _lastColorMode;
     final highlightChanged =
         _controller.highlightVersion != _lastHighlightVersion;
+    unawaited(_runJS(readerFollowScript(
+      _controller.articleCues.map((cue) => cue.text).toList(),
+      _controller.articleCueIndex,
+      karaoke: _controller.followPolicy.karaoke,
+      autoScroll: _controller.followPolicy.autoScroll,
+    )));
+    setState(() {});
     final audioChanged = _controller.isSpeaking != _lastSpeaking ||
         _controller.isPaused != _lastPaused;
     if (audioChanged) {
@@ -144,17 +242,36 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
             debugPrint('WebReader error: ${err.description}');
           }
         },
-        onNavigationRequest: (req) => req.isMainFrame
-            ? NavigationDecision.navigate
-            : NavigationDecision.prevent,
+        onNavigationRequest: (req) => _bundleMode
+            ? (req.isMainFrame && _isBundleOrigin(Uri.parse(req.url))
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent)
+            : (req.isMainFrame
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent),
       ));
 
+    if (_bundleMode && _bundleServer != null) {
+      final url = _bundleServer!.entryUrl(_bundleEntry ?? 'index.html');
+      _mobileCtrl!.loadRequest(Uri.parse(url));
+      return;
+    }
     final url = widget.initialUrl == null
         ? ''
         : WebReaderController.normalizeUrl(widget.initialUrl!);
     if (url.isNotEmpty) {
       _mobileCtrl!.loadRequest(Uri.parse(url));
     }
+  }
+
+  /// PLAN-064 — Chỉ cho phép navigation vào origin localhost của bundle
+  /// server (chặn link ra ngoài — CHM cũ có thể chứa script gọi ra ngoài).
+  bool _isBundleOrigin(Uri uri) {
+    final server = _bundleServer;
+    if (server == null) return false;
+    return uri.scheme == 'http' &&
+        uri.host == '127.0.0.1' &&
+        uri.port == server.port;
   }
 
   void _initWindows() {
@@ -181,11 +298,20 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
         onWebResourceError: (err) {
           debugPrint('WebReader Windows error: ${err.description}');
         },
-        onNavigationRequest: (req) => req.isMainFrame
-            ? NavigationDecision.navigate
-            : NavigationDecision.prevent,
+        onNavigationRequest: (req) => _bundleMode
+            ? (req.isMainFrame && _isBundleOrigin(Uri.parse(req.url))
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent)
+            : (req.isMainFrame
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent),
       ));
 
+    if (_bundleMode && _bundleServer != null) {
+      final url = _bundleServer!.entryUrl(_bundleEntry ?? 'index.html');
+      _winCtrl!.loadRequest(Uri.parse(url));
+      return;
+    }
     final url = widget.initialUrl == null
         ? ''
         : WebReaderController.normalizeUrl(widget.initialUrl!);
@@ -219,6 +345,21 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
     if (urlOrCommand == '__forward__') {
       await _mobileCtrl?.goForward();
       await _winCtrl?.goForward();
+      return;
+    }
+
+    if (_bundleMode && _bundleServer != null) {
+      // Bundle mode: chỉ cho phép navigation vào origin localhost.
+      final uri = Uri.tryParse(urlOrCommand);
+      if (uri != null && _isBundleOrigin(uri)) {
+        if (mounted) {
+          setState(() {
+            _showDashboard = false;
+          });
+        }
+        await _mobileCtrl?.loadRequest(uri);
+        await _winCtrl?.loadRequest(uri);
+      }
       return;
     }
 
@@ -344,6 +485,7 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
             setState(() {
               _showSelectionBar = true;
               _selectionText = text;
+              _selectionReadingOffset = (data['readingOffset'] as num?)?.toInt();
             });
           }
           break;
@@ -432,15 +574,13 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
       final raw = await _runJSReturning(WebReaderJS.extractMainTextScript);
       if (raw == null) return null;
       var text = raw.toString();
-      if (text.startsWith('"') && text.endsWith('"')) {
-        text = text.substring(1, text.length - 1);
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is String) text = decoded;
+      } catch (_) {
+        // Desktop adapters may already return an unquoted string.
       }
-      text = text
-          .replaceAll(r'\n', '\n')
-          .replaceAll(r'\t', ' ')
-          .replaceAll(r'\"', '"')
-          .replaceAll(r"\'", "'")
-          .trim();
+      text = text.trim();
       return text.isEmpty ? null : text;
     } catch (e) {
       debugPrint('WebReaderScreen: extract error: $e');
@@ -500,29 +640,30 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
     );
   }
 
-  Future<void> _listenToArticle() async {
-    if (_controller.isSpeaking || _controller.isPaused) {
+  Future<void> _listenToArticle({bool fromSelection = false}) async {
+    if (!fromSelection && (_controller.isSpeaking || _controller.isPaused)) {
       if (mounted) setState(() {});
       return;
     }
     if (_controller.state != WebReaderState.ready || _showDashboard) return;
-    _showSnack('⏳ Đang chuẩn bị chế độ nghe...', duration: 1);
+    _showSnack('Đang chuẩn bị chế độ nghe...', duration: 1);
     final text = await _extractMainArticleText();
     if (!mounted) return;
     if (text == null || text.isEmpty) {
-      _showSnack('❌ Không tìm thấy nội dung bài để đọc');
+      _showSnack('Không tìm thấy nội dung bài để đọc');
       return;
     }
-    await _controller.speakArticle(text);
+    await _controller.speakArticle(text, startOffset: fromSelection
+        ? (_selectionReadingOffset ?? text.indexOf(_selectionText)).clamp(0, text.length) : 0);
   }
 
   Future<void> _extractTextToStudio() async {
     if (_controller.state != WebReaderState.ready || _showDashboard) return;
 
-    _showSnack('⏳ Đang trích xuất văn bản...', duration: 1);
+    _showSnack('Đang trích xuất văn bản...', duration: 1);
     final text = await _extractMainArticleText();
     if (text == null || text.isEmpty) {
-      _showSnack('❌ Không thể extract text từ trang này');
+      _showSnack('Không thể extract text từ trang này');
       return;
     }
 
@@ -532,7 +673,7 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
             title: _controller.pageTitle,
           );
       _showSnack(
-        '✅ Đã load vào Text Studio — ${text.split('\n').length} dòng',
+        'Đã load vào Text Studio — ${text.split('\n').length} dòng',
       );
     }
   }
@@ -540,11 +681,11 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
   Future<void> _sendArticleToWriting() async {
     if (_controller.state != WebReaderState.ready || _showDashboard) return;
 
-    _showSnack('⏳ Đang chuẩn bị nguồn luyện viết...', duration: 1);
+    _showSnack('Đang chuẩn bị nguồn luyện viết...', duration: 1);
     final text = await _extractMainArticleText();
     if (!mounted) return;
     if (text == null || text.isEmpty) {
-      _showSnack('❌ Không thể trích xuất nội dung từ trang này');
+      _showSnack('Không thể trích xuất nội dung từ trang này');
       return;
     }
 
@@ -581,11 +722,11 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
 
   Future<void> _openBatchFromCurrentPage() async {
     if (_controller.state != WebReaderState.ready || _showDashboard) return;
-    _showSnack('⏳ Đang chuẩn bị batch từ bài hiện tại...', duration: 1);
+    _showSnack('Đang chuẩn bị batch từ bài hiện tại...', duration: 1);
     final text = await _extractMainArticleText();
     if (!mounted) return;
     if (text == null || text.isEmpty) {
-      _showSnack('❌ Không thể lấy nội dung bài để tạo batch');
+      _showSnack('Không thể lấy nội dung bài để tạo batch');
       return;
     }
     await WebExtractionBatchSheet.show(
@@ -657,17 +798,17 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
       final added = await _controller.addCurrentPageToUserCollection(newCollectionId);
       _showSnack(
         added
-            ? '✅ Đã tạo nhóm và lưu trang hiện tại'
+            ? 'Đã tạo nhóm và lưu trang hiện tại'
             : 'Trang này đã có sẵn trong nhóm vừa tạo',
       );
       return;
     }
 
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       builder: (sheetContext) {
         final collections = _controller.userCollections;
         return Padding(
@@ -730,7 +871,7 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
                           Navigator.pop(sheetContext);
                           _showSnack(
                             added
-                                ? '✅ Đã tạo nhóm mới và lưu trang hiện tại'
+                                ? 'Đã tạo nhóm mới và lưu trang hiện tại'
                                 : 'Trang này đã có sẵn trong nhóm đó rồi',
                           );
                         },
@@ -773,7 +914,7 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
                         Navigator.pop(sheetContext);
                         _showSnack(
                           added
-                              ? '✅ Đã lưu vào nhóm "${collection.title}"'
+                              ? 'Đã lưu vào nhóm "${collection.title}"'
                               : 'Trang này đã có sẵn trong nhóm "${collection.title}"',
                         );
                       },
@@ -1059,7 +1200,7 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
     final saved = _controller.saveSelectionToMemory(selection);
     _showSnack(
       saved
-          ? '🧠 Đã lưu đoạn chọn vào Vườn Nhớ'
+          ? 'Đã lưu đoạn chọn vào Vườn Nhớ'
           : 'Đoạn chọn này chưa thể lưu vào Vườn Nhớ',
     );
   }
@@ -1084,11 +1225,11 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
   /// rồi có thể mở trong tab Nghe để học với tốc độ chậm / A-B loop.
   Future<void> _saveArticleAsAudio() async {
     if (_controller.state != WebReaderState.ready || _showDashboard) return;
-    _showSnack(context.uiText('⏳ Đang tạo file âm thanh…'), duration: 1);
+    _showSnack(context.uiText('Đang tạo file âm thanh…'), duration: 1);
     final text = await _extractMainArticleText();
     if (!mounted) return;
     if (text == null || text.isEmpty) {
-      _showSnack(context.uiText('❌ Không thể lấy nội dung bài để tạo âm thanh'));
+      _showSnack(context.uiText('Không thể lấy nội dung bài để tạo âm thanh'));
       return;
     }
     final dir = Directory(
@@ -1105,12 +1246,12 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
     );
     if (!mounted) return;
     if (path == null) {
-      _showSnack(context.uiText('❌ Không lưu được file âm thanh'));
+      _showSnack(context.uiText('Không lưu được file âm thanh'));
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(context.uiText('✅ Đã lưu âm thanh bài đọc')),
+        content: Text(context.uiText('Đã lưu âm thanh bài đọc')),
         action: SnackBarAction(
           label: context.uiText('Mở trong tab Nghe'),
           onPressed: () {
@@ -1205,6 +1346,10 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
   void dispose() {
     _controller.removeListener(_onStateChanged);
     _controller.dispose();
+    final server = _bundleServer;
+    if (server != null) {
+      unawaited(server.stop());
+    }
     super.dispose();
   }
 
@@ -1244,6 +1389,14 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
                 ? WebReaderHomeView(
                     controller: _controller,
                     onNavigate: _navigate,
+                    onOpenBundle: (directory) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              WebReaderScreen(initialBundleDir: directory),
+                        ),
+                      );
+                    },
                   )
                 : Stack(
                     children: [
@@ -1366,16 +1519,35 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
       color: const Color(0xFF172033),
       child: Row(
         children: [
+          IconButton(
+            tooltip: context.uiText('Đánh dấu câu đang đọc'),
+            icon: Icon(Icons.highlight, color: _controller.followPolicy.karaoke ? Colors.amber : Colors.grey),
+            onPressed: _controller.toggleKaraoke,
+          ),
+          IconButton(
+            tooltip: context.uiText('Tự cuộn theo câu đọc'),
+            icon: Icon(Icons.unfold_more, color: _controller.followPolicy.autoScroll ? Colors.amber : Colors.grey),
+            onPressed: _controller.toggleFollow,
+          ),
+          const SaraInlineDockedSlot(),
           const Icon(Icons.headphones, color: Color(0xFFFFB74D), size: 20),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(
-              paused ? 'Đã tạm dừng bài đọc' : 'Đang đọc bài web',
-              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-              overflow: TextOverflow.ellipsis,
+            child: InkWell(
+              onTap: () => showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal, context: context,
+                  builder: (_) => const SafeArea(child: ReaderVoiceTile(TtsReader.web))),
+              child: Column(mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(paused ? 'Đã tạm dừng bài đọc' : 'Đang đọc bài web',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12)),
+                  const ReaderPlaybackLabel(TtsReader.web),
+                ]),
             ),
           ),
-          Text(context.uiText('${_controller.ttsSpeed.toStringAsFixed(1)}x'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          Text(readerSpeedLabel(_controller.ttsSpeed), style: const TextStyle(color: Colors.white60, fontSize: 11)),
           IconButton(
             tooltip: paused ? 'Tiếp tục' : 'Tạm dừng',
             icon: Icon(paused ? Icons.play_arrow : Icons.pause, color: Colors.white, size: 21),
@@ -1383,16 +1555,16 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
             visualDensity: VisualDensity.compact,
           ),
           IconButton(
-            tooltip: 'Tốc độ đọc',
+            tooltip: context.uiText('Tốc độ đọc'),
             icon: const Icon(Icons.speed, color: Colors.white70, size: 19),
             onPressed: () {
-              final next = _controller.ttsSpeed >= 1.75 ? 0.75 : _controller.ttsSpeed + 0.25;
+              final next = nextReaderSpeed(_controller.ttsSpeed);
               _controller.setTtsSpeed(next);
             },
             visualDensity: VisualDensity.compact,
           ),
           IconButton(
-            tooltip: 'Dừng đọc',
+            tooltip: context.uiText('Dừng đọc'),
             icon: const Icon(Icons.stop, color: Colors.redAccent, size: 20),
             onPressed: _controller.stopTts,
             visualDensity: VisualDensity.compact,
@@ -1436,7 +1608,7 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
           _SelectionActionButton(
             icon: Icons.volume_up,
             tooltip: context.uiText('Đọc đoạn chọn'),
-            onTap: () => _controller.speakText(_selectionText),
+            onTap: () => _listenToArticle(fromSelection: true),
           ),
           const SizedBox(width: 6),
           _SelectionActionButton(
@@ -1446,6 +1618,8 @@ class _WebReaderScreenState extends State<WebReaderScreen> {
           ),
           const SizedBox(width: 6),
           _SelectionMoreButton(
+            onLookupDictionary: () => openDictionarySelection(
+                context, _selectionText, source: 'web'),
             onSaveToWordList: _saveSelectionToWordList,
             onSaveToMemory: _saveSelectionToMemory,
             onCreateBatch: _openBatchFromSelection,
@@ -1518,11 +1692,13 @@ class _WritingSourceBanner extends StatelessWidget {
 }
 
 class _SelectionMoreButton extends StatelessWidget {
+  final VoidCallback onLookupDictionary;
   final VoidCallback onSaveToWordList;
   final VoidCallback onSaveToMemory;
   final VoidCallback onCreateBatch;
 
   const _SelectionMoreButton({
+    required this.onLookupDictionary,
     required this.onSaveToWordList,
     required this.onSaveToMemory,
     required this.onCreateBatch,
@@ -1545,6 +1721,9 @@ class _SelectionMoreButton extends StatelessWidget {
         ),
         onSelected: (value) {
           switch (value) {
+            case 'dictionary':
+              onLookupDictionary();
+              break;
             case 'wordlist':
               onSaveToWordList();
               break;
@@ -1557,6 +1736,10 @@ class _SelectionMoreButton extends StatelessWidget {
           }
         },
         itemBuilder: (context) => const [
+          PopupMenuItem(
+            value: 'dictionary',
+            child: Text('Tra từ điển'),
+          ),
           PopupMenuItem(
             value: 'wordlist',
             child: Text('Lưu đoạn chọn vào WordList'),
@@ -1598,7 +1781,7 @@ class _RecallLegendDot extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
         ],
       ),
     );

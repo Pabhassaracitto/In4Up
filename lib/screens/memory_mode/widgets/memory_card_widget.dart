@@ -1,18 +1,23 @@
 // lib/screens/memory_mode/widgets/memory_card_widget.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../providers/vocabulary_provider.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
+import '../services/memory_vocab_audio.dart';
 
 class MemoryCardWidget extends StatelessWidget {
   final MemoryItem item;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   const MemoryCardWidget({
     super.key,
     required this.item,
     this.onTap,
+    this.onLongPress,
   });
 
   @override
@@ -23,6 +28,7 @@ class MemoryCardWidget extends StatelessWidget {
 
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
@@ -70,9 +76,12 @@ class MemoryCardWidget extends StatelessWidget {
                         : const Color(0xFFFF9800),
                     size: stage == MemoryStage.seed ? 10 : 6,
                   ),
+                // ADR-0069 (D2, P2.2) — loa cục bộ trên từng thẻ: ưu tiên đoạn
+                // cắt âm thanh gốc `[audioStart..audioEnd]` rồi fallback TTS.
+                _MemoryVocabSpeaker(item: item, stage: stage),
               ],
             ),
-            if (stage == MemoryStage.seed) const SizedBox(height: 8),
+            if (stage == MemoryStage.seed) const SizedBox(height: 6),
             Text(
               item.word,
               style: TextStyle(
@@ -91,8 +100,8 @@ class MemoryCardWidget extends StatelessWidget {
               Text(
                 item.meaning!,
                 style: TextStyle(
-                  fontSize: fontSize * 0.65,
-                  color: Colors.grey[500],
+                  fontSize: (fontSize * 0.72).clamp(11.0, 15.0),
+                  color: Colors.white70,
                   fontStyle: FontStyle.italic,
                 ),
                 maxLines: 1,
@@ -121,11 +130,11 @@ class MemoryCardWidget extends StatelessWidget {
       case MemoryStage.tree:
         return FontWeight.w600;
       case MemoryStage.branch:
-        return FontWeight.w500;
+        return FontWeight.w600;
       case MemoryStage.bud:
-        return FontWeight.w400;
+        return FontWeight.w500;
       case MemoryStage.bloom:
-        return FontWeight.w300;
+        return FontWeight.w500;
     }
   }
 }
@@ -171,6 +180,55 @@ class _StrengthBar extends StatelessWidget {
         backgroundColor: color.withValues(alpha: 0.1),
         valueColor: AlwaysStoppedAnimation(color.withValues(alpha: 0.6)),
         minHeight: 3,
+      ),
+    );
+  }
+}
+
+
+/// Loa phát âm cục bộ của một thẻ nhớ (ADR-0069 D2 · PLAN-063 P2.2).
+///
+/// Chạm vào loa ưu tiên phát đoạn cắt âm thanh gốc `[audioStart..audioEnd]`
+/// qua [MemoryVocabAudio.speakItem] (fallback sang TTS chuẩn BCP-47), không
+/// đảo ngược công tắc toàn cục «Tự đọc» của cả vườn.
+class _MemoryVocabSpeaker extends StatelessWidget {
+  final MemoryItem item;
+  final MemoryStage stage;
+
+  const _MemoryVocabSpeaker({required this.item, required this.stage});
+
+  @override
+  Widget build(BuildContext context) {
+    final size = stage == MemoryStage.seed
+        ? 32.0
+        : (stage.index <= 2 ? 26.0 : 22.0);
+    final iconSize = stage == MemoryStage.seed ? 17.0 : 14.0;
+    final hasClip = item.hasAudioClip;
+    return Tooltip(
+      message: context.uiText(hasClip ? 'Nghe câu gốc' : 'Nghe phát âm'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          final entry = Provider.of<VocabularyProvider?>(
+            context,
+            listen: false,
+          )?.findByWord(item.word);
+          MemoryVocabAudio.instance.speakItem(item, entry: entry);
+        },
+        child: Container(
+          width: size,
+          height: size,
+          margin: const EdgeInsets.only(left: 4),
+          decoration: BoxDecoration(
+            color: stage.primaryColor.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(size / 2),
+          ),
+          child: Icon(
+            hasClip ? Icons.graphic_eq_rounded : Icons.volume_up_rounded,
+            size: iconSize,
+            color: stage.primaryColor,
+          ),
+        ),
       ),
     );
   }

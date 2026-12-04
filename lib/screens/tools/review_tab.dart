@@ -16,6 +16,9 @@ import '../../models/word_entry.dart';
 import '../../models/sm2_algorithm.dart';
 import '../../providers/vocabulary_provider.dart';
 import '../../widgets/skill_triangle.dart';
+import '../../features/tts/tts_service.dart';
+import '../../features/word_lookup/widgets/word_pronunciation_row.dart';
+import 'widgets/review_speech_practice.dart';
 
 class ReviewTab extends StatefulWidget {
   const ReviewTab({super.key});
@@ -133,7 +136,7 @@ class _ReviewTabState extends State<ReviewTab>
             decoration: BoxDecoration(
                 color: Colors.red, borderRadius: BorderRadius.circular(10)),
             child: Text(context.uiText('$count'),
-                style: const TextStyle(color: Colors.white, fontSize: 10)),
+                style: const TextStyle(color: Colors.white, fontSize: 11)),
           ),
         ],
       ],
@@ -235,6 +238,14 @@ class _ReviewTabState extends State<ReviewTab>
                   )
                 else ...[
                   _buildAnswer(word, skill),
+                  if (skill == Skill.read) ...[
+                    WordPronunciationRow(word: word.word),
+                    ReviewSpeechPractice(
+                      key: ValueKey('review-speech-${word.id}'),
+                      word: word.word,
+                      language: word.language,
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   SkillTriangle(word: word, size: 100),
                   const SizedBox(height: 16),
@@ -356,6 +367,24 @@ class _ReviewTabState extends State<ReviewTab>
     );
   }
 
+  Future<void> _playWord(WordEntry word) async {
+    try {
+      final tts = TtsService();
+      await tts.speak(word.word, language: word.language, matchVoiceLanguage: true);
+      if (mounted && tts.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tts.error!)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Không phát được âm thanh. Kiểm tra giọng đọc trong Cài đặt.'))),
+        );
+      }
+    }
+  }
+
   Widget _buildStimulus(WordEntry word, Skill skill) {
     final color = _skillColor(skill);
     switch (skill) {
@@ -366,12 +395,16 @@ class _ReviewTabState extends State<ReviewTab>
       case Skill.listen:
         return Column(
           children: [
-            Icon(Icons.volume_up, size: 72, color: color),
-            const SizedBox(height: 12),
-            Text(word.phonetic ?? '/${word.word}/',
-                style: TextStyle(fontSize: 22, color: color)),
+            IconButton(
+              key: const Key('review-listen-play'),
+              tooltip: context.uiText('Nghe phát âm'),
+              iconSize: 72,
+              color: color,
+              onPressed: () => _playWord(word),
+              icon: const Icon(Icons.volume_up),
+            ),
             const SizedBox(height: 4),
-            Text('Tưởng tượng bạn NGHE từ này',
+            Text('Nhấn để nghe phát âm',
                 style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
           ],
         );
@@ -426,7 +459,7 @@ class _ReviewTabState extends State<ReviewTab>
       children: [
         Text(value,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
       ],
     );
   }

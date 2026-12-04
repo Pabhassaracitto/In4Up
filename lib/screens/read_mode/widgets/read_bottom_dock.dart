@@ -1,24 +1,35 @@
 // lib/screens/read_mode/widgets/read_bottom_dock.dart
 //
-// READ-UI-120 (audit v1.20.0) — MỘT dock duy nhất cho tab Đọc.
+// READ-UI-120 (audit v1.20.0) & PLAN-057 / ADR-0055 (Apple HIG 5-Slot Studio Dock):
 //
-// Thay thế cụm cũ `SmartPlaybackBar + ReadBottomBar` (2 hàng, cuộn ngang im
-// lặn, tùy biến nằm trong Setting) bằng:
-//
-//   * 1 hàng ~44px LUÔN HIỆN (kể cả khi cuộn chữ) — có pill «Đọc», A−/A+,
-//     Dịch, IPA, Mark, Từ đã lưu và mũi tên bung/gộp cố định ở cuối;
+//   * 1 hàng cố định ≥ 44pt LUÔN HIỆN (KHÔNG cuộn ngang, vừa khít mọi màn hình
+//     từ 320pt trở lên) theo chuẩn Apple Books — đúng 5 cụm chức năng:
+//       1) [ ▶ Đọc · Dòng/Bài ▾ ] (Play/Stop + bung ngăn Âm thanh & Giọng đọc)
+//       2) [ Dịch ]               (3 trạng thái: dịch → hiện → ẩn; nhấn giữ làm mờ)
+//       3) [ IPA ]                (Bật/xoay vòng phiên âm IPA 1 chạm)
+//       4) [ Aa ]                 (Ngăn Tùy biến: cỡ chữ A−/A+, bố cục, màu, Focus)
+//       5) [ ••• ]                (Ngăn Công cụ đọc: Đánh dấu, Từ đã lưu, Tách dòng…)
 //   * 1 panel inline khi bung, cao có giới hạn, đúng 1 panel/lần:
-//       Đọc | Công cụ đọc | Hiển thị
+//       Đọc | Công cụ đọc | Tùy biến
 //
 // Hợp đồng kỹ thuật:
 //   * KHÔNG AnimatedSize / AnimatedSlide / AnimatedOpacity / ClipRect trên
 //     cụm đáy (READ-TOOLBAR-001 v2: khối đen trên GPU Mali/Adreno).
 //     Bung/gộp = build điều kiện, đổi cây widget tức thời.
-//   * Không tự gọi translateAll() — phát đi qua `startReadPlayback` (P0).
+//   * READ-TRANSLATE-003 (owner 2026-11-24): nút Dịch ĐƯỢC phép tự gọi
+//     `translateAll()` khi chưa có bản dịch, vì `translateAll` không `await`
+//     ở đây ⇒ P0 (Play không bị chặn bởi dịch) vẫn đúng. Phát sóng song ngữ
+//     vẫn đi qua `startReadPlayback` như cũ.
 //   * Mọi nhãn đi qua `context.uiText` (quy tắc vàng #5).
+
+import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_spacing.dart';
+import 'package:in4up/features/tts/reader_voice_preference.dart';
+import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:provider/provider.dart';
 
 import '../../../features/translation/translation_display_mode.dart';
@@ -29,7 +40,7 @@ import '../../../providers/text_provider.dart';
 import '../controllers/read_mode_controller.dart';
 import '../services/playback_controller.dart';
 import '../services/read_text_action_runner.dart';
-import '../sheets/read_settings_sheet.dart';
+import '../sheets/auto_split_sheet.dart';
 import '../sheets/segments_list_sheet.dart';
 import 'read_display_controls.dart';
 import 'read_text_action_hooks.dart';
@@ -45,6 +56,7 @@ class ReadBottomDock extends StatelessWidget {
     required this.showWordlistPanel,
     required this.onToggleWordlist,
     required this.onOpenSource,
+    this.onOpenReadLibrary,
   });
 
   final ReadChromeLayout layout;
@@ -54,6 +66,34 @@ class ReadBottomDock extends StatelessWidget {
   final VoidCallback onToggleWordlist;
   final VoidCallback? onOpenSource;
 
+  /// PSRC-246 — lối VỀ thư viện đọc thật (3 tab Gần đây/Cloud/Thiết bị).
+  /// Có mặt ⇒ chip trong panel «Công cụ đọc» nói «Về thư viện đọc» thay cho
+  /// «Mở nguồn» (hai lối mở cùng một drawer là trùng nhau).
+  final VoidCallback? onOpenReadLibrary;
+
+  void _togglePanelSlot(
+    BuildContext context, {
+    required ReadDockPanel targetPanel,
+    required ReadModeController controller,
+  }) {
+    SafeHaptics.selectionClick();
+    if (targetPanel == ReadDockPanel.display && layout.displayHidden) {
+      if (layout.lastPanel == ReadDockPanel.display) {
+        onLayoutChanged(layout.copyWith(lastPanel: ReadDockPanel.audio));
+      }
+      showReadDisplaySheet(context, controller: controller);
+      return;
+    }
+    final isSameOpen =
+        layout.toolsExpanded && layout.lastPanel == targetPanel;
+    onLayoutChanged(layout.copyWith(
+      toolsState: isSameOpen
+          ? ReadChromeGroupState.collapsed
+          : ReadChromeGroupState.expanded,
+      lastPanel: targetPanel,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (layout.toolsHidden) return const SizedBox.shrink();
@@ -62,12 +102,16 @@ class ReadBottomDock extends StatelessWidget {
     final playback = context.watch<PlaybackController>();
     final controller = context.watch<ReadModeController>();
     final playing = playback.isRunning || tp.isTtsActive;
+    final compactWidth = MediaQuery.sizeOf(context).width < 360;
+    final toolsActive = (layout.toolsExpanded &&
+            layout.lastPanel == ReadDockPanel.tools) ||
+        showWordlistPanel;
 
     return Container(
       key: const Key('read-bottom-dock'),
       decoration: const BoxDecoration(
-        color: Color(0xFF0D1520),
-        border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
+        color: AppColors.surfaceElevated,
+        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
       ),
       child: SafeArea(
         top: false,
@@ -75,7 +119,7 @@ class ReadBottomDock extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Thanh tiến độ đọc (thay _ReadingProgressBar của ReadBottomBar).
+            // Thanh tiến độ đọc mảnh tinh tế kiểu Apple Books.
             LinearProgressIndicator(
               value: controller.readingProgress,
               backgroundColor: Colors.white.withValues(alpha: 0.05),
@@ -88,143 +132,147 @@ class ReadBottomDock extends StatelessWidget {
               ),
               minHeight: 3,
             ),
-            // ── Hàng chính: LUÔN có, kể cả khi chrome phía trên smart-hide ──
-            Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const ClampingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _PlayPill(
-                          playing: playing,
-                          layout: layout,
-                        ),
-                        const SizedBox(width: 4),
-                        _DockIcon(
-                          icon: Icons.text_decrease,
-                          tooltip: context.uiText('Cỡ chữ'),
-                          onTap: () => tp.setFontSize(tp.fontSize - 2),
-                        ),
-                        _DockIcon(
-                          icon: Icons.text_increase,
-                          tooltip: context.uiText('Cỡ chữ'),
-                          onTap: () => tp.setFontSize(tp.fontSize + 2),
-                        ),
-                        _DockIcon(
-                          icon: Icons.translate,
-                          tooltip: context.uiText('Dịch'),
-                          active: tp.showTranslation,
-                          onTap: () => tp.setTranslationDisplayMode(
-                            tp.showTranslation
-                                ? TranslationDisplayMode.hidden
-                                : TranslationDisplayMode.stackedBelow,
-                          ),
-                        ),
-                        // READ-UI-121: `Icons.abc` vẽ đúng 3 chữ "ABC" ⇒
-                        // owner đọc nhầm thành chế độ bảng chữ cái. Thanh cũ
-                        // (`ReadBottomBar`) đã dùng textIcon 'IPA'; dock phải
-                        // cùng một nhãn để 2 bố cục không lệch nhau.
-                        _DockIcon(
-                          icon: Icons.abc,
-                          textIcon: 'IPA',
-                          tooltip: context.uiText('Phiên âm / IPA'),
-                          active: tp.ipaDisplayMode != IpaDisplayMode.hidden,
-                          onTap: () => tp.cycleIpaDisplayMode(),
-                        ),
-                        _DockIcon(
-                          icon: Icons.bookmark_border,
-                          tooltip: context.uiText('Đánh dấu'),
-                          badge: tp.segments.isEmpty
-                              ? null
-                              : '${tp.segments.length}',
-                          onTap: () => SegmentsListSheet.show(context),
-                        ),
-                        _DockIcon(
-                          icon: showWordlistPanel
-                              ? Icons.view_sidebar
-                              : Icons.view_sidebar_outlined,
-                          tooltip: context.uiText('Từ đã lưu'),
-                          active: showWordlistPanel,
-                          onTap: onToggleWordlist,
-                        ),
-                      ],
+            if (playing) const ReaderPlaybackLabel(TtsReader.read),
+
+            // ── Hàng chính 5 cụm cố định chuẩn Apple HIG (KHÔNG cuộn ngang) ──
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compactWidth ? 6 : 10,
+                vertical: 3,
+              ),
+              child: Row(
+                children: [
+                  // 1) Cụm Phát + Mở ngăn Âm thanh (Split Pill chuẩn Apple)
+                  _PlaySplitPill(
+                    playing: playing,
+                    layout: layout,
+                    compact: compactWidth,
+                    audioPanelOpen: layout.toolsExpanded &&
+                        layout.lastPanel == ReadDockPanel.audio,
+                    onExpandTap: () {
+                      SafeHaptics.selectionClick();
+                      if (layout.toolsExpanded &&
+                          layout.lastPanel == ReadDockPanel.audio) {
+                        onLayoutChanged(layout.collapsedTools(
+                          panel: ReadDockPanel.audio,
+                          open: false,
+                        ));
+                      } else {
+                        onLayoutChanged(layout.copyWith(
+                          toolsState: ReadChromeGroupState.expanded,
+                          lastPanel: ReadDockPanel.audio,
+                        ));
+                      }
+                    },
+                  ),
+                  const Spacer(),
+
+                  // 2) Bản dịch song ngữ — MỘT nút, BA trạng thái (READ-TRANSLATE-003):
+                  //    • chưa có bản dịch  → bấm: dịch ngay + hiện (1 chạm = 2 việc)
+                  //    • đã dịch, đang ẩn  → bấm: hiện tức thì, KHÔNG gọi engine lại
+                  //    • đang hiện         → bấm: ẩn, giữ bản dịch trong bộ nhớ
+                  //    Nhấn giữ ở mọi trạng thái = bật/tắt «luyện nghe» (làm mờ).
+                  // Trạng thái phải đọc được bằng MẮT không cần màu: huy hiệu chấm
+                  // jade = đã có bản dịch; gạch chân đậm = đang hiện.
+                  _DockIcon(
+                    widgetKey: const Key('read-bottom-dock-translate'),
+                    icon: Icons.translate_rounded,
+                    tooltip: context.uiText(tp.showTranslation
+                        ? 'Ẩn bản dịch'
+                        : tp.translatedLineCount > 0
+                            ? 'Hiện bản dịch'
+                            : 'Dịch'),
+                    active: tp.showTranslation,
+                    // Huy hiệu chấm: có bản dịch trong bộ nhớ nhưng đang ẩn.
+                    badge: (!tp.showTranslation && tp.translatedLineCount > 0)
+                        ? '•'
+                        : null,
+                    badgeColor: AppColors.jade,
+                    underline: tp.showTranslation,
+                    onTap: () {
+                      if (tp.showTranslation) {
+                        tp.setTranslationDisplayMode(
+                          TranslationDisplayMode.hidden,
+                        );
+                        return;
+                      }
+                      // Còn ẩn: nếu đã có bản dịch thì chỉ cần HIỆN — không
+                      // đụng engine. Chưa có thì dịch (không await: P0 vẫn
+                      // đúng, Play không bị chặn bởi bản dịch).
+                      if (tp.translatedLineCount == 0) {
+                        unawaited(tp.translateAll());
+                      }
+                      tp.setTranslationDisplayMode(
+                        TranslationDisplayMode.stackedBelow,
+                      );
+                    },
+                    onLongPress: () {
+                      if (!tp.showTranslation) {
+                        tp.setTranslationDisplayMode(
+                          TranslationDisplayMode.stackedBelow,
+                        );
+                        tp.setBlurTranslations(true);
+                      } else {
+                        tp.setBlurTranslations(!tp.blurTranslations);
+                      }
+                    },
+                  ),
+                  SizedBox(width: compactWidth ? 2 : 6),
+
+                  // 3) Phiên âm IPA (READ-UI-121: giữ nhãn chữ 'IPA' rõ nghĩa)
+                  _DockIcon(
+                    widgetKey: const Key('read-bottom-dock-ipa'),
+                    icon: Icons.abc,
+                    textIcon: 'IPA',
+                    tooltip: context.uiText('Phiên âm / IPA'),
+                    active: tp.ipaDisplayMode != IpaDisplayMode.hidden,
+                    onTap: () => tp.cycleIpaDisplayMode(),
+                  ),
+                  SizedBox(width: compactWidth ? 2 : 6),
+
+                  // 4) Aa — Giao diện chữ & Bố cục chuẩn Apple Books
+                  _DockIcon(
+                    widgetKey: const Key('read-bottom-dock-display'),
+                    icon: Icons.text_fields_rounded,
+                    textIcon: 'Aa',
+                    tooltip: context.uiText('Tùy biến'),
+                    active: layout.toolsExpanded &&
+                        layout.lastPanel == ReadDockPanel.display,
+                    onTap: () => _togglePanelSlot(
+                      context,
+                      targetPanel: ReadDockPanel.display,
+                      controller: controller,
                     ),
                   ),
-                ),
-                // READ-UI-121: 1 chạm tới đúng panel «Hiển thị» — khôi phục
-                // «Không màu / Bôi nhiều chữ / Đồng bộ tự động / ? / Focus»
-                // mà READ-UI-120 đã giấu sau 2 lớp (bung dock → chọn tab).
-                // Icon nằm NGOÀI vùng cuộn nên máy 320px vẫn thấy đường vào.
-                _DockIcon(
-                  widgetKey: const Key('read-bottom-dock-display'),
-                  icon: Icons.tune_rounded,
-                  tooltip: context.uiText('Tùy biến chữ'),
-                  active: layout.toolsExpanded &&
-                      layout.lastPanel == ReadDockPanel.display,
-                  onTap: () {
-                    SafeHaptics.selectionClick();
-                    if (layout.displayHidden) {
-                      // Nhóm Hiển thị bị Ẩn ⇒ tab của nó cũng mất. Đưa panel
-                      // về «Đọc» (tránh panel trống) rồi mở sheet dùng chung
-                      // (vẫn có controller ⇒ đủ auto-sync/Focus).
-                      if (layout.lastPanel == ReadDockPanel.display) {
-                        onLayoutChanged(
-                            layout.copyWith(lastPanel: ReadDockPanel.audio));
-                      }
-                      showReadDisplaySheet(context, controller: controller);
-                      return;
-                    }
-                    final openDisplay = !(layout.toolsExpanded &&
-                        layout.lastPanel == ReadDockPanel.display);
-                    onLayoutChanged(layout.copyWith(
-                      toolsState: openDisplay
-                          ? ReadChromeGroupState.expanded
-                          : ReadChromeGroupState.collapsed,
-                      lastPanel: ReadDockPanel.display,
-                    ));
-                  },
-                ),
-                // Mũi tên cố định: KHÔNG nằm trong vùng cuộn ⇒ trên máy nhỏ
-                // vẫn thấy rõ lối vào phần tùy biến (fix cảm nhận "chỉ phát
-                // 1 dòng rồi tùy chỉnh biến mất").
-                _DockIcon(
-                  widgetKey: const Key('read-bottom-dock-expand'),
-                  icon: layout.toolsExpanded
-                      ? Icons.keyboard_arrow_down_rounded
-                      : Icons.keyboard_arrow_up_rounded,
-                  tooltip: context.uiText(
-                    layout.toolsExpanded ? 'Thu gọn' : 'Mở rộng',
+                  SizedBox(width: compactWidth ? 2 : 6),
+
+                  // 5) ••• — Công cụ học sâu, Đánh dấu & Từ đã lưu
+                  _DockIcon(
+                    widgetKey: const Key('read-bottom-dock-tools'),
+                    icon: Icons.more_horiz_rounded,
+                    tooltip: context.uiText('Công cụ đọc'),
+                    active: toolsActive,
+                    badge: tp.segments.isEmpty ? null : '${tp.segments.length}',
+                    onTap: () => _togglePanelSlot(
+                      context,
+                      targetPanel: ReadDockPanel.tools,
+                      controller: controller,
+                    ),
                   ),
-                  active: layout.toolsExpanded,
-                  onTap: () {
-                    SafeHaptics.selectionClick();
-                    var panel = layout.lastPanel;
-                    if (layout.displayExpanded) {
-                      panel = ReadDockPanel.display;
-                    }
-                    if (layout.displayHidden &&
-                        panel == ReadDockPanel.display) {
-                      panel = ReadDockPanel.audio;
-                    }
-                    onLayoutChanged(layout.collapsedTools(
-                      panel: panel,
-                      open: !layout.toolsExpanded,
-                    ));
-                  },
-                ),
-              ],
+                ],
+              ),
             ),
+
             // ── Panel inline: build ĐIỀU KIỆN, không animation ──
             if (layout.toolsExpanded)
               _DockPanel(
                 layout: layout,
                 onLayoutChanged: onLayoutChanged,
                 textActionCallbacks: textActionCallbacks,
+                showWordlistPanel: showWordlistPanel,
+                onToggleWordlist: onToggleWordlist,
                 onOpenSource: onOpenSource,
+                onOpenReadLibrary: onOpenReadLibrary,
               ),
           ],
         ),
@@ -234,74 +282,159 @@ class ReadBottomDock extends StatelessWidget {
 }
 
 // ══════════════════════════════════════════════════════════════
-// PLAY PILL — một cửa vào duy nhất cho cả 2 phạm vi TTS
+// PLAY SPLIT PILL — Phát/Dừng + chỉ báo phạm vi + mở ngăn Đọc
 // ══════════════════════════════════════════════════════════════
 
-class _PlayPill extends StatelessWidget {
-  const _PlayPill({required this.playing, required this.layout});
+class _PlaySplitPill extends StatelessWidget {
+  const _PlaySplitPill({
+    required this.playing,
+    required this.layout,
+    required this.compact,
+    required this.audioPanelOpen,
+    required this.onExpandTap,
+  });
 
   final bool playing;
   final ReadChromeLayout layout;
+  final bool compact;
+  final bool audioPanelOpen;
+  final VoidCallback onExpandTap;
 
   @override
   Widget build(BuildContext context) {
     final tp = context.read<TextProvider>();
-    final label = context.uiText(playing ? 'Dừng' : 'Đọc');
-    return Tooltip(
-      message: context.uiText(
-        playing
-            ? 'Đang đọc — chạm để dừng'
-            : (layout.readsWholeDocument
-                ? 'Cả bài'
-                : 'Đọc dòng hiện tại'),
-      ),
-      child: Material(
+    final scopeTag = context.uiText(
+      layout.readsWholeDocument ? 'Cả bài' : '1 dòng',
+    );
+    final playLabel = context.uiText(playing ? 'Dừng' : 'Đọc');
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+      decoration: BoxDecoration(
         color: playing
             ? const Color(0xFF6C63FF).withValues(alpha: 0.24)
-            : const Color(0xFF6C63FF).withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          key: const Key('read-bottom-dock-play'),
-          borderRadius: BorderRadius.circular(18),
-          onTap: () async {
-            SafeHaptics.mediumImpact();
-            if (playing) {
-              // Dừng MỌI phiên TTS (cả preview lẫn cả bài).
-              await toggleReadPlayback(context, layout: layout);
-              return;
-            }
-            if (layout.readsWholeDocument) {
-              await startReadPlayback(context, layout: layout);
-            } else {
-              await tp.speakCurrentLine();
-            }
-          },
-          onLongPress: () => showPlaybackPresetSheet(context),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  playing
-                      ? Icons.stop_circle_outlined
-                      : Icons.record_voice_over,
-                  size: 16,
-                  color: const Color(0xFFB8B5FF),
+            : const Color(0xFF6C63FF).withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: (playing || audioPanelOpen)
+              ? const Color(0xFF6C63FF).withValues(alpha: 0.55)
+              : Colors.white.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: context.uiText(
+              playing
+                  ? 'Đang đọc — chạm để dừng'
+                  : (layout.readsWholeDocument
+                      ? 'Cả bài'
+                      : 'Đọc dòng hiện tại'),
+            ),
+            child: InkWell(
+              key: const Key('read-bottom-dock-play'),
+              borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(22),
+              ),
+              onTap: () async {
+                SafeHaptics.mediumImpact();
+                if (playing) {
+                  await toggleReadPlayback(context, layout: layout);
+                  return;
+                }
+                if (layout.readsWholeDocument) {
+                  await startReadPlayback(context, layout: layout);
+                } else {
+                  await tp.speakCurrentLine();
+                }
+              },
+              onLongPress: () => showPlaybackPresetSheet(context),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 10 : 12,
+                  8,
+                  compact ? 6 : 8,
+                  8,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFFB8B5FF),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      playing
+                          ? Icons.stop_circle_outlined
+                          : Icons.play_arrow_rounded,
+                      size: 18,
+                      color: const Color(0xFFB8B5FF),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      playLabel,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (!compact) ...[
+                      const SizedBox(width: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          scopeTag,
+                          style: const TextStyle(
+                            color: Color(0xFFB8B5FF),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
+          Container(
+            width: 1,
+            height: 20,
+            color: Colors.white.withValues(alpha: 0.12),
+          ),
+          Tooltip(
+            message: context.uiText(
+              layout.toolsExpanded ? 'Thu gọn' : 'Mở rộng',
+            ),
+            child: InkWell(
+              key: const Key('read-bottom-dock-expand'),
+              borderRadius: const BorderRadius.horizontal(
+                right: Radius.circular(22),
+              ),
+              onTap: onExpandTap,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 7 : 9,
+                  vertical: 8,
+                ),
+                child: Icon(
+                  audioPanelOpen
+                      ? Icons.keyboard_arrow_down_rounded
+                      : Icons.keyboard_arrow_up_rounded,
+                  size: 18,
+                  color: audioPanelOpen
+                      ? const Color(0xFFB8B5FF)
+                      : Colors.white70,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -316,18 +449,24 @@ class _DockPanel extends StatelessWidget {
     required this.layout,
     required this.onLayoutChanged,
     required this.textActionCallbacks,
+    required this.showWordlistPanel,
+    required this.onToggleWordlist,
     required this.onOpenSource,
+    this.onOpenReadLibrary,
   });
 
   final ReadChromeLayout layout;
   final ValueChanged<ReadChromeLayout> onLayoutChanged;
   final ReadTextActionCallbacks textActionCallbacks;
+  final bool showWordlistPanel;
+  final VoidCallback onToggleWordlist;
   final VoidCallback? onOpenSource;
+  final VoidCallback? onOpenReadLibrary;
 
   @override
   Widget build(BuildContext context) {
     final maxHeight =
-        (MediaQuery.sizeOf(context).height * 0.42).clamp(160.0, 320.0);
+        (MediaQuery.sizeOf(context).height * 0.44).clamp(168.0, 340.0);
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight.toDouble()),
       child: Container(
@@ -346,7 +485,7 @@ class _DockPanel extends StatelessWidget {
             ),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                 child: _panelContent(context),
               ),
             ),
@@ -366,7 +505,10 @@ class _DockPanel extends StatelessWidget {
       case ReadDockPanel.tools:
         return _ToolsPanel(
           textActionCallbacks: textActionCallbacks,
+          showWordlistPanel: showWordlistPanel,
+          onToggleWordlist: onToggleWordlist,
           onOpenSource: onOpenSource,
+          onOpenReadLibrary: onOpenReadLibrary,
         );
       case ReadDockPanel.display:
         if (layout.displayHidden) return const SizedBox.shrink();
@@ -375,7 +517,6 @@ class _DockPanel extends StatelessWidget {
           onLayoutChanged: onLayoutChanged,
         );
     }
-    // Phòng thủ: nếu sau này thêm panel mới mà quên case, không crash màn Đọc.
     return const SizedBox.shrink();
   }
 }
@@ -391,16 +532,15 @@ class _PanelTabs extends StatelessWidget {
     const entries = <ReadDockPanel, String>{
       ReadDockPanel.audio: 'Đọc',
       ReadDockPanel.tools: 'Công cụ đọc',
-      ReadDockPanel.display: 'Hiển thị',
+      // PSRC-235: «Hiển thị» → «Tùy biến» (hết trùng tên với sheet/popup).
+      ReadDockPanel.display: 'Tùy biến',
     };
-    // Nhóm «Thông tin & Hiển thị» bị Ẩn ⇒ tab của nó cũng biến mất, nhưng
-    // 2 tab kia vẫn hoạt động (3 nhóm độc lập, không ẩn cả dock).
     final tabs = entries.entries
         .where((entry) =>
             entry.key != ReadDockPanel.display || !layout.displayHidden)
         .toList(growable: false);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
       child: Row(
         children: [
           for (final entry in tabs) ...[
@@ -415,6 +555,24 @@ class _PanelTabs extends StatelessWidget {
               ),
             ),
           ],
+          const SizedBox(width: 4),
+          Tooltip(
+            message: context.uiText('Thu gọn'),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onLayoutChanged(
+                layout.collapsedTools(panel: layout.lastPanel, open: false),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(6),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 16,
+                  color: Colors.white54,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -437,7 +595,7 @@ class _PanelTab extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
           color: selected
               ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
@@ -457,7 +615,7 @@ class _PanelTab extends StatelessWidget {
           style: TextStyle(
             color: selected ? Colors.white : Colors.white54,
             fontSize: 11,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
       ),
@@ -516,9 +674,6 @@ class _AudioPanel extends StatelessWidget {
             layout.copyWith(autoTranslateOnBilingual: v),
           ),
         ),
-        // READ-UI-121 — theo ngữ cảnh: chỉ khi đang phát CẢ BÀI mới cần
-        // bật/tắt tự cuộn ngay tại panel âm thanh. Lúc rảnh, công tắc vẫn
-        // có trong panel «Hiển thị» / sheet Hiển thị (dùng chung 1 state).
         if (playback.isRunning)
           SwitchListTile(
             dense: true,
@@ -529,13 +684,11 @@ class _AudioPanel extends StatelessWidget {
             ),
             subtitle: Text(
               context.uiText('Tự cuộn theo dòng đang đọc; tắt để cuộn tay.'),
-              style: const TextStyle(color: Colors.white38, fontSize: 10),
+              style: const TextStyle(color: Colors.white54, fontSize: 11),
             ),
             value: controller.autoSyncEnabled,
             onChanged: (_) => controller.toggleAutoSync(),
           ),
-        // Thanh cũ, nhưng KHÔNG vẽ hàng nút chính (dock đã có pill «Đọc»)
-        // và bung sẵn pattern builder. Tốc độ/ preset/ chế độ đều ở đây.
         SmartPlaybackBar(
           showMainRow: false,
           forceExpanded: true,
@@ -546,16 +699,22 @@ class _AudioPanel extends StatelessWidget {
   }
 }
 
-// ── Panel Công cụ: 5 nút context + dòng «Áp dụng cho» + thanh dịch ──
+// ── Panel Công cụ: Đánh dấu + Từ đã lưu + Nguồn + Tách dòng + Thao tác câu ──
 
 class _ToolsPanel extends StatelessWidget {
   const _ToolsPanel({
     required this.textActionCallbacks,
+    required this.showWordlistPanel,
+    required this.onToggleWordlist,
     required this.onOpenSource,
+    this.onOpenReadLibrary,
   });
 
   final ReadTextActionCallbacks textActionCallbacks;
+  final bool showWordlistPanel;
+  final VoidCallback onToggleWordlist;
   final VoidCallback? onOpenSource;
+  final VoidCallback? onOpenReadLibrary;
 
   @override
   Widget build(BuildContext context) {
@@ -576,26 +735,93 @@ class _ToolsPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // READ-ACT-001: feedback bắt buộc — dời xuống dock thì phải dời
-        // theo, nếu không người dùng không biết đang dịch đoạn nào.
-        Text(
-          '${context.uiText('Áp dụng cho')}: $scope — $preview',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white54, fontSize: 10),
-        ),
-        const SizedBox(height: 6),
+        if (target != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  target.fromSelection
+                      ? Icons.select_all_rounded
+                      : Icons.short_text_rounded,
+                  size: 14,
+                  color: const Color(0xFF80DEEA),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${context.uiText('Áp dụng cho')} $scope: $preview',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
         Wrap(
           spacing: 6,
           runSpacing: 4,
           children: [
-            if (onOpenSource != null)
+            ActionChip(
+              key: const Key('read-dock-bookmarks'),
+              avatar: Icon(
+                tp.segments.isEmpty
+                    ? Icons.bookmark_border_rounded
+                    : Icons.bookmark_rounded,
+                size: 14,
+                color: tp.segments.isEmpty ? Colors.white70 : Colors.amber,
+              ),
+              label: Text(
+                tp.segments.isEmpty
+                    ? context.uiText('Đánh dấu')
+                    : '${context.uiText('Đánh dấu')} (${tp.segments.length})',
+              ),
+              onPressed: () => SegmentsListSheet.show(context),
+            ),
+            ChoiceChip(
+              key: const Key('read-dock-wordlist'),
+              avatar: Icon(
+                showWordlistPanel
+                    ? Icons.view_sidebar_rounded
+                    : Icons.view_sidebar_outlined,
+                size: 14,
+                color: showWordlistPanel
+                    ? const Color(0xFFB8B5FF)
+                    : Colors.white70,
+              ),
+              label: Text(context.uiText('Từ đã lưu')),
+              selected: showWordlistPanel,
+              onSelected: (_) => onToggleWordlist(),
+            ),
+            if (onOpenReadLibrary != null)
+              ActionChip(
+                key: const Key('read-dock-open-library'),
+                avatar: const Icon(Icons.library_books_outlined,
+                    size: 13, color: Colors.white70),
+                label: Text(context.uiText('Về thư viện đọc')),
+                onPressed: onOpenReadLibrary,
+              )
+            else if (onOpenSource != null)
               ActionChip(
                 avatar: const Icon(Icons.open_in_new_rounded,
                     size: 13, color: Colors.white70),
                 label: Text(context.uiText('Mở nguồn')),
                 onPressed: onOpenSource,
               ),
+            ActionChip(
+              key: const Key('read-dock-auto-split'),
+              avatar: const Icon(Icons.auto_fix_high,
+                  size: 13, color: Colors.white70),
+              label: Text(context.uiText('Tách dòng tự động')),
+              onPressed: () => showAutoSplitSheet(context),
+            ),
           ],
         ),
         if (target != null)
@@ -604,14 +830,231 @@ class _ToolsPanel extends StatelessWidget {
             callbacks: textActionCallbacks,
           ),
         const SizedBox(height: 8),
-        // TranslationToolbar chuyển từ tầng chrome TRÊN xuống panel.
         const TranslationToolbar(),
       ],
     );
   }
 }
 
-// ── Panel Hiển thị: cấu hình khung đọc (không tác động lên chữ) ──
+// ── Thanh Cỡ chữ chuẩn Apple Books (A− [ 18pt ] A+) ──
+
+class _AppleBooksFontStepper extends StatelessWidget {
+  const _AppleBooksFontStepper({required this.tp});
+
+  final TextProvider tp;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = tp.fontSize.round();
+    return Container(
+      key: const Key('read-dock-font-stepper'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.format_size_rounded,
+            size: 15,
+            color: Colors.white.withValues(alpha: 0.6),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            context.uiText('Cỡ chữ'),
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const Spacer(),
+          _FontStepButton(
+            widgetKey: const Key('read-dock-font-decrease'),
+            label: 'A−',
+            fontSize: 12,
+            tooltip: context.uiText('Giảm cỡ chữ'),
+            onTap: () => tp.setFontSize(tp.fontSize - 2),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              '${size}pt',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          _FontStepButton(
+            widgetKey: const Key('read-dock-font-increase'),
+            label: 'A+',
+            fontSize: 15,
+            tooltip: context.uiText('Tăng cỡ chữ'),
+            onTap: () => tp.setFontSize(tp.fontSize + 2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FontStepButton extends StatelessWidget {
+  const _FontStepButton({
+    required this.label,
+    required this.fontSize,
+    required this.tooltip,
+    required this.onTap,
+    this.widgetKey,
+  });
+
+  final String label;
+  final double fontSize;
+  final String tooltip;
+  final VoidCallback onTap;
+  final Key? widgetKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        key: widgetKey,
+        borderRadius: BorderRadius.circular(8),
+        onTap: () {
+          SafeHaptics.selectionClick();
+          onTap();
+        },
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 40),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: fontSize,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Chip «Bố cục đọc» thường trực (AUDIT v1.30.1 mục 6) ──
+
+/// READ-FONT-001 — hai kiểu chữ đã đóng gói sẵn, chọn được ngay trong lúc đọc.
+///
+/// Vì sao nằm ở panel «Tùy biến» chứ không phải Cài đặt: đổi font là quyết
+/// định *thị giác*, phải thấy chữ đổi ngay bên trên. Vào Cài đặt rồi quay ra
+/// là mất ngữ cảnh đọc.
+class _ReadFontFamilyPicker extends StatelessWidget {
+  const _ReadFontFamilyPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final tp = context.watch<TextProvider>();
+    return Row(
+      children: [
+        Text(
+          context.uiText('Kiểu chữ'),
+          style: const TextStyle(color: Colors.white54, fontSize: 11),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            children: [
+              for (final family in ReadFontFamily.values)
+                ChoiceChip(
+                  label: Text(
+                    family == ReadFontFamily.serif
+                        ? context.uiText('Có chân')
+                        : context.uiText('Không chân'),
+                    // Nhãn tự vẽ bằng chính font đó — thấy trước khi chọn.
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontFamily: family.fontFamily,
+                    ),
+                  ),
+                  selected: tp.readFontFamily == family,
+                  onSelected: (_) {
+                    SafeHaptics.selectionClick();
+                    tp.setReadFontFamily(family);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReadLayoutQuickChips extends StatelessWidget {
+  const _ReadLayoutQuickChips({required this.controller});
+
+  final ReadModeController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final tp = context.watch<TextProvider>();
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ChoiceChip(
+          avatar: const Icon(Icons.menu_book_rounded,
+              size: 13, color: Colors.white70),
+          label: Text(context.uiText('Đọc song ngữ')),
+          selected: tp.translationDisplayMode ==
+                  TranslationDisplayMode.stackedBelow &&
+              !tp.blurTranslations,
+          onSelected: (_) {
+            tp.setTranslationDisplayMode(TranslationDisplayMode.stackedBelow);
+            tp.setBlurTranslations(false);
+            controller.setSingleLineMode(false);
+          },
+        ),
+        ChoiceChip(
+          avatar: const Icon(Icons.headphones_rounded,
+              size: 13, color: Colors.white70),
+          label: Text(context.uiText('Luyện nghe')),
+          selected: tp.blurTranslations,
+          onSelected: (_) {
+            tp.setTranslationDisplayMode(TranslationDisplayMode.stackedBelow);
+            tp.setBlurTranslations(true);
+            if (!controller.autoSyncEnabled) controller.toggleAutoSync();
+          },
+        ),
+        ChoiceChip(
+          avatar: const Icon(Icons.view_agenda_outlined,
+              size: 13, color: Colors.white70),
+          label: Text(context.uiText('Một dòng')),
+          selected: controller.singleLineMode,
+          onSelected: (value) => controller.setSingleLineMode(value),
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.tune, size: 13, color: Colors.white70),
+          label: Text(context.uiText('Bố cục đọc')),
+          onPressed: () =>
+              showReadDisplaySheet(context, controller: controller),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Panel Tùy biến (Aa): Cỡ chữ + Bố cục + Chữ & Màu + Khung đọc ──
 
 class _DisplayPanel extends StatelessWidget {
   const _DisplayPanel({required this.layout, required this.onLayoutChanged});
@@ -621,35 +1064,20 @@ class _DisplayPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tp = context.watch<TextProvider>();
     final controller = context.watch<ReadModeController>();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            ActionChip(
-              avatar: const Icon(Icons.view_quilt_outlined,
-                  size: 13, color: Colors.white70),
-              label: Text(context.uiText('Hiển thị')),
-              onPressed: () => showReadDisplaySheet(
-                context,
-                controller: controller,
-              ),
-            ),
-            ActionChip(
-              avatar: const Icon(Icons.tune, size: 13, color: Colors.white70),
-              label: Text(context.uiText('Cài đặt')),
-              onPressed: () => ReadSettingsSheet.show(context),
-            ),
-          ],
-        ),
+        _AppleBooksFontStepper(tp: tp),
         const SizedBox(height: 8),
-        // READ-UI-121: các nút tùy biến chữ + «?» + Focus + Đồng bộ tự động
-        // sống ở đúng nhóm «Thông tin & Hiển thị», cùng một cụm với sheet
-        // Hiển thị cạnh ⚡ (không tạo bản sao state).
+        // READ-FONT-001 — chọn font vùng đọc. Chỉ 2 lựa chọn vì app chỉ đóng
+        // gói 2 font; một lựa chọn "chết" trong menu còn tệ hơn không có menu.
+        const _ReadFontFamilyPicker(),
+        const SizedBox(height: 8),
+        _ReadLayoutQuickChips(controller: controller),
+        const SizedBox(height: 8),
         ReadDisplayControls(controller: controller),
         const SizedBox(height: 6),
         Text(
@@ -696,15 +1124,18 @@ class _DisplayPanel extends StatelessWidget {
   }
 }
 
-// ── Nút icon gọn ────────────────────────────────────────────────
+// ── Nút icon chuẩn 44×44pt Apple HIG ────────────────────────────
 
 class _DockIcon extends StatelessWidget {
   const _DockIcon({
     required this.icon,
     required this.tooltip,
     required this.onTap,
+    this.onLongPress,
     this.active = false,
     this.badge,
+    this.badgeColor,
+    this.underline = false,
     this.widgetKey,
     this.textIcon,
   });
@@ -712,12 +1143,21 @@ class _DockIcon extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final bool active;
   final String? badge;
+
+  /// Màu huy hiệu. `null` ⇒ vàng hổ phách như bộ đếm segment (giữ nguyên
+  /// hành vi cũ); nút Dịch truyền jade để nói «đã có bản dịch».
+  final Color? badgeColor;
+
+  /// READ-TRANSLATE-003: gạch chân mảnh ngay dưới icon — dấu hiệu trạng thái
+  /// thứ hai không phụ thuộc màu (người mù màu / nắng ngoài trời). Dùng cho
+  /// nút Dịch: gạch = «bản dịch đang hiện».
+  final bool underline;
   final Key? widgetKey;
 
-  /// READ-UI-121: nhãn chữ thay cho icon (ví dụ `IPA` thay `Icons.abc`).
-  /// Giữ nguyên kích thước ô 19px để hàng dock không đổi chiều cao.
+  /// READ-UI-121 & PLAN-057: nhãn chữ thay cho icon (`IPA`, `Aa`).
   final String? textIcon;
 
   @override
@@ -726,68 +1166,132 @@ class _DockIcon extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         key: widgetKey,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         onTap: () {
           SafeHaptics.selectionClick();
           onTap();
         },
+        onLongPress: onLongPress == null
+            ? null
+            : () {
+                SafeHaptics.mediumImpact();
+                onLongPress!();
+              },
         child: Container(
-          padding: const EdgeInsets.all(7),
+          constraints: const BoxConstraints(
+            minWidth: AppSpacing.minTouchTarget,
+            minHeight: AppSpacing.minTouchTarget,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+                ? const Color(0xFF6C63FF).withValues(alpha: 0.20)
+                : Colors.white.withValues(alpha: 0.03),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: active
+                  ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                  : Colors.white.withValues(alpha: 0.05),
+            ),
           ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (textIcon != null)
-                SizedBox(
-                  height: 19,
-                  child: Center(
-                    child: Text(
-                      textIcon!,
-                      style: TextStyle(
-                        color: active
-                            ? const Color(0xFFB8B5FF)
-                            : Colors.white54,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (textIcon != null)
+                      SizedBox(
+                        height: 20,
+                        child: Center(
+                          child: Text(
+                            textIcon!,
+                            style: TextStyle(
+                              color: active
+                                  ? const Color(0xFFB8B5FF)
+                                  : Colors.white70,
+                              fontSize: textIcon == 'Aa' ? 13 : 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Icon(
+                        icon,
+                        size: 20,
+                        color:
+                            active ? const Color(0xFFB8B5FF) : Colors.white70,
                       ),
-                    ),
-                  ),
-                )
-              else
-                Icon(
-                  icon,
-                  size: 19,
-                  color: active ? const Color(0xFFB8B5FF) : Colors.white54,
-                ),
-              if (badge != null)
-                Positioned(
-                  top: -5,
-                  right: -6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: Colors.amber,
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: Text(
-                      badge!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 8,
-                        fontWeight: FontWeight.bold,
+                    if (badge != null)
+                      Positioned(
+                        top: -4,
+                        right: -6,
+                        child: _DockBadge(
+                          text: badge!,
+                          color: badgeColor ?? Colors.amber,
+                        ),
                       ),
-                    ),
+                  ],
+                ),
+                // READ-TRANSLATE-003: gạch chân = dấu hiệu trạng thái KHÔNG dựa
+                // vào màu. Luôn giữ chỗ (trong suốt khi tắt) để chiều cao dock
+                // không nhảy 4px khi bật/tắt bản dịch. Không AnimatedSize/
+                // ClipRect (READ-TOOLBAR-001).
+                Container(
+                  margin: const EdgeInsets.only(top: 2),
+                  width: 14,
+                  height: 2,
+                  decoration: BoxDecoration(
+                    color: underline ? AppColors.jade : Colors.transparent,
+                    borderRadius: BorderRadius.circular(1),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Huy hiệu nhỏ trên nút dock. Chuỗi 1 ký tự ⇒ chấm tròn gọn (nút Dịch dùng
+/// `•` để nói «đã có bản dịch, đang ẩn»); nhiều ký tự ⇒ viên thuốc như cũ
+/// (bộ đếm segment).
+class _DockBadge extends StatelessWidget {
+  const _DockBadge({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.runes.length == 1) {
+      return Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.surfaceElevated, width: 1.5),
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.black87,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
         ),
       ),
     );

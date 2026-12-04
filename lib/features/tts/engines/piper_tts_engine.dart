@@ -35,6 +35,10 @@ class PiperTtsEngine implements TtsEngine {
         'es-ES',
       ];
 
+  /// Lý do giọng Piper gần nhất bị từ chối (mã của bước khám giọng —
+  /// PSRC-187), `null` nếu lần nạp gần nhất thành công.
+  String? get lastVoiceProblem => _core.lastProblem;
+
   @override
   Future<bool> isAvailable() async {
     final voices = await SherpaPiperTtsCore.discoverVoices();
@@ -60,7 +64,7 @@ class PiperTtsEngine implements TtsEngine {
     final want = PiperVoicePrefs.normalizeLang(language);
     return voices
         .where((v) {
-          final lang = SherpaPiperTtsCore.langFromVoiceName(v.name);
+          final lang = _voiceLanguage(v);
           if (want.isEmpty) return true;
           if (lang.isEmpty) return true;
           return lang.toLowerCase() == want.toLowerCase() ||
@@ -71,9 +75,7 @@ class PiperTtsEngine implements TtsEngine {
           (v) => TtsVoice(
             id: v.name,
             name: v.name,
-            language: SherpaPiperTtsCore.langFromVoiceName(v.name).isEmpty
-                ? language
-                : SherpaPiperTtsCore.langFromVoiceName(v.name),
+            language: _voiceLanguage(v).isEmpty ? language : _voiceLanguage(v),
             gender: 'neural',
             engine: id,
             isNeural: true,
@@ -82,45 +84,71 @@ class PiperTtsEngine implements TtsEngine {
         .toList();
   }
 
+  /// Giọng THẬT sẽ dùng cho [language] — PSRC-230: `null` nghĩa là KHÔNG có
+  /// giọng Piper phù hợp, caller phải fallback engine khác thay vì đọc câu
+  /// tiếng Anh bằng giọng tiếng Việt.
+  ///
+  /// [TtsService] gọi hàm này TRƯỚC khi tổng hợp để (a) biết chắc giọng nào
+  /// đang đọc và (b) dùng đúng tên giọng đó làm một phần khoá cache.
+  Future<String?> resolveVoiceName(String language, {String? voiceId}) =>
+      _resolveVoiceName(language, voiceId);
+
+  /// Ngôn ngữ của một giọng: ưu tiên metadata `<name>.onnx.json`
+  /// (`language.code` / `espeak.voice` — PSRC-230), rồi mới đoán theo tên.
+  static String _voiceLanguage(PiperTtsVoice voice) =>
+      voice.languageCode.isNotEmpty
+          ? voice.languageCode
+          : SherpaPiperTtsCore.langFromVoiceName(voice.name);
+
   Future<String?> _resolveVoiceName(String language, String? voiceId) async {
     final voices = await SherpaPiperTtsCore.discoverVoices();
     if (voices.isEmpty) return null;
 
-    if (voiceId != null && voiceId.isNotEmpty) {
-      for (final v in voices) {
-        if (v.name == voiceId) return v.name;
-      }
+    // 1. Giọng người dùng chỉ định — CHỈ nhận khi đúng ngôn ngữ của câu.
+    //    (Bản cũ nhận bừa ⇒ chọn giọng Việt trong setting là mọi câu tiếng
+    //    Anh cũng đọc bằng giọng Việt.)
+    final explicit = (voiceId ?? '').trim();
+    bool compatible(PiperTtsVoice v) => PiperVoicePrefs.isVoiceCompatibleWithLanguage(
+        v.name, language, languageOfVoice: (_) => PiperVoicePrefs.normalizeLang(_voiceLanguage(v)));
+    for (final v in voices) {
+      if (v.name == explicit && compatible(v)) return v.name;
     }
 
+    // 2. Giọng đã lưu cho CHÍNH ngôn ngữ này (không rơi về giọng ngôn ngữ
+    //    khác — PSRC-230).
     final preferred = await PiperVoicePrefs.instance.voiceForLang(language);
     if (preferred != null) {
       for (final v in voices) {
-        if (v.name == preferred) return v.name;
+        if (v.name == preferred && compatible(v)) return v.name;
       }
     }
 
     final want = PiperVoicePrefs.normalizeLang(language);
     if (want.isNotEmpty) {
-      // 1. Khớp chính xác locale (e.g. `vi-VN` == `vi-VN`)
+      // 3. Khớp chính xác locale (e.g. `vi-VN` == `vi-VN`)
       for (final v in voices) {
-        final lang = SherpaPiperTtsCore.langFromVoiceName(v.name);
-        if (lang.toLowerCase() == want.toLowerCase()) return v.name;
-      }
-      // 2. Khớp mã ngôn ngữ 2 ký tự (e.g. `vi` == `vi`)
-      final short = want.split('-').first.toLowerCase();
-      for (final v in voices) {
-        final lang = SherpaPiperTtsCore.langFromVoiceName(v.name);
-        if (lang.isNotEmpty && lang.split('-').first.toLowerCase() == short) {
+        if (_voiceLanguage(v).toLowerCase() == want.toLowerCase()) {
           return v.name;
         }
       }
-      // 3. Fallback: nếu có voice không xác định locale (universal)
+      // 4. Khớp mã ngôn ngữ 2 ký tự (e.g. `vi` == `vi-VN`). `zh` KHÔNG dùng
+      //    chéo: giản thể và phồn thể là hai mặt chữ.
+      final short = want.split('-').first.toLowerCase();
+      if (short != 'zh') {
+        for (final v in voices) {
+          final lang = _voiceLanguage(v);
+          if (lang.isNotEmpty && lang.split('-').first.toLowerCase() == short) {
+            return v.name;
+          }
+        }
+      }
+      // 5. Giọng chưa rõ ngôn ngữ (tên không có mã) — lựa chọn cuối, tốt hơn
+      //    im lặng.
       for (final v in voices) {
-        final lang = SherpaPiperTtsCore.langFromVoiceName(v.name);
-        if (lang.isEmpty) return v.name;
+        if (_voiceLanguage(v).isEmpty) return v.name;
       }
 
-      // Không tìm thấy giọng Piper phù hợp với ngôn ngữ này → trả null để fallback sang engine khác
+      // Không có giọng Piper phù hợp ⇒ null để TtsService fallback engine kế.
       return null;
     }
 
@@ -170,8 +198,12 @@ class PiperTtsEngine implements TtsEngine {
     } catch (_) {}
     final ok = await _core.selectVoice(name);
     if (!ok) {
+      // PSRC-187: lý do cụ thể từ bước khám giọng (thiếu file espeak, model
+      // thiếu metadata sherpa-onnx, tokens sai…) thay cho câu đoán chung.
+      final problem = _core.lastProblem ?? 'unknown';
+      debugPrint('⛔ [TTS-NATIVE] Piper voice "$name" rejected: $problem');
       return TtsResult.failure(
-        error: 'Không nạp được giọng Piper $name (thiếu espeak-ng-data?)',
+        error: 'Piper voice "$name" cannot be loaded ($problem)',
         engine: name,
       );
     }

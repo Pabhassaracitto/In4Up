@@ -14,6 +14,7 @@
 // bộ/tên file gốc) để nút chuyển thành "Cài lại / Cập nhật".
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../models/dict_info.dart';
@@ -181,9 +182,9 @@ class _DictPackScreenState extends State<DictPackScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceElevated,
         title: Text(
           context.uiText('Tải bộ từ điển'),
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -349,7 +350,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -728,7 +729,7 @@ class _MetaChip extends StatelessWidget {
         label,
         style: TextStyle(
           color: color,
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
       ),

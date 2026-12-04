@@ -1,11 +1,16 @@
 // ignore_for_file: deprecated_member_use, use_build_context_synchronously
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../providers/text_provider.dart';
 import '../models/web_collection.dart';
 import '../../../services/vocab_batch/vocab_batch_models.dart';
+import '../services/web_bundle.dart';
 import '../web_reader_controller.dart';
 import 'web_extraction_batch_sheet.dart';
 
@@ -15,10 +20,14 @@ class WebReaderHomeView extends StatefulWidget {
   final WebReaderController controller;
   final ValueChanged<String> onNavigate;
 
+  /// PLAN-064 — Mở một bundle offline (đã install) trong WebReaderScreen.
+  final ValueChanged<String>? onOpenBundle;
+
   const WebReaderHomeView({
     super.key,
     required this.controller,
     required this.onNavigate,
+    this.onOpenBundle,
   });
 
   @override
@@ -29,6 +38,126 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
   _ReadingFeedFilter _feedFilter = _ReadingFeedFilter.all;
+
+  /// PLAN-064 — Danh sách bundle offline đã install.
+  List<WebBundleInfo> _bundles = const [];
+  bool _loadingBundles = false;
+  bool _importingBundle = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBundles();
+  }
+
+  Future<void> _loadBundles() async {
+    setState(() => _loadingBundles = true);
+    try {
+      final bundles = await WebBundleStore.instance.listBundles();
+      if (!mounted) return;
+      setState(() {
+        _bundles = bundles;
+        _loadingBundles = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingBundles = false);
+    }
+  }
+
+  /// PLAN-064 — Mở file picker cho gói web (.i4ubnd/.zip), trả path hoặc null.
+  Future<String?> _pickBundleFile() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: <String>['i4ubnd', 'zip'],
+    );
+    if (result == null || result.files.isEmpty) return null;
+    return result.files.first.path;
+  }
+
+  Future<void> _importBundle() async {
+    if (_importingBundle) return;
+    setState(() => _importingBundle = true);
+    final pickedPath = await _pickBundleFile();
+    final filePath = pickedPath;
+    if (filePath == null || filePath.isEmpty) {
+      if (mounted) setState(() => _importingBundle = false);
+      return;
+    }
+    try {
+      final info =
+          await WebBundleStore.instance.installFromZip(File(filePath));
+      if (!mounted) return;
+      await _loadBundles();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context
+                .uiText('Đã nhập gói web: {value0}')
+                .replaceAll('{value0}', info.title),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      _openBundle(info.directory);
+    } on FormatException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.uiText(
+              'Gói web không hợp lệ (thiếu manifest hoặc checksum sai).')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context
+              .uiText('Không nhập được gói web: {value0}')
+              .replaceAll('{value0}', filePath.split('/').last)),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _importingBundle = false);
+    }
+  }
+
+  void _openBundle(String directory) {
+    final callback = widget.onOpenBundle;
+    if (callback != null) {
+      callback(directory);
+    }
+  }
+
+  Future<void> _deleteBundle(WebBundleInfo bundle) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF151B26),
+        title: Text(context.uiText('Xoá gói web')),
+        content: Text(
+          context
+              .uiText('Xoá gói «{value0}» khỏi thiết bị? Nội dung sẽ không còn đọc offline được.')
+              .replaceAll('{value0}', bundle.title),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(context.uiText('Hủy')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(context.uiText('Xoá')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await WebBundleStore.instance.deleteBundle(bundle);
+    if (!mounted) return;
+    await _loadBundles();
+  }
 
   @override
   void dispose() {
@@ -104,6 +233,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
                         'Thử từ khoá ngắn hơn, tên miền, hoặc tên bộ sưu tập / link.',
                   ),
                 ] else ...[
+                  _buildWebOfflineSection(context, hasQuery),
                   const SizedBox(height: 24),
                   _SectionHeader(
                     icon: Icons.play_circle_outline,
@@ -439,6 +569,107 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
           ),
         ],
       ),
+    );
+  }
+
+  /// PLAN-064 — Section «Web Offline»: danh sách bundle đã install +
+  /// nút import từ file.
+  Widget _buildWebOfflineSection(BuildContext context, bool hasQuery) {
+    final filtered = hasQuery
+        ? _bundles.where((b) => b.title.toLowerCase().contains(_normalizedQuery) ||
+            b.id.toLowerCase().contains(_normalizedQuery)).toList()
+        : _bundles;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionHeader(
+          icon: Icons.cloud_off_outlined,
+          title: hasQuery
+              ? '${context.uiText('Web Offline')} · ${filtered.length}'
+              : context.uiText('Web Offline'),
+          subtitle: context.uiText(
+              'Gói web offline (.i4ubnd/.zip) — đọc không cần mạng, update thủ công.'),
+          action: TextButton.icon(
+            onPressed: _importingBundle ? null : _importBundle,
+            icon: const Icon(Icons.add_link_outlined, size: 18),
+            label: Text(context.uiText('Thêm từ file')),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (_loadingBundles && _bundles.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (filtered.isEmpty)
+          _buildCompactEmpty(
+            hasQuery
+                ? context.uiText('Không có gói web nào khớp với từ khoá này.')
+                : context.uiText(
+                    'Chưa có gói web nào. Bấm «Thêm từ file» để import gói .i4ubnd/.zip.'),
+          )
+        else
+          Column(
+            children: [
+              for (final bundle in filtered)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.04),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.web_asset_outlined,
+                            color: Color(0xFF64B5F6), size: 22),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                bundle.title,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'v${bundle.displayVersion}',
+                                style: TextStyle(
+                                  color: Colors.grey[400],
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: context.uiText('Xoá gói'),
+                          onPressed: () => _deleteBundle(bundle),
+                          icon: const Icon(Icons.delete_outline,
+                              color: Colors.grey, size: 20),
+                        ),
+                        FilledButton(
+                          onPressed: () => _openBundle(bundle.directory),
+                          child: Text(context.uiText('Mở')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 
@@ -804,7 +1035,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
       ),
       child: Column(
         children: [
-          Icon(icon, color: Colors.grey[700], size: 34),
+          Icon(icon, color: AppColors.textMuted, size: 34),
           const SizedBox(height: 12),
           Text(
             context.uiText(title),
@@ -1119,11 +1350,11 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
   }
 
   Future<void> _showCollectionSheet(WebCollection collection) async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {

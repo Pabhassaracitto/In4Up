@@ -7,22 +7,38 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/screens/settings/ai_providers_screen.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 
 import 'package:in4up_stt/sherpa_model_manager.dart';
 import 'package:in4up_stt/tts/sherpa_piper_tts_core.dart';
+import 'package:in4up_stt/tts/vieneu_model_files.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
+import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
 
 import '../edge_voice_prefs.dart';
 import '../engines/vieneu_tts_engine.dart';
+import '../vieneu_g2p_dictionary.dart';
 import '../engines/edge_tts_engine.dart';
 import 'voice_clone_section.dart';
+import 'reader_voice_tile.dart';
 import '../engines/tts_engine.dart';
 import '../piper_voice_prefs.dart';
 import '../tts_service.dart';
+import '../../../services/saf_model_folder_service.dart';
 import '../tts_settings.dart';
+
+/// PSRC-187 (audit 1.27.0) — câu báo khi bản cài KHÔNG đóng gói thư viện
+/// native của VieNeu-TTS (`libvieneu_tts`): model đã import cũng chưa đọc được
+/// và `TtsService` sẽ chuyển sang engine kế tiếp. Trước đây màn này chỉ hiện
+/// "Đã có model" nên người dùng tưởng VieNeu đang được dùng.
+///
+/// Là hằng số để test khoá đúng chuỗi này vào bảng dịch (rule #5).
+const String kVieneuNativeMissingNotice =
+    'Bản cài này chưa kèm engine VieNeu-TTS nên model đã import chưa đọc '
+    'được. Khi VieNeu được ưu tiên, app sẽ đọc bằng nguồn phát kế tiếp.';
 
 /// Widget cài đặt TTS - nhúng vào Settings sheet hiện có
 class TtsSettingsSection extends StatefulWidget {
@@ -39,6 +55,15 @@ class TtsSettingsSection extends StatefulWidget {
 
 class _TtsSettingsSectionState extends State<TtsSettingsSection> {
   final _ttsService = TtsService();
+  bool _edgeOpen = true;
+  bool _vieneuOpen = false;
+  bool _vieneuModelSetupOpen = false;
+  bool _vieneuCloneOpen = false;
+  bool _piperOpen = false;
+  bool _readerOverridesOpen = false;
+  bool _diagnosticsOpen = false;
+  bool _licensesOpen = false;
+  int _cacheRefreshToken = 0;
 
   @override
   void initState() {
@@ -60,6 +85,7 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: _ttsService,
       builder: (context, _) {
@@ -69,90 +95,745 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
         final hiddenEngines = _ttsService.engineOrder
             .where(_isLegacyHiddenEngine)
             .toList(growable: false);
+        final enabledEngines =
+            visibleEngines.where((e) => e.isEnabled).toList(growable: false);
+        final primaryEngine =
+            enabledEngines.isNotEmpty ? enabledEngines.first : null;
+        final overrideCount = TtsReader.values
+            .where((r) => _ttsService.preferenceFor(r) != null)
+            .length;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── HEADER ──
-            _SectionHeader(
-              icon: Icons.record_voice_over,
-              title: 'Text-to-Speech',
+            // ── TẦNG 1: TỔNG QUAN NGUỒN PHÁT & CHẾ ĐỘ MẠNG (ADR-0062) ──
+            _AppleSectionCaption(
+              icon: Icons.graphic_eq_rounded,
+              title: l10n.ttsSharedSettings,
               color: widget.primaryColor,
+            ),
+            const SizedBox(height: 8),
+            _ActiveRoutingSummaryCard(
+              key: const Key('tts-active-routing-card'),
+              primaryEngine: primaryEngine,
+              enabledCount: enabledEngines.length,
+              totalCount: visibleEngines.length,
+              priority: _ttsService.priority,
+              lastUsedEngine: _ttsService.lastUsedEngine,
+              accentColor: widget.primaryColor,
             ),
             const SizedBox(height: 12),
+            _AppleInsetCard(
+              child: _PrioritySelector(
+                current: _ttsService.priority,
+                color: widget.primaryColor,
+                onChanged: (p) {
+                  _ttsService.setPriority(p);
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
 
-            // ── PRIORITY MODE ──
-            _PrioritySelector(
-              current: _ttsService.priority,
+            // ── TẦNG 2: THỨ TỰ NGUỒN PHÁT & DỰ PHÒNG ──
+            _AppleSectionCaption(
+              icon: Icons.swap_vert_rounded,
+              title: context.uiText('Thứ tự nguồn phát & dự phòng'),
               color: widget.primaryColor,
-              onChanged: (p) {
-                _ttsService.setPriority(p);
-              },
             ),
-            const SizedBox(height: 16),
-
-            const _PiperVoicePicker(),
-            const SizedBox(height: 16),
-
-            // ── VIENEU MODEL IMPORT (TTS-VIENEU-IMPORT-001) ──
-            const _VieneuModelImportSection(),
-            const SizedBox(height: 16),
-
-            // ── VIENEU VOICE PICKER (TTS-VIENEU-VOICE-001) ──
-            const _VieneuVoicePicker(),
-            const SizedBox(height: 16),
-
-            // ── VIENEU VOICE CLONE (TTS-CLONE-001) ──
-            VoiceCloneSection(
-              primaryColor: widget.primaryColor,
+            const SizedBox(height: 8),
+            _AppleInsetCard(
+              child: _EngineOrderSection(
+                engines: visibleEngines,
+                color: widget.primaryColor,
+                onReorder: (engines) {
+                  _ttsService.reorderEngines([...engines, ...hiddenEngines]);
+                },
+                onToggle: (id, enabled) {
+                  _ttsService.toggleEngine(id, enabled);
+                },
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            // ── EDGE NEURAL VOICE (TTS-EDGE-VOICE-001 / PSRC-18) ──
-            EdgeVoicePicker(
-              onVoiceChanged: () async {
-                if (_ttsService.isSpeaking) {
-                  await _ttsService.stop();
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // ── ENGINE ORDER ──
-            _EngineOrderSection(
-              engines: visibleEngines,
+            // ── TẦNG 3: GIỌNG ĐỌC & MÔ HÌNH THEO BỘ MÁY (PROGRESSIVE DISCLOSURE) ──
+            _AppleSectionCaption(
+              icon: Icons.record_voice_over_rounded,
+              title: context.uiText('Giọng đọc & mô hình theo bộ máy'),
               color: widget.primaryColor,
-              onReorder: (engines) {
-                _ttsService.reorderEngines([...engines, ...hiddenEngines]);
-              },
-              onToggle: (id, enabled) {
-                _ttsService.toggleEngine(id, enabled);
-              },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
 
-            // ── SERVER & API (PSRC-18: đồng bộ 1 nơi với Home Server & API) ──
-            ServerApiSyncSection(
+            // 3A. Microsoft Edge Neural (mở sẵn mặc định — đa ngôn ngữ, không cần cài model)
+            _AppleDisclosureCard(
+              tapKey: const Key('tts-group-edge'),
+              icon: Icons.cloud_done_rounded,
+              accentColor: widget.primaryColor,
+              title: 'Microsoft Edge Neural',
+              summary: context.uiText(
+                'Đa ngôn ngữ tự nhiên · Chọn giọng riêng hoặc ghim giọng',
+              ),
+              open: _edgeOpen,
+              onToggle: () => setState(() => _edgeOpen = !_edgeOpen),
+              child: EdgeVoicePicker(
+                onVoiceChanged: () async {
+                  if (_ttsService.isSpeaking) {
+                    await _ttsService.stop();
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // 3B. VieNeu-TTS (Tiếng Việt Neural On-Device + Model GGUF + Voice Clone)
+            _AppleDisclosureCard(
+              tapKey: const Key('tts-group-vieneu'),
+              icon: Icons.memory_rounded,
+              accentColor: widget.primaryColor,
+              title: 'VieNeu-TTS (On-Device)',
+              summary: context.uiText(
+                'Giọng Việt neural ngoại tuyến · Nghe thử, model .gguf & tạo giọng',
+              ),
+              open: _vieneuOpen,
+              onToggle: () => setState(() => _vieneuOpen = !_vieneuOpen),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Keep the voice control above the long model setup section.
+                  const _VieneuVoicePicker(),
+                  const SizedBox(height: 14),
+                  _AppleSubDisclosureBar(
+                    tapKey: const Key('tts-sub-vieneu-model'),
+                    icon: Icons.downloading_rounded,
+                    title: context.uiText('Mô hình .gguf & Từ điển phát âm'),
+                    subtitle: context.uiText(
+                      'Import Q8_0 / bf16, tải sea_g2p.bin & nạp giọng mẫu',
+                    ),
+                    open: _vieneuModelSetupOpen,
+                    onTap: () => setState(
+                      () => _vieneuModelSetupOpen = !_vieneuModelSetupOpen,
+                    ),
+                  ),
+                  if (_vieneuModelSetupOpen) ...[
+                    const SizedBox(height: 10),
+                    // PSRC-183: không dùng const — cần rebuild khi TtsService notify sau import
+                    _VieneuModelImportSection(
+                      // Khi import xong, picker bên trên phải reload danh sách giọng.
+                      onVoicesChanged: () => _ttsService.notifyVoicesChanged(),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  _AppleSubDisclosureBar(
+                    tapKey: const Key('tts-sub-vieneu-clone'),
+                    icon: Icons.mic_external_on_rounded,
+                    title: context.uiText('Tạo giọng cá nhân (Voice Clone)'),
+                    subtitle: context.uiText(
+                      'Thu âm hoặc nhập WAV để nhân bản giọng đọc tiếng Việt',
+                    ),
+                    open: _vieneuCloneOpen,
+                    onTap: () => setState(
+                      () => _vieneuCloneOpen = !_vieneuCloneOpen,
+                    ),
+                  ),
+                  if (_vieneuCloneOpen) ...[
+                    const SizedBox(height: 10),
+                    VoiceCloneSection(
+                      primaryColor: widget.primaryColor,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // 3C. Piper / Sherpa Offline Neural
+            _AppleDisclosureCard(
+              tapKey: const Key('tts-group-piper'),
+              icon: Icons.offline_bolt_rounded,
+              accentColor: widget.primaryColor,
+              title: 'Piper Neural (Sherpa Offline)',
+              summary: context.uiText(
+                'Giọng đọc ngoại tuyến đa ngôn ngữ đã import trong máy',
+              ),
+              open: _piperOpen,
+              onToggle: () => setState(() => _piperOpen = !_piperOpen),
+              child: const _PiperVoicePicker(),
+            ),
+            const SizedBox(height: 20),
+
+            // ── TẦNG 4: GHI ĐÈ THEO NƠI ĐỌC (READ · TIPIṬAKA · WEB · PDF) ──
+            _AppleSectionCaption(
+              icon: Icons.tune_rounded,
+              title: l10n.ttsReaderOverrides,
               color: widget.primaryColor,
-              onConfiguredChanged: () {
-                if (mounted) setState(() {});
-              },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            _AppleDisclosureCard(
+              tapKey: const Key('tts-group-reader-overrides'),
+              icon: Icons.auto_stories_rounded,
+              accentColor: widget.primaryColor,
+              title: l10n.ttsReaderOverrides,
+              summary: overrideCount == 0
+                  ? l10n.ttsInherit
+                  : context.uiText(
+                      'Đang ghi đè $overrideCount / ${TtsReader.values.length} trình đọc',
+                    ),
+              badgeText: overrideCount > 0 ? '$overrideCount' : null,
+              open: _readerOverridesOpen,
+              onToggle: () => setState(
+                () => _readerOverridesOpen = !_readerOverridesOpen,
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < TtsReader.values.length; i++) ...[
+                    if (i > 0)
+                      const Divider(
+                        color: AppColors.borderSubtle,
+                        height: 1,
+                        indent: 54,
+                      ),
+                    ReaderVoiceTile(TtsReader.values[i]),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
 
-            // ── ENGINE STATUS ──
-            _EngineStatusSection(color: widget.primaryColor),
-            const SizedBox(height: 16),
-
-            // ── CACHE INFO ──
-            _CacheSection(color: widget.primaryColor),
-            const SizedBox(height: 16),
-
-            // ── LICENSES ──
-            _LicenseSection(color: widget.primaryColor),
+            // ── TẦNG 5: MÁY CHỦ API, BỘ NHỚ ĐỆM & CHẨN ĐOÁN ──
+            _AppleSectionCaption(
+              icon: Icons.cloud_sync_rounded,
+              title: context.uiText('Máy chủ API, Bộ nhớ đệm & Chẩn đoán'),
+              color: widget.primaryColor,
+            ),
+            const SizedBox(height: 8),
+            _AppleInsetCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── SERVER & API (PSRC-18: đồng bộ 1 nơi với Home Server & API) ──
+                  ServerApiSyncSection(
+                    color: widget.primaryColor,
+                    onConfiguredChanged: () {
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Divider(color: AppColors.borderSubtle, height: 1),
+                  ),
+                  _CacheSection(
+                    key: ValueKey('tts-cache-$_cacheRefreshToken'),
+                    color: widget.primaryColor,
+                    onCleared: () {
+                      if (mounted) {
+                        setState(() => _cacheRefreshToken++);
+                      }
+                    },
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Divider(color: AppColors.borderSubtle, height: 1),
+                  ),
+                  _AppleSubDisclosureBar(
+                    tapKey: const Key('tts-sub-engine-diagnostics'),
+                    icon: Icons.monitor_heart_outlined,
+                    title: context.uiText('Kiểm tra trạng thái nguồn phát'),
+                    subtitle: context.uiText(
+                      'Xác minh kết nối mạng, giọng máy và mô hình offline',
+                    ),
+                    open: _diagnosticsOpen,
+                    onTap: () =>
+                        setState(() => _diagnosticsOpen = !_diagnosticsOpen),
+                  ),
+                  if (_diagnosticsOpen) ...[
+                    const SizedBox(height: 10),
+                    _EngineStatusSection(color: widget.primaryColor),
+                  ],
+                  const SizedBox(height: 8),
+                  _AppleSubDisclosureBar(
+                    tapKey: const Key('tts-sub-licenses'),
+                    icon: Icons.verified_user_outlined,
+                    title: l10n.ttsLicenseSection,
+                    subtitle: 'audio.cpp · VieNeu-TTS (Apache 2.0)',
+                    open: _licensesOpen,
+                    onTap: () => setState(() => _licensesOpen = !_licensesOpen),
+                  ),
+                  if (_licensesOpen) ...[
+                    const SizedBox(height: 8),
+                    _LicenseSection(color: widget.primaryColor),
+                  ],
+                ],
+              ),
+            ),
           ],
         );
       },
+    );
+  }
+}
+
+// ═══════════════════════════════════════════
+// APPLE HIG SPOKEN CONTENT CHROME (ADR-0062)
+// ═══════════════════════════════════════════
+
+class _AppleSectionCaption extends StatelessWidget {
+  const _AppleSectionCaption({
+    required this.icon,
+    required this.title,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, right: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: color.withValues(alpha: 0.9)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppleInsetCard extends StatelessWidget {
+  const _AppleInsetCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _ActiveRoutingSummaryCard extends StatelessWidget {
+  const _ActiveRoutingSummaryCard({
+    super.key,
+    required this.primaryEngine,
+    required this.enabledCount,
+    required this.totalCount,
+    required this.priority,
+    required this.lastUsedEngine,
+    required this.accentColor,
+  });
+
+  final TtsEngineInfo? primaryEngine;
+  final int enabledCount;
+  final int totalCount;
+  final TtsPriority priority;
+  final String lastUsedEngine;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeTitle = primaryEngine == null
+        ? context.uiText('Chưa bật nguồn phát nào')
+        : context.uiText(primaryEngine!.name);
+    final isOffline = primaryEngine != null && !primaryEngine!.isOnline;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accentColor.withValues(alpha: 0.16),
+            AppColors.surfaceElevated,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isOffline
+                      ? Icons.memory_rounded
+                      : Icons.spatial_audio_off_rounded,
+                  size: 20,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.uiText('Nguồn phát ưu tiên #1'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      activeTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  context.uiText('$enabledCount/$totalCount bật'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _SummaryPill(
+                icon: priority.icon,
+                label: context.uiText(priority.label),
+                color: accentColor,
+              ),
+              if (primaryEngine != null)
+                _SummaryPill(
+                  icon: isOffline ? Icons.offline_pin_outlined : Icons.wifi,
+                  label: context.uiText(
+                    isOffline ? 'Ngoại tuyến (On-device)' : 'Trực tuyến',
+                  ),
+                  color: isOffline ? AppColors.success : accentColor,
+                ),
+              if (lastUsedEngine.trim().isNotEmpty)
+                _SummaryPill(
+                  icon: Icons.history_rounded,
+                  label:
+                      '${AppLocalizations.of(context).ttsLastPlayback}: $lastUsedEngine',
+                  color: AppColors.textMuted,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryPill extends StatelessWidget {
+  const _SummaryPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Conditional-build Apple HIG disclosure card (no AnimatedSize / ExpansionTile
+/// to guarantee zero Mali/Adreno black-surface artifacts).
+class _AppleDisclosureCard extends StatelessWidget {
+  const _AppleDisclosureCard({
+    required this.tapKey,
+    required this.icon,
+    required this.accentColor,
+    required this.title,
+    required this.summary,
+    required this.open,
+    required this.onToggle,
+    required this.child,
+    this.badgeText,
+  });
+
+  final Key tapKey;
+  final IconData icon;
+  final Color accentColor;
+  final String title;
+  final String summary;
+  final bool open;
+  final VoidCallback onToggle;
+  final Widget child;
+  final String? badgeText;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: open
+              ? accentColor.withValues(alpha: 0.45)
+              : AppColors.borderSubtle,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: tapKey,
+              borderRadius: BorderRadius.circular(16),
+              onTap: onToggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 58),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(icon, size: 19, color: accentColor),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (badgeText != null) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          accentColor.withValues(alpha: 0.22),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      badgeText!,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              summary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        open
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: Colors.white54,
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (open) ...[
+            const Divider(color: AppColors.borderSubtle, height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: child,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AppleSubDisclosureBar extends StatelessWidget {
+  const _AppleSubDisclosureBar({
+    required this.tapKey,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.open,
+    required this.onTap,
+  });
+
+  final Key tapKey;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: open ? 0.06 : 0.03),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        key: tapKey,
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  open
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                  color: Colors.white54,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -178,68 +859,76 @@ class _PrioritySelector extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Chế độ phát',
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey[400],
+          context.uiText('Chế độ phát'),
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
+        Text(
+          context.uiText(current.description),
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: TtsPriority.values.map((p) {
             final isSelected = p == current;
-            return GestureDetector(
-              onTap: () => onChanged(p),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? color.withValues(alpha: 0.2)
-                      : Colors.white.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color:
-                        isSelected ? color : Colors.grey.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
+            return Material(
+              color: isSelected
+                  ? color.withValues(alpha: 0.2)
+                  : Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                key: Key('tts-priority-${p.name}'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onChanged(p),
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minWidth: 44, minHeight: 44),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected
+                            ? color.withValues(alpha: 0.8)
+                            : AppColors.borderSubtle,
+                      ),
+                    ),
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           p.icon,
-                          size: 14,
-                          color: isSelected ? color : Colors.grey,
+                          size: 15,
+                          color: isSelected ? color : AppColors.textMuted,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 6),
                         Text(
-                          p.label,
+                          context.uiText(p.label),
                           style: TextStyle(
-                            fontSize: 11,
-                            color: isSelected ? color : Colors.grey[300],
+                            fontSize: 12,
+                            color: isSelected
+                                ? AppColors.textPrimary
+                                : AppColors.textSecondary,
                             fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      p.description,
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -274,22 +963,26 @@ class _EngineOrderSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              'Thứ tự nguồn phát',
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey[400],
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                context.uiText('Thứ tự nguồn phát'),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            const Spacer(),
+            Icon(Icons.drag_indicator_rounded,
+                size: 14, color: Colors.grey[500]),
+            const SizedBox(width: 3),
             Text(
-              'Kéo để sắp xếp',
-              style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+              context.uiText('Nhấn giữ & kéo để đổi thứ tự'),
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -305,73 +998,101 @@ class _EngineOrderSection extends StatelessWidget {
             final engine = engines[index];
             return Container(
               key: ValueKey(engine.id),
-              margin: const EdgeInsets.only(bottom: 4),
+              margin: const EdgeInsets.only(bottom: 6),
               decoration: BoxDecoration(
                 color: engine.isEnabled
                     ? Colors.white.withValues(alpha: 0.05)
                     : Colors.white.withValues(alpha: 0.02),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: engine.isEnabled
-                      ? color.withValues(alpha: 0.3)
-                      : Colors.grey.withValues(alpha: 0.1),
+                      ? color.withValues(alpha: 0.28)
+                      : AppColors.borderSubtle,
                 ),
               ),
               child: ListTile(
                 dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                 leading: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.drag_handle,
-                      size: 16,
-                      color: Colors.grey[600],
+                      Icons.drag_handle_rounded,
+                      size: 18,
+                      color: Colors.grey[500],
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      context.uiText('${index + 1}'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: color,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: engine.isEnabled
+                            ? color.withValues(alpha: 0.18)
+                            : Colors.white.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        context.uiText('${index + 1}'),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: engine.isEnabled ? color : Colors.white38,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                title: Text(
-                  engine.name,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: engine.isEnabled ? Colors.white : Colors.grey[600],
-                  ),
-                ),
-                subtitle: Row(
+                title: Row(
                   children: [
-                    Text(
-                      engine.description,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.grey[600],
+                    Flexible(
+                      child: Text(
+                        context.uiText(engine.name),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: engine.isEnabled
+                              ? AppColors.textPrimary
+                              : Colors.white38,
+                        ),
                       ),
                     ),
-                    if (engine.needsApiKey) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.key,
-                        size: 10,
-                        color: Colors.orange[300],
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
                       ),
-                    ],
-                    if (!engine.isOnline) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.cloud_off,
-                        size: 10,
-                        color: Colors.grey[500],
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(5),
                       ),
-                    ],
+                      child: Text(
+                        context.uiText(engine.isOnline ? 'Online' : 'Offline'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: engine.isOnline
+                              ? const Color(0xFF90CAF9)
+                              : AppColors.success,
+                        ),
+                      ),
+                    ),
                   ],
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    context.uiText(engine.description),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
                 ),
                 trailing: Switch(
                   value: engine.isEnabled,
@@ -475,7 +1196,7 @@ class ServerApiSyncSection extends StatelessWidget {
                         Text(
                           summary,
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 11,
                             color: hasTtsApi
                                 ? Colors.green[200]
                                 : Colors.grey[500],
@@ -549,7 +1270,7 @@ class _EngineStatusSection extends StatelessWidget {
                     Text(
                       e.key,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         color: e.value ? Colors.green[200] : Colors.red[200],
                       ),
                     ),
@@ -581,7 +1302,7 @@ class _EngineStatusSection extends StatelessWidget {
                       'Piper × : chưa có giọng HOẶC thiếu phonemizer '
                       '(espeak-ng-data) — cài tại TTS → Quản lý model',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         color: Colors.orange[200],
                       ),
                     ),
@@ -601,7 +1322,13 @@ class _EngineStatusSection extends StatelessWidget {
 
 class _CacheSection extends StatelessWidget {
   final Color color;
-  const _CacheSection({required this.color});
+  final VoidCallback? onCleared;
+
+  const _CacheSection({
+    super.key,
+    required this.color,
+    this.onCleared,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -616,65 +1343,66 @@ class _CacheSection extends StatelessWidget {
         final sizeMB = snap.data?[0] as double? ?? 0;
         final count = snap.data?[1] as int? ?? 0;
 
-        return Row(
-          children: [
-            Icon(Icons.storage, size: 14, color: Colors.grey[500]),
-            const SizedBox(width: 6),
-            Text(
-              context.uiText('Cache: $count files (${sizeMB.toStringAsFixed(1)} MB)'),
-              style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-            ),
-            const Spacer(),
-            if (count > 0)
-              GestureDetector(
-                onTap: () async {
-                  await service.clearCache();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Đã xóa cache TTS!')),
-                  );
-                },
-                child: Text(
-                  'Xóa',
-                  style: TextStyle(fontSize: 11, color: Colors.red[300]),
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Row(
+            children: [
+              Icon(Icons.storage_rounded, size: 17, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.uiText('Bộ nhớ đệm âm thanh'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      context.uiText(
+                        'Cache: $count files (${sizeMB.toStringAsFixed(1)} MB)',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
+              if (count > 0)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    foregroundColor: AppColors.danger,
+                  ),
+                  onPressed: () async {
+                    await service.clearCache();
+                    onCleared?.call();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(context.uiText('Đã xóa cache TTS!')),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    context.uiText('Xóa'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       },
-    );
-  }
-}
-
-// ═══════════════════════════════════════════
-// HEADER
-// ═══════════════════════════════════════════
-
-class _SectionHeader extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final Color color;
-
-  const _SectionHeader({
-    required this.icon,
-    required this.title,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 16,
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -762,7 +1490,12 @@ class _PiperVoicePickerState extends State<_PiperVoicePicker> {
         }
         final byLang = <String, List<PiperTtsVoice>>{};
         for (final v in voices) {
-          var lang = SherpaPiperTtsCore.langFromVoiceName(v.name);
+          // PSRC-230 — ưu tiên ngôn ngữ khai báo trong `<name>.onnx.json` để
+          // nhóm ĐÚNG giọng mà engine sẽ dùng (tên giọng tự đặt có thể không
+          // mang mã ngôn ngữ).
+          var lang = v.languageCode.isNotEmpty
+              ? v.languageCode
+              : SherpaPiperTtsCore.langFromVoiceName(v.name);
           if (lang.isEmpty) {
             lang = 'other';
           } else {
@@ -786,7 +1519,7 @@ class _PiperVoicePickerState extends State<_PiperVoicePicker> {
               context.uiText(
                 'Mỗi ngôn ngữ chọn 1 giọng đã import. Tự động ưu tiên phát khi dùng Sherpa TTS.',
               ),
-              style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
             ),
             const SizedBox(height: 8),
             for (final entry in byLang.entries)
@@ -820,9 +1553,13 @@ class _PiperVoicePickerState extends State<_PiperVoicePicker> {
                         ),
                         onChanged: (name) async {
                           if (name == null) return;
+                          // PSRC-230 — chỉ lưu vào kho giọng RIÊNG của Piper
+                          // theo ngôn ngữ. Bản cũ còn gọi
+                          // `TtsService().configure(voiceId: name)` (singleton)
+                          // ⇒ ghi giọng Việt vào `_selectedVoiceId` DÙNG CHUNG
+                          // ⇒ câu tiếng Anh cũng bị đọc bằng giọng đó.
                           await PiperVoicePrefs.instance
                               .setVoiceForLang(entry.key, name);
-                          TtsService().configure(voiceId: name);
                           setState(() => _selected[entry.key] = name);
                         },
                       ),
@@ -1068,7 +1805,7 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
             'Mỗi ngôn ngữ chọn 1 giọng Edge. Tự động áp dụng khi phát bằng '
             'engine Microsoft Edge TTS (không ảnh hưởng Piper/giọng máy).',
           ),
-          style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
         ),
         const SizedBox(height: 4),
         // TTS-EDGE-VOICE-003 (nghiệm thu 1.g trên máy thật): tài liệu tiếng
@@ -1098,7 +1835,7 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
               'bằng giọng ghim. Giọng riêng của từng ngôn ngữ vẫn được ưu '
               'tiên.',
             ),
-            style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
           ),
         ),
         if (_pinAll)
@@ -1114,7 +1851,7 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
                     // `items` — giọng ghim có thể đến từ danh mục LIVE (đã
                     // fetch mạng) mà catalog offline không có.
                     value: pinnedInCatalog == null ? null : _pinnedVoice,
-                    dropdownColor: const Color(0xFF1A1A2E),
+                    dropdownColor: AppColors.surfaceModal,
                     underline: const SizedBox.shrink(),
                     style: const TextStyle(fontSize: 11.5, color: Colors.white),
                     items: [
@@ -1139,7 +1876,7 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
                     child: Text(
                       '${context.uiText('Đang ghim')}: ${_pinnedVoice!}',
                       style:
-                          const TextStyle(fontSize: 10, color: Colors.white54),
+                          const TextStyle(fontSize: 11, color: Colors.white54),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -1295,7 +2032,7 @@ class _EdgeVoiceLanguageTile extends StatelessWidget {
             ),
             Text(
               context.uiText('${voices.length}'),
-              style: const TextStyle(fontSize: 10, color: Colors.white30),
+              style: const TextStyle(fontSize: 11, color: Colors.white30),
             ),
           ],
         ),
@@ -1360,11 +2097,54 @@ class _EdgeVoiceLanguageTile extends StatelessWidget {
 // ════════════════════════════════════════════
 
 class _VieneuModelImportSection extends StatefulWidget {
-  const _VieneuModelImportSection();
+  /// Gọi khi danh sách giọng có thể đã đổi (import GGUF kèm voices, import
+  /// thư mục voices) — parent sẽ notify để picker reload (PSRC-183/186).
+  final VoidCallback? onVoicesChanged;
+
+  const _VieneuModelImportSection({this.onVoicesChanged});
 
   @override
   State<_VieneuModelImportSection> createState() =>
       _VieneuModelImportSectionState();
+}
+
+/// Trạng thái import được lưu dưới dạng KEY nguồn + tham số, KHÔNG lưu chuỗi
+/// đã dịch. `build()` dịch lại mỗi lần locale đổi (Rule #5) và điền giá trị
+/// runtime — tránh dịch hai lần và tránh giữ tiếng Việt khi đổi sang `en`.
+class _ImportStatus {
+  final String key;
+  final List<String> args;
+  final String? suffixKey;
+  final List<String> suffixArgs;
+
+  /// Key dịch của mảnh engine còn thiếu (`sea_g2p.bin`, lib native…).
+  ///
+  /// PSRC-215/216: thông điệp phải nêu ĐÚNG thứ còn thiếu; giữ dạng KEY (không
+  /// phải chuỗi đã dịch) để đổi locale vẫn dịch lại được.
+  final String? blockerKey;
+
+  const _ImportStatus(
+    this.key, {
+    this.args = const <String>[],
+    this.suffixKey,
+    this.suffixArgs = const <String>[],
+    this.blockerKey,
+  });
+
+  String localize(BuildContext context) {
+    String fill(String sourceKey, List<String> values) {
+      var text = context.uiText(sourceKey);
+      for (var i = 0; i < values.length; i++) {
+        text = text.replaceAll('{value$i}', values[i]);
+      }
+      return text;
+    }
+
+    final values = <String>[...args];
+    if (blockerKey != null) values.add(context.uiText(blockerKey!));
+    final text = fill(key, values);
+    return suffixKey == null ? text : text + fill(suffixKey!, suffixArgs);
+  }
 }
 
 class _VieneuModelImportSectionState
@@ -1372,13 +2152,26 @@ class _VieneuModelImportSectionState
   VieneuModelVariant _selectedVariant = VieneuModelVariant.q8_0;
   bool _importing = false;
   VieneuModelVariant? _importingVariant;
-  String? _statusMessage;
+  _ImportStatus? _status;
   bool _statusIsError = false;
+  String? _importErrorDetails;
   final Map<VieneuModelVariant, String?> _variantModelPaths = {};
+  bool _engineReady = false;
+
+  /// PSRC-187: bản cài có thư viện native của VieNeu không (`null` = chưa dò).
+  bool? _nativeBundled;
+
+  /// Lane L6 / ADR-0028 — trạng thái từ điển phát âm SEA-G2P. Model chỉ nhận
+  /// phoneme, nên thiếu `sea_g2p.bin` thì engine có mặt cũng chưa đọc được.
+  bool? _g2pInstalled;
+  int _g2pBytes = 0;
+  bool _g2pBusy = false;
+  double _g2pProgress = 0;
 
   @override
   void initState() {
     super.initState();
+    _engineReady = VieneuTtsEngine.instance.isInitialized;
     _checkAllModels();
   }
 
@@ -1387,61 +2180,523 @@ class _VieneuModelImportSectionState
     for (final v in VieneuModelVariant.values) {
       paths[v] = await VieneuTtsCore.modelPathFor(v);
     }
+    final nativeBundled = await VieneuTtsCore.isNativeLibraryAvailable();
+    final g2p = await VieneuG2pDictionaryService.instance.status();
+    // PSRC-183: radio phải phản ánh ĐÚNG biến thể đã lưu (đã đồng bộ với
+    // file thật ở TtsService), không được tự ý về Q8_0 mỗi lần mở Settings.
+    final persisted = await TtsService().getSelectedVieneuModelVariant();
     if (!mounted) return;
     setState(() {
+      _nativeBundled = nativeBundled;
+      _g2pInstalled = g2p.installed;
+      _g2pBytes = g2p.bytes;
       _variantModelPaths
         ..clear()
         ..addAll(paths);
-      // Mặc định chọn biến thể đã có model; nếu chưa có thì giữ Q8_0.
       final imported = paths.entries
           .where((e) => e.value != null)
           .map((e) => e.key)
           .toList();
-      if (imported.isNotEmpty &&
-          _variantModelPaths[_selectedVariant] == null) {
+      if (paths[persisted] != null) {
+        _selectedVariant = persisted;
+      } else if (imported.isNotEmpty) {
         _selectedVariant = imported.first;
       }
     });
   }
 
-  Future<void> _pickAndImport(VieneuModelVariant variant) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['gguf'],
-      dialogTitle: 'Chọn file model VieNeu-TTS ${variant.label}',
-    );
-    if (result == null || result.files.single.path == null) return;
-
+  /// Lane L6 / ADR-0028 — tải `sea_g2p.bin` (≈60 MB) từ GitHub release đang
+  /// ghim (v0.10.0, khớp submodule native). Tải ra `.part`, kiểm sha256 rồi
+  /// mới thay file đang dùng.
+  Future<void> _downloadG2p() async {
+    if (_g2pBusy) return;
     setState(() {
-      _importing = true;
-      _importingVariant = variant;
-      _statusMessage = null;
+      _g2pBusy = true;
+      _g2pProgress = 0;
+      _status = null;
     });
-
     try {
-      final imported = await TtsService()
-          .importVieneuModel(File(result.files.single.path!), variant: variant);
-      if (!mounted) return;
-      await _checkAllModels();
-      await TtsService().setSelectedVieneuModelVariant(variant);
+      final status = await VieneuG2pDictionaryService.instance.download(
+        onProgress: (fraction) {
+          if (!mounted) return;
+          setState(() => _g2pProgress = fraction);
+        },
+      );
       if (!mounted) return;
       setState(() {
-        _importing = false;
-        _importingVariant = null;
-        _selectedVariant = variant;
-        _statusMessage =
-            'Đã import ${variant.label}: ${p.basename(imported)}';
+        _g2pBusy = false;
+        _g2pInstalled = status.installed;
+        _g2pBytes = status.bytes;
+        _status = _ImportStatus(
+          'Đã cài từ điển phát âm ({value0})',
+          args: <String>[status.sizeLabel],
+        );
         _statusIsError = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _importing = false;
-        _importingVariant = null;
-        _statusMessage = 'Lỗi import ${variant.label}: $e';
+        _g2pBusy = false;
+        _status = _ImportStatus(_g2pFailureKey(e));
         _statusIsError = true;
       });
     }
+  }
+
+  /// Chọn `sea_g2p.bin` từ máy (đã tải sẵn, thẻ nhớ, Drive…).
+  Future<void> _pickG2pFile() async {
+    if (_g2pBusy) return;
+    final picked = await FilePicker.pickFiles(
+      type: FileType.any,
+      dialogTitle: context.uiText('Chọn tệp sea_g2p.bin'),
+    );
+    final path = picked?.files.single.path;
+    if (path == null) return;
+
+    setState(() {
+      _g2pBusy = true;
+      _status = null;
+    });
+    try {
+      final status =
+          await VieneuG2pDictionaryService.instance.importFromFile(path);
+      if (!mounted) return;
+      setState(() {
+        _g2pBusy = false;
+        _g2pInstalled = status.installed;
+        _g2pBytes = status.bytes;
+        _status = _ImportStatus(
+          'Đã cài từ điển phát âm ({value0})',
+          args: <String>[status.sizeLabel],
+        );
+        _statusIsError = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _g2pBusy = false;
+        _status = _ImportStatus(_g2pFailureKey(e));
+        _statusIsError = true;
+      });
+    }
+  }
+
+  /// Dịch lỗi của service thành câu hiển thị (giữ service không phụ thuộc UI).
+  String _g2pFailureKey(Object error) {
+    if (error is VieneuG2pException) {
+      switch (error.reason) {
+        case VieneuG2pFailure.checksum:
+          return 'Tệp từ điển tải về không khớp kiểm tra — thử lại sau';
+        case VieneuG2pFailure.notDictionary:
+          return 'Tệp không phải sea_g2p.bin hợp lệ';
+        case VieneuG2pFailure.storage:
+          return 'Không ghi được từ điển vào bộ nhớ app';
+        case VieneuG2pFailure.network:
+          return 'Không tải được từ điển — kiểm tra mạng rồi thử lại';
+      }
+    }
+    return 'Không cài được từ điển phát âm';
+  }
+
+  Widget _buildG2pCard(BuildContext context) {
+    final installed = _g2pInstalled ?? false;
+    final sizeLabel = _g2pBytes > 0
+        ? formatVieneuDictionarySize(_g2pBytes)
+        : formatVieneuDictionarySize(vieneuG2pDictBytes);
+    final accent = installed ? Colors.green : Colors.orange;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                installed ? Icons.spellcheck : Icons.report_problem_outlined,
+                size: 14,
+                color: accent[300],
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  context.uiText('Từ điển phát âm (SEA-G2P)'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (_g2pInstalled != null)
+                Text(
+                  installed
+                      ? context
+                          .uiText('Đã có từ điển ({value0})')
+                          .replaceAll('{value0}', sizeLabel)
+                      : context.uiText('Chưa có từ điển phát âm'),
+                  style: TextStyle(fontSize: 11, color: accent[200]),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.uiText(
+              'Model chỉ nhận phiên âm, không nhận chữ thô — thiếu từ điển '
+              'này VieNeu chưa đọc được.',
+            ),
+            style: TextStyle(fontSize: 11, color: Colors.grey[400]),
+          ),
+          const SizedBox(height: 8),
+          if (_g2pBusy) ...[
+            LinearProgressIndicator(
+              value: _g2pProgress > 0 ? _g2pProgress : null,
+              minHeight: 4,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              context
+                  .uiText('Đang tải từ điển… {value0}%')
+                  .replaceAll(
+                    '{value0}',
+                    (_g2pProgress * 100).round().toString(),
+                  ),
+              style: TextStyle(fontSize: 11, color: Colors.grey[400]),
+            ),
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: installed ? null : _downloadG2p,
+                    icon: const Icon(Icons.download, size: 14),
+                    label: Text(
+                      context.uiText('Tải từ điển (~60 MB)'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(color: Colors.grey[600]!),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickG2pFile,
+                    icon: const Icon(Icons.file_open, size: 14),
+                    label: Text(
+                      context.uiText('Chọn tệp sea_g2p.bin'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      side: BorderSide(color: Colors.grey[600]!),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// LỐI IMPORT MODEL DUY NHẤT — dùng cho cả nút trên từng dòng biến thể
+  /// (mục phía trên) và nút "Import Q8_0 (~170 MB)" (mục phía dưới).
+  ///
+  /// PSRC-214: trước 1.29 hai nút là hai hàm khác nhau và không nút nào kiểm
+  /// tệp; nút phía trên còn ghi tệp theo BIẾN THỂ CỦA DÒNG thay vì theo tệp
+  /// thật ⇒ người dùng chọn đúng model mà dòng tương ứng vẫn "Chưa import".
+  /// Nay mọi lối đi qua [_importModelPath] → `TtsService.importVieneuModel`
+  /// (kiểm GGUF + tự nhận biến thể) và luôn kết thúc bằng một trạng thái nói
+  /// thật, kể cả khi người dùng huỷ hộp chọn tệp.
+  Future<void> _pickModelAndImport(VieneuModelVariant variant) async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['gguf'],
+      dialogTitle: context.uiText('Chọn file model VieNeu-TTS {value0}')
+          .replaceAll('{value0}', variant.label),
+    );
+    final path = result?.files.isNotEmpty == true
+        ? result!.files.first.path
+        : null;
+    if (path == null) {
+      // Một số nền tảng (SAF/cloud) trả `path = null` và trước đây im lặng
+      // tuyệt đối — người dùng bấm Import mà không thấy gì xảy ra.
+      if (result != null && mounted) {
+        setState(() {
+          _status = const _ImportStatus(
+              'Không đọc được tệp đã chọn — thử chọn lại');
+          _statusIsError = true;
+        });
+      }
+      return;
+    }
+    await _importModelPath(path, requested: variant);
+  }
+
+  /// Nhập một đường dẫn model đã có (chọn tệp, hoặc fallback nhiều tệp).
+  Future<void> _importModelPath(
+    String path, {
+    required VieneuModelVariant requested,
+  }) async {
+    setState(() {
+      _importing = true;
+      _importingVariant = requested;
+      _status = null;
+    });
+
+    try {
+      final imported = await TtsService()
+          .importVieneuModel(File(path), variant: requested);
+      await _checkAllModels();
+      widget.onVoicesChanged?.call();
+      if (!mounted) return;
+      setState(() {
+        _importing = false;
+        _importingVariant = null;
+        _selectedVariant = imported.variant;
+        _engineReady = imported.engineReady;
+        // PSRC-215: KHÔNG báo "thành công" trơn khi engine còn thiếu mảnh.
+        _statusIsError = !imported.engineReady;
+        final name = p.basename(imported.modelPath);
+        final voices = imported.importedVoices;
+        // Bốn tổ hợp: có/không có giọng mẫu × engine nạp được/nạp không được.
+        // Mỗi tổ hợp một KEY riêng (không ghép câu) để 8 locale dịch được.
+        if (imported.engineReady) {
+          _status = voices > 0
+              ? _ImportStatus(
+                  'Đã import {value0} · {value1} giọng mẫu · engine sẵn sàng',
+                  args: <String>[name, '$voices'],
+                )
+              : _ImportStatus(
+                  'Đã import {value0} · engine sẵn sàng',
+                  args: <String>[name],
+                );
+        } else {
+          _status = voices > 0
+              ? _ImportStatus(
+                  'Đã import {value0} · {value1} giọng mẫu nhưng '
+                  'engine chưa sẵn sàng: {value2}',
+                  args: <String>[name, '$voices'],
+                  blockerKey: imported.blockerMessage,
+                )
+              : _ImportStatus(
+                  'Đã import {value0} nhưng engine chưa sẵn sàng: {value1}',
+                  args: <String>[name],
+                  blockerKey: imported.blockerMessage,
+                );
+        }
+      });
+    } on VieneuModelImportException catch (e) {
+      // Tệp không dùng được (không phải GGUF / tải hụt / rỗng): nói đúng lý do.
+      if (!mounted) return;
+      setState(() {
+        _importing = false;
+        _importingVariant = null;
+        // `message` là KEY dịch (không nội suy) — UI dịch theo locale.
+        _status = _ImportStatus(e.message);
+        _statusIsError = true;
+      });
+    } catch (e) {
+      debugPrint('⚠️ VieNeu import error: $e');
+      if (!mounted) return;
+      setState(() {
+        _importing = false;
+        _importingVariant = null;
+        _status = _ImportStatus(
+          'Lỗi import {value0}',
+          args: <String>[requested.label],
+        );
+        _statusIsError = true;
+      });
+    }
+  }
+
+  /// PSRC-186 — import TRỌN BỘ (GGUF + voices/) từ thư mục gốc. Cần khi
+  /// file_picker trả bản copy trong cache (Android/SAF) và không thể tự dò
+  /// thư mục voices cạnh file GGUF.
+  Future<void> _pickBundleFolder() => _pickVieneuFolder(bundle: true);
+
+  Future<void> _pickVieneuFolder({required bool bundle}) async {
+    if (_importing) return;
+    SafModelFolderPick? staged;
+    setState(() {
+      _importing = true;
+      _status = null;
+      _importErrorDetails = null;
+    });
+    try {
+      String? path;
+      if (Platform.isAndroid) {
+        staged = await SafModelFolderService.pickAndStage(
+          extensions: const ['gguf', 'json', 'txt', 'csv', 'emb', 'wav', 'bin', 'pt'],
+        );
+        if (!mounted || staged.outcome == SafModelFolderOutcome.cancelled) return;
+        if (staged.outcome == SafModelFolderOutcome.failed) {
+          throw VieneuVoiceImportException(VieneuVoiceImportProblem.unreadable,
+              detail: staged.error);
+        }
+        if (staged.isStaged) path = staged.stagingDir!.path;
+      }
+      if (path == null) {
+        path = await FilePicker.getDirectoryPath(
+          dialogTitle: context.uiText(bundle
+              ? 'Chọn thư mục chứa bộ model VieNeu-TTS'
+              : 'Chọn thư mục chứa giọng VieNeu-TTS'),
+        );
+      }
+      // Cancel means cancel, not a second file chooser over the first one.
+      if (!mounted || path == null) return;
+      if (bundle) {
+        final result = await TtsService().importVieneuBundleFromDirectory(path,
+            sourceName: staged?.folderName);
+        await _afterBundleImport(result.modelPath, result.importedVoices,
+            readiness: result.readiness);
+      } else {
+        final count = await TtsService().importVieneuVoicesFromDirectory(path,
+            sourceName: staged?.folderName);
+        await _afterVoicesImport(count);
+      }
+    } on VieneuModelImportException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _status = _ImportStatus(e.message);
+        _statusIsError = true;
+        _importErrorDetails = e.toString();
+      });
+    } on VieneuVoiceImportException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _status = _ImportStatus(vieneuVoiceImportProblemMessage(e.problem));
+        _statusIsError = true;
+        _importErrorDetails = e.toString();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _status = _ImportStatus(bundle ? 'Lỗi import bộ model' : 'Lỗi import giọng');
+        _statusIsError = true;
+        _importErrorDetails = e.toString();
+      });
+    } finally {
+      await SafModelFolderService.deleteStaging(staged?.stagingDir);
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  Future<void> _afterBundleImport(
+    String modelPath,
+    int voices, {
+    VieneuEngineProbe? readiness,
+  }) async {
+    if (!mounted) return;
+    await _checkAllModels();
+    widget.onVoicesChanged?.call();
+    if (!mounted) return;
+    final blocker = readiness?.blocker;
+    setState(() {
+      _importing = false;
+      _engineReady = readiness?.ready ?? _engineReady;
+      // PSRC-215: import xong vẫn phải nói engine có nạp được hay không.
+      _statusIsError = blocker != null;
+      if (blocker != null) {
+        _status = _ImportStatus(
+          modelPath.isEmpty
+              ? 'Đã import {value0} giọng mẫu nhưng engine chưa sẵn sàng: {value1}'
+              : 'Đã import {value0} nhưng engine chưa sẵn sàng: {value1}',
+          args: <String>[
+            modelPath.isEmpty ? '$voices' : p.basename(modelPath),
+          ],
+          blockerKey: vieneuEngineBlockerMessage(blocker),
+        );
+      } else {
+        _status = modelPath.isEmpty
+            ? _ImportStatus(
+                'Đã import {value0} giọng mẫu',
+                args: <String>['$voices'],
+              )
+            : _ImportStatus(
+                'Đã import {value0} · {value1} giọng mẫu',
+                args: <String>[p.basename(modelPath), '$voices'],
+              );
+      }
+    });
+  }
+
+  /// PSRC-185/186 — import giọng từ thư mục có sẵn (chứa các subfolder voice).
+  Future<void> _pickVoicesFolder() => _pickVieneuFolder(bundle: false);
+
+  Future<void> _afterVoicesImport(int count) async {
+    if (!mounted) return;
+    await _checkAllModels();
+    widget.onVoicesChanged?.call();
+    if (!mounted) return;
+    setState(() {
+      _importing = false;
+      // `0` = các giọng đó đã có sẵn trong app (không phải lỗi) — PSRC-217.
+      _status = count == 0
+          ? const _ImportStatus('Các giọng này đã có trong ứng dụng')
+          : _ImportStatus(
+              'Đã import {value0} giọng từ thư mục',
+              args: <String>['$count'],
+            );
+      _statusIsError = false;
+    });
+  }
+
+  /// "Khởi tạo engine" — PSRC-216.
+  ///
+  /// Trước 1.29 nút này gọi `init()` rồi, nếu thất bại, hiện MỘT câu chung
+  /// ("kiểm tra file .gguf và thư viện native") cho mọi nguyên nhân khác nhau:
+  /// chưa có model / file hỏng / bản cài thiếu lib native / thiếu
+  /// `sea_g2p.bin`. Nay hỏi [VieneuTtsEngine.probe] TRƯỚC, nêu đúng mảnh còn
+  /// thiếu + nút tải từ điển ngay bên dưới, và khi native báo lỗi thì hiện
+  /// nguyên văn lỗi đó.
+  Future<void> _initializeEngine(VieneuModelVariant variant) async {
+    final engine = VieneuTtsEngine.instance;
+    final probe = await engine.probe(modelVariant: variant);
+    if (!mounted) return;
+    if (probe.blocker != null) {
+      setState(() {
+        _engineReady = false;
+        // `args` rỗng ⇒ mảnh còn thiếu (blockerKey) chính là {value0}.
+        _status = _ImportStatus(
+          'Chưa khởi tạo được engine: {value0}',
+          blockerKey: probe.message,
+        );
+        _statusIsError = true;
+      });
+      return;
+    }
+
+    await engine.init(modelVariant: variant);
+    if (!mounted) return;
+    final nativeError = engine.lastInitError;
+    setState(() {
+      _engineReady = engine.isInitialized;
+      if (_engineReady) {
+        _status = _ImportStatus(
+          'Đã khởi tạo engine VieNeu-TTS ({value0})',
+          args: <String>[variant.label],
+        );
+      } else {
+        // Lỗi native nguyên văn (nếu có) — để log/issue biết chính xác thiếu gì.
+        _status = _ImportStatus(
+          'Khởi tạo engine thất bại: {value0}',
+          args: <String>[nativeError ?? 'native'],
+        );
+      }
+      _statusIsError = !_engineReady;
+    });
   }
 
   @override
@@ -1489,7 +2744,7 @@ class _VieneuModelImportSectionState
                         ? 'Đã có model'
                         : 'Chưa có model — import để kích hoạt',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       color: anyModel ? Colors.green[200] : Colors.orange[200],
                     ),
                   ),
@@ -1498,6 +2753,57 @@ class _VieneuModelImportSectionState
             ),
           ],
         ),
+        const SizedBox(height: 6),
+        // PSRC-183 — hai trạng thái TÁCH BIỆT: model đã import vs worker đã
+        // nạp. Không còn badge "đã có model" đi kèm cảnh báo "chưa import".
+        // PSRC-187: bản cài KHÔNG có engine native thì dòng "engine nạp khi bắt
+        // đầu đọc" bên dưới là nói sai (engine không bao giờ nạp được) ⇒ thay
+        // bằng câu báo thật. Nếu không, "Đã có model" khiến người dùng tưởng
+        // VieNeu đang đọc.
+        if (_nativeBundled == false)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Colors.orange.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, size: 14, color: Colors.orange[200]),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    context.uiText(kVieneuNativeMissingNotice),
+                    style: TextStyle(fontSize: 11, color: Colors.orange[200]),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          Row(
+            children: [
+              Icon(
+                _engineReady ? Icons.check_circle : Icons.hourglass_top,
+                size: 12,
+                color: _engineReady ? Colors.green[300] : Colors.orange[300],
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  context.uiText(_engineReady
+                      ? 'Engine đã sẵn sàng'
+                      : 'Model đã có · engine nạp khi bắt đầu đọc'),
+                  style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                ),
+              ),
+            ],
+          ),
         const SizedBox(height: 8),
         // ── CHỌN BIẾN THỂ MÔ HÌNH (GIAI ĐOẠN 3) ──
         Text(
@@ -1541,10 +2847,11 @@ class _VieneuModelImportSectionState
               ),
               subtitle: Text(
                 imported
-                    ? 'Đã import · ${_variantModelPaths[variant]!.split('/').last}'
+                    ? context.uiText(
+                        'Đã import · ${_variantModelPaths[variant]!.split('/').last}')
                     : 'Chưa import',
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 11,
                   color: imported ? Colors.green[300] : Colors.grey[600],
                 ),
               ),
@@ -1567,10 +2874,10 @@ class _VieneuModelImportSectionState
                     )
                   else
                     OutlinedButton.icon(
-                      onPressed: () => _pickAndImport(variant),
+                      onPressed: () => _pickModelAndImport(variant),
                       icon: const Icon(Icons.file_upload, size: 14),
                       label: const Text('Import',
-                          style: TextStyle(fontSize: 9.5)),
+                          style: TextStyle(fontSize: 11)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
                         side: BorderSide(color: Colors.grey[600]!),
@@ -1603,7 +2910,7 @@ class _VieneuModelImportSectionState
             'Q8_0 (~170 MB) là mặc định, cân bằng chất lượng và dung lượng; '
             'bf16 (~292 MB) chất lượng cao hơn, file lớn hơn.',
           ),
-          style: TextStyle(fontSize: 9.5, color: Colors.grey[600]),
+          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
         ),
         const SizedBox(height: 8),
         Row(
@@ -1613,7 +2920,7 @@ class _VieneuModelImportSectionState
                 onPressed:
                     (_importing && _importingVariant == _selectedVariant)
                         ? null
-                        : () => _pickAndImport(_selectedVariant),
+                        : () => _pickModelAndImport(_selectedVariant),
                 icon: _importing && _importingVariant == _selectedVariant
                     ? const SizedBox(
                         width: 16, height: 16,
@@ -1621,9 +2928,11 @@ class _VieneuModelImportSectionState
                       )
                     : const Icon(Icons.file_upload, size: 16),
                 label: Text(
-                  _importing && _importingVariant == _selectedVariant
-                      ? 'Đang import ${_selectedVariant.label}...'
-                      : 'Import ${_selectedVariant.label}',
+                  context.uiText(
+                    _importing && _importingVariant == _selectedVariant
+                        ? 'Đang import ${_selectedVariant.label}...'
+                        : 'Import ${_selectedVariant.label}',
+                  ),
                   style: const TextStyle(fontSize: 11),
                 ),
                 style: OutlinedButton.styleFrom(
@@ -1635,16 +2944,7 @@ class _VieneuModelImportSectionState
             if (selectedImported) ...[
               const SizedBox(width: 8),
               OutlinedButton.icon(
-                onPressed: () async {
-                  final engine = VieneuTtsEngine.instance;
-                  await engine.init(modelVariant: _selectedVariant);
-                  if (!mounted) return;
-                  setState(() {
-                    _statusMessage =
-                        'Đã khởi tạo engine VieNeu-TTS (${_selectedVariant.label})';
-                    _statusIsError = false;
-                  });
-                },
+                onPressed: () => _initializeEngine(_selectedVariant),
                 icon: const Icon(Icons.play_circle, size: 16),
                 label: const Text('Khởi tạo engine',
                     style: TextStyle(fontSize: 11)),
@@ -1656,7 +2956,12 @@ class _VieneuModelImportSectionState
             ],
           ],
         ),
-        if (_statusMessage != null) ...[
+        if (_importErrorDetails != null)
+          ExpansionTile(
+            title: Text(context.uiText('Chi tiết')),
+            children: [SelectableText(_importErrorDetails!)],
+          ),
+        if (_status != null) ...[
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1679,9 +2984,9 @@ class _VieneuModelImportSectionState
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    _statusMessage!,
+                    _status!.localize(context),
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       color: _statusIsError ? Colors.red[200] : Colors.green[200],
                     ),
                   ),
@@ -1693,11 +2998,57 @@ class _VieneuModelImportSectionState
         if (selectedImported && selectedPath != null) ...[
           const SizedBox(height: 8),
           Text(
-            'Đường dẫn: $selectedPath',
-            style: TextStyle(fontSize: 9, color: Colors.white38),
+            context.uiText('Đường dẫn: $selectedPath'),
+            style: TextStyle(fontSize: 11, color: Colors.white38),
             overflow: TextOverflow.ellipsis,
           ),
         ],
+        // Lane L6 / ADR-0028 — từ điển phát âm SEA-G2P (model chỉ nhận phoneme)
+        _buildG2pCard(context),
+        // PSRC-185/186 — import trọn bộ + import giọng từ thư mục
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _importing ? null : _pickBundleFolder,
+                icon: const Icon(Icons.folder_special, size: 16),
+                label: Text(
+                  context.uiText('Import trọn bộ từ thư mục'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.green[200],
+                  side: BorderSide(color: Colors.green[700]!),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _importing ? null : _pickVoicesFolder,
+                icon: const Icon(Icons.folder_open, size: 16),
+                label: Text(
+                  context.uiText('Import giọng từ thư mục'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  side: BorderSide(color: Colors.grey[600]!),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          context.uiText(
+            'Chọn thư mục chứa các giọng (mỗi giọng là một thư mục con có ref_codes.txt). '
+            'voices/ cạnh file .gguf được tự động import; nếu thiết bị chỉ cho chọn file, '
+            'dùng "Import trọn bộ từ thư mục" hoặc chọn nhiều file dữ liệu giọng.',
+          ),
+          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+        ),
       ],
     );
   }
@@ -1718,58 +3069,225 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
   List<TtsVoice> _voices = [];
   String? _selectedVoiceId;
   bool _loading = true;
+  bool _modelMissing = false;
   String? _error;
+  String? _actionError;
+  String? _errorDetails;
+  bool _previewing = false;
+  bool _selecting = false;
+  int _previewSeq = 0;
+  VieneuModelVariant? _loadedVariant;
+  int _loadSeq = 0;
 
   @override
   void initState() {
     super.initState();
     _loadVoices();
+    // PSRC-183: chỉ reload khi revision giọng đổi. Lắng nghe toàn bộ
+    // TtsService (notify mỗi nhịp phát nhạc) gây reload + nạp model liên tục.
+    TtsService().voicesRevision.addListener(_onVoicesRevision);
   }
 
+  @override
+  void dispose() {
+    TtsService().voicesRevision.removeListener(_onVoicesRevision);
+    _previewSeq++;
+    if (_previewing) TtsService().stop();
+    super.dispose();
+  }
+
+  void _onVoicesRevision() => _loadVoices();
+
   Future<void> _loadVoices() async {
+    final seq = ++_loadSeq;
+    if (mounted && !_loading) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final engine = VieneuTtsEngine.instance;
       final service = TtsService();
-      // Đảm bảo model đã được import trước khi liệt kê giọng
       final variant = await service.getSelectedVieneuModelVariant();
-      final modelPath = await VieneuTtsCore.modelPathFor(variant);
-      if (modelPath == null) {
-        if (!mounted) return;
-        setState(() {
-          _loading = false;
-          _error = 'Chưa import model ${variant.label} — hãy import ở mục trên';
-        });
-        return;
-      }
-      await engine.init(modelVariant: variant);
+      final probe = await engine.probe(modelVariant: variant);
+      // PSRC-183/186/187: liệt kê giọng CHỈ đọc đĩa. Không gọi
+      // `engine.init()` ở đây — nạp 170 MB GGUF chỉ để mở dropdown là nguyên
+      // nhân timeout/OOM và cảnh báo "chưa import" bị kẹt lại.
       final voices = await engine.getAvailableVoices('vi-VN');
-      if (!mounted) return;
+      // PSRC-218: giọng đã chọn (kể cả giọng clone) được LƯU trong prefs ⇒
+      // mở lại app vẫn dùng đúng giọng, không quay về giọng mặc định của model.
+      final persistedVoice = await service.getSelectedVieneuVoiceId();
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _voices = voices;
         _loading = false;
-        // Chọn giọng mặc định nếu có
-        if (voices.isNotEmpty && _selectedVoiceId == null) {
-          _selectedVoiceId = voices.first.id;
-        }
+        _error = null;
+        _modelMissing = probe.modelPath == null;
+        _loadedVariant = probe.variant ?? variant;
+        _selectedVoiceId = voices.isEmpty ? null : resolveVieneuVoiceId(
+          voices.map((voice) => voice.id),
+          preferred: persistedVoice ?? _selectedVoiceId,
+          defaultId: VieneuTtsCore.defaultVoiceId,
+        );
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _loading = false;
-        _error = 'Lỗi tải giọng: $e';
+        _error = 'Lỗi tải giọng';
       });
     }
   }
 
-  Future<void> _selectVoice(String voiceId) async {
+  /// "Không thấy giọng vừa import?" — đọc ĐĨA rồi hiện nguyên văn.
+  ///
+  /// Không phải bảng debug cho lập trình viên: người dùng tự thấy được gốc
+  /// thư mục, thiếu `sea_g2p.bin`, hay một thư mục giọng bị bỏ qua vì file
+  /// không đúng định dạng. Trước đây ba nguyên nhân này đều biểu hiện giống
+  /// nhau: "import thành công mà giọng không hiện / không đọc được".
+  Future<void> _showVoiceDiagnostics() async {
+    final engine = VieneuTtsEngine.instance;
+    final VieneuVoicesDiagnostics diag;
     try {
-      await VieneuTtsEngine.instance.selectVoice(voiceId);
-      if (!mounted) return;
-      setState(() => _selectedVoiceId = voiceId);
-      TtsService().configure(voiceId: voiceId);
+      diag = await engine.diagnoseVoices();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Lỗi chọn giọng: $e');
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.surfaceModal,
+          title: const Text('Không đọc được thư mục giọng',
+              style: TextStyle(fontSize: 14)),
+          content: Text('$e', style: const TextStyle(fontSize: 11)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final hasG2p = await diag.hasPhonemeDictionary;
+    if (!mounted) return;
+
+    String verdictLine(VieneuVoiceFolderDiagnosis d) {
+      final files = d.fileNames.isEmpty ? '(không có file)' : d.fileNames.join(', ');
+      switch (d.status) {
+        case VieneuVoiceFolderStatus.usable:
+          return '${d.name} — ${context.uiText('Có dữ liệu giọng — cần nghe thử để kiểm tra')}';
+        case VieneuVoiceFolderStatus.sampleOnly:
+          return '🎙️ ${d.name} — chỉ có mẫu WAV, mã hoá khi đọc lần đầu';
+        case VieneuVoiceFolderStatus.emptyFolder:
+          return '⚠️ ${d.name} — thư mục rỗng';
+        case VieneuVoiceFolderStatus.noDataFile:
+          return '⚠️ ${d.name} — không có file dữ liệu giọng [$files]';
+        case VieneuVoiceFolderStatus.unknownFormat:
+          return '❌ ${d.name} — file không đúng định dạng [$files]';
+      }
+    }
+
+    final lines = <String>[
+      'Gốc: ${diag.root}',
+      'Model: ${diag.modelPath == null ? 'chưa import .gguf' : p.basename(diag.modelPath!)}',
+      'sea_g2p.bin: ${hasG2p ? 'có' : 'THIẾU (engine không đọc được câu nào)'}',
+      '',
+      '_builtin_voices/ (${diag.builtin.length})',
+      ...diag.builtin.map((d) => '  ${verdictLine(d)}'),
+      '',
+      'voices/ (${diag.preset.length} thư mục)',
+      if (!diag.presetsDirExists) '  (chưa có thư mục voices/)',
+      if (diag.presetsDirExists && diag.preset.isEmpty)
+        '  (rỗng — thư mục giọng chưa được copy vào; dùng "Nhập giọng")',
+      ...diag.preset.map((d) => '  ${verdictLine(d)}'),
+      '',
+      'cloned_voices/ (${diag.cloned.length} thư mục)',
+      ...diag.cloned.map((d) => '  ${verdictLine(d)}'),
+    ];
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceModal,
+        title: const Text('Vì sao giọng không hiện?', style: TextStyle(fontSize: 14)),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            lines.join('\n'),
+            style: const TextStyle(fontSize: 11, height: 1.35),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                _loading = true;
+                _error = null;
+              });
+              _loadVoices();
+            },
+            child: const Text('Tải lại'),
+          ),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _selectVoice(String voiceId) async {
+    if (_selecting || _previewing) return;
+    setState(() {
+      _selecting = true;
+      _actionError = null;
+      _errorDetails = null;
+    });
+    try {
+      // Save without loading/encoding a sample in the picker. Playback will
+      // apply the voice lazily, even if the current worker is unavailable.
+      await TtsService().setSelectedVieneuVoiceId(voiceId);
+      if (mounted) setState(() => _selectedVoiceId = voiceId);
+    } catch (e) {
+      if (mounted) setState(() => _actionError = 'Lỗi chọn giọng');
+    } finally {
+      if (mounted) setState(() => _selecting = false);
+    }
+  }
+
+  Future<void> _previewVoice() async {
+    final voiceId = _selectedVoiceId;
+    if (voiceId == null || _selecting) return;
+    final seq = ++_previewSeq;
+    if (_previewing) {
+      setState(() => _previewing = false);
+      await TtsService().stop();
+      return;
+    }
+    setState(() {
+      _previewing = true;
+      _actionError = null;
+      _errorDetails = null;
+    });
+    try {
+      final probe = await VieneuTtsEngine.instance.probe(
+          modelVariant: await TtsService().getSelectedVieneuModelVariant());
+      if (!mounted || seq != _previewSeq) return;
+      if (!probe.ready) {
+        setState(() => _actionError = probe.message);
+        return;
+      }
+      await TtsService().previewVieneuVoice(voiceId);
+    } catch (e) {
+      if (!mounted || seq != _previewSeq) return;
+      setState(() {
+        _actionError = 'Không phát được VieNeu-TTS. Kiểm tra model, từ điển và mẫu giọng.';
+        _errorDetails = e.toString();
+      });
+    } finally {
+      if (mounted && seq == _previewSeq) {
+        setState(() => _previewing = false);
+      }
     }
   }
 
@@ -1822,12 +3340,17 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    _error!,
-                    style: TextStyle(fontSize: 10, color: Colors.red[200]),
+                    context.uiText(_error!),
+                    style: TextStyle(fontSize: 11, color: Colors.red[200]),
                   ),
                 ),
               ],
             ),
+          ),
+          TextButton.icon(
+            onPressed: _loadVoices,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Tải lại'),
           ),
         ],
       );
@@ -1850,26 +3373,88 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
             'Chưa có giọng nào. Import model .gguf và khởi tạo engine ở mục trên.',
             style: TextStyle(fontSize: 11, color: Colors.grey[600]),
           ),
+          // Danh sách rỗng chính là lúc cần chẩn đoán nhất: giọng đã import nằm
+          // ở đâu, file nào bị bỏ qua, `sea_g2p.bin` có chưa.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _showVoiceDiagnostics,
+              icon: const Icon(Icons.fact_check_outlined,
+                  size: 14, color: Colors.white38),
+              label: Text(
+                context.uiText('Không thấy giọng vừa import?'),
+                style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+              ),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
         ],
       );
     }
 
+    // Hiển thị thông tin variant đang dùng + nút refresh (PSRC-183)
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Giọng đọc VieNeu-TTS',
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey[400],
-            fontWeight: FontWeight.w600,
-          ),
+        Row(
+          children: [
+            Text(
+              'Giọng đọc VieNeu-TTS',
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey[400],
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const Spacer(),
+            if (_loadedVariant != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  _loadedVariant!.label,
+                  style: TextStyle(fontSize: 11, color: Colors.grey[400]),
+                ),
+              ),
+            IconButton(
+              icon: const Icon(Icons.refresh, size: 16, color: Colors.white54),
+              tooltip: context.uiText('Tải lại danh sách giọng'),
+              onPressed: () {
+                setState(() {
+                  _loading = true;
+                  _error = null;
+                });
+                _loadVoices();
+              },
+            ),
+          ],
         ),
+        const SizedBox(height: 4),
+        if (_loadedVariant != null)
+          Text(
+            context.uiText('Đang dùng model ${_loadedVariant!.label}'),
+            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+          ),
+        if (_modelMissing)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              context.uiText('Chưa import model .gguf — giọng mẫu vẫn hiển thị, cần model để đọc'),
+              style: TextStyle(fontSize: 11, color: Colors.orange[200]),
+            ),
+          ),
         const SizedBox(height: 8),
         DropdownButton<String>(
           isExpanded: true,
           value: _selectedVoiceId,
-          dropdownColor: const Color(0xFF1A1A2E),
+          dropdownColor: Theme.of(context).colorScheme.surfaceContainerHigh,
           underline: const SizedBox.shrink(),
           style: const TextStyle(fontSize: 11.5, color: Colors.white),
           hint: Text(
@@ -1882,30 +3467,88 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
                 value: v.id,
                 child: Row(
                   children: [
-                    Text(
-                      v.name,
-                      style: const TextStyle(fontSize: 12, color: Colors.white),
-                      overflow: TextOverflow.ellipsis,
+                    Expanded(
+                      child: Text(
+                        v.name,
+                        style: const TextStyle(fontSize: 12, color: Colors.white),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
-                        color: Colors.green.withValues(alpha: 0.15),
+                        color: (v.origin == 'cloned'
+                                ? Colors.purple
+                                : Colors.green)
+                            .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Text(
-                        'Mặc định',
-                        style: TextStyle(fontSize: 8, color: Colors.green),
+                      child: Text(
+                        context.uiText(v.origin == 'cloned'
+                            ? 'Đã clone'
+                            : v.id == VieneuTtsCore.defaultVoiceId
+                                ? 'Mặc định'
+                                : 'Giọng mẫu'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: v.origin == 'cloned'
+                              ? Colors.purple[200]
+                              : Colors.green,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
           ],
-          onChanged: (id) {
+          onChanged: _previewing || _selecting ? null : (id) {
             if (id != null) _selectVoice(id);
           },
+        ),
+        Text(
+          context.uiText('Chọn giọng rồi nghe thử trực tiếp bằng VieNeu, không dùng giọng thay thế.'),
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: _selecting ? null : _previewVoice,
+          style: FilledButton.styleFrom(minimumSize: const Size(44, 44)),
+          icon: Icon(_previewing ? Icons.stop : Icons.play_arrow),
+          label: Text(context.uiText(_previewing ? 'Dừng' : 'Nghe thử VieNeu-TTS')),
+        ),
+        if (_previewing)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: LinearProgressIndicator(),
+          ),
+        if (_actionError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(context.uiText(_actionError!),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
+          ),
+        if (_errorDetails != null)
+          ExpansionTile(
+            title: Text(context.uiText('Chi tiết')),
+            children: [SelectableText(_errorDetails!)],
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _showVoiceDiagnostics,
+            icon: const Icon(Icons.fact_check_outlined,
+                size: 14, color: Colors.white38),
+            label: Text(
+              context.uiText('Không thấy giọng vừa import?'),
+              style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+            ),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(44, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
         ),
       ],
     );
@@ -1921,31 +3564,28 @@ class _LicenseSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ExpansionTile(
-      title: Text(
-        // Dùng ĐÚNG key ARB: bản PR #133 gọi `uiText('ttsLicenseSection')` —
-        // uiText() nhận câu tiếng Việt nguồn, nên nó sẽ hiện nguyên văn chuỗi
-        // "ttsLicenseSection" trên UI ở mọi ngôn ngữ.
-        AppLocalizations.of(context).ttsLicenseSection,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderSubtle),
       ),
-      children: const [
-        _LicenseTile(
-          title: 'audio.cpp',
-          subtitle: 'Runtime TTS GGUF (CPU), github.com/0xShug0/audio.cpp',
-          license: 'Apache License 2.0',
-        ),
-        _LicenseTile(
-          title: 'VieNeu-TTS v3 Turbo',
-          subtitle:
-              'Giọng đọc Tiếng Việt (GGUF), pnnbao-ump/VieNeu-TTS-v3-Turbo',
-          license: 'Apache License 2.0',
-        ),
-      ],
+      child: const Column(
+        children: [
+          _LicenseTile(
+            title: 'audio.cpp',
+            subtitle: 'Runtime TTS GGUF (CPU), github.com/0xShug0/audio.cpp',
+            license: 'Apache License 2.0',
+          ),
+          Divider(color: AppColors.borderSubtle, height: 1, indent: 14),
+          _LicenseTile(
+            title: 'VieNeu-TTS v3 Turbo',
+            subtitle:
+                'Giọng đọc Tiếng Việt (GGUF), pnnbao-ump/VieNeu-TTS-v3-Turbo',
+            license: 'Apache License 2.0',
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1967,8 +3607,8 @@ class _LicenseTile extends StatelessWidget {
       dense: true,
       title: Text(title, style: const TextStyle(fontSize: 12)),
       subtitle: Text(
-        '$subtitle · $license',
-        style: const TextStyle(fontSize: 10, color: Colors.white60),
+        '${context.uiText(subtitle)} · $license',
+        style: const TextStyle(fontSize: 11, color: Colors.white60),
       ),
     );
   }

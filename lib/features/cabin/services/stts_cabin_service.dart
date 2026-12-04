@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:in4up_stt/in4up_stt.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -7,14 +10,27 @@ import 'package:record/record.dart';
 import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
 import 'package:in4up/features/cabin/models/cabin_caption.dart';
+import 'package:in4up/features/cabin/services/cabin_caption_pair.dart';
+import 'cabin_practice_audio_gate.dart';
+import 'package:in4up/features/cabin/services/cabin_overlay_lifecycle.dart';
 import 'package:in4up/features/cabin/services/cabin_asr_plan.dart';
+import 'package:in4up/features/cabin/services/cabin_record_config.dart';
 import 'package:in4up/features/cabin/services/cabin_finalization_dedup.dart';
 import 'package:in4up/features/cabin/models/cabin_session.dart';
 import 'package:in4up/features/cabin/services/cabin_session_recorder.dart';
+import 'package:in4up/features/cabin/services/cabin_session_store.dart';
+import 'package:in4up/features/cabin/services/cabin_wav_writer.dart';
 import 'package:in4up/features/cabin/services/cabin_session_settings.dart';
+import 'package:in4up/features/cabin/services/cabin_audio_source.dart';
+import 'package:in4up/features/cabin/services/cabin_pcm_gate.dart';
+import 'package:in4up/features/cabin/services/cabin_android_capture.dart';
+import 'package:in4up/features/cabin/services/cabin_loopback_stream.dart';
+import 'package:in4up/features/cabin/services/cabin_windows_loopback.dart';
+import 'package:in4up/features/cabin/services/cabin_windows_overlay.dart';
 
 // Engine type + kế hoạch chọn model nằm ở cabin_asr_plan.dart (logic thuần,
 // test được không cần thiết bị). Re-export để call-site cũ không phải sửa.
+export 'package:in4up/features/cabin/services/cabin_audio_source.dart';
 export 'package:in4up/features/cabin/services/cabin_asr_plan.dart'
     show CabinSttEngineType, CabinAsrPlan, planCabinAsr;
 
@@ -52,6 +68,22 @@ class SttsCabinService extends ChangeNotifier {
 
   CabinState _state = CabinState.idle;
   CabinSttEngineType _sttEngineType = CabinSttEngineType.system;
+  CabinAudioSource _audioSource = CabinAudioSource.microphone;
+  bool _systemOverlay = false;
+  bool _systemStarting = false;
+  int _systemGeneration = 0;
+  bool _systemStreamFailed = false;
+  int _systemTtsDepth = 0;
+  CabinAndroidCapture? _androidCapture;
+  CabinWindowsOverlay? _windowsOverlay;
+  CabinWindowsOverlay? _micWindowsOverlay;
+  bool _captureOverlayVisible = false;
+  int _micStartGeneration = 0;
+  late final CabinOverlayLifecycle _micOverlay = CabinOverlayLifecycle(
+    openNative: _showMicOverlay,
+    closeNative: _hideMicOverlay,
+  );
+
 
   /// Ngôn ngữ nguồn user chọn tay; `null` = còn dùng mặc định theo model đã cài.
   String? _sourceLanguageOverride;
@@ -70,6 +102,11 @@ class SttsCabinService extends ChangeNotifier {
 
   CabinCaption? _activeCaption;
   final List<CabinCaption> _history = [];
+  final Map<String, CabinSessionRecorder> _captionRecorders = {};
+  int _captionSequence = 0;
+
+  String _newCaptionId() =>
+      'cap_${DateTime.now().microsecondsSinceEpoch}_${_captionSequence++}';
   String _lastFinalizedText = '';
 
   /// AUDIT-1.21.0 #3: chống 2 dòng trùng khi đang dịch mà nói thêm — thay
@@ -81,6 +118,27 @@ class SttsCabinService extends ChangeNotifier {
 
   // ── CABIN-SAVE-001: phiên ghi (audio + text) ────────────────────────────
   CabinSessionRecorder? _recorder;
+  bool _storageFailed = false;
+  bool _storageStopScheduled = false;
+  Completer<void>? _stopCompletion;
+
+  void _onStorageFailure() {
+    _storageFailed = true;
+    _lastError = cabinStorageWarning;
+    notifyListeners();
+    if (_storageStopScheduled || _stopCompletion != null) return;
+    _storageStopScheduled = true;
+    unawaited(Future<void>(() async {
+      try { await stopCabin(); }
+      finally {
+        _storageStopScheduled = false;
+        _lastError = cabinStorageWarning;
+        _state = CabinState.error;
+        notifyListeners();
+      }
+    }).catchError((Object _) {}));
+  }
+
   CabinSession? _pendingSession;
   Duration? _chunkStartOffset;
 
@@ -115,9 +173,11 @@ class SttsCabinService extends ChangeNotifier {
         recordAudio: canRecordAudio && settings.recordAudio,
         textMode: settings.textMode,
       );
+      _recorder!.onStorageFailure = _onStorageFailure;
     } catch (e) {
-      debugPrint('⚠️ SttsCabinService: không tạo được phiên lưu: $e');
+      debugPrint('⚠️ SttsCabinService: cannot create session storage');
       _recorder = null;
+      _onStorageFailure();
     }
   }
 
@@ -130,9 +190,125 @@ class SttsCabinService extends ChangeNotifier {
     if (s != null) _pendingSession = s;
   }
 
+  /// CABIN-BG-RESUME-001 — Phase A «Hồi sinh 1 chạm»: khi Dart chết giữa
+  /// phiên (vuốt tắt app), native vẫn thu ngầm PCM ra WAV. Hàm này nhận file
+  /// đó, đóng gói thành một phiên Cabin audio-only (chưa có transcript — có
+  /// thể nhập Whisper sau từ Thư viện) và xoá bản native. Trả về phiên
+  /// `unsaved` để caller chạy save sheet (tự lưu / hỏi lưu như thường).
+  ///
+  /// Vì sao audio-only: STT offline cần model Whisper; việc nhận dạng một bản
+  /// thu dài có thể chờ lâu. An toàn nhất là CHẤT âm thanh trước, dịch sau.
+  /// Đang có phiên sống ⇒ giữ nguyên file (không clear) để lần sau phục hồi.
+  Future<CabinSession?> reviveBackgroundSession() async {
+    final wav = await CabinAndroidCapture.takeBackgroundResumeWav();
+    if (wav == null) return null;
+    final nativePath = wav['path'] as String?;
+    final bytes = (wav['bytes'] as num?)?.toInt() ?? 0;
+    final journalPath = wav['journal'] as String?;
+    if (nativePath == null || bytes <= 0) {
+      await CabinAndroidCapture.clearBackgroundResumeWav();
+      return null;
+    }
+    if (isListening || isPaused || isStartingSystemAudio) {
+      debugPrint('⚠️ Cabin revive: phiên đang sống — giữ bản thu ngầm lại');
+      return null;
+    }
+    try {
+      final native = File(nativePath);
+      if (!await native.exists()) {
+        await CabinAndroidCapture.clearBackgroundResumeWav();
+        return null;
+      }
+      // P1-lite — journal STT native (nếu có): JSONL khớp CabinTranscriptEntry.
+      final entries = <CabinTranscriptEntry>[];
+      if (journalPath != null) {
+        try {
+          for (final line in const LineSplitter().convert(await File(journalPath).readAsString())) {
+            final trimmed = line.trim();
+            if (trimmed.isEmpty) continue;
+            entries.add(CabinTranscriptEntry.fromJson(
+                jsonDecode(trimmed) as Map<String, dynamic>));
+          }
+        } catch (e) {
+          debugPrint('⚠️ Cabin revive journal: $e');
+        }
+      }
+      final store = CabinSessionStore.instance;
+      final now = DateTime.now();
+      final dir = await store.createSessionDir(now);
+      final id = dir.path.split(RegExp(r'[\\/]')).last;
+      var session = CabinSession(
+        id: id,
+        dirPath: dir.path,
+        title: _revivedTitle(now),
+        createdAt: now,
+        sourceLang: sourceLanguage,
+        targetLang: _targetLanguage,
+        engine: _sttEngineType.name,
+        status: CabinSessionStatus.recording,
+        hasAudio: true,
+        textMode: CabinSessionSettings.instance.textMode,
+        recovered: true,
+      );
+      await native.copy(session.audioPath);
+      final dataBytes = await CabinWavWriter.repairHeader(session.audioPath);
+      session = session.copyWith(
+        duration: CabinWavWriter.durationForBytes(dataBytes),
+        status: CabinSessionStatus.unsaved,
+        entryCount: entries.length,
+      );
+      if (entries.isNotEmpty) {
+        await File(session.journalPath).writeAsString(
+            '${entries.map((e) => jsonEncode(e.toJson())).join('\n')}\n',
+            flush: true);
+        await store.writeTranscripts(session, entries, session.textMode);
+      }
+      await store.writeMeta(session);
+      debugPrint('🎙️ Cabin revive: phục hồi ${dataBytes ~/ 32000}s'
+          '${entries.isEmpty ? '' : ', ${entries.length} câu transcript'}');
+      return session;
+    } catch (e) {
+      debugPrint('⚠️ Cabin revive: không nhập được bản thu ngầm: $e');
+      return null;
+    } finally {
+      await CabinAndroidCapture.clearBackgroundResumeWav();
+    }
+  }
+
+  static String _revivedTitle(DateTime t) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return 'Cabin hồi sinh ${two(t.day)}/${two(t.month)} '
+        '${two(t.hour)}:${two(t.minute)}';
+  }
+
   // ── Getters ───────────────────────────────────────────────────────────────
   CabinState get state => _state;
   CabinSttEngineType get sttEngineType => _sttEngineType;
+  CabinAudioSource get audioSource => _audioSource;
+  bool get systemOverlay => _systemOverlay;
+  bool get isStartingSystemAudio => _systemStarting;
+  bool get supportsSystemAudio => !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+       defaultTargetPlatform == TargetPlatform.windows);
+
+  void setAudioSource(CabinAudioSource source) {
+    if (isListening || isPaused || _systemStarting || _audioSource == source) return;
+    _audioSource = source;
+    if (source == CabinAudioSource.systemAudio) {
+      _sttEngineType = CabinSttEngineType.sherpaOffline;
+    }
+    _lastError = null;
+    _modelPlan = null;
+    if (_state == CabinState.error) _state = CabinState.idle;
+    notifyListeners();
+  }
+
+  void setSystemOverlay(bool enabled) {
+    if (isListening || isPaused || _systemStarting) return;
+    _systemOverlay = enabled;
+    notifyListeners();
+  }
+
   bool get isListening =>
       _state == CabinState.listening ||
       _state == CabinState.translating ||
@@ -152,6 +328,7 @@ class SttsCabinService extends ChangeNotifier {
   Stream<CabinCaption> get captionStream => _captionStreamController.stream;
 
   bool get shouldShowBubble => isListening || isPaused;
+  bool get isSystemOverlayVisible => _captureOverlayVisible || _micOverlay.visible;
 
   // ── Model ASR (Zipformer) ─────────────────────────────────────────────────
 
@@ -231,6 +408,8 @@ class SttsCabinService extends ChangeNotifier {
   }
 
   Future<void> setSttEngineType(CabinSttEngineType type) async {
+    if (_audioSource == CabinAudioSource.systemAudio &&
+        type != CabinSttEngineType.sherpaOffline) return;
     if (_sttEngineType == type) return;
     _sttEngineType = type;
     if (isListening) {
@@ -241,11 +420,83 @@ class SttsCabinService extends ChangeNotifier {
     }
   }
 
-  Future<bool> startCabin({
+  final _practiceAudio = CabinPracticeAudioGate();
+
+  bool get captureBusy => _practiceAudio.captureRequested || _starting || _systemStarting ||
+      isListening || isPaused;
+
+  /// The practice route holds this lease until native teardown completes.
+  /// Acquisition and the capture-start check both run before any await.
+  bool reservePracticeAudio() {
+    return _practiceAudio.reservePractice(captureBusy: captureBusy);
+  }
+
+  void releasePracticeAudio() => _practiceAudio.releasePractice();
+
+  Future<bool> startCabin({String? sourceLang, String? targetLang, bool? dubbing}) async {
+    if (_stopCompletion != null || _storageStopScheduled) return false;
+    if (_practiceAudio.practiceReserved) {
+      _lastError = 'Đóng luyện nói trước khi bắt đầu phiên Cabin.';
+      notifyListeners();
+      return false;
+    }
+    if (!_practiceAudio.beginCapture()) return false;
+    try {
+      return await _startCabinRequest(sourceLang: sourceLang,
+          targetLang: targetLang, dubbing: dubbing);
+    } finally {
+      _practiceAudio.endCapture();
+    }
+  }
+
+  Future<bool> _startCabinRequest({
     String? sourceLang,
     String? targetLang,
     bool? dubbing,
   }) async {
+    if (_audioSource != CabinAudioSource.systemAudio) {
+      final generation = ++_micStartGeneration;
+      final started = await _startCabin(
+          sourceLang: sourceLang, targetLang: targetLang, dubbing: dubbing);
+      if (started && generation == _micStartGeneration && _systemOverlay &&
+          supportsSystemAudio) {
+        final shown = await _micOverlay.open();
+        if (generation != _micStartGeneration) return started;
+        if (!shown) {
+          _lastError = 'Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.';
+        } else {
+          _pushSystemCaption(_activeCaption);
+        }
+        notifyListeners();
+      }
+      return started;
+    }
+    if (_systemStarting) return false;
+    _systemStarting = true;
+    _systemStreamFailed = false;
+    final generation = ++_systemGeneration;
+    notifyListeners();
+    try {
+      return await _startCabin(sourceLang: sourceLang, targetLang: targetLang,
+          dubbing: dubbing, systemGeneration: generation);
+    } finally {
+      _systemStarting = false;
+      if (_systemStreamFailed && generation == _systemGeneration && isListening) {
+        unawaited(_failSystemAudio(generation));
+      }
+      notifyListeners();
+    }
+  }
+
+  Future<bool> _startCabin({
+    String? sourceLang,
+    String? targetLang,
+    bool? dubbing,
+    int? systemGeneration,
+  }) async {
+    if (_recorder == null) _storageFailed = false;
+    bool current() => !_storageFailed &&
+        (systemGeneration == null || systemGeneration == _systemGeneration);
     if (sourceLang != null) {
       _sourceLanguageOverride = AsrModelRouter.normalizeLanguage(sourceLang);
       if (!_targetLanguageExplicit) {
@@ -265,13 +516,20 @@ class SttsCabinService extends ChangeNotifier {
 
     // 1. Check microphone permission
     try {
-      final status = await Permission.microphone.status;
+      final needsRecordPermission = systemGeneration == null ||
+          (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+      final status = needsRecordPermission
+          ? await Permission.microphone.status : PermissionStatus.granted;
+      if (!current()) return false;
       if (!status.isGranted) {
         final result = await Permission.microphone.request();
+        if (!current()) return false;
         if (!result.isGranted) {
           _state = CabinState.error;
-          _lastError = 'Chưa cấp quyền microphone. Vào Cài đặt → Ứng dụng → '
-              'In4Up → Quyền → cho phép "Microphone" rồi thử lại.';
+          _lastError = systemGeneration != null
+              ? 'Cần cấp quyền micro để thu âm thanh hệ thống'
+              : 'Chưa cấp quyền microphone. Vào Cài đặt → Ứng dụng → '
+                'In4Up → Quyền → cho phép "Microphone" rồi thử lại.';
           notifyListeners();
           return false;
         }
@@ -280,6 +538,7 @@ class SttsCabinService extends ChangeNotifier {
       debugPrint('⚠️ SttsCabinService permission check error: $e');
     }
 
+    if (!current()) return false;
     // Dọn các phiên nghe cũ
     try {
       await _stt.stopListening();
@@ -297,8 +556,12 @@ class SttsCabinService extends ChangeNotifier {
       _audioRecorder = null;
     }
 
+    if (!current()) return false;
+    // A new session must not display a caption retained from the previous one.
+    if (_recorder == null) _activeCaption = null;
     // CABIN-SAVE-001: mở phiên ghi (giữ nguyên qua pause/đổi ngôn ngữ).
     await _ensureSession();
+    if (!current()) { await _endSession(); return false; }
 
     // 2. Chạy theo engine được chọn
     if (_sttEngineType == CabinSttEngineType.sherpaOffline) {
@@ -309,6 +572,7 @@ class SttsCabinService extends ChangeNotifier {
         debugPrint('⚠️ SttsCabinService ensureFresh error: $e');
       }
 
+      if (!current()) return false;
       final plan = planCabinAsr(
         engine: CabinSttEngineType.sherpaOffline,
         language: sourceLanguage,
@@ -332,23 +596,35 @@ class SttsCabinService extends ChangeNotifier {
                 'châu Âu).'
             : 'Chưa cài model $family cho ${plan.requestedLanguage.toUpperCase()}'
                 '${fallbackTag == null ? '' : ' — máy có $fallbackTag, cần user xác nhận'}.';
+        if (systemGeneration != null) await _endSession();
         notifyListeners();
         debugPrint('⛔ SttsCabinService: $plan');
         return false;
       }
 
+      StreamSubscription<SttResult>? startupSubscription;
       try {
-        final recorder = AudioRecorder();
-        _audioRecorder = recorder;
-        final rawPcm = await recorder.startStream(
-          const RecordConfig(
-            encoder: AudioEncoder.pcm16bits,
-            sampleRate: 16000,
-            numChannels: 1,
-          ),
-        );
+        Stream<Uint8List> rawPcm;
+        if (systemGeneration != null) {
+          rawPcm = await _openSystemAudio(systemGeneration);
+          if (!current()) { await _closeSystemAudio(); return false; }
+          rawPcm = _watchSystemAudio(rawPcm, systemGeneration);
+        } else {
+          final recorder = AudioRecorder();
+          _audioRecorder = recorder;
+          rawPcm = await recorder.startStream(
+            cabinRecordConfig(
+              isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+            ),
+          );
+          if (!current()) {
+            try { await recorder.stop(); await recorder.dispose(); } catch (_) {}
+            if (identical(_audioRecorder, recorder)) _audioRecorder = null;
+            return false;
+          }
+        }
 
-        // CABIN-SAVE-001: tee PCM → WAV (cùng luồng mic, không mở mic lần 2).
+        // Keep the session recorder tee on the same PCM stream for both sources.
         final pcmStream = _recorder?.tapPcm(rawPcm) ?? rawPcm;
 
         // M4U-IMPORT-003: dùng ĐÚNG model đã plan (Parakeet đa ngữ khi
@@ -358,6 +634,28 @@ class SttsCabinService extends ChangeNotifier {
         // `plan.profile` là getter ⇒ không promote được ⇒ gán vào biến cục
         // bộ trước (biến cục bộ final mới promote được).
         final planProfile = plan.profile;
+        // Results from buffered startup PCM may arrive before startLive
+        // returns. Attach first so the first caption is not lost.
+        final previousSubscription = _sttSubscription;
+        await previousSubscription?.cancel();
+        if (identical(_sttSubscription, previousSubscription)) {
+          _sttSubscription = null;
+        }
+        if (!current()) { await _closeSystemAudio(); return false; }
+        startupSubscription = _sherpaStt.liveResultStream.listen(
+          _onLiveSttResult,
+          onError: (e) {
+            debugPrint('❌ SttsCabinService Sherpa stream error: $e');
+            _lastError = '$e';
+            _state = CabinState.error;
+            if (_audioSource == CabinAudioSource.microphone) {
+              ++_micStartGeneration;
+              unawaited(_micOverlay.close());
+            }
+            notifyListeners();
+          },
+        );
+        _sttSubscription = startupSubscription;
         final ok = await _sherpaStt.startLive(
           language: plan.requestedLanguage,
           pcmStream: pcmStream,
@@ -366,43 +664,64 @@ class SttsCabinService extends ChangeNotifier {
               : _modelManager.getAsrModelPaths(planProfile.id),
         );
 
-        if (!ok) {
+        if (!current()) {
+          if (identical(_sttSubscription, startupSubscription)) {
+            await startupSubscription?.cancel();
+            _sttSubscription = null;
+          }
+          await _sherpaStt.stopListening();
+          await _closeSystemAudio();
+          return false;
+        }
+        if (!ok || (systemGeneration != null && _systemStreamFailed)) {
+          if (identical(_sttSubscription, startupSubscription)) {
+            await startupSubscription?.cancel();
+            _sttSubscription = null;
+          }
           _state = CabinState.error;
           _lastError = _sherpaStt.lastError ??
               'Không khởi động được model offline cho '
                   '${plan.requestedLanguage}.';
-          try {
-            await recorder.stop();
-            await recorder.dispose();
-          } catch (_) {}
-          _audioRecorder = null;
+          final recorder = _audioRecorder;
+          if (recorder != null) {
+            try { await recorder.stop(); await recorder.dispose(); } catch (_) {}
+            _audioRecorder = null;
+          }
+          if (systemGeneration != null) {
+            await _closeSystemAudio();
+            await _sherpaStt.stopListening();
+            await _endSession();
+          }
           notifyListeners();
           return false;
         }
 
-        await _sttSubscription?.cancel();
-        _sttSubscription = _sherpaStt.liveResultStream.listen(
-          _onLiveSttResult,
-          onError: (e) {
-            debugPrint('❌ SttsCabinService Sherpa stream error: $e');
-            _lastError = '$e';
-            _state = CabinState.error;
-            notifyListeners();
-          },
-        );
-
         _state = CabinState.listening;
         _consecutiveStartFails = 0;
         _recorder?.resumeClock();
-        _startKeepAlive();
+        if (systemGeneration == null) _startKeepAlive();
         notifyListeners();
         debugPrint('🎙️ SttsCabinService started with Sherpa '
             '${plan.profile?.family.name ?? 'zipformer'} '
             '($sourceLanguage ➔ $_targetLanguage)');
         return true;
       } catch (e) {
+        if (startupSubscription != null &&
+            identical(_sttSubscription, startupSubscription)) {
+          await startupSubscription.cancel();
+          _sttSubscription = null;
+        }
+        if (!current()) return false;
         _state = CabinState.error;
-        _lastError = 'Lỗi khởi động Sherpa STT: $e';
+        _lastError = systemGeneration != null
+            ? 'Không thu được âm thanh hệ thống'
+            : 'Lỗi khởi động Sherpa STT: $e';
+        if (systemGeneration != null) {
+          debugPrint('Cabin system audio start failed: $e');
+          await _closeSystemAudio();
+          await _sherpaStt.stopListening();
+          await _endSession();
+        }
         if (_audioRecorder != null) {
           try {
             await _audioRecorder!.stop();
@@ -422,6 +741,7 @@ class SttsCabinService extends ChangeNotifier {
       debugPrint('⚠️ SttsCabinService STT init warning: $e');
     }
 
+    if (!current()) return false;
     _state = CabinState.listening;
     _recorder?.resumeClock();
     notifyListeners();
@@ -431,6 +751,7 @@ class SttsCabinService extends ChangeNotifier {
       await Future.delayed(const Duration(milliseconds: 400));
     }
     var started = await _tryStartSystemEngine();
+    if (!current()) { await _stt.stopListening(); return false; }
     if (!started && _stt.isLiveListening) started = true; // keep-alive thắng
     if (!started) {
       _state = CabinState.error;
@@ -444,6 +765,159 @@ class SttsCabinService extends ChangeNotifier {
     debugPrint(
         '🎙️ SttsCabinService started with System STT ($sourceLanguage ➔ $_targetLanguage)');
     return true;
+  }
+
+  Future<Stream<Uint8List>> _openSystemAudio(int generation) async {
+    if (!supportsSystemAudio) throw UnsupportedError('System audio unsupported');
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      if (!await CabinAndroidCapture.isSupported()) {
+        throw UnsupportedError('Android 10 required');
+      }
+      if (_systemOverlay && !await CabinAndroidCapture.hasOverlayPermission()) {
+        throw StateError('Overlay permission required');
+      }
+      if (generation != _systemGeneration) throw StateError('Capture cancelled');
+      final capture = CabinAndroidCapture();
+      _androidCapture = capture;
+      final stream = await capture.open(overlay: _systemOverlay);
+      if (generation != _systemGeneration) {
+        await capture.close();
+        throw StateError('Capture cancelled');
+      }
+      _captureOverlayVisible = _systemOverlay;
+      // CABIN-BG-RESUME-001 P1-lite — ghi cấu hình model CHO STT HEADLESS
+      // NATIVE (service đọc khi Dart chết): model đang dùng cho ngôn ngữ
+      // nguồn + Silero VAD + ngôn ngữ đích cho journal.
+      unawaited(_writeHeadlessAsrConfig());
+      if (_captureOverlayVisible) _pushSystemCaption(_activeCaption);
+      return stream;
+    }
+    if (_systemOverlay) {
+      final overlay = CabinWindowsOverlay();
+      overlay.show();
+      _windowsOverlay = overlay;
+      _captureOverlayVisible = true;
+      _pushSystemCaption(_activeCaption);
+    }
+    return cabinLoopbackStream(CabinWindowsLoopback.new);
+  }
+
+  /// CABIN-BG-RESUME-001 P1-lite — cấu hình model cho STT headless NATIVE
+  /// trong service (Kotlin đọc khi Dart chết — ẩn app/vuốt tắt vẫn caption
+  /// như bong bóng dịch). Ghi vào `cabin_sessions/asr_config.json` (Kotlin
+  /// tra `filesDir/app_flutter/cabin_sessions` — cùng tệp vật lý). Model
+  /// Parakeet (~670MB) có cờ `family: parakeet` để Kotlin TỪ CHỐI nạp.
+  Future<void> _writeHeadlessAsrConfig() async {
+    try {
+      final paths = SherpaModelManager().getAsrModelPaths(sourceLanguage);
+      final dir = await CabinSessionStore.instance.rootDir();
+      final config = <String, dynamic>{
+        'language': sourceLanguage,
+        'targetLang': _targetLanguage,
+        if (paths != null) ...{
+          'encoder': paths.encoder,
+          'decoder': paths.decoder,
+          'joiner': paths.joiner,
+          'tokens': paths.tokens,
+          'numThreads': paths.numThreads,
+          'isStreaming': paths.isStreaming,
+          'family': paths.family.name,
+        },
+        'vad': '${dir.parent.path}/'
+            '${SherpaModelManager.vadFolderName}/'
+            '${SherpaModelManager.vadFileName}',
+      };
+      await File('${dir.path}/asr_config.json')
+          .writeAsString(jsonEncode(config), flush: true);
+    } catch (e) {
+      debugPrint('⚠️ Cabin headless ASR config: $e');
+    }
+  }
+
+  Stream<Uint8List> _watchSystemAudio(Stream<Uint8List> source, int generation) {
+    return source.transform(StreamTransformer<Uint8List, Uint8List>.fromHandlers(
+      handleData: (data, sink) {
+        // Prevent the app's spoken translation feeding back into recognition.
+        // This also mutes source speech during TTS; the UI warns about the gap.
+        sink.add(gateCabinSystemPcm(data, mute: _systemTtsDepth > 0));
+      },
+      handleError: (error, stack, sink) {
+        _systemCaptureEnded(generation);
+        sink.addError(error, stack);
+      },
+      handleDone: (sink) {
+        _systemCaptureEnded(generation);
+        sink.close();
+      },
+    ));
+  }
+
+  void _systemCaptureEnded(int generation) {
+    if (generation != _systemGeneration || _systemStreamFailed) return;
+    _systemStreamFailed = true;
+    if (!_systemStarting && isListening) unawaited(_failSystemAudio(generation));
+  }
+
+  Future<void> _failSystemAudio(int generation) async {
+    if (generation != _systemGeneration) return;
+    await stopCabin();
+    if (_systemGeneration != generation + 1) return;
+    _lastError = 'Không thu được âm thanh hệ thống';
+    _state = CabinState.error;
+    notifyListeners();
+  }
+
+  Future<void> _closeSystemAudio() async {
+    ++_systemGeneration; // invalidate late consent and stream callbacks
+    _captureOverlayVisible = false;
+    final capture = _androidCapture;
+    _androidCapture = null;
+    if (capture != null) await capture.close();
+    final overlay = _windowsOverlay;
+    _windowsOverlay = null;
+    overlay?.close();
+  }
+
+  Future<bool> _showMicOverlay() async {
+    if (kIsWeb) return false;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return CabinAndroidCapture.showMicOverlay();
+    }
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      if (_micWindowsOverlay != null) return true;
+      final overlay = CabinWindowsOverlay();
+      overlay.show();
+      _micWindowsOverlay = overlay;
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _hideMicOverlay() async {
+    if (kIsWeb) return;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await CabinAndroidCapture.hideMicOverlay();
+    } else if (defaultTargetPlatform == TargetPlatform.windows) {
+      final overlay = _micWindowsOverlay;
+      _micWindowsOverlay = null;
+      overlay?.close();
+    }
+  }
+
+  void _pushSystemCaption(CabinCaption? caption) {
+    if (!_systemOverlay) return;
+    final text = CabinCaptionPair.fromCaption(caption).overlayText;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(CabinAndroidCapture.updateCaption(text).catchError((_) {}));
+    } else if (defaultTargetPlatform == TargetPlatform.windows) {
+      try {
+        if (_audioSource == CabinAudioSource.microphone) {
+          _micWindowsOverlay?.setCaption(text);
+        } else {
+          _windowsOverlay?.setCaption(text);
+        }
+      } catch (_) {}
+    }
   }
 
   /// Start engine hệ thống chế độ hội thoại (không cap 2 phút, ListenMode.dictation).
@@ -476,6 +950,10 @@ class SttsCabinService extends ChangeNotifier {
             debugPrint('❌ SttsCabinService STT stream error: $e');
             _lastError = '$e';
             _state = CabinState.error;
+            if (_audioSource == CabinAudioSource.microphone) {
+              ++_micStartGeneration;
+              unawaited(_micOverlay.close());
+            }
             notifyListeners();
           },
         );
@@ -559,6 +1037,16 @@ class SttsCabinService extends ChangeNotifier {
   }
 
   Future<void> stopCabin() async {
+    final pending = _stopCompletion;
+    if (pending != null) { await pending.future; return; }
+    final completion = Completer<void>();
+    _stopCompletion = completion;
+    try {
+    ++_micStartGeneration;
+    if (_audioSource == CabinAudioSource.microphone) await _micOverlay.close();
+    if (_audioSource == CabinAudioSource.systemAudio) {
+      await _closeSystemAudio();
+    }
     _silenceTimer?.cancel();
     _silenceTimer = null;
     _stopKeepAlive();
@@ -602,12 +1090,21 @@ class SttsCabinService extends ChangeNotifier {
     _state = CabinState.idle;
     notifyListeners();
     debugPrint('🛑 SttsCabinService stopped');
+    } finally {
+      _stopCompletion = null;
+      completion.complete();
+    }
   }
 
   Future<void> togglePause() async {
     if (_state == CabinState.paused) {
       await startCabin();
     } else if (isListening) {
+      ++_micStartGeneration;
+      if (_audioSource == CabinAudioSource.microphone) await _micOverlay.close();
+      if (_audioSource == CabinAudioSource.systemAudio) {
+        await _closeSystemAudio();
+      }
       _silenceTimer?.cancel();
 
       if (_sttEngineType == CabinSttEngineType.sherpaOffline) {
@@ -660,7 +1157,11 @@ class SttsCabinService extends ChangeNotifier {
       _targetLanguage = defaultCabinTargetLanguageFor(next);
     }
     if (isListening) {
-      startCabin();
+      if (_audioSource == CabinAudioSource.systemAudio) {
+        unawaited(stopCabin());
+      } else {
+        startCabin();
+      }
     } else {
       notifyListeners();
     }
@@ -701,21 +1202,63 @@ class SttsCabinService extends ChangeNotifier {
     _targetLanguageExplicit = true;
     _modelPlan = null;
     if (isListening) {
-      startCabin();
+      if (_audioSource == CabinAudioSource.systemAudio) {
+        unawaited(stopCabin());
+      } else {
+        startCabin();
+      }
     } else {
       notifyListeners();
     }
   }
 
+  /// Modify the same journal entry that produced the visible final caption.
+  Future<bool> mutateCaption(String id, {
+    String? sourceText,
+    String? translatedText,
+    bool delete = false,
+  }) async {
+    final index = _history.indexWhere((caption) => caption.id == id);
+    if (index < 0) return false;
+    final recorder = _captionRecorders[id];
+    if (recorder != null) {
+      var ok = recorder.mutateEntry(id, sourceText: sourceText,
+          translatedText: translatedText, delete: delete);
+      if (!ok) {
+        ok = await CabinSessionStore.instance.mutateEntry(recorder.session, id,
+            sourceText: sourceText, translatedText: translatedText, delete: delete);
+      }
+      if (!ok) return false;
+    }
+    // The list may have changed while a saved session was being updated.
+    final currentIndex = _history.indexWhere((caption) => caption.id == id);
+    if (currentIndex < 0) return false;
+    final old = _history[currentIndex];
+    if (delete) {
+      _history.removeAt(currentIndex);
+      _captionRecorders.remove(id);
+      if (_activeCaption?.id == id) _activeCaption = null;
+    } else {
+      final updated = old.copyWith(sourceText: sourceText,
+          translatedText: translatedText);
+      _history[currentIndex] = updated;
+      if (_activeCaption?.id == id) _activeCaption = updated;
+    }
+    notifyListeners();
+    return true;
+  }
+
   void clearHistory() {
     _history.clear();
+    _captionRecorders.clear();
     _activeCaption = null;
     _lastFinalizedText = '';
     _deduper.reset();
     notifyListeners();
   }
 
-  Future<void> replayCaption(CabinCaption caption) async {
+  Future<bool> replayCaption(CabinCaption caption) async {
+    if (_practiceAudio.practiceReserved) return false;
     final textToSpeak = caption.translatedText.isNotEmpty
         ? caption.translatedText
         : caption.sourceText;
@@ -723,13 +1266,23 @@ class SttsCabinService extends ChangeNotifier {
         ? caption.targetLang
         : caption.sourceLang;
 
-    if (textToSpeak.trim().isEmpty) return;
+    if (textToSpeak.trim().isEmpty) return false;
 
+    final muteCapture = _audioSource == CabinAudioSource.systemAudio && isListening;
+    if (muteCapture) _systemTtsDepth++;
     try {
-      _tts.configure(language: langToSpeak);
-      await _tts.speak(textToSpeak);
+      await _tts.speak(textToSpeak, language: langToSpeak, matchVoiceLanguage: true);
+      if (_tts.playbackUnavailable) return false;
+      if (muteCapture) {
+        await _tts.waitForCompletion();
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+      return true;
     } catch (e) {
       debugPrint('⚠️ Replay caption TTS error: $e');
+      return false;
+    } finally {
+      if (muteCapture) _systemTtsDepth--;
     }
   }
 
@@ -760,7 +1313,7 @@ class SttsCabinService extends ChangeNotifier {
       _chunkStartOffset = now.isNegative ? Duration.zero : now;
     }
 
-    final captionId = 'cap_${DateTime.now().millisecondsSinceEpoch}';
+    final captionId = _newCaptionId();
 
     // Update active partial caption
     _activeCaption = CabinCaption(
@@ -772,6 +1325,7 @@ class SttsCabinService extends ChangeNotifier {
       targetLang: _targetLanguage,
       isFinal: sttResult.isFinal,
     );
+    _pushSystemCaption(_activeCaption!);
     notifyListeners();
 
     _silenceTimer?.cancel();
@@ -862,6 +1416,11 @@ class SttsCabinService extends ChangeNotifier {
     // nuốt). `_deduper` đã chốt ở `_trackFinalization` trước khi vào hàm.
     _lastFinalizedText = trimmed;
 
+    // Freeze the direction before the translation await. The user may swap
+    // languages while an earlier sentence is still being translated.
+    final submittedId = _activeCaption?.id;
+    final chunkSourceLang = sourceLanguage;
+    final chunkTargetLang = _targetLanguage;
     final recorder = _recorder;
     final startOffset = _chunkStartOffset ?? recorder?.elapsed ?? Duration.zero;
     _chunkStartOffset = null;
@@ -869,15 +1428,15 @@ class SttsCabinService extends ChangeNotifier {
     _state = CabinState.translating;
     notifyListeners();
 
-    final captionId = 'cap_${DateTime.now().millisecondsSinceEpoch}';
+    final captionId = _newCaptionId();
     String translated = '';
     String engine = 'Auto';
 
     try {
       final result = await _translator.translateText(
         trimmed,
-        sourceLang: sourceLanguage,
-        targetLang: _targetLanguage,
+        sourceLang: chunkSourceLang,
+        targetLang: chunkTargetLang,
       );
       translated = result.translatedText.trim();
       engine = result.engineName;
@@ -895,8 +1454,8 @@ class SttsCabinService extends ChangeNotifier {
       timestamp: DateTime.now(),
       sourceText: trimmed,
       translatedText: translated,
-      sourceLang: sourceLanguage,
-      targetLang: _targetLanguage,
+      sourceLang: chunkSourceLang,
+      targetLang: chunkTargetLang,
       engineUsed: engine,
       isFinal: true,
     );
@@ -907,14 +1466,24 @@ class SttsCabinService extends ChangeNotifier {
     // tiếp ⇒ `_activeCaption` đã là câu MỚI. Nếu gán đè bằng câu vừa dịch xong
     // thì câu mới **biến mất** (không caption, không kịp chốt) — đúng kiểu
     // "nhận diện thiếu". Chỉ gán khi chưa có gì mới hơn.
-    final current = _activeCaption;
-    final hasNewerPartial = current != null &&
-        !current.isFinal &&
-        current.sourceText.trim().isNotEmpty &&
-        current.sourceText.trim() != trimmed;
-    if (!hasNewerPartial) {
+    // A later STT event receives a new ID even if its text is identical.
+    // Only the exact partial submitted above may be replaced by this result.
+    if (CabinCaptionPair.isCurrent(_activeCaption, submittedId) &&
+        sourceLanguage == chunkSourceLang && _targetLanguage == chunkTargetLang) {
       _activeCaption = finalizedCaption;
     }
+
+    // CABIN-BUBBLE-TX-001 (2026-12-02) — LUÔN ĐẨY cặp hoàn chỉnh lên bong
+    // bóng hệ thống, kể cả khi câu mới đã bắt đầu (partial mới hơn).
+    //
+    // Vì sao: khi nói LIÊN MẠCH, partial mới xuất hiện cứ vài trăm ms ⇒
+    // `isCurrent()` hầu như luôn false ⇒ bản dịch xong không bao giờ được đẩy
+    // lên bong bóng ⇒ hàng dịch kẹt "…" suốt phiên (bug máy thật 2026-12).
+    // Đẩy final pair KHÔNG đụng vào `_activeCaption` (đã giữ nguyên phía
+    // trên) nên không còn rủi ro "mất câu đang nhận": partial kế tiếp sẽ vẽ
+    // đè lên bong bóng ngay sau đó, giữa 2 câu bong bóng kịp hiện bản dịch.
+    _pushSystemCaption(finalizedCaption);
+
     _history.add(finalizedCaption);
     // AUDIT-1.21.0 #3: điểm "không thể quay lại" — caption ĐÃ được tạo, nên
     // `finish()` mới được phép `complete()` (nhớ 8s để chống replay final).
@@ -922,8 +1491,12 @@ class SttsCabinService extends ChangeNotifier {
     _captionStreamController.add(finalizedCaption);
 
     // CABIN-SAVE-001: ghi câu đã chốt vào journal phiên (ghi đĩa ngay).
+    if (recorder != null) _captionRecorders[captionId] = recorder;
     recorder?.addEntry(CabinTranscriptEntry(
+      id: captionId,
       offset: startOffset,
+      sourceLang: chunkSourceLang,
+      targetLang: chunkTargetLang,
       sourceText: trimmed,
       translatedText: translated,
     ));
@@ -932,15 +1505,18 @@ class SttsCabinService extends ChangeNotifier {
     if (_isDubbingEnabled && translated.isNotEmpty) {
       _state = CabinState.speaking;
       notifyListeners();
+      final muteCapture = _audioSource == CabinAudioSource.systemAudio;
+      if (muteCapture) _systemTtsDepth++;
       try {
-        _tts.configure(language: _targetLanguage);
-        await _tts.speak(translated);
+        await _tts.speak(translated, language: chunkTargetLang);
         await _tts.waitForCompletion();
+        // Brief pause to prevent pickup after audio output ceases.
+        await Future.delayed(const Duration(milliseconds: 300));
       } catch (e) {
         debugPrint('⚠️ SttsCabinService Dubbing TTS error: $e');
+      } finally {
+        if (muteCapture) _systemTtsDepth--;
       }
-      // Brief pause to prevent microphone pickup after audio output ceases
-      await Future.delayed(const Duration(milliseconds: 300));
     }
 
     if (isListening) {

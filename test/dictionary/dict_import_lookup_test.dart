@@ -4,11 +4,15 @@
 // Chạy SQLite qua sqflite_common_ffi; thư mục documents ghi đè bằng
 // DictionaryService.documentsDirectoryOverride (test seam).
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/dictionary/models/dict_info.dart';
 import 'package:in4up/features/dictionary/services/dictionary_service.dart';
+import 'package:in4up/features/dictionary/services/dict_device_channel.dart';
+import 'package:in4up/features/dictionary/services/dict_db_service.dart';
+import 'package:in4up/features/dictionary/services/dict_bubble_lookup.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'mdx_test_builder.dart';
@@ -189,4 +193,384 @@ void main() {
     expect(File('${docsDir.path}/dictionaries/manifest.json').existsSync(),
         isTrue);
   });
+  for (final mode in [DictStorageMode.linked, DictStorageMode.imported]) {
+    test('MDD bundle lookup and manifest persistence: ${mode.name}', () async {
+      final mdx = await writeMdx('media.mdx', {'hello': 'hello'});
+      final two = MdxTestBuilder(mdd: true, utf16: true,
+        entries: {'\\b': 'second'}).writeToFile('${tempDir.path}/media.2.mdd');
+      final base = MdxTestBuilder(mdd: true, utf16: true,
+        entries: {'\\a': 'first'}).writeToFile('${tempDir.path}/media.mdd');
+      final ten = MdxTestBuilder(mdd: true, utf16: true,
+        entries: {'\\c': 'tenth'}).writeToFile('${tempDir.path}/media.10.mdd');
+      final outcome = await DictionaryService.instance.importDictionaryBundle(
+        absoluteFilePaths: [mdx, ten, two, base], rootPath: '', mode: mode);
+      expect(outcome.isSuccess, isTrue, reason: outcome.error);
+      final dict = outcome.imported.single;
+      expect(dict.mddPaths, hasLength(3));
+      expect(dict.mddPaths!.map((p) => p.split('/').last),
+        ['media.mdd', 'media.2.mdd', 'media.10.mdd']);
+      if (mode == DictStorageMode.imported) {
+        expect(dict.mddPaths!.every((p) => p.startsWith(dict.resourcePath!)), isTrue);
+      } else {
+        expect(dict.mddPaths, [base, two, ten]);
+      }
+      expect(await DictionaryService.instance.readMddResource(dict.id, 'b'), 'second'.codeUnits);
+      DictionaryService.resetForTest();
+      await DictionaryService.instance.ensureInitialized();
+      expect(DictionaryService.instance.dictionaries.single.mddPaths, dict.mddPaths);
+      expect(await DictionaryService.instance.readMddResource(dict.id, 'c'), 'tenth'.codeUnits);
+      expect(await DictionaryService.instance.lookup('hello'), hasLength(1));
+    });
+  }
+
+  test('resource revision invalidates on reimport, relink and delete', () async {
+    final service = DictionaryService.instance;
+    final mdx = await writeMdx('images.mdx', {'hello': 'hello'});
+    final before = service.resourceRevision.value;
+    final outcome = await service.importDictionaryBundle(absoluteFilePaths: [mdx],
+      rootPath: '', mode: DictStorageMode.linked);
+    expect(service.resourceRevision.value, greaterThan(before));
+    final id = outcome.imported.single.id;
+    var revision = service.resourceRevision.value;
+    await service.toggleDict(id, false);
+    expect(service.resourceRevision.value, greaterThan(revision));
+    revision = service.resourceRevision.value;
+    await service.toggleDict(id, true);
+    expect(service.resourceRevision.value, greaterThan(revision));
+    revision = service.resourceRevision.value;
+    expect(await service.relinkSafSource(id, treeUri: 'content://provider/tree/root',
+      sourceWasFolder: true, files: [const DictDeviceFile(uri: 'content://provider/mdx',
+        name: 'images.mdx', relativePath: 'images.mdx', sizeBytes: 1, extension: 'mdx')]), isTrue);
+    expect(service.resourceRevision.value, greaterThan(revision));
+    revision = service.resourceRevision.value;
+    await service.deleteDict(id);
+    expect(service.resourceRevision.value, greaterThan(revision));
+  });
+
+  test('SAF relink replaces selected MDD locations and persists them', () async {
+    final mdx = await writeMdx('media.mdx', {'hello': 'hello'});
+    final outcome = await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked);
+    final id = outcome.imported.single.id;
+    DictDeviceFile file(String name, String uri) => DictDeviceFile(
+      uri: uri, name: name, relativePath: name, sizeBytes: 1,
+      extension: name.endsWith('.mdx') ? 'mdx' : 'mdd');
+    final changed = await DictionaryService.instance.relinkSafSource(id,
+      treeUri: 'content://provider/tree/root', sourceWasFolder: true,
+      files: [file('media.mdx', 'content://provider/mdx'),
+        file('media.10.mdd', 'content://provider/ten'),
+        file('media.2.mdd', 'content://provider/two')]);
+    expect(changed, isTrue);
+    expect(DictionaryService.instance.dictionaries.single.mddPaths,
+      ['content://provider/two', 'content://provider/ten']);
+    DictionaryService.resetForTest();
+    await DictionaryService.instance.ensureInitialized();
+    expect(DictionaryService.instance.dictionaries.single.mddPaths,
+      ['content://provider/two', 'content://provider/ten']);
+    expect(await DictionaryService.instance.lookup('hello'), hasLength(1));
+  });
+
+  test('failed optional copy is reported and never registered as a part', () async {
+    final mdx = await writeMdx('partial.mdx', {'hello': 'hello'});
+    final missing = '${tempDir.path}/partial.1.mdd';
+    final outcome = await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx, missing], rootPath: '', mode: DictStorageMode.imported);
+    expect(outcome.isSuccess, isTrue, reason: outcome.error);
+    expect(outcome.imported.single.mddPaths, isEmpty);
+    expect(outcome.imported.single.missingResources, contains('partial.1.mdd'));
+    expect(outcome.missingParts, contains('partial.1.mdd'));
+    expect(await DictionaryService.instance.lookup('hello'), hasLength(1));
+  });
+
+  test('lookup report distinguishes missing, partial DB error, and truncation', () async {
+    final a = await writeMdx('report-a.mdx', {'hello': 'original'});
+    final b = await writeMdx('report-b.mdx', {'hello': 'other'});
+    final first = (await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [a], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    final second = (await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [b], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    await DictDbService.insertBatch(first.dbPath, [
+      for (var i = 0; i < 10; i++)
+        {'headword': 'hello', 'definition': 'extra $i', 'dict_id': first.id},
+    ]);
+    var report = await DictionaryService.instance.lookupWithReport('hello');
+    expect(report.entries, hasLength(11)); // 10 from first, 1 from second
+    expect(report.truncatedSources, [first.name]);
+    expect(report.failedSources, isEmpty);
+    report = await DictionaryService.instance.lookupWithReport('hello', limitPerSource: 20);
+    expect(report.entries, hasLength(12));
+    expect(report.truncatedSources, isEmpty);
+    await expectLater(DictionaryService.instance.lookupWithReport('hello', limitPerSource: 101),
+      throwsRangeError);
+    report = await DictionaryService.instance.lookupWithReport('absent');
+    expect(report.entries, isEmpty);
+    expect(report.failedSources, isEmpty);
+    expect(report.truncatedSources, isEmpty);
+
+    // A real SQLite schema failure, not a simulated missing word.
+    final db = await openDatabase(second.dbPath);
+    await db.execute('DROP TABLE dict_entries');
+    await db.close();
+    report = await DictionaryService.instance.lookupWithReport('hello');
+    expect(report.entries, hasLength(10));
+    expect(report.failedSources, [second.name]);
+    expect(report.truncatedSources, [first.name]);
+    expect((await DictionaryService.instance.lookup('hello')), hasLength(10));
+    report = await DictionaryService.instance.lookupWithReport('absent', dictId: second.id);
+    expect(report.entries, isEmpty);
+    expect(report.failedSources, [second.name]);
+  });
+
+  test('missing index survives restart and later manifest writes', () async {
+    final mdx = await writeMdx('missing-index.mdx', {'hello': 'meaning'});
+    final outcome = await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked);
+    final dict = outcome.imported.single;
+    await DictDbService.deleteDb(dict.dbPath);
+    DictionaryService.resetForTest();
+    final service = DictionaryService.instance;
+    await service.ensureInitialized();
+    expect(service.dictionaries.single.id, dict.id);
+    final report = await service.lookupWithReport('hello');
+    expect(report.entries, isEmpty);
+    expect(report.failedSources, [dict.name]);
+    await service.toggleDict(dict.id, false); // writes manifest
+    DictionaryService.resetForTest();
+    await DictionaryService.instance.ensureInitialized();
+    expect(DictionaryService.instance.dictionaries.single.id, dict.id);
+    expect(DictionaryService.instance.dictionaries.single.enabled, isFalse);
+    expect(File(mdx).existsSync(), isTrue);
+  });
+
+  test('failed copy reimport preserves previous bundle, MDD and index', () async {
+    final mdx = await writeMdx('stable.mdx', {'hello': 'old definition'});
+    final mdd = MdxTestBuilder(mdd: true, utf16: true,
+      entries: {'\\p': 'old resource'}).writeToFile('${tempDir.path}/stable.mdd');
+    final service = DictionaryService.instance;
+    final first = await service.importDictionaryBundle(
+      absoluteFilePaths: [mdx, mdd], rootPath: '', mode: DictStorageMode.imported);
+    expect(first.isSuccess, isTrue, reason: first.error);
+    final old = first.imported.single;
+    final oldMdx = File('${old.resourcePath}/stable.mdx');
+    expect(oldMdx.existsSync(), isTrue);
+    expect(await service.readMddResource(old.id, 'p'), 'old resource'.codeUnits);
+    // Same basename but a corrupt replacement; source is deliberately distinct.
+    final other = await Directory('${tempDir.path}/other').create();
+    final corrupt = File('${other.path}/stable.mdx');
+    await corrupt.writeAsBytes(List.filled(128, 0));
+    final failed = await service.importDictionaryBundle(
+      absoluteFilePaths: [corrupt.path], rootPath: '', mode: DictStorageMode.imported);
+    expect(failed.isSuccess, isFalse);
+    expect(oldMdx.existsSync(), isTrue);
+    expect(service.dictionaries.single.resourcePath, old.resourcePath);
+    expect((await service.lookup('hello')).single.definition, 'old definition');
+    expect(await service.readMddResource(old.id, 'p'), 'old resource'.codeUnits);
+    DictionaryService.resetForTest();
+    await DictionaryService.instance.ensureInitialized();
+    expect(DictionaryService.instance.dictionaries.single.resourcePath, old.resourcePath);
+    expect((await DictionaryService.instance.lookup('hello')).single.definition, 'old definition');
+    expect(await DictionaryService.instance.readMddResource(old.id, 'p'), 'old resource'.codeUnits);
+  });
+
+  test('failed selected companion on reimport keeps prior copy intact', () async {
+    final mdx = await writeMdx('protected.mdx', {'hello': 'old definition'});
+    final mdd = MdxTestBuilder(mdd: true, utf16: true,
+      entries: {'\\p': 'old resource'}).writeToFile('${tempDir.path}/protected.mdd');
+    final service = DictionaryService.instance;
+    final first = await service.importDictionaryBundle(
+      absoluteFilePaths: [mdx, mdd], rootPath: '', mode: DictStorageMode.imported);
+    final old = first.imported.single;
+    final missing = '${tempDir.path}/protected.1.mdd';
+    final failed = await service.importDictionaryBundle(
+      absoluteFilePaths: [mdx, missing], rootPath: '', mode: DictStorageMode.imported);
+    expect(failed.isSuccess, isFalse);
+    expect(failed.error, contains('protected.1.mdd'));
+    expect(service.dictionaries.single.resourcePath, old.resourcePath);
+    expect(await service.readMddResource(old.id, 'p'), 'old resource'.codeUnits);
+    expect((await service.lookup('hello')).single.definition, 'old definition');
+  });
+
+  test('successful copy reimport does not overwrite or delete previous bundle', () async {
+    final mdx = await writeMdx('versioned.mdx', {'hello': 'first'});
+    final service = DictionaryService.instance;
+    final first = await service.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.imported);
+    final old = first.imported.single;
+    await writeMdx('versioned.mdx', {'hello': 'second'});
+    final second = await service.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.imported);
+    expect(second.isSuccess, isTrue, reason: second.error);
+    expect(second.imported.single.resourcePath, isNot(old.resourcePath));
+    expect(File('${old.resourcePath}/versioned.mdx').existsSync(), isTrue);
+    expect((await service.lookup('hello')).single.definition, 'second');
+  });
+
+  test('concurrent initialization waits for the same manifest load', () async {
+    final mdx = await writeMdx('startup.mdx', {'hello': 'ready'});
+    final imported = await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked);
+    final id = imported.imported.single.id;
+    DictionaryService.resetForTest();
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    var starts = 0;
+    DictionaryService.initializationStartedForTest = () async {
+      starts++;
+      started.complete();
+      await gate.future;
+    };
+    final service = DictionaryService.instance;
+    var lookupCompleted = false;
+    final loading = service.ensureInitialized();
+    await started.future;
+    final lookup = service.lookup('hello').then((value) {
+      lookupCompleted = true;
+      return value;
+    });
+    final toggle = service.toggleDict(id, false);
+    await Future<void>.delayed(Duration.zero);
+    expect(lookupCompleted, isFalse);
+    expect(starts, 1);
+    gate.complete();
+    await loading;
+    // A lookup can race with disabling, but it must not see an uninitialized
+    // list. Verify it separately with the dictionary re-enabled.
+    await lookup;
+    await toggle;
+    expect(service.dictionaries.single.enabled, isFalse);
+    await service.toggleDict(id, true);
+    expect((await service.lookup('hello')).single.definition, 'ready');
+    DictionaryService.resetForTest();
+    await DictionaryService.instance.ensureInitialized();
+    expect(DictionaryService.instance.dictionaries.single.enabled, isTrue);
+  });
+
+  test('concurrent copy imports and delete execute in submission order', () async {
+    final first = await writeMdx('queued.mdx', {'hello': 'first'});
+    final other = await Directory('${tempDir.path}/second').create();
+    final second = MdxTestBuilder(entries: {'hello': 'second'})
+        .writeToFile('${other.path}/queued.mdx');
+    final gate = Completer<void>();
+    final started = Completer<void>();
+    var mutations = 0;
+    DictionaryService.mutationStartedForTest = () async {
+      if (++mutations == 1) {
+        started.complete();
+        await gate.future;
+      }
+    };
+    final service = DictionaryService.instance;
+    final one = service.importDictionaryBundle(
+      absoluteFilePaths: [first], rootPath: '', mode: DictStorageMode.imported);
+    await started.future;
+    var secondDone = false;
+    final two = service.importDictionaryBundle(
+      absoluteFilePaths: [second], rootPath: '', mode: DictStorageMode.imported)
+        .then((result) { secondDone = true; return result; });
+    await Future<void>.delayed(Duration.zero);
+    expect(secondDone, isFalse);
+    gate.complete();
+    final old = (await one).imported.single;
+    final newer = (await two).imported.single;
+    expect(newer.id, old.id);
+    expect(newer.resourcePath, isNot(old.resourcePath));
+    expect((await service.lookup('hello')).single.definition, 'second');
+    DictionaryService.resetForTest();
+    await DictionaryService.instance.ensureInitialized();
+    expect(DictionaryService.instance.dictionaries.single.resourcePath, newer.resourcePath);
+    expect((await DictionaryService.instance.lookup('hello')).single.definition, 'second');
+
+    final next = DictionaryService.instance;
+    final pause = Completer<void>();
+    final entered = Completer<void>();
+    var calls = 0;
+    DictionaryService.mutationStartedForTest = () async {
+      if (++calls == 1) { entered.complete(); await pause.future; }
+    };
+    final reimport = next.importDictionaryBundle(
+      absoluteFilePaths: [first], rootPath: '', mode: DictStorageMode.imported);
+    await entered.future;
+    final deletion = next.deleteDict(newer.id);
+    pause.complete();
+    expect((await reimport).isSuccess, isTrue);
+    await deletion;
+    expect(next.dictionaries, isEmpty);
+    DictionaryService.resetForTest();
+    await DictionaryService.instance.ensureInitialized();
+    expect(DictionaryService.instance.dictionaries, isEmpty);
+  });
+
+  test('mutation queue releases after an exception', () async {
+    final service = DictionaryService.instance;
+    var calls = 0;
+    DictionaryService.mutationStartedForTest = () async {
+      if (++calls == 1) throw StateError('simulated failure');
+    };
+    final failed = service.toggleDict('missing', false);
+    final checkFailure = expectLater(failed, throwsStateError);
+    final next = service.toggleDict('missing', true);
+    await checkFailure;
+    await next.timeout(const Duration(seconds: 5));
+    expect(calls, 2);
+  });
+
+  test('bubble lookup reads fresh manifest and never mutates it', () async {
+    final first = await writeMdx('bubble.mdx', {'hello': '<b>Hello</b> welcome'});
+    final service = DictionaryService.instance;
+    final installed = await service.importDictionaryBundle(
+      absoluteFilePaths: [first], rootPath: '', mode: DictStorageMode.linked);
+    final dict = installed.imported.single;
+    final manifest = File('${docsDir.path}/dictionaries/manifest.json');
+    final before = await manifest.readAsBytes();
+    var result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.manifestError, isFalse);
+    expect(result.lines.single, contains('welcome'));
+    expect(result.lines.single, isNot(contains('<b>')));
+    expect(await manifest.readAsBytes(), before);
+    expect((await DictBubbleLookup.lookup('x' * 65, documents: docsDir)).invalidQuery, isTrue);
+    await service.toggleDict(dict.id, false);
+    result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.noDictionaries, isTrue);
+    await service.toggleDict(dict.id, true);
+    await DictDbService.deleteDb(dict.dbPath);
+    result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.databaseError, isTrue);
+    expect(result.noDictionaries, isFalse);
+    await manifest.writeAsString('{incomplete');
+    result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.manifestError, isTrue);
+    expect(await manifest.readAsString(), '{incomplete');
+  });
+
+  test('bubble preview marks per-source record limits', () async {
+    final mdx = await writeMdx('bubble-many.mdx', {'hello': 'first'});
+    final service = DictionaryService.instance;
+    final dict = (await service.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    await DictDbService.insertBatch(dict.dbPath, [
+      for (var i = 0; i < 5; i++)
+        {'headword': 'hello', 'definition': 'additional $i', 'dict_id': dict.id},
+    ]);
+    final result = await DictBubbleLookup.lookup('hello', documents: docsDir);
+    expect(result.incomplete, isTrue);
+    expect(result.lines, hasLength(3));
+    expect(result.databaseError, isFalse);
+  });
+
+  test('index-only phrase detection uses enabled dictionary without loading definitions', () async {
+    final mdx = await writeMdx('vietnamese-phrases.mdx', {
+      'hội thoại': 'conversation',
+      'đối thoại': 'dialogue',
+      'thoại': 'speech',
+    });
+    final dict = (await DictionaryService.instance.importDictionaryBundle(
+      absoluteFilePaths: [mdx], rootPath: '', mode: DictStorageMode.linked)).imported.single;
+    expect(await DictDbService.containsHeadword(dict.dbPath, 'hội thoại'), isTrue);
+    expect(await DictDbService.containsHeadword(dict.dbPath, 'hội'), isFalse);
+    expect(await DictDbService.containsHeadword(dict.dbPath, 'đối thoại'), isTrue);
+    expect(await DictDbService.containsHeadword(dict.dbPath, 'Đối thoại'), isFalse);
+    final report = await DictionaryService.instance.lookupWithReport('hội thoại');
+    expect(report.entries.single.definition, contains('conversation'));
+  });
+
 }

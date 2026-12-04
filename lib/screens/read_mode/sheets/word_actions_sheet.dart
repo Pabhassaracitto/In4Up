@@ -1,5 +1,6 @@
 // lib/screens/read_mode/sheets/word_actions_sheet.dart
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
@@ -7,6 +8,14 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../../features/dictionary/models/dict_entry.dart';
 import '../../../features/dictionary/services/dictionary_service.dart';
+import '../../../features/dictionary/widgets/dict_entry_detail_sheet.dart';
+import '../../../features/dictionary/widgets/dict_lookup_notice.dart';
+import '../../../features/dictionary/widgets/dictionary_screen.dart';
+import '../../../features/word_lookup/services/word_insight_service.dart';
+import '../../../features/mascot/mascot_controller.dart';
+import '../../../features/mascot/mascot_tutor.dart';
+import '../../../features/mascot/widgets/mascot_chat_sheet.dart';
+import '../../../screens/ai_chat/ai_chat_screen.dart';
 import '../../../features/grammar/services/grammar_analysis_service.dart';
 import '../../../features/grammar/widgets/structure_section.dart';
 import '../../../features/word_lookup/widgets/word_pronunciation_row.dart';
@@ -38,7 +47,7 @@ void _openFullSave(
       storyTitle: title,
       lineIndex: lineIndex,
       surroundingText: lineContent,
-      sourceRef: tp.currentContextSourceRef,
+      sourceRef: tp.contextSourceRefForLine(lineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: sample,
     ),
@@ -52,13 +61,15 @@ class WordActionsSheet {
     BuildContext context,
     AnalyzedWord word,
     int lineIndex,
-    int wordIndex,
-  ) {
+    int wordIndex, {
+    List<DictEntry> initialDictionaryEntries = const <DictEntry>[],
+    DictLookupReport? initialDictionaryReport,
+  }) {
     SafeHaptics.mediumImpact();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -78,6 +89,8 @@ class WordActionsSheet {
               word: word,
               lineIndex: lineIndex,
               wordIndex: wordIndex,
+              initialDictionaryEntries: initialDictionaryEntries,
+              initialDictionaryReport: initialDictionaryReport,
             ),
           ),
         ),
@@ -90,11 +103,15 @@ class _WordActionsContent extends StatefulWidget {
   final AnalyzedWord word;
   final int lineIndex;
   final int wordIndex;
+  final List<DictEntry> initialDictionaryEntries;
+  final DictLookupReport? initialDictionaryReport;
 
   const _WordActionsContent({
     required this.word,
     required this.lineIndex,
     required this.wordIndex,
+    this.initialDictionaryEntries = const <DictEntry>[],
+    this.initialDictionaryReport,
   });
 
   @override
@@ -104,6 +121,7 @@ class _WordActionsContent extends StatefulWidget {
 class _WordActionsContentState extends State<_WordActionsContent> {
   List<DictEntry> _dictEntries = [];
   bool _dictLoading = true;
+  DictLookupReport? _dictReport;
 
   /// IPA từ phân tích / dữ liệu đã có của AnalyzedWord (nguồn không rõ).
   String? get _ownIpa {
@@ -130,16 +148,21 @@ class _WordActionsContentState extends State<_WordActionsContent> {
   @override
   void initState() {
     super.initState();
+    _dictEntries = List<DictEntry>.of(widget.initialDictionaryEntries);
+    _dictReport = widget.initialDictionaryReport;
     _lookupDict();
   }
 
   Future<void> _lookupDict() async {
     try {
-      final entries =
-          await DictionaryService.instance.lookup(widget.word.word);
+      final report = await DictionaryService.instance.lookupWithReport(
+        WordInsightService.normalizeWord(widget.word.word),
+      );
+      final entries = report.entries;
       if (mounted) {
         setState(() {
-          _dictEntries = entries;
+          _dictEntries = mergeDictionaryEntrySnapshots(_dictEntries, entries);
+          _dictReport = report;
           _dictLoading = false;
         });
       }
@@ -187,8 +210,12 @@ class _WordActionsContentState extends State<_WordActionsContent> {
         context.read<VocabularyProvider>().findByWord(widget.word.word);
 
     String? bestMeaning = widget.word.meaning;
-    if (_dictEntries.isNotEmpty) {
-      bestMeaning = _dictEntries.first.compactDefinition;
+    for (final entry in _dictEntries) {
+      final meaning = entry.compactDefinition.trim();
+      if (meaning.isNotEmpty) {
+        bestMeaning = meaning;
+        break;
+      }
     }
     final ownIpa = _ownIpa;
     final dictIpa = ownIpa == null ? _dictIpa : null;
@@ -343,6 +370,18 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ))),
+                  TextButton.icon(
+                    onPressed: () => DictEntryDetailSheet.show(
+                      context,
+                      word: widget.word.word,
+                      entries: _dictEntries,
+                      lookupReport: _dictReport,
+                      ipa: shownIpa,
+                      meaning: bestMeaning,
+                    ),
+                    icon: const Icon(Icons.menu_book, size: 16),
+                    label: Text(context.uiText('Xem từ điển đầy đủ')),
+                  ),
                   if (_dictEntries.length > 3)
                     Text(
                       context.uiText(
@@ -374,6 +413,10 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                 ],
               ),
             ),
+
+          if (_dictReport != null) DictLookupNotice(report: _dictReport!,
+            onOpenDictionary: () => DictionaryScreen.open(context,
+              query: WordInsightService.normalizeWord(widget.word.word), source: 'read')),
 
           // ===== PHONETIC / EXAMPLE =====
           if (shownIpa != null || widget.word.example != null)
@@ -461,8 +504,55 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
           ],
+
+          // ===== MASCOT-007 — Gia sư: giải thích từ ĐANG MỞ qua Sara =====
+          // (PLAN-053 §6.2): khối trích nguồn (từ + nghĩa gợi ý + câu chứa +
+          // tiêu đề tài liệu) xếp hàng vào controller — lượt đầu tiên đi kèm;
+          // giải thích trích đúng nguồn đang mở, hỏi ngược không làm hộ.
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                final word = widget.word.word;
+                context.read<MascotController>().queueTutorBlock(
+                      buildMascotTutorExplainBlock(
+                        word: word,
+                        meaningHint: bestMeaning,
+                        sentence: lineText,
+                        sourceTitle: tp.currentDocument?.title,
+                      ),
+                    );
+                Navigator.pop(context);
+                showMascotChatSheet(
+                  context,
+                  onOpenPalette: () {},
+                  onOpenFullChat: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AiChatScreen()),
+                    );
+                  },
+                  onHideBubble: () {},
+                  initialQuestion:
+                      context.uiText('Giải thích từ «{w}» giúp mình')
+                          .replaceAll('{w}', word),
+                );
+              },
+              icon: const Icon(Icons.eco_outlined, size: 18),
+              label: Text(context.uiText('Hỏi Sara giải thích từ này')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF53D6BD),
+                side: BorderSide(
+                  color: const Color(0xFF53D6BD).withValues(alpha: 0.35),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
 
           // ===== DIFFICULTY MARKING =====
           const Align(
@@ -542,7 +632,7 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                           color: isSelected
                               ? Colors.white70
                               : level.color.withValues(alpha: 0.7),
-                          fontSize: 10,
+                          fontSize: 11,
                         ),
                       ),
                     ],
@@ -584,7 +674,7 @@ class _WordActionsContentState extends State<_WordActionsContent> {
               'Ch\u1EA5m \u0111\u1EC3 ch\u1ECDn \u00B7 Gi\u1EE5 \u0111\u1EC3 x\u00F3a',
               style: TextStyle(
                 color: Colors.grey[600],
-                fontSize: 10,
+                fontSize: 11,
                 fontStyle: FontStyle.italic,
               ),
               textAlign: TextAlign.center,
@@ -801,7 +891,7 @@ class _StatItem extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(color: Colors.grey[600], fontSize: 10),
+          style: TextStyle(color: Colors.grey[600], fontSize: 11),
         ),
       ],
     );
@@ -1117,14 +1207,11 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
             ? tp.lines[widget.lineIndex].content
             : widget.word.word;
     final selectedInfo = tp.selectedTextInfo;
-    final selectedNormalized = (selectedInfo?.text ?? '')
-        .toLowerCase()
-        .replaceAll(RegExp(r"[^\w']"), '')
-        .trim();
-    final wordNormalized = widget.word.word
-        .toLowerCase()
-        .replaceAll(RegExp(r"[^\w']"), '')
-        .trim();
+    // Cùng khoá chuẩn hoá với TextProvider.markWordDifficulty — hai đường cùng
+    // quyết định "gắn anchor theo selection" phải đồng ý với nhau.
+    final selectedNormalized =
+        selectedInfo == null ? '' : normalizeVocabKey(selectedInfo.text);
+    final wordNormalized = normalizeVocabKey(widget.word.word);
     final useSelectionAnchor = selectedInfo != null &&
         selectedInfo.lineIndex == widget.lineIndex &&
         selectedNormalized == wordNormalized;
@@ -1133,7 +1220,7 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
       storyTitle: title,
       lineIndex: widget.lineIndex,
       surroundingText: lineContent,
-      sourceRef: tp.currentContextSourceRef,
+      sourceRef: tp.contextSourceRefForLine(widget.lineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: widget.word.word,
       textStartOffset: useSelectionAnchor

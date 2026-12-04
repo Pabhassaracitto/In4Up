@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cabin_caption_collapse">ย่อคำบรรยาย</string>
+    <string name="cabin_caption_expand">ขยายคำบรรยาย</string>
+    <string name="cabin_audio_headless_body">บันทึกเสียงโดยไม่แปล แตะดำเนินการต่อเพื่อจับเสียง</string>
+    <string name="cabin_audio_resume_action">จับเสียงต่อ</string>
+    <string name="cabin_audio_open_app">เปิดแอปอีกครั้ง</string>
+</resources>

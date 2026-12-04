@@ -17,6 +17,12 @@ on:
       # (bắt đầu bằng chữ số) — `build.yml` chỉ nghe 'v*' ⇒ KHÔNG chạy.
       - 'v*'
       - '[0-9]*'
+      # BETA-1.30.0 (2026-11-24): khai báo tường minh tag beta có hậu tố chữ.
+      # '[0-9]*' ở trên vẫn khớp vì class ký tự chỉ so ký tự ĐẦU, nhưng ghi rõ
+      # để người đọc không phải suy luận và để tag kiểu mới (`1.31.0-beta.1`)
+      # chắc chắn chạy. Vẫn KHÔNG chạm 'v*' của build.yml ⇒ không tranh asset.
+      - '[0-9]*-Beta'
+      - '[0-9]*-beta*'
   workflow_dispatch:
     inputs:
       version_name:
@@ -63,18 +69,68 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # TTS-VIENEU-001: native `tts_vieneu` cần submodule third_party/audio.cpp.
-      # CMakeLists có tự `git submodule update` khi thiếu, nhưng trong runner
-      # bước đó chạy trong lúc Gradle configure ⇒ dễ nhiễu/không rõ ràng. Init
-      # sớm ở đây; lỗi mạng thì `|| true` để CMake rơi về chế độ "chỉ WARNING,
-      # engine báo chưa sẵn sàng và fallback" (app vẫn build được).
-      - name: Init submodules (llama.cpp + audio.cpp cho VieNeu-TTS)
+      # ADR-0028: engine VieNeu-TTS (lane L6) là một phần của bản cài từ 1.29.0.
+      #   * third_party/audio.cpp  — runtime GGUF (module Gradle :vieneu)
+      #   * third_party/sea-g2p    — bộ chuyển chữ → phoneme (model chỉ nhận phoneme)
+      # KHÔNG còn `|| true`: thiếu mã nguồn thì APK phát hành sẽ không có engine mà
+      # vẫn "build xanh" — đúng kiểu hỏng im lặng mà 1.28 gặp phải.
+      - name: Init submodules (llama.cpp + audio.cpp + sea-g2p)
         shell: bash
         run: |
-          git submodule update --init --depth 1 -- third_party/llama.cpp || true
-          git submodule update --init --depth 1 -- third_party/audio.cpp || true
-          echo "llama.cpp: $(test -f third_party/llama.cpp/CMakeLists.txt && echo có || echo THIẾU)"
-          echo "audio.cpp: $(test -f third_party/audio.cpp/CMakeLists.txt && echo có || echo THIẾU)"
+          set -euo pipefail
+          git submodule update --init --depth 1 -- third_party/llama.cpp
+          git submodule update --init --depth 1 -- third_party/audio.cpp \
+            || git submodule update --init -- third_party/audio.cpp
+          git submodule update --init --depth 1 -- third_party/sea-g2p \
+            || git submodule update --init -- third_party/sea-g2p
+          test -f third_party/audio.cpp/CMakeLists.txt
+          test -f third_party/sea-g2p/Cargo.toml
+          git -C third_party/audio.cpp log -1 --format='audio.cpp %h'
+          git -C third_party/sea-g2p  log -1 --format='sea-g2p  %h'
+
+      # libsea_g2p_rs.so KHÔNG có bản Android dựng sẵn (PyPI/GitHub release chỉ
+      # có desktop) ⇒ cross-compile ngay trong job này, chép vào jniLibs để
+      # audio.cpp `dlopen` theo tên lúc chạy.
+      - name: Build SEA-G2P (C ABI) cho arm64-v8a
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+          # Đừng hard-code đường dẫn NDK: runner chỉ cài sẵn MỘT bản (hiện là
+          # 27.3.13750724) và `ANDROID_NDK_ROOT` trỏ vào bản đó, còn
+          # `ANDROID_NDK_HOME` do bước này tự đặt ⇒ cargo-ndk thấy 2 biến lệch
+          # nhau và báo:
+          #   warning: Environment variable ANDROID_NDK_HOME = ".../ndk/28.2..." doesn't match
+          #            ANDROID_NDK_ROOT = ".../ndk/27.3..."
+          #   error: No such file or directory (os error 2)   ← bản 28.2 CHƯA cài
+          # Bước "Install NDKs" nằm SAU bước này nên 28.2 chưa tồn tại ở đây.
+          # ⇒ lấy NDK đang có thật, và nếu chưa có bản nào thì cài 27 rồi dùng nó.
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          NDK_DIR="$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "${NDK_DIR:-}" ]; then
+            echo "Chưa có NDK nào trong $SDK/ndk — cài ndk;27.0.11902837"
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.11902837"
+            NDK_DIR="$SDK/ndk/27.0.11902837"
+          fi
+          # cargo-ndk đọc cả 3 biến; đặt TẤT CẢ về cùng một đường dẫn để không
+          # còn cảnh báo lệch phiên bản.
+          export ANDROID_NDK_HOME="$NDK_DIR"
+          export ANDROID_NDK_ROOT="$NDK_DIR"
+          export NDK_HOME="$NDK_DIR"
+          echo "Dùng NDK: $NDK_DIR ($(cat "$NDK_DIR/source.properties" 2>/dev/null | tr '\n' ' '))"
+          mkdir -p android/app/src/main/jniLibs
+          (
+            cd third_party/sea-g2p
+            cargo ndk -t arm64-v8a \
+              -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs" \
+              build --release --locked \
+              --no-default-features --features capi
+          )
+          ls -l android/app/src/main/jniLibs/arm64-v8a/
+          # PSRC-G2P-LOAD: `ls` thư mục không fail khi thiếu FILE — kiểm tường minh.
+          test -s android/app/src/main/jniLibs/arm64-v8a/libsea_g2p_rs.so \
+            || { echo "::error title=SEA-G2P::cargo-ndk không tạo libsea_g2p_rs.so"; exit 1; }
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -323,6 +379,15 @@ jobs:
         shell: bash
         run: bash scripts/ci/android_verify_apk_signed.sh build/app/outputs/flutter-apk/in4up-Android-*.apk
 
+      # LƯỚI AN TOÀN PSRC-G2P-LOAD (beta 1.34.0): người dùng import đủ model +
+      # sea_g2p.bin + giọng mà engine vẫn chết ở "could not load the sea-g2p
+      # library" — workflow phát hành trước đây KHÔNG kiểm .so nào trong APK.
+      # Từ nay APK thiếu libvieneu_tts / libaudiocpp / libsea_g2p_rs, thiếu
+      # symbol C ABI, hoặc căn trang < 16 KB ⇒ fail tại đây, KHÔNG lên Release.
+      - name: Verify VieNeu native libs trong APK (engine + SEA-G2P)
+        shell: bash
+        run: bash scripts/ci/verify_vieneu_native_libs.sh build/app/outputs/flutter-apk/in4up-Android-*.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -336,6 +401,9 @@ jobs:
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
+          # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để
+          # không chiếm nhãn "Latest" của bản phát hành chính thức.
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
   # =============================================================================
@@ -355,13 +423,27 @@ jobs:
       - name: Install Linux dependencies (gtk3, clang, cmake, ninja, etc)
         shell: bash
         run: |
+          set -euxo pipefail
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libglu1-mesa libjson-glib-dev
           sudo apt-get install -y libayatana-appindicator3-dev libsecret-1-dev 2>/dev/null || sudo apt-get install -y libappindicator3-dev libsecret-1-dev || true
           sudo apt-get install -y libjson-glib-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev || true
-          echo "Linux deps installed with json-glib for ffmpeg_kit_flutter_new"
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libglu1-mesa libjson-glib-dev
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libglu1-mesa libjson-glib-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libwebkit2gtk-4.1-0 || true
+          # PSRC-220 (beta 1.29.0, lane L2): `media_kit_video` có nhánh CMake riêng
+          # cho Linux và nó KHÔNG nhúng libmpv — `media_kit_libs_linux` chỉ tải
+          # mimalloc rồi bật cờ MEDIA_KIT_LIBS_AVAILABLE, sau đó
+          # `media_kit_video/linux/CMakeLists.txt` gọi
+          #   pkg_check_modules(mpv IMPORTED_TARGET mpv)   # KHÔNG có REQUIRED
+          #   target_link_libraries(... PkgConfig::mpv)    # vẫn chạy dù tìm hụt
+          # ⇒ thiếu header libmpv trên máy build thì configure chết với
+          #   "Target media_kit_video_plugin links to PkgConfig::mpv but the
+          #    target was not found" (đúng lỗi build 1.29.0-Beta ngày 14/11).
+          # Vì vậy: cài libmpv-dev (header + .so để LINK) và libepoxy-dev
+          # (media_kit_video cũng pkg_check_modules(epoxy)). Đây là dependency
+          # BUILD-TIME; máy người dùng vẫn chỉ cần libmpv2 lúc chạy.
+          sudo apt-get install -y libmpv-dev libepoxy-dev
+          pkg-config --modversion mpv epoxy
+          echo "Linux deps installed (json-glib, webkit2gtk-4.1, libmpv-dev, libepoxy-dev)"
       - name: Setup Flutter 3.44.1
         uses: subosito/flutter-action@v2
         with:
@@ -396,12 +478,25 @@ jobs:
       - name: Build Linux Release
         shell: bash
         run: |
+          # Bắt lỗi ra ANNOTATION (đọc được qua API) — log Actions nằm ở blob
+          # storage mà sandbox agent bị chặn egress.
+          set +e
           flutter build linux --release --verbose \
             "--dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}" \
             "--dart-define=GOOGLE_DESKTOP_CLIENT_ID=${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}" \
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
-            "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}"
+            "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            2>&1 | tee /tmp/build_linux.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" != "0" ]; then
+            python3 scripts/ci/emit_failure_annotation.py /tmp/build_linux.log "Linux build errors" 6 || true
+            echo "### flutter build linux — exit $code" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -80 /tmp/build_linux.log >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Tar Linux bundle
         shell: bash
@@ -425,6 +520,9 @@ jobs:
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
+          # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để
+          # không chiếm nhãn "Latest" của bản phát hành chính thức.
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
   # =============================================================================
@@ -507,12 +605,23 @@ jobs:
       - name: Build Windows Release
         shell: bash
         run: |
+          set +e
           flutter build windows --release --verbose \
             "--dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}" \
             "--dart-define=GOOGLE_DESKTOP_CLIENT_ID=${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}" \
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
-            "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}"
+            "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            2>&1 | tee /tmp/build_windows.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" != "0" ]; then
+            python3 scripts/ci/emit_failure_annotation.py /tmp/build_windows.log "Windows build errors" 6 || true
+            echo "### flutter build windows — exit $code" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -80 /tmp/build_windows.log >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Verify real Windows Gemma backend
         shell: pwsh
@@ -563,6 +672,9 @@ jobs:
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
+          # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để
+          # không chiếm nhãn "Latest" của bản phát hành chính thức.
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
   # =============================================================================
@@ -662,12 +774,23 @@ jobs:
         shell: bash
         run: |
           export IPHONEOS_DEPLOYMENT_TARGET=15.0
+          set +e
           flutter build ios --release --no-codesign \
             "--dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}" \
             "--dart-define=GOOGLE_DESKTOP_CLIENT_ID=${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}" \
             "--dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}" \
             "--dart-define=GOOGLE_IOS_CLIENT_ID=${{ secrets.GOOGLE_IOS_CLIENT_ID }}" \
-            "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}"
+            "--dart-define=OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" \
+            2>&1 | tee /tmp/build_ios.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" != "0" ]; then
+            python3 scripts/ci/emit_failure_annotation.py /tmp/build_ios.log "iOS build errors" 6 || true
+            echo "### flutter build ios — exit $code" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -80 /tmp/build_ios.log >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Create IPA from Runner.app
         shell: bash
@@ -692,4 +815,72 @@ jobs:
           tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
           name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
           allowUpdates: true
+          # BETA-1.29.0: tag beta (vd 1.29.0-beta.1) phải là PRERELEASE để
+          # không chiếm nhãn "Latest" của bản phát hành chính thức.
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  # =============================================================================
+  # JOB 5: CHECKSUM — đính kèm SHA256SUMS.txt để người dùng kiểm file tải về.
+  #
+  # VÌ SAO CẦN: owner gặp INSTALL_PARSE_FAILED_NOT_APK (Android không thấy
+  # AndroidManifest.xml) sau khi tải APK bị gián đoạn rồi chọn "tiếp tục" —
+  # file cụt đúng bằng chỗ đứt. Không có checksum thì không phân biệt được
+  # "file tải hỏng" với "build hỏng". Job này tải lại đúng các asset ĐÃ PUBLISH
+  # và in sha256 + kích thước thật, để đối chiếu được bằng một lệnh.
+  #
+  # Chỉ chạy sau khi cả 4 job build xong (needs) và không chạy với tag -diag.
+  # =============================================================================
+  checksums:
+    name: Publish SHA256SUMS.txt
+    needs: [build-android, build-linux, build-windows, build-ios]
+    if: ${{ !contains(github.ref_name, '-diag') && (github.event_name == 'push' || inputs.build_android == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download published assets and hash them
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p checksums && cd checksums
+          gh release download "$TAG" \
+            --repo "${{ github.repository }}" \
+            --pattern 'in4up-*' --dir . || true
+          ls -la
+          # Bỏ qua chính file sums nếu lần chạy trước đã đẩy lên.
+          rm -f SHA256SUMS.txt
+          if ! ls in4up-* >/dev/null 2>&1; then
+            echo "::error::[in4up-sums] Không tải được asset nào của release $TAG"
+            exit 1
+          fi
+          sha256sum in4up-* > SHA256SUMS.txt
+          # Kèm kích thước byte để người dùng so nhanh trên điện thoại.
+          {
+            echo "# in4up $TAG — kiểm tra trước khi cài:"
+            echo "#   sha256sum -c SHA256SUMS.txt            (Linux/macOS)"
+            echo "#   certutil -hashfile <file> SHA256       (Windows)"
+            echo "# Kích thước (byte):"
+            for f in in4up-*; do
+              printf '#   %-52s %s\n' "$f" "$(stat -c%s "$f")"
+            done
+            echo
+            cat SHA256SUMS.txt
+          } > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Push SHA256SUMS.txt to GitHub Release
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "checksums/SHA256SUMS.txt"
+          tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}
+          name: "Release ${{ github.event_name == 'push' && github.ref_name || inputs.version_name }}"
+          allowUpdates: true
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(inputs.version_name, 'beta') }}
           token: ${{ secrets.GITHUB_TOKEN }}

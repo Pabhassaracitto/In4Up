@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../../tts/tts_service.dart';
@@ -7,6 +8,9 @@ import '../models/dict_entry.dart';
 import '../services/dict_text_cleaner.dart';
 import '../services/dictionary_service.dart';
 import 'dict_definition_view.dart';
+import 'dict_lookup_notice.dart';
+import 'dict_source_entries.dart';
+import 'dictionary_screen.dart';
 
 /// Bottom sheet hiển thị kết quả tra từ điển — "trang từ điển" đầy đủ.
 ///
@@ -19,25 +23,30 @@ import 'dict_definition_view.dart';
 class DictResultSheet extends StatelessWidget {
   final String word;
   final List<DictEntry> entries;
+  final DictLookupReport? report;
 
   const DictResultSheet({
     super.key,
     required this.word,
     required this.entries,
+    this.report,
   });
 
-  static void show(BuildContext context, String word, List<DictEntry> entries) {
-    showModalBottomSheet(
+  static void show(BuildContext context, String word, List<DictEntry> entries, {DictLookupReport? report}) {
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF141A28),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.86,
-        child: DictResultSheet(word: word, entries: entries),
+      builder: (_) => SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: 0.86,
+          child: DictResultSheet(word: word, entries: entries, report: report),
+        ),
       ),
     );
   }
@@ -169,8 +178,12 @@ class DictResultSheet extends StatelessWidget {
           ),
         ),
         const Divider(color: Color(0xFF1E2A3A), height: 1),
+        if (report != null) DictLookupNotice(report: report!,
+          onOpenDictionary: () => DictionaryScreen.open(context, query: word, source: 'dictionary_detail')),
         Expanded(
-          child: entries.isEmpty
+          child: entries.isEmpty && (report?.failedSources.isNotEmpty ?? false)
+              ? const SizedBox.shrink()
+              : entries.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -243,7 +256,13 @@ class DictResultSheet extends StatelessWidget {
                       compact: false,
                       accentColor: const Color(0xFF64B5F6),
                     ),
-                    if (merged.isEmpty)
+                    DictSourceEntries(
+                      entries: entries,
+                      initiallyExpanded: merged.isEmpty,
+                      onLookupWord: (word, dictId) => DictionaryScreen.open(
+                        context, query: word, source: 'dictionary_entry', dictId: dictId),
+                    ),
+                    if (merged.isEmpty && entries.isEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),
                         child: Text(

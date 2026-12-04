@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -7,9 +8,11 @@ import '../../features/shadowing/models/shadowing_preset.dart';
 import '../../features/shadowing/models/shadowing_result.dart';
 import '../../features/shadowing/providers/shadowing_provider.dart';
 import '../../features/shadowing/widgets/shadowing_widget.dart';
+import '../../features/shadowing/widgets/word_feedback_view.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/text_provider.dart';
 
-class SpeakModeScreen extends StatelessWidget {
+class SpeakModeScreen extends StatefulWidget {
   final VoidCallback onOpenYouGlish;
   final VoidCallback onOpenQuickActions;
   final VoidCallback onOpenUnderstand;
@@ -22,9 +25,30 @@ class SpeakModeScreen extends StatelessWidget {
   });
 
   @override
+  State<SpeakModeScreen> createState() => _SpeakModeScreenState();
+}
+
+class _SpeakModeScreenState extends State<SpeakModeScreen> {
+  /// PSRC-225: trạng thái bung/gộp từng khối — sống trong State của màn hình
+  /// nên giữ nguyên khi Consumer rebuild và khi quay lại tab (IndexedStack
+  /// giữ element), không bị reset về mặc định.
+  final Map<String, bool> _openSections = <String, bool>{
+    'hero': false,
+    'stats': false,
+    'preset': false,
+    'history': false,
+  };
+
+  bool _isOpen(String id) => _openSections[id] ?? false;
+
+  void _toggleSection(String id) {
+    setState(() => _openSections[id] = !(_openSections[id] ?? false));
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF080B1A),
+      color: AppColors.bgBase,
       child: Consumer2<PlayerProvider, ShadowingProvider>(
         builder: (context, player, shadowing, _) {
           final hasAudio = player.currentSongPath != null;
@@ -35,7 +59,16 @@ class SpeakModeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _HeroCard(hasAudio: hasAudio, title: player.currentSongTitle),
+                  // PSRC-225: Shadowing Mode LUÔN đứng đầu tab Nói — vừa
+                  // 360×640 thấy ngay, không cần cuộn.
+                  KeyedSubtree(
+                    key: const Key('speak-shadowing-section'),
+                    child: hasAudio
+                        ? const ShadowingWidget()
+                        : _EmptyAudioCard(
+                            onOpenQuickActions: widget.onOpenQuickActions,
+                          ),
+                  ),
                   const SizedBox(height: 16),
                   Wrap(
                     spacing: 12,
@@ -45,52 +78,34 @@ class SpeakModeScreen extends StatelessWidget {
                         icon: Icons.record_voice_over,
                         label: 'YouGlish',
                         color: const Color(0xFF00BCD4),
-                        onTap: onOpenYouGlish,
-                      ),
-                      _QuickActionChip(
-                        icon: Icons.auto_awesome,
-                        label: 'Công cụ nhanh',
-                        color: const Color(0xFF7C4DFF),
-                        onTap: onOpenQuickActions,
-                      ),
-                      _QuickActionChip(
-                        icon: Icons.lightbulb_outline,
-                        label: 'Qua tab Hiểu',
-                        color: const Color(0xFFFFB300),
-                        onTap: onOpenUnderstand,
+                        onTap: widget.onOpenYouGlish,
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _SpeakingStatsRow(shadowing: shadowing),
-                  const SizedBox(height: 16),
-                  _SpeakingPresetCard(shadowing: shadowing),
-                  const SizedBox(height: 16),
-                  _SpeakingHistoryCard(shadowing: shadowing),
-                  const SizedBox(height: 20),
-                  if (!hasAudio) ...[
-                    _EmptyAudioCard(onOpenQuickActions: onOpenQuickActions),
-                  ] else ...[
-                    const ShadowingWidget(),
-                  ],
-                  const SizedBox(height: 20),
-                  const _TipCard(
-                    title: 'Luồng luyện nói đề xuất',
-                    bullets: [
-                      '1. Chọn audio ở tab Nghe hoặc Công cụ nhanh — file được lưu vào thư viện app, không sợ bị dọn cache.',
-                      '2. Không bắt buộc A-B: luyện cả bài; nếu có lời (LRC) app tự gợi ý từng câu.',
-                      '3. Chỉnh tay A-B ngay trong tab Nói (±0.5s hoặc đặt tại vị trí phát).',
-                      '4. Nghe mẫu → Ghi âm → xem chấm điểm; YouGlish để đối chiếu phát âm.',
-                    ],
+                  _HeroCard(
+                    hasAudio: hasAudio,
+                    title: player.currentSongTitle,
+                    expanded: _isOpen('hero'),
+                    onToggle: () => _toggleSection('hero'),
                   ),
                   const SizedBox(height: 16),
-                  const _TipCard(
-                    title: 'Thiết kế hiện tại',
-                    bullets: [
-                      'Nói là không gian thực hành phát âm và lặp lại có chủ đích.',
-                      'Preset nhanh giúp đổi nhịp luyện tập mà không cần chui sâu vào cài đặt.',
-                      'Các chức năng sâu hơn như AI chấm phát âm sẽ tiếp tục gom về đây.',
-                    ],
+                  _SpeakingStatsRow(
+                    shadowing: shadowing,
+                    expanded: _isOpen('stats'),
+                    onToggle: () => _toggleSection('stats'),
+                  ),
+                  const SizedBox(height: 16),
+                  _SpeakingPresetCard(
+                    shadowing: shadowing,
+                    expanded: _isOpen('preset'),
+                    onToggle: () => _toggleSection('preset'),
+                  ),
+                  const SizedBox(height: 16),
+                  _SpeakingHistoryCard(
+                    shadowing: shadowing,
+                    expanded: _isOpen('history'),
+                    onToggle: () => _toggleSection('history'),
                   ),
                 ],
               ),
@@ -102,11 +117,78 @@ class SpeakModeScreen extends StatelessWidget {
   }
 }
 
+/// Header bung/gộp dùng chung cho các khối của tab Nói (PSRC-225).
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.sectionKey,
+    required this.title,
+    required this.expanded,
+    required this.onToggle,
+    this.trailing,
+    this.leading,
+  });
+
+  final String sectionKey;
+  final String title;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final Widget? trailing;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      label: context.uiText(expanded ? 'Thu gọn' : 'Mở rộng'),
+      child: InkWell(
+        key: Key(sectionKey),
+        onTap: onToggle,
+        borderRadius: BorderRadius.circular(12),
+        child: Row(
+          children: [
+            if (leading != null) ...[
+              leading!,
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            if (trailing != null) trailing!,
+            const SizedBox(width: 8),
+            Icon(
+              expanded
+                  ? Icons.keyboard_arrow_up
+                  : Icons.keyboard_arrow_down,
+              color: Colors.white54,
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _HeroCard extends StatelessWidget {
   final bool hasAudio;
   final String? title;
+  final bool expanded;
+  final VoidCallback onToggle;
 
-  const _HeroCard({required this.hasAudio, this.title});
+  const _HeroCard({
+    required this.hasAudio,
+    this.title,
+    required this.expanded,
+    required this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -130,69 +212,75 @@ class _HeroCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.mic_rounded,
-                  color: Color(0xFFB388FF),
-                ),
+          _SectionHeader(
+            sectionKey: 'speak-section-hero-header',
+            title: 'Nói · Speaking Studio',
+            expanded: expanded,
+            onToggle: onToggle,
+            leading: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Nói · Speaking Studio',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Luyện shadowing, phát âm và phản xạ đầu ra.',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ],
-                ),
+              child: const Icon(
+                Icons.mic_rounded,
+                color: Color(0xFFB388FF),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  hasAudio ? Icons.music_note : Icons.warning_amber_rounded,
-                  size: 18,
-                  color: hasAudio ? const Color(0xFF4CAF50) : Colors.orange,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    context.uiText(hasAudio
-                        ? (title?.trim().isNotEmpty == true
-                            ? 'Nguồn đang dùng: $title'
-                            : 'Đã có audio, có thể bắt đầu luyện nói.')
-                        : 'Chưa có audio hoạt động. Hãy mở nguồn từ tab Nghe hoặc Công cụ nhanh.'),
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
+          // PSRC-225: thân card bung/gộp — trạng thái do State cha quyết định.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Luyện shadowing, phát âm và phản xạ đầu ra.',
+                        style:
+                            TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              hasAudio
+                                  ? Icons.music_note
+                                  : Icons.warning_amber_rounded,
+                              size: 18,
+                              color: hasAudio
+                                  ? const Color(0xFF4CAF50)
+                                  : Colors.orange,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                context.uiText(hasAudio
+                                    ? (title?.trim().isNotEmpty == true
+                                        ? 'Nguồn đang dùng: $title'
+                                        : 'Đã có audio, có thể bắt đầu luyện nói.')
+                                    : 'Chưa có audio hoạt động. Hãy mở nguồn từ tab Nghe hoặc Công cụ nhanh.'),
+                                style: const TextStyle(
+                                    color: Colors.white70, fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
           ),
         ],
       ),
@@ -277,12 +365,18 @@ class _QuickActionChip extends StatelessWidget {
           children: [
             Icon(icon, size: 18, color: color),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+            // PSRC-225: label đã dịch có thể dài ("Go to the Understand
+            // tab") — co lại với ellipsis thay vì tràn 360×640.
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -294,47 +388,92 @@ class _QuickActionChip extends StatelessWidget {
 
 class _SpeakingStatsRow extends StatelessWidget {
   final ShadowingProvider shadowing;
+  final bool expanded;
+  final VoidCallback onToggle;
 
-  const _SpeakingStatsRow({required this.shadowing});
+  const _SpeakingStatsRow({
+    required this.shadowing,
+    required this.expanded,
+    required this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
     final lastScore = shadowing.lastScorePercent;
     final bestScore = shadowing.bestScorePercent;
-    return Row(
-      children: [
-        Expanded(
-          child: _MiniStatCard(
-            label: 'Lượt luyện',
-            value: '${shadowing.totalPracticeCount}',
-            color: const Color(0xFFB388FF),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF121827),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionHeader(
+            sectionKey: 'speak-section-stats-header',
+            title: 'Thống kê',
+            expanded: expanded,
+            onToggle: onToggle,
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _MiniStatCard(
-            label: 'Điểm gần nhất',
-            value: lastScore == null ? '--' : '$lastScore%',
-            color: const Color(0xFF42A5F5),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? KeyedSubtree(
+                    key: const Key('speak-stats-body'),
+                    child: Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _MiniStatCard(
+                            label: 'Lượt luyện',
+                            value: '${shadowing.totalPracticeCount}',
+                            color: const Color(0xFFB388FF),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _MiniStatCard(
+                            label: 'Điểm gần nhất',
+                            value: lastScore == null ? '--' : '$lastScore%',
+                            color: const Color(0xFF42A5F5),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _MiniStatCard(
+                            label: 'Điểm tốt nhất',
+                            value: bestScore == null ? '--' : '$bestScore%',
+                            color: const Color(0xFF66BB6A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _MiniStatCard(
-            label: 'Điểm tốt nhất',
-            value: bestScore == null ? '--' : '$bestScore%',
-            color: const Color(0xFF66BB6A),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class _SpeakingPresetCard extends StatelessWidget {
   final ShadowingProvider shadowing;
+  final bool expanded;
+  final VoidCallback onToggle;
 
-  const _SpeakingPresetCard({required this.shadowing});
+  const _SpeakingPresetCard({
+    required this.shadowing,
+    required this.expanded,
+    required this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -352,25 +491,27 @@ class _SpeakingPresetCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Preset luyện nói nâng cao',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () => _showSavePresetDialog(context, shadowing),
-                icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                label: const Text('Lưu preset'),
-              ),
-            ],
+          _SectionHeader(
+            sectionKey: 'speak-section-preset-header',
+            title: 'Preset luyện nói nâng cao',
+            expanded: expanded,
+            onToggle: onToggle,
+            trailing: TextButton.icon(
+              onPressed: () => _showSavePresetDialog(context, shadowing),
+              icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+              label: const Text('Lưu preset'),
+            ),
           ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? KeyedSubtree(
+                    key: const Key('speak-preset-body'),
+                    child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
           const SizedBox(height: 6),
           const Text(
             'Chọn nhanh preset theo mục tiêu, hoặc lưu cấu hình hiện tại thành preset cá nhân.',
@@ -462,6 +603,11 @@ class _SpeakingPresetCard extends StatelessWidget {
                     _confirmDeletePreset(context, shadowing, preset),
               ),
             ),
+                    ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       ),
     );
@@ -632,8 +778,14 @@ class _PresetTile extends StatelessWidget {
 
 class _SpeakingHistoryCard extends StatelessWidget {
   final ShadowingProvider shadowing;
+  final bool expanded;
+  final VoidCallback onToggle;
 
-  const _SpeakingHistoryCard({required this.shadowing});
+  const _SpeakingHistoryCard({
+    required this.shadowing,
+    required this.expanded,
+    required this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -650,39 +802,48 @@ class _SpeakingHistoryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Lịch sử luyện nói',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              if (shadowing.savedHistory.isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => _confirmClear(context),
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('Xóa'),
-                ),
-            ],
+          _SectionHeader(
+            sectionKey: 'speak-section-history-header',
+            title: 'Lịch sử luyện nói',
+            expanded: expanded,
+            onToggle: onToggle,
+            trailing: shadowing.savedHistory.isNotEmpty
+                ? TextButton.icon(
+                    onPressed: () => _confirmClear(context),
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text('Xóa'),
+                  )
+                : null,
           ),
-          const SizedBox(height: 8),
-          Text(
-            shadowing.savedHistory.isEmpty
-                ? 'Chưa có phiên shadowing nào được lưu. Sau khi luyện xong, kết quả sẽ xuất hiện ở đây.'
-                : 'Xem nhanh các phiên gần đây để theo dõi tiến bộ phát âm và độ bám câu.',
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? KeyedSubtree(
+                    key: const Key('speak-history-body'),
+                    child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+                      Text(
+                        shadowing.savedHistory.isEmpty
+                            ? 'Chưa có phiên shadowing nào được lưu. Sau khi luyện xong, kết quả sẽ xuất hiện ở đây.'
+                            : 'Xem nhanh các phiên gần đây để theo dõi tiến bộ phát âm và độ bám câu.',
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12),
+                      ),
+                      if (shadowing.savedHistory.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        _HistoryOverviewRow(shadowing: shadowing),
+                        const SizedBox(height: 14),
+                        ...history.map((entry) => _HistoryTile(entry: entry)),
+                      ],
+                    ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
-          if (shadowing.savedHistory.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _HistoryOverviewRow(shadowing: shadowing),
-            const SizedBox(height: 14),
-            ...history.map((entry) => _HistoryTile(entry: entry)),
-          ],
         ],
       ),
     );
@@ -805,7 +966,16 @@ class _HistoryTile extends StatelessWidget {
                 height: 1.35,
               ),
             ),
-            if (entry.recognizedText != null &&
+            // PRON-DIFF-001: câu tô màu từng từ (đúng/gần đúng/sai/bỏ sót) —
+            // cùng widget với kết quả ngay sau khi ghi.
+            if (entry.wordBreakdown.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              WordFeedbackView(
+                items: WordFeedbackItem.fromHistory(entry),
+                phonemeMode: false,
+                compact: true,
+              ),
+            ] else if (entry.recognizedText != null &&
                 entry.recognizedText!.trim().isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
@@ -855,9 +1025,9 @@ class _HistoryTile extends StatelessWidget {
 
   static Future<void> _showHistoryDetail(
       BuildContext context, ShadowingHistoryEntry entry) async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF121827),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -865,6 +1035,7 @@ class _HistoryTile extends StatelessWidget {
       builder: (context) {
         final exportText = _buildExportText(entry, context);
         return SafeArea(
+          top: false,
           child: DraggableScrollableSheet(
             expand: false,
             initialChildSize: 0.75,
@@ -956,59 +1127,13 @@ class _HistoryTile extends StatelessWidget {
                   ],
                   if (entry.wordBreakdown.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Text(
-                      'Từng từ / điểm rơi',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...entry.wordBreakdown.map(
-                      (word) => Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.06)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    context.uiText('${word.expectedWord} → ${word.recognizedWord ?? '∅'}'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  '${word.scorePercent}% · ${context.uiText(word.shortStatus)}',
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 12),
-                                ),
-                              ],
-                            ),
-                            if (word.phonemeIssues.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                context.uiText(
-                                  'Âm cần chú ý: ${word.phonemeIssues.join(', ')}',
-                                ),
-                                style: const TextStyle(
-                                    color: Colors.white70, fontSize: 12),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                    // PRON-DIFF-001: chạm từng từ để xem lỗi ký tự/âm vị,
+                    // nghe mẫu và ghi âm luyện lại riêng từ đó.
+                    WordFeedbackView(
+                      items: WordFeedbackItem.fromHistory(entry),
+                      phonemeMode: historyPhonemeMode(entry),
+                      onSpeakWord: (word) =>
+                          context.read<TextProvider>().speak(word),
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -1197,66 +1322,6 @@ class _MiniStatCard extends StatelessWidget {
               color: Colors.white,
               fontSize: 14,
               fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TipCard extends StatelessWidget {
-  final String title;
-  final List<String> bullets;
-
-  const _TipCard({required this.title, required this.bullets});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF121827),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...bullets.map(
-            (bullet) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 3),
-                    child: Icon(
-                      Icons.check_circle_outline,
-                      size: 14,
-                      color: Color(0xFFB388FF),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      bullet,
-                      style:
-                          const TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ],

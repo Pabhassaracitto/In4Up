@@ -4,6 +4,7 @@
 
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, use_build_context_synchronously, avoid_unnecessary_containers, sized_box_for_whitespace, avoid_print
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../models/sound_mark.dart';
 import '../providers/soundlist_provider.dart';
@@ -16,14 +17,17 @@ Future<SoundMark?> showCreateMarkSheet(
   required String audioPath,
   required Duration position,
 }) {
-  return showModalBottomSheet<SoundMark>(
+  return showAppGlassModalSheet<SoundMark>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _SoundMarkEditSheet(
-      soundlist: soundlist,
-      audioPath: audioPath,
-      createPosition: position,
+    builder: (_) => SafeArea(
+      top: false,
+      child: _SoundMarkEditSheet(
+        soundlist: soundlist,
+        audioPath: audioPath,
+        createPosition: position,
+      ),
     ),
   );
 }
@@ -34,13 +38,16 @@ Future<SoundMark?> showEditMarkSheet(
   required SoundlistProvider soundlist,
   required SoundMark mark,
 }) {
-  return showModalBottomSheet<SoundMark>(
+  return showAppGlassModalSheet<SoundMark>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _SoundMarkEditSheet(
-      soundlist: soundlist,
-      existing: mark,
+    builder: (_) => SafeArea(
+      top: false,
+      child: _SoundMarkEditSheet(
+        soundlist: soundlist,
+        existing: mark,
+      ),
     ),
   );
 }
@@ -138,7 +145,7 @@ class _SoundMarkEditSheetState extends State<_SoundMarkEditSheet> {
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
         decoration: const BoxDecoration(
-          color: Color(0xFF1E2235),
+          color: AppColors.surfaceModal,
           borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),

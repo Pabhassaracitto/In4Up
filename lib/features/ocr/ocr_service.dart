@@ -5,7 +5,7 @@
 //
 // Luật phiên (bắt buộc — cùng bộ quy tắc với mlkit_engine.dart):
 // - KHÔNG tải model lúc bootstrap / main() / ensureModel. OCR model ship kèm
-//   Google Play services (Android) và SDK (iOS) nên KHÔNG có bước "Tải về"
+//   bundled SDKs (Android/iOS) nên KHÔNG có bước "Tải về"
 //   nào để gọi — khác Translation (phải download model theo cặp ngôn ngữ).
 // - Desktop (Windows/Linux) + web: isAvailable() == false → UI ẨN nút OCR.
 //   Import file này không crash: plugin chỉ là MethodChannel wrapper.
@@ -15,10 +15,10 @@
 // - OCR là best-effort: kết quả LUÔN đi qua màn preview + ô sửa được
 //   (ocr_screen.dart) trước khi nạp vào TextProvider — không nạp thô.
 //
-// Script: chỉ dùng `TextRecognitionScript.latin`. Tiếng Việt có dấu và
+// Scripts: Latin mặc định; Chinese/Devanagari chọn theo request (ADR-0075). Tiếng Việt có dấu và
 // Pāḷi Roman đều thuộc Latin script → nhận dạng được. ML Kit KHÔNG coi
 // Pāḷi là một ngôn ngữ, và các script chinese/devanagiri/japanese/korean
-// cần thêm dependency native riêng (chưa cần — ngoài phạm vi ADR-0009).
+// Chinese/Devanagari models are bundled explicitly; see ADR-0075.
 //
 // API package `google_mlkit_text_recognition` (0.16.x — pin vì 0.17.x đòi
 // Dart SDK ^3.12, CI là Flutter 3.44.1 / Dart 3.11.5; API 0.16 == 0.17,
@@ -33,10 +33,12 @@
 import 'dart:io' show File, Platform;
 import 'dart:typed_data' show Uint8List;
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
+import 'ocr_script.dart';
 import 'ocr_block.dart';
 import 'ocr_cancel_token.dart';
 import 'ocr_image_picker.dart';
@@ -70,12 +72,19 @@ class OcrResult {
   /// (I4U18-PDF-OCR-TTS-001 F2: "OCR có timeout/cancel token/error state rõ").
   final OcrFailureKind failureKind;
 
+  final List<OcrResult> pages;
+  final int plannedPages;
+  bool get hasPartialText =>
+      pages.any((page) => page.isSuccess && page.text.trim().isNotEmpty);
+
   const OcrResult({
     required this.text,
     this.sourceImagePath,
     this.elapsed = Duration.zero,
     this.error,
     this.failureKind = OcrFailureKind.none,
+    this.pages = const [],
+    this.plannedPages = 1,
   });
 
   bool get isSuccess => error == null;
@@ -103,16 +112,16 @@ class OcrResult {
   }
 
   factory OcrResult.cancelled({String? sourceImagePath}) => OcrResult.failure(
-        sourceImagePath: sourceImagePath,
-        error: 'OCR cancelled by user',
-        kind: OcrFailureKind.cancelled,
-      );
+    sourceImagePath: sourceImagePath,
+    error: 'OCR cancelled by user',
+    kind: OcrFailureKind.cancelled,
+  );
 
   factory OcrResult.timedOut({String? sourceImagePath}) => OcrResult.failure(
-        sourceImagePath: sourceImagePath,
-        error: 'OCR timed out',
-        kind: OcrFailureKind.timeout,
-      );
+    sourceImagePath: sourceImagePath,
+    error: 'OCR timed out',
+    kind: OcrFailureKind.timeout,
+  );
 }
 
 /// Phân loại thất bại của một lần OCR.
@@ -167,14 +176,14 @@ class OcrBlocksResult {
   }
 
   factory OcrBlocksResult.cancelled() => OcrBlocksResult.failure(
-        error: 'OCR cancelled by user',
-        kind: OcrFailureKind.cancelled,
-      );
+    error: 'OCR cancelled by user',
+    kind: OcrFailureKind.cancelled,
+  );
 
   factory OcrBlocksResult.timedOut() => OcrBlocksResult.failure(
-        error: 'OCR timed out',
-        kind: OcrFailureKind.timeout,
-      );
+    error: 'OCR timed out',
+    kind: OcrFailureKind.timeout,
+  );
 }
 
 /// Nguồn ảnh mà user chọn để OCR.
@@ -235,35 +244,35 @@ class OcrScanOutcome {
   });
 
   const OcrScanOutcome.completed(List<String> pages)
-      : this._(OcrScanStatus.completed, pages, '');
+    : this._(OcrScanStatus.completed, pages, '');
 
   const OcrScanOutcome.cancelled()
-      : this._(OcrScanStatus.cancelled, const <String>[], '');
+    : this._(OcrScanStatus.cancelled, const <String>[], '');
 
   const OcrScanOutcome.interrupted()
-      : this._(
-          OcrScanStatus.interrupted,
-          const <String>[],
-          'Phiên quét bị hệ thống cắt ngang (máy thiếu bộ nhớ?) — hãy thử lại hoặc chọn ảnh có sẵn.',
-        );
+    : this._(
+        OcrScanStatus.interrupted,
+        const <String>[],
+        'Phiên quét bị hệ thống cắt ngang (máy thiếu bộ nhớ?) — hãy thử lại hoặc chọn ảnh có sẵn.',
+      );
 
   const OcrScanOutcome.nativeCrash({String? trace})
-      : this._(
-          OcrScanStatus.nativeCrash,
-          const <String>[],
-          'Máy quét tài liệu bị dừng đột ngột — app đã giữ an toàn và ghi lại vết lỗi để chẩn đoán. Hãy thử lại hoặc chọn ảnh có sẵn.',
-          crashTrace: trace,
-        );
+    : this._(
+        OcrScanStatus.nativeCrash,
+        const <String>[],
+        'Máy quét tài liệu bị dừng đột ngột — app đã giữ an toàn và ghi lại vết lỗi để chẩn đoán. Hãy thử lại hoặc chọn ảnh có sẵn.',
+        crashTrace: trace,
+      );
 
   const OcrScanOutcome.failed({
     required String message,
     bool suggestPlayServices = false,
   }) : this._(
-          OcrScanStatus.failed,
-          const <String>[],
-          message,
-          suggestPlayServices: suggestPlayServices,
-        );
+         OcrScanStatus.failed,
+         const <String>[],
+         message,
+         suggestPlayServices: suggestPlayServices,
+       );
 
   bool get isSuccess => status == OcrScanStatus.completed;
 
@@ -277,7 +286,11 @@ class OcrScanOutcome {
 /// `close()` ngay trong `finally` — không giữ instance native sống lâu
 /// (tránh rò rỉ tài nguyên ML Kit, cùng bài học với STT native).
 class OcrService {
-  OcrService._();
+  OcrService._() : _supportedOverride = null;
+
+  @visibleForTesting
+  OcrService.forTest({bool supported = true}) : _supportedOverride = supported;
+  final bool? _supportedOverride;
 
   static final OcrService instance = OcrService._();
 
@@ -292,13 +305,13 @@ class OcrService {
   ///
   /// Đồng bộ (không async) để build widget không phải chờ — platform check
   /// là hằng số theo nền tảng.
-  bool get isAvailable => platformSupported;
+  bool get isAvailable => _supportedOverride ?? platformSupported;
 
   /// Nguồn ảnh khả dụng trên nền tảng hiện tại (để dựng sheet chọn nguồn).
   List<OcrImageSource> get availableSources => <OcrImageSource>[
-        if (documentScannerSupported) OcrImageSource.documentScanner,
-        OcrImageSource.gallery,
-      ];
+    if (documentScannerSupported) OcrImageSource.documentScanner,
+    OcrImageSource.gallery,
+  ];
 
   /// Nhận dạng chữ từ một file ảnh đã có trên máy.
   ///
@@ -309,11 +322,12 @@ class OcrService {
     String imagePath, {
     Duration timeout = kOcrDefaultTimeout,
     OcrCancelToken? cancelToken,
+    OcrScript script = OcrScript.latin,
   }) async {
     if (cancelToken?.isCancelled ?? false) {
       return OcrResult.cancelled(sourceImagePath: imagePath);
     }
-    if (!platformSupported) {
+    if (!isAvailable) {
       return OcrResult.failure(
         sourceImagePath: imagePath,
         error: 'OCR chỉ chạy trên Android/iOS',
@@ -331,25 +345,28 @@ class OcrService {
       );
     }
 
-    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     final stopwatch = Stopwatch()..start();
     try {
       final input = InputImage.fromFilePath(imagePath);
       // Chạy đua với timeout + cancel: native không có đường hủy, nhưng ta
       // ngừng CHỜ nó (F2 — không để spinner quay vô hạn).
-      final run = await runOcrGuarded(
-        () => recognizer.processImage(input),
+      final run = await recognizeInput(
+        input,
+        script: script,
         timeout: timeout,
         cancelToken: cancelToken,
       );
       stopwatch.stop();
-      if (run.isCancelled) return OcrResult.cancelled(sourceImagePath: imagePath);
+      if (run.isCancelled)
+        return OcrResult.cancelled(sourceImagePath: imagePath);
       if (run.isTimedOut) {
-        debugPrint('⌛ OCR recognizeFile quá hạn ${timeout.inSeconds}s: $imagePath');
+        debugPrint(
+          '⌛ OCR recognizeFile quá hạn ${timeout.inSeconds}s: $imagePath',
+        );
         return OcrResult.timedOut(sourceImagePath: imagePath);
       }
       final recognized = run.value!;
-      final cleaned = normalizeOcrText(recognized.text);
+      final cleaned = _extractCleanTextFromRecognized(recognized);
       debugPrint(
         '✅ OCR: ${cleaned.length} ký tự / '
         '${recognized.blocks.length} block trong ${stopwatch.elapsedMilliseconds}ms',
@@ -366,9 +383,6 @@ class OcrService {
         sourceImagePath: imagePath,
         error: 'Lỗi nhận dạng chữ: $e',
       );
-    } finally {
-      // Giống mlkit_engine: close() có thể throw nếu native đã giải phóng.
-      await recognizer.close().catchError((_) {});
     }
   }
 
@@ -381,45 +395,39 @@ class OcrService {
     List<String> imagePaths, {
     Duration timeout = kOcrDefaultTimeout,
     OcrCancelToken? cancelToken,
+    OcrScript script = OcrScript.latin,
+    void Function(int done, int total)? onProgress,
   }) async {
     if (imagePaths.isEmpty) {
       return OcrResult.failure(error: 'Không có ảnh để nhận dạng');
     }
-    if (imagePaths.length == 1) {
-      return recognizeFile(
-        imagePaths.first,
-        timeout: timeout,
-        cancelToken: cancelToken,
-      );
-    }
-
     final stopwatch = Stopwatch()..start();
-    final pages = <String>[];
+    final results = <OcrResult>[];
     for (final path in imagePaths) {
-      if (cancelToken?.isCancelled ?? false) {
-        return OcrResult.cancelled(sourceImagePath: path);
-      }
-      // Timeout tính cho TỪNG trang: 10 trang scan chậm không được cộng dồn
-      // thành một lần chờ 4 phút, nhưng một trang kẹt cũng không treo cả xấp.
       final result = await recognizeFile(
         path,
         timeout: timeout,
         cancelToken: cancelToken,
+        script: script,
       );
-      if (!result.isSuccess) {
-        return OcrResult.failure(
-          sourceImagePath: path,
-          error: result.error!,
-          kind: result.failureKind,
-        );
-      }
-      pages.add(result.text);
+      results.add(result);
+      onProgress?.call(results.length, imagePaths.length);
+      if (!result.isSuccess) break;
     }
-    stopwatch.stop();
+    final failure = results.last.isSuccess ? null : results.last;
     return OcrResult(
-      text: normalizeOcrText(pages.join('\n\n')),
+      text: normalizeOcrText(
+        results
+            .where((page) => page.isSuccess)
+            .map((page) => page.text)
+            .join('\n\n'),
+      ),
       sourceImagePath: imagePaths.first,
       elapsed: stopwatch.elapsed,
+      pages: List.unmodifiable(results),
+      plannedPages: imagePaths.length,
+      error: failure?.error,
+      failureKind: failure?.failureKind ?? OcrFailureKind.none,
     );
   }
 
@@ -442,9 +450,10 @@ class OcrService {
     required int height,
     Duration timeout = kOcrDefaultTimeout,
     OcrCancelToken? cancelToken,
+    OcrScript script = OcrScript.latin,
   }) async {
     if (cancelToken?.isCancelled ?? false) return OcrResult.cancelled();
-    if (!platformSupported) {
+    if (!isAvailable) {
       return OcrResult.failure(error: 'OCR chỉ chạy trên Android/iOS');
     }
     if (width <= 0 || height <= 0) {
@@ -454,11 +463,18 @@ class OcrService {
       // Sai độ dài = caller đưa nhầm stride/format. Báo rõ thay vì để native
       // đọc tràn bộ nhớ.
       return OcrResult.failure(
-        error: 'Dữ liệu ảnh ${pixels.length} byte không khớp ${width}x$height BGRA',
+        error:
+            'Dữ liệu ảnh ${pixels.length} byte không khớp ${width}x$height BGRA',
       );
     }
+    if (isVisuallyBlankBgraBitmap(
+      pixels: pixels,
+      width: width,
+      height: height,
+    )) {
+      return const OcrResult(text: '', elapsed: Duration.zero);
+    }
 
-    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     final stopwatch = Stopwatch()..start();
     try {
       final input = InputImage.fromBitmap(
@@ -466,8 +482,9 @@ class OcrService {
         width: width,
         height: height,
       );
-      final run = await runOcrGuarded(
-        () => recognizer.processImage(input),
+      final run = await recognizeInput(
+        input,
+        script: script,
         timeout: timeout,
         cancelToken: cancelToken,
       );
@@ -478,7 +495,12 @@ class OcrService {
         return OcrResult.timedOut();
       }
       final recognized = run.value!;
-      final cleaned = normalizeOcrText(recognized.text);
+      final cleaned = _extractCleanTextFromRecognized(
+        recognized,
+        bgraPixels: pixels,
+        imageWidth: width,
+        imageHeight: height,
+      );
       debugPrint(
         '✅ OCR bitmap ${width}x$height: ${cleaned.length} ký tự trong '
         '${stopwatch.elapsedMilliseconds}ms',
@@ -488,8 +510,6 @@ class OcrService {
       stopwatch.stop();
       debugPrint('❌ OCR recognizeBitmap: $e');
       return OcrResult.failure(error: 'Lỗi nhận dạng chữ: $e');
-    } finally {
-      await recognizer.close().catchError((_) {});
     }
   }
 
@@ -507,11 +527,12 @@ class OcrService {
     required int height,
     Duration timeout = kOcrDefaultTimeout,
     OcrCancelToken? cancelToken,
+    OcrScript script = OcrScript.latin,
   }) async {
     if (cancelToken?.isCancelled ?? false) {
       return OcrBlocksResult.cancelled();
     }
-    if (!platformSupported) {
+    if (!isAvailable) {
       return OcrBlocksResult.failure(error: 'OCR chỉ chạy trên Android/iOS');
     }
     if (width <= 0 || height <= 0) {
@@ -523,8 +544,17 @@ class OcrService {
             'Dữ liệu ảnh ${pixels.length} byte không khớp ${width}x$height BGRA',
       );
     }
+    if (isVisuallyBlankBgraBitmap(
+      pixels: pixels,
+      width: width,
+      height: height,
+    )) {
+      return const OcrBlocksResult(
+        blocks: <OcrBlock>[],
+        elapsed: Duration.zero,
+      );
+    }
 
-    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     final stopwatch = Stopwatch()..start();
     try {
       final input = InputImage.fromBitmap(
@@ -532,8 +562,9 @@ class OcrService {
         width: width,
         height: height,
       );
-      final run = await runOcrGuarded(
-        () => recognizer.processImage(input),
+      final run = await recognizeInput(
+        input,
+        script: script,
         timeout: timeout,
         cancelToken: cancelToken,
       );
@@ -555,6 +586,7 @@ class OcrService {
           bottom: box.bottom.round(),
           imageWidth: width,
           imageHeight: height,
+          bgraPixels: pixels,
         );
         if (made != null) blocks.add(made);
       }
@@ -570,10 +602,83 @@ class OcrService {
       stopwatch.stop();
       debugPrint('❌ OCR recognizeBitmapBlocks: $e');
       return OcrBlocksResult.failure(error: 'Lỗi nhận dạng chữ: $e');
-    } finally {
-      await recognizer.close().catchError((_) {});
     }
   }
+
+  String _extractCleanTextFromRecognized(
+    RecognizedText recognized, {
+    Uint8List? bgraPixels,
+    int? imageWidth,
+    int? imageHeight,
+  }) {
+    if (recognized.blocks.isEmpty) {
+      return normalizeOcrText(cleanOcrBlockLines(recognized.text));
+    }
+
+    final validBlocks = <OcrBlock>[];
+    for (final block in recognized.blocks) {
+      final box = block.boundingBox;
+      if (imageWidth != null && imageHeight != null) {
+        final made = makeOcrBlock(
+          text: block.text,
+          left: box.left.round(),
+          top: box.top.round(),
+          right: box.right.round(),
+          bottom: box.bottom.round(),
+          imageWidth: imageWidth,
+          imageHeight: imageHeight,
+          bgraPixels: bgraPixels,
+        );
+        if (made != null) validBlocks.add(made);
+      } else {
+        final cleaned = cleanOcrBlockLines(block.text);
+        if (cleaned.isEmpty) continue;
+        final l = box.left.round();
+        final r = box.right.round();
+        final t = box.top.round();
+        final b = box.bottom.round();
+        final rect = OcrBlockRect(
+          left: l < r ? l : r,
+          top: t < b ? t : b,
+          right: l < r ? r : l,
+          bottom: t < b ? b : t,
+        );
+        if (!isPlausibleOcrTextRect(rect: rect, cleanedText: cleaned)) continue;
+        validBlocks.add(OcrBlock(text: cleaned, rect: rect));
+      }
+    }
+
+    if (validBlocks.isEmpty) return '';
+    final sorted = sortOcrBlocksForReading(validBlocks);
+    return normalizeOcrText(sorted.map((b) => b.text).join('\n\n'));
+  }
+
+  /// Close only AFTER native inference, even when the caller timed out or
+  /// cancelled. Closing under an in-flight ML Kit task can crash native code.
+  @visibleForTesting
+  Future<OcrRun<RecognizedText>> recognizeInput(
+    InputImage input, {
+    OcrScript script = OcrScript.latin,
+    Duration timeout = kOcrDefaultTimeout,
+    OcrCancelToken? cancelToken,
+  }) => runOcrGuarded(
+    () async {
+      final recognizer = TextRecognizer(
+        script: switch (script) {
+          OcrScript.latin => TextRecognitionScript.latin,
+          OcrScript.chinese => TextRecognitionScript.chinese,
+          OcrScript.devanagari => TextRecognitionScript.devanagiri,
+        },
+      );
+      try {
+        return await recognizer.processImage(input);
+      } finally {
+        await recognizer.close().catchError((_) {});
+      }
+    },
+    timeout: timeout,
+    cancelToken: cancelToken,
+  );
 
   /// Mở Document Scanner (CHỈ Android) → trả về kết cục phiên quét.
   ///
@@ -634,7 +739,8 @@ class OcrService {
       // jpeg, hoặc native trả "images": null); user bấm back/hủy → native trả
       // về rỗng, không phải exception.
       final images = watch.value?.images;
-      if (images == null || images.isEmpty) return const OcrScanOutcome.cancelled();
+      if (images == null || images.isEmpty)
+        return const OcrScanOutcome.cancelled();
       return OcrScanOutcome.completed(images);
     } catch (e) {
       final info = classifyOcrScannerError(e);
@@ -698,9 +804,9 @@ class OcrService {
   /// user hủy. Dùng `file_picker` ĐÃ CÓ sẵn trong pubspec (cùng cách
   /// `vocab_image_service.dart` đang chọn ảnh) → không thêm dependency.
   Future<String?> pickImageFromDevice() async {
-    return pickImagesFromDevice(allowMultiple: false).then(
-      (paths) => paths.isEmpty ? null : paths.first,
-    );
+    return pickImagesFromDevice(
+      allowMultiple: false,
+    ).then((paths) => paths.isEmpty ? null : paths.first);
   }
 
   /// Như [pickImageFromDevice] nhưng cho phép chọn nhiều ảnh.

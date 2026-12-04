@@ -9,6 +9,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -226,7 +227,7 @@ class ConceptsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0D1520),
+        backgroundColor: AppColors.surfaceModal,
         title: Text(context.uiText('Khái niệm mới')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -457,7 +458,7 @@ class ConceptDetailScreen extends StatelessWidget {
                 ),
                 Text(
                   'SM-2 · ${context.uiText('Hiểu')} ${pct(e.understand)} · ${context.uiText('Nghe')} ${pct(e.listen)} · ${context.uiText('Đọc')} ${pct(e.read)}',
-                  style: const TextStyle(color: Color(0xFF7286AC), fontSize: 10.5),
+                  style: const TextStyle(color: Color(0xFF7286AC), fontSize: 11),
                 ),
               ],
             ),
@@ -500,14 +501,17 @@ class ConceptDetailScreen extends StatelessWidget {
 
   Future<void> _addMemberSheet(
       BuildContext context, VocabularyProvider p, ConceptNode node) async {
-    final picked = await showModalBottomSheet<WordEntry>(
+    final picked = await showAppGlassModalSheet<WordEntry>(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => _EntryPickerSheet(excludeConceptId: node.id),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _EntryPickerSheet(excludeConceptId: node.id),
+      ),
     );
     if (picked != null) {
       await p.linkEntryToConcept(picked.id, node.id);
@@ -521,7 +525,7 @@ class ConceptDetailScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0D1520),
+        backgroundColor: AppColors.surfaceModal,
         title: Text(context.uiText('Sửa định nghĩa')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -572,7 +576,7 @@ class ConceptDetailScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0D1520),
+        backgroundColor: AppColors.surfaceModal,
         title: Text(context.uiText('Xoá khái niệm?')),
         content: Text(
           context.uiText(

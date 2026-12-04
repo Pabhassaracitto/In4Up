@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:video_player/video_player.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -23,8 +24,13 @@ class VideoLibraryScreen extends StatefulWidget {
   /// không có route để pop — nút back sẽ pop nhầm route gốc gây đen màn hình
   /// (LISTEN-VIEW-001). True khi push như một route độc lập (quick actions).
   final bool showBackButton;
+  final Future<bool> Function(String path, String title)? onOpenAudioInListen;
 
-  const VideoLibraryScreen({super.key, this.showBackButton = true});
+  const VideoLibraryScreen({
+    super.key,
+    this.showBackButton = true,
+    this.onOpenAudioInListen,
+  });
 
   @override
   State<VideoLibraryScreen> createState() => _VideoLibraryScreenState();
@@ -44,6 +50,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
   VideoFilter _filter = VideoFilter.all;
   VideoSort _sort = VideoSort.dateNewest;
   bool _showFolders = false;
+  bool _popAfterListenOpen = false;
   String? _selectedFolder;
 
   @override
@@ -244,11 +251,28 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
   void _openVideo(VideoInfo v) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => VideoPlayerScreen(video: v)),
+      MaterialPageRoute(
+        builder: (_) => VideoPlayerScreen(
+          video: v,
+          onOpenAudioInListen: widget.onOpenAudioInListen == null
+              ? null
+              : (path, title) async {
+                  final opened = await widget.onOpenAudioInListen!(path, title);
+                  if (opened && widget.showBackButton) {
+                    _popAfterListenOpen = true;
+                  }
+                  return opened;
+                },
+        ),
+      ),
     ).then((_) {
-      if (mounted) {
-        setState(() => _videos = VideoLibraryService.instance.videos);
+      if (!mounted) return;
+      if (_popAfterListenOpen) {
+        _popAfterListenOpen = false;
+        Navigator.of(context).pop();
+        return;
       }
+      setState(() => _videos = VideoLibraryService.instance.videos);
     });
   }
 
@@ -295,9 +319,9 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         title: widget.showBackButton
             ? const Text('Video', style: TextStyle(fontWeight: FontWeight.bold))
             : null,
@@ -525,7 +549,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[800]),
+          Icon(Icons.video_library_outlined, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 16),
           Text(
             context.uiText('Không tải được thư viện video'),
@@ -550,7 +574,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[800]),
+          Icon(Icons.video_library_outlined, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 16),
           const Text(
             'Chưa có video nào',
@@ -563,7 +587,7 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
           Text(
             context.uiText('Chọn một thư mục để quét video, hoặc thêm từng file'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[700], fontSize: 13),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(
@@ -681,7 +705,7 @@ class _VideoThumbnailState extends State<_VideoThumbnail> {
       children: [
         Icon(Icons.movie_outlined, color: widget.accent, size: 25),
         Text(extension.isEmpty ? 'VIDEO' : extension,
-            style: TextStyle(color: widget.accent, fontSize: 9, fontWeight: FontWeight.w800)),
+            style: TextStyle(color: widget.accent, fontSize: 11, fontWeight: FontWeight.w800)),
       ],
     );
   }
@@ -707,7 +731,7 @@ class _VideoCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF111827),
+          color: AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
         ),

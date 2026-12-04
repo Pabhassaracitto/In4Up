@@ -6,6 +6,8 @@ export 'models/segment.dart';
 export '../../models/tipitaka_source_anchor.dart';
 export 'models/language_pack.dart';
 export 'models/reader_appearance.dart';
+export 'models/word_difficulty.dart';
+export 'services/tipitaka_word_difficulty_store.dart';
 export 'services/db_service.dart';
 export 'services/tipitaka_markup.dart';
 export 'services/reading_position_store.dart';

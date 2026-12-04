@@ -3,11 +3,14 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../features/grammar/grammar.dart';
+import '../../features/tipitaka/services/db_service.dart';
+import '../../features/translation/role_swap_controls.dart';
 import '../../features/translation/translation_toolbar.dart';
 import '../../models/color_mode.dart';
 import '../../models/ipa_display_mode.dart';
@@ -81,6 +84,11 @@ class ReadModeScreen extends StatefulWidget {
   /// Caller standalone giữ `true` để không mất chức năng.
   final bool showTopBar;
 
+  /// PSRC-246 — lối VỀ `ReadLibraryScreen` (3 tab Gần đây/Cloud/Thiết bị).
+  /// Shell truyền vào để panel «Công cụ đọc» có chỗ quay lại thư viện đọc
+  /// thật, thay vì lặp lại «Mở nguồn» đã có ở góc trái trên.
+  final VoidCallback? onOpenReadLibrary;
+
   const ReadModeScreen({
     super.key,
     this.currentFile,
@@ -92,6 +100,7 @@ class ReadModeScreen extends StatefulWidget {
     this.chromeLayout = ReadChromeLayout.defaults,
     this.onChromeLayoutChanged,
     this.showTopBar = true,
+    this.onOpenReadLibrary,
   });
 
   @override
@@ -106,6 +115,12 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
   VoidCallback? _playerListener;
   PlaybackController? _playbackRef;
   VoidCallback? _playbackLineListener;
+  /// PSRC-233: nghe `TextProvider` để bám dòng khi đọc CẢ BÀI bằng TTS
+  /// (`speakAllLines`) — trước đây chỉ có listener của `PlaybackController`
+  /// nên đường này đọc mà màn hình đứng im ở dòng cũ.
+  VoidCallback? _ttsLineListener;
+  TextProvider? _textProviderRef;
+  int _lastAutoFollowedLine = -1;
   Duration _lastPos = Duration.zero;
   bool _showWordlistPanel = false;
 
@@ -146,6 +161,13 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
     _source = widget.initialSource;
     // IN4-30: đọc lựa chọn "chỉ giữ phần tiêu đề" khi ở chế độ Focus.
     _focusTitlePosition = StorageService().getReadFocusTitlePosition();
+    // TIPI-PERF-01: làm ấm Tipiṭaka khi người dùng vừa vào tab Đọc — mở/kiểm
+    // tra DB + cache mục lục + ngôn ngữ chạy sau frame đầu, nên bấm "Tam Tạng"
+    // là mở ngay. Lỗi (chưa cài DB, thiếu plugin trong test) bị nuốt trong
+    // prewarm và sẽ thử lại ở lần mở tab sau.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(TipitakaDb.prewarm());
+    });
   }
 
   void _handleSourceChanged(ReadContentSource source) {
@@ -200,6 +222,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
       final pp = context.read<PlayerProvider>();
 
       _playerProviderRef = pp;
+      _textProviderRef = tp;
 
       _controller = ReadModeController(textProvider: tp, playerProvider: pp);
       // AUDIT-2026-10-20 (mục 1): màn Đọc PHẢI rebuild khi controller đổi.
@@ -213,10 +236,14 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
         if (!mounted) return;
         final index = playback.activeLineNotifier.value;
         if (index < 0 || index >= tp.lines.length) return;
-        if (!_controller.autoSyncEnabled || !playback.isRunning) return;
+        if (!playback.isRunning) return;
         // 1) Highlight dòng đang đọc ở CẢ HAI chế độ (trước đây chỉ có ở
         //    «Một dòng» ⇒ danh sách thường đọc mà không báo dòng nào).
+        //    PSRC-233: highlight KHÔNG được phụ thuộc «Đồng bộ tự động» —
+        //    công tắc đó chỉ nói về việc TỰ CUỘN. Trước đây tắt tự cuộn là
+        //    câu đang phát không được tô gì cả.
         if (index != tp.currentLineIndex) tp.setCurrentLine(index);
+        _lastAutoFollowedLine = index;
         // 2) READ-UI-121: tự cuộn màn hình theo dòng TTS, có thể tắt bằng
         //    «Đồng bộ tự động» và tự nhường 5s sau mỗi cú kéo tay.
         final manualScrollActive = _manualScrollUntil != null &&
@@ -234,17 +261,68 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
         }
       };
       playback.activeLineNotifier.addListener(_playbackLineListener!);
+      // PSRC-233 — đồng bộ theo AUDIO (file nhạc + LRC/SRT).
+      //
+      // Bản cũ không kiểm tra audio có đang phát hay không: `position` còn
+      // đổi cả khi TẠM DỪNG / ĐANG KÉO THANH THỜI GIAN, và trong lúc TTS
+      // đọc cả bài thì `PlayerProvider` vẫn giữ vị trí cũ ⇒ hai nguồn giành
+      // nhau tô dòng (nhảy về câu của bản nhạc, «sai đoạn đang phát»).
       _playerListener = () {
         if (!mounted) return;
+        if (!pp.isPlaying) return;
+        if (_playbackRef?.isRunning ?? false) return; // TTS đang là nguồn
         final pos = pp.state.position;
         if (pos == _lastPos) return;
         _lastPos = pos;
         final targetLine = _controller.checkAudioSync(pos);
-        if (targetLine >= 0 && !_controller.singleLineMode) {
-          _controller.scrollToLine(_scrollController, targetLine);
-        }
+        if (targetLine < 0 || _controller.singleLineMode) return;
+        if (targetLine == _lastAutoFollowedLine) return;
+        _lastAutoFollowedLine = targetLine;
+        final manualScrollActive = _manualScrollUntil != null &&
+            DateTime.now().isBefore(_manualScrollUntil!);
+        final follow = shouldAutoFollowPlayback(
+          autoSyncEnabled: _controller.autoSyncEnabled,
+          isRunning: true,
+          singleLineMode: _controller.singleLineMode,
+          manualScrollActive: manualScrollActive,
+          lineIndex: targetLine,
+          lineCount: tp.lines.length,
+        );
+        if (!follow || !_scrollController.hasClients) return;
+        _controller.scrollToLine(_scrollController, targetLine);
       };
       pp.addListener(_playerListener!);
+
+      // PSRC-233 — đường «đọc cả bài» bằng TTS (`TextProvider.speakAllLines`,
+      // gọi từ sheet Cài đặt và từ cú vuốt phải trên dòng) cập nhật
+      // `currentLineIndex` chứ không đi qua `PlaybackController` ⇒ trước đây
+      // màn hình không cuộn theo. Nghe ở đây, chỉ khi ĐANG đọc cả bài.
+      _ttsLineListener = () {
+        if (!mounted) return;
+        if (!tp.isSpeaking) return;
+        final index = tp.currentLineIndex;
+        if (index < 0 || index >= tp.lines.length) return;
+        if (index == _lastAutoFollowedLine) return;
+        _lastAutoFollowedLine = index;
+        final manualScrollActive = _manualScrollUntil != null &&
+            DateTime.now().isBefore(_manualScrollUntil!);
+        final follow = shouldAutoFollowPlayback(
+          autoSyncEnabled: _controller.autoSyncEnabled,
+          isRunning: true,
+          singleLineMode: _controller.singleLineMode,
+          manualScrollActive: manualScrollActive,
+          lineIndex: index,
+          lineCount: tp.lines.length,
+        );
+        if (!follow) return;
+        // Không cuộn trong build/notify: chờ frame để item dòng kịp dựng
+        // (GlobalKey của dòng chỉ có context sau khi build xong).
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scrollController.hasClients) return;
+          _controller.scrollToLine(_scrollController, index);
+        });
+      };
+      tp.addListener(_ttsLineListener!);
       _controllerInitialized = true;
     }
 
@@ -364,6 +442,9 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
     if (_playbackRef != null && _playbackLineListener != null) {
       _playbackRef!.activeLineNotifier.removeListener(_playbackLineListener!);
     }
+    if (_textProviderRef != null && _ttsLineListener != null) {
+      _textProviderRef!.removeListener(_ttsLineListener!);
+    }
     _controller.dispose();
     super.dispose();
   }
@@ -465,6 +546,11 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                       _readerChromeVisible &&
                       (textProvider.showTranslation || hasTranslation))
                     const TranslationToolbar(),
+                  // PSRC-237 / ADR-0031: ghi rõ «đang đọc bản dịch máy» +
+                  // «Đổi lại»; hoặc gợi ý «Đổi vai» khi bật IPA / tô màu
+                  // trên văn bản không phải tiếng Anh. Tự ẩn khi không có
+                  // gì để nói; không phụ thuộc bố cục dock / thanh trên.
+                  if (!isFocusMode) const RoleSwapStatusStrip(),
                   Expanded(
                     child: _showWordlistPanel
                         ? _buildSplitView(textProvider)
@@ -514,6 +600,10 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                         showWordlistPanel: _showWordlistPanel,
                         onToggleWordlist: _toggleWordlist,
                         onOpenSource: _openSourceCallback,
+                        onOpenReadLibrary:
+                            _source == ReadContentSource.document
+                                ? widget.onOpenReadLibrary
+                                : null,
                       ),
                   ] else
                     CollapsibleBottomControls(
@@ -793,7 +883,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
         return false;
       },
       child: Container(
-        color: const Color(0xFF0D1520),
+        color: AppColors.bgBase,
         child: ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.all(16),
@@ -801,6 +891,9 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
           cacheExtent: 300,
           itemBuilder: (context, index) {
             return TextLineWidget(
+              // PSRC-233: key ổn định để `ReadModeController` cuộn tới ĐÚNG
+              // item (đo `RenderObject` thật) thay vì `index * 85.0`.
+              key: _controller.lineKey(index),
               index: index,
               scrollController: _scrollController,
             );
@@ -855,12 +948,19 @@ class _GrammarLegendStrip extends StatelessWidget {
       }
       return PopupMenuButton<String>(
         tooltip: context.uiText('Cài đặt từ loại chuyên sâu'),
-        color: const Color(0xFF151B26),
+        color: AppColors.surfaceModal,
         padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         child: const SizedBox(
-          width: 30,
-          height: 30,
-          child: Icon(Icons.more_horiz_rounded, color: Colors.white70, size: 19),
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Icon(
+              Icons.more_horiz_rounded,
+              color: Colors.white70,
+              size: 19,
+            ),
+          ),
         ),
         onSelected: handleMenuAction,
         itemBuilder: (context) => [
@@ -933,7 +1033,7 @@ class _GrammarLegendStrip extends StatelessWidget {
                 ),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 icon: Icon(
                   settings.legendCollapsed
                       ? Icons.expand_more_rounded
@@ -980,7 +1080,7 @@ class _StoryWordlistPanel extends StatelessWidget {
 
         return Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF080B1A),
+            color: AppColors.bgBase,
             border: Border(
               left: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
             ),
@@ -989,7 +1089,7 @@ class _StoryWordlistPanel extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                color: const Color(0xFF0D1520),
+                color: AppColors.surfaceElevated,
                 child: Row(
                   children: [
                     const Icon(Icons.library_books,
@@ -1015,13 +1115,13 @@ class _StoryWordlistPanel extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.bookmark_border,
-                                size: 28, color: Colors.grey[800]),
+                                size: 28, color: AppColors.textMuted),
                             const SizedBox(height: 6),
                             Text(
                               'Chưa lưu từ nào\ntừ story này',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                  color: Colors.grey[700], fontSize: 10),
+                                  color: AppColors.textMuted, fontSize: 11),
                             ),
                           ],
                         ),
@@ -1044,19 +1144,21 @@ class _StoryWordlistPanel extends StatelessWidget {
                                 Row(
                                   children: [
                                     Container(
-                                      width: 14,
-                                      height: 14,
+                                      constraints: const BoxConstraints(
+                                          minWidth: 18, minHeight: 18),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 3),
                                       decoration: BoxDecoration(
                                         color: w.vocabType.color
                                             .withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(3),
+                                        borderRadius: BorderRadius.circular(4),
                                       ),
                                       alignment: Alignment.center,
                                       child: Text(
                                         w.vocabType.badge,
                                         style: TextStyle(
                                           color: w.vocabType.color,
-                                          fontSize: 7,
+                                          fontSize: 11,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
@@ -1077,7 +1179,7 @@ class _StoryWordlistPanel extends StatelessWidget {
                                     GestureDetector(
                                       onTap: () => provider.removeWord(w.id),
                                       child: Icon(Icons.close,
-                                          size: 11, color: Colors.grey[700]),
+                                          size: 11, color: AppColors.textMuted),
                                     ),
                                   ],
                                 ),
@@ -1086,7 +1188,7 @@ class _StoryWordlistPanel extends StatelessWidget {
                                   Text(
                                     w.meaning,
                                     style: TextStyle(
-                                        color: Colors.grey[600], fontSize: 9),
+                                        color: AppColors.textMuted, fontSize: 11),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),

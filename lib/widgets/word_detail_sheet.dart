@@ -292,7 +292,7 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
         ),
         Text(
           label,
-          style: const TextStyle(fontSize: 10, color: Colors.grey),
+          style: const TextStyle(fontSize: 11, color: Colors.grey),
         ),
       ],
     );
@@ -406,7 +406,7 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
     WordEntry word,
     VocabularyProvider prov,
   ) {
-    showDialog(
+    showAppGlassDialog(
       context: ctx,
       builder: (context) => AlertDialog(
         title: material.Text('${word.word} - ${context.uiText(_skillName(skill))}'),

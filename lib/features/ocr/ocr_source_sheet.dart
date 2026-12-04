@@ -14,6 +14,7 @@
 // tool/generate_legacy_ui_fallbacks.py sẽ fail.
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import 'ocr_service.dart';
 
@@ -22,13 +23,16 @@ class OcrSourceSheet extends StatelessWidget {
 
   /// Mở sheet chọn nguồn. Trả về null nếu user đóng mà không chọn.
   static Future<OcrImageSource?> show(BuildContext context) {
-    return showModalBottomSheet<OcrImageSource>(
+    return showAppGlassModalSheet<OcrImageSource>(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => const OcrSourceSheet(),
+      builder: (_) => const SafeArea(
+        top: false,
+        child: OcrSourceSheet(),
+      ),
     );
   }
 

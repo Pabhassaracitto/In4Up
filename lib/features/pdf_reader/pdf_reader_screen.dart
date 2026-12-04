@@ -10,10 +10,12 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 import 'package:provider/provider.dart';
 
+import '../../features/dictionary/widgets/dictionary_selection_action.dart';
 import '../../features/grammar/grammar.dart';
 import '../../features/ocr/ocr_service.dart';
 import '../../features/writing/models/writing_source_request.dart';
@@ -73,6 +75,11 @@ class PdfReaderScreen extends StatefulWidget {
   /// Biến PDF Reader thành màn hình chọn nguồn cho Writing Studio.
   final bool writingMode;
 
+  /// READ-IMPORT-001 (ADR-0054): mở thẳng bảng quét OCR hàng loạt ngay khi
+  /// tài liệu tải xong (khi người dùng chọn «Quét OCR sang Văn bản học sâu»
+  /// từ bảng hỏi ý định mở PDF scan).
+  final bool autoPromptOcrOnLoad;
+
   const PdfReaderScreen({
     super.key,
     required this.pdfPath,
@@ -80,6 +87,7 @@ class PdfReaderScreen extends StatefulWidget {
     this.initialFocusWord,
     this.initialFocusContext,
     this.writingMode = false,
+    this.autoPromptOcrOnLoad = false,
   });
 
   @override
@@ -108,6 +116,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   bool _searchOpen = false;
   String _searchQuery = '';
   bool _searchIgnoreTones = false;
+  bool _autoPromptedOcr = false;
 
   @override
   void initState() {
@@ -142,6 +151,20 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   void _revealRect(int pageIndex, Rect rect) {
     if (!_pdfViewerController.isReady || !isPaintablePdfRect(rect)) return;
     final total = _pdfViewerController.pageCount;
+    if (_controller.isReadingActive && pageIndex < _controller.totalPages) {
+      final page = _controller.document!.pages[pageIndex];
+      final layout = _pdfViewerController.layout.pageLayouts[pageIndex];
+      final sx = layout.width / page.width;
+      final sy = layout.height / page.height;
+      final target = Rect.fromLTRB(
+        layout.left + rect.left * sx,
+        layout.top + (page.height - (rect.top > rect.bottom ? rect.top : rect.bottom)) * sy,
+        layout.left + rect.right * sx,
+        layout.top + (page.height - (rect.top < rect.bottom ? rect.top : rect.bottom)) * sy,
+      );
+      final viewport = _pdfViewerController.visibleRect;
+      if (viewport.contains(target.topLeft) && viewport.contains(target.bottomRight)) return;
+    }
     // `PdfRect` của engine assert left <= right && top >= bottom (quy ước PDF
     // y-up). Dữ liệu lưu cũ có thể bị đảo chiều y → đưa về đúng thứ tự trước
     // khi gọi, nếu không là một vụ ném exception khi mở lại ghi chú.
@@ -234,6 +257,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       _searcher = null;
     }
     await _loadOutline(document);
+    if (widget.autoPromptOcrOnLoad && !_autoPromptedOcr && mounted) {
+      _autoPromptedOcr = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_openOcrSheet(initialScope: PdfOcrScope.all));
+      });
+    }
   }
 
   Future<void> _loadOutline(PdfDocument document) async {
@@ -448,12 +478,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   void _showReaderThemeSheet() {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       // Sheet tự bọc SafeArea (xem pdf_reader_theme_sheet.dart) ⇒ không bật
       // useSafeArea ở đây, kẻo cộng dồn padding hai lần.
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF161B22),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -476,7 +506,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF161B22),
+          backgroundColor: AppColors.surfaceModal,
           title: Text(
             dialogContext.uiText('Phím tắt'),
             style: const TextStyle(color: Colors.white, fontSize: 16),
@@ -552,7 +582,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1117),
+      backgroundColor: AppColors.bgBase,
       body: Focus(
         // Phím tắt desktop (Wave 1.9). Đặt TRÊN viewer: TextField/Sheet
         // nhận key trước (chúng là nút focus sâu hơn) nên gõ chữ không bị
@@ -561,11 +591,27 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         onKeyEvent: _handleShortcutKey,
         child:   Stack(
           children: [
+            // PSRC-208: giữ PdfViewer sống dưới Offstage khi bật chế độ TT
+            // để PdfDocument không bị dispose giữa chừng (tránh chỉ lấy được
+            // 1 trang đã cache hoặc hỏng render khi quét OCR từ chế độ TT).
             Positioned.fill(
-              child: _controller.viewMode == PdfViewMode.textMode
-                  ? _buildTextMode()
-                  : _buildSplitOrPdf(),
+              child: Listener(
+                onPointerMove: (_) => _controller.followPolicy.manualScroll(DateTime.now()),
+                onPointerSignal: (_) => _controller.followPolicy.manualScroll(DateTime.now()),
+                child: Offstage(
+                  offstage: _controller.viewMode == PdfViewMode.textMode,
+                  child: _buildSplitOrPdf(),
+                ),
+              ),
             ),
+            if (_controller.viewMode == PdfViewMode.textMode)
+              Positioned.fill(
+                child: Listener(
+                  onPointerMove: (_) => _controller.followPolicy.manualScroll(DateTime.now()),
+                  onPointerSignal: (_) => _controller.followPolicy.manualScroll(DateTime.now()),
+                  child: _buildTextMode(),
+                ),
+              ),
             Positioned(
               top: 0,
               left: 0,
@@ -591,7 +637,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                           writingMode: widget.writingMode,
                           onSendToWriting: _sendPdfToWriting,
                           onBatchSavePage: _openBatchSaveFromPage,
-                          onOpenOcrSheet: () => _openOcrSheet(),
+                          onOpenOcrSheet: () => _openOcrSheet(
+                            initialScope:
+                                _controller.viewMode == PdfViewMode.textMode
+                                    ? PdfOcrScope.all
+                                    : PdfOcrScope.currentPage,
+                          ),
                           onSearch: _toggleSearch,
                           onShowToc: _openTocNavigator,
                           onJumpToPage: _showJumpToPageDialog,
@@ -995,6 +1046,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                     ),
                   ),
                 ),
+                if (OcrService.instance.isAvailable)
+                  TextButton.icon(
+                    onPressed: () =>
+                        _openOcrSheet(initialScope: PdfOcrScope.all),
+                    icon: const Icon(Icons.document_scanner_outlined, size: 14),
+                    label: Text(
+                      context.uiText('Quét OCR'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
                 TextButton(
                   onPressed: widget.writingMode
                       ? _sendExtractedPdfToWriting
@@ -1082,7 +1143,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1A2E),
+          backgroundColor: AppColors.surfaceModal,
           title: const Text('Ghi chú cho đoạn chọn'),
           titleTextStyle: const TextStyle(
             color: Colors.white,
@@ -1214,14 +1275,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   }
 
   void _showAnnotationManager() {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF111827),
-      builder: (context) => _PdfAnnotationManager(
-        controller: _controller,
-        title: _title,
+      backgroundColor: AppColors.surfaceModal,
+      builder: (context) => SafeArea(
+        top: false,
+        child: _PdfAnnotationManager(
+          controller: _controller,
+          title: _title,
+        ),
       ),
     );
   }
@@ -1575,82 +1639,103 @@ class _SelectionBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          if (existing != null)
-            _SelectionIconButton(
-              icon: Icons.history_edu_outlined,
-              color: const Color(0xFFB9F6CA),
-              tooltip: context.uiText('Xem ghi chú đã lưu trước đó'),
-              onTap: () => showModalBottomSheet<void>(
-                    context: context,
-                    backgroundColor: const Color(0xFF1A1A2E),
-                    // isScrollControlled = TẮT: sheet tự co theo nội dung,
-                    // không trôi lấp toàn màn hình và không che nội dung sách.
-                    isScrollControlled: false,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                    ),
-                    builder: (_) => _SavedWordRecallSheet(entry: existing),
+          Flexible(
+            flex: 3,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _SelectionIconButton(
+                    icon: Icons.menu_book,
+                    color: Colors.lightBlueAccent,
+                    tooltip: context.uiText('Tra từ điển'),
+                    onTap: () => openDictionarySelection(context,
+                        controller.selectedText ?? '', source: 'pdf'),
                   ),
+                  if (existing != null)
+                    _SelectionIconButton(
+                      icon: Icons.history_edu_outlined,
+                      color: const Color(0xFFB9F6CA),
+                      tooltip: context.uiText('Xem ghi chú đã lưu trước đó'),
+                      onTap: () => showAppGlassModalSheet<void>(
+                            context: context,
+                            backgroundColor: AppColors.surfaceModal,
+                            // isScrollControlled = TẮT: sheet tự co theo nội dung,
+                            // không trôi lấp toàn màn hình và không che nội dung sách.
+                            isScrollControlled: false,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                            ),
+                            builder: (_) => SafeArea(
+                              top: false,
+                              child: _SavedWordRecallSheet(entry: existing),
+                            ),
+                          ),
+                    ),
+                  if (existing != null) const SizedBox(width: 2),
+                  _SelectionIconButton(
+                    icon: Icons.format_paint,
+                    color: const Color(0xFFFFD54F),
+                    tooltip: context.uiText('Tô sáng đoạn chọn'),
+                    onTap: onHighlight,
+                  ),
+                  _SelectionIconButton(
+                    icon: Icons.note_add_outlined,
+                    color: Colors.amber,
+                    tooltip: context.uiText('Ghi chú đoạn chọn'),
+                    onTap: onSaveNote,
+                  ),
+                  _SelectionIconButton(
+                    icon: writingMode ? Icons.edit_square : Icons.text_snippet_outlined,
+                    color: Colors.cyan,
+                    tooltip: writingMode
+                        ? 'Dùng đoạn này cho bài Viết lại ý'
+                        : 'Mở trong Text Studio',
+                    onTap: onOpenTextStudio,
+                  ),
+                  _SelectionIconButton(
+                    icon: Icons.bookmark_add,
+                    color: const Color(0xFF4CAF50),
+                    tooltip: context.uiText('Lưu vào WordList (chủ đề + ngôn ngữ)'),
+                    onTap: () {
+                      final text = controller.selectedText?.trim() ?? '';
+                      if (text.isEmpty) return;
+                      SelectionSaveSheet.show(
+                        context,
+                        text: text,
+                        sourceLabel: pdfBaseName(controller.pdfPath),
+                        sourceDetail: 'trang ${controller.currentPage + 1}',
+                        contextBuilder: (sample) =>
+                            controller.buildSelectionContext(sample),
+                      );
+                    },
+                  ),
+                  _SelectionIconButton(
+                    icon: Icons.volume_up,
+                    color: Colors.blue,
+                    tooltip: context.uiText('Đọc'),
+                    onTap: controller.speakSelectedText,
+                  ),
+                  _SelectionIconButton(
+                    icon: Icons.psychology,
+                    color: Colors.purple,
+                    tooltip: context.uiText('Lưu vào Vườn Nhớ'),
+                    onTap: () {
+                      controller.saveSelectedTextToMemory();
+                      controller.clearSelection();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('✅ Đã lưu vào Vườn Nhớ'),
+                          behavior: SnackBarBehavior.floating,
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-          if (existing != null) const SizedBox(width: 2),
-          _SelectionIconButton(
-            icon: Icons.format_paint,
-            color: const Color(0xFFFFD54F),
-            tooltip: context.uiText('Tô sáng đoạn chọn'),
-            onTap: onHighlight,
-          ),
-          _SelectionIconButton(
-            icon: Icons.note_add_outlined,
-            color: Colors.amber,
-            tooltip: context.uiText('Ghi chú đoạn chọn'),
-            onTap: onSaveNote,
-          ),
-          _SelectionIconButton(
-            icon: writingMode ? Icons.edit_square : Icons.text_snippet_outlined,
-            color: Colors.cyan,
-            tooltip: writingMode
-                ? 'Dùng đoạn này cho bài Viết lại ý'
-                : 'Mở trong Text Studio',
-            onTap: onOpenTextStudio,
-          ),
-          _SelectionIconButton(
-            icon: Icons.bookmark_add,
-            color: const Color(0xFF4CAF50),
-            tooltip: context.uiText('Lưu vào WordList (chủ đề + ngôn ngữ)'),
-            onTap: () {
-              final text = controller.selectedText?.trim() ?? '';
-              if (text.isEmpty) return;
-              SelectionSaveSheet.show(
-                context,
-                text: text,
-                sourceLabel: pdfBaseName(controller.pdfPath),
-                sourceDetail: 'trang ${controller.currentPage + 1}',
-                contextBuilder: (sample) =>
-                    controller.buildSelectionContext(sample),
-              );
-            },
-          ),
-          _SelectionIconButton(
-            icon: Icons.volume_up,
-            color: Colors.blue,
-            tooltip: context.uiText('Đọc'),
-            onTap: controller.speakSelectedText,
-          ),
-          _SelectionIconButton(
-            icon: Icons.psychology,
-            color: Colors.purple,
-            tooltip: context.uiText('Lưu vào Vườn Nhớ'),
-            onTap: () {
-              controller.saveSelectedTextToMemory();
-              controller.clearSelection();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('✅ Đã lưu vào Vườn Nhớ'),
-                  behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
           ),
           _SelectionIconButton(
             icon: Icons.close,
@@ -1686,7 +1771,7 @@ class _SelectionIconButton extends StatelessWidget {
       icon: Icon(icon, color: color, size: size),
       onPressed: onTap,
       tooltip: context.uiText(tooltip),
-      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+      constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
       padding: EdgeInsets.zero,
     );
   }
@@ -1731,7 +1816,7 @@ class _SavedWordRecallSheetState extends State<_SavedWordRecallSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1925,7 +2010,7 @@ class _RecallTag extends StatelessWidget {
         label,
         style: TextStyle(
           color: color,
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -2023,7 +2108,7 @@ class _PdfAnnotationManager extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.note_alt_outlined,
-                              size: 42, color: Colors.grey[700]),
+                              size: 42, color: AppColors.textMuted),
                           const SizedBox(height: 10),
                           Text(
                             'Chưa có ghi chú nào',
@@ -2155,7 +2240,7 @@ class _RecallLegendSwatch extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
         ],
       ),
     );

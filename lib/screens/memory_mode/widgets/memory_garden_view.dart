@@ -1,18 +1,62 @@
 // lib/screens/memory_mode/widgets/memory_garden_view.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:provider/provider.dart';
+import '../../../providers/vocabulary_provider.dart';
+import '../../../services/storage_service.dart';
 
 import '../controllers/memory_controller.dart';
+import '../models/garden_row_layout.dart';
 import '../models/memory_item.dart';
+import '../models/garden_rating.dart';
 import '../models/memory_stage.dart';
+import '../services/memory_vocab_audio.dart';
+import '../sheets/word_detail_sheet.dart';
+import 'flashcard_presenter.dart' show showEditMemoryCardDialog;
 import 'memory_card_widget.dart';
 import 'memory_garden_background.dart';
 import 'stage_progress_bar.dart';
 
-class MemoryGardenView extends StatelessWidget {
-  const MemoryGardenView({super.key});
+class MemoryGardenView extends StatefulWidget {
+  const MemoryGardenView({super.key})
+      : _readSeen = null,
+        _markSeen = null;
+
+  @visibleForTesting
+  const MemoryGardenView.test({
+    super.key,
+    required bool Function() readSeen,
+    required Future<void> Function() markSeen,
+  })  : _readSeen = readSeen,
+        _markSeen = markSeen;
+
+  final bool Function()? _readSeen;
+  final Future<void> Function()? _markSeen;
+
+  @override
+  State<MemoryGardenView> createState() => _MemoryGardenViewState();
+}
+
+class _MemoryGardenViewState extends State<MemoryGardenView> {
+  late final bool _showOnboarding;
+
+  @override
+  void initState() {
+    super.initState();
+    _showOnboarding = !(widget._readSeen?.call() ??
+        StorageService().getGardenOnboardingSeen());
+    if (_showOnboarding) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (mounted) {
+          await (widget._markSeen?.call() ??
+              StorageService().markGardenOnboardingSeen());
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +69,11 @@ class MemoryGardenView extends StatelessWidget {
           distribution: stats.stageDistribution,
           child: Column(
             children: [
+              if (_showOnboarding)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(context.uiText('Nhấn giữ một từ để chấm điểm')),
+                ),
               _StageFilterBar(
                 selectedStage: controller.filterStage,
                 distribution: stats.stageDistribution,
@@ -35,15 +84,10 @@ class MemoryGardenView extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: StageProgressBar(stats: stats),
               ),
-              if (stats.dueToday > 0)
-                _DueIndicator(
-                  dueCount: stats.dueToday,
-                  onTap: () => controller.startReview(),
-                ),
               Expanded(
                 child: items.isEmpty
                     ? _buildFilterEmpty(context, controller.filterStage)
-                    : _buildGardenGrid(context, items),
+                    : _buildGardenGrid(context, controller, items),
               ),
             ],
           ),
@@ -52,7 +96,12 @@ class MemoryGardenView extends StatelessWidget {
     );
   }
 
-  Widget _buildGardenGrid(BuildContext context, List<MemoryItem> items) {
+  Widget _buildGardenGrid(
+    BuildContext context,
+    MemoryController controller,
+    List<MemoryItem> items,
+  ) {
+    final rows = buildAdaptiveGardenRows(items);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: CustomScrollView(
@@ -62,9 +111,9 @@ class MemoryGardenView extends StatelessWidget {
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
-                  return _buildAdaptiveRow(context, items, index);
+                  return _buildAdaptiveRow(context, controller, rows[index]);
                 },
-                childCount: _calculateRowCount(items),
+                childCount: rows.length,
               ),
             ),
           ),
@@ -73,48 +122,12 @@ class MemoryGardenView extends StatelessWidget {
     );
   }
 
-  int _calculateRowCount(List<MemoryItem> items) {
-    int count = 0;
-    int i = 0;
-    while (i < items.length) {
-      final item = items[i];
-      final perRow = _itemsPerRow(item.stage);
-      i += perRow;
-      count++;
-    }
-    return count;
-  }
-
-  int _itemsPerRow(MemoryStage stage) {
-    switch (stage) {
-      case MemoryStage.seed:
-        return 1;
-      case MemoryStage.sprout:
-        return 2;
-      case MemoryStage.tree:
-        return 2;
-      case MemoryStage.branch:
-        return 3;
-      case MemoryStage.bud:
-        return 3;
-      case MemoryStage.bloom:
-        return 4;
-    }
-  }
-
   Widget _buildAdaptiveRow(
-      BuildContext context, List<MemoryItem> items, int rowIndex) {
-    int startIdx = 0;
-    for (int r = 0; r < rowIndex && startIdx < items.length; r++) {
-      startIdx += _itemsPerRow(items[startIdx].stage);
-    }
-
-    if (startIdx >= items.length) return const SizedBox.shrink();
-
-    final firstItem = items[startIdx];
-    final perRow = _itemsPerRow(firstItem.stage);
-    final endIdx = (startIdx + perRow).clamp(0, items.length);
-    final rowItems = items.sublist(startIdx, endIdx);
+    BuildContext context,
+    MemoryController controller,
+    List<MemoryItem> rowItems,
+  ) {
+    if (rowItems.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -125,15 +138,117 @@ class MemoryGardenView extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: MemoryCardWidget(
                 item: item,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                },
+                onLongPress: () => _showRatingSheet(context, item),
+                onTap: () => _openWordDetail(context, controller, item),
               ),
             ),
           );
         }).toList(),
       ),
     );
+  }
+
+  void _openWordDetail(
+    BuildContext context,
+    MemoryController controller,
+    MemoryItem item,
+  ) {
+    HapticFeedback.selectionClick();
+    final linkedEntry = Provider.of<VocabularyProvider?>(
+      context,
+      listen: false,
+    )?.findByWord(item.word);
+    if (MemoryVocabAudio.instance.autoRead.value) {
+      MemoryVocabAudio.instance.speakItem(item, entry: linkedEntry);
+    }
+    final originalIndex =
+        controller.allItems.indexWhere((entry) => entry.id == item.id);
+    WordDetailSheet.show(
+      context,
+      item: item,
+      onPlayAudio: () => MemoryVocabAudio.instance.speakOnce(
+        item.word,
+        languageCode: linkedEntry?.language,
+      ),
+      onEdit: () => showEditMemoryCardDialog(context, item, controller),
+      onDelete: () {
+        controller.removeItem(item.id);
+        if (!context.mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(context.uiText('Đã xóa "${item.word}" khỏi vườn')),
+            action: SnackBarAction(
+              label: context.uiText('Hoàn tác'),
+              onPressed: () {
+                controller.restoreItem(
+                  item,
+                  index: originalIndex >= 0 ? originalIndex : null,
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showRatingSheet(BuildContext context, MemoryItem item) async {
+    final controller = context.read<MemoryController>();
+    final rating = await showAppGlassModalSheet<GardenRating>(
+      context: context,
+      backgroundColor: AppColors.surfaceModal,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(item.word, style: Theme.of(sheetContext).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final rating in GardenRating.values)
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: switch (rating) {
+                          GardenRating.again => const Color(0xFFF44336),
+                          GardenRating.forgot => const Color(0xFFFF9800),
+                          GardenRating.good => const Color(0xFF81C784),
+                          GardenRating.easy => const Color(0xFF2E7D32),
+                        },
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(sheetContext, rating),
+                      child: Text(sheetContext.uiText(rating.label)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (rating == null || !context.mounted) return;
+    final updated = await controller.rateGardenWord(item.id, rating);
+    if (updated == null || !context.mounted) return;
+    final seconds = updated.nextReviewAt!
+        .difference(updated.lastReviewedAt!)
+        .inSeconds;
+    final hours = (seconds + 3599) ~/ 3600;
+    final description = hours >= 24 && hours % 24 == 0
+        ? context.uiText('Ôn lại sau ${hours ~/ 24} ngày')
+        : context.uiText('Ôn lại sau $hours giờ');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('${context.uiText(rating.label)} · $description'),
+      duration: const Duration(seconds: 2),
+    ));
   }
 
   Widget _buildFilterEmpty(BuildContext context, MemoryStage? stage) {
@@ -254,67 +369,6 @@ class _FilterChip extends StatelessWidget {
                 color: isSelected ? color : Colors.grey,
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DueIndicator extends StatelessWidget {
-  final int dueCount;
-  final VoidCallback onTap;
-
-  const _DueIndicator({required this.dueCount, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF4CAF50).withValues(alpha: 0.2),
-              Color(0xFF4CAF50).withValues(alpha: 0.05),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Color(0xFF4CAF50).withValues(alpha: 0.3),
-          ),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.water_drop, color: Color(0xFF4CAF50), size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                context.uiText('$dueCount từ cần tưới hôm nay'),
-                style: const TextStyle(
-                  color: Color(0xFF4CAF50),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF4CAF50),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                'Tưới ngay',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
               ),
             ),
           ],

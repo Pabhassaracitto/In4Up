@@ -1,0 +1,74 @@
+# GLIB-008b — Build + publish 22 pack seed lên GitHub Releases (MIỄN PHÍ,
+# không cần Firebase Blaze/thẻ tín dụng). Owner chỉ cần: Actions →
+# "Seed Thư Viện Chung lên GitHub Release" → Run workflow (chạy 1 lần, hoặc
+# chạy lại khi build_seed_packs.py thay đổi nội dung — upload --clobber ghi đè).
+name: Seed Thư Viện Chung lên GitHub Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'tool/great_library_seed/**'
+      - '.github/workflows/glib_seed_release.yml'
+
+permissions:
+  contents: write   # tạo release + upload asset
+
+jobs:
+  seed-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # fetch-depth: 0 — bước mirror push branch `gl-seed` bằng git push,
+      # shallow clone (mặc định depth 1) sẽ ném "cannot push from shallow
+      # repository" (exit 128).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build 22 pack seed
+        run: python3 tool/great_library_seed/build_seed_packs.py
+
+      - name: Tạo/cập nhật release gl-seed-v1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release view gl-seed-v1 > /dev/null 2>&1 \
+            || gh release create gl-seed-v1 \
+                 --title "Thư Viện Chung — seed packs v1" \
+                 --notes "22 pack seed (GLIB-008). App tải qua URL public của release này."
+          cd tool/great_library_seed/dist
+          for f in *.i4upack catalog_seed.json; do
+            gh release upload gl-seed-v1 "$f" --clobber
+          done
+          echo "✓ 22 pack + catalog_seed.json đã lên release gl-seed-v1"
+
+      # GLIB-SEED-MIRROR-001 — push catalog_seed.json lên branch `gl-seed`
+      # để app có 2 MIRROR khi release-asset CDN bị nghẽn/chặn:
+      #   raw.githubusercontent.com/…/gl-seed/catalog_seed.json
+      #   cdn.jsdelivr.net/gh/Pabhassaracitto/In4Up@gl-seed/catalog_seed.json
+      # Branch chứa ĐÚNG 1 file (xoá sạch index trước khi add) — mỗi lần chạy
+      # ghi đè bằng --force.
+      - name: Push catalog mirror lên branch gl-seed
+        # Mirror là kênh dự phòng (Release asset vẫn là chính) — lỗi mirror
+        # không được làm đỏ workflow seed.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin gl-seed 2>/dev/null || true
+          BASE=$(git rev-parse origin/gl-seed 2>/dev/null || git rev-parse HEAD)
+          git checkout -B gl-seed "$BASE"
+          git rm -rf --cached . -q || true
+          mkdir -p dist
+          cp tool/great_library_seed/dist/catalog_seed.json dist/
+          git add -f dist/catalog_seed.json
+          git commit -q -m "GLIB-SEED-MIRROR-001: cập nhật catalog_seed.json" \
+            || echo "Không đổi gì"
+          git push origin gl-seed --force
+          echo "✓ mirror catalog: raw + jsDelivr đã sẵn sàng"

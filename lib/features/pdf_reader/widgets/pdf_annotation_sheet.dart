@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 
 import '../models/pdf_annotation.dart';
@@ -11,15 +12,17 @@ class PdfAnnotationSheet {
     PdfAnnotation annotation,
     PdfReaderController controller,
   ) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) =>
-          _AnnotationSheet(annotation: annotation, controller: controller),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _AnnotationSheet(annotation: annotation, controller: controller),
+      ),
     );
   }
 
@@ -31,18 +34,21 @@ class PdfAnnotationSheet {
     int pageIndex,
     PdfReaderController controller,
   ) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _AddAnnotationSheet(
-        selectedText: selectedText,
-        selectionRect: selectionRect,
-        pageIndex: pageIndex,
-        controller: controller,
+      builder: (_) => SafeArea(
+        top: false,
+        child: _AddAnnotationSheet(
+          selectedText: selectedText,
+          selectionRect: selectionRect,
+          pageIndex: pageIndex,
+          controller: controller,
+        ),
       ),
     );
   }
@@ -96,7 +102,7 @@ class _AnnotationSheetState extends State<_AnnotationSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -310,7 +316,7 @@ class _AddAnnotationSheetState extends State<_AddAnnotationSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

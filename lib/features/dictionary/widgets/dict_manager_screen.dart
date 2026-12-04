@@ -1,9 +1,12 @@
+import 'package:in4up/core/background/background_task_center.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../models/dict_info.dart';
 import '../services/dict_device_channel.dart';
 import '../services/dict_import_service.dart';
 import '../services/dict_list_order.dart';
+import '../services/dict_storage_size.dart';
 import '../services/dictionary_service.dart';
 import 'dict_pack_screen.dart';
 
@@ -48,7 +51,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A2235),
+          backgroundColor: AppColors.surfaceModal,
           title: Text(
             ctx.uiText('Chọn cách dùng từ điển'),
             style: const TextStyle(color: Colors.white, fontSize: 16),
@@ -61,9 +64,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
                 icon: Icons.link,
                 title: ctx.uiText('Liên kết thư mục (khuyến nghị)'),
                 subtitle: ctx.uiText(
-                  'Ưu tiên — chỉ lưu chỉ mục tra từ nhỏ trong app; không sao '
-                  'chép bộ từ điển (mdx/mdd vẫn ở thư mục gốc). Nếu nguồn '
-                  'không còn truy cập được, chọn lại; chỉ mục vẫn được giữ.',
+                  'Không sao chép bộ nguồn. Ứng dụng vẫn tạo cơ sở dữ liệu chứa mục từ và nội dung, có thể tốn nhiều dung lượng.',
                 ),
                 onTap: () => Navigator.pop(ctx, DictStorageMode.linked),
               ),
@@ -77,6 +78,11 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
                   'app có thêm một bản sao nên tốn thêm dung lượng tương ứng.',
                 ),
                 onTap: () => Navigator.pop(ctx, DictStorageMode.imported),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                ctx.uiText('Nhập lại bằng chế độ sao chép giữ bản cũ và cần thêm dung lượng trống.'),
+                style: TextStyle(color: Colors.grey[400], fontSize: 12),
               ),
             ],
           ),
@@ -100,52 +106,43 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
     final mode = await _askStorageMode();
     if (mode == null || !mounted) return;
 
-    final progress = ValueNotifier<(double, String)>((0.0, ''));
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2235),
-        content: ValueListenableBuilder<(double, String)>(
-          valueListenable: progress,
-          builder: (ctx2, value, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              LinearProgressIndicator(value: value.$1 <= 0 ? null : value.$1),
-              const SizedBox(height: 12),
-              Text(
-                // Thông điệp service (quét/import/lỗi) cũng là chrome —
-                // dịch qua uiText, chuỗi lạ sẽ đi qua nguyên vẹn.
-                value.$2.isEmpty
-                    ? ctx2.uiText('Đang import từ điển…')
-                    : ctx2.uiText(value.$2),
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
+    // BG-TASK-001 — import chạy NỀN qua BackgroundTaskCenter thay vì dialog
+    // chặn: chip nhỏ trong shell báo tiến độ, người dùng điều hướng tự do;
+    // xong/thất bại có snackbar + danh sách từ điển tự nạp lại.
+    DictImportOutcome? outcome;
+    final task = await BackgroundTaskCenter.instance.run(
+      title: 'Đang nhập từ điển…',
+      job: (handle) async {
+        handle.update(progress: 0.0, message: 'Đang chọn nguồn…');
+        final result = folder
+            ? await DictImportService.pickFolderAndImport(
+                mode,
+                onProgress: (p, m) => handle.update(progress: p, message: m),
+              )
+            : await DictImportService.pickFilesAndImport(
+                mode,
+                onProgress: (p, m) => handle.update(progress: p, message: m),
+              );
+        outcome = result;
+        return null;
+      },
     );
-
-    final outcome = folder
-        ? await DictImportService.pickFolderAndImport(
-            mode,
-            onProgress: (p, m) => progress.value = (p, m),
-          )
-        : await DictImportService.pickFilesAndImport(
-            mode,
-            onProgress: (p, m) => progress.value = (p, m),
-          );
-
-    if (mounted) Navigator.of(context).pop(); // đóng progress dialog
-    progress.dispose();
     await _loadDicts();
     if (!mounted) return;
+    _showImportOutcome(context, outcome, mode, folder);
+  }
 
+  /// Báo kết quả import qua snackbar (BG-TASK-001: tách khỏi dialog chặn —
+  /// giờ gọi được cả khi task chạy nền vừa kết thúc).
+  void _showImportOutcome(
+    BuildContext context,
+    DictImportOutcome? outcome,
+    DictStorageMode mode,
+    bool folder,
+  ) {
     final messenger = ScaffoldMessenger.of(context);
     final modeText = _modeLabel(context, mode);
+    if (outcome == null) return;
     if (outcome.isSuccess) {
       final names = outcome.imported.map((d) => d.name).join(', ');
       final missing = outcome.missingParts.isEmpty
@@ -217,7 +214,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2235),
+        backgroundColor: AppColors.surfaceModal,
         title: Text(ctx.uiText('Xóa từ điển?'),
             style: const TextStyle(color: Colors.white)),
         content: Text(
@@ -249,9 +246,9 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceElevated,
         title: Text(context.uiText('Quản lý từ điển'),
             style: const TextStyle(fontWeight: FontWeight.bold)),
         leading: IconButton(
@@ -321,7 +318,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.menu_book, size: 64, color: Colors.grey[800]),
+          Icon(Icons.menu_book, size: 64, color: AppColors.textMuted),
           const SizedBox(height: 16),
           Text(
             context.uiText('Chưa có từ điển nào'),
@@ -340,7 +337,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
                 'hoặc sao chép vào app.',
               ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[700], fontSize: 13),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
           ),
         ],
@@ -456,7 +453,7 @@ class _ModeOption extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF111827),
+          color: AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
@@ -517,7 +514,7 @@ class _DictCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -585,6 +582,18 @@ class _DictCard extends StatelessWidget {
                 onPressed: onDelete,
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          FutureBuilder<int?>(
+            future: dictionaryDatabaseFileBytes(dict.dbPath),
+            builder: (context, snapshot) {
+              final bytes = snapshot.data;
+              final label = bytes == null
+                  ? context.uiText('Không rõ dung lượng tệp SQLite')
+                  : '${context.uiText('Tệp SQLite')}: ${(bytes / (1024 * 1024)).toStringAsFixed(2)} MiB';
+              return Text('$label · ${context.uiText('Chưa tính WAL và tệp nguồn')}',
+                style: TextStyle(color: Colors.grey[500], fontSize: 11));
+            },
           ),
           if (dict.needsReselect) ...[
             const SizedBox(height: 8),

@@ -108,17 +108,12 @@ void main() {
 
   group('CABIN-KEEP-PARTIAL-001 — câu nói trong lúc đang dịch không bị đè', () {
     test('chỉ gán _activeCaption khi không có partial mới hơn', () {
-      expect(
-        service.contains('hasNewerPartial'),
-        isTrue,
-        reason: 'Thiếu guard ⇒ bản dịch xong (async) sẽ đè lên câu mới đang '
-            'nhận ⇒ câu mới mất hoàn toàn.',
-      );
-      // Guard phải dùng cả 3 điều kiện: có caption, chưa final, text khác.
-      final guardIndex = service.indexOf('final hasNewerPartial');
-      final guardBlock = service.substring(guardIndex, guardIndex + 500);
-      expect(guardBlock.contains('!current.isFinal'), isTrue);
-      expect(guardBlock.contains('!= trimmed'), isTrue);
+      // An ID guard is stricter than comparing source text: even repeated
+      // text from a later STT callback cannot receive an old translation.
+      expect(service, contains('final submittedId = _activeCaption?.id;'));
+      expect(service,
+          contains('CabinCaptionPair.isCurrent(_activeCaption, submittedId)'));
+
     });
 
     test('lỗi dịch KHÔNG làm mất câu gốc (vẫn vào history + journal)', () {

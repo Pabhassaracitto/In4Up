@@ -1,21 +1,32 @@
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, avoid_unnecessary_containers, sized_box_for_whitespace, use_build_context_synchronously, avoid_print
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../features/dharma/screens/dharma_library_screen.dart';
+import '../../../features/home_widgets/services/home_widget_bridge.dart';
 import '../../../features/media_tools/media_export_actions.dart';
+import '../../../features/youtube/youtube_explorer_screen.dart';
 import '../../../providers/audio_library_provider.dart';
 import '../../../providers/player_provider.dart';
-import '../../../services/audio_import_service.dart';
 import '../models/recent_audio.dart';
 import '../services/recent_audio_service.dart';
+import '../services/unified_audio_import_service.dart';
 import 'audio_library_view.dart';
+import 'google_drive_browser.dart';
+import 'playback_problem_snack.dart';
 import 'playback_queue_sheet.dart';
 import 'recent_audio_card.dart';
 
 class ListenLibraryScreen extends StatefulWidget {
-  const ListenLibraryScreen({super.key});
+  const ListenLibraryScreen({super.key, this.showBackButton});
+
+  /// LISTEN-LIB-UNIFY-001 (ADR-0054) — khi mở như một route đè lên trình phát
+  /// âm thanh (thay vì xóa bài đang phát) thì hiện nút quay lại + thẻ tiếp tục
+  /// phát. `null` = tự quyết theo `canPop`.
+  final bool? showBackButton;
 
   @override
   State<ListenLibraryScreen> createState() => _ListenLibraryScreenState();
@@ -73,6 +84,14 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   List<RecentAudio> get _newFiles => _files.where((f) => f.isNew).toList();
   List<RecentAudio> get _completed =>
       _files.where((f) => f.isCompleted).toList();
+
+  void _popIfPushedRoute() {
+    if (!mounted) return;
+    final canPopRoute = widget.showBackButton ?? Navigator.of(context).canPop();
+    if (canPopRoute && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
 
   // ── Open audio ───────────────────────────────────────────────
   Future<void> _openAudio(RecentAudio audio) async {
@@ -144,15 +163,15 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
           );
         }
 
-        // Recent metadata is updated centrally after the queue commits.
+        _popIfPushedRoute();
         break;
 
       case RecentAudioType.youtube:
         if (!mounted) return;
-        _showSnack(
-          icon: Icons.swipe_left_alt,
-          message: 'Vuốt từ phải → để mở Thư viện âm thanh / YouTube',
-          color: const Color(0xFFCC0000),
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const YoutubeExplorerScreen(),
+          ),
         );
         break;
     }
@@ -167,76 +186,26 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     return '$m:$s';
   }
 
-  // ── Pick audio file ──────────────────────────────────────────
+  // ── Pick audio file (1 hoặc nhiều file + tự gắn .lrc/.srt cùng tên) ──
   Future<void> _pickAudioFile() async {
-    final player = context.read<PlayerProvider>();
-
-    FilePickerResult? result;
-    try {
-      result = await FilePicker.pickFiles(
-        type: FileType.audio,
-        allowMultiple: false,
-      );
-    } catch (e) {
-      debugPrint('[ListenLibrary] FilePicker error: $e');
-      return;
-    }
-
-    if (result == null || result.files.single.path == null) return;
-    if (!mounted) return;
-
-    final file = result.files.single;
-    final path = file.path!;
-
-    // SHADOW-FILE-001: copy vào audio_imports/ TRƯỚC khi phát & lưu recent —
-    // path file_picker trỏ vào cache, hệ thống dọn bất kỳ lúc nào → ENOENT.
-    AudioImportResult? imported;
-    try {
-      imported = await AudioImportService.instance.ensurePersistent(
-        sourcePath: path,
-        displayName: file.name,
-      );
-    } catch (e) {
-      debugPrint('[ListenLibrary] Import audio thất bại: $e');
-    }
-    if (!mounted) return;
-    if (imported == null) {
-      _showSnack(
-        icon: Icons.error_outline,
-        message:
-            'Không lưu được file audio vào thư viện — vui lòng thử lại.',
-        color: Colors.orange,
-      );
-      return;
-    }
-    final persistentPath = imported.path;
-
-    // Load và phát bằng path persistent
-    final loaded = await player.loadSong(
-      path: persistentPath,
-      title: file.name,
-      autoPlay: true,
+    final ok = await UnifiedAudioImportService.instance.pickAndPlayAudio(
+      context,
+      allowMultiple: true,
+      onCompleted: () async {
+        if (mounted) await _load();
+      },
     );
-    if (!mounted) return;
-    if (!loaded) {
-      _showSnack(
-        icon: Icons.error_outline,
-        message: 'Không phát được file vừa chọn — vui lòng thử file khác.',
-        color: Colors.orange,
-      );
-      return;
+    if (ok && mounted) {
+      _popIfPushedRoute();
     }
-
-    // Recent metadata is written by PlayerProvider after a successful load.
-    if (mounted) await _load();
   }
 
   // ── SHADOW-FILE-001: path cũ (cache) gặp ENOENT → hướng dẫn chọn lại ────
   void _showMissingFileDialog(RecentAudio audio) {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2235),
+        backgroundColor: AppColors.glassCard,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           context.uiText('File không còn tồn tại'),
@@ -285,13 +254,14 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
 
   // ── File options ─────────────────────────────────────────────
   void _showAudioOptions(RecentAudio audio) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF141D2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -344,6 +314,41 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
                 _openAudio(audio);
               },
             ),
+            if (HomeWidgetBridge.instance.isAndroidHost)
+              ListTile(
+                leading: const Icon(
+                  Icons.add_to_home_screen_rounded,
+                  color: Color(0xFF00E676),
+                ),
+                title: Text(
+                  context.uiText('Đưa ra màn hình chính'),
+                  style: const TextStyle(color: Colors.white),
+                ),
+                subtitle: Text(
+                  context.uiText('Phát tiếp bài nghe này từ màn hình chính'),
+                  style: const TextStyle(color: Colors.white38, fontSize: 11),
+                ),
+                onTap: () async {
+                  Navigator.pop(context);
+                  final ok = await HomeWidgetBridge.instance.pinAudioShortcut(
+                    resourceId: audio.id,
+                    title: audio.title,
+                  );
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        context.uiText(
+                          ok
+                              ? 'Hãy xác nhận hộp thoại để thêm lối tắt 1 chạm ra màn hình chính'
+                              : 'Trình khởi chạy hiện tại không hỗ trợ ghim lối tắt trực tiếp',
+                        ),
+                      ),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+              ),
             // AVTOOL-003 (PLAN-047 P2) — chuyển định dạng / lấy âm thanh từ
             // chính file đang có trong "Gần đây" (không cần mở player trước).
             ListTile(
@@ -418,11 +423,13 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   // ── Build ────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
+    final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.bgBase,
       body: Column(
         children: [
           _buildHeader(),
+          if (showBack) _buildActivePlaybackBanner(),
           Consumer<PlayerProvider>(builder: (context, player, _) {
             if (player.queueItems.isEmpty || player.currentSongPath != null) {
               return const SizedBox.shrink();
@@ -435,14 +442,21 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
               ),
               title: Text(context.uiText('Danh sách đang phát'),
                   style: const TextStyle(color: Colors.white70)),
+              // PSRC-219: nêu ĐÚNG nguyên nhân (file bị dọn cache / codec /
+              // nền tảng không có bộ phát) thay vì câu chung.
               subtitle: player.queueFailedIndices.isEmpty
                   ? null
-                  : Text(context.uiText('Không phát được bài này'),
+                  : Text(
+                      context.uiText(
+                        playbackFailureMessageKey(player.lastLoadError) ??
+                            'Không phát được bài này',
+                      ),
                       style: const TextStyle(color: Colors.orangeAccent)),
               trailing: const Icon(Icons.chevron_right, color: Colors.white54),
               onTap: () => showPlaybackQueueSheet(context),
             );
           }),
+          _buildSourceChipsBar(),
           _buildTabBar(),
           Expanded(
             child: TabBarView(
@@ -484,6 +498,205 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     );
   }
 
+  Widget _buildActivePlaybackBanner() {
+    return Consumer<PlayerProvider>(
+      builder: (context, player, _) {
+        if (player.currentSongPath == null) return const SizedBox.shrink();
+        final activeTitle = player.currentSongTitle ??
+            player.currentSongPath!.split('/').last;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: const Key('listen-library-resume-banner'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).maybePop();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 54),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF6C63FF).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: const Color(0xFF6C63FF).withValues(alpha: 0.38),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color:
+                              const Color(0xFF6C63FF).withValues(alpha: 0.24),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          player.isPlaying
+                              ? Icons.equalizer_rounded
+                              : Icons.music_note_rounded,
+                          color: const Color(0xFFB39DDB),
+                          size: 19,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.uiText('Đang phát · Chạm để quay lại trình phát'),
+                              style: const TextStyle(
+                                color: Color(0xFFB39DDB),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            material.Text(
+                              activeTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.play_arrow_rounded,
+                        color: Color(0xFFB39DDB),
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSourceChipsBar() {
+    return Container(
+      width: double.infinity,
+      color: AppColors.surfaceElevated,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _SourceShortcutChip(
+              icon: Icons.add_to_drive_rounded,
+              label: context.uiText('Drive'),
+              color: const Color(0xFF42A5F5),
+              onTap: _openDriveSheet,
+            ),
+            const SizedBox(width: 8),
+            _SourceShortcutChip(
+              icon: Icons.play_circle_outline_rounded,
+              label: context.uiText('YouTube'),
+              color: const Color(0xFFEF5350),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const YoutubeExplorerScreen(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+            _SourceShortcutChip(
+              icon: Icons.self_improvement_rounded,
+              label: context.uiText('Pháp thoại'),
+              color: const Color(0xFFDAAD67),
+              onTap: _openDharmaSheet,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openDriveSheet() {
+    showAppGlassModalSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surfaceModal,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => FractionallySizedBox(
+        heightFactor: 0.85,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.add_to_drive_rounded,
+                      color: Color(0xFF42A5F5),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        sheetCtx.uiText('Google Drive'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: sheetCtx.uiText('Đóng'),
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white54),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(color: Colors.white12, height: 1),
+              const Expanded(child: GoogleDriveBrowser()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDharmaSheet() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (pageCtx) => Scaffold(
+          backgroundColor: AppColors.bgBase,
+          appBar: AppBar(
+            backgroundColor: AppColors.surfaceElevated,
+            title: Text(pageCtx.uiText('Pháp thoại')),
+          ),
+          body: const DharmaLibraryScreen(),
+        ),
+      ),
+    );
+  }
+
   /// FAB tab "Thư viện": quét lại MediaStore.
   void _scanLibrary() {
     context.read<AudioLibraryProvider>().scan();
@@ -492,7 +705,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   // ── Tab bar (Gần đây / Thư viện) ─────────────────────────────
   Widget _buildTabBar() {
     return Container(
-      color: const Color(0xFF0D1520),
+      color: AppColors.surfaceElevated,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: TabBar(
         controller: _tabController,
@@ -517,7 +730,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1520),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(
             color: Colors.white.withValues(alpha: 0.07),
@@ -526,12 +739,22 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
       ),
       child: Row(
         children: [
+          if (widget.showBackButton ?? Navigator.of(context).canPop()) ...[
+            IconButton(
+              key: const Key('listen-library-back'),
+              tooltip: context.uiText('Quay lại'),
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   '🎧 Thư viện nghe',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 21,
@@ -541,11 +764,11 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  _isLoading
+                  context.uiText(_isLoading
                       ? 'Đang tải...'
                       : _files.isEmpty
                           ? 'Chưa có audio nào'
-                          : '${_files.length} audio',
+                          : '${_files.length} audio'),
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.42),
                     fontSize: 12,
@@ -554,27 +777,12 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
               ],
             ),
           ),
-          // Gợi ý mở drawer
-          GestureDetector(
-            onTap: () => _showSnack(
-              icon: Icons.swipe_left_alt,
-              message: 'Vuốt từ phải → Thư viện · Drive · YouTube',
-              color: const Color(0xFF6C63FF),
-            ),
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Color(0xFF6C63FF).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(
-                  color: Color(0xFF6C63FF).withValues(alpha: 0.3),
-                ),
-              ),
-              child: const Icon(
-                Icons.library_music_rounded,
-                color: Color(0xFF6C63FF),
-                size: 18,
-              ),
+          IconButton(
+            tooltip: context.uiText('Thêm audio'),
+            onPressed: _pickAudioFile,
+            icon: const Icon(
+              Icons.library_add_rounded,
+              color: Color(0xFF6C63FF),
             ),
           ),
         ],
@@ -598,7 +806,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     return RefreshIndicator(
       onRefresh: _load,
       color: const Color(0xFF6C63FF),
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.glassCard,
       child: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 120),
         children: [
@@ -796,3 +1004,58 @@ class _SectionHeader extends StatelessWidget {
     );
   }
 }
+
+class _SourceShortcutChip extends StatelessWidget {
+  const _SourceShortcutChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: color.withValues(alpha: 0.32)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+

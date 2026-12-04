@@ -1,6 +1,7 @@
 // lib/widgets/shadowing/phoneme_display.dart
 // Widget hiển thị IPA phonemes với điểm số
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../models/phoneme_models.dart';
 import '../services/cmu_dictionary_service.dart';
@@ -26,7 +27,7 @@ class PhonemeDisplay extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF1A1A2E).withValues(alpha: 0.95),
+            AppColors.surfaceElevated.withValues(alpha: 0.95),
             Color(0xFF16213E).withValues(alpha: 0.95),
           ],
         ),
@@ -164,14 +165,16 @@ class PhonemeDisplay extends StatelessWidget {
     final description = CMUDictionaryService.getPhonemeDescription(ps.phoneme);
     final examples = CMUDictionaryService.getPhonemeExamples(ps.phoneme);
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24),
+      builder: (context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,9 +237,9 @@ class PhonemeDisplay extends StatelessWidget {
             ),
             if (examples.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text(
-                'Examples:',
-                style: TextStyle(
+              Text(
+                context.uiText('Ví dụ:'),
+                style: const TextStyle(
                   fontSize: 12,
                   color: Colors.grey,
                   fontWeight: FontWeight.w600,
@@ -258,6 +261,7 @@ class PhonemeDisplay extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -346,7 +350,7 @@ class _PhonemeCard extends StatelessWidget {
               child: Text(
                 phonemeScore.grade,
                 style: const TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
@@ -382,7 +386,7 @@ class _LegendItem extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             color: color.withValues(alpha: 0.8),
           ),
         ),

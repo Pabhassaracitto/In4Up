@@ -84,8 +84,8 @@ jobs:
             class Builder {
               private var src = ""
               private var tgt = ""
-              fun setSourceLanguageCode(v: String): Builder { src = v; return this }
-              fun setTargetLanguageCode(v: String): Builder { tgt = v; return this }
+              fun setSourceLanguage(v: String): Builder { src = v; return this }
+              fun setTargetLanguage(v: String): Builder { tgt = v; return this }
               fun build(): TranslatorOptions = TranslatorOptions(src, tgt)
             }
           }

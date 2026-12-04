@@ -209,8 +209,13 @@ void main() {
           'android/app/src/main/kotlin/com/in4up/cabin/CabinSystemAudioService.kt')
           .readAsStringSync();
       // P2 — ML Kit on-device, tuần tự qua executor, journal có tgt.
+      // API thật 17.0.3: Builder.setSourceLanguage/setTargetLanguage (BCP-47).
       expect(translate, contains('Translation.getClient'));
       expect(translate, contains('TranslatorOptions.Builder()'));
+      expect(translate, contains('.setSourceLanguage('));
+      expect(translate, contains('.setTargetLanguage('));
+      expect(translate, isNot(contains('setSourceLanguageCode')),
+          reason: 'tên method Code không tồn tại trong ML Kit 17.0.3');
       expect(translate, contains('downloadModelIfNeeded'));
       expect(translate, contains('CountDownLatch'),
           reason: 'translate chặn trên executor thread, không main');

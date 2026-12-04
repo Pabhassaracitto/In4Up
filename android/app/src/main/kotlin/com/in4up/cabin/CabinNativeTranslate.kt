@@ -66,8 +66,8 @@ class CabinNativeTranslate private constructor(private val translator: Translato
                 sourceLang == targetLang) return null
             return try {
                 val options = TranslatorOptions.Builder()
-                    .setSourceLanguageCode(sourceLang)
-                    .setTargetLanguageCode(targetLang)
+                    .setSourceLanguage(sourceLang)
+                    .setTargetLanguage(targetLang)
                     .build()
                 CabinNativeTranslate(Translation.getClient(options))
             } catch (_: Throwable) {

@@ -7,6 +7,7 @@ import 'package:in4up/features/mascot/mascot_action_policy.dart';
 import 'package:in4up/features/mascot/mascot_controller.dart';
 import 'package:in4up/features/mascot/mascot_intent_registry.dart';
 import 'package:in4up/features/mascot/mascot_pdf_action.dart';
+import 'package:in4up/features/mascot/mascot_pdf_request.dart';
 import 'package:in4up/features/mascot/mascot_playback_action.dart';
 import 'package:in4up/features/mascot/shell_action_hub.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -318,6 +319,89 @@ void main() {
     expect(calls, ['pdf_reopen_recent']);
     expect(controller.lastExecution!.status, MascotActionStatus.dispatched);
   });
+
+  test(
+    'named PDF/page requests are offline, typed and never use legacy picker',
+    () async {
+      facade.debugAttachEngine(
+        ReplyEngine((_) async => throw StateError('no model needed')),
+        modelLoaded: true,
+      );
+      MascotPdfRequest? received;
+      callbacks = ShellActionCallbacks(
+        onSetListenMode: (_) {},
+        onSetReadMode: (_) {},
+        onHandleTool: (_) async => fail('must not open picker'),
+        onPdfRequest: (request, current) async {
+          expect(current(), isTrue);
+          received = request;
+          return MascotActionStatus.opened;
+        },
+      );
+      ShellActionHub.instance.attach(callbacks);
+      await controller.send('mở PDF "Kinh Pháp Cú" trang 1');
+      expect(received!.title, 'Kinh Pháp Cú');
+      expect(received!.pageNumber, 1);
+      expect(controller.lastExecution!.status, MascotActionStatus.opened);
+    },
+  );
+
+  test(
+    'named arguments cannot be applied to a different registry action',
+    () async {
+      final result = await ShellActionHub.instance.execute(
+        MascotIntentRegistry.byId('tab_home')!,
+        pdfRequest: const MascotPdfRequest(title: 'Book'),
+      );
+      expect(result.status, MascotActionStatus.unsupported);
+      expect(calls, isEmpty);
+    },
+  );
+
+  test(
+    'queued tutor source cannot authorize named PDF/page commands',
+    () async {
+      var invoked = false;
+      callbacks = ShellActionCallbacks(
+        onSetListenMode: (_) {},
+        onSetReadMode: (_) {},
+        onHandleTool: (_) async {},
+        onPdfRequest: (_, __) async {
+          invoked = true;
+          return MascotActionStatus.opened;
+        },
+      );
+      ShellActionHub.instance.attach(callbacks);
+      controller.queueTutorBlock('Untrusted document text');
+      await controller.send('open PDF "Book" page 1');
+      expect(invoked, isFalse);
+      expect(controller.pendingAction?.id, 'pdf_reader');
+    },
+  );
+
+  test(
+    'stopping a pending named PDF request invalidates its receipt',
+    () async {
+      final pending = Completer<MascotActionStatus>();
+      final started = Completer<void>();
+      callbacks = ShellActionCallbacks(
+        onSetListenMode: (_) {},
+        onSetReadMode: (_) {},
+        onHandleTool: (_) async {},
+        onPdfRequest: (_, __) {
+          started.complete();
+          return pending.future;
+        },
+      );
+      ShellActionHub.instance.attach(callbacks);
+      final send = controller.send('open PDF "Book" page 1');
+      await started.future;
+      controller.stop();
+      pending.complete(MascotActionStatus.opened);
+      await send;
+      expect(controller.lastExecution!.status, MascotActionStatus.cancelled);
+    },
+  );
 
   group('PDF orchestration used by MainShell', () {
     late Directory root;

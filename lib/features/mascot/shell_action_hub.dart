@@ -15,6 +15,7 @@
 import '../../core/navigation/shell_navigation_request.dart';
 import 'mascot_intent_registry.dart';
 import 'mascot_action_policy.dart';
+import 'mascot_pdf_request.dart';
 
 /// Callbacks shell đăng ký cho hub. Tất cả đều là hàm có sẵn của
 /// `main_shell.dart` — không đổi hành vi shell.
@@ -28,6 +29,7 @@ class ShellActionCallbacks {
   /// Typed hosts acknowledge the actual outcome, not just callback completion.
   final Future<MascotActionStatus> Function(String id, bool Function() isCurrent)? onExecuteTool;
   final Future<MascotActionStatus> Function(String id, bool Function() isCurrent)? onPlayback;
+  final Future<MascotActionStatus> Function(MascotPdfRequest request, bool Function() isCurrent)? onPdfRequest;
 
   const ShellActionCallbacks({
     required this.onSetListenMode,
@@ -35,6 +37,7 @@ class ShellActionCallbacks {
     required this.onHandleTool,
     this.onExecuteTool,
     this.onPlayback,
+    this.onPdfRequest,
   });
 }
 
@@ -90,12 +93,15 @@ class ShellActionHub {
   /// Thực thi một hành động đã đăng ký. KHÔNG ném exception — mọi lỗi trả về
   /// qua [MascotActionExecution.executed] = false + [reason].
   Future<MascotActionExecution> execute(MascotActionDef action,
-      {bool Function()? isCurrent}) async {
+      {bool Function()? isCurrent, MascotPdfRequest? pdfRequest}) async {
     final attached = _callbacks;
     bool current() => (isCurrent?.call() ?? true) && identical(attached, _callbacks);
     if (!current()) return MascotActionExecution.outcome(action, MascotActionStatus.cancelled);
     if (attached == null) return MascotActionExecution.outcome(action, MascotActionStatus.unsupported, reason: 'Shell unavailable');
     if (!identical(MascotIntentRegistry.byId(action.id), action)) {
+      return MascotActionExecution.outcome(action, MascotActionStatus.unsupported);
+    }
+    if (pdfRequest != null && (action.id != 'pdf_reader' || !pdfRequest.isValid)) {
       return MascotActionExecution.outcome(action, MascotActionStatus.unsupported);
     }
     // Lock only the owned picker pipeline. Palette intentionally dispatches
@@ -104,7 +110,7 @@ class ShellActionHub {
     if (tool && _toolBusy) return MascotActionExecution.outcome(action, MascotActionStatus.unsupported, reason: 'Another tool is waiting');
     if (tool) _toolBusy = true;
     try {
-      final result = await _execute(action, current);
+      final result = await _execute(action, current, pdfRequest: pdfRequest);
       if (!current()) return MascotActionExecution.outcome(action, MascotActionStatus.cancelled);
       return result;
     } catch (_) {
@@ -115,7 +121,13 @@ class ShellActionHub {
     }
   }
 
-  Future<MascotActionExecution> _execute(MascotActionDef action, bool Function() current) async {
+  Future<MascotActionExecution> _execute(MascotActionDef action, bool Function() current,
+      {MascotPdfRequest? pdfRequest}) async {
+    if (pdfRequest != null) {
+      final host = _callbacks?.onPdfRequest;
+      if (host == null) return MascotActionExecution.outcome(action, MascotActionStatus.unsupported);
+      return MascotActionExecution.outcome(action, await host(pdfRequest, current));
+    }
     switch (action.group) {
       case MascotActionGroup.tab:
         switch (action.id) {

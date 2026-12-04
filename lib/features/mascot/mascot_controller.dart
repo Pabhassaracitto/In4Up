@@ -26,6 +26,7 @@ import 'mascot_tutor.dart';
 import 'mascot_voice_loop.dart';
 import 'shell_action_hub.dart';
 import 'mascot_action_policy.dart';
+import 'mascot_pdf_request.dart';
 
 /// Controller phiên chat Sara — ChangeNotifier cho sheet lắng nghe.
 class MascotController extends ChangeNotifier {
@@ -59,14 +60,15 @@ class MascotController extends ChangeNotifier {
     await _executeAction(action, _actionEpoch);
   }
 
-  Future<void> _executeAction(MascotActionDef action, int epoch) async {
+  Future<void> _executeAction(MascotActionDef action, int epoch,
+      {MascotPdfRequest? pdfRequest}) async {
     bool current() => !_disposed && epoch == _actionEpoch;
     if (!current()) return;
     _actionBusy = true;
     _lastExecution = MascotActionExecution.outcome(action, MascotActionStatus.waiting);
     notifyListeners();
     try {
-      final result = await ShellActionHub.instance.execute(action, isCurrent: current);
+      final result = await ShellActionHub.instance.execute(action, isCurrent: current, pdfRequest: pdfRequest);
       if (!current()) return;
       _lastExecution = result;
       _lastExecutedAction = result.executed ? action : null;
@@ -170,6 +172,11 @@ class MascotController extends ChangeNotifier {
 
     // Explicit, exact commands use the same host without waiting for a model.
     // Tutor source blocks must be consumed only by the tutor, not as commands.
+    final pdfRequest = _pendingTutorBlock == null ? MascotPdfRequest.parse(text) : null;
+    if (pdfRequest != null) {
+      await _executeAction(MascotIntentRegistry.byId('pdf_reader')!, epoch, pdfRequest: pdfRequest);
+      return;
+    }
     final direct = _pendingTutorBlock == null ? MascotActionPolicy.direct(text) : null;
     if (direct != null) {
       await _executeAction(direct, epoch);

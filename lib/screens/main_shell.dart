@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:pdfrx/pdfrx.dart' as pdfrx;
 import 'package:in4up/l10n/app_localizations.dart';
 
 import '../core/files/incoming_file_classifier.dart';
@@ -54,6 +55,9 @@ import '../features/mascot/mascot_tour_registry.dart';
 import '../features/mascot/shell_action_hub.dart';
 import '../features/mascot/mascot_pdf_action.dart';
 import '../features/mascot/mascot_recent_pdf_action.dart';
+import '../features/mascot/mascot_named_pdf_action.dart';
+import '../features/mascot/mascot_pdf_request.dart';
+import '../features/mascot/widgets/mascot_pdf_choice_sheet.dart';
 import '../features/mascot/mascot_playback_action.dart';
 import '../features/mascot/widgets/mascot_bubble.dart';
 import '../features/mascot/widgets/mascot_chat_sheet.dart';
@@ -147,6 +151,7 @@ class _MainShellState extends State<MainShell> {
     onHandleTool: _handleTool,
     onExecuteTool: _executeSaraTool,
     onPlayback: _executeSaraPlayback,
+    onPdfRequest: _executeSaraPdfRequest,
   );
 
   /// MASCOT-004: bong bóng Sara hiển thị hay không (Cài đặt qua sheet «Ẩn
@@ -1820,6 +1825,42 @@ class _MainShellState extends State<MainShell> {
       _PrimaryTab.remember => remember,
     };
     return map[id] ?? 50;
+  }
+
+  Future<MascotActionStatus> _executeSaraPdfRequest(
+      MascotPdfRequest request, bool Function() isCurrent) async {
+    bool current() => mounted && isCurrent();
+    final writing = _currentTab == _PrimaryTab.read && _readModeIndex == 1;
+    return executeMascotNamedPdf(
+      request: request,
+      isCurrent: current,
+      loadRecentFiles: RecentFilesService().getAll,
+      choose: (candidates) async {
+        if (!current()) return null;
+        return showAppGlassModalSheet<RecentFile>(
+          context: context, useSafeArea: true, isScrollControlled: true,
+          builder: (sheetContext) => MascotPdfChoiceSheet(
+            candidates: candidates,
+            onSelected: (file) => Navigator.of(sheetContext).pop(file),
+            onCancel: () => Navigator.of(sheetContext).pop(),
+          ),
+        );
+      },
+      loadPageCount: (path) async {
+        final document = await pdfrx.PdfDocument.openFile(path);
+        try { return document.pages.length; }
+        finally { await document.dispose(); }
+      },
+      openViewer: (file, pageIndex) async {
+        if (!current()) return;
+        await RecentFilesService().addOrUpdate(file, requirePersistence: true);
+        if (!current()) return;
+        unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PdfReaderScreen(pdfPath: file.localPath!,
+            initialPageIndex: pageIndex, writingMode: writing),
+        )));
+      },
+    );
   }
 
   Future<MascotActionStatus> _executeSaraTool(String id, bool Function() isCurrent) async {

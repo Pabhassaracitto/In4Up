@@ -5626,6 +5626,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'เลือก HY-MT1.5-1.8B-Q4_K_M.gguf (~1.1 GB)',
     'ja': 'HY-MT1.5-1.8B-Q4_K_M.gguf を選択（約1.1GB）',
   },
+  'Chọn PDF để mở': {
+    'en': 'Choose a PDF to open',
+    'zh': '选择要打开的 PDF',
+    'zh_TW': '選擇要開啟的 PDF',
+    'hi': 'खोलने के लिए PDF चुनें',
+    'si': 'විවෘත කිරීමට PDF එකක් තෝරන්න',
+    'my': 'ဖွင့်ရန် PDF ကို ရွေးပါ',
+    'th': 'เลือก PDF ที่จะเปิด',
+    'ja': '開く PDF を選択',
+  },
   'Chọn album': {
     'en': 'Choose album',
     'zh': '选择专辑',

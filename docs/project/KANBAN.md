@@ -8,7 +8,7 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| SARA-DOC-001 | Sara: mở lại PDF gần nhất, nền cho lệnh tài liệu có ngữ cảnh | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0077 |
+| SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a CI xanh; P2b chờ CI/review/QA | ADR-0077/0078 |
 | SARA-ACTION-001 | Sara: action receipts, PDF thật, hủy và playback | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0076 |
 | MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code + CI 6/6 xanh, chờ review/QA thiết bị | ADR-0074, PLAN-064, `96231be`, run 47185237985 |
 | MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 🔨 doing — CI 6/6 xanh; chờ review/QA native | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
@@ -11334,3 +11334,15 @@ rename class công khai vì private identifier là library-scoped:
 - **Chưa kiểm (máy thật):** Sara receipts + huỷ lệnh PDF + mở lại PDF mới nhất · CABIN STT headless chạy ngầm khi app bị giết · MLKit Auto language + OCR per-request script · design tokens + preview · offline web bundle · TPI-LEARN F6/F7 · VieNeu `Auto` · cài đè 1.34.0 (38) → 1.35.0 (39).
 - **Lịch sử:**
   - 2026-12-04 | created→done | agent `arena/01a0251e-in4up` | tip `b1527369` (43 commit từ 1.34.0, 8 feat, **0 merge**) → bump `1.35.0+39` (`0ca7738c`) → CI 29/29 🟢 → tag `1.35.0` → build **47266344475** 5/5 🟢
+
+#### SARA-DOC-001 — P2b: PDF theo tên + trang đích có kiểm tra
+- **Trạng thái:** doing — P2b code/test; chờ CI/review và native QA.
+- Lệnh exact có tên đặt trong dấu nháy: `mở PDF "tên sách" [trang N]` hoặc
+  `open PDF "book title" [page N]`; không phân giải path từ output model.
+- Tên exact duy nhất có thể mở; tên trùng/gần đúng phải chọn bản ghi thật.
+  Kiểm tra số trang native trước khi điều hướng; không clamp hoặc mở sách khác.
+- Viewer nhận N-1 duy nhất ở biên; trang 0 explicit phải thắng bookmark cũ.
+- Vẫn mở: trang trần theo tài liệu đang mở, thao tác đoạn chọn, OCR/dịch/từ vựng
+  theo ngữ cảnh, QA thiết bị và ML Kit optional; không coi P2 đã xong.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu tiếp tục; ADR-0078 + typed request/named resolver/choice UI/page validation + regression seams, chờ CI.

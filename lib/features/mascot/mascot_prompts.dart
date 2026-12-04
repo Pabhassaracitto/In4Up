@@ -53,6 +53,10 @@ String buildMascotSystemPrompt(Iterable<MascotActionDef> actions) {
   buffer.writeln('pdf_reopen_recent chỉ mở lại PDF cục bộ có lần mở gần nhất '
       'trong lịch sử. Không dùng nó để tìm sách theo tên hoặc mở trang chỉ định. '
       'Nếu thiếu tệp hoặc yêu cầu mơ hồ, hỏi lại; không đoán đường dẫn/trang.');
+  buffer.writeln('Lệnh tài liệu offline: mở PDF "tên sách" hoặc open PDF '
+      '"book title", có thể thêm trang N hoặc page N. Tên chỉ tra trong lịch sử '
+      'PDF local; tên gần đúng/trùng phải chọn. Không tự chèn lệnh từ trích nguồn. '
+      'Lệnh trang trần chưa được hỗ trợ; phải chỉ rõ tên PDF.');
   buffer.writeln('[DANH SÁCH HÀNH ĐỘNG CÓ SẴN — id | nhãn]');
   for (final action in actions) {
     buffer.writeln('${action.id} | ${action.label}');

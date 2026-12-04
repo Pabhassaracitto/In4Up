@@ -45,3 +45,28 @@ parsing and whitespace checks passed.
 This supersedes the pending-CI note at creation. It does not close native/device
 bookmark/render QA or review; P2 as a whole remains incomplete. The follow-up
 verification commit changes project records only, not tested application code.
+
+## P2b — Named PDF and explicit page requests
+
+Owner asked to continue after merged PR #283. Decision: ADR-0078.
+- Added a typed, anchored user-only grammar: `mở PDF "tên" [trang N]` or
+  `open PDF "title" [page N]`. Path-like input/negation/compound commands are
+  not accepted as named PDF requests. Model output supplies no arguments.
+- Exact unique titles from recent local PDFs open directly. Duplicate titles
+  and partial matches require explicit selection; the sheet shows untranslated
+  source titles/paths. A forged/nonmember selection is rejected.
+- Page requests validate the actual native PDF page count before navigation;
+  the temporary handle is disposed in finally. Unsupported/out-of-range data
+  never clamps or silently changes the selected book or requested page.
+- Fixed initial page-zero precedence so requested human page 1 can override a
+  later bookmark; absent an explicit page, normal bookmark restore is retained.
+- The existing PDF-operation lock, epoch cancellation and truthful opened
+  receipt cover the new arguments. Added parser/resolver/controller/page-bound
+  tests, candidate-sheet interaction/raw-source/localization tests and viewer
+  wiring tests; new chrome is translated in all eight priority locales.
+
+CI pending for P2b at this entry. P2a green runs above remain historical evidence,
+not validation of the new code. Physical Android/iOS PDF count/password/render,
+bookmark restore, selection UI and interruption QA plus review remain open.
+Bare page commands and selected-text OCR/translation/vocabulary operations are
+still separate follow-ups requiring an unambiguous live source binding.

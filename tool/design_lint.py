@@ -433,6 +433,68 @@ def check_const_token() -> list[str]:
     return problems
 
 
+def _oklch_hue(r: float, g: float, b: float) -> float:
+    """Hue OKLCH (độ) từ sRGB 0..1. Bản mini để lint không cần thư viện màu."""
+    def lin(c: float) -> float:
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    lr, lg, lb = lin(r), lin(g), lin(b)
+    l = 0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb
+    m = 0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb
+    ss = 0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb
+
+    def cbrt(x: float) -> float:
+        return -abs(x) ** (1 / 3) if x < 0 else x ** (1 / 3)
+
+    l3, m3, s3 = cbrt(l), cbrt(m), cbrt(ss)
+    a = 1.9779984951 * l3 - 2.4285922050 * m3 + 0.4505937099 * s3
+    bb = 0.0259040371 * l3 + 0.7827717662 * m3 - 0.8086757660 * s3
+    import math
+    h = math.degrees(math.atan2(bb, a)) % 360
+    return h
+
+
+def check_dead_zone() -> list[str]:
+    """Cấm hex rơi vào VÙNG CHẾT 188°–206° (OKLCH).
+
+    Vì sao cần cổng riêng, và vì sao nó ở ĐÂY chứ không chỉ ở test:
+
+    Khe giữa jade (H=178°) và tab Đọc (H=245°) trông rộng 67° nên ai cũng
+    tưởng còn chỗ đặt màu mới. Nhưng mọi màu ở đó CHIA SẺ CHROMA với tab Đọc
+    (C≈.13), nên mắt đọc thành "tab Đọc sai tông" chứ không phải màu mới.
+    Người dùng gọi đúng hiện tượng này là «màu xanh lạc quẻ».
+
+    `check_screaming` KHÔNG bắt được: `#66CCCC` có chroma thấp, không gào.
+    `check_palette` cũng không: nó chỉ đo tương phản. Đã kiểm chứng bằng cách
+    cài lỗi giả `Color(0xFF66CCCC)` — design_lint cũ exit 0, lọt hoàn toàn.
+
+    Bỏ qua `lib/core/theme/` (nơi ĐỊNH NGHĨA bảng màu) và `grammar_palette`
+    (bảng màu người dùng tự chọn — là dữ liệu, không phải accent hệ thống).
+    """
+    problems: list[str] = []
+    import re as _re
+    hex_re = _re.compile(r"0xFF([0-9A-Fa-f]{6})")
+    for f in sorted((ROOT / "lib").rglob("*.dart")):
+        rel = f.relative_to(ROOT).as_posix()
+        if rel.startswith("lib/core/theme/") or "grammar_palette" in rel:
+            continue
+        src = f.read_text(errors="ignore")
+        for m in hex_re.finditer(src):
+            hx = m.group(1)
+            r = int(hx[0:2], 16) / 255
+            g = int(hx[2:4], 16) / 255
+            b = int(hx[4:6], 16) / 255
+            hue = _oklch_hue(r, g, b)
+            if 188 < hue < 206:
+                line = src[:m.start()].count("\n") + 1
+                problems.append(
+                    f"{rel}:{line}: 0xFF{hx} H={hue:.0f}° — nằm trong VÙNG "
+                    f"CHẾT 188–206° (giữa jade 178° và tab Đọc 245°); mọi màu "
+                    f"ở đây đọc thành 'tab Đọc sai tông'. Dùng "
+                    f"AppColors.success (#14A9CA, H=219°) hoặc màu tab")
+    return problems
+
+
 def check_text_theme() -> list[str]:
     """TextTheme phải đủ 15 slot — thiếu slot nào là slot đó rơi về Material."""
     src = (ROOT / "lib/core/theme/design_tokens.dart").read_text()
@@ -485,6 +547,7 @@ def main() -> int:
         "màu gào thét (chroma > bảng tab)": check_screaming(),
         "import token màu": check_token_imports(),
         "const bọc token tab (lỗi biên dịch)": check_const_token(),
+        "vùng chết 188–206° (xanh lạc quẻ)": check_dead_zone(),
     }
 
     # Ratchet: chỉ báo lỗi khi số vi phạm TĂNG so với baseline đã chốt.
@@ -514,6 +577,21 @@ def main() -> int:
         regressions.append(
             f"screaming: {len(scream)} chỗ, baseline cho phép {scream_allowed} "
             f"(+{len(scream) - scream_allowed})")
+
+    # Ba nhóm dưới đây KHÔNG có baseline: chúng phải sạch TUYỆT ĐỐI. Trước
+    # bản này chúng chỉ được in ra mà không vào `regressions`, nên exit vẫn 0
+    # — đã kiểm chứng bằng lỗi giả `0xFF66CCCC`: in "✗ 1 lỗi" nhưng exit 0.
+    # Một cổng in đỏ mà không chặn thì không phải cổng.
+    for strict in (
+        "const bọc token tab (lỗi biên dịch)",
+        "vùng chết 188–206° (xanh lạc quẻ)",
+        "import token màu",
+        "symbol màu có tồn tại",
+        "TextTheme đủ 15 slot",
+    ):
+        if groups[strict]:
+            regressions.append(
+                f"{strict}: {len(groups[strict])} chỗ (phải bằng 0)")
 
     total = sum(len(v) for v in groups.values())
     for title, items in groups.items():

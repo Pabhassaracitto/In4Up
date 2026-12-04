@@ -12,7 +12,7 @@ target-branch snapshot numbers in the overview below; they are not device accept
 - Kanban: **277** rows; **140** done, **112** in flight, **21** proposed, **4** blocked.
 - **1049** Dart files; **432,619** lines in `lib/`; **513** `*_test.dart` files.
 - **100** ADR files; **59** PLAN entries; **26** ARB catalogues; **649** message keys.
-- **29** self-contained domain modules; **619 files** in features; **7,697** lines native; 15 workflows.
+- **29** self-contained domain modules; **619 files** in features; **7,697** lines native; 16 workflows.
 - Roadmap: **112** cards in flight; CI/review/device gates remain per card.
 
 
@@ -92,7 +92,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Code size | **1049** Dart files · **432,619** lines in `lib/` · **513** `*_test.dart` files |
 | Hand-written native code | **7,697** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **649** message keys in `app_en.arb` |
-| CI oracles (15 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `size_guard.yml` (release size budget) |
+| CI oracles (16 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget) |
 | Known blockers | None for **building**; several cards wait on the owner's **on-device acceptance** (each Kanban card lists its own) |
 
 **Legend used throughout this document:** ✅ shipped & CI green · 🔄 in progress · 📋 planned · 🚫 blocked.

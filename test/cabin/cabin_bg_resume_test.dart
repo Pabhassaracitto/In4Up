@@ -195,6 +195,57 @@ void main() {
       expect(capture, contains('clearBackgroundResumeWav'));
     });
 
+    test('P2/P3 — dịch native ML Kit + TTS đọc bản dịch khi thu ngầm', () {
+      final asr = File(
+          'android/app/src/main/kotlin/com/in4up/cabin/CabinHeadlessAsr.kt')
+          .readAsStringSync();
+      final translate = File(
+          'android/app/src/main/kotlin/com/in4up/cabin/CabinNativeTranslate.kt')
+          .readAsStringSync();
+      final tts = File(
+          'android/app/src/main/kotlin/com/in4up/cabin/CabinNativeTts.kt')
+          .readAsStringSync();
+      final service = File(
+          'android/app/src/main/kotlin/com/in4up/cabin/CabinSystemAudioService.kt')
+          .readAsStringSync();
+      // P2 — ML Kit on-device, tuần tự qua executor, journal có tgt.
+      expect(translate, contains('Translation.getClient'));
+      expect(translate, contains('TranslatorOptions.Builder()'));
+      expect(translate, contains('downloadModelIfNeeded'));
+      expect(translate, contains('CountDownLatch'),
+          reason: 'translate chặn trên executor thread, không main');
+      expect(asr, contains('CabinNativeTranslate'));
+      expect(asr, contains('onPair'));
+      expect(asr, contains('entry.put("tgt"'),
+          reason: 'journal native phải ghi cả bản dịch');
+      expect(asr, contains('post.shutdown()'),
+          reason: 'close chờ hàng đợi translate/journal chạy xong mới đóng file');
+      // P3 — system TTS + anti-feedback ghi im lặng.
+      expect(tts, contains('TextToSpeech'));
+      expect(tts, contains('UtteranceProgressListener'));
+      expect(tts, contains('QUEUE_ADD'));
+      expect(asr, contains('tts?.speak(tgt)'));
+      expect(service, contains('CabinNativeTranslate.create'));
+      expect(service, contains('awaitNativeTts'));
+      expect(service, contains('headlessTtsSpeaking'));
+      expect(service, contains('sink.write(ByteArray(count), count)'),
+          reason: 'anti-feedback: ghi im lặng giữ offset, bỏ feed ASR');
+      expect(service, contains('headlessTts?.shutdown()'));
+      // Config Dart: cờ tts theo dubbing; gradle: dependency ML Kit.
+      final stts = File('lib/features/cabin/services/stts_cabin_service.dart')
+          .readAsStringSync();
+      expect(stts, contains("'tts': _isDubbingEnabled"));
+      final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+      expect(gradle, contains('com.google.mlkit:translate'));
+      // CI stub ML Kit (mỗi file Kotlin một package).
+      final ci = File('.github/workflows/cabin-android-native.yml')
+          .readAsStringSync();
+      expect(ci, contains('GmsTasksStub.kt'));
+      expect(ci, contains('MlKitTranslateStub.kt'));
+      expect(ci, contains('CabinNativeTranslate.kt'));
+      expect(ci, contains('CabinNativeTts.kt'));
+    });
+
     test('Dart revive: phiên audio-only recovered qua save sheet', () {
       final stts = File(
           'lib/features/cabin/services/stts_cabin_service.dart')

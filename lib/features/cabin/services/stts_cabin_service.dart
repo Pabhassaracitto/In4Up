@@ -814,6 +814,9 @@ class SttsCabinService extends ChangeNotifier {
       final config = <String, dynamic>{
         'language': sourceLanguage,
         'targetLang': _targetLanguage,
+        // CABIN-BG-RESUME-001 P3 — TTS native đọc bản dịch khi thu ngầm
+        // (khớp cài đặt dubbing của phiên; dịch native P2 luôn bật).
+        'tts': _isDubbingEnabled,
         if (paths != null) ...{
           'encoder': paths.encoder,
           'decoder': paths.decoder,

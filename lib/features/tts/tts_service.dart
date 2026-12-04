@@ -1481,8 +1481,14 @@ class TtsService extends ChangeNotifier {
       if (isStaleEpoch(epoch)) return;
       _isLoading = false;
       _safeNotify();
-      if (!await _playFile(preview.path, epoch, 'VieNeu-TTS · $resolved',
-          playbackSpeed: 1.0) && !isStaleEpoch(epoch)) {
+      if (!await _playFile(
+            preview.path,
+            epoch,
+            'VieNeu-TTS · $resolved',
+            playbackSpeed: 1.0,
+            spokenText: 'Xin chào, đây là giọng đọc tiếng Việt của VieNeu.',
+          ) &&
+          !isStaleEpoch(epoch)) {
         throw StateError(_error ?? 'VieNeu-TTS audio playback failed');
       }
     } finally {
@@ -1514,6 +1520,15 @@ class TtsService extends ChangeNotifier {
         isEpochValid: () => !isStaleEpoch(epoch) && !_stopRequested,
         speed: _speed,
       );
+      _offlineEngine.onWordBoundary = (_, startOffset, endOffset, word) {
+        if (isStaleEpoch(epoch) || _stopRequested) return;
+        TtsLipSyncCoordinator.instance.onRealtimeWordBoundary(
+          epoch: epoch,
+          startOffset: startOffset,
+          endOffset: endOffset,
+          word: word,
+        );
+      };
       await _offlineEngine.speakDirect(
         voiceId: voice,
         voiceLocale: voiceLocale,
@@ -2244,6 +2259,7 @@ class TtsService extends ChangeNotifier {
           epoch: epoch,
           isEpochValid: () => !isStaleEpoch(epoch) && !_stopRequested,
           positionStream: _audioPlayer.positionStream,
+          durationStream: _audioPlayer.durationStream,
           filePath: filePath,
           mediaDurationMs: loadedDuration?.inMilliseconds,
           speed: effectiveSpeed,
@@ -2286,6 +2302,7 @@ class TtsService extends ChangeNotifier {
           epoch: epoch,
           isEpochValid: () => !isStaleEpoch(epoch) && !_stopRequested,
           positionStream: _audioPlayer.positionStream,
+          durationStream: _audioPlayer.durationStream,
           mediaDurationMs: loadedDuration?.inMilliseconds,
           speed: _speed,
           audioId: url,

@@ -1841,3 +1841,14 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | source/study app 47414126533 + 47414163285 success 6/6 trên `088ee08`; refresh lên 251e `caa7e8b` (`7346a42`), giữ Design guard và bảng màu. App/test tree giống bản xanh; chờ fresh integrated checks/review/native QA, không release.
 
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | `b71d175` fresh app 47416595846/47416604189 success 6/6 và docs/design guards xanh; tiếp tục refresh 251e `54a5d2e` để giữ dictionary media mới. ADR Sara chuyển 0081 (0080 đã thuộc từ điển), pack 4456×8; combined CI/review/native QA còn mở.
+
+
+### PLAN-065 — Sara Streamer Cam PiP, Khẩu Hình Thực Tế & Cử Chỉ Đồng Hành Ngoại Tuyến (owner 2026-11-30)
+- Nguồn: owner phản hồi: (1) nhân vật hiện quá nhỏ (đặc biệt trên màn hình Windows rộng), cần phóng lớn thông minh kiểu cửa sổ bình luận viên/streamer mà không che nội dung; (2) khẩu hình cần khớp lời nói thực tế kèm cử chỉ biểu cảm kiểu Grok chạy 100% offline nhẹ nhàng để người học không phải tải video nặng chỉ để xem miệng.
+- Trạng thái: doing — `ADR-0092`, code + unit/widget tests + i18n 8 locale hoàn tất trên nhánh `arena/b88f963c-in4up` (đã rebase lên `6e5eb3f` của `251e`); chờ tích hợp PR & QA thiết bị thật.
+- Phạm vi đã triển khai (0 KB asset mới):
+  - **Module 1 (Real-Life Lip-Sync Sync)**: `TieredTimingEngine.buildNaturalProsody` (độ dài sinh cơ học từng nhóm âm vị + nhịp nghỉ dấu câu + `ProsodicWordAnchor`), đồng hồ nội suy sub-frame `Stopwatch` 0-timer + bù trễ thị giác tự nhiên `+42 ms` (`LipSyncClock`), tự co giãn tổng thời lượng theo `AudioPlayer.durationStream` và bám ranh giới từ phần cứng `FlutterTts.setProgressHandler` (`onRealtimeWordBoundary`).
+  - **Module 2 (3D Mouth & Offline Grok-Style Companion Rig)**: `SaraExpressivePose` & `smoothArticulatoryRig` thuần Dart, vẽ môi 3D Cupid's bow + răng trên/dưới + lưỡi có chiều sâu + bặm môi `PP` / cắn môi `FF`, chớp mắt tự nhiên trên tọa độ mắt đo thực tế của cả 5 skin `.webp`, nghiêng/gật đầu 2.5D và đôi tay nổi `SaraCompanionGesturePainter` (0 `Ticker` khi nghỉ).
+  - **Module 3 (Streamer Cam PiP & Windows/Desktop Live Stage)**: `MascotStagePreference` (`orb` / `streamerM` / `streamerL` / `streamerXL`, tự nhân hệ số trên màn hình rộng Desktop/Windows, tự phóng khi nói `autoExpandWhenSpeaking`, nhìn xuyên `ghostPeek`), hỗ trợ hover chuột / click phải trên Windows, `MascotStreamerDock` kéo thả hút nam châm 4 góc, `showSaraLiveStageSheet` (cận cảnh HD + Mặt cắt lưỡi X-Ray + tua âm vị `PhonemeScrubber` + đọc chậm `0.65×`), cùng Hero Stage tự mở trên màn rộng & nút `🔊 Đọc` / `Khẩu hình` trong `MascotChatSheet` và `AiChatScreen`.
+- Lịch sử:
+  - 2026-11-30 | created→doing | agent `arena/b88f963c-in4up` | rebase nhánh lên `origin/arena/01a0251e-in4up` (`6e5eb3f`), triển khai Module 1–3 + `ADR-0092` + tối ưu phóng đại trên Windows Desktop + i18n 8 locale + bộ test hồi quy.

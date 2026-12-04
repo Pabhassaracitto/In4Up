@@ -10,9 +10,9 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **283** dòng; **142** xong, **115** đang làm, **22** đề xuất, **4** nghẽn (**98** thẻ chờ nghiệm thu máy).
-- **1089** file Dart; **448.585** dòng trong `lib/`; **537** file `*_test.dart`.
-- **113** file ADR; **59** mục trong PLAN; **26** bộ ARB; **656** key.
-- **30** module nghiệp vụ; **643 file** trong features; **7.822** dòng native; 18 workflow.
+- **1092** file Dart; **452.051** dòng trong `lib/`; **541** file `*_test.dart`.
+- **114** file ADR; **60** mục trong PLAN; **26** bộ ARB; **656** key.
+- **30** module nghiệp vụ; **646 file** trong features; **7.822** dòng native; 18 workflow.
 - Lộ trình: **115** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
@@ -87,9 +87,9 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Thẻ việc trên bảng | **283** dòng — ✅ **142** xong · 🔨 **115** đang làm · 📋 **22** đề xuất · 🚫 **4** nghẽn · ⏳ **98** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.36.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.0)** — **pre-release** (đã gỡ asset Windows: lỗi bố cục shell, xem `WIN-SHELL-001`); bản sửa là **1.36.1** |
 | Phiên bản trong `pubspec.yaml` | `1.36.1+41` (`versionCode 41` ⇒ cài đè được lên 1.36.0 / 1.35.0 / 1.34.0) |
-| Quyết định kiến trúc | **113** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0091 |
+| Quyết định kiến trúc | **114** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0091 |
 | Kế hoạch đã tiếp nhận | **58** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1089** file Dart · **448.585** dòng trong `lib/` · **537** file `*_test.dart` |
+| Quy mô mã nguồn | **1092** file Dart · **452.051** dòng trong `lib/` · **541** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (18 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release) |
@@ -437,20 +437,20 @@ flowchart TB
 
 | Đường dẫn | Chứa gì |
 |---|---|
-| `lib/screens/` | Vỏ app, năm tab, các chế độ Studio, tools, cài đặt — **190 file** |
-| `lib/features/` | **30** module nghiệp vụ độc lập — **594 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
-| `lib/knowledge/` | Model tri thức MVA + sáu trục, kho ôn tập, điểm chú ý, grounding — **35 file** |
-| `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **35 file** |
-| `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **16 file** |
-| `lib/core/` | Danh mục 26 ngôn ngữ, hệ responsive, runtime i18n — **13 file** |
+| `lib/screens/` | Vỏ app, năm tab, các chế độ Studio, tools, cài đặt — **646 file** |
+| `lib/features/` | **30** module nghiệp vụ độc lập — **646 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/knowledge/` | Model tri thức MVA + sáu trục, kho ôn tập, điểm chú ý, grounding — **646 file** |
+| `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **646 file** |
+| `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **646 file** |
+| `lib/core/` | Danh mục 26 ngôn ngữ, hệ responsive, runtime i18n — **646 file** |
 | `lib/l10n/` | 26 bộ ARB × **656** key + bản localizations sinh ra |
 | `lib/ffi/`, `lib/native/`, `native/` | Binding và mã C++ UltraTimeStretch (**vùng bảo vệ**) · **7.822** dòng C/C++ tự viết |
 | `packages/` | `in4up_core`, `in4up_stt`, `in4up_ai` — cộng hai package `vipsound_*` legacy đã loại khỏi analyze |
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **58** kế hoạch, **113** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **537** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **58** kế hoạch, **114** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `test/`, `tool/`, `scripts/` | **541** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

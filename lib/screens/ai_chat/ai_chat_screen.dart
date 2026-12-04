@@ -15,7 +15,10 @@ import 'ai_model_options_sheet.dart';
 import 'package:provider/provider.dart';
 
 import '../../features/mascot/mascot_skin_preference.dart';
+import '../../features/mascot/mascot_stage_preference.dart';
 import '../../features/mascot/widgets/mascot_avatar.dart';
+import '../../features/mascot/widgets/sara_live_stage_sheet.dart';
+import '../../features/tts/tts_service.dart';
 import '../../features/understand_ai/understand_ai_context.dart';
 import 'ai_chat_markdown.dart';
 
@@ -53,6 +56,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   void initState() {
     super.initState();
     MascotSkinPreference.instance.load();
+    MascotStagePreference.instance.load();
     // P1-1 (OPT-001): AI init lazy — kích hoạt khi mở màn AI Chat (trước đây
     // chạy eager ở main.dart). initializeAsync() idempotent — no-op nếu đã
     // init; sendMessage cũng tự await init nếu người dùng gửi ngay.
@@ -206,6 +210,16 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
               )
             : null,
         actions: [
+          IconButton(
+            key: const Key('ai-mascot-stage-button'),
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            tooltip: context.uiText('Khung cận cảnh khẩu hình Sara'),
+            onPressed: () => showSaraLiveStageSheet(context),
+            icon: const Icon(Icons.face_rounded, size: 21),
+          ),
           IconButton(
             key: const Key('ai-mascot-skin-button'),
             constraints: const BoxConstraints(
@@ -825,7 +839,12 @@ class _EmptyChat extends StatelessWidget {
                 message: context.uiText('Đổi diện mạo linh vật'),
                 child: GestureDetector(
                   onTap: () => showMascotSkinPickerSheet(context),
-                  child: const MascotAvatar(size: 76),
+                  onLongPress: () => showSaraLiveStageSheet(context),
+                  child: MascotAvatar(
+                    size: 108,
+                    circularClip: false,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -1102,27 +1121,73 @@ class _MessageBubble extends StatelessWidget {
               children: [
                 _AssistantMarkdownBody(text: display),
                 const SizedBox(height: 6),
-                IconButton(
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: display));
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        behavior: SnackBarBehavior.floating,
-                        content: Text(context.uiText('Đã sao chép')),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!message.isError && display.trim().isNotEmpty) ...[
+                      IconButton(
+                        onPressed: () {
+                          unawaited(TtsService().speak(display));
+                        },
+                        tooltip: context.uiText('Đọc'),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: AppSpacing.minTouchTarget,
+                          minHeight: AppSpacing.minTouchTarget,
+                        ),
+                        iconSize: 16,
+                        icon: const Icon(
+                          Icons.volume_up_rounded,
+                          size: 16,
+                          color: AppColors.jade,
+                        ),
                       ),
-                    );
-                  },
-                  tooltip: context.uiText('Sao chép'),
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: AppSpacing.minTouchTarget,
-                    minHeight: AppSpacing.minTouchTarget,
-                  ),
-                  iconSize: 16,
-                  icon: const Icon(Icons.copy_rounded,
-                      size: 16, color: Colors.white54),
+                      IconButton(
+                        onPressed: () {
+                          showSaraLiveStageSheet(
+                            context,
+                            initialText: display,
+                          );
+                        },
+                        tooltip: context.uiText('Khẩu hình'),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: AppSpacing.minTouchTarget,
+                          minHeight: AppSpacing.minTouchTarget,
+                        ),
+                        iconSize: 16,
+                        icon: const Icon(
+                          Icons.face_rounded,
+                          size: 16,
+                          color: Colors.white60,
+                        ),
+                      ),
+                    ],
+                    IconButton(
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: display));
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            behavior: SnackBarBehavior.floating,
+                            content: Text(context.uiText('Đã sao chép')),
+                          ),
+                        );
+                      },
+                      tooltip: context.uiText('Sao chép'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: AppSpacing.minTouchTarget,
+                        minHeight: AppSpacing.minTouchTarget,
+                      ),
+                      iconSize: 16,
+                      icon: const Icon(Icons.copy_rounded,
+                          size: 16, color: Colors.white54),
+                    ),
+                  ],
                 ),
               ],
             ),

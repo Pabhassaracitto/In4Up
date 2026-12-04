@@ -31,6 +31,37 @@ class WordTiming {
   });
 }
 
+/// Mốc neo từ gắn với vị trí ký tự trong văn bản gốc để khóa pha thời gian thực
+/// khi `FlutterTts.setProgressHandler(text, start, end, word)` bắn sự kiện.
+class ProsodicWordAnchor {
+  final String word;
+  final int charStart;
+  final int charEnd;
+  final int timelineStartMs;
+  final int timelineEndMs;
+
+  const ProsodicWordAnchor({
+    required this.word,
+    required this.charStart,
+    required this.charEnd,
+    required this.timelineStartMs,
+    required this.timelineEndMs,
+  });
+}
+
+/// Kết quả dựng timeline ngữ điệu tự nhiên (kèm bảng neo từ & chuỗi âm vị phẳng).
+class ProsodicTimelineResult {
+  final VisemeTimeline timeline;
+  final List<PhonemeViseme> phonemes;
+  final List<ProsodicWordAnchor> wordAnchors;
+
+  const ProsodicTimelineResult({
+    required this.timeline,
+    required this.phonemes,
+    required this.wordAnchors,
+  });
+}
+
 /// Engine timing phân tầng.
 class TieredTimingEngine {
   TieredTimingEngine._();
@@ -57,6 +88,9 @@ class TieredTimingEngine {
 
   /// Thời lượng ước lượng mỗi âm vị ở Tầng C (ms, tốc độ 1.0).
   static const int kClauseMsPerPhoneme = 130;
+
+  /// Nhịp âm vị hội thoại tự nhiên ngoài đời thực (~13 âm vị/giây ở 1.0×).
+  static const int kNaturalSpeechMsPerPhoneme = 76;
 
   /// Ngưỡng khoảng lặng tối thiểu để thành `sil` ở Tầng A (ms).
   static const int kMinPauseMs = 150;
@@ -657,6 +691,235 @@ class TieredTimingEngine {
       durationMs: durationMs,
       provenance: LipSyncProvenance.clauseIllustrative,
       events: smoothed,
+    );
+  }
+
+  // ── Ngữ điệu hội thoại tự nhiên (Edge MP3 / URL stream / System TTS) ──
+
+  static final RegExp _kWordTokenPattern =
+      RegExp(r"[\p{L}\p{N}']+|[.,!?;:—–\n]+", unicode: true);
+
+  /// Dựng timeline ngữ điệu tự nhiên như người nói thật:
+  ///   * Chèn khoảng khép miệng lấy hơi (`VisemeId.sil`) tại dấu `,`, `;`, `.`,
+  ///     `!`, `?`, xuống dòng và đệm đầu/cuối file neural MP3.
+  ///   * Phân bổ độ mở/thời lượng theo sinh cơ học âm tiết (nguyên âm mở dài,
+  ///     phụ âm tắc ngắn sắc nét, Coarticulator bảo toàn ≥60 ms cho PP/FF/TH).
+  ///   * Khi biết [targetDurationMs] từ `AudioPlayer`, co giãn (time-warp) chính
+  ///     xác toàn bộ timeline khớp tới từng mili-giây của file âm thanh thật.
+  ///   * Xuất kèm [ProsodicWordAnchor] để `FlutterTts.setProgressHandler` nhảy
+  ///     pha tức thì vào từng từ đang phát (0 ms trôi tích lũy).
+  static ProsodicTimelineResult buildNaturalProsody({
+    required String text,
+    required String locale,
+    required List<PhonemeViseme> Function(String word) mapWord,
+    required String audioId,
+    int? targetDurationMs,
+    double speed = 1.0,
+    bool includeMediaPadding = false,
+  }) {
+    final speedFactor = 1.0; // timebase của timeline là thời gian nội dung gốc
+    final rawSegments = <({
+      VisemeId viseme,
+      double rawMs,
+      ArticulatoryMeta? meta,
+      int? wordIdx,
+    })>[];
+    final allPhonemes = <PhonemeViseme>[];
+    final wordMeta = <({String word, int charStart, int charEnd})>[];
+
+    if (includeMediaPadding) {
+      rawSegments.add((
+        viseme: VisemeId.sil,
+        rawMs: 36.0,
+        meta: null,
+        wordIdx: null,
+      ));
+    }
+
+    for (final match in _kWordTokenPattern.allMatches(text)) {
+      final token = match.group(0) ?? '';
+      if (token.isEmpty) continue;
+
+      final firstCode = token.codeUnitAt(0);
+      final isPunct = token.contains('.') ||
+          token.contains('!') ||
+          token.contains('?') ||
+          token.contains('\n') ||
+          token.contains(',') ||
+          token.contains(';') ||
+          token.contains(':') ||
+          token.contains('—') ||
+          token.contains('–') ||
+          firstCode == 0x0A;
+
+      if (isPunct && !RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(token)) {
+        final double pauseMs;
+        if (token.contains('.') ||
+            token.contains('!') ||
+            token.contains('?') ||
+            token.contains('\n')) {
+          pauseMs = 235.0;
+        } else if (token.contains(';') ||
+            token.contains(':') ||
+            token.contains('—') ||
+            token.contains('–')) {
+          pauseMs = 180.0;
+        } else {
+          pauseMs = 135.0;
+        }
+        rawSegments.add((
+          viseme: VisemeId.sil,
+          rawMs: pauseMs * speedFactor,
+          meta: null,
+          wordIdx: null,
+        ));
+        continue;
+      }
+
+      final mapped = mapWord(token);
+      if (mapped.isEmpty) continue;
+
+      final wIdx = wordMeta.length;
+      wordMeta.add((
+        word: token,
+        charStart: match.start,
+        charEnd: match.end,
+      ));
+
+      for (var i = 0; i < mapped.length; i++) {
+        final pv = mapped[i];
+        allPhonemes.add(pv);
+        final baseMs = switch (pv.viseme) {
+          VisemeId.aa ||
+          VisemeId.e ||
+          VisemeId.ih ||
+          VisemeId.oh ||
+          VisemeId.ou =>
+            84.0,
+          VisemeId.ch || VisemeId.ss || VisemeId.ff || VisemeId.th => 68.0,
+          VisemeId.nn || VisemeId.rr => 62.0,
+          VisemeId.pp || VisemeId.dd || VisemeId.kk => 56.0,
+          VisemeId.sil => 110.0,
+        };
+        // Âm cuối câu/từ ngân nhẹ tự nhiên (phrase-final lengthening).
+        final lengthen = (i == mapped.length - 1) ? 1.12 : 1.0;
+        rawSegments.add((
+          viseme: pv.viseme,
+          rawMs: baseMs * lengthen * speedFactor,
+          meta: pv.meta,
+          wordIdx: wIdx,
+        ));
+      }
+    }
+
+    if (includeMediaPadding && rawSegments.isNotEmpty) {
+      rawSegments.add((
+        viseme: VisemeId.sil,
+        rawMs: 52.0,
+        meta: null,
+        wordIdx: null,
+      ));
+    }
+
+    if (rawSegments.isEmpty || allPhonemes.isEmpty) {
+      final fallbackDur = math.max(0, targetDurationMs ?? 0);
+      return ProsodicTimelineResult(
+        timeline: VisemeTimeline(
+          locale: locale,
+          audioId: audioId,
+          durationMs: fallbackDur,
+          provenance: LipSyncProvenance.clauseIllustrative,
+          events: fallbackDur > 0
+              ? [
+                  VisemeEvent(
+                    startMs: 0,
+                    endMs: fallbackDur,
+                    viseme: VisemeId.sil,
+                  ),
+                ]
+              : const [],
+        ),
+        phonemes: const [],
+        wordAnchors: const [],
+      );
+    }
+
+    final rawTotalMs =
+        rawSegments.fold<double>(0.0, (sum, seg) => sum + seg.rawMs);
+    // Nếu không có targetDurationMs (ví dụ Offline TTS chạy bằng Timer theo
+    // thời gian thực), dùng thời lượng tự nhiên chia cho tốc độ đọc `speed`.
+    final effectiveSpeed = speed.clamp(0.35, 2.8);
+    final desiredTotalMs = (targetDurationMs != null && targetDurationMs > 40)
+        ? targetDurationMs
+        : math.max(80, (rawTotalMs / effectiveSpeed).round());
+
+    final scale = rawTotalMs > 0 ? desiredTotalMs / rawTotalMs : 1.0;
+
+    final events = <VisemeEvent>[];
+    final wordStartMs = List<int?>.filled(wordMeta.length, null);
+    final wordEndMs = List<int?>.filled(wordMeta.length, null);
+
+    var cursor = 0;
+    for (var i = 0; i < rawSegments.length; i++) {
+      final seg = rawSegments[i];
+      final isLast = i == rawSegments.length - 1;
+      final len = isLast
+          ? math.max(1, desiredTotalMs - cursor)
+          : math.max(1, (seg.rawMs * scale).round());
+      final end = math.min(desiredTotalMs, cursor + len);
+      if (end > cursor) {
+        events.add(VisemeEvent(
+          startMs: cursor,
+          endMs: end,
+          viseme: seg.viseme,
+          meta: seg.meta,
+        ));
+        final wIdx = seg.wordIdx;
+        if (wIdx != null) {
+          wordStartMs[wIdx] ??= cursor;
+          wordEndMs[wIdx] = end;
+        }
+        cursor = end;
+      }
+    }
+
+    if (cursor < desiredTotalMs && events.isNotEmpty) {
+      final last = events.removeLast();
+      events.add(VisemeEvent(
+        startMs: last.startMs,
+        endMs: desiredTotalMs,
+        viseme: last.viseme,
+        weight: last.weight,
+        meta: last.meta,
+      ));
+    }
+
+    final anchors = <ProsodicWordAnchor>[];
+    for (var w = 0; w < wordMeta.length; w++) {
+      final s = wordStartMs[w];
+      final e = wordEndMs[w];
+      if (s != null && e != null && e > s) {
+        anchors.add(ProsodicWordAnchor(
+          word: wordMeta[w].word,
+          charStart: wordMeta[w].charStart,
+          charEnd: wordMeta[w].charEnd,
+          timelineStartMs: s,
+          timelineEndMs: e,
+        ));
+      }
+    }
+
+    final smoothed = Coarticulator.apply(events);
+    return ProsodicTimelineResult(
+      timeline: VisemeTimeline(
+        locale: locale,
+        audioId: audioId,
+        durationMs: desiredTotalMs,
+        provenance: LipSyncProvenance.clauseIllustrative,
+        events: smoothed,
+      ),
+      phonemes: List.unmodifiable(allPhonemes),
+      wordAnchors: List.unmodifiable(anchors),
     );
   }
 }

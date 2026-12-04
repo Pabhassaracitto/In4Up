@@ -25,6 +25,11 @@ class OfflineTtsEngine extends TtsEngine {
   bool _paused = false;
   int _playGeneration = 0;
 
+  /// Callback mốc từ thời gian thực từ OS (`FlutterTts.setProgressHandler`) để
+  /// khóa pha khẩu hình Sara đúng từng từ đang đọc (Tầng B — 0 ms trôi).
+  void Function(String text, int startOffset, int endOffset, String word)?
+      onWordBoundary;
+
   @override
   String get name => 'Offline TTS';
 
@@ -53,6 +58,11 @@ class OfflineTtsEngine extends TtsEngine {
     try {
       await _tts.setVolume(1.0);
       await _tts.awaitSpeakCompletion(true);
+      _tts.setProgressHandler(
+        (String text, int startOffset, int endOffset, String word) {
+          onWordBoundary?.call(text, startOffset, endOffset, word);
+        },
+      );
       _initialized = true;
     } catch (e) {
       debugPrint('OfflineTTS init error: $e');

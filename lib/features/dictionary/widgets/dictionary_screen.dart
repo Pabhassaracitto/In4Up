@@ -24,7 +24,10 @@ import 'dart:async';
 // `Text` tự dịch + `context.uiText`. Import cả hai ⇒ `Text` mơ hồ
 // (ambiguous_import) — lỗi CI đã gặp (run 40570682412).
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/foundation.dart' show visibleForTesting, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../tts/tts_service.dart';
@@ -34,18 +37,28 @@ import '../services/dict_history.dart';
 import '../services/dict_text_cleaner.dart';
 import '../services/dictionary_service.dart';
 import 'dict_definition_view.dart';
+import 'dict_lookup_notice.dart';
+import 'dict_source_entries.dart';
 import 'dict_manager_screen.dart';
 import 'dict_pack_screen.dart';
+import 'dict_bubble_settings.dart';
 
 class DictionaryScreen extends StatefulWidget {
   /// Từ cần tra ngay khi mở (từ link, từ bong bóng, từ "Open with In4Up").
   final String? initialQuery;
+  final String? initialDictId;
 
   /// Nơi mở màn này — chỉ để ghi nhật ký/lịch sử, KHÔNG đổi cách hiển thị.
   /// `home` · `pdf` · `read` · `deep_link` · `file` · `bubble` · `unknown`.
   final String? source;
 
-  const DictionaryScreen({super.key, this.initialQuery, this.source});
+  @visibleForTesting
+  final Future<List<DictInfo>> Function()? loadDictionariesForTest;
+  @visibleForTesting
+  final Future<DictLookupReport> Function(String, String?, int)? lookupForTest;
+
+  const DictionaryScreen({super.key, this.initialQuery, this.initialDictId, this.source,
+    this.loadDictionariesForTest, this.lookupForTest});
 
   /// ĐIỂM VÀO DUY NHẤT của màn Từ điển (ADR-0018).
   ///
@@ -55,16 +68,17 @@ class DictionaryScreen extends StatefulWidget {
     BuildContext context, {
     String? query,
     String? source,
+    String? dictId,
   }) {
-    return Navigator.of(context).push(route(query: query, source: source));
+    return Navigator.of(context).push(route(query: query, source: source, dictId: dictId));
   }
 
   /// Route dùng chung — cho nơi **không có `BuildContext` bên dưới Navigator**
   /// (cầu nối link `DictDeepLinkRouter` chỉ có `navigatorKey.currentState`).
   /// Vẫn là một định nghĩa màn hình duy nhất, không nhân đôi UI.
-  static Route<void> route({String? query, String? source}) {
+  static Route<void> route({String? query, String? source, String? dictId}) {
     return MaterialPageRoute<void>(
-      builder: (_) => DictionaryScreen(initialQuery: query, source: source),
+      builder: (_) => DictionaryScreen(initialQuery: query, initialDictId: dictId, source: source),
     );
   }
 
@@ -73,8 +87,8 @@ class DictionaryScreen extends StatefulWidget {
 }
 
 class _DictionaryScreenState extends State<DictionaryScreen> {
-  static const Color _bg = Color(0xFF080B1A);
-  static const Color _surface = Color(0xFF111827);
+  static const Color _bg = AppColors.bgBase;
+  static const Color _surface = AppColors.surfaceElevated;
   static const Color _accent = Color(0xFF2196F3);
   static const Color _accentLight = Color(0xFF64B5F6);
 
@@ -100,6 +114,9 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   bool _loadingDicts = true;
   bool _searching = false;
   bool _submitted = false;
+  int _searchGeneration = 0;
+  int _lookupLimit = DictionaryService.lookupPageSize;
+  DictLookupReport? _lookupReport;
 
   /// Đang gõ (chưa bấm tra) ⇒ hiện gợi ý thay vì kết quả.
   bool _typing = false;
@@ -112,6 +129,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   @override
   void dispose() {
+    _searchGeneration++;
     _debounce?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
@@ -124,6 +142,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   Future<void> _bootstrap() async {
     await _loadDicts();
     await _loadHistory();
+    if (!mounted) return;
+    final dictId = widget.initialDictId;
+    if (dictId != null && _dicts.any((dict) => dict.id == dictId)) {
+      _selectedDictId = dictId;
+    }
     final initial = (widget.initialQuery ?? '').trim();
     if (initial.isNotEmpty) {
       _searchController.text = initial;
@@ -136,8 +159,14 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   Future<void> _loadDicts() async {
     try {
-      await DictionaryService.instance.ensureInitialized();
-      final dicts = DictionaryService.instance.enabledDictionaries;
+      final load = widget.loadDictionariesForTest;
+      final List<DictInfo> dicts;
+      if (load != null) {
+        dicts = await load();
+      } else {
+        await DictionaryService.instance.ensureInitialized();
+        dicts = DictionaryService.instance.enabledDictionaries;
+      }
       if (!mounted) return;
       setState(() {
         _dicts = dicts;
@@ -199,7 +228,10 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   // ── Tìm & tra ───────────────────────────────────────────────────────────
 
   void _onTextChanged(String value) {
+    _searchGeneration++;
     _debounce?.cancel();
+    _searching = false;
+    _submitted = false;
     final query = value.trim();
     if (query.isEmpty) {
       setState(() {
@@ -233,32 +265,40 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     }
   }
 
-  Future<void> _submit(String raw) async {
+  Future<void> _submit(String raw, {int limit = DictionaryService.lookupPageSize}) async {
     final word = DictHistory.normalize(raw);
     if (word.isEmpty) return;
     _debounce?.cancel();
+    final generation = ++_searchGeneration;
     _searchFocus.unfocus();
     setState(() {
       _query = word;
+      _lookupLimit = limit;
       _submitted = true;
       _typing = false;
       _suggestions = const <String>[];
       _searching = true;
+      _entries = const <DictEntry>[];
+      _merged = null;
+      _lookupReport = null;
     });
     if (_searchController.text != word) _searchController.text = word;
 
-    List<DictEntry> entries = const <DictEntry>[];
+    DictLookupReport report;
     try {
-      entries = await DictionaryService.instance.lookup(
-        word,
-        dictId: _selectedDictId,
-      );
+      final lookup = widget.lookupForTest;
+      report = lookup == null
+          ? await DictionaryService.instance.lookupWithReport(word, dictId: _selectedDictId, limitPerSource: limit)
+          : await lookup(word, _selectedDictId, limit);
     } catch (_) {
-      entries = const <DictEntry>[];
+      report = DictLookupReport(entries: const [],
+        failedSources: _dicts.map((d) => d.name).toList());
     }
-    if (!mounted) return;
+    if (!mounted || generation != _searchGeneration) return;
+    final entries = report.entries;
     setState(() {
       _entries = entries;
+      _lookupReport = report;
       _merged = entries.isEmpty ? null : _merge(entries);
       _searching = false;
     });
@@ -287,11 +327,14 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   }
 
   void _clearSearch() {
+    _searchGeneration++;
     _debounce?.cancel();
     _searchController.clear();
     setState(() {
       _typing = false;
       _submitted = false;
+      _searching = false;
+      _lookupReport = null;
       _query = '';
       _entries = const <DictEntry>[];
       _merged = null;
@@ -356,10 +399,23 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: màn này cũng theo công tắc gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: glassOn ? Colors.transparent : _bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0B1120),
+        backgroundColor: glassOn
+            ? Colors.transparent
+            : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
+
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: _accent),
@@ -370,6 +426,13 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            IconButton(
+              tooltip: context.uiText('Bong bóng tra từ'),
+              icon: const Icon(Icons.chat_bubble_outline, color: _accent),
+              onPressed: () => showDialog<void>(context: context,
+                builder: (_) => const DictBubbleSettings()),
+            ),
           IconButton(
             tooltip: context.uiText('Tải bộ từ điển'),
             icon: const Icon(Icons.cloud_download_outlined, color: _accent),
@@ -383,14 +446,17 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
-          _buildSearchBar(),
-          if (_dicts.length > 1) _buildDictFilter(),
-          if (_searching)
-            const LinearProgressIndicator(minHeight: 2, color: _accent),
-          Expanded(child: _buildBody()),
-        ],
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: Column(
+          children: [
+            _buildSearchBar(),
+            if (_dicts.length > 1) _buildDictFilter(),
+            if (_searching)
+              const LinearProgressIndicator(minHeight: 2, color: _accent),
+            Expanded(child: _buildBody()),
+          ],
+        ),
       ),
     );
   }
@@ -513,8 +579,25 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     if (_searching && _merged == null) {
       return const Center(child: CircularProgressIndicator(color: _accent));
     }
-    if (_merged == null || _merged!.isEmpty) return _buildNotFound();
-    return _buildResult();
+    final notice = _lookupReport;
+    final result = _merged == null || _entries.isEmpty
+        ? (notice != null && notice.failedSources.isNotEmpty
+            ? const SizedBox.shrink() : _buildNotFound())
+        : _buildResult();
+    if (notice == null || (notice.failedSources.isEmpty && notice.truncatedSources.isEmpty)) {
+      return result;
+    }
+    return Column(children: [
+      DictLookupNotice(report: notice),
+      if (notice.truncatedSources.isNotEmpty &&
+          _lookupLimit < DictionaryService.maxLookupRecordsPerSource)
+        TextButton.icon(
+          onPressed: () => _submit(_query, limit: _lookupLimit + DictionaryService.lookupPageSize),
+          icon: const Icon(Icons.expand_more),
+          label: Text(context.uiText('Tải thêm kết quả')),
+        ),
+      Expanded(child: result),
+    ]);
   }
 
   // ── Trạng thái: chưa có bộ từ điển ──────────────────────────────────────
@@ -526,7 +609,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.menu_book_outlined, size: 64, color: Colors.grey[800]),
+            Icon(Icons.menu_book_outlined, size: 64, color: AppColors.textMuted),
             const SizedBox(height: 16),
             Text(
               context.uiText('Chưa có từ điển nào'),
@@ -689,7 +772,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           children: [
-            Icon(Icons.search_off, size: 48, color: Colors.grey[800]),
+            Icon(Icons.search_off, size: 48, color: AppColors.textMuted),
             const SizedBox(height: 12),
             Text(
               context.uiText('Không tìm thấy "$_query"'),
@@ -874,6 +957,12 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           groups: merged.groups,
           compact: false,
           accentColor: _accentLight,
+        ),
+        DictSourceEntries(
+          entries: _entries,
+          initiallyExpanded: merged.isEmpty,
+          onLookupWord: (word, dictId) => DictionaryScreen.open(
+            context, query: word, source: 'dictionary_entry', dictId: dictId),
         ),
         if (sources.isNotEmpty) ...[
           const SizedBox(height: 22),

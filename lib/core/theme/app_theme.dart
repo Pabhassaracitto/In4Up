@@ -1,0 +1,241 @@
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+import 'app_glass.dart';
+import 'app_radius.dart';
+import 'app_typography.dart';
+import 'design_tokens.dart';
+
+export 'app_colors.dart';
+export 'app_glass.dart';
+export 'glass_modal.dart';
+export 'glass_scaffold_surface.dart';
+export 'app_radius.dart';
+export 'app_spacing.dart';
+export 'app_typography.dart';
+export 'design_tokens.dart';
+
+/// Unified In4Up ThemeData wired to the 3-tier Apple Dark Mode token system.
+///
+/// GLASS-SYNC-001 (owner 2026-11-24) — theme nay nhận cờ [glass]: khi bật
+/// «Hiệu ứng gương», mọi bề mặt theme-level (Scaffold, AppBar, Drawer, Bottom
+/// sheet, Dialog, SnackBar, Card) chuyển sang bộ token Sara Jade
+/// (`#06121E` nền · `#0B1B2B` kính chìm · `#12283C` kính nổi · `#53D6BD`
+/// viền ngọc) với alpha ĐẶC (không trong suốt) làm sàn tối — còn hiệu ứng
+/// blur/ánh gương do `AppleGlassSurface` vẽ thêm ở từng bề mặt.
+///
+/// Nhờ vậy bất kỳ widget nào còn dùng `Theme.of(context).colorScheme.surface`
+/// hoặc `showDialog` mặc định cũng tự về đúng bảng màu, không còn mảng sáng
+/// sau lưng chữ trắng.
+abstract final class AppTheme {
+  /// [glass] = true khi người dùng bật hiệu ứng gương (`AppGlassSettings`).
+  static ThemeData dark({bool glass = false}) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: glass ? AppColors.jade : AppColors.accentPrimary,
+      brightness: Brightness.dark,
+      surface: AppColors.bgBase,
+      surfaceContainerLow: AppColors.bgBase,
+      surfaceContainer: AppColors.surfaceElevated,
+      surfaceContainerHigh: AppColors.surfaceModal,
+      surfaceContainerHighest: AppColors.glassCard,
+      onSurface: AppColors.ivory,
+      onSurfaceVariant: AppColors.textMuted,
+      outlineVariant: glass ? AppColors.borderJade : AppColors.borderSubtle,
+      primary: glass ? AppColors.jade : AppColors.accentPrimary,
+      // onPrimary TÍNH từ nền chứ không đoán: nền jade (#53D6BD) cần chữ tối
+      // (11.7:1), chữ trắng chỉ 1.79:1 — trước đây để `Colors.white` nên nút
+      // tô đặc gần như không đọc được.
+      onPrimary: glass ? AppColors.glassDeep : Colors.black,
+      secondary: glass ? AppColors.jadeSoft : null,
+      tertiary: glass ? AppColors.gold : null,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: AppColors.bgBase,
+      canvasColor: AppColors.bgBase,
+      colorScheme: scheme,
+      textTheme: DesignTokens.textTheme(),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      appBarTheme: AppBarTheme(
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        backgroundColor: AppColors.surfaceElevated,
+        foregroundColor: AppColors.ivory,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+        iconTheme: IconThemeData(
+          color: glass ? AppColors.jade : AppColors.ivory,
+          size: 22,
+        ),
+      ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: AppColors.surfaceModal,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: glass
+            ? const RoundedRectangleBorder(
+                side: BorderSide(color: AppColors.borderJade, width: 1),
+              )
+            : null,
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.surfaceElevated,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.cardBorder,
+          side: BorderSide(
+            color: glass ? AppColors.borderJade : AppColors.borderSubtle,
+          ),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: glass ? Colors.transparent : AppColors.surfaceModal,
+        modalBackgroundColor:
+            glass ? Colors.transparent : AppColors.surfaceModal,
+        surfaceTintColor: Colors.transparent,
+        // Tay nắm ngọc bích khi bật gương, ẩn khi tắt (giữ hành vi cũ).
+        showDragHandle: glass,
+        dragHandleColor: AppColors.jade.withValues(alpha: 0.55),
+        dragHandleSize: const Size(40, 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.sheetTopBorder,
+          side: glass
+              ? const BorderSide(color: AppColors.borderJade, width: 1)
+              : BorderSide.none,
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surfaceModal,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.cardBorder,
+          side: BorderSide(
+            color: glass ? AppColors.borderJade : AppColors.borderStrong,
+          ),
+        ),
+        titleTextStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+        contentTextStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 13,
+          height: 1.45,
+        ),
+      ),
+      // GLASS-SYNC-001: tooltip trước đây dùng mặc định của Material — nền
+      // xám SÁNG với chữ trắng, đúng kiểu «gương sáng trùng chữ trắng» mà
+      // owner muốn dẹp. 324 chỗ dùng `tooltip:` trong app nên sửa ở theme là
+      // cách duy nhất phủ hết.
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: AppColors.glassCard,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: glass ? AppColors.borderJade : AppColors.borderStrong,
+          ),
+        ),
+        textStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: 12,
+          height: 1.3,
+        ),
+        waitDuration: const Duration(milliseconds: 500),
+      ),
+      // GLASS-SYNC-001: menu ngữ cảnh (PopupMenuButton) trước đây không có
+      // theme ⇒ dùng nền mặc định của Material, lệch hẳn bảng Sara. Nay theo
+      // cùng bề mặt nổi; bật gương ⇒ viền ngọc bích.
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.glassCard,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.cardBorder,
+          side: BorderSide(
+            color: glass ? AppColors.borderJade : AppColors.borderStrong,
+          ),
+        ),
+        textStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: 13,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.surfaceModal,
+        contentTextStyle: const TextStyle(
+          color: AppColors.ivory,
+          fontSize: AppTypography.subheadSize,
+          fontWeight: FontWeight.w500,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: glass ? AppColors.borderJade : AppColors.borderStrong,
+          ),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.surfaceElevated,
+        selectedColor: (glass ? AppColors.jade : AppColors.accentPrimary)
+            .withValues(alpha: 0.22),
+        side: BorderSide(
+          color: glass ? AppColors.borderJade : AppColors.borderSubtle,
+        ),
+        labelStyle: const TextStyle(
+          fontSize: AppTypography.footnoteSize,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.controlBorder,
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: glass ? AppColors.borderJade : AppColors.borderSubtle,
+        thickness: 1,
+        space: 1,
+      ),
+      iconTheme: IconThemeData(
+        color: glass ? AppColors.jadeSoft : AppColors.ivory,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: glass ? AppColors.jade : AppColors.accentPrimary,
+        selectionColor: (glass ? AppColors.jade : AppColors.accentPrimary)
+            .withValues(alpha: 0.30),
+        selectionHandleColor: glass ? AppColors.jade : AppColors.accentPrimary,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: glass ? AppColors.jade : AppColors.accentPrimary,
+        linearTrackColor: AppColors.borderSubtle,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.glassDeep
+              : AppColors.textMuted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.jade
+              : AppColors.borderStrong,
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: glass ? AppColors.jade : AppColors.accentPrimary,
+        foregroundColor:
+            glass ? AppColors.glassDeep : AppColors.textPrimary,
+      ),
+    );
+  }
+}

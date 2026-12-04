@@ -4,6 +4,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../../../core/language/app_language.dart';
 import 'wordlist_read_sequence.dart';
@@ -17,14 +18,17 @@ class WordlistReadSettingsSheet extends StatefulWidget {
     BuildContext context,
     WordlistReadSettings initial,
   ) {
-    return showModalBottomSheet<WordlistReadSettings>(
+    return showAppGlassModalSheet<WordlistReadSettings>(
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => WordlistReadSettingsSheet(initial: initial),
+      builder: (_) => SafeArea(
+        top: false,
+        child: WordlistReadSettingsSheet(initial: initial),
+      ),
     );
   }
 
@@ -74,7 +78,7 @@ class _WordlistReadSettingsSheetState
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

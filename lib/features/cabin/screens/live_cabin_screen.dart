@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import '../services/cabin_android_capture.dart';
 // sherpa_model_manager re-export cả asr_model_routing (profile + router).
 import 'package:in4up_stt/sherpa_model_manager.dart';
 
 import 'package:in4up/screens/settings/stt_model_settings_screen.dart';
 
 import '../models/cabin_caption.dart';
+import '../models/cabin_session.dart';
 import '../services/cabin_asr_plan.dart';
 import '../services/stts_cabin_service.dart';
 import '../../translation/engines/hymt_engine.dart';
@@ -37,6 +42,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   late AnimationController _pulseController;
   bool _showHeadphoneBanner = false;
   Timer? _bannerTimer;
+
+  /// CABIN-BG-EXIT-001 — phiên trước bị dừng vì người dùng THOÁT app (vuốt
+  /// tắt khỏi đa nhiệm): hiện banner giải thích + nói rõ bản ghi đã lưu,
+  /// thay vì để "Không thu được âm thanh hệ thống" gây hiểu nhầm lỗi thiết bị.
+  bool _bgExitNotice = false;
 
   // CABIN-SAVE-001
   Timer? _recTicker;
@@ -74,7 +84,27 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       await CabinSessionStore.instance.recoverInterrupted(
         activeId: _service.sessionRecorder?.session.id,
       );
-      _checkPendingSession();
+      // CABIN-BG-RESUME-001 P1-lite — capture ngầm NATIVE còn chạy (mở lại app
+      // trong lúc thu ngầm, như bong bóng dịch): dừng ĐỒNG BỘ rồi revive.
+      if (await CabinAndroidCapture.isOrphanCaptureRunning()) {
+        await CabinAndroidCapture.stopOrphanCapture();
+      }
+      // CABIN-BG-RESUME-001 — save sheet cho phiên từ bong bóng mở trước.
+      final hadPending = _service.pendingSession != null;
+      await _checkPendingSession();
+      // CABIN-BG-EXIT-001 — phiên trước bị dừng khi thoát app → giải thích.
+      final bgExitAt = await CabinAndroidCapture.consumeBackgroundExitMarker();
+      // CABIN-BG-RESUME-001 — «Hồi sinh 1 chạm»: native đã thu ngầm PCM→WAV
+      // (+ STT native nếu có model) trong lúc Dart chết; nhập lại thành phiên
+      // và mở save sheet. Bỏ qua nếu phiên bong bóng vừa xử lý.
+      if (mounted && !hadPending) {
+        final revived = await _service.reviveBackgroundSession();
+        if (mounted && revived != null) {
+          await handleFinishedCabinSession(context, revived);
+        }
+      }
+      if (!mounted || bgExitAt == null) return;
+      setState(() => _bgExitNotice = true);
     });
   }
 
@@ -113,8 +143,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     return Tooltip(
       message: audio
           ? context.uiText('Đang ghi âm')
-          : context.uiText(
-              'Chỉ lưu được văn bản — chuyển sang engine Offline để ghi âm'),
+          : context.uiText(!_service.canRecordAudio
+              ? 'Chỉ lưu được văn bản — chuyển sang engine Offline để ghi âm'
+              : CabinSessionSettings.instance.recordAudio
+                  ? 'Không thể bắt đầu hoặc lưu bản ghi âm. Hãy thử lại.'
+                  : 'Chỉ lưu văn bản; ghi âm đang tắt'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
@@ -167,6 +200,56 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     }
   }
 
+  Future<void> _chooseAudioSource(CabinAudioSource source) async {
+    if (_service.isListening || _service.isPaused || _service.isStartingSystemAudio) return;
+    if (source == CabinAudioSource.systemAudio && !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        if (!await CabinAndroidCapture.isSupported()) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.uiText('Cần Android 10 trở lên'))),
+          );
+          return;
+        }
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Không thu được âm thanh hệ thống'))),
+        );
+        return;
+      }
+    }
+    _service.setAudioSource(source);
+  }
+
+  Future<bool> _ensureOverlayPermission() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android ||
+        !_service.systemOverlay) {
+      return true;
+    }
+    try {
+      if (await CabinAndroidCapture.hasOverlayPermission()) return true;
+    } catch (_) { return false; }
+    if (!mounted) return false;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.uiText('Cấp quyền hiển thị trên ứng dụng khác')),
+        content: Text(dialogContext.uiText('Mở cài đặt rồi cho phép In4Up hiển thị trên ứng dụng khác.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(dialogContext.uiText('Hủy'))),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(dialogContext.uiText('Cài đặt'))),
+        ],
+      ),
+    );
+    if (open == true) {
+      try { await CabinAndroidCapture.requestOverlayPermission(); } catch (_) {}
+    }
+    // User returns from Settings and explicitly presses Start again.
+    return false;
+  }
+
   void _toggleDubbing() {
     final next = !_service.isDubbingEnabled;
     _service.setDubbing(next);
@@ -184,14 +267,17 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   }
 
   void _showLanguagePicker({required bool isSource}) {
-    showModalBottomSheet(
+    if (isSource && _service.audioSource == CabinAudioSource.systemAudio &&
+        (_service.isListening || _service.isStartingSystemAudio)) return;
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -328,10 +414,22 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: phiên Cabin trực tiếp cũng theo công tắc gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
+      backgroundColor: glassOn ? Colors.transparent : const Color(0xFF0A0E21),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF141A32),
+        backgroundColor: glassOn
+            ? Colors.transparent
+            : const Color(0xFF141A32),
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
         elevation: 0,
         title: Row(
           children: [
@@ -369,26 +467,36 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Top Bar: Language Pair Selector & Mode Chips
-            _buildLanguageAndModeBar(),
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Top Bar: Language Pair Selector & Mode Chips
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.42),
+                child: SingleChildScrollView(child: _buildLanguageAndModeBar()),
+              ),
 
-            // Headphone Warning Banner
-            if (_showHeadphoneBanner) _buildHeadphoneReminder(),
+              // Headphone Warning Banner
+              if (_showHeadphoneBanner) _buildHeadphoneReminder(),
 
-            // Error banner if any
-            if (_service.lastError != null) _buildErrorBanner(),
+              // CABIN-BG-EXIT-001 — phiên trước dừng vì thoát app (giải thích
+              // tử tế, đặt TRÊN error banner vì 2 thứ có thể cùng xuất hiện).
+              if (_bgExitNotice) _buildBackgroundExitBanner(),
 
-            // Main Visualizer & Transcript Area
-            Expanded(
-              child: _buildMainContent(),
-            ),
+              // Error banner if any
+              if (_service.lastError != null) _buildErrorBanner(),
 
-            // Bottom Control Toolbar
-            _buildBottomControlBar(),
-          ],
+              // Main Visualizer & Transcript Area
+              Expanded(
+                child: _buildMainContent(),
+              ),
+
+              // Bottom Control Toolbar
+              _buildBottomControlBar(),
+            ],
+          ),
         ),
       ),
     );
@@ -447,7 +555,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: IconButton(
                   icon: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF00E676)),
-                  onPressed: () {
+                  onPressed: _service.audioSource == CabinAudioSource.systemAudio &&
+                          (_service.isListening || _service.isStartingSystemAudio)
+                      ? null : () {
                     HapticFeedback.selectionClick();
                     _service.swapLanguages();
                   },
@@ -502,6 +612,56 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             ],
           ),
           const SizedBox(height: 8),
+
+          if (_service.supportsSystemAudio) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                ChoiceChip(
+                  label: Text(context.uiText('Micro')),
+                  selected: _service.audioSource == CabinAudioSource.microphone,
+                  onSelected: _service.isListening || _service.isPaused || _service.isStartingSystemAudio
+                      ? null : (_) => _chooseAudioSource(CabinAudioSource.microphone),
+                ),
+                ChoiceChip(
+                  label: Text(context.uiText('Âm thanh hệ thống')),
+                  selected: _service.audioSource == CabinAudioSource.systemAudio,
+                  onSelected: _service.isListening || _service.isPaused || _service.isStartingSystemAudio
+                      ? null : (_) => _chooseAudioSource(CabinAudioSource.systemAudio),
+                ),
+                FilterChip(
+                    label: Text(context.uiText('Bong bóng toàn hệ thống')),
+                    selected: _service.systemOverlay,
+                    onSelected: _service.isListening || _service.isPaused || _service.isStartingSystemAudio
+                        ? null : _service.setSystemOverlay,
+                  ),
+              ],
+            ),
+            if (_service.audioSource == CabinAudioSource.systemAudio)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: Text(
+                  context.uiText('Một số ứng dụng có thể chặn thu âm. Khi đọc bản dịch, nhận diện và ghi âm nguồn tạm dừng.'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ),
+            // CABIN-BG-EXIT-001 — kỳ vọng "chạy ngầm khi thoát app": giải
+            // thích giới hạn Android ngay tại chỗ chọn bong bóng, kèm mẹo.
+            if (_service.supportsSystemAudio && _service.systemOverlay)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 4),
+                child: Text(
+                  context.uiText(
+                    'Bong bóng vẫn chạy khi bạn thu nhỏ app hoặc sang ứng dụng khác. '
+                    'Vuốt tắt app khỏi đa nhiệm sẽ dừng phiên (giới hạn Android) — '
+                    'bản ghi vẫn được lưu và app sẽ nhắc lưu ở lần mở sau.',
+                  ),
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
 
           // STT Engine Switcher (System vs Offline Sherpa Zipformer) + Dịch Engine
           Row(
@@ -639,17 +799,20 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     return InkWell(
       onTap: () {
         HapticFeedback.selectionClick();
-        showModalBottomSheet(
+        showAppGlassModalSheet(
           context: context,
-          backgroundColor: const Color(0xFF1A1A2E),
+          backgroundColor: AppColors.surfaceModal,
           isScrollControlled: true,
           useSafeArea: true,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
-          builder: (ctx) => TranslationEngineSettingsSheet(
-            service: transService,
-            accentColor: const Color(0xFF00E676),
+          builder: (ctx) => SafeArea(
+            top: false,
+            child: TranslationEngineSettingsSheet(
+              service: transService,
+              accentColor: const Color(0xFF00E676),
+            ),
           ),
         ).then((_) {
           if (mounted) setState(() {});
@@ -692,7 +855,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
     final isSelected = _service.sttEngineType == type;
     return Expanded(
       child: InkWell(
-        onTap: () => _handleEngineTap(type),
+        onTap: _service.isStartingSystemAudio ||
+                (_service.audioSource == CabinAudioSource.systemAudio && type == CabinSttEngineType.system)
+            ? null : () => _handleEngineTap(type),
         borderRadius: BorderRadius.circular(8),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
@@ -785,8 +950,49 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              context.uiText('Khuyên dùng tai nghe khi bật phát âm để tránh tiếng dịch lọt ngược vào micro!'),
+              context.uiText(_service.audioSource == CabinAudioSource.systemAudio
+                  ? 'Một số ứng dụng có thể chặn thu âm. Khi đọc bản dịch, nhận diện và ghi âm nguồn tạm dừng.'
+                  : 'Khuyên dùng tai nghe khi bật phát âm để tránh tiếng dịch lọt ngược vào micro!'),
               style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 11, height: 1.3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// CABIN-BG-EXIT-001 — banner giải thích phiên dừng khi THOÁT app.
+  Widget _buildBackgroundExitBanner() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.blue.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, color: Colors.lightBlueAccent, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.uiText(
+                'Phiên trước đã dừng khi bạn thoát app — Android ngắt tiến trình '
+                'nên không thu âm tiếp được. Bản ghi & transcript đã được lưu; '
+                'nhấn Bắt đầu để chạy lại. Khi chỉ thu nhỏ app thì phiên vẫn chạy bình thường.',
+              ),
+              style: const TextStyle(
+                  color: Colors.lightBlueAccent, fontSize: 12),
+            ),
+          ),
+          InkWell(
+            onTap: () => setState(() => _bgExitNotice = false),
+            child: const Padding(
+              padding: EdgeInsets.fromLTRB(8, 0, 0, 0),
+              child: Icon(Icons.close_rounded,
+                  color: Colors.lightBlueAccent, size: 16),
             ),
           ),
         ],
@@ -849,6 +1055,16 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       );
       if (fallback == null) return base;
       return '$base ${context.uiText('Hoặc dùng $fallback (đã cài) sau khi xác nhận.')}';
+    }
+    if (_service.lastError == cabinStorageWarning) return context.uiText(cabinStorageWarning);
+    if (_service.lastError == 'Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.') {
+      return context.uiText('Không thể điều khiển bong bóng. Hãy kiểm tra quyền và thử lại.');
+    }
+    if (_service.audioSource == CabinAudioSource.systemAudio && _service.lastError != null) {
+      if (_service.lastError == 'Cần cấp quyền micro để thu âm thanh hệ thống') {
+        return context.uiText('Cần cấp quyền micro để thu âm thanh hệ thống');
+      }
+      return context.uiText('Không thu được âm thanh hệ thống');
     }
     return _service.lastError ?? '';
   }
@@ -932,7 +1148,8 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   Widget _buildOneLineView() {
     final active = _service.activeCaption;
 
-    return Padding(
+    return SingleChildScrollView(
+      child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -983,7 +1200,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               Text(
                 active?.sourceText.isNotEmpty == true
                     ? active!.sourceText
-                    : context.uiText('Nói vào microphone để bắt đầu dịch cabin...'),
+                    : context.uiText(_service.audioSource == CabinAudioSource.systemAudio
+                        ? 'Phát âm thanh trên thiết bị để bắt đầu dịch...'
+                        : 'Nói vào microphone để bắt đầu dịch cabin...'),
                 style: TextStyle(
                   color: active?.sourceText.isNotEmpty == true ? Colors.white : Colors.white38,
                   fontSize: 18,
@@ -1050,6 +1269,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -1062,7 +1282,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             Icon(Icons.mic_none_rounded, size: 64, color: Colors.white.withValues(alpha: 0.15)),
             const SizedBox(height: 16),
             Text(
-              context.uiText('Chưa có dữ liệu hội thoại.\nBấm nút Micro để bắt đầu phiên dịch cabin.'),
+              context.uiText(_service.audioSource == CabinAudioSource.systemAudio
+                  ? 'Phát âm thanh trên thiết bị để bắt đầu dịch...'
+                  : 'Chưa có dữ liệu hội thoại.\nBấm nút Micro để bắt đầu phiên dịch cabin.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white38, fontSize: 14, height: 1.5),
             ),
@@ -1085,6 +1307,56 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         return _buildTranscriptCard(caption, index);
       },
     );
+  }
+
+  Future<void> _editCaption(CabinCaption caption) async {
+    final source = TextEditingController(text: caption.sourceText);
+    final target = TextEditingController(text: caption.translatedText);
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.uiText('Chỉnh sửa')),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: source, maxLines: null,
+                decoration: InputDecoration(labelText: ctx.uiText('Câu gốc'))),
+            TextField(controller: target, maxLines: null,
+                decoration: InputDecoration(labelText: ctx.uiText('Bản dịch'))),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.uiText('Huỷ'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, (source.text, target.text)),
+              child: Text(ctx.uiText('Lưu'))),
+        ],
+      ),
+    );
+    source.dispose();
+    target.dispose();
+    if (result == null || !mounted) return;
+    await _mutateCaption(caption.id,
+        sourceText: result.$1, translatedText: result.$2);
+  }
+
+  Future<void> _mutateCaption(String id, {
+    String? sourceText,
+    String? translatedText,
+    bool delete = false,
+  }) async {
+    var ok = false;
+    try {
+      ok = await _service.mutateCaption(id, sourceText: sourceText,
+          translatedText: translatedText, delete: delete);
+    } catch (error) {
+      debugPrint('Cabin caption update: $error');
+    }
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.uiText('Lỗi'))),
+      );
+    }
   }
 
   Widget _buildTranscriptCard(CabinCaption caption, int index) {
@@ -1136,7 +1408,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                       stageLabel,
                       style: TextStyle(
                         color: stageColor,
-                        fontSize: 9,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1151,6 +1423,24 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (caption.isFinal) ...[
+                    IconButton(
+                      tooltip: context.uiText('Chỉnh sửa'),
+                      icon: const Icon(Icons.edit_outlined, size: 16, color: Colors.grey),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: () => _editCaption(caption),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: context.uiText('Xoá'),
+                      icon: const Icon(Icons.delete_outline, size: 16, color: Colors.grey),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: () => _mutateCaption(caption.id, delete: true),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   if (caption.translatedText.isNotEmpty)
                     IconButton(
                       icon: const Icon(Icons.volume_up_rounded, size: 16, color: Color(0xFF00E676)),
@@ -1196,7 +1486,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
   }
 
   Widget _buildBottomControlBar() {
-    final isListening = _service.isListening;
+    final isListening = _service.isListening || _service.isStartingSystemAudio;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -1251,6 +1541,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               if (isListening) {
                 await _service.stopCabin();
               } else {
+                if (!await _ensureOverlayPermission()) return;
                 await _service.startCabin();
               }
             },
@@ -1270,7 +1561,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 ],
               ),
               child: Icon(
-                isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                isListening ? Icons.stop_rounded :
+                    (_service.audioSource == CabinAudioSource.systemAudio
+                        ? Icons.graphic_eq_rounded : Icons.mic_rounded),
                 color: Colors.black,
                 size: 32,
               ),
@@ -1284,7 +1577,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               color: isListening || _service.isPaused ? Colors.white : Colors.white30,
               size: 28,
             ),
-            onPressed: isListening || _service.isPaused
+            onPressed: _service.isListening || _service.isPaused
                 ? () {
                     HapticFeedback.mediumImpact();
                     _service.togglePause();

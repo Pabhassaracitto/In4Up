@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">辞書バブル</string>
+    <string name="dict_bubble_notification">バブルをタップして単語を検索</string>
+    <string name="dict_bubble_stop">停止</string>
+    <string name="dict_bubble_error">辞書バブルを起動できません。</string>
+    <string name="dict_bubble_hint">単語または語句を入力</string>
+    <string name="dict_bubble_search">検索</string>
+    <string name="dict_bubble_full">全表示</string>
+    <string name="dict_bubble_close">閉じる</string>
+    <string name="dict_bubble_invalid">64文字以内で入力してください。</string>
+    <string name="dict_bubble_wait">辞書を起動中です。もう一度お試しください。</string>
+    <string name="dict_bubble_loading">検索中…</string>
+    <string name="dict_bubble_retry">辞書を読み込めません。もう一度お試しください。</string>
+    <string name="dict_bubble_no_dict">有効な辞書がありません。</string>
+    <string name="dict_bubble_db_error">一部の辞書を読み込めません。</string>
+    <string name="dict_bubble_incomplete">プレビューは不完全です。辞書の全表示を開いてください。</string>
+    <string name="dict_bubble_no_result">結果がありません。</string>
+    <string name="dict_bubble_open_failed">アプリを開けません。In4Upを手動で開いてください。</string>
+</resources>

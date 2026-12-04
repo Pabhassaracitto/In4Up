@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cabin_audio_channel">Live Cabin audio</string>
+    <string name="cabin_audio_notification_title">Live Cabin is capturing system audio</string>
+    <string name="cabin_audio_notification_body">Tap Stop to end capture.</string>
+    <string name="cabin_audio_stop">Stop</string>
+    <string name="cabin_caption_collapse">Collapse captions</string>
+    <string name="cabin_caption_expand">Expand captions</string>
+    <string name="cabin_audio_headless_body">Recording without translation. Tap Resume to continue capture.</string>
+    <string name="cabin_audio_resume_action">Resume capture</string>
+    <string name="cabin_audio_open_app">Reopen app</string>
+</resources>

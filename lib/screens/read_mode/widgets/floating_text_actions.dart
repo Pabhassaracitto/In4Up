@@ -2,6 +2,7 @@ import 'dart:async';
 // lib/screens/read_mode/widgets/floating_text_actions.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
@@ -65,7 +66,7 @@ class _FloatingBar extends StatelessWidget {
       storyTitle: title,
       lineIndex: resolvedLineIndex,
       surroundingText: lineContent,
-      sourceRef: tp.currentContextSourceRef,
+      sourceRef: tp.contextSourceRefForLine(resolvedLineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: (selectedInfo?.text ?? selectedText).trim(),
       textStartOffset: selectedInfo?.startOffset,
@@ -103,10 +104,10 @@ class _FloatingBar extends StatelessWidget {
 
   void _saveFull(BuildContext context) {
     onDismiss();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -373,7 +374,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
       storyTitle: title,
       lineIndex: resolvedLineIndex,
       surroundingText: lineContent,
-      sourceRef: tp.currentContextSourceRef,
+      sourceRef: tp.contextSourceRefForLine(resolvedLineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: (selectedInfo?.text ?? widget.selectedText).trim(),
       textStartOffset: selectedInfo?.startOffset,
@@ -505,8 +506,9 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
               controller: _meaningCtrl,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: 'Nghĩa / dịch (tuỳ chọn)',
-                hintText: isPhrase ? 'Nhập nghĩa cụm/câu...' : 'Nhập nghĩa từ...',
+                labelText: context.uiText('Nghĩa / dịch (tuỳ chọn)'),
+                hintText: context.uiText(
+                    isPhrase ? 'Nhập nghĩa cụm/câu...' : 'Nhập nghĩa từ...'),
                 labelStyle: TextStyle(color: Colors.grey[400]),
                 hintStyle: TextStyle(color: Colors.grey[600]),
                 filled: true,
@@ -528,8 +530,8 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
               controller: _noteCtrl,
               style: const TextStyle(color: Colors.white, fontSize: 13),
               decoration: InputDecoration(
-                labelText: 'Ghi chú cá nhân',
-                hintText: 'Ví dụ, ngữ cảnh, mẹo nhớ...',
+                labelText: context.uiText('Ghi chú cá nhân'),
+                hintText: context.uiText('Ví dụ, ngữ cảnh, mẹo nhớ...'),
                 labelStyle: TextStyle(color: Colors.grey[400], fontSize: 13),
                 hintStyle: TextStyle(color: Colors.grey[600], fontSize: 12),
                 filled: true,
@@ -620,7 +622,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
               controller: _newTopicCtrl,
               style: const TextStyle(color: Colors.white, fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'Tạo chủ đề mới… (Enter để chọn)',
+                hintText: context.uiText('Tạo chủ đề mới… (Enter để chọn)'),
                 hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3), fontSize: 12),
                 isDense: true,
                 contentPadding:
@@ -814,7 +816,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
                                 maxLines: 1,
                                 style: TextStyle(
                                   color: Colors.grey[400],
-                                  fontSize: 10,
+                                  fontSize: 11,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),

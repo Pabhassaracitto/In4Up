@@ -1,22 +1,28 @@
 // Tương tự QuickLibrarySheet nhưng cho audio
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../providers/player_provider.dart';
 import '../models/recent_audio.dart';
 import '../services/recent_audio_service.dart';
+import 'listen_library_screen.dart';
 
 class QuickAudioSheet extends StatefulWidget {
   const QuickAudioSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => const QuickAudioSheet(),
+      builder: (_) => const SafeArea(
+        top: false,
+        child: QuickAudioSheet(),
+      ),
     );
   }
 
@@ -65,24 +71,26 @@ class _QuickAudioSheetState extends State<QuickAudioSheet> {
     }
   }
 
-  // ── Về thư viện đầy đủ ──────────────────────────────────────
+  // ── Về thư viện đầy đủ (không cắt nhạc đang phát — ADR-0054) ──
   void _openFullLibrary() {
-    final player = context.read<PlayerProvider>();
-    Navigator.pop(context);
-    // ★ Dùng clearCurrentSong() thay vì stop()
-    // clearCurrentSong() set currentSongPath = null
-    // → ListenModeScreen.build() thấy currentPath == null
-    // → hiện ListenLibraryScreen
-    player.clearCurrentSong();
+    final nav = Navigator.of(context);
+    nav.pop();
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ListenLibraryScreen(showBackButton: true),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF141D2E),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+    return AppleGlassSurface(
+      // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
+      // khi bật gương; tắt gương ⇒ nền đặc y như trước.
+      layer: AppGlassLayer.sheet,
+      solidColor: AppColors.surfaceModal,
+      borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(22)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

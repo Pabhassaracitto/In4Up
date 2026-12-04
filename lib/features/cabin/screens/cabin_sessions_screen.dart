@@ -2,10 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../models/cabin_session.dart';
+import 'cabin_session_review_screen.dart';
+import 'cabin_audio_import_screen.dart';
+import '../services/cabin_audio_import.dart';
 import '../services/cabin_read_bridge.dart';
+import '../services/cabin_listen_bridge.dart';
 import '../services/cabin_session_store.dart';
 import '../services/stts_cabin_service.dart';
 import '../widgets/cabin_save_sheet.dart';
@@ -25,6 +31,9 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
   StreamSubscription<PlayerState>? _playerSub;
   List<CabinSession>? _sessions;
   String? _playingId;
+  String? _syncingId;
+  Map<String, int> _sizes = {};
+  List<CabinIncompleteImport> _incompleteImports = [];
 
   @override
   void initState() {
@@ -48,13 +57,25 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
     final activeId = SttsCabinService().sessionRecorder?.session.id;
     await _store.recoverInterrupted(activeId: activeId);
     final list = await _store.list(excludeId: activeId);
-    if (mounted) setState(() => _sessions = list);
+    final sizes = await Future.wait(list.map(_store.sessionBytes));
+    final incomplete = await CabinAudioImport.incompleteImports();
+    if (mounted) setState(() {
+      _incompleteImports = incomplete;
+      _sessions = list;
+      _sizes = {for (var i = 0; i < list.length; i++) list[i].id: sizes[i]};
+    });
   }
 
   Future<void> _togglePlay(CabinSession s) async {
     if (_playingId == s.id) {
       await _player.stop();
       setState(() => _playingId = null);
+      return;
+    }
+    if (SttsCabinService().isListening || SttsCabinService().isPaused ||
+        SttsCabinService().isStartingSystemAudio) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.uiText(
+          'Dừng phiên Cabin trước khi nghe lại bản ghi để tránh thu âm lặp.'))));
       return;
     }
     try {
@@ -113,9 +134,70 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
       ),
     );
     if (ok != true) return;
-    if (_playingId == s.id) await _player.stop();
-    await _store.delete(s);
-    await _reload();
+    try {
+      if (_playingId == s.id) await _player.stop();
+      await _store.delete(s);
+      await _reload();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    }
+  }
+
+  Future<void> _cleanupImports() async {
+    final candidates = List<CabinIncompleteImport>.of(_incompleteImports);
+    if (candidates.isEmpty) return;
+    final bytes = candidates.fold<int>(0, (total, item) => total + item.bytes);
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text(dialogContext.uiText('Xoá tệp nhập dở?')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(dialogContext.uiText('Chỉ xoá dữ liệu nhập chưa hoàn tất; tệp gốc và phiên đã tạo không bị xoá.')),
+        Text('${candidates.length} · ${(bytes / (1024 * 1024)).toStringAsFixed(2)} MiB'),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.uiText('Huỷ'))),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(dialogContext.uiText('Xoá'))),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    try {
+      for (final candidate in candidates) {
+        await CabinAudioImport.discardIncomplete(candidate);
+      }
+      await _reload();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+      if (mounted) await _reload();
+    }
+  }
+
+  Future<void> _removeAudio(CabinSession session) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text(dialogContext.uiText('Xoá ghi âm của phiên?')),
+      content: Text(dialogContext.uiText(
+          'Văn bản được giữ lại. Bản sao đã đồng bộ sang Nghe hoặc đã xuất không bị xoá.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.uiText('Huỷ'))),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(dialogContext.uiText('Xoá'))),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    try {
+      if (_playingId == session.id) {
+        await _player.stop();
+        if (mounted) setState(() => _playingId = null);
+      }
+      if (await _store.removeAudio(session) == null) throw StateError('Not removable');
+      await _reload();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.uiText('Lỗi'))));
+    }
   }
 
   Future<void> _openRead(CabinSession s) async {
@@ -128,6 +210,35 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
         behavior: SnackBarBehavior.floating,
       ));
     }
+  }
+
+  Future<void> _syncListen(CabinSession session) async {
+    if (_syncingId != null) return;
+    setState(() => _syncingId = session.id);
+    var ok = false;
+    try {
+      await CabinListenBridge().sync(session);
+      ok = true;
+    } catch (error) {
+      debugPrint('Cabin Listen sync: $error');
+    } finally {
+      if (mounted) setState(() => _syncingId = null);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(context.uiText(ok ? 'Đã lưu' : 'Lỗi')),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  Future<void> _review(CabinSession session) async {
+    await _player.stop();
+    if (!mounted) return;
+    setState(() => _playingId = null);
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CabinSessionReviewScreen(session: session),
+    ));
+    if (mounted) await _reload();
   }
 
   Future<void> _finishUnsaved(CabinSession s) async {
@@ -143,30 +254,64 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
   @override
   Widget build(BuildContext context) {
     final sessions = _sessions;
+    // GLASS-SYNC-001: màn này cũng theo công tắc gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
+      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF141A32),
+        backgroundColor: glassOn
+            ? Colors.transparent
+            : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
+
         title: Text(context.uiText('Phiên đã lưu')),
+        actions: [
+          if (_incompleteImports.isNotEmpty)
+            IconButton(
+              tooltip: context.uiText('Xoá tệp nhập dở?'),
+              onPressed: _cleanupImports,
+              icon: const Icon(Icons.cleaning_services_outlined),
+            ),
+          IconButton(
+            tooltip: context.uiText('Nhập ghi âm WAV'),
+            icon: const Icon(Icons.audio_file_outlined),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const CabinAudioImportScreen(),
+              ));
+              if (mounted) await _reload();
+            },
+          ),
+        ],
       ),
-      body: sessions == null
-          ? const Center(child: CircularProgressIndicator())
-          : sessions.isEmpty
-              ? Center(
-                  child: Text(
-                    context.uiText('Chưa có phiên nào'),
-                    style: const TextStyle(color: Colors.white54),
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: sessions == null
+            ? const Center(child: CircularProgressIndicator())
+            : sessions.isEmpty
+                ? Center(
+                    child: Text(
+                      context.uiText('Chưa có phiên nào'),
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _reload,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: sessions.length,
+                      separatorBuilder: (context, index) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) => _tile(sessions[i]),
+                    ),
                   ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _reload,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: sessions.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 8),
-                    itemBuilder: (_, i) => _tile(sessions[i]),
-                  ),
-                ),
+      ),
     );
   }
 
@@ -182,6 +327,7 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (s.storageIncomplete) Text(context.uiText(cabinStorageWarning)),
             Row(
               children: [
                 Expanded(
@@ -213,8 +359,12 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
                     switch (v) {
                       case 'rename':
                         _rename(s);
+                      case 'export':
+                        showCabinExportSheet(context, s);
                       case 'share':
                         shareCabinSession(s);
+                      case 'removeAudio':
+                        _removeAudio(s);
                       case 'delete':
                         _delete(s);
                     }
@@ -223,7 +373,12 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
                     PopupMenuItem(
                         value: 'rename', child: Text(ctx.uiText('Đổi tên'))),
                     PopupMenuItem(
+                        value: 'export', child: Text(ctx.uiText('Xuất tệp'))),
+                    PopupMenuItem(
                         value: 'share', child: Text(ctx.uiText('Chia sẻ'))),
+                    if (hasAudio && s.entryCount > 0 && File(s.journalPath).existsSync())
+                      PopupMenuItem(value: 'removeAudio',
+                          child: Text(ctx.uiText('Xoá ghi âm của phiên?'))),
                     PopupMenuItem(
                         value: 'delete', child: Text(ctx.uiText('Xoá'))),
                   ],
@@ -236,10 +391,19 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
               ' · ${s.entryCount}'),
               style: const TextStyle(color: Colors.white54, fontSize: 12),
             ),
+            if (_sizes[s.id] != null)
+              Text('${(_sizes[s.id]! / (1024 * 1024)).toStringAsFixed(2)} MiB',
+                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
             const SizedBox(height: 4),
             Wrap(
               spacing: 4,
               children: [
+                if (s.entryCount > 0 && (unsaved || hasText))
+                  TextButton.icon(
+                    onPressed: () => _review(s),
+                    icon: const Icon(Icons.notes_rounded),
+                    label: Text(context.uiText('Văn bản')),
+                  ),
                 if (hasAudio)
                   TextButton.icon(
                     onPressed: () => _togglePlay(s),
@@ -248,11 +412,23 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
                         : Icons.play_circle_outline_rounded),
                     label: Text(context.uiText(playing ? 'Dừng nghe' : 'Nghe lại')),
                   ),
+                if (hasAudio && !unsaved)
+                  TextButton.icon(
+                    onPressed: _syncingId != null ? null : () => _syncListen(s),
+                    icon: const Icon(Icons.sync_rounded),
+                    label: Text('${context.uiText('Đồng bộ')} · ${context.uiText('Nghe')}'),
+                  ),
                 if (hasText)
                   TextButton.icon(
                     onPressed: () => _openRead(s),
                     icon: const Icon(Icons.chrome_reader_mode_outlined),
                     label: Text(context.uiText('Mở trong Tab Đọc')),
+                  ),
+                if (hasAudio || hasText)
+                  TextButton.icon(
+                    onPressed: () => showCabinExportSheet(context, s),
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: Text(context.uiText('Xuất tệp')),
                   ),
                 if (unsaved)
                   TextButton.icon(

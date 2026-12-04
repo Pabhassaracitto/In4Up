@@ -1,0 +1,210 @@
+// test/tipitaka_karaoke_test.dart
+//
+// TPI-LEARN-002 F3 — chữ karaoke K1 cho trình đọc Tipiṭaka:
+//   * chia chunk TTS thành cụm từ (thuần Dart, CI không cần widget);
+//   * khớp chỉ số token ↔ cụm để highlight nhảy đúng thứ tự;
+//   * Pāli giữ chữ gốc để khớp hiển thị, vẫn chuẩn hoá cho giọng Hindi;
+//   * wiring auto-follow (chính sách READ-UI-121, nhường tay 5s) trong
+//     `reader_screen.dart`.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/tipitaka/models/reader_appearance.dart';
+import 'package:in4up/features/tipitaka/models/segment.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_karaoke.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_tts.dart';
+
+void main() {
+  group('splitKaraokeClusters — chia cụm theo thứ tự đọc', () {
+    test('gộp tối đa 4 từ/cụm, cụm cuối ngắn hơn', () {
+      final clusters = splitKaraokeClusters(
+        'evaṃ me sutaṃ ekaṃ samayaṃ bhagavā sāvathiyā viharati',
+      );
+      expect(clusters, [
+        'evaṃ me sutaṃ ekaṃ',
+        'samayaṃ bhagavā sāvathiyā',
+        'viharati',
+      ]);
+    });
+
+    test('khoảng trắng thừa và xuống dòng không tạo token rỗng', () {
+      final clusters = splitKaraokeClusters('  ādi\n\n  kalo  ');
+      expect(clusters, ['ādi kalo']);
+      expect(karaokeTokens('a \n b\t c'), ['a', 'b', 'c']);
+    });
+
+    test('văn bản rỗng ⇒ không cụm (không có gì để highlight)', () {
+      expect(splitKaraokeClusters(''), isEmpty);
+      expect(splitKaraokeClusters('   \n  '), isEmpty);
+    });
+
+    test('token ghép lại bằng đúng chữ gốc — không mất/không thêm từ', () {
+      const text = 'Buddhaṃ dhammaṃ saṅghaṃ saranam gacchāmi';
+      final tokens = karaokeTokens(text);
+      final clusters = splitKaraokeClusters(text);
+      expect(clusters.join(' '), tokens.join(' '));
+    });
+  });
+
+  group('karaokeClusterOfToken — khớp chỉ số token ↔ cụm', () {
+    test('nhóm [0,4) là cụm 0, [4,8) là cụm 1, …', () {
+      expect(karaokeClusterOfToken(0), 0);
+      expect(karaokeClusterOfToken(3), 0);
+      expect(karaokeClusterOfToken(4), 1);
+      expect(karaokeClusterOfToken(9), 2);
+      expect(karaokeClusterOfToken(-1), 0);
+    });
+
+    test('mọi token trong một cụm do splitKaraokeClusters tạo đều trúng', () {
+      const text =
+          'câu một hai ba bốn năm sáu bảy tám chín mười mười một mười hai';
+      final tokens = karaokeTokens(text);
+      final clusters = splitKaraokeClusters(text);
+      for (var i = 0; i < tokens.length; i++) {
+        final cluster = karaokeClusterOfToken(i);
+        expect(cluster, lessThan(clusters.length),
+            reason: 'token $i phải rơi vào cụm hợp lệ');
+        expect(
+          clusters[cluster],
+          contains(tokens[i]),
+          reason: 'cụm $cluster phải chứa token "$tokens[i]"',
+        );
+      }
+    });
+  });
+
+  group('TipitakaKaraoke.isTokenSpoken — highlight nhảy đúng thứ tự', () {
+    const clusters = ['a b c d', 'e f g h', 'i j'];
+
+    test('activeIndex -1 ⇒ chưa token nào được đọc', () {
+      const state = TipitakaKaraoke(
+        clusters: clusters,
+        activeIndex: -1,
+        isPali: true,
+        languageCode: 'hi',
+      );
+      expect(state.isActive, isFalse);
+      expect(state.isTokenSpoken(0), isFalse);
+    });
+
+    test('cụm 0 phát ⇒ 4 token đầu; cụm 1 ⇒ 8 token đầu; …', () {
+      const first = TipitakaKaraoke(
+        clusters: clusters,
+        activeIndex: 0,
+        isPali: true,
+        languageCode: 'hi',
+      );
+      expect(first.isActive, isTrue);
+      expect([0, 1, 2, 3].map(first.isTokenSpoken), everyElement(isTrue));
+      expect(first.isTokenSpoken(4), isFalse);
+
+      const second = TipitakaKaraoke(
+        clusters: clusters,
+        activeIndex: 1,
+        isPali: true,
+        languageCode: 'hi',
+      );
+      expect([0, 4, 7].map(second.isTokenSpoken), everyElement(isTrue));
+      expect(second.isTokenSpoken(8), isFalse);
+
+      const last = TipitakaKaraoke(
+        clusters: clusters,
+        activeIndex: 2,
+        isPali: true,
+        languageCode: 'hi',
+      );
+      expect(last.isTokenSpoken(9), isTrue);
+      expect(last.isTokenSpoken(99), isFalse);
+    });
+  });
+
+  group('tipitakaSpeechChunks — chữ hiển thị vs chữ nói (F3)', () {
+    const segment = TipitakaSegment(
+      id: 1,
+      bookId: 1,
+      reference: 'DN 1',
+      paliText: 'Ānanda, ñāṇaṃ ṭhitaṃ.',
+      translationVi: 'Bản dịch tiếng Việt.',
+      orderIndex: 0,
+    );
+
+    test('chunk Pāli: displayText = chữ gốc, text = dạng cho giọng Hindi', () {
+      final chunks = tipitakaSpeechChunks(
+        segment: segment,
+        mode: TipitakaDisplayMode.bilingual,
+        translationLanguage: 'vi',
+      );
+      final pali = chunks.first;
+      expect(pali.isPali, isTrue);
+      expect(pali.displayText, 'Ānanda, ñāṇaṃ ṭhitaṃ.');
+      expect(pali.text, isNot(equals(pali.displayText)));
+      // Chuẩn hoá lại displayText phải ra đúng chữ nói (idempotent).
+      expect(preparePaliForTts(pali.displayText), pali.text);
+    });
+
+    test('chunk bản dịch: displayText = text, isPali = false', () {
+      final chunks = tipitakaSpeechChunks(
+        segment: segment,
+        mode: TipitakaDisplayMode.bilingual,
+        translationLanguage: 'vi',
+      );
+      final translation = chunks[1];
+      expect(translation.isPali, isFalse);
+      expect(identical(translation.displayText, translation.text), isTrue);
+      expect(translation.displayText, 'Bản dịch tiếng Việt.');
+    });
+  });
+
+  group('reader_screen wiring (source pins)', () {
+    late String source;
+
+    setUp(() {
+      source = File('lib/features/tipitaka/screens/reader_screen.dart')
+          .readAsStringSync();
+    });
+
+    test('TTS đọc theo cụm và highlight nhảy cùng nhịp', () {
+      expect(source, contains('splitKaraokeClusters(chunk.displayText)'));
+      expect(source, contains('_karaoke = TipitakaKaraoke('));
+      // Cụm được bật TRƯỚC khi speak — không được speak trước rồi mới tô.
+      final speakAt = source.indexOf('await _tts.speak(spoken');
+      expect(speakAt, greaterThan(0));
+      final setStateAt = source.lastIndexOf('setState(() {', speakAt);
+      expect(setStateAt, greaterThan(0));
+      expect(
+        source.substring(setStateAt, speakAt),
+        contains('_karaoke = TipitakaKaraoke('),
+        reason: 'phải setState karaoke trước từng cụm speak',
+      );
+    });
+
+    test('Pāli được chuẩn hoá lại theo cụm (khớp nguyên chunk)', () {
+      expect(
+        source,
+        contains('chunk.isPali ? preparePaliForTts(clusters[i])'),
+      );
+    });
+
+    test('auto-follow dùng chính sách READ-UI-121 + nhường tay 5s', () {
+      expect(source, contains('shouldAutoFollowPlayback('));
+      expect(source, contains('readAutoScrollManualPause'));
+      expect(source, contains('_followSpeakingSegment()'));
+      expect(source, contains('_speakingSegmentKey.currentContext'));
+      expect(source, contains('Scrollable.ensureVisible('));
+      expect(
+        source,
+        contains('notification is ScrollUpdateNotification'),
+        reason: 'dragDetails chỉ có trên ScrollUpdateNotification',
+      );
+      expect(
+        source,
+        contains('notification.dragDetails != null'),
+        reason: 'chỉ kéo tay thật mới tạm dừng auto-follow',
+      );
+    });
+
+    test('phiên TTS kết thúc thì tắt karaoke', () {
+      expect(source, contains('_karaoke = null;'));
+    });
+  });
+}

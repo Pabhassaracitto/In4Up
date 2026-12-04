@@ -1,4 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 
 /// HOME-CONTINUE-001 — phần trình bày thuần của khu vực "Tiếp tục học".
 ///
@@ -108,35 +110,38 @@ class ContinueLearningSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AppleGlassSurface(
       key: continueLearningSectionKey,
-      width: double.infinity,
+      solidColor: AppColors.glassCard,
+      accentTint: const Color(0xFF7DD3FC),
+      sigma: 22,
+      glassAlpha: 0.86,
+      borderRadius: BorderRadius.circular(24),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(left: 4, bottom: 4),
-            child: Text(
-              'TIẾP TỤC HỌC',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: Colors.grey,
-                letterSpacing: 1.2,
+      border: Border.all(color: AppColors.borderJade),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(left: 4, bottom: 4),
+              child: Text(
+                'TIẾP TỤC HỌC',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.grey,
+                  letterSpacing: 1.2,
+                ),
               ),
             ),
-          ),
-          if (entries.isEmpty)
-            const _EmptyContinueHint()
-          else
-            for (final entry in entries) _ContinueTile(entry: entry),
-        ],
+            if (entries.isEmpty)
+              const _EmptyContinueHint()
+            else
+              for (final entry in entries) _ContinueTile(entry: entry),
+          ],
+        ),
       ),
     );
   }

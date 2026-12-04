@@ -2,6 +2,7 @@
 
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import '../models/memory_stage.dart';
 
 /// Vẽ background vườn cây cho Memory Garden View
@@ -14,7 +15,7 @@ class GardenPainter extends CustomPainter {
   GardenPainter({
     required this.distribution,
     this.animationValue = 0.0,
-    this.baseColor = const Color(0xFF0D0D1A),
+    this.baseColor = AppColors.bgBase,
   });
 
   @override

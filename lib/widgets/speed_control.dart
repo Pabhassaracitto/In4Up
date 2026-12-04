@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/player_provider.dart';
@@ -24,7 +25,7 @@ class _SpeedControlWidgetState extends State<SpeedControlWidget> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF1A1A2E),
+            color: AppColors.surfaceElevated,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: Colors.white10,

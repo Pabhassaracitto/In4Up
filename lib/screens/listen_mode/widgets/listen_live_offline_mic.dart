@@ -22,6 +22,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/utils/safe_set_state.dart';
 import 'package:in4up_stt/models/stt_result.dart';
 import 'package:in4up_stt/sherpa_model_manager.dart';
@@ -112,13 +113,18 @@ class _ListenLiveOfflineMicState extends material.State<ListenLiveOfflineMic>
     final language = await _pickLanguage();
     if (language == null || !mounted) return;
 
-    safeSetState(() => _busy = true);
+    // Subscribe before starting: buffered PCM may decode before start returns.
+    _resultSub ??= _stt.results.listen((result) {
+      if (!mounted) return;
+      safeSetState(() => _text = result.fullText);
+    });
+    safeSetState(() {
+      _busy = true;
+      _text = '';
+    });
     final ok = await _stt.start(language);
     if (!mounted) return;
-    safeSetState(() {
-      _busy = false;
-      if (ok) _text = '';
-    });
+    safeSetState(() => _busy = false);
     if (!ok) {
       debugPrint('⚠️ Nghe: live offline lỗi — ${_stt.lastError}');
       _showMessage(
@@ -127,17 +133,15 @@ class _ListenLiveOfflineMicState extends material.State<ListenLiveOfflineMic>
       return;
     }
 
-    _resultSub ??= _stt.results.listen((result) {
-      if (!mounted) return;
-      safeSetState(() => _text = result.fullText);
-    });
   }
 
   /// Bottom sheet chọn ngôn ngữ (Parakeet phục vụ 25 ngôn ngữ châu Âu).
   Future<String?> _pickLanguage() {
-    return material.showModalBottomSheet<String>(
+    return showAppGlassModalSheet<String>(
       context: context,
+      backgroundColor: AppColors.surfaceModal,
       builder: (sheetContext) => material.SafeArea(
+        top: false,
         child: material.ListView(
           shrinkWrap: true,
           children: [
@@ -189,13 +193,7 @@ class _ListenLiveOfflineMicState extends material.State<ListenLiveOfflineMic>
                 color: material.Colors.blue.withValues(alpha: 0.35),
               ),
             ),
-            child: Text(
-              _text,
-              style: const material.TextStyle(
-                color: material.Colors.white,
-                fontSize: 13,
-              ),
-            ),
+            child: ListenLiveTranscript(text: _text),
           ),
         material.ElevatedButton.icon(
           onPressed: _busy ? null : () => _toggle(),
@@ -216,4 +214,21 @@ class _ListenLiveOfflineMicState extends material.State<ListenLiveOfflineMic>
       ],
     );
   }
+}
+
+/// Recognized speech is user content, not UI chrome: never pass it through
+/// the localized Text shim even if it exactly matches a translated label.
+class ListenLiveTranscript extends material.StatelessWidget {
+  const ListenLiveTranscript({super.key, required this.text});
+
+  final String text;
+
+  @override
+  material.Widget build(material.BuildContext context) => material.Text(
+        text,
+        style: const material.TextStyle(
+          color: material.Colors.white,
+          fontSize: 13,
+        ),
+      );
 }

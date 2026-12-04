@@ -3,6 +3,7 @@
 // Dùng cho cả hai trường hợp: entry == null → thêm mới, entry != null → sửa.
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -156,7 +157,7 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: const Color(0xFF0D1520),
+      backgroundColor: AppColors.surfaceModal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Form(

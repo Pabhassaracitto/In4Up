@@ -6,9 +6,11 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
 
 import '../features/media_tools/media_export_actions.dart';
+import '../models/loop_advance.dart';
 import '../models/loop_presets.dart';
 import '../providers/player_provider.dart';
 import '../screens/understand_mode/understand_provider.dart';
+import 'loop_gap_label.dart';
 import 'save_segment_dialog.dart';
 
 class ABLoopControls extends StatelessWidget {
@@ -600,15 +602,44 @@ class _ExtendedControls extends StatelessWidget {
             onTap: () => player.skipToNextLoop(),
           ),
 
-        // LISTEN-630-01: lặp câu tiếp theo — dịch vùng A→B sang câu kế
-        // (theo dòng LRC nếu có, nếu không thì +10s) rồi lặp.
+        // LISTEN-630-01: lặp phần tiếp theo — dịch vùng A→B sang câu kế
+        // (theo dòng LRC nếu có, nếu không thì dịch đúng độ dài A–B bắt đầu
+        // tại B) rồi lặp.
         // Giúp "lười vận động thân mà nhận được tâm": dưỡng chất tự thấm,
         // không cần mò xa.
-        _ActionButton(
-          icon: Icons.subdirectory_arrow_right_rounded,
-          label: 'Lặp câu tiếp',
-          color: const Color(0xFF26C6DA),
-          onTap: () => _advanceToNextSentence(context, player),
+        //
+        // PSRC-178: nút này làm HAI việc khác nhau tuỳ nguồn có lời hay không,
+        // nên nhãn phải nói đúng việc nó sắp làm — "câu" khi có LRC (nhảy
+        // theo mốc câu), "đoạn" khi không có lời (cắt một đoạn cùng độ dài
+        // với A–B, bắt đầu tại B). Một nhãn "Lặp câu tiếp" duy nhất khiến
+        // người dùng tưởng app nhảy sai khi file chưa có lời.
+        Consumer2<UnderstandProvider, PlayerProvider>(
+          builder: (_, understand, player, __) {
+            final hasLyrics = understand.lrcLines.isNotEmpty;
+            // PSRC-275: nhãn phải khớp VIỆC SẮP LÀM. Chỉ nhảy theo câu khi
+            // vùng A–B thật sự khớp mốc thời gian của một dòng lời; lệch mốc
+            // (hoặc chưa có lời) thì nút lặp theo KHOẢNG THỜI GIAN.
+            final a = player.loopStart;
+            final b = player.loopEnd;
+            final aligns = a != null &&
+                b != null &&
+                loopRegionAlignsWithLines(
+                  a,
+                  b,
+                  [for (final line in understand.lrcLines) line.timestamp],
+                );
+            return _ActionButton(
+              icon: Icons.subdirectory_arrow_right_rounded,
+              // Nhãn do hàm THUẦN quyết định ⇒ test được, và chỉ có MỘT chỗ
+              // định nghĩa (PSRC-178 / PSRC-275).
+              label: LoopPresets.nextRepeatLabelFor(
+                hasLyrics: hasLyrics,
+                alignsWithLines: aligns,
+              ),
+              color: const Color(0xFF26C6DA),
+              onTap: () => _advanceToNextSentence(context, player),
+            );
+          },
         ),
 
         // Save button
@@ -617,11 +648,14 @@ class _ExtendedControls extends StatelessWidget {
           label: 'Lưu',
           color: const Color(0xFFFFB300),
           onTap: () {
-            showModalBottomSheet(
+            showAppGlassModalSheet(
               context: context,
               isScrollControlled: true,
               backgroundColor: Colors.transparent,
-              builder: (context) => const SaveSegmentDialog(),
+              builder: (context) => const SafeArea(
+                top: false,
+                child: SaveSegmentDialog(),
+              ),
             );
           },
         ),
@@ -664,9 +698,15 @@ class _ExtendedControls extends StatelessWidget {
   }
 }
 
-/// LISTEN-630-01: di chuyển vùng lặp A→B sang câu tiếp theo rồi lặp.
-/// Ưu tiên dòng LRC (câu kế tiếp theo timestamp); không có LRC thì
-/// lùi điểm A sang điểm B và mở rộng 10s.
+/// LISTEN-630-01 / PSRC-178 / PSRC-275: di chuyển vùng lặp A→B sang phần
+/// tiếp theo rồi lặp lại.
+///
+/// Ưu tiên dòng lời (LRC): đã có "tạo lời" thì lặp **từng câu đã tạo** theo
+/// mốc thời gian của chính câu đó. Chưa có lời thì dịch đúng **độ dài A–B**
+/// bắt đầu tại B (A = 10 s, B = 20 s ⇒ 20 → 30 s).
+///
+/// Toàn bộ phép tính nằm trong `computeNextLoopRegion` (hàm THUẦN, test được ở
+/// host VM); hàm này chỉ đọc state, gọi tính toán rồi áp vào player.
 void _advanceToNextSentence(BuildContext context, PlayerProvider player) {
   final a = player.loopStart;
   final b = player.loopEnd;
@@ -677,33 +717,32 @@ void _advanceToNextSentence(BuildContext context, PlayerProvider player) {
     player.toggleLoopPause();
   }
 
-  Duration nextStart = b;
-  Duration nextEnd = b + const Duration(seconds: 10);
-
   final understand = context.read<UnderstandProvider>();
   final lines = understand.lrcLines;
-  if (lines.isNotEmpty) {
-    // Dòng chứa điểm B (dòng lớn nhất có timestamp <= b)
-    int idx = -1;
-    for (int i = lines.length - 1; i >= 0; i--) {
-      if (lines[i].timestamp <= b) {
-        idx = i;
-        break;
-      }
-    }
-    if (idx >= 0 && idx + 1 < lines.length) {
-      nextStart = lines[idx + 1].timestamp;
-      nextEnd = (idx + 2 < lines.length)
-          ? lines[idx + 2].timestamp
-          : nextStart + const Duration(seconds: 10);
-    }
+
+  final result = computeNextLoopRegion(
+    a: a,
+    b: b,
+    lineStarts: [for (final line in lines) line.timestamp],
+    duration: player.state.duration > Duration.zero
+        ? player.state.duration
+        : null,
+  );
+
+  // Đã ở câu cuối của bài: KHÔNG bịa một đoạn mới (lỗi cũ: cắt 10 giây tuỳ
+  // tiện làm mốc lệch hẳn khỏi câu), chỉ báo cho người dùng biết.
+  if (result.reachedEnd) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(context.uiText(
+            'Đây là câu cuối của bài — không còn câu tiếp theo để lặp.')),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    return;
   }
 
-  if (nextEnd <= nextStart) {
-    nextEnd = nextStart + const Duration(seconds: 4);
-  }
-
-  player.setLoop(nextStart, nextEnd, startImmediately: true);
+  player.setLoop(result.start, result.end, startImmediately: true);
 }
 
 class _LoopCountSelector extends StatelessWidget {
@@ -796,7 +835,7 @@ class _GapDurationSlider extends StatelessWidget {
                 ),
                 child: Text(
                   player.gapDuration > 0
-                      ? '${player.gapDuration.toStringAsFixed(1)}s'
+                      ? formatGapDurationLabel(player.gapDuration)
                       : 'Tắt',
                   style: TextStyle(
                     color: player.gapDuration > 0
@@ -834,7 +873,16 @@ class _GapDurationSlider extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [0.0, 1.0, 2.0, 3.0, 5.0].map((seconds) {
-              final isActive = player.gapDuration == seconds;
+              // AUDIT v1.30.1 (mục 7) — trước đây nhãn là
+              // `'${seconds.toInt()}s'` nên mọi preset đều in số nguyên của
+              // CHÍNH nó, còn slider chia 20 khoảng (0.5s/bước) lại in
+              // `toInt()` ⇒ 1.5s hiện «1s», 2.5s hiện «2s»… Giá trị > 0 nay
+              // đi qua [formatGapDurationLabel] nên chữ, badge và slider luôn khớp nhau.
+              //
+              // So sánh có dung sai: `gapDuration` là double sau khi kéo
+              // slider ⇒ `== 2.0` có thể trượt vì 1.9999, làm preset «2s»
+              // không sáng dù đang đúng 2s.
+              final isActive = (player.gapDuration - seconds).abs() < 0.001;
               return GestureDetector(
                 onTap: () => player.setGapDuration(seconds),
                 child: Container(
@@ -853,7 +901,7 @@ class _GapDurationSlider extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    seconds == 0 ? 'Tắt' : '${seconds.toInt()}s',
+                    seconds == 0 ? 'Tắt' : formatGapDurationLabel(seconds),
                     style: TextStyle(
                       color: isActive ? const Color(0xFFFF9800) : Colors.grey,
                       fontSize: 11,
@@ -991,7 +1039,7 @@ class _LoopButton extends StatelessWidget {
                 _formatTime(time!),
                 style: const TextStyle(
                   color: Colors.white70,
-                  fontSize: 9,
+                  fontSize: 11,
                 ),
               ),
           ],
@@ -1158,7 +1206,7 @@ class _CompactPoint extends StatelessWidget {
           label,
           style: TextStyle(
             color: isActive ? Colors.white : Colors.grey,
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.bold,
           ),
         ),

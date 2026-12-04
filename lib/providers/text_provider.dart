@@ -19,8 +19,11 @@ import '../features/shadowing/services/phoneme_analyzer.dart';
 import '../features/translation/text_provider_translation.dart';
 import '../features/translation/translation_display_mode.dart';
 import '../features/tts/tts_service.dart';
+import '../features/ocr/ocr_study_document.dart';
+import '../features/ocr/ocr_study_store.dart';
 import '../models/color_mode.dart';
 import '../models/ipa_color_visibility.dart';
+import '../models/read_chrome_layout.dart';
 import '../models/ipa_display_mode.dart';
 import '../models/text_item.dart';
 import '../models/text_segment.dart';
@@ -40,8 +43,6 @@ import '../services/text_source_loader.dart';
 import '../services/text_splitter_service.dart';
 import 'vocabulary_bridge.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
-
-enum ReadSubMode { reading, listening, translation, driving }
 
 enum TtsPlaybackOwner {
   none,
@@ -82,7 +83,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     _ttsOwner = owner;
     _isSpeaking = owner == TtsPlaybackOwner.allLines;
-    _isPlayingSegment = owner == TtsPlaybackOwner.segment ||
+    _isPlayingSegment =
+        owner == TtsPlaybackOwner.segment ||
         owner == TtsPlaybackOwner.vocabReview;
 
     if (clearSegmentState &&
@@ -128,10 +130,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     notifyListeners();
   }
 
-//take over broadcasting rights
-  Future<void> _stopAllTts({
-    bool clearReadingCursor = true,
-  }) async {
+  //take over broadcasting rights
+  Future<void> _stopAllTts({bool clearReadingCursor = true}) async {
     _ttsSessionId++; // invalidate mọi session cũ
 
     _ttsOwner = TtsPlaybackOwner.none;
@@ -157,6 +157,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   int _focusCueVersion = 0;
   String? _selectedText;
   String _fullText = '';
+
+  /// PSRC-237: toàn văn GỐC, giữ lại trong lúc đang đổi vai.
+  String? _fullTextBeforeRoleSwap;
   String? _currentTextPath;
   TextSourceType _currentSourceType = TextSourceType.manual;
   String? _currentCloudId;
@@ -209,17 +212,31 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   // ==================== DISPLAY SETTINGS ====================
   double _fontSize = 18.0;
+
+  /// READ-FONT-001 — font của vùng đọc. `sans` = hành vi cũ (không đổi gì).
+  ReadFontFamily _readFontFamily = ReadFontFamily.sans;
+  ReadFontFamily get readFontFamily => _readFontFamily;
+
+  /// Gia đình font để truyền vào `TextStyle.fontFamily`; `null` = mặc định
+  /// hệ thống. Dùng thẳng cái này ở mọi `TextStyle` của vùng đọc để chỉ có
+  /// MỘT nguồn sự thật.
+  String? get readFontFamilyName => _readFontFamily.fontFamily;
+
+  /// AUDIT v1.30.1 (mục 4): giãn dòng của vùng đọc, chỉnh real-time bằng
+  /// thanh kéo trong bảng cài đặt đọc. 1.6 = mặc định cũ (hard-code).
+  double _readerLineHeight = 1.6;
   // bool _showTranslation = true; // REMOVED
   bool _showWordTypes = false;
   bool _showLineNumbers = true;
   bool _useAutoSplit = true; // Mặc định bật tách dòng thông minh
-  ReadSubMode _subMode = ReadSubMode.reading;
   // READ-ALIGN-001 (owner 2026-10-25): mặc định CĂN GIỮA. Trước đây mặc định
   // trái và lựa chọn còn KHÔNG được lưu (xem `_restoreFromStorage`), nên mở
   // app lại là mất. Nay: mặc định giữa + lưu bền theo phiên bản đọc.
   TextAlign _textAlign = TextAlign.center;
+  String? _lastLoadError;
 
   // ==================== GETTERS ====================
+  String? get lastLoadError => _lastLoadError;
   TextDocument? get currentDocument => _currentDocument;
   @override
   List<TextItem> get lines => _lines;
@@ -237,8 +254,23 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   int get writingSourceVersion => _writingSourceVersion;
   bool get isCurrentTextFromCloud =>
       _currentSourceType == TextSourceType.cloud && _currentCloudId != null;
+  List<int> _ocrPageByLine = const [];
+  List<String>? _ocrPageTexts;
+
+  String? contextSourceRefForLine(int lineIndex) {
+    final ref = currentContextSourceRef;
+    if (ref != null &&
+        OcrStudyDocument.isManifest(ref) &&
+        lineIndex >= 0 &&
+        lineIndex < _ocrPageByLine.length) {
+      return OcrStudyDocument.pageRef(ref, _ocrPageByLine[lineIndex]);
+    }
+    return ref;
+  }
+
   String? get currentContextSourceRef {
-    if (isCurrentTextFromCloud && _currentCloudId != null) return _currentCloudId;
+    if (isCurrentTextFromCloud && _currentCloudId != null)
+      return _currentCloudId;
     if (_currentTextPath != null && _currentTextPath!.trim().isNotEmpty) {
       return _currentTextPath;
     }
@@ -252,7 +284,11 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       // 'localText' sẽ khiến chỗ reopen gọi `loadTextFile(ảnh)` →
       // `readAsString()` trên JPEG throw → bấm "Mở lại" không ăn gì.
       // ADR-0009 · OCR-001: dùng refType riêng để reopen QUÉT LẠI ảnh.
-      if (_currentSourceType == TextSourceType.ocr) return 'ocrImage';
+      if (_currentSourceType == TextSourceType.ocr) {
+        return OcrStudyDocument.isManifest(_currentTextPath!)
+            ? 'ocrDocument'
+            : 'ocrImage';
+      }
       return 'localText';
     }
     return null;
@@ -304,6 +340,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   TextSegment? get currentPlayingSegment => _currentPlayingSegment;
   int get currentRepeatIndex => _currentRepeatIndex;
   double get fontSize => _fontSize;
+
+  /// Giãn dòng vùng đọc (1.2 – 2.6). Dùng cho `TextStyle.height`.
+  double get readerLineHeight => _readerLineHeight;
   bool get showTranslation =>
       translationDisplayMode != TranslationDisplayMode.hidden; // CHANGED
   bool get showWordTypes => _showWordTypes;
@@ -332,8 +371,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     await ReaderDisplaySettings().setShowColorModeDetails(value);
     notifyListeners();
   }
+
   bool get useAutoSplit => _useAutoSplit;
-  ReadSubMode get subMode => _subMode;
   TextAlign get textAlign => _textAlign;
 
   // ==================== CONSTRUCTOR ====================
@@ -350,20 +389,18 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     try {
       _fontSize = _storage.getFontSize();
+      _readerLineHeight = _storage.getReaderLineHeight();
+      _readFontFamily = ReadFontFamily.fromStorage(
+        _storage.getReadFontFamily(),
+      );
       restoreBlurTranslations();
 
       // Đảm bảo tốc độ mặc định là 1.0 nếu chưa có cấu hình hoặc cấu hình cũ là 1.75
       final savedSpeed = _storage.getTtsSpeed();
       _ttsSpeed = (savedSpeed == 1.75 || savedSpeed == 0.0) ? 1.0 : savedSpeed;
-      _ttsService.configure(
-        speed: _ttsSpeed,
-        language: 'auto',
-        autoDetect: true,
-      );
+      _ttsService.configure(speed: _ttsSpeed);
 
-      restoreTranslationTargetLanguage(
-        _storage.getTranslationTargetLanguage(),
-      );
+      restoreTranslationTargetLanguage(_storage.getTranslationTargetLanguage());
 
       if (_storage.getShowTranslation()) {
         setTranslationDisplayMode(TranslationDisplayMode.stackedBelow);
@@ -387,8 +424,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       _ipaColorByType = _storage.getIpaColorByType();
       _ipaFadeKnown = _storage.getIpaFadeKnown();
       // READ-IPA-006: khôi phục bảng màu + độ mở panel.
-      _ipaColorVisibility =
-          IpaColorVisibility.fromJsonString(_storage.getIpaColorVisibilityJson());
+      _ipaColorVisibility = IpaColorVisibility.fromJsonString(
+        _storage.getIpaColorVisibilityJson(),
+      );
       _ipaLegendVisible = _storage.getIpaLegendVisible();
       if (_ipaDisplayMode != IpaDisplayMode.hidden || _ipaColorByType) {
         _ensurePhonemeEngine();
@@ -405,10 +443,12 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       // Restore saved words
       // (savedWords sẽ được load lazy khi cần)
 
-      debugPrint('✅ TextProvider restored: '
-          'fontSize=$_fontSize, '
-          'colorMode=${_colorMode.name}, '
-          'segments=${_segments.length}');
+      debugPrint(
+        '✅ TextProvider restored: '
+        'fontSize=$_fontSize, '
+        'colorMode=${_colorMode.name}, '
+        'segments=${_segments.length}',
+      );
     } catch (e) {
       debugPrint('⚠️ Error restoring TextProvider: $e');
     }
@@ -432,7 +472,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   Future<void> _refreshGrammarPresetLibrary() async {
-    _availableGrammarPresets = await GrammarPresetLibraryService.loadAllPresets();
+    _availableGrammarPresets =
+        await GrammarPresetLibraryService.loadAllPresets();
     notifyListeners();
   }
 
@@ -473,7 +514,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   Future<void> restorePreviousGrammarPreset() {
-    final preset = _findGrammarPresetById(_grammarSettings.lastNonCustomPresetId);
+    final preset = _findGrammarPresetById(
+      _grammarSettings.lastNonCustomPresetId,
+    );
     return setGrammarSettings(_grammarSettings.applyPreset(preset));
   }
 
@@ -512,10 +555,12 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     } else {
       next.add(category);
     }
-    return setGrammarSettings(_grammarSettings.copyWith(
-      activePresetId: 'custom',
-      visibleCategories: next,
-    ));
+    return setGrammarSettings(
+      _grammarSettings.copyWith(
+        activePresetId: 'custom',
+        visibleCategories: next,
+      ),
+    );
   }
 
   Future<void> showAllGrammarCategories() {
@@ -532,7 +577,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   Future<void> setGrammarLegendCollapsed(bool collapsed) {
-    return setGrammarSettings(_grammarSettings.copyWith(legendCollapsed: collapsed));
+    return setGrammarSettings(
+      _grammarSettings.copyWith(legendCollapsed: collapsed),
+    );
   }
 
   // ==================== TEXT MANAGEMENT ====================
@@ -550,9 +597,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     String? localPath,
     String? cloudId,
     String? category,
+    List<String>? ocrPages,
   }) {
     _writingSourceRequest = null;
-    _parsePlainText(content, title: title);
+    _parsePlainText(content, title: title, ocrPages: ocrPages);
     _setSourceMeta(
       sourceType: sourceType,
       localPath: localPath,
@@ -573,11 +621,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     required String sourceLabel,
     bool isExcerpt = false,
   }) {
-    loadFromString(
-      content,
-      title: title,
-      sourceType: TextSourceType.generated,
-    );
+    loadFromString(content, title: title, sourceType: TextSourceType.generated);
     _writingSourceRequest = WritingSourceRequest(
       task: task,
       kind: kind,
@@ -590,49 +634,116 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   /// Nạp file text (.txt, .md, .json, .docx, .lrc, .srt) vào pipeline Đọc.
   /// Trả về true nếu nạp được; false nếu file không tồn tại / không đọc
-  /// được / .doc binary cũ (caller tự hiện thông báo cho user).
+  /// được / .doc binary cũ (caller tự hiện thông báo từ [lastLoadError]).
   Future<bool> loadTextFile(String path, {String? title}) async {
+    final revision = translationDocumentRevision;
+    _lastLoadError = null;
     try {
       _writingSourceRequest = null;
       final file = File(path);
       if (!await file.exists()) {
+        _lastLoadError = TextSourceLoader.openFailedHint;
         debugPrint('TextProvider.loadTextFile: File not found: $path');
         return false;
       }
 
-      final lower = path.toLowerCase();
-      final docTitle = title ?? _extractFileName(path);
-
-      // .doc binary cũ (không phải .docx) — không đọc được trực tiếp
-      if (lower.endsWith('.doc') && !lower.endsWith('.docx')) {
-        debugPrint('TextProvider.loadTextFile: .doc legacy không hỗ trợ: $path');
+      if (OcrStudyDocument.isManifest(path)) {
+        final study = await OcrStudyStore.instance.load(path);
+        if (translationDocumentRevision != revision) return false;
+        loadFromString(
+          study.content,
+          title: study.title,
+          sourceType: TextSourceType.ocr,
+          localPath: path,
+          ocrPages: study.pages.map((page) => page.text).toList(),
+        );
+        return true;
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
+        _lastLoadError = TextSourceLoader.openFailedHint;
+        debugPrint('TextProvider.loadTextFile: File empty: $path');
         return false;
       }
 
-      if (lower.endsWith('.lrc')) {
-        _parseLrc(await file.readAsString(), title: docTitle);
-      } else if (lower.endsWith('.srt')) {
-        _parseSrt(await file.readAsString(), title: docTitle);
-      } else if (lower.endsWith('.md') ||
-          lower.endsWith('.markdown') ||
-          lower.endsWith('.json') ||
-          lower.endsWith('.docx')) {
-        // md/json/docx → trích text thuần (giữ chữ thật cho pipeline Đọc)
-        final extracted = await TextSourceLoader.extractReadableText(path);
-        if (extracted != null && extracted.trim().isNotEmpty) {
-          _parsePlainText(extracted, title: docTitle);
-        } else {
-          // Fallback: đọc thô (json hỏng sẽ hiện text gốc)
-          _parsePlainText(await file.readAsString(), title: docTitle);
-        }
-      } else {
-        _parsePlainText(await file.readAsString(), title: docTitle);
+      final lower = path.toLowerCase();
+      final lowerTitle = (title ?? '').toLowerCase();
+      final docTitle = (title != null && title.trim().isNotEmpty)
+          ? title.trim()
+          : _extractFileName(path);
+
+      // PSRC-207: kiểm tra chữ ký nhị phân OLE (.doc cũ / .docx đặt mật khẩu)
+      // và ZIP (.docx) TRƯỚC khi dựa vào đuôi file — trên Android, FilePicker /
+      // SAF hay trả đường dẫn tạm mất đuôi (.bin / msf_10023).
+      if (TextSourceLoader.looksLikeOleDoc(bytes) ||
+          (lower.endsWith('.doc') && !lower.endsWith('.docx'))) {
+        _lastLoadError = TextSourceLoader.diagnoseOpenFailureBytes(
+          bytes,
+          path: path,
+        );
+        debugPrint('TextProvider.loadTextFile: OLE/legacy doc: $path');
+        return false;
       }
 
-      _setSourceMeta(
-        sourceType: TextSourceType.localFile,
-        localPath: path,
-      );
+      final isDocx =
+          lower.endsWith('.docx') ||
+          lowerTitle.endsWith('.docx') ||
+          TextSourceLoader.looksLikeZip(bytes);
+
+      if (isDocx) {
+        final extracted = TextSourceLoader.docxToPlainText(bytes);
+        if (extracted == null || extracted.trim().isEmpty) {
+          _lastLoadError = TextSourceLoader.diagnoseOpenFailureBytes(
+            bytes,
+            path: path,
+          );
+          debugPrint(
+            'TextProvider.loadTextFile: không trích được văn bản từ .docx: $path',
+          );
+          return false;
+        }
+        _parsePlainText(extracted, title: docTitle);
+      } else if (lower.endsWith('.lrc') || lowerTitle.endsWith('.lrc')) {
+        _parseLrc(
+          TextSourceLoader.decodePlainTextBytes(bytes),
+          title: docTitle,
+        );
+      } else if (lower.endsWith('.srt') || lowerTitle.endsWith('.srt')) {
+        _parseSrt(
+          TextSourceLoader.decodePlainTextBytes(bytes),
+          title: docTitle,
+        );
+      } else if (lower.endsWith('.md') ||
+          lower.endsWith('.markdown') ||
+          lowerTitle.endsWith('.md') ||
+          lowerTitle.endsWith('.markdown')) {
+        final plain = TextSourceLoader.markdownToPlainText(
+          TextSourceLoader.decodePlainTextBytes(bytes),
+        );
+        if (plain.trim().isEmpty) {
+          _lastLoadError = TextSourceLoader.openFailedHint;
+          return false;
+        }
+        _parsePlainText(plain, title: docTitle);
+      } else if (lower.endsWith('.json') || lowerTitle.endsWith('.json')) {
+        final rawText = TextSourceLoader.decodePlainTextBytes(bytes);
+        final extracted = TextSourceLoader.jsonToPlainText(rawText);
+        final chosen = extracted.trim().isNotEmpty ? extracted : rawText;
+        if (chosen.trim().isEmpty) {
+          _lastLoadError = TextSourceLoader.openFailedHint;
+          return false;
+        }
+        _parsePlainText(chosen, title: docTitle);
+      } else {
+        final plain = TextSourceLoader.decodePlainTextBytes(bytes);
+        if (plain.trim().isEmpty) {
+          _lastLoadError = TextSourceLoader.openFailedHint;
+          return false;
+        }
+        _parsePlainText(plain, title: docTitle);
+      }
+
+      _setSourceMeta(sourceType: TextSourceType.localFile, localPath: path);
 
       // ★ THÊM: Save last text path
       _storage.saveLastTextPath(path);
@@ -641,18 +752,25 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       //   (MD5 ổn định) — không dịch lại từ mạng như bài mới.
       unawaited(rehydrateTranslationsFromCache());
       if (_lines.isEmpty) {
-        debugPrint('TextProvider.loadTextFile: không trích được dòng chữ: $path');
+        _lastLoadError = TextSourceLoader.openFailedHint;
+        debugPrint(
+          'TextProvider.loadTextFile: không trích được dòng chữ: $path',
+        );
         return false;
       }
       return true;
     } catch (e) {
+      _lastLoadError = TextSourceLoader.openFailedHint;
       debugPrint('TextProvider.loadTextFile error: $e');
       return false;
     }
   }
 
   void updateFullText(String newText) {
-    _parsePlainText(newText, title: _currentDocument?.title);
+    // PSRC-238: vẫn là tài liệu đó ⇒ giữ ngôn ngữ nguồn người dùng đã chọn.
+    reparseKeepingTranslationSource(
+      () => _parsePlainText(newText, title: _currentDocument?.title),
+    );
   }
 
   void _setSourceMeta({
@@ -665,9 +783,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     _currentTextPath = localPath;
     _currentCloudId = cloudId;
     _currentTextCategory = category;
+    // PSRC-238: mọi đường nạp tài liệu MỚI đều qua đây và giờ mới biết danh
+    // tính của nó ⇒ dùng nguồn đã lưu cho tài liệu này (chưa lưu thì về «Tự
+    // nhận diện»), TRƯỚC khi tô bản dịch từ cache / khôi phục «Đổi vai».
+    if (restoreSavedTranslationSource()) notifyListeners();
   }
 
   void clearText() {
+    _dropRoleSwapForNewLines();
     _lines = [];
     _analyzedLines = [];
     _currentDocument = null;
@@ -678,10 +801,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     _fullText = '';
     _segments.clear();
     _currentTextPath = null;
+    _ocrPageByLine = const [];
+    _ocrPageTexts = null;
     _currentCloudId = null;
     _currentTextCategory = null;
     _currentSourceType = TextSourceType.manual;
     _writingSourceRequest = null;
+    // PSRC-238: không còn tài liệu ⇒ bỏ nguồn đã chọn của tài liệu vừa đóng.
+    restoreSavedTranslationSource();
     notifyListeners();
   }
 
@@ -703,7 +830,10 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     }
   }
 
-  void focusLineCue(int index, {Duration duration = const Duration(seconds: 2)}) {
+  void focusLineCue(
+    int index, {
+    Duration duration = const Duration(seconds: 2),
+  }) {
     if (index < 0 || index >= _lines.length) return;
     _currentLineIndex = index;
     _focusCueLineIndex = index;
@@ -724,21 +854,42 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     return path.split(Platform.pathSeparator).last;
   }
 
-  void _parsePlainText(String content, {String? title}) {
+  void _parsePlainText(
+    String content, {
+    String? title,
+    List<String>? ocrPages,
+  }) {
     try {
       // Issue1 fix: reset translation state để tránh black screen khi AI doc -> Cloud doc
       try {
         resetTranslationForNewDocument();
       } catch (_) {}
-      
+      _fullTextBeforeRoleSwap = null;
+
       _fullText = content;
 
+      _ocrPageTexts = ocrPages == null ? null : List.unmodifiable(ocrPages);
+      _ocrPageByLine = [];
       List<String> lineStrings;
-      if (_useAutoSplit) {
+      if (ocrPages != null) {
+        lineStrings = [];
+        for (var page = 0; page < ocrPages.length; page++) {
+          final parts = _useAutoSplit
+              ? TextSplitterService.split(ocrPages[page], mode: SplitMode.smart)
+              : ocrPages[page]
+                    .split('\n')
+                    .where((line) => line.trim().isNotEmpty)
+                    .toList();
+          lineStrings.addAll(parts);
+          _ocrPageByLine.addAll(List.filled(parts.length, page));
+        }
+      } else if (_useAutoSplit) {
         lineStrings = TextSplitterService.split(content, mode: SplitMode.smart);
       } else {
-        lineStrings =
-            content.split('\n').where((l) => l.trim().isNotEmpty).toList();
+        lineStrings = content
+            .split('\n')
+            .where((l) => l.trim().isNotEmpty)
+            .toList();
       }
 
       // Guard: nếu content rỗng hoặc chỉ whitespace, tránh black screen
@@ -761,10 +912,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       }
 
       _lines = lineStrings.asMap().entries.map((entry) {
-        return TextItem(
-          id: 'line_${entry.key}',
-          content: entry.value.trim(),
-        );
+        return TextItem(id: 'line_${entry.key}', content: entry.value.trim());
       }).toList();
 
       // Guard analyzedLines với try-catch để không crash
@@ -773,12 +921,15 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
           _lines.map((l) => l.content).toList(),
         );
       } catch (e) {
-        debugPrint('⚠️ _parsePlainText analyzeLines error: $e — fallback empty');
+        debugPrint(
+          '⚠️ _parsePlainText analyzeLines error: $e — fallback empty',
+        );
         _analyzedLines = List.generate(_lines.length, (_) => []);
       }
 
       _currentDocument = TextDocument(
-        id: DateTime.now().millisecondsSinceEpoch.toString(), // luôn tạo id mới để tránh conflict AI->Cloud
+        id: DateTime.now().millisecondsSinceEpoch
+            .toString(), // luôn tạo id mới để tránh conflict AI->Cloud
         title: title ?? _currentDocument?.title ?? 'Untitled',
         lines: _lines,
         createdAt: DateTime.now(),
@@ -805,11 +956,68 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     }
   }
 
+  // ==================== PSRC-237 / ADR-0031 — ĐỔI VAI ====================
+
+  /// Danh tính bền của tài liệu để lưu dấu đổi vai và (PSRC-238) ngôn ngữ
+  /// nguồn người dùng đã chọn. Văn bản dán tay / sinh bởi AI không có danh
+  /// tính ⇒ cả hai chỉ sống trong phiên.
+  @override
+  String? get roleSwapDocumentKey {
+    final cloudId = _currentCloudId;
+    if (isCurrentTextFromCloud && cloudId != null) return 'cloud:$cloudId';
+    final path = _currentTextPath;
+    if (_currentSourceType == TextSourceType.localFile &&
+        path != null &&
+        path.isNotEmpty) {
+      return 'file:$path';
+    }
+    return null;
+  }
+
+  /// Các dòng sắp bị thay bằng nội dung khác ⇒ bỏ trạng thái đổi vai trong
+  /// bộ nhớ (dấu đã lưu của tài liệu cũ được giữ).
+  void _dropRoleSwapForNewLines() {
+    dropRoleSwapState();
+    _fullTextBeforeRoleSwap = null;
+  }
+
+  /// `content` của các dòng vừa đổi (bản dịch ⇄ bản gốc) ⇒ mọi thứ suy ra
+  /// từ `content` phải dựng lại: toàn văn, phân tích từ loại, cache IPA.
+  @override
+  void onLineRolesSwapped() {
+    final joined = _lines.map((line) => line.content).join('\n');
+    if (rolesSwapped) {
+      // Giữ nguyên toàn văn gốc (LRC/SRT còn cả mốc thời gian) để đổi lại
+      // là trả đúng từng ký tự.
+      _fullTextBeforeRoleSwap = _fullText;
+      _fullText = joined;
+    } else {
+      _fullText = _fullTextBeforeRoleSwap ?? joined;
+      _fullTextBeforeRoleSwap = null;
+    }
+    try {
+      _analyzedLines = SyntaxHighlighterService.analyzeLines(
+        _lines.map((line) => line.content).toList(),
+      );
+    } catch (e) {
+      debugPrint('⚠️ onLineRolesSwapped analyzeLines error: $e');
+      _analyzedLines = List.generate(_lines.length, (_) => []);
+    }
+    _selectedTextInfo = null;
+    _selectedText = null;
+    clearIpaMarkCaches();
+  }
+
   /// Issue2: áp dụng translations đã lưu từ Cloud entry vào lines hiện tại
-  void applySavedTranslations(List<String>? savedTranslations, String langCode) {
+  void applySavedTranslations(
+    List<String>? savedTranslations,
+    String langCode,
+  ) {
     if (savedTranslations == null || savedTranslations.isEmpty) return;
     if (_lines.isEmpty) return;
-    
+    // PSRC-237: đang đổi vai ⇒ dòng dịch đang giữ văn bản GỐC, không ghi đè.
+    if (rolesSwapped) return;
+
     try {
       for (var i = 0; i < _lines.length && i < savedTranslations.length; i++) {
         final t = savedTranslations[i];
@@ -820,13 +1028,19 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
           );
         }
       }
-      debugPrint('✅ Applied ${savedTranslations.where((t) => t.trim().isNotEmpty).length} saved translations for $langCode');
+      debugPrint(
+        '✅ Applied ${savedTranslations.where((t) => t.trim().isNotEmpty).length} saved translations for $langCode',
+      );
       notifyListeners();
-      
+
       // Tự động hiện translation toolbar nếu có bản dịch
-      if (translatedLineCount > 0 && translationDisplayMode == TranslationDisplayMode.hidden) {
+      if (translatedLineCount > 0 &&
+          translationDisplayMode == TranslationDisplayMode.hidden) {
         setTranslationDisplayMode(TranslationDisplayMode.stackedBelow);
       }
+
+      // PSRC-237: tài liệu này lần trước đọc ở dạng đổi vai ⇒ đổi vai lại.
+      restoreSavedRoleSwap();
     } catch (e) {
       debugPrint('⚠️ applySavedTranslations error: $e');
     }
@@ -836,20 +1050,25 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   Future<void> saveCurrentTranslationsToCloud() async {
     if (!isCurrentTextFromCloud || _currentCloudId == null) return;
     if (_lines.isEmpty) return;
-    
+    // PSRC-237: đang đổi vai ⇒ dòng «dịch» là văn bản GỐC; không lưu nó
+    // thành bản dịch của tài liệu.
+    if (rolesSwapped) return;
+
     try {
       final targetLang = translationTargetLanguage.translationCode;
       final translationsList = _lines.map((l) => l.translation ?? '').toList();
       final hasAny = translationsList.any((t) => t.trim().isNotEmpty);
       if (!hasAny) return;
-      
+
       // Lưu vào Hive local trước để nhanh
       final docId = _currentCloudId!;
       final storageKey = 'translations_${docId}_$targetLang';
       await _storage.saveSetting(storageKey, translationsList);
-      
+
       // TODO: Đồng bộ lên Firestore (cần mở rộng TextLibraryService.updateTranslations)
-      debugPrint('💾 Saved translations locally for $docId lang=$targetLang count=${translationsList.where((t) => t.trim().isNotEmpty).length}');
+      debugPrint(
+        '💾 Saved translations locally for $docId lang=$targetLang count=${translationsList.where((t) => t.trim().isNotEmpty).length}',
+      );
     } catch (e) {
       debugPrint('⚠️ saveCurrentTranslationsToCloud error: $e');
     }
@@ -857,6 +1076,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   // ★ THÊM: Phương thức để load kết quả từ STT
   void loadFromSttResult(SttResult result) {
+    _dropRoleSwapForNewLines();
     _writingSourceRequest = null;
     _fullText = result.fullText;
     _lines = result.segments.map((seg) {
@@ -890,6 +1110,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   void _parseLrc(String content, {String? title}) {
+    _dropRoleSwapForNewLines();
     _fullText = content;
     _lines = [];
     // YT-LRC-LONG-001 (2026-10-28): việc đọc mốc thời gian đã tách sang hàm
@@ -899,16 +1120,26 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     // Luật nới: phút 1–3 chữ số (`[125:03.45]` — video ≥ 60 phút), phần lẻ
     // 1–3 số, dấu `.` hoặc `,`, và cả dạng `hh:mm:ss.xx`.
     for (final parsed in parseLrcContent(content)) {
-      _lines.add(TextItem(
-        id: 'line_${_lines.length}',
-        content: parsed.text,
-        startTime: parsed.start,
-      ));
+      _lines.add(
+        TextItem(
+          id: 'line_${_lines.length}',
+          content: parsed.text,
+          startTime: parsed.start,
+        ),
+      );
     }
 
+    // PSRC-233: LRC SONG NGỮ có 2 dòng CÙNG một mốc thời gian (câu gốc +
+    // bản dịch). Bản cũ gán `endTime = startTime` của dòng KẾ cho mọi dòng ⇒
+    // dòng đầu của cặp có cửa sổ 0 giây (`start == end`) nên «đồng bộ tự
+    // động» gần như không bao giờ khớp nó, còn dòng thứ hai (bản dịch) chiếm
+    // trọn khoảng ⇒ highlight rơi vào câu không phát.
+    // Nay: chỉ đặt `endTime` khi mốc kế THẬT SỰ lớn hơn; bằng nhau ⇒ để null
+    // (cửa sổ mở, mọi consumer coi dòng là đang phát tới mốc kế).
     for (int i = 0; i < _lines.length - 1; i++) {
+      final start = _lines[i].startTime;
       final nextStart = _lines[i + 1].startTime;
-      if (nextStart != null) {
+      if (start != null && nextStart != null && nextStart > start) {
         _lines[i] = _lines[i].copyWith(endTime: nextStart);
       }
     }
@@ -918,7 +1149,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     );
 
     _currentDocument = TextDocument(
-      id: _currentDocument?.id ??
+      id:
+          _currentDocument?.id ??
           DateTime.now().millisecondsSinceEpoch.toString(),
       title: title ?? _currentDocument?.title ?? 'Untitled',
       lines: _lines,
@@ -934,6 +1166,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   void _parseSrt(String content, {String? title}) {
+    _dropRoleSwapForNewLines();
     _fullText = content;
     _lines = [];
     final blocks = content.split(RegExp(r'\r?\n\r?\n+'));
@@ -942,12 +1175,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       r'(\d{2}):(\d{2}):(\d{2}),(\d{3})',
     );
 
-    Duration parseTime(int h, int m, int s, int ms) => Duration(
-          hours: h,
-          minutes: m,
-          seconds: s,
-          milliseconds: ms,
-        );
+    Duration parseTime(int h, int m, int s, int ms) =>
+        Duration(hours: h, minutes: m, seconds: s, milliseconds: ms);
 
     for (int i = 0; i < blocks.length; i++) {
       final block = blocks[i].trim();
@@ -975,12 +1204,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       final text = linesBlock.skip(2).join('\n').trim();
       if (text.isEmpty) continue;
 
-      _lines.add(TextItem(
-        id: 'line_${_lines.length}',
-        content: text,
-        startTime: start,
-        endTime: end,
-      ));
+      _lines.add(
+        TextItem(
+          id: 'line_${_lines.length}',
+          content: text,
+          startTime: start,
+          endTime: end,
+        ),
+      );
     }
 
     _analyzedLines = SyntaxHighlighterService.analyzeLines(
@@ -988,7 +1219,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     );
 
     _currentDocument = TextDocument(
-      id: _currentDocument?.id ??
+      id:
+          _currentDocument?.id ??
           DateTime.now().millisecondsSinceEpoch.toString(),
       title: title ?? _currentDocument?.title ?? 'Untitled',
       lines: _lines,
@@ -1201,15 +1433,17 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     // Fire-and-forget: không block UI; khi xong → clear cache + rebuild
     // để các dòng đã cache kết quả G2P được thay bằng CMU (chính xác).
     unawaited(
-      PhonemeAnalyzer.initialize().then((_) {
-        _phonemeEngineLoading = false;
-        LineIpaService.clearCache();
-        clearIpaMarkCaches();
-        notifyListeners();
-      }).catchError((Object e) {
-        _phonemeEngineLoading = false;
-        debugPrint('⚠️ Phoneme engine init failed: $e');
-      }),
+      PhonemeAnalyzer.initialize()
+          .then((_) {
+            _phonemeEngineLoading = false;
+            LineIpaService.clearCache();
+            clearIpaMarkCaches();
+            notifyListeners();
+          })
+          .catchError((Object e) {
+            _phonemeEngineLoading = false;
+            debugPrint('⚠️ Phoneme engine init failed: $e');
+          }),
     );
   }
 
@@ -1311,8 +1545,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       final text = e.value.trim();
       final trans = i < translationLines.length
           ? (translationLines[i].trim().isEmpty
-              ? null
-              : translationLines[i].trim())
+                ? null
+                : translationLines[i].trim())
           : null;
       return TextItem(
         id: '${original.id}_s$i',
@@ -1322,7 +1556,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         translationLanguageCode: trans == null
             ? null
             : original.translationLanguageCode ??
-                translationTargetLanguage.translationCode,
+                  translationTargetLanguage.translationCode,
         startTime: i == 0 ? original.startTime : null,
         endTime: i == 0 ? original.endTime : null,
       );
@@ -1366,19 +1600,21 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     final info = _selectedTextInfo!;
 
-    final repeatCount = repeatCountOverride ??
+    final repeatCount =
+        repeatCountOverride ??
         (difficulty == TextSegmentDifficulty.hard
             ? 5
             : difficulty == TextSegmentDifficulty.medium
-                ? 3
-                : 1);
+            ? 3
+            : 1);
 
-    final speed = ttsSpeedOverride ??
+    final speed =
+        ttsSpeedOverride ??
         (difficulty == TextSegmentDifficulty.hard
             ? 0.7
             : difficulty == TextSegmentDifficulty.medium
-                ? 0.85
-                : 1.0);
+            ? 0.85
+            : 1.0);
 
     final segment = TextSegment(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -1445,6 +1681,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   // ==================== TTS FUNCTIONS ====================
 
+  Future<void> _speakReadText(String text, {String? language}) =>
+      _ttsService.speak(
+        text,
+        reader: TtsReader.read,
+        language: language ?? _ttsLanguage,
+        matchVoiceLanguage: true,
+      );
+
   Future<void> speakSelected() async {
     if (_selectedText == null || _selectedText!.trim().isEmpty) return;
     await speak(_selectedText!);
@@ -1453,8 +1697,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   Future<void> speakAllLines({int startIndex = 0}) async {
     if (_lines.isEmpty) return;
 
-    final sessionId =
-        await _startExclusiveTtsSession(TtsPlaybackOwner.allLines);
+    final sessionId = await _startExclusiveTtsSession(
+      TtsPlaybackOwner.allLines,
+    );
 
     for (int i = startIndex; i < _lines.length; i++) {
       if (!_isActiveSession(sessionId, TtsPlaybackOwner.allLines)) break;
@@ -1462,7 +1707,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       _currentLineIndex = i;
       notifyListeners();
 
-      await _ttsService.speak(_lines[i].content);
+      await _speakReadText(_lines[i].content);
 
       // Nếu user vừa bấm icon loa / swipe preview thì session này bị vô hiệu hóa
       if (!_isActiveSession(sessionId, TtsPlaybackOwner.allLines)) break;
@@ -1501,7 +1746,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     _ttsSpokenLineIndex = lineIndex ?? -1;
     notifyListeners();
 
-    await _ttsService.speak(text, language: language);
+    await _speakReadText(text, language: language);
 
     _finishTtsSession(sessionId, TtsPlaybackOwner.preview);
   }
@@ -1525,11 +1770,6 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   Future<void> setTtsLanguage(String language) async {
     _ttsLanguage = language;
-    final isAuto = language.toLowerCase() == 'auto';
-    _ttsService.configure(
-      language: isAuto ? 'auto' : language,
-      autoDetect: isAuto,
-    );
     notifyListeners();
   }
 
@@ -1551,14 +1791,17 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       _currentRepeatIndex = i + 1;
       notifyListeners();
 
-      await _ttsService.speak(segment.content);
+      await _speakReadText(segment.content);
 
       if (!_isActiveSession(sessionId, TtsPlaybackOwner.segment)) break;
 
-      await Future.delayed(Duration(
-        milliseconds:
-            segment.difficulty == TextSegmentDifficulty.hard ? 1500 : 800,
-      ));
+      await Future.delayed(
+        Duration(
+          milliseconds: segment.difficulty == TextSegmentDifficulty.hard
+              ? 1500
+              : 800,
+        ),
+      );
     }
 
     _ttsService.configure(speed: originalSpeed);
@@ -1604,51 +1847,56 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   // ==================== WORD DIFFICULTY ====================
 
   void markWordDifficulty(
-      int lineIndex, int wordIndex, DifficultyLevel difficulty) {
+    int lineIndex,
+    int wordIndex,
+    DifficultyLevel difficulty,
+  ) {
     if (lineIndex < 0 || lineIndex >= _analyzedLines.length) return;
     if (wordIndex < 0 || wordIndex >= _analyzedLines[lineIndex].length) return;
 
     final target = _analyzedLines[lineIndex][wordIndex];
-    final normalized =
-        target.word.toLowerCase().replaceAll(RegExp(r"[^\w']"), '').trim();
+    // Khoá chuẩn hoá dùng chung (in4up_core) — khớp đường hydrate
+    // `SyntaxHighlighterService.cleanToken`, khác bản cũ `[^\w']` (ASCII)
+    // đã làm màu mất sau restart với từ có dấu.
+    final normalized = normalizeVocabKey(target.word);
     if (normalized.isEmpty) return;
 
     for (int i = 0; i < _analyzedLines.length; i++) {
       for (int j = 0; j < _analyzedLines[i].length; j++) {
         final current = _analyzedLines[i][j];
-        final currentNormalized = current.word
-            .toLowerCase()
-            .replaceAll(RegExp(r"[^\w']"), '')
-            .trim();
+        final currentNormalized = normalizeVocabKey(current.word);
         if (currentNormalized == normalized) {
           _analyzedLines[i][j] = current.copyWith(userDifficulty: difficulty);
         }
       }
     }
 
-    final lineText =
-        (lineIndex >= 0 && lineIndex < _lines.length) ? _lines[lineIndex].content : normalized;
+    final lineText = (lineIndex >= 0 && lineIndex < _lines.length)
+        ? _lines[lineIndex].content
+        : normalized;
     final selectedInfo = _selectedTextInfo;
-    final selectedNormalized = (selectedInfo?.text ?? '')
-        .toLowerCase()
-        .replaceAll(RegExp(r"[^\w']"), '')
-        .trim();
+    final selectedNormalized = selectedInfo == null
+        ? ''
+        : normalizeVocabKey(selectedInfo.text);
     final useSelectionAnchor =
-        selectedInfo != null && selectedInfo.lineIndex == lineIndex && selectedNormalized == normalized;
+        selectedInfo != null &&
+        selectedInfo.lineIndex == lineIndex &&
+        selectedNormalized == normalized;
 
     VocabularyBridge.upsertDifficulty(
       text: normalized,
       difficulty: difficulty,
       meaning: target.meaning ?? '',
       phonetic: target.phonetic,
-      forceType: normalized.contains(' ')
+      // Phân loại theo chữ GỐC (khoá chuẩn hoá đã bỏ khoảng trắng).
+      forceType: target.word.trim().contains(' ')
           ? VocabularyType.phrase
           : VocabularyType.word,
       context: VocabContext.fromStory(
         storyTitle: _currentDocument?.title ?? 'Read Mode',
         lineIndex: lineIndex,
         surroundingText: lineText,
-        sourceRef: currentContextSourceRef,
+        sourceRef: contextSourceRefForLine(lineIndex),
         sourceRefType: currentContextSourceRefType,
         anchorText: target.word,
         textStartOffset: useSelectionAnchor ? selectedInfo.startOffset : null,
@@ -1678,8 +1926,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       return bLevel.compareTo(aLevel);
     });
 
-    final sessionId =
-        await _startExclusiveTtsSession(TtsPlaybackOwner.vocabReview);
+    final sessionId = await _startExclusiveTtsSession(
+      TtsPlaybackOwner.vocabReview,
+    );
 
     for (final word in difficultWords) {
       if (!_isActiveSession(sessionId, TtsPlaybackOwner.vocabReview)) break;
@@ -1692,7 +1941,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       for (int i = 0; i < repeatCount; i++) {
         if (!_isActiveSession(sessionId, TtsPlaybackOwner.vocabReview)) break;
 
-        await _ttsService.speak(word.word);
+        await _speakReadText(word.word);
 
         if (i < repeatCount - 1) {
           await Future.delayed(const Duration(milliseconds: 500));
@@ -1718,7 +1967,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     if (_segments.isNotEmpty) {
       avgMastery =
           _segments.map((s) => s.masteryLevel).reduce((a, b) => a + b) /
-              _segments.length;
+          _segments.length;
     }
 
     return {
@@ -1768,6 +2017,24 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     notifyListeners();
   }
 
+  /// READ-FONT-001 — đổi font vùng đọc, thấy ngay (không await ghi đĩa).
+  void setReadFontFamily(ReadFontFamily family) {
+    if (_readFontFamily == family) return;
+    _readFontFamily = family;
+    unawaited(_storage.saveReadFontFamily(family.storageValue));
+    notifyListeners();
+  }
+
+  /// AUDIT v1.30.1 (mục 4) — đổi giãn dòng phải thấy NGAY: chỉ gán + notify
+  /// (không await ghi đĩa) để slider mượt; việc lưu chạy nền.
+  void setReaderLineHeight(double height) {
+    final next = height.clamp(1.2, 2.6);
+    if (next == _readerLineHeight) return;
+    _readerLineHeight = next;
+    notifyListeners();
+    unawaited(_storage.saveReaderLineHeight(next));
+  }
+
   void toggleTranslation() {
     // Bridge to mixin: toggle between hidden and stacked
     if (translationDisplayMode == TranslationDisplayMode.hidden) {
@@ -1784,32 +2051,36 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     notifyListeners();
   }
 
-  void setSubMode(ReadSubMode mode) {
-    _subMode = mode;
-    notifyListeners();
-  }
-
   void setTextAlign(TextAlign align) {
     _textAlign = align;
     // READ-ALIGN-001: lưu lựa chọn (trước đây bị "tạm thời bỏ qua" ⇒ mở lại
     // app là về mặc định).
-    unawaited(_storage.saveReadTextAlign(
-      align == TextAlign.center
-          ? StorageService.readTextAlignCenter
-          : StorageService.readTextAlignLeft,
-    ));
+    unawaited(
+      _storage.saveReadTextAlign(
+        align == TextAlign.center
+            ? StorageService.readTextAlignCenter
+            : StorageService.readTextAlignLeft,
+      ),
+    );
     notifyListeners();
   }
 
   /// Đổi chuỗi đã lưu → [TextAlign]; giá trị lạ/rỗng ⇒ mặc định GIỮA.
   static TextAlign _textAlignFromStored(String value) =>
       value == StorageService.readTextAlignLeft
-          ? TextAlign.left
-          : TextAlign.center;
+      ? TextAlign.left
+      : TextAlign.center;
 
   void toggleAutoSplit(bool value) {
     _useAutoSplit = value;
-    _parsePlainText(_fullText, title: _currentDocument?.title);
+    // PSRC-238: tách dòng lại không đổi tài liệu ⇒ giữ nguồn đã chọn.
+    reparseKeepingTranslationSource(
+      () => _parsePlainText(
+        _fullText,
+        title: _currentDocument?.title,
+        ocrPages: _ocrPageTexts,
+      ),
+    );
   }
 
   void toggleWordTypes() {
@@ -1900,12 +2171,13 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   List<AnalyzedWord> get savedWords => List.unmodifiable(_savedWords);
 
   /// Lưu từ vựng (Đồng bộ logic với PDF Reader)
-  void saveWord(AnalyzedWord word,
-      {String? customMeaning, String? customNote}) {
+  void saveWord(
+    AnalyzedWord word, {
+    String? customMeaning,
+    String? customNote,
+  }) {
     final existingIndex = _savedWords.indexWhere((w) => w.word == word.word);
-    final updatedWord = word.copyWith(
-      meaning: customMeaning ?? word.meaning,
-    );
+    final updatedWord = word.copyWith(meaning: customMeaning ?? word.meaning);
 
     if (existingIndex >= 0) {
       _savedWords[existingIndex] = updatedWord;
@@ -1990,11 +2262,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   }
 
   void _applyLines(List<String> lineStrings, {String? title}) {
+    // PSRC-237: dòng mới không còn mang văn bản gốc ⇒ thôi coi là đổi vai.
+    reparseKeepingTranslationSource(() {
+      _dropRoleSwapForNewLines();
+    });
+    // PSRC-238: vẫn là tài liệu đó ⇒ lớp bọc trên giữ ngôn ngữ nguồn người
+    // dùng đã chọn (đổi vai chỉ mượn chỗ gắn nguồn).
     _lines = lineStrings.asMap().entries.map((entry) {
-      return TextItem(
-        id: 'line_${entry.key}',
-        content: entry.value.trim(),
-      );
+      return TextItem(id: 'line_${entry.key}', content: entry.value.trim());
     }).toList();
 
     _fullText = lineStrings.join('\n');
@@ -2004,7 +2279,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     );
 
     _currentDocument = TextDocument(
-      id: _currentDocument?.id ??
+      id:
+          _currentDocument?.id ??
           DateTime.now().millisecondsSinceEpoch.toString(),
       title: title ?? _currentDocument?.title ?? 'Untitled',
       lines: _lines,

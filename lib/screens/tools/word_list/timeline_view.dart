@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/vocabulary_type.dart';
@@ -18,11 +19,11 @@ class TimelineView extends StatelessWidget {
           return _buildEmpty();
         }
 
-        return Scaffold(
-          backgroundColor: const Color(0xFF080B1A),
-          appBar: AppBar(
-            backgroundColor: const Color(0xFF0D1520),
-            title: const Text('Timeline',
+    return Scaffold(
+      backgroundColor: AppColors.bgBase,
+      appBar: AppBar(
+        backgroundColor: AppColors.surfaceElevated,
+        title: const Text('Timeline',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back_ios_new, size: 18),
@@ -59,16 +60,16 @@ class TimelineView extends StatelessWidget {
 
   Widget _buildEmpty() {
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0D1520),
+        backgroundColor: AppColors.surfaceElevated,
         title: const Text('Timeline'),
       ),
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.timeline, size: 52, color: Colors.grey[800]),
+            Icon(Icons.timeline, size: 52, color: AppColors.textMuted),
             const SizedBox(height: 16),
             Text('Chưa có lịch sử',
                 style: TextStyle(color: Colors.grey[500], fontSize: 15)),
@@ -193,7 +194,7 @@ class _DateGroup extends StatelessWidget {
                   Text(sources.join(' · '),
                       style: TextStyle(
                           color: Colors.grey[600],
-                          fontSize: 10,
+                          fontSize: 11,
                           fontStyle: FontStyle.italic),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
@@ -271,7 +272,7 @@ class _TimelineEntry extends StatelessWidget {
                       Text(context.uiText('(${entry.vocabType.label(context)})'),
                           style: TextStyle(
                               color: typeColor.withValues(alpha: 0.6),
-                              fontSize: 9)),
+                              fontSize: 11)),
                     ],
                   ],
                 ),
@@ -294,7 +295,7 @@ class _TimelineEntry extends StatelessWidget {
               child: Text(context.uiText('Gặp lần $encounterCount!'),
                   style: const TextStyle(
                       color: Color(0xFFFFB300),
-                      fontSize: 9,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600)),
             ),
         ],

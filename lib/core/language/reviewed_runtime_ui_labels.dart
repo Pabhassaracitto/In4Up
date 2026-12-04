@@ -4,6 +4,7 @@
 /// Kept as source literals so `tool/generate_legacy_ui_fallbacks.py`
 /// can classify them and emit English fallbacks.
 const List<String> reviewedRuntimeUiLabels = [
+  'Giọng đọc tạm dừng trong khi luyện ghi âm.',
   'Chậm và nhiều vòng để bắt chước kỹ từng âm.',
   'Tập trung vào độ rõ âm và độ chính xác phát âm.',
   'Cân bằng giữa phát âm, trí nhớ và nhịp phản xạ.',
@@ -66,4 +67,7 @@ const List<String> reviewedRuntimeUiLabels = [
   'Đã dừng.',
   '⏹ Đã dừng.',
   'Server trả dữ liệu không đúng chuẩn OpenAI.',
+  'Phiên có thể thiếu dữ liệu do lỗi lưu trữ. Hãy kiểm tra dung lượng và quyền lưu trữ.',
+  // PLAN-055 — SttsCabinService.lastError rendered by Cabin UI.
+  'Đóng luyện nói trước khi bắt đầu phiên Cabin.',
 ];

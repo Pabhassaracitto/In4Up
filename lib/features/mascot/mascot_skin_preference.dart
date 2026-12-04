@@ -1,0 +1,227 @@
+// lib/features/mascot/mascot_skin_preference.dart
+//
+// Quản lý bộ sưu tập 5 diện mạo chính thức của linh vật / chatbot Sara & I4U:
+//   1. `originLotusBoy` (MẶC ĐỊNH — nguyên mẫu 03D · Bindu-Mitta):
+//      cậu bé cầu tròn tóc cánh sen xanh ngọc & trắng ngà.
+//   2. `waterLotusBoy` (05 · Āpo-Bindu):
+//      cậu bé cầu tròn tóc cánh sen nước trong suốt phát sáng nhụy vàng.
+//   3. `saraBodhiGirl` (06 · Sara Cô bé Bồ Đề — Đời & Đạo giao thoa):
+//      cô bạn học Pixar ấm áp đeo tai nghe Hi-Fi kem vàng, cài lá Bồ Đề phát sáng.
+//   4. `sunnyBodhiSprout` (07 · Bodhi-Sprout — Mầm sương nắng đại chúng):
+//      linh vật hạt mầm tròn phát sáng kem đào, đôi lá Bồ Đề nâng nụ sen vàng.
+//   5. `kalyanaLotusKid` (08 · Kalyāṇa — Tiểu đồng sen hồng ấm áp):
+//      cậu bé da hồng hào Pixar, tóc cánh sen hồng trắng & gương sen vàng.
+//
+// Thiết kế theo đúng pattern `MascotBubbleVisibility`: SINGLETON
+// `ChangeNotifier` độc lập `Provider`, kiểm tra `Hive.isBoxOpen('settings')`
+// trước khi đọc/ghi để mọi widget test không mở Hive vẫn chạy an toàn và luôn
+// rơi về mặc định `MascotSkin.originLotusBoy`.
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:hive/hive.dart';
+
+import '../../services/storage_service.dart';
+
+const String kMascotSkinPrefKey = 'mascot_skin_v1';
+
+/// Năm diện mạo chính thức của linh vật chatbot I4U / Sara.
+enum MascotSkin {
+  /// Nguyên mẫu mặc định (03D · Bindu-Mitta): cậu bé tóc sen xanh ngọc & trắng ngà.
+  originLotusBoy,
+
+  /// Phiên bản sen nước (05 · Āpo-Bindu): cậu bé tóc sen nước trong suốt.
+  waterLotusBoy,
+
+  /// Phiên bản Đời & Đạo giao thoa (06): cô bạn học đeo tai nghe cài lá Bồ Đề vàng.
+  saraBodhiGirl,
+
+  /// Phiên bản biểu tượng đại chúng (07): mầm sương nắng Bồ Đề & nụ sen vàng.
+  sunnyBodhiSprout,
+
+  /// Phiên bản tiểu đồng ấm áp (08): cậu bé da hồng hào tóc cánh sen hồng.
+  kalyanaLotusKid;
+
+  /// Mã lưu bền trong Hive `settings`.
+  String get id => switch (this) {
+        MascotSkin.originLotusBoy => 'origin_lotus_boy',
+        MascotSkin.waterLotusBoy => 'water_lotus_boy',
+        MascotSkin.saraBodhiGirl => 'sara_bodhi_girl',
+        MascotSkin.sunnyBodhiSprout => 'sunny_bodhi_sprout',
+        MascotSkin.kalyanaLotusKid => 'kalyana_lotus_kid',
+      };
+
+  /// Đường dẫn ảnh Retina 512×512 WebP (đã khai báo qua thư mục `assets/icons/`).
+  String get assetPath => switch (this) {
+        MascotSkin.originLotusBoy => 'assets/icons/mascot_lotus_boy_origin.webp',
+        MascotSkin.waterLotusBoy => 'assets/icons/mascot_lotus_boy_water.webp',
+        MascotSkin.saraBodhiGirl => 'assets/icons/mascot_sara_bodhi_girl.webp',
+        MascotSkin.sunnyBodhiSprout =>
+          'assets/icons/mascot_sunny_bodhi_sprout.webp',
+        MascotSkin.kalyanaLotusKid =>
+          'assets/icons/mascot_kalyana_lotus_kid.webp',
+      };
+
+  /// Tên hiển thị gốc tiếng Việt (dịch tự động qua `context.uiText` / pack 8 locale).
+  String get titleVi => switch (this) {
+        MascotSkin.originLotusBoy => 'Cậu bé tóc sen',
+        MascotSkin.waterLotusBoy => 'Cậu bé tóc sen nước',
+        MascotSkin.saraBodhiGirl => 'Sara Bồ Đề',
+        MascotSkin.sunnyBodhiSprout => 'Mầm sương nắng',
+        MascotSkin.kalyanaLotusKid => 'Tiểu đồng sen hồng',
+      };
+
+  /// Nhãn huy hiệu ngắn gọn trong thẻ chọn diện mạo.
+  String get badgeVi => switch (this) {
+        MascotSkin.originLotusBoy => 'Mặc định',
+        MascotSkin.waterLotusBoy => 'Cậu bé tóc sen nước',
+        MascotSkin.saraBodhiGirl => 'Đời & Đạo',
+        MascotSkin.sunnyBodhiSprout => 'Đại chúng',
+        MascotSkin.kalyanaLotusKid => 'Sen hồng ấm',
+      };
+
+  /// Mô tả ngắn gốc tiếng Việt (dịch qua `context.uiText` / pack 8 locale).
+  String get subtitleVi => switch (this) {
+        MascotSkin.originLotusBoy =>
+          'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà',
+        MascotSkin.waterLotusBoy =>
+          'Cánh sen nước trong suốt phát sáng nhụy vàng',
+        MascotSkin.saraBodhiGirl =>
+          'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng',
+        MascotSkin.sunnyBodhiSprout =>
+          'Giọt nắng kem đào · lá Bồ Đề nâng nụ sen vàng',
+        MascotSkin.kalyanaLotusKid =>
+          'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen',
+      };
+
+  /// Tọa độ Y chuẩn hóa (0..1) của khe miệng trên khung 512×512 để khớp khẩu hình.
+  double get mouthCenterY => switch (this) {
+        MascotSkin.originLotusBoy => 0.6761,
+        MascotSkin.waterLotusBoy => 0.6330,
+        MascotSkin.saraBodhiGirl => 0.7227,
+        MascotSkin.sunnyBodhiSprout => 0.6562,
+        MascotSkin.kalyanaLotusKid => 0.7832,
+      };
+
+  /// Bề rộng miếng vá mờ chuẩn hóa để phủ trọn khóe cười gốc khi mở khẩu hình.
+  double get patchWidthRatio => switch (this) {
+        MascotSkin.originLotusBoy => 0.172,
+        MascotSkin.waterLotusBoy => 0.172,
+        MascotSkin.saraBodhiGirl => 0.220,
+        MascotSkin.sunnyBodhiSprout => 0.160,
+        MascotSkin.kalyanaLotusKid => 0.215,
+      };
+
+  /// Hệ số co giãn bề ngang khoang miệng 7 kênh theo tỷ lệ khuôn mặt từng mẫu.
+  double get mouthWidthScale => switch (this) {
+        MascotSkin.originLotusBoy => 1.00,
+        MascotSkin.waterLotusBoy => 1.00,
+        MascotSkin.saraBodhiGirl => 1.16,
+        MascotSkin.sunnyBodhiSprout => 0.90,
+        MascotSkin.kalyanaLotusKid => 1.14,
+      };
+
+  /// Phối màu da ấm (Pixar/hồng đào) hay sứ xanh ngọc tĩnh tại.
+  bool get isWarmPalette => switch (this) {
+        MascotSkin.originLotusBoy || MascotSkin.waterLotusBoy => false,
+        MascotSkin.saraBodhiGirl ||
+        MascotSkin.sunnyBodhiSprout ||
+        MascotSkin.kalyanaLotusKid =>
+          true,
+      };
+
+  /// Màu da phía trên miệng (dùng cho miếng vá mờ khi mở khẩu hình nói).
+  Color get skinBridgeTop => switch (this) {
+        MascotSkin.originLotusBoy => const Color(0xFFA3B8C1),
+        MascotSkin.waterLotusBoy => const Color(0xFFB3C0C9),
+        MascotSkin.saraBodhiGirl => const Color(0xFFF2AA7E),
+        MascotSkin.sunnyBodhiSprout => const Color(0xFFFEDD9B),
+        MascotSkin.kalyanaLotusKid => const Color(0xFFF0C2A7),
+      };
+
+  /// Màu da phía dưới miệng (dùng cho miếng vá mờ khi mở khẩu hình nói).
+  Color get skinBridgeBottom => switch (this) {
+        MascotSkin.originLotusBoy => const Color(0xFF6C8698),
+        MascotSkin.waterLotusBoy => const Color(0xFF8C9FAC),
+        MascotSkin.saraBodhiGirl => const Color(0xFFF1AA7E),
+        MascotSkin.sunnyBodhiSprout => const Color(0xFFFCD78F),
+        MascotSkin.kalyanaLotusKid => const Color(0xFFE3B290),
+      };
+
+  /// Sắc viền đặc trưng ở trạng thái nghỉ.
+  Color get idleBorderColor => switch (this) {
+        MascotSkin.originLotusBoy => const Color(0xFFF4C95D),
+        MascotSkin.waterLotusBoy => const Color(0xFF7DD3FC),
+        MascotSkin.saraBodhiGirl => const Color(0xFFF4C95D),
+        MascotSkin.sunnyBodhiSprout => const Color(0xFF53D6BD),
+        MascotSkin.kalyanaLotusKid => const Color(0xFFFDA4AF),
+      };
+
+  /// Giải mã từ chuỗi lưu trữ; mọi giá trị lạ/rỗng/null đều về mặc định `originLotusBoy`.
+  static MascotSkin fromId(String? raw) {
+    if (raw == null || raw.isEmpty) return MascotSkin.originLotusBoy;
+    for (final candidate in MascotSkin.values) {
+      if (candidate.id == raw) return candidate;
+    }
+    return MascotSkin.originLotusBoy;
+  }
+}
+
+/// Singleton quản lý diện mạo linh vật hiện hành, đồng bộ tức thì giữa
+/// `MascotBubble`, `MascotChatSheet`, `SaraLipSyncStage`, `AiChatScreen`
+/// và `ShellUiSettingsScreen`.
+class MascotSkinPreference extends ChangeNotifier {
+  MascotSkinPreference._();
+
+  static final MascotSkinPreference instance = MascotSkinPreference._();
+
+  MascotSkin _skin = MascotSkin.originLotusBoy;
+
+  /// Diện mạo đang chọn — mặc định luôn là [MascotSkin.originLotusBoy].
+  MascotSkin get skin => _skin;
+
+  /// Đọc lựa chọn đã lưu từ Hive `settings`. Nếu box chưa mở (widget test cô lập)
+  /// thì rơi an toàn về mặc định [MascotSkin.originLotusBoy].
+  void load() {
+    if (!Hive.isBoxOpen('settings')) {
+      _skin = MascotSkin.originLotusBoy;
+      return;
+    }
+    final raw = StorageService().getSetting<String>(kMascotSkinPrefKey);
+    _skin = MascotSkin.fromId(raw);
+  }
+
+  /// Đặt diện mạo mới, thông báo mọi listener ngay lập tức và lưu bền nếu Hive mở.
+  Future<void> setSkin(MascotSkin value) async {
+    final changed = _skin != value;
+    _skin = value;
+    if (changed) notifyListeners();
+    if (Hive.isBoxOpen('settings')) {
+      await StorageService().saveSetting(kMascotSkinPrefKey, value.id);
+    }
+  }
+
+  /// Đổi nhanh giữa 2 mẫu gốc (giữ tương thích ngược) hoặc xoay vòng khi ở mẫu mới.
+  Future<void> toggleSkin() {
+    if (_skin == MascotSkin.originLotusBoy) {
+      return setSkin(MascotSkin.waterLotusBoy);
+    }
+    if (_skin == MascotSkin.waterLotusBoy) {
+      return setSkin(MascotSkin.originLotusBoy);
+    }
+    final nextIndex = (_skin.index + 1) % MascotSkin.values.length;
+    return setSkin(MascotSkin.values[nextIndex]);
+  }
+
+  /// Xoay vòng tuần tự qua toàn bộ 5 diện mạo linh vật.
+  Future<void> cycleAllSkins() {
+    final nextIndex = (_skin.index + 1) % MascotSkin.values.length;
+    return setSkin(MascotSkin.values[nextIndex]);
+  }
+
+  /// Chỉ dùng trong test — đặt lại trạng thái bộ nhớ giữa các case.
+  @visibleForTesting
+  void debugReset({MascotSkin skin = MascotSkin.originLotusBoy}) {
+    _skin = skin;
+  }
+}

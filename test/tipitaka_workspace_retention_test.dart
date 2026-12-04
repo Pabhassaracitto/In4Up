@@ -3,7 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/tipitaka/models/book.dart';
 import 'package:in4up/features/tipitaka/screens/workspace_screen.dart';
 
+import 'tipitaka_word_difficulty_test.dart' as word_difficulty;
+import 'tipitaka_vocabulary_difficulty_rail_test.dart' as vocabulary_rail;
+
 void main() {
+  group('word difficulty', word_difficulty.main);
+  group('vocabulary rail', vocabulary_rail.main);
   testWidgets('a tab can be duplicated repeatedly as independent readers',
       (tester) async {
     const book = TipitakaBook(

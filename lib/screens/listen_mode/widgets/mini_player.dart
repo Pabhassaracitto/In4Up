@@ -4,6 +4,11 @@ import 'dart:ui';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
+import 'package:in4up/core/theme/app_spacing.dart';
+import 'package:in4up/core/theme/app_typography.dart';
 import 'package:provider/provider.dart';
 
 import '../../../providers/player_provider.dart';
@@ -38,8 +43,8 @@ class MiniPlayerTheme {
     secondaryColor: Color(0xFFFF8F00),
     accentColor: Color(0xFFFFE082),
     modeIcon: Icons.self_improvement,
-    modeName: 'Phat Phap',
-    modeSubtitle: 'Lang nghe - Suy ngam - Tham nhuan',
+    modeName: 'Phật Pháp',
+    modeSubtitle: 'Lắng nghe · Suy ngẫm · Thấm nhuần',
     gradientColors: [Color(0xFFFFB300), Color(0xFFFF8F00), Color(0xFFE65100)],
   );
 
@@ -48,8 +53,8 @@ class MiniPlayerTheme {
     secondaryColor: Color(0xFF1976D2),
     accentColor: Color(0xFF90CAF9),
     modeIcon: Icons.school,
-    modeName: 'Tieng Anh',
-    modeSubtitle: 'Nghe - Noi - Ghi nho',
+    modeName: 'Tiếng Anh',
+    modeSubtitle: 'Nghe · Nói · Ghi nhớ',
     gradientColors: [Color(0xFF2196F3), Color(0xFF1976D2), Color(0xFF0D47A1)],
   );
 
@@ -58,8 +63,8 @@ class MiniPlayerTheme {
     secondaryColor: Color(0xFF5B52CC),
     accentColor: Color(0xFFB39DDB),
     modeIcon: Icons.music_note,
-    modeName: 'Am Nhac',
-    modeSubtitle: 'Thuong thuc am thanh',
+    modeName: 'Âm Nhạc',
+    modeSubtitle: 'Thưởng thức âm thanh',
     gradientColors: [Color(0xFF6C63FF), Color(0xFF5B52CC), Color(0xFF311B92)],
   );
 
@@ -301,7 +306,45 @@ class _MiniPlayerState extends State<MiniPlayer>
     );
   }
 
+  /// GLASS-SYNC-001: khi bật hiệu ứng gương, MiniPlayer là một viên kính
+  /// jade nổi thay vì dải gradient màu riêng — đồng bộ với Sara & BottomNav.
+  /// Vẫn tắt blur hoàn toàn khi `_isAppVisible == false` (EGL/GPU context).
+  bool get _glassActive =>
+      AppGlassSettings.enabled.value && _isAppVisible;
+
   Widget _buildPlayerContainer(PlayerProvider player, MiniPlayerTheme theme) {
+    if (_glassActive) {
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius:
+              BorderRadius.circular(MiniPlayerDimensions.borderRadius),
+          boxShadow: widget.showShadow
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.34),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                    spreadRadius: -4,
+                  ),
+                  BoxShadow(
+                    color: AppColors.jade.withValues(alpha: 0.16),
+                    blurRadius: 22,
+                    spreadRadius: -6,
+                  ),
+                ]
+              : null,
+        ),
+        child: MiniPlayerGlassBackdrop(
+          accent: theme.primaryColor,
+          visible: _isAppVisible,
+          child: ClipRRect(
+            borderRadius:
+                BorderRadius.circular(MiniPlayerDimensions.borderRadius),
+            child: _buildPlayerBody(player, theme),
+          ),
+        ),
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(MiniPlayerDimensions.borderRadius),
@@ -332,51 +375,56 @@ class _MiniPlayerState extends State<MiniPlayer>
           // ★ TỐI ƯU: Nếu app ẩn, không render Material phức tạp
           child: !_isAppVisible
               ? Container(color: theme.primaryColor.withValues(alpha: 0.9))
-              : Material(
-                  color: Colors.transparent,
-                  // ★ Dùng SingleChildScrollView để tránh hiện sọc vàng đen khi đang animate height
-                  child: SingleChildScrollView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    child: Column(
-                      children: [
-                        // ── State 0: Micro — chỉ controls ──────────────
-                        if (_playerState == MiniPlayerState.micro)
-                          _MicroBar(
-                            player: player,
-                            theme: theme,
-                            onCycle: _cycleState,
-                          ),
+              : _buildPlayerBody(player, theme),
+        ),
+      ),
+    );
+  }
 
-                        // ── State 1: Medium — info + controls ──────────
-                        if (_playerState == MiniPlayerState.medium ||
-                            _playerState == MiniPlayerState.full)
-                          _MediumBar(
-                            player: player,
-                            theme: theme,
-                            pulseController: _pulseController,
-                            rotateController: _rotateController,
-                            onCycle: _cycleState,
-                            isFull: _playerState == MiniPlayerState.full,
-                          ),
+  /// Nội dung player dùng chung cho cả chế độ gradient cũ và chế độ kính.
+  Widget _buildPlayerBody(PlayerProvider player, MiniPlayerTheme theme) {
+    return Material(
+      color: Colors.transparent,
+      // ★ Dùng SingleChildScrollView để tránh hiện sọc vàng đen khi đang animate height
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            // ── State 0: Micro — chỉ controls ──────────────
+            if (_playerState == MiniPlayerState.micro)
+              _MicroBar(
+                player: player,
+                theme: theme,
+                onCycle: _cycleState,
+              ),
 
-                        // ── State 2: Full — Phần mở rộng ─────────────
-                        if (_playerState == MiniPlayerState.full)
-                          SizedBox(
-                            // Chiều cao cố định = Full - Medium để không gây overflow lỗi
-                            height: MiniPlayerDimensions.fullHeight -
-                                MiniPlayerDimensions.mediumHeight,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: _MiniPlayerExpandedContent(
-                                player: player,
-                                theme: theme,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+            // ── State 1: Medium — info + controls ──────────
+            if (_playerState == MiniPlayerState.medium ||
+                _playerState == MiniPlayerState.full)
+              _MediumBar(
+                player: player,
+                theme: theme,
+                pulseController: _pulseController,
+                rotateController: _rotateController,
+                onCycle: _cycleState,
+                isFull: _playerState == MiniPlayerState.full,
+              ),
+
+            // ── State 2: Full — Phần mở rộng ─────────────
+            if (_playerState == MiniPlayerState.full)
+              SizedBox(
+                // Chiều cao cố định = Full - Medium để không gây overflow lỗi
+                height: MiniPlayerDimensions.fullHeight -
+                    MiniPlayerDimensions.mediumHeight,
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: _MiniPlayerExpandedContent(
+                    player: player,
+                    theme: theme,
                   ),
                 ),
+              ),
+          ],
         ),
       ),
     );
@@ -387,7 +435,7 @@ class _MiniPlayerState extends State<MiniPlayer>
     if (!_isAppVisible) return child;
 
     return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      filter: ImageFilter.blur(sigmaX: _glassActive ? 22 : 10, sigmaY: _glassActive ? 22 : 10),
       child: child,
     );
   }
@@ -521,7 +569,7 @@ class _MediumBar extends StatelessWidget {
                   height: 40,
                   child: Row(children: [
                     Expanded(child: material.Text(
-                      player.currentSongTitle ?? 'Unknown',
+                      player.currentSongTitle ?? context.uiText('Chưa rõ tên bài'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 13,
@@ -586,28 +634,36 @@ class _CycleButton extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Center(
-          child: AnimatedSwitcher(
-            duration: MiniPlayerAnimations.fast,
-            transitionBuilder: (child, anim) => RotationTransition(
-              turns: Tween(begin: 0.25, end: 0.0).animate(anim),
-              child: FadeTransition(opacity: anim, child: child),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: 40,
             ),
-            child: Icon(
-              _icon,
-              key: ValueKey(state),
-              color: Colors.white.withValues(alpha: 0.9),
-              size: 18,
+            child: Center(
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: MiniPlayerAnimations.fast,
+                    transitionBuilder: (child, anim) => RotationTransition(
+                      turns: Tween(begin: 0.25, end: 0.0).animate(anim),
+                      child: FadeTransition(opacity: anim, child: child),
+                    ),
+                    child: Icon(
+                      _icon,
+                      key: ValueKey(state),
+                      color: Colors.white.withValues(alpha: 0.9),
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
           ),
         ),
       ),
@@ -641,7 +697,10 @@ class _MicroBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: label,
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      constraints: const BoxConstraints(
+        minWidth: AppSpacing.minTouchTarget,
+        minHeight: 40,
+      ),
       padding: EdgeInsets.zero,
       onPressed: onTap == null ? null : () {
         HapticFeedback.lightImpact();
@@ -775,7 +834,7 @@ class _MediumInfo extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center, // ★ Căn giữa Column
       children: [
         material.Text(
-          player.currentSongTitle ?? 'Unknown',
+          player.currentSongTitle ?? context.uiText('Chưa rõ tên bài'),
           textAlign: TextAlign.center, // ★ Căn giữa text khi xuống dòng
           style: const TextStyle(
             color: Colors.white,
@@ -854,14 +913,14 @@ class _Chip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 9, color: color),
+            Icon(icon, size: 11, color: color),
             const SizedBox(width: 2),
           ],
           Text(
             label,
             style: TextStyle(
               color: color,
-              fontSize: 9,
+              fontSize: AppTypography.captionSize,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -953,10 +1012,11 @@ class _ProgressBarWidget extends StatelessWidget {
     return Column(
       children: [
         SizedBox(
-          height: 32,
+          height: AppSpacing.minTouchTarget,
           child: LayoutBuilder(
             builder: (context, constraints) {
               return GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onHorizontalDragUpdate: (details) {
                   final percent =
                       (details.localPosition.dx / constraints.maxWidth)
@@ -1056,7 +1116,7 @@ class _ProgressBarWidget extends StatelessWidget {
                   context.uiText('Loop: ${_formatDuration(loopEnd! - loopStart!)}'),
                   style: const TextStyle(
                     color: Color(0xFF4CAF50),
-                    fontSize: 10,
+                    fontSize: AppTypography.captionSize,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -1429,21 +1489,21 @@ class _QuickActionsWidget extends StatelessWidget {
   void _showSleepTimerSheet(BuildContext context, PlayerProvider player) {
     HapticFeedback.mediumImpact();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _SleepTimerSheet(player: player),
-    );
+      builder: (context) => _SleepTimerSheet(player: player));
   }
 
   void _showModeSheet(BuildContext context, PlayerProvider player) {
     HapticFeedback.mediumImpact();
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _ModeSelectionSheet(player: player),
-    );
+      builder: (context) => _ModeSelectionSheet(player: player));
   }
 }
 
@@ -1524,10 +1584,11 @@ class _SleepTimerSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF1A1A2E),
+        color: AppColors.surfaceModal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1669,10 +1730,11 @@ class _ModeSelectionSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF1A1A2E),
+        color: AppColors.surfaceModal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1686,11 +1748,11 @@ class _ModeSelectionSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
-              'Select Mode',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
+            Text(
+              context.uiText('Chọn chế độ nghe'),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: AppTypography.titleSize,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1779,7 +1841,7 @@ class _ModeOption extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    theme.modeName,
+                    context.uiText(theme.modeName),
                     style: TextStyle(
                       color: isSelected ? theme.primaryColor : Colors.white,
                       fontSize: 16,
@@ -1788,7 +1850,7 @@ class _ModeOption extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    theme.modeSubtitle,
+                    context.uiText(theme.modeSubtitle),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.6),
                       fontSize: 12,

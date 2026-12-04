@@ -12,11 +12,14 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:in4up_stt/models/stt_config.dart';
 import 'package:in4up_stt/models/stt_model_info.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
+// PSRC-266 — danh sách ngôn ngữ Whisper cho "Tạo lời" phát sinh từ engine.
+import 'package:in4up_stt/utils/whisper_language.dart';
 import 'package:in4up_stt/diarization/speaker_sidecar.dart';
 // PARAKEET-002 — chip "Offline (sherpa)" cần danh sách model offline đã cài.
 import 'package:in4up_stt/sherpa_model_manager.dart';
@@ -36,6 +39,7 @@ import '../../providers/locale_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/soundlist_provider.dart';
 import '../../providers/text_provider.dart';
+import 'listen_mode_control_widgets.dart';
 import '../../providers/waveform_provider.dart';
 import '../../utils/safe_set_state.dart';
 import '../../widgets/ab_loop_controls.dart';
@@ -519,7 +523,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                 color: kSpeakerColors[id], shape: BoxShape.circle,
               )),
               const SizedBox(width: 4),
-              Text(context.uiText('Người $id'), style: const TextStyle(color: Colors.white, fontSize: 10)),
+              Text(context.uiText('Người $id'), style: const TextStyle(color: Colors.white, fontSize: 11)),
             ]),
           )).toList(),
         ),
@@ -546,7 +550,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
           const SizedBox(width: 6),
           Text(
             context.uiText('${voiceCommandLabel(locale, 'received')}: $_lastVoiceText'),
-            style: const TextStyle(color: Colors.white, fontSize: 10),
+            style: const TextStyle(color: Colors.white, fontSize: 11),
           ),
         ],
       ],
@@ -629,6 +633,12 @@ class _ListenModeScreenState extends State<ListenModeScreen>
       // curtain touches the waveform regardless of device/shell height.
       _lrcHeight = double.maxFinite;
     });
+
+    // Generation can start from either transcript sheet. Close that overlay
+    // after success so the newly expanded main lyrics curtain is actually
+    // visible without requiring the user to dismiss/drag the sheet manually.
+    if (_aiSheetOpen) _closeAiSheet();
+    if (_sheetOpen) _closeSheet();
   }
 
   void _showWaveformActionSheet(Duration position) {
@@ -636,12 +646,13 @@ class _ListenModeScreenState extends State<ListenModeScreen>
     if (player == null) return;
     final hasA = player.pendingLoopA != null;
 
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E2235),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (ctx) => SafeArea(
+        top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
             padding: const EdgeInsets.only(top: 10, bottom: 4),
@@ -688,7 +699,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
             subtitle: hasA
                 ? null
                 : Text('Cần đặt điểm A trước',
-                    style: TextStyle(fontSize: 11, color: Colors.grey[700])),
+                    style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
             enabled: hasA,
             onTap: hasA
                 ? () {
@@ -857,6 +868,9 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                         // Dùng đúng chiều cao viewport của tab Nghe, không dùng
                         // MediaQuery toàn màn hình (bao gồm app bar + bottom
                         // navigation). Sai lệch đó chính là nguồn overflow ~126px.
+                        // Design 3 (không gian sóng): sàn waveformMin=64 giữ
+                        // cho kéo trần rèm; khi rèm MỞ, sóng còn bị gói gọn
+                        // tối đa waveformOpenH=112 — phần dư chuyển cho lời.
                         final bottomPad =
                             MediaQuery.of(context).padding.bottom + 4;
                         const controlsBase = 178.0;
@@ -890,15 +904,25 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                             }
                           });
                         }
+                        // Design 3 (không gian sóng): khi rèm LRC mở, thanh
+                        // sóng gói gọn tối đa waveformOpenH — phần dư chuyển
+                        // cho lời phụ đề (mặc định _lrcHeight=220 vẫn là "cửa
+                        // số" thô; giá trị render luôn ≥ openFloor). Sóng tự
+                        // lấp đầy vùng còn lại nhờ RollingWaveformView co theo
+                        // constraint, không còn khoảng chết trên máy cao.
+                        // Sàn 64 (waveformMin ở maxH) vẫn giữ cho kéo trần.
+                        const waveformOpenH = 112.0;
+                        final openFloor = (listenViewportH -
+                                songInfoH -
+                                controlsBase -
+                                panelReserve -
+                                bottomPad -
+                                waveformOpenH)
+                            .clamp(_lrcMinHeight, maxH);
+                        if (displayHeight < openFloor) {
+                          displayHeight = openFloor;
+                        }
                         final compactCurtain = displayHeight < 150;
-                        final dragAction = context.uiText(
-                          displayHeight > maxH * 0.8 ? 'thu nhỏ' : 'mở rộng',
-                        );
-                        final tapAction = context.uiText(
-                          displayHeight < maxH * 0.9
-                              ? 'mở toàn màn hình'
-                              : 'thu gọn',
-                        );
 
                         if (!hasLines) {
                           return Container(
@@ -906,7 +930,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                             margin: const EdgeInsets.symmetric(horizontal: 8),
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: Colors.grey[900],
+                              color: AppColors.textMuted,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Center(
@@ -987,8 +1011,9 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                   });
                                 },
                                 child: Container(
+                                  width: double.infinity,
                                   padding: EdgeInsets.symmetric(
-                                    vertical: compactCurtain ? 3 : 8,
+                                    vertical: compactCurtain ? 4 : 7,
                                   ),
                                   decoration: BoxDecoration(
                                     color: Colors.white
@@ -996,50 +1021,16 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                     borderRadius: const BorderRadius.vertical(
                                         top: Radius.circular(14)),
                                   ),
-                                  child: Column(
-                                    children: [
-                                      Container(
-                                        width: 38,
-                                        height: 5,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white24,
-                                          borderRadius:
-                                              BorderRadius.circular(3),
-                                        ),
+                                  child: Center(
+                                    child: Container(
+                                      width: 38,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white24,
+                                        borderRadius:
+                                            BorderRadius.circular(3),
                                       ),
-                                      if (!compactCurtain) const SizedBox(height: 6),
-                                      if (!compactCurtain) Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.keyboard_arrow_up_rounded,
-                                            size: 14,
-                                            color: Colors.grey[600],
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Flexible(
-                                            child: Text(
-                                              context.uiText('Kéo để $dragAction • chạm để $tapAction'),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                color: Colors.grey[600],
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            Icons.keyboard_arrow_down_rounded,
-                                            size: 14,
-                                            color: Colors.grey[600],
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1118,7 +1109,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                                 color: _autoScroll
                                                     ? const Color(0xFF4CAF50)
                                                     : Colors.grey,
-                                                fontSize: 9,
+                                                fontSize: 11,
                                                 fontWeight: FontWeight.w600,
                                               ),
                                             ),
@@ -1128,6 +1119,11 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                     ),
                                     ),
                                     const SizedBox(width: 4),
+                                    _LrcIconBtn(
+                                      icon: Icons.auto_fix_high_rounded,
+                                      tooltip: context.uiText('AI & sửa lời'),
+                                      onTap: () => _toggleAiSheet(true),
+                                    ),
                                     _LrcIconBtn(
                                       icon: Icons.tune,
                                       tooltip: context.uiText('Tuỳ chỉnh'),
@@ -1202,7 +1198,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                   "Vuốt xuống để ẩn • Nhấn dòng để nhảy tới",
                                   style: TextStyle(
                                     color: Colors.grey[600],
-                                    fontSize: 9,
+                                    fontSize: 11,
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
@@ -1212,15 +1208,15 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                         );
                       },
                     ),
-                  // Khi ẩn nhưng vẫn có LRC -> hiện pill để mở lại
+                  // Khi ẩn nhưng vẫn có LRC -> thanh mảnh Apple Podcasts để kéo lên lại
                   Consumer<UnderstandProvider>(
                     builder: (context, understand, _) {
                       if (_showLrcOnMain) return const SizedBox.shrink();
                       if (understand.lrcLines.isEmpty) {
                         return const SizedBox.shrink();
                       }
-                      return Container(
-                        margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                         child: GestureDetector(
                           onTap: () => setState(() {
                             _showLrcOnMain = true;
@@ -1229,7 +1225,6 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                           }),
                           onVerticalDragUpdate: (d) {
                             if (d.delta.dy < -6) {
-                              // kéo lên
                               setState(() {
                                 _showLrcOnMain = true;
                                 _lrcHiddenByUser = false;
@@ -1238,35 +1233,34 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
+                                horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6C63FF)
-                                  .withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
+                              color: Colors.white.withValues(alpha: 0.05),
+                              borderRadius: BorderRadius.circular(999),
                               border: Border.all(
-                                  color: const Color(0xFF6C63FF)
-                                      .withValues(alpha: 0.25)),
+                                  color: Colors.white.withValues(alpha: 0.08)),
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.lyrics,
-                                    size: 16, color: Color(0xFF8B83FF)),
-                                const SizedBox(width: 8),
+                                const Icon(Icons.lyrics_outlined,
+                                    size: 14, color: Color(0xFF8B83FF)),
+                                const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
-                                    context.uiText("Hiện LRC • ${understand.lrcLines.length} dòng • Kéo lên để mở"),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
+                                    context.uiText(
+                                        'Lời thoại (${understand.lrcLines.length})'),
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      color: Color(0xFF8B83FF),
-                                      fontSize: 12,
+                                      color: Colors.white70,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 4),
                                 const Icon(Icons.keyboard_arrow_up_rounded,
                                     size: 16, color: Color(0xFF8B83FF)),
                               ],
@@ -1278,12 +1272,26 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                   ),
 
                   // Controls
-                  Consumer<PlayerProvider>(
-                    builder: (_, p, __) => _CorePlayerControls(
+                  Consumer2<PlayerProvider, UnderstandProvider>(
+                    builder: (_, p, understand, __) => _CorePlayerControls(
                       key: ValueKey('listen-controls-${p.currentSongPath}'),
                       player: p,
                       viewportHeight: listenViewportH,
                       aiPanelOpen: _aiSheetOpen,
+                      hasLyrics: understand.lrcLines.isNotEmpty,
+                      lyricsVisible:
+                          _showLrcOnMain && understand.lrcLines.isNotEmpty,
+                      onToggleLyricsVisibility: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          final next = !_showLrcOnMain;
+                          _showLrcOnMain = next;
+                          _lrcHiddenByUser = !next;
+                          if (next && _lrcHeight < 120) {
+                            _lrcHeight = _lrcDefaultHeight;
+                          }
+                        });
+                      },
                       onAiPanelChanged: _toggleAiSheet,
                       onLrcGenerated: _handleLrcGenerated,
                       onOpenSheet: _openSheet,
@@ -1370,6 +1378,11 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                       child: _AdvancedSheet(
                         scrollController: scrollController,
                         player: player,
+                        voiceControl: _buildVoiceCommandButton(),
+                        onOpenAiSheet: () {
+                          _closeSheet();
+                          _openAiSheet();
+                        },
                         onClose: _closeSheet,
                         onLrcApplied: () {
                           setState(() {
@@ -1435,7 +1448,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.graphic_eq, color: Colors.grey[700], size: 36),
+                Icon(Icons.graphic_eq, color: AppColors.textMuted, size: 36),
                 const SizedBox(height: 8),
                 Text('Không hiển thị được sóng âm',
                     style: TextStyle(color: Colors.grey[600], fontSize: 12)),
@@ -1490,14 +1503,14 @@ class _ListenModeScreenState extends State<ListenModeScreen>
             if (_speakerColorMap.isNotEmpty)
               Positioned(
                 top: 6,
-                left: 18,
+                right: 16,
                 child: _buildSpeakerLegend(),
               ),
 
-            if (!_voiceListening && !isLoading)
+            if (_voiceListening)
               Positioned(
-                top: 6,
-                right: 18,
+                bottom: 6,
+                right: 16,
                 child: _buildVoiceCommandButton(),
               ),
 
@@ -1528,7 +1541,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                     const SizedBox(width: 6),
                     Text('Đang phân tích...',
                         style:
-                            TextStyle(color: Colors.grey[400], fontSize: 10)),
+                            TextStyle(color: Colors.grey[400], fontSize: 11)),
                   ]),
                 ),
               ),
@@ -1640,7 +1653,7 @@ class _AutoHideZoomControlsState extends State<_AutoHideZoomControls> {
                         context.uiText('${_zoom.toStringAsFixed(1)}×'),
                         style: TextStyle(
                           color: _zoom == 1.0 ? Colors.grey[500] : Colors.white,
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1789,20 +1802,6 @@ class _SongInfoBar extends StatelessWidget {
             onPressed: () => showPlaybackQueueSheet(context),
             icon: const Icon(Icons.queue_music, color: Colors.white70),
           ),
-          if (player.state.speed != 1.0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
-              ),
-              child: Text(context.uiText('${player.state.speed}×'),
-                  style: const TextStyle(
-                      color: Colors.orange,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold)),
-            ),
         ],
       ),
     );
@@ -1817,6 +1816,9 @@ class _CorePlayerControls extends StatelessWidget {
   final PlayerProvider player;
   final double viewportHeight;
   final bool aiPanelOpen;
+  final bool hasLyrics;
+  final bool lyricsVisible;
+  final VoidCallback onToggleLyricsVisibility;
   final ValueChanged<bool> onAiPanelChanged;
   final VoidCallback onLrcGenerated;
   final VoidCallback onOpenSheet;
@@ -1827,6 +1829,9 @@ class _CorePlayerControls extends StatelessWidget {
     required this.player,
     required this.viewportHeight,
     required this.aiPanelOpen,
+    required this.hasLyrics,
+    required this.lyricsVisible,
+    required this.onToggleLyricsVisibility,
     required this.onAiPanelChanged,
     required this.onLrcGenerated,
     required this.onOpenSheet,
@@ -1840,15 +1845,18 @@ class _CorePlayerControls extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: _SlimProgress(),
+          child: SlimProgress(),
         ),
         const SizedBox(height: 6),
-        _SeekAndPlayRow(player: player),
+        SeekAndPlayRow(player: player),
         const SizedBox(height: 2),
         _SmartActionBar(
           player: player,
           viewportHeight: viewportHeight,
           aiPanelOpen: aiPanelOpen,
+          hasLyrics: hasLyrics,
+          lyricsVisible: lyricsVisible,
+          onToggleLyricsVisibility: onToggleLyricsVisibility,
           onAiPanelChanged: onAiPanelChanged,
           onLrcGenerated: onLrcGenerated,
           onOpenSheet: onOpenSheet,
@@ -1860,7 +1868,7 @@ class _CorePlayerControls extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// ACTION TILE
+// ACTION TILE (Apple Podcasts Studio — Monochrome Idle, Semantic Active)
 // ═══════════════════════════════════════════════════════════════
 
 class _ActionTile extends StatelessWidget {
@@ -1871,6 +1879,7 @@ class _ActionTile extends StatelessWidget {
   final VoidCallback? onLongPress;
   final bool isActive;
   final String? badge;
+  final Key? widgetKey;
 
   const _ActionTile({
     required this.icon,
@@ -1880,47 +1889,82 @@ class _ActionTile extends StatelessWidget {
     this.onLongPress,
     this.isActive = false,
     this.badge,
+    this.widgetKey,
   });
 
   @override
   Widget build(BuildContext context) {
-    final bg = color.withValues(alpha: isActive ? 0.2 : 0.08);
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: bg,
+    final compact = MediaQuery.sizeOf(context).width < 360;
+    final bg = isActive
+        ? color.withValues(alpha: 0.18)
+        : Colors.white.withValues(alpha: 0.04);
+    final fg = isActive ? color : Colors.white70;
+    final labelColor = isActive ? Colors.white : Colors.white70;
+
+    return Tooltip(
+      message: context.uiText(label),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: widgetKey,
           borderRadius: BorderRadius.circular(12),
-          border: isActive
-              ? Border.all(color: color.withValues(alpha: 0.35), width: 0.5)
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 16),
-            const SizedBox(width: 5),
-            Text(label,
-                style: TextStyle(
-                  color: isActive ? Colors.white : Colors.white70,
-                  fontSize: 12,
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                )),
-            if (badge != null) ...[
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(badge!,
-                    style: const TextStyle(fontSize: 9, color: Colors.white)),
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 6 : 8,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isActive
+                    ? color.withValues(alpha: 0.45)
+                    : Colors.white.withValues(alpha: 0.06),
+                width: 0.8,
               ),
-            ],
-          ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: fg, size: 15),
+                SizedBox(width: compact ? 3 : 5),
+                Flexible(
+                  child: Text(
+                    context.uiText(label),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: labelColor,
+                      fontSize: 11,
+                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (badge != null) ...[
+                  const SizedBox(width: 3),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.32),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      badge!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -2067,54 +2111,77 @@ class _ABLoopWithSilencePanelState extends State<_ABLoopWithSilencePanel> {
           ),
         ),
         const SizedBox(height: 8),
-        GestureDetector(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            setState(() => _showSilenceOptions = !_showSilenceOptions);
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: _showSilenceOptions
-                  ? const Color(0xFFFF9800).withValues(alpha: 0.15)
-                  : Colors.white.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(8),
-              border: _showSilenceOptions
-                  ? Border.all(
-                      color: const Color(0xFFFF9800).withValues(alpha: 0.3))
-                  : null,
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(
-                _showSilenceOptions
-                    ? Icons.volume_off
-                    : Icons.volume_off_outlined,
-                size: 14,
-                color: _showSilenceOptions
-                    ? const Color(0xFFFF9800)
-                    : Colors.grey[500],
-              ),
-              const SizedBox(width: 6),
-              Text('Khoảng lặng',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _showSilenceOptions
+        // PSRC-179: nút mở panel khoảng lặng hiện LUÔN giá trị đang dùng —
+        // cùng nguồn `gapDuration` với slider trong sheet "Thêm", nên hai chỗ
+        // không thể lệch nhau nữa (trước đây popup ngoài ghi một biến chết).
+        Consumer<PlayerProvider>(
+          builder: (_, player, __) {
+            final gap = player.gapDuration;
+            final active = _showSilenceOptions || gap > 0;
+            return GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _showSilenceOptions = !_showSilenceOptions);
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _showSilenceOptions
+                      ? const Color(0xFFFF9800).withValues(alpha: 0.15)
+                      : Colors.white.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(8),
+                  border: _showSilenceOptions
+                      ? Border.all(
+                          color: const Color(0xFFFF9800).withValues(alpha: 0.3))
+                      : null,
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(
+                    _showSilenceOptions
+                        ? Icons.volume_off
+                        : Icons.volume_off_outlined,
+                    size: 14,
+                    color: active
                         ? const Color(0xFFFF9800)
                         : Colors.grey[500],
-                    fontWeight: _showSilenceOptions
-                        ? FontWeight.w600
-                        : FontWeight.normal,
-                  )),
-              const SizedBox(width: 4),
-              Icon(
-                _showSilenceOptions
-                    ? Icons.keyboard_arrow_up
-                    : Icons.keyboard_arrow_down,
-                size: 14,
-                color: Colors.grey[600],
+                  ),
+                  const SizedBox(width: 6),
+                  Text('Khoảng lặng',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: active
+                            ? const Color(0xFFFF9800)
+                            : Colors.grey[500],
+                        fontWeight: _showSilenceOptions
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                      )),
+                  const SizedBox(width: 4),
+                  // Số giây là chuỗi TRUNG TÍNH (không có chữ Việt) ⇒ không
+                  // phải thêm khoá dịch cho `1.0s`/`Tắt`.
+                  Text(
+                    gap > 0 ? '${gap.toStringAsFixed(1)}s' : 'Tắt',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: gap > 0
+                          ? const Color(0xFFFF9800)
+                          : Colors.grey[600],
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    _showSilenceOptions
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 14,
+                    color: Colors.grey[600],
+                  ),
+                ]),
               ),
-            ]),
-          ),
+            );
+          },
         ),
         AnimatedSize(
           duration: const Duration(milliseconds: 200),
@@ -2133,7 +2200,9 @@ class _SilenceOptionsBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<PlayerProvider>(
       builder: (_, player, __) {
-        final silenceSec = player.silenceDuration.inSeconds;
+        // MỘT nguồn sự thật: `gapDuration` (engine chờ đúng biến này giữa 2
+        // vòng). Bộ mốc khớp `_GapDurationSlider` trong sheet "Thêm".
+        final gap = player.gapDuration;
         return Container(
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
@@ -2152,12 +2221,11 @@ class _SilenceOptionsBox extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 4,
                 children: [0, 1, 2, 3, 5, 10].map((sec) {
-                  final isSelected = silenceSec == sec;
+                  final isSelected = (gap - sec).abs() < 0.01;
                   return ChoiceChip(
                     label: Text(sec == 0 ? 'Tắt' : '${sec}s'),
                     selected: isSelected,
-                    onSelected: (_) =>
-                        player.setSilenceDuration(Duration(seconds: sec)),
+                    onSelected: (_) => player.setGapDuration(sec.toDouble()),
                     backgroundColor: Colors.white.withValues(alpha: 0.05),
                     selectedColor:
                         const Color(0xFFFF9800).withValues(alpha: 0.2),
@@ -2195,7 +2263,7 @@ class _AiDraggableSheet extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1A2235),
+        color: AppColors.surfaceElevated,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         border: Border(
           top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
@@ -2296,6 +2364,9 @@ class _SmartActionBar extends StatefulWidget {
   final PlayerProvider player;
   final double viewportHeight;
   final bool aiPanelOpen;
+  final bool hasLyrics;
+  final bool lyricsVisible;
+  final VoidCallback onToggleLyricsVisibility;
   final ValueChanged<bool> onAiPanelChanged;
   final VoidCallback onLrcGenerated;
   final VoidCallback onOpenSheet;
@@ -2308,6 +2379,9 @@ class _SmartActionBar extends StatefulWidget {
     required this.player,
     required this.viewportHeight,
     required this.aiPanelOpen,
+    required this.hasLyrics,
+    required this.lyricsVisible,
+    required this.onToggleLyricsVisibility,
     required this.onAiPanelChanged,
     required this.onLrcGenerated,
     required this.onOpenSheet,
@@ -2372,6 +2446,14 @@ class _SmartActionBarState extends State<_SmartActionBar>
   Widget build(BuildContext context) {
     return Consumer<PlayerProvider>(
       builder: (_, player, __) {
+        final compact = MediaQuery.sizeOf(context).width < 360;
+        final gap = compact ? 4.0 : 6.0;
+        final loopActive = player.pendingLoopA != null ||
+            player.hasCompletedLoop ||
+            player.maxLoopCount != 0 ||
+            _openPanel == _InlinePanel.ab ||
+            _openPanel == _InlinePanel.repeat;
+
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2382,98 +2464,126 @@ class _SmartActionBarState extends State<_SmartActionBar>
                   ? _buildInlinePanel(player)
                   : const SizedBox.shrink(),
             ),
+            // PLAN-057 / ADR-0055: 5 nút tĩnh chuẩn Apple Podcasts Studio
+            // (không cuộn ngang, đơn sắc khi nghỉ, sáng màu khi kích hoạt).
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(children: [
-                  _ActionTile(
-                    icon: Icons.repeat,
-                    label: _repeatLabel(player),
-                    color: const Color(0xFF4CAF50),
-                    isActive: player.maxLoopCount != 0 ||
-                        _openPanel == _InlinePanel.repeat,
-                    onTap: () => _cycleRepeat(player),
-                    onLongPress: () => _togglePanel(_InlinePanel.repeat),
+              padding: EdgeInsets.fromLTRB(
+                compact ? 8 : 12,
+                2,
+                compact ? 8 : 12,
+                6,
+              ),
+              child: Row(
+                children: [
+                  // 1) Tốc độ nghe
+                  Expanded(
+                    flex: 9,
+                    child: _ActionTile(
+                      widgetKey: const Key('listen-studio-speed'),
+                      icon: Icons.speed_rounded,
+                      label: player.state.speed == 1.0
+                          ? '1×'
+                          : '${player.state.speed}×',
+                      color: Colors.orange,
+                      isActive: player.state.speed != 1.0 ||
+                          _openPanel == _InlinePanel.speed,
+                      onTap: () => _togglePanel(_InlinePanel.speed),
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  _ActionTile(
-                    icon: Icons.straighten,
-                    label: _abLabel(player),
-                    color: const Color(0xFF6C63FF),
-                    isActive: player.pendingLoopA != null ||
-                        player.hasCompletedLoop ||
-                        _openPanel == _InlinePanel.ab,
-                    onTap: () => _handleAbTap(player),
-                    onLongPress: () => _togglePanel(_InlinePanel.ab),
-                    badge:
-                        player.pendingLoopA != null && !player.hasCompletedLoop
-                            ? 'A…'
-                            : null,
+                  SizedBox(width: gap),
+
+                  // 2) Vòng lặp thông minh A–B / Lặp bài
+                  Expanded(
+                    flex: 10,
+                    child: _ActionTile(
+                      widgetKey: const Key('listen-studio-loop'),
+                      icon: (player.hasCompletedLoop ||
+                              player.pendingLoopA != null)
+                          ? Icons.straighten_rounded
+                          : Icons.repeat_rounded,
+                      label: _smartLoopLabel(player),
+                      color: const Color(0xFF6C63FF),
+                      isActive: loopActive,
+                      badge: player.pendingLoopA != null &&
+                              !player.hasCompletedLoop
+                          ? 'A…'
+                          : null,
+                      onTap: () => _handleAbTap(player),
+                      onLongPress: () => _togglePanel(
+                        (player.hasCompletedLoop ||
+                                player.pendingLoopA != null)
+                            ? _InlinePanel.ab
+                            : _InlinePanel.repeat,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  _ActionTile(
-                    icon: Icons.speed,
-                    label: player.state.speed == 1.0
-                        ? '1×'
-                        : '${player.state.speed}×',
-                    color: Colors.orange,
-                    isActive: player.state.speed != 1.0 ||
-                        _openPanel == _InlinePanel.speed,
-                    onTap: () => _togglePanel(_InlinePanel.speed),
+                  SizedBox(width: gap),
+
+                  // 3) Lời thoại thông minh (chưa có lời -> Tạo lời; đã có lời -> bật/ẩn rèm)
+                  Expanded(
+                    flex: 12,
+                    child: widget.hasLyrics
+                        ? _ActionTile(
+                            widgetKey: const Key('listen-studio-lyrics'),
+                            icon: Icons.lyrics_outlined,
+                            label: 'Lời thoại',
+                            color: const Color(0xFF2196F3),
+                            isActive:
+                                widget.lyricsVisible || widget.aiPanelOpen,
+                            onTap: widget.onToggleLyricsVisibility,
+                            onLongPress: _toggleAiPanel,
+                          )
+                        : _ActionTile(
+                            widgetKey: const Key('listen-studio-lyrics'),
+                            icon: Icons.subtitles_outlined,
+                            label: 'Tạo lời',
+                            color: const Color(0xFF2196F3),
+                            isActive: widget.aiPanelOpen ||
+                                player.isGeneratingLrc,
+                            onTap: _toggleAiPanel,
+                          ),
                   ),
-                  const SizedBox(width: 6),
-                  _ActionTile(
-                    icon: Icons.bookmark_add_outlined,
-                    label: 'Dấu',
-                    color: const Color(0xFFFFB300),
-                    isActive: false,
-                    onTap: () => _saveMark(player),
-                    onLongPress: () => showSoundlistPanel(context),
+                  SizedBox(width: gap),
+
+                  // 4) Âm mục & Dấu (chạm mở Âm mục; nhấn giữ cắm mốc tức thì)
+                  Expanded(
+                    flex: 10,
+                    child: _ActionTile(
+                      widgetKey: const Key('listen-studio-soundlist'),
+                      icon: Icons.bookmarks_outlined,
+                      label: 'Âm mục',
+                      color: const Color(0xFF26C6DA),
+                      isActive: false,
+                      onTap: () => showSoundlistPanel(context),
+                      onLongPress: () => _saveMark(player),
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  _ActionTile(
-                    icon: Icons.menu_book_outlined,
-                    label: 'Âm mục',
-                    color: const Color(0xFF26C6DA),
-                    isActive: false,
-                    onTap: () => showSoundlistPanel(context),
+                  SizedBox(width: gap),
+
+                  // 5) ••• Tiện ích phòng nghe (Hẹn giờ ngủ, Cắm dấu, Lặp bài, AI…)
+                  Expanded(
+                    flex: 9,
+                    child: _ActionTile(
+                      widgetKey: const Key('listen-studio-more'),
+                      icon: player.hasSleepTimer
+                          ? Icons.bedtime_rounded
+                          : Icons.more_horiz_rounded,
+                      label: 'Thêm',
+                      color: const Color(0xFF9C27B0),
+                      isActive: player.hasSleepTimer ||
+                          _openPanel == _InlinePanel.sleep,
+                      onTap: () {
+                        if (widget.aiPanelOpen) {
+                          widget.onAiPanelChanged(false);
+                        }
+                        setState(() => _openPanel = null);
+                        widget.onPanelChanged?.call(false);
+                        widget.onOpenSheet();
+                      },
+                      onLongPress: () => _togglePanel(_InlinePanel.sleep),
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  _ActionTile(
-                    icon: player.hasSleepTimer
-                        ? Icons.bedtime
-                        : Icons.bedtime_outlined,
-                    label: player.hasSleepTimer ? 'Huỷ' : '💤',
-                    color: const Color(0xFF9C27B0),
-                    isActive: player.hasSleepTimer ||
-                        _openPanel == _InlinePanel.sleep,
-                    onTap: () => _togglePanel(_InlinePanel.sleep),
-                  ),
-                  const SizedBox(width: 6),
-                  _ActionTile(
-                    icon: Icons.subtitles_outlined,
-                    label: 'Tạo lời',
-                    color: Colors.blue,
-                    isActive: widget.aiPanelOpen,
-                    onTap: _toggleAiPanel,
-                  ),
-                  const SizedBox(width: 6),
-                  _ActionTile(
-                    icon: Icons.tune,
-                    label: 'Thêm',
-                    color: Colors.grey,
-                    isActive: false,
-                    onTap: () {
-                      if (widget.aiPanelOpen) {
-                        widget.onAiPanelChanged(false);
-                      }
-                      setState(() => _openPanel = null);
-                      widget.onPanelChanged?.call(false);
-                      widget.onOpenSheet();
-                    },
-                  ),
-                ]),
+                ],
               ),
             ),
           ],
@@ -2489,7 +2599,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
       margin: const EdgeInsets.fromLTRB(8, 0, 8, 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A2235),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
@@ -2504,18 +2614,6 @@ class _SmartActionBarState extends State<_SmartActionBar>
         },
       ),
     );
-  }
-
-  void _cycleRepeat(PlayerProvider player) {
-    HapticFeedback.selectionClick();
-    if (player.hasCompletedLoop || player.pendingLoopA != null) {
-      player.clearLoopPoints();
-      player.setLoopCount(0);
-      return;
-    }
-    const modes = [0, 1, 3, 5, -1];
-    final idx = modes.indexOf(player.maxLoopCount).clamp(0, modes.length - 1);
-    player.setLoopCount(modes[(idx + 1) % modes.length]);
   }
 
   void _handleAbTap(PlayerProvider player) {
@@ -2533,22 +2631,17 @@ class _SmartActionBarState extends State<_SmartActionBar>
     }
   }
 
-  String _repeatLabel(PlayerProvider player) {
-    if (player.hasCompletedLoop || player.pendingLoopA != null) return 'A→B';
-    return switch (player.maxLoopCount) {
-      0 => 'Lặp',
+  String _smartLoopLabel(PlayerProvider p) {
+    if (p.hasCompletedLoop) return 'A══B';
+    if (p.pendingLoopA != null) return 'A─B';
+    return switch (p.maxLoopCount) {
+      0 => 'A─B',
       1 => '1×',
       3 => '3×',
       5 => '5×',
       -1 => '∞',
-      _ => '${player.maxLoopCount}×',
+      _ => '${p.maxLoopCount}×',
     };
-  }
-
-  String _abLabel(PlayerProvider p) {
-    if (p.hasCompletedLoop) return 'A══B';
-    if (p.pendingLoopA != null) return 'A…B';
-    return 'A─B';
   }
 
   /// 📌 Lưu một "Điểm" vào Âm mục tại vị trí đang phát.
@@ -2622,164 +2715,6 @@ class _SmartActionBarState extends State<_SmartActionBar>
 // SLIM PROGRESS
 // ═══════════════════════════════════════════════════════════════
 
-class _SlimProgress extends StatelessWidget {
-  const _SlimProgress();
-
-  @override
-  Widget build(BuildContext context) {
-    return Consumer<PlayerProvider>(
-      builder: (context, player, _) {
-        final pos = player.state.position;
-        final dur = player.state.duration;
-        final durMs = dur.inMilliseconds;
-        final posMs = pos.inMilliseconds;
-        final pct =
-            (durMs > 0 && posMs >= 0) ? (posMs / durMs).clamp(0.0, 1.0) : 0.0;
-        final safePct = pct.isNaN || pct.isInfinite ? 0.0 : pct;
-
-        return Row(children: [
-          Text(_fmt(pos),
-              style: TextStyle(fontSize: 10, color: Colors.grey[500])),
-          const SizedBox(width: 8),
-          Expanded(
-            child: SliderTheme(
-              data: SliderThemeData(
-                trackHeight: 2,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-                thumbColor: const Color(0xFF6C63FF),
-                activeTrackColor: const Color(0xFF6C63FF),
-                inactiveTrackColor: Colors.white12,
-              ),
-              child: Slider(
-                value: safePct,
-                min: 0.0,
-                max: 1.0,
-                onChanged: durMs > 0 ? (v) => player.seekToPercent(v) : null,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(_fmt(dur),
-              style: TextStyle(fontSize: 10, color: Colors.grey[500])),
-        ]);
-      },
-    );
-  }
-
-  static String _fmt(Duration d) {
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════
-// SEEK + PLAY
-// ═══════════════════════════════════════════════════════════════
-
-class _SeekAndPlayRow extends StatelessWidget {
-  final PlayerProvider player;
-  const _SeekAndPlayRow({required this.player});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _TransportButton(
-          icon: Icons.skip_previous,
-          label: context.uiText('Bài trước'),
-          onTap: player.canGoPreviousTrack ? () => player.previousTrack() : null,
-        ),
-        _TransportButton(
-          icon: Icons.replay_10,
-          label: context.uiText('Lùi 10 giây'),
-          onTap: () => player.replay10(),
-        ),
-        _PlayButton(player: player),
-        _TransportButton(
-          icon: Icons.forward_10,
-          label: context.uiText('Tiến 10 giây'),
-          onTap: () => player.forward10(),
-        ),
-        _TransportButton(
-          icon: Icons.skip_next,
-          label: context.uiText('Bài sau'),
-          onTap: player.canGoNextTrack ? () => player.nextTrack() : null,
-        ),
-      ],
-    );
-  }
-}
-
-class _TransportButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  const _TransportButton({required this.icon, required this.label, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: label,
-      onPressed: onTap == null
-          ? null
-          : () {
-              HapticFeedback.lightImpact();
-              onTap!();
-            },
-      icon: Icon(icon, size: 26),
-      color: Colors.white70,
-      disabledColor: Colors.white24,
-    );
-  }
-}
-
-class _PlayButton extends StatelessWidget {
-  final PlayerProvider player;
-  const _PlayButton({required this.player});
-
-  @override
-  Widget build(BuildContext context) {
-    final label = context.uiText(player.wantsPlayback ? 'Tạm dừng' : 'Phát');
-    return Semantics(
-      button: true,
-      label: label,
-      child: Tooltip(
-        message: label,
-        child: GestureDetector(
-          onTap: () {
-            HapticFeedback.mediumImpact();
-            player.togglePlayPause();
-          },
-          child: Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                  colors: [Color(0xFF6C63FF), Color(0xFF9C27B0)]),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.4),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Icon(
-              player.wantsPlayback ? Icons.pause : Icons.play_arrow,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ═══════════════════════════════════════════════════════════════
 // GENERATE LRC BUTTON
 // ═══════════════════════════════════════════════════════════════
@@ -2826,7 +2761,7 @@ class GenerateLrcButton extends StatelessWidget {
                               value: hasChunkInfo
                                   ? (progress.chunkIndex + 1) / progress.chunkCount
                                   : progress.progress,
-                              backgroundColor: Colors.grey.shade800,
+                              backgroundColor: AppColors.textMuted,
                               valueColor: AlwaysStoppedAnimation<Color>(
                                 progress.status == SttFacadeStatus.error
                                     ? Colors.red
@@ -2885,7 +2820,7 @@ class GenerateLrcButton extends StatelessWidget {
                               const SizedBox(width: 2),
                               Text(
                                 'RAM safe: lazy chunk',
-                                style: TextStyle(color: Colors.orange.shade300, fontSize: 10),
+                                style: TextStyle(color: Colors.orange.shade300, fontSize: 11),
                               ),
                             ],
                           ),
@@ -2987,7 +2922,15 @@ class GenerateLrcButton extends StatelessWidget {
                             }
                           },
                           icon: Icon(micOn ? Icons.stop_circle : Icons.mic),
-                          label: Text(micOn ? 'Dừng mic' : 'Shadowing'),
+                          // PSRC-224: nút này KHÔNG phải Shadowing — nó bật/tắt
+                          // mic nhận dạng trực tiếp (startConversation) để tạo
+                          // lời. Nhãn cũ "Shadowing" khiến người dùng tưởng có
+                          // Shadowing Mode ở phần tạo lời (Shadowing Mode nằm ở
+                          // tab Nói / tab Đọc). Đây là chỗ DUY NHẤT trong app gọi
+                          // startConversation() nên giữ chức năng, chỉ đổi nhãn.
+                          label: Text(
+                            context.uiText(micOn ? 'Dừng mic' : 'Mic trực tiếp'),
+                          ),
                           style: micOn
                               ? ElevatedButton.styleFrom(
                                     backgroundColor: Colors.red,
@@ -3026,29 +2969,117 @@ class _LrcModelSelector extends StatefulWidget {
   State<_LrcModelSelector> createState() => _LrcModelSelectorState();
 }
 
-/// Ngôn ngữ Whisper hỗ trợ cho tạo LRC — 'auto' = tự nhận diện (đa ngữ).
-/// (Whisper multilingual: mọi model tiny/base/... đều hiểu cả danh sách này.)
-const Map<String, String> _lrcSttLanguages = {
-  'auto': 'Tự động',
-  'vi': 'Tiếng Việt',
-  'en': 'English',
-  'zh': 'Tiếng Trung',
-  'ja': 'Tiếng Nhật',
-  'ko': 'Tiếng Hàn',
-  'th': 'Tiếng Thái',
-  'es': 'Tiếng Tây Ban Nha',
-  'fr': 'Tiếng Pháp',
-  'de': 'Tiếng Đức',
-  'ru': 'Tiếng Nga',
-  'id': 'Tiếng Indonesia',
-  'hi': 'Tiếng Hindi',
-  'pi': 'Pali',
-};
+// PSRC-266 — danh sách ngôn ngữ "Tạo lời" KHÔNG còn là một map cứng ~13 mục
+// (và không còn chip "Pali" gửi mã 'pi' mà whisper.cpp không có). Nguồn sự
+// thật duy nhất là `WhisperLanguage.languageOptions()` / `allOptions()` —
+// phát sinh từ đúng 100 mã whisper.cpp hỗ trợ. Mỗi lựa chọn gắn chặt
+// nhãn↔mã qua `WhisperLanguageOption.engineCode` nên nhãn nào hiện thì đúng
+// mã đó được đưa vào engine.
+// (Đã xoá `_lrcSttLanguages` cũ.)
 
 class _LrcModelSelectorState extends State<_LrcModelSelector> {
   WhisperModelLevel? _selectedLevel;
   SttSegmentGrouping _grouping = SttSegmentGrouping.sentence;
   String _language = 'auto';
+
+  /// PSRC-266 — mở rộng danh sách ngôn ngữ đầy đủ (mặc định chỉ hiện nhóm
+  /// ngắn + nút "Xem thêm").
+  bool _showMoreLanguages = false;
+
+  /// Nhãn hiển thị cho mã Whisper đang chọn (chế độ Whisper, không sherpa).
+  /// Pali được ghi rõ là chạy 'auto' vì whisper.cpp không có mã riêng.
+  String _languageLabel(BuildContext context, String code) {
+    if (code == 'pi') {
+      final opt = WhisperLanguageOption.pali;
+      return '${opt.displayLabel(vietnamese: true)} · '
+          '${context.uiText('không có model riêng — tự nhận diện')}';
+    }
+    if (code == WhisperLanguage.auto) {
+      return context.uiText('Tự động');
+    }
+    final opt = WhisperLanguageOption.forCode(code);
+    return opt.displayLabel(vietnamese: true);
+  }
+
+  /// PSRC-266 — bộ chọn ngôn ngữ Whisper cho "Tạo lời": nhóm ngắn chào sẵn
+  /// + nút "Xem thêm" bung danh sách đầy đủ (cuộn được) phát sinh từ chính
+  /// 100 mã whisper.cpp. Chọn xong lưu đúng `engineCode` vào `_language` nên
+  /// nhãn nào hiện thì mã đó chạy; Pali hiện nhưng được gắn cờ rõ là sẽ tự
+  /// nhận diện (không có model riêng).
+  Widget _buildWhisperLanguagePicker(BuildContext context) {
+    final options = _showMoreLanguages
+        ? WhisperLanguage.allOptions()
+        : WhisperLanguage.featuredOptions();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PopupMenuButton<String>(
+          tooltip: context.uiText('Ngôn ngữ'),
+          onSelected: (value) => setState(() {
+            // Lưu MÃ ENGINE (an toàn cho whisper.cpp), không lưu mã hiển
+            // thị — 'pi' trở thành 'auto' tại đây.
+            _language = value == 'pi' ? WhisperLanguage.auto : value;
+          }),
+          itemBuilder: (context) => [
+            for (final opt in options)
+              PopupMenuItem(
+                value: opt.code,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.uiText(opt.displayLabel(vietnamese: true)),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    if (opt.resolvesToAuto)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Text(
+                          context.uiText('tự nhận diện'),
+                          style:
+                              TextStyle(fontSize: 11, color: Colors.grey[500]),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+          child: ListTile(
+            dense: true,
+            title: Text(context.uiText('Ngôn ngữ')),
+            subtitle: Text(_languageLabel(context, _language)),
+            trailing: const Icon(Icons.expand_more),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('lrc-language-show-more'),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () =>
+                setState(() => _showMoreLanguages = !_showMoreLanguages),
+            icon: Icon(
+              _showMoreLanguages ? Icons.expand_less : Icons.expand_more,
+              size: 16,
+            ),
+            label: Text(
+              context.uiText(
+                _showMoreLanguages
+                    ? 'Ẩn bớt ngôn ngữ'
+                    : 'Xem thêm ngôn ngữ (${WhisperLanguage.supported.length})',
+              ),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   /// PARAKEET-002 — dùng model sherpa OFFLINE (Parakeet đa ngữ / Zipformer VI)
   /// thay cho Whisper. Chỉ bật được khi máy đã cài ít nhất 1 model offline
@@ -3123,7 +3154,8 @@ class _LrcModelSelectorState extends State<_LrcModelSelector> {
   }
 
   /// Ngôn ngữ của các model sherpa offline **dùng được** — khác danh sách
-  /// Whisper ở `_lrcSttLanguages`. Model streaming và model import dở bị loại.
+  /// Whisper ([WhisperLanguage.supported]). Model streaming và model import
+  /// dở bị loại.
   List<String> _sherpaLanguages() =>
       AsrModelRouter.installedLanguages(
         isInstalled: (profileId) => _sherpaVerdict(profileId).canUse,
@@ -3275,30 +3307,27 @@ class _LrcModelSelectorState extends State<_LrcModelSelector> {
         ],
         const SizedBox(height: 8),
         // Ngôn ngữ STT — mặc định 'Tự động' (Whisper tự nhận diện đa ngữ).
-        // Ở chế độ sherpa chỉ hiện ngôn ngữ model offline ĐÃ CÀI thật (chọn
-        // ngôn ngữ Parakeet không hỗ trợ sẽ báo lỗi ngay khi bấm tạo).
-        PopupMenuButton<String>(
-          tooltip: context.uiText('Ngôn ngữ'),
-          onSelected: (value) => setState(() => _language = value),
-          itemBuilder: (context) => [
-            if (_useSherpa)
+        // Ở chế độ sherpa chỉ hiện ngôn ngữ model offline ĐÃ CÀI thật.
+        // Ở chế độ Whisper: PSRC-266 hiện nhóm ngôn ngữ CHÀO SẴN ngắn gọn,
+        // kèm nút "Xem thêm" mở danh sách ĐẦY ĐỦ phát sinh từ whisper.cpp.
+        if (_useSherpa)
+          PopupMenuButton<String>(
+            tooltip: context.uiText('Ngôn ngữ'),
+            onSelected: (value) => setState(() => _language = value),
+            itemBuilder: (context) => [
               for (final language in _sherpaLanguages())
                 PopupMenuItem(value: language,
-                    child: Text(AsrModelRouter.languageDisplayName(language)))
-            else
-              for (final entry in _lrcSttLanguages.entries)
-                PopupMenuItem(value: entry.key,
-                    child: Text(context.uiText(entry.value))),
-          ],
-          child: ListTile(
-            dense: true,
-            title: Text(context.uiText('Ngôn ngữ')),
-            subtitle: Text(_useSherpa
-                ? AsrModelRouter.languageDisplayName(_language)
-                : context.uiText(_lrcSttLanguages[_language] ?? 'Tự động')),
-            trailing: const Icon(Icons.expand_more),
-          ),
-        ),
+                    child: Text(AsrModelRouter.languageDisplayName(language))),
+            ],
+            child: ListTile(
+              dense: true,
+              title: Text(context.uiText('Ngôn ngữ')),
+              subtitle: Text(AsrModelRouter.languageDisplayName(_language)),
+              trailing: const Icon(Icons.expand_more),
+            ),
+          )
+        else
+          _buildWhisperLanguagePicker(context),
         const SizedBox(height: 12),
         if (!widget.isProcessing)
           SegmentedButton<SttSegmentGrouping>(
@@ -3357,7 +3386,7 @@ class _LrcModelSelectorState extends State<_LrcModelSelector> {
                       '${AsrModelRouter.languageDisplayName(_language)})'
                   : _language == 'auto'
                       ? 'Tạo lời thoại (LRC — ngôn ngữ tự động)'
-                      : 'Tạo lời thoại (LRC — ${_lrcSttLanguages[_language]})'),
+                      : 'Tạo lời thoại (LRC — ${_languageLabel(context, _language)})'),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.blue.shade700,
@@ -3371,33 +3400,82 @@ class _LrcModelSelectorState extends State<_LrcModelSelector> {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// ADVANCED SHEET
+// MORE STUDIO TOOLS SHEET (Apple Podcasts Studio — Non-duplicative)
 // ═══════════════════════════════════════════════════════════════
 
 class _AdvancedSheet extends StatelessWidget {
   final ScrollController scrollController;
   final PlayerProvider player;
+  final Widget voiceControl;
+  final VoidCallback onOpenAiSheet;
   final VoidCallback onClose;
   final VoidCallback onLrcApplied;
 
   const _AdvancedSheet({
     required this.scrollController,
     required this.player,
+    required this.voiceControl,
+    required this.onOpenAiSheet,
     required this.onClose,
     required this.onLrcApplied,
   });
+
+  static String _fmtPos(Duration d) {
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  Future<void> _quickMark(BuildContext context) async {
+    final path = player.currentSongPath;
+    if (path == null) return;
+    HapticFeedback.lightImpact();
+    final soundlist = context.read<SoundlistProvider>();
+    if (!soundlist.isLoaded) {
+      await soundlist.load();
+    }
+    final mark = await soundlist.addMark(
+      audioPath: path,
+      position: player.state.position,
+    );
+    if (!context.mounted) return;
+    onClose();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiText('📌 Đã đánh dấu ${_fmtPos(player.state.position)}'),
+          ),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFFFB300),
+          action: SnackBarAction(
+            label: context.uiText('Ghi chú'),
+            textColor: Colors.black,
+            onPressed: () {
+              showEditMarkSheet(
+                context,
+                soundlist: soundlist,
+                mark: mark,
+              );
+            },
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF16162A),
+        color: AppColors.surfaceElevated,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         border: Border(
-            top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
+            color: Colors.black.withValues(alpha: 0.45),
             blurRadius: 20,
             offset: const Offset(0, -4),
           ),
@@ -3414,70 +3492,134 @@ class _AdvancedSheet extends StatelessWidget {
             SliverToBoxAdapter(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(top: 8, bottom: 4),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const SizedBox(width: 40),
-                        Container(
-                          width: 36,
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(2),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: Colors.white30,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                context.uiText('Tiện ích phòng nghe'),
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: onClose,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(Icons.close,
-                                size: 16, color: Colors.grey[500]),
+                        IconButton(
+                          tooltip: context.uiText('Ẩn'),
+                          onPressed: onClose,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: Colors.white54,
+                            size: 20,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const _SheetSection(
-                    title: 'AB Loop',
-                    icon: Icons.loop,
-                    iconColor: Color(0xFF4CAF50),
-                    child: ABLoopControls(),
+                  Divider(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.07),
                   ),
-                  const _SheetDivider(),
-                  _SheetSection(
-                    title: 'Tốc độ',
-                    icon: Icons.speed,
-                    iconColor: Colors.orange,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.of(context).size.height * 0.35,
-                      ),
-                      child: const SingleChildScrollView(
-                          child: SpeedControlWidget()),
+                  // 1) Hành động nhanh: Đánh dấu mốc hiện tại & Mở Âm mục / Hàng đợi
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ActionChip(
+                          key: const Key('listen-more-add-mark'),
+                          avatar: const Icon(
+                            Icons.bookmark_add_outlined,
+                            size: 15,
+                            color: Color(0xFFFFB300),
+                          ),
+                          label: Text(context.uiText('Đánh dấu mốc hiện tại')),
+                          onPressed: () => _quickMark(context),
+                        ),
+                        ActionChip(
+                          key: const Key('listen-more-open-ai'),
+                          avatar: const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 15,
+                            color: Color(0xFF64B5F6),
+                          ),
+                          label: Text(context.uiText('Tạo & sửa lời AI')),
+                          onPressed: onOpenAiSheet,
+                        ),
+                        ActionChip(
+                          avatar: const Icon(
+                            Icons.queue_music_rounded,
+                            size: 15,
+                            color: Colors.white70,
+                          ),
+                          label: Text(context.uiText('Danh sách đang phát')),
+                          onPressed: () {
+                            onClose();
+                            showPlaybackQueueSheet(context);
+                          },
+                        ),
+                      ],
                     ),
                   ),
                   const _SheetDivider(),
-                  const _SheetSection(
-                    title: 'Trí tuệ nhân tạo',
-                    icon: Icons.auto_awesome,
-                    iconColor: Colors.blue,
-                    child: GenerateLrcButton(),
+
+                  // 2) Chế độ lặp cả bài (tách bạch với A–B đoạn ngắn ở thanh chính)
+                  _SheetSection(
+                    title: context.uiText('Lặp lại bài nghe'),
+                    icon: Icons.repeat_rounded,
+                    iconColor: const Color(0xFF4CAF50),
+                    child: Consumer<PlayerProvider>(
+                      builder: (_, p, __) => _RepeatPanel(player: p),
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  LrcEditorPanel(
-                    initiallyExpanded: true,
-                    title: 'LRC Editor',
-                    onLrcApplied: onLrcApplied,
+                  const _SheetDivider(),
+
+                  // 3) Hẹn giờ ngủ
+                  _SheetSection(
+                    title: context.uiText('Hẹn giờ ngủ'),
+                    icon: Icons.bedtime_outlined,
+                    iconColor: const Color(0xFF9C27B0),
+                    child: Consumer<PlayerProvider>(
+                      builder: (_, p, __) => _SleepPanel(player: p),
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  const _SheetDivider(),
+
+                  // 4) Trình chỉnh sửa LRC & Giọng nói rảnh tay
+                  _SheetSection(
+                    title: context.uiText('Điều khiển bằng giọng nói'),
+                    icon: Icons.mic_none_rounded,
+                    iconColor: const Color(0xFF26C6DA),
+                    child: voiceControl,
+                  ),
+                  const _SheetDivider(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+                    child: LrcEditorPanel(
+                      initiallyExpanded: false,
+                      title: 'LRC Editor',
+                      onLrcApplied: onLrcApplied,
+                    ),
+                  ),
                 ],
               ),
             ),

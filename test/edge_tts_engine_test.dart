@@ -757,8 +757,19 @@ void main() {
       final source = ttsSource();
       expect(source, contains("import 'engines/edge_tts_engine.dart';"));
       expect(source, contains("id: 'edge_tts'"));
-      final caseCount = RegExp("case 'edge_tts':").allMatches(source).length;
-      expect(caseCount, 2);
+      // Export and reader voice catalogs also dispatch on engine ID now.
+      // Check the two playback contracts, not case counts across the file.
+      for (final (start, end) in [
+        ('Future<void> speak(String', 'Future<bool> _speakPreparedChunks('),
+        ('Future<List<TtsEngine>> _getOnlineEngines(', 'Future<String> _resolveLanguage('),
+      ]) {
+        final startIndex = source.indexOf(start);
+        final endIndex = source.indexOf(end, startIndex);
+        expect(startIndex, greaterThanOrEqualTo(0), reason: start);
+        expect(endIndex, greaterThan(startIndex), reason: end);
+        final body = source.substring(startIndex, endIndex);
+        expect(body, contains("case 'edge_tts':"));
+      }
     });
 
     test('edge_tts là ONLINE đầu tiên (trước google) cho cài đặt mới', () {

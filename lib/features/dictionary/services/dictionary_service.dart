@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting, ValueNotifier, ValueListenable;
 import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart';
 
 import '../models/dict_entry.dart';
 import '../models/dict_info.dart';
 import 'dict_bundle_scanner.dart';
+import 'dict_mdd_worker.dart';
 import 'dict_db_service.dart';
+import 'dict_redirect_resolver.dart';
 import 'dict_list_order.dart';
 import 'dict_sqlite_importer.dart';
 import 'dict_title_cleaner.dart';
@@ -45,6 +49,15 @@ class DictImportOutcome {
   bool get isSuccess => imported.isNotEmpty;
 }
 
+/// Lookup results plus diagnostics; names are shown without private paths/errors.
+class DictLookupReport {
+  final List<DictEntry> entries;
+  final List<String> failedSources;
+  final List<String> truncatedSources;
+  const DictLookupReport({required this.entries, this.failedSources = const [],
+    this.truncatedSources = const []});
+}
+
 /// Facade quản lý tất cả từ điển đã import
 class DictionaryService {
   static DictionaryService? _instance;
@@ -53,7 +66,36 @@ class DictionaryService {
   DictionaryService._();
 
   final List<DictInfo> _dicts = [];
-  bool _initialized = false;
+  final MddWorkerPool _mddWorkers = MddWorkerPool();
+  final ValueNotifier<int> _resourceRevision = ValueNotifier(0);
+  /// Signals that previously loaded resource bytes should be discarded.
+  ValueListenable<int> get resourceRevision => _resourceRevision;
+  void _invalidateResources() => _resourceRevision.value++;
+  Future<void>? _initialization;
+  Future<void> _mutationTail = Future<void>.value();
+
+  // Serializes in-process writers (including manifest updates and index
+  // promotion). Lookups remain independent and can report transient errors.
+  Future<T> _mutate<T>(Future<T> Function() operation) async {
+    final previous = _mutationTail;
+    final released = Completer<void>();
+    _mutationTail = released.future;
+    await previous;
+    try {
+      await ensureInitialized();
+      final hook = mutationStartedForTest;
+      if (hook != null) await hook();
+      return await operation();
+    } finally {
+      released.complete();
+    }
+  }
+
+  @visibleForTesting
+  static Future<void> Function()? mutationStartedForTest;
+
+  @visibleForTesting
+  static Future<void> Function()? initializationStartedForTest;
 
   /// Test seam (DICT-001 §8): ghi đè thư mục documents — chỉ set trong test,
   /// production luôn dùng path_provider.
@@ -68,9 +110,10 @@ class DictionaryService {
   @visibleForTesting
   static void resetForTest() {
     _instance?._dicts.clear();
-    _instance?._initialized = false;
     _instance = null;
     linkedSourceAccessProbeOverride = null;
+    mutationStartedForTest = null;
+    initializationStartedForTest = null;
   }
 
   static Future<Directory> _appDocuments() async =>
@@ -80,9 +123,11 @@ class DictionaryService {
   List<DictInfo> get enabledDictionaries =>
       _dicts.where((d) => d.enabled).toList();
 
-  Future<void> ensureInitialized() async {
-    if (_initialized) return;
-    _initialized = true;
+  Future<void> ensureInitialized() => _initialization ??= _initialize();
+
+  Future<void> _initialize() async {
+    final hook = initializationStartedForTest;
+    if (hook != null) await hook();
     await _loadManifest();
   }
 
@@ -91,22 +136,103 @@ class DictionaryService {
   ///
   /// Kết quả giữ đúng THỨ TỰ ƯU TIÊN của manifest: bộ đứng trước lên trước,
   /// nên `DictTextCleaner.merge(...)` gộp theo đúng thứ tự người dùng đã sắp.
-  Future<List<DictEntry>> lookup(String word, {String? dictId}) async {
+  Future<List<DictEntry>> lookup(String word, {String? dictId}) async =>
+      (await lookupWithReport(word, dictId: dictId)).entries;
+
+  /// Keeps partial results when a DB fails and detects the existing per-source
+  /// limit. The extra row is only a sentinel, not rendered or redirect-resolved.
+  static const int lookupPageSize = 10;
+  static const int maxLookupRecordsPerSource = 100;
+
+  Future<DictLookupReport> lookupWithReport(String word, {
+    String? dictId, int limitPerSource = lookupPageSize,
+  }) async {
+    if (limitPerSource < 1 || limitPerSource > maxLookupRecordsPerSource) {
+      throw RangeError.range(limitPerSource, 1, maxLookupRecordsPerSource);
+    }
     await ensureInitialized();
-    final results = <DictEntry>[];
     final sources = dictId == null
         ? enabledDictionaries
         : enabledDictionaries.where((d) => d.id == dictId).toList();
-    for (final dict in sources) {
+    return lookupSources(word, sources, limitPerSource: limitPerSource);
+  }
+
+  /// Shared read-only lookup for a stable source snapshot. Does not read or
+  /// write the manifest and can be used by a separate background isolate.
+  static Future<DictLookupReport> lookupSources(String word, List<DictInfo> sources, {
+    int limitPerSource = lookupPageSize,
+    int? maxTotalResults,
+  }) async {
+    if (limitPerSource < 1 || limitPerSource > maxLookupRecordsPerSource) {
+      throw RangeError.range(limitPerSource, 1, maxLookupRecordsPerSource);
+    }
+    if (maxTotalResults != null && (maxTotalResults < 1 || maxTotalResults > 512)) {
+      throw RangeError.range(maxTotalResults, 1, 512);
+    }
+    final results = <DictEntry>[];
+    final failed = <String>[];
+    final truncated = <String>[];
+    for (var sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
+      final dict = sources[sourceIndex];
       try {
-        final entries = await DictDbService.lookup(dict.dbPath, word);
-        results.addAll(entries);
-      } catch (e) {
-        // DB lỗi → bỏ qua
+        final entries = await DictDbService.lookup(dict.dbPath, word, limit: limitPerSource + 1);
+        var sourceTruncated = entries.length > limitPerSource;
+        var redirectFailed = false;
+        final resolved = await DictRedirectResolver.resolve(
+          entries.take(limitPerSource).toList(),
+          (target) async {
+            try {
+              final matches = await DictDbService.lookup(dict.dbPath, target, limit: limitPerSource + 1);
+              if (matches.length > limitPerSource) sourceTruncated = true;
+              return matches.take(limitPerSource).toList();
+            } catch (_) {
+              redirectFailed = true;
+              rethrow;
+            }
+          },
+          onTruncated: () => sourceTruncated = true,
+        );
+        final remaining = maxTotalResults == null ? resolved.length : maxTotalResults - results.length;
+        results.addAll(resolved.take(remaining));
+        if (resolved.length > remaining) sourceTruncated = true;
+        if (sourceTruncated) truncated.add(dict.name);
+        if (redirectFailed) failed.add(dict.name);
+        if (maxTotalResults != null && results.length >= maxTotalResults) {
+          truncated.addAll(sources.skip(sourceIndex + 1).map((d) => d.name));
+          break;
+        }
+      } catch (_) {
+        failed.add(dict.name);
       }
     }
-    return results;
+    return DictLookupReport(entries: results, failedSources: failed,
+      truncatedSources: truncated);
   }
+
+  /// Start a cancellable resource read. The worker receives no paths and
+  /// indexes/decompresses away from this isolate. The returned task owns its
+  /// temporary handles; callers should await cancel on disposal.
+  Future<MddReadTask> startMddResourceRead(String dictId, String key) async {
+    await ensureInitialized();
+    final matches = _dicts.where((dict) => dict.id == dictId);
+    if (matches.isEmpty) throw StateError('Dictionary not registered');
+    return _mddWorkers.start(matches.first, key);
+  }
+
+  /// Resolve several resources with one short-lived index per MDD part.
+  Future<MddReadTask> startMddResourceBatch(String dictId, List<String> keys, {
+    int maxItemBytes = 2 * 1024 * 1024,
+    int maxTotalBytes = 8 * 1024 * 1024,
+  }) async {
+    await ensureInitialized();
+    final matches = _dicts.where((dict) => dict.id == dictId);
+    if (matches.isEmpty) throw StateError('Dictionary not registered');
+    return _mddWorkers.startBatch(matches.first, keys,
+      maxItemBytes: maxItemBytes, maxTotalBytes: maxTotalBytes);
+  }
+
+  Future<Uint8List?> readMddResource(String dictId, String key) async =>
+      (await startMddResourceRead(dictId, key)).result;
 
   /// Gợi ý headword theo tiền tố cho ô tìm của MÀN TỪ ĐIỂN (ADR-0018).
   ///
@@ -239,7 +365,7 @@ class DictionaryService {
   /// I4U18-DICT-001: hai chế độ rõ ràng.
   ///
   /// - [DictStorageMode.imported]: copy mdx + mdd + css vào
-  ///   `dictionaries/<id>.bundle/` rồi index — ổn định lâu dài.
+  ///   `dictionaries/<id>.bundle-<unique>/` rồi index — ổn định lâu dài.
   /// - [DictStorageMode.linked]: KHÔNG copy file nguồn (tránh nhân đôi dữ
   ///   liệu lớn); chỉ index SQLite trong app, mdd/css/asset resolve từ
   ///   thư mục gốc của user.
@@ -256,8 +382,32 @@ class DictionaryService {
     String? sourceFolderOverride,
     bool sourceWasFolder = true,
     void Function(double progress, String message)? onProgress,
+  }) {
+    final paths = List<String>.of(absoluteFilePaths);
+    final uris = Map<String, String>.of(sourceUris);
+    final sizes = Map<String, int>.of(sourceSizes);
+    return _mutate(() => _importDictionaryBundle(
+      absoluteFilePaths: paths,
+      rootPath: rootPath,
+      mode: mode,
+      sourceUris: uris,
+      sourceSizes: sizes,
+      sourceFolderOverride: sourceFolderOverride,
+      sourceWasFolder: sourceWasFolder,
+      onProgress: onProgress,
+    ));
+  }
+
+  Future<DictImportOutcome> _importDictionaryBundle({
+    required List<String> absoluteFilePaths,
+    required String rootPath,
+    required DictStorageMode mode,
+    required Map<String, String> sourceUris,
+    required Map<String, int> sourceSizes,
+    required String? sourceFolderOverride,
+    required bool sourceWasFolder,
+    void Function(double progress, String message)? onProgress,
   }) async {
-    await ensureInitialized();
     if (absoluteFilePaths.isEmpty) {
       return const DictImportOutcome(error: 'Chưa chọn file/thư mục nào');
     }
@@ -351,6 +501,9 @@ class DictionaryService {
           needsReselect = true;
         }
         missingAll.add('${set.suggestedName}: $e');
+      } finally {
+        // A read could start while reimport awaited I/O; discard it as well.
+        _invalidateResources();
       }
     }
 
@@ -454,6 +607,7 @@ class DictionaryService {
           );
           _dicts.removeWhere((d) => d.id == info.id);
           _dicts.add(info);
+          _invalidateResources();
           imported.add(info);
         } catch (e) {
           problems.add('${file.name}: $e');
@@ -537,46 +691,76 @@ class DictionaryService {
         md5.convert(utf8.encode(fileName)).toString().substring(0, 12);
     final dbPath = '$dictDir/$dictId.dict.sqlite';
 
+    // Reimport can replace a bundle before indexing completes.
+    _invalidateResources();
     final absMdx = absOf(set.mdx);
 
     String? resourcePath;
     String? sourceFolder;
     final cssAbs = <String>[];
+    final mddAbs = <String>[];
+    final copyFailures = <String>[];
+    final orderedMdds = DictBundleScanner.sortMddFiles(set.mddFiles);
 
     if (mode == DictStorageMode.imported) {
-      // Copy bundle vào app storage (mdx + mdd + css — asset lẻ không copy:
-      // tài nguyên entry nằm trong MDD; file lẻ cùng folder thường không
-      // liên quan, copy sẽ phình dữ liệu ngoài ý muốn).
-      final bundleDir = Directory('$dictDir/$dictId.bundle');
-      if (bundleDir.existsSync()) {
-        bundleDir.deleteSync(recursive: true);
-      }
-      bundleDir.createSync(recursive: true);
-      for (final f in [set.mdx, ...set.mddFiles, ...set.cssFiles]) {
-        final abs = absOf(f);
-        final dest = '${bundleDir.path}/${f.name}';
-        try {
-          await File(abs).copy(dest);
-        } catch (_) {
-          // File phụ copy lỗi → ghi nhận thiếu (không chặn cả set).
-          continue;
+      // Stage into a fresh app-owned directory. Never delete the currently
+      // registered bundle before the replacement has been fully indexed.
+      // createTemp avoids collisions with concurrent imports of the same name.
+      final bundleDir = await Directory(dictDir).createTemp('$dictId.bundle-');
+      var accepted = false;
+      try {
+        for (final f in [set.mdx, ...orderedMdds, ...set.cssFiles]) {
+          final abs = absOf(f);
+          final dest = '${bundleDir.path}/${f.name}';
+          try {
+            await File(abs).copy(dest);
+          } catch (_) {
+            if (DictBundleScanner.isMddName(f.name) ||
+                DictBundleScanner.isCssName(f.name)) {
+              copyFailures.add(f.name);
+              continue;
+            }
+            rethrow; // An MDX copy failure must never index an incomplete file.
+          }
+          if (DictBundleScanner.isCssName(f.name)) cssAbs.add(dest);
+          if (DictBundleScanner.isMddName(f.name)) mddAbs.add(dest);
         }
-        if (DictBundleScanner.isCssName(f.name)) cssAbs.add(dest);
+        // Preserve an existing working registration rather than replacing it
+        // with a degraded copy when one selected companion cannot be copied.
+        if (copyFailures.isNotEmpty && _dicts.any((dict) => dict.id == dictId)) {
+          throw FileSystemException(
+            'Could not copy selected companion files: ${copyFailures.join(', ')}',
+          );
+        }
+        final copiedMdx = '${bundleDir.path}/${set.mdx.name}';
+        resourcePath = bundleDir.path;
+        final info = await _indexAndRegister(
+          set,
+          mdxToParse: copiedMdx,
+          dictId: dictId,
+          dbPath: dbPath,
+          resourcePath: resourcePath,
+          storageMode: mode,
+          cssPaths: cssAbs,
+          mddPaths: mddAbs,
+          additionalMissingResources: copyFailures,
+          langProbe: copiedMdx,
+          sourceFileName: set.mdx.name,
+          sourceWasFolder: sourceWasFolder,
+          onFileProgress: onFileProgress,
+        );
+        accepted = info != null;
+        return info;
+      } finally {
+        if (!accepted) {
+          try {
+            await bundleDir.delete(recursive: true);
+          } catch (_) {
+            // Leave the staging directory if cleanup fails; never touch the
+            // previous bundle or the user-selected source.
+          }
+        }
       }
-      final copiedMdx = '${bundleDir.path}/${set.mdx.name}';
-      resourcePath = bundleDir.path;
-      return _indexAndRegister(
-        set,
-        mdxToParse: copiedMdx,
-        dictId: dictId,
-        dbPath: dbPath,
-        resourcePath: resourcePath,
-        storageMode: mode,
-        cssPaths: cssAbs,
-        langProbe: copiedMdx,
-        sourceFileName: set.mdx.name,
-        sourceWasFolder: sourceWasFolder,
-      );
     }
 
     // LINK mode — không copy; index thẳng từ nguồn.
@@ -591,6 +775,10 @@ class DictionaryService {
         final uri = sourceUris[css.path];
         if (uri != null) cssAbs.add(uri);
       }
+      mddAbs.addAll([
+        for (final mdd in orderedMdds)
+          if (sourceUris[mdd.path] != null) sourceUris[mdd.path]!,
+      ]);
       return _indexAndRegister(
         set,
         mdxToParse: null,
@@ -601,6 +789,7 @@ class DictionaryService {
         storageMode: mode,
         sourceFolder: sourceFolder,
         cssPaths: cssAbs,
+        mddPaths: mddAbs,
         langProbe: '',
         sourceUris: linkedUris,
         sourceFileName: set.mdx.name,
@@ -614,6 +803,7 @@ class DictionaryService {
     for (final f in set.cssFiles) {
       cssAbs.add(absOf(f));
     }
+    mddAbs.addAll(orderedMdds.map(absOf));
     return _indexAndRegister(
       set,
       mdxToParse: absMdx,
@@ -623,6 +813,7 @@ class DictionaryService {
       storageMode: mode,
       sourceFolder: sourceFolder,
       cssPaths: cssAbs,
+      mddPaths: mddAbs,
       langProbe: absMdx,
       sourceFileName: set.mdx.name,
       sourceWasFolder: sourceWasFolder,
@@ -640,6 +831,8 @@ class DictionaryService {
     String? resourcePath,
     String? sourceFolder,
     List<String> cssPaths = const [],
+    List<String>? mddPaths,
+    List<String> additionalMissingResources = const [],
     required String langProbe,
     Map<String, String> sourceUris = const {},
     String? sourceFileName,
@@ -725,11 +918,12 @@ class DictionaryService {
       storageMode: storageMode,
       sourceFolder: sourceFolder,
       cssPaths: cssPaths,
+      mddPaths: mddPaths,
       sourceMdxUri: mdxUri,
       sourceUris: sourceUris,
       sourceFileName: sourceFileName ?? set.mdx.name,
       sourceWasFolder: sourceWasFolder,
-      missingResources: set.missingParts,
+      missingResources: [...set.missingParts, ...additionalMissingResources],
     );
   }
 
@@ -783,8 +977,17 @@ class DictionaryService {
     required List<DictDeviceFile> files,
     required String? treeUri,
     required bool sourceWasFolder,
+  }) {
+    final selected = List<DictDeviceFile>.of(files);
+    return _mutate(() => _relinkSafSource(dictId, files: selected,
+      treeUri: treeUri, sourceWasFolder: sourceWasFolder));
+  }
+
+  Future<bool> _relinkSafSource(String dictId, {
+    required List<DictDeviceFile> files,
+    required String? treeUri,
+    required bool sourceWasFolder,
   }) async {
-    await ensureInitialized();
     final dictIndex = _dicts.indexWhere((dict) => dict.id == dictId);
     if (dictIndex < 0) return false;
     final dict = _dicts[dictIndex];
@@ -832,12 +1035,17 @@ class DictionaryService {
     final mdxUri = uriByPath[match.mdx.path];
     if (mdxUri == null) return false;
 
+    _invalidateResources();
     _dicts[dictIndex] = dict.copyWith(
       sourceFolder: treeUri,
       resourcePath: treeUri,
       cssPaths: [
         for (final css in match.cssFiles)
           if (uriByPath[css.path] != null) uriByPath[css.path]!,
+      ],
+      mddPaths: [
+        for (final mdd in DictBundleScanner.sortMddFiles(match.mddFiles))
+          if (uriByPath[mdd.path] != null) uriByPath[mdd.path]!,
       ],
       sourceMdxUri: mdxUri,
       sourceUris: linkedUris,
@@ -854,8 +1062,12 @@ class DictionaryService {
   /// này. Nhờ đó lần sau mở màn "Tải bộ từ điển" biết ngay là **đã cài**, thay
   /// vì so tên (tên từ điển do người dựng bộ đặt trong header .mdx nên gần như
   /// không bao giờ trùng tên bộ trong danh mục).
-  Future<void> tagPackId(Iterable<String> dictIds, String packId) async {
+  Future<void> tagPackId(Iterable<String> dictIds, String packId) {
     final wanted = dictIds.toSet();
+    return _mutate(() => _tagPackId(wanted, packId));
+  }
+
+  Future<void> _tagPackId(Set<String> wanted, String packId) async {
     if (wanted.isEmpty || packId.isEmpty) return;
     var changed = false;
     for (var i = 0; i < _dicts.length; i++) {
@@ -873,8 +1085,12 @@ class DictionaryService {
   /// Thứ tự trong manifest chính là thứ tự tra/gộp nghĩa: bộ đứng trước được
   /// ưu tiên khi cùng một từ có ở nhiều bộ (xem [lookup] duyệt
   /// `enabledDictionaries` theo đúng thứ tự này).
-  Future<void> reorderDicts(List<String> orderedIds) async {
-    await ensureInitialized();
+  Future<void> reorderDicts(List<String> orderedIds) {
+    final ids = List<String>.of(orderedIds);
+    return _mutate(() => _reorderDicts(ids));
+  }
+
+  Future<void> _reorderDicts(List<String> orderedIds) async {
     if (orderedIds.isEmpty || _dicts.isEmpty) return;
     final next = applyDictOrder(_dicts, orderedIds);
     var same = next.length == _dicts.length;
@@ -890,20 +1106,28 @@ class DictionaryService {
     _dicts
       ..clear()
       ..addAll(next);
+    _invalidateResources();
     await _saveManifest();
   }
 
-  Future<void> toggleDict(String dictId, bool enabled) async {
+  Future<void> toggleDict(String dictId, bool enabled) =>
+      _mutate(() => _toggleDict(dictId, enabled));
+
+  Future<void> _toggleDict(String dictId, bool enabled) async {
     final idx = _dicts.indexWhere((d) => d.id == dictId);
-    if (idx < 0) return;
+    if (idx < 0 || _dicts[idx].enabled == enabled) return;
     _dicts[idx] = _dicts[idx].copyWith(enabled: enabled);
+    _invalidateResources();
     await _saveManifest();
   }
 
-  Future<void> deleteDict(String dictId) async {
+  Future<void> deleteDict(String dictId) => _mutate(() => _deleteDict(dictId));
+
+  Future<void> _deleteDict(String dictId) async {
     final idx = _dicts.indexWhere((d) => d.id == dictId);
     if (idx < 0) return;
     final dict = _dicts[idx];
+    _invalidateResources();
 
     try {
       await DictDbService.deleteDb(dict.dbPath);
@@ -934,14 +1158,16 @@ class DictionaryService {
     }
 
     _dicts.removeAt(idx);
+    _invalidateResources();
     await _saveManifest();
   }
 
   /// Revalidate linked sources without deleting the local SQLite index.
   /// Android links are checked by opening the persisted SAF document URI;
   /// filesystem links use the original path.
-  Future<List<DictInfo>> refreshLinkedSources() async {
-    await ensureInitialized();
+  Future<List<DictInfo>> refreshLinkedSources() => _mutate(_refreshLinkedSources);
+
+  Future<List<DictInfo>> _refreshLinkedSources() async {
     var changed = false;
     for (var i = 0; i < _dicts.length; i++) {
       final dict = _dicts[i];
@@ -975,6 +1201,7 @@ class DictionaryService {
 
       if (dict.needsReselect != !accessible) {
         _dicts[i] = dict.copyWith(needsReselect: !accessible);
+        _invalidateResources();
         changed = true;
       }
     }
@@ -998,7 +1225,9 @@ class DictionaryService {
       for (final item in json) {
         _dicts.add(DictInfo.fromJson(item as Map<String, dynamic>));
       }
-      _dicts.removeWhere((d) => !File(d.dbPath).existsSync());
+      // A missing/unreadable index is not an instruction to forget the source.
+      // Keep its manifest entry so lookup can report the failed dictionary and
+      // later manifest writes do not silently erase recovery information.
       // DICT-TITLE-001: manifest của bản cũ (≤1.17.0) đã lưu tên lấy nguyên
       // văn từ header .mdx (`<html><b>…</b></html>`, `Từ\điẻn\ Anh -\ Việt`).
       // Máy đang cài không cài lại từ điển ⇒ phải sửa NGAY khi nạp manifest.

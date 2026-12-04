@@ -94,6 +94,8 @@ class QuickCaptureController extends ChangeNotifier {
   final Future<bool> Function()? _ensureMicrophonePermission;
 
   bool _disposed = false;
+  bool _startInFlight = false;
+  int _startGeneration = 0;
   StreamSubscription<SttResult>? _subscription;
   QuickCaptureSttSource? _activeSource;
 
@@ -150,9 +152,22 @@ class QuickCaptureController extends ChangeNotifier {
   /// Bật phiên nghe. Trả `true` khi mic đang chạy.
   ///
   /// Thứ tự: xin quyền mic → chọn nguồn sẵn sàng ĐẦU TIÊN trong danh sách
-  /// (caller đã xếp Sherpa offline trước system STT) → start → subscribe.
+  /// (caller đã xếp Sherpa offline trước system STT) → subscribe → start.
+  /// Results emitted during startup are staged until the source succeeds.
   Future<bool> start() async {
-    if (_disposed) return false;
+    if (_disposed || _startInFlight) return false;
+    _startInFlight = true;
+    final generation = ++_startGeneration;
+    try {
+      return await _start(generation);
+    } finally {
+      _startInFlight = false;
+    }
+  }
+
+  Future<bool> _start(int generation) async {
+    bool current() => !_disposed && generation == _startGeneration;
+    if (!current()) return false;
     if (_status == QuickCaptureStatus.listening ||
         _status == QuickCaptureStatus.starting) {
       return _status == QuickCaptureStatus.listening;
@@ -171,7 +186,7 @@ class QuickCaptureController extends ChangeNotifier {
         debugPrint('⚠️ QuickCapture: permission check error: $e');
         granted = true; // máy không có permission API → để engine tự xử
       }
-      if (_disposed) return false;
+      if (!current()) return false;
       if (!granted) {
         _fail(QuickCaptureFailure.microphonePermission);
         return false;
@@ -194,8 +209,38 @@ class QuickCaptureController extends ChangeNotifier {
       return false;
     }
 
+    await _subscription?.cancel();
+    _subscription = null;
+    if (!current()) return false;
     String? lastStartError;
     for (final source in readySources) {
+      // The engine may drain startup audio before its start Future completes.
+      // Stage results so a failed source cannot pollute a fallback transcript.
+      final startupResults = <SttResult>[];
+      var accepted = false;
+      Object? startupError;
+      final candidateSubscription = source.results.listen(
+        (result) {
+          if (accepted) {
+            _onResult(result);
+          } else {
+            startupResults.add(result);
+          }
+        },
+        onError: (Object e) {
+          if (!accepted) {
+            startupError = e;
+            return;
+          }
+          debugPrint('❌ QuickCapture: stream error: $e');
+          if (identical(_activeSource, source)) {
+            _subscription = null; // cancelOnError cancels this subscription.
+            _fail(QuickCaptureFailure.streamFailed, detail: '$e');
+            unawaited(_stopSourceQuietly(source));
+          }
+        },
+        cancelOnError: true,
+      );
       var started = false;
       try {
         started = await source.start();
@@ -203,29 +248,39 @@ class QuickCaptureController extends ChangeNotifier {
         lastStartError = '$e';
         debugPrint('❌ QuickCapture: ${source.kind.name} start error: $e');
       }
-      if (_disposed) {
-        await _stopSourceQuietly(source);
+      if (!current()) {
+        await candidateSubscription.cancel();
+        if (_disposed) {
+          await _stopSourceQuietly(source);
+        } else {
+          try {
+            await source.stop();
+          } catch (e) {
+            debugPrint('⚠️ QuickCapture: cancelled startup cleanup error: $e');
+          }
+        }
         return false;
       }
-      if (!started) {
-        lastStartError = source.lastError ?? lastStartError;
+      if (!started || startupError != null) {
+        lastStartError = source.lastError ?? startupError?.toString() ?? lastStartError;
+        await candidateSubscription.cancel();
         await _stopSourceQuietly(source);
+        if (!current()) return false;
         continue;
       }
 
       _activeSource = source;
       _engineKind = source.kind;
       _engineLanguage = source.language;
-      await _subscription?.cancel();
-      _subscription = source.results.listen(
-        _onResult,
-        onError: (Object e) {
-          debugPrint('❌ QuickCapture: stream error: $e');
-          _fail(QuickCaptureFailure.streamFailed, detail: '$e');
-        },
-        cancelOnError: true,
-      );
+      _subscription = candidateSubscription;
+      accepted = true;
       _setStatus(QuickCaptureStatus.listening);
+      for (final result in startupResults) {
+        if (!current()) break;
+        _onResult(result);
+      }
+      startupResults.clear();
+      if (!current()) return false;
       debugPrint(
         '🎙️ QuickCapture listening via ${source.kind.name} '
         '(${source.language})',
@@ -244,6 +299,7 @@ class QuickCaptureController extends ChangeNotifier {
   /// engine, nhả recorder. Transcript được GIỮ để user lưu.
   Future<void> stop() async {
     if (_disposed) return;
+    ++_startGeneration;
     final source = _activeSource;
     if (_status == QuickCaptureStatus.idle && source == null) return;
 
@@ -355,6 +411,7 @@ class QuickCaptureController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    ++_startGeneration;
 
     // An toàn cuối: dù UI quên gọi [stop], mic không được chạy tiếp.
     // stop → release chạy TUẦN TỰ để không free recognizer khi engine

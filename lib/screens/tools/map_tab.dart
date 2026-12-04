@@ -173,11 +173,14 @@ class _MapTabState extends State<MapTab> {
             children: [
               IconButton(
                 tooltip: context.uiText('Chi tiết'),
-                onPressed: () => showModalBottomSheet(
+                onPressed: () => showAppGlassModalSheet(
                   context: context,
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,
-                  builder: (_) => WordDetailSheet(word: word),
+                  builder: (_) => SafeArea(
+                    top: false,
+                    child: WordDetailSheet(word: word),
+                  ),
                 ),
                 icon: const Icon(Icons.open_in_new, color: Colors.white70, size: 20),
               ),
@@ -195,7 +198,7 @@ class _MapTabState extends State<MapTab> {
 
   Widget _mini(String label, double value, Color color) => Text(
         '$label ${(value * 100).round()}%',
-        style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold),
+        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.bold),
       );
 }
 
@@ -221,7 +224,7 @@ class _MapAxesPainter extends CustomPainter {
     }
     void label(String value, Offset offset, Color color, {bool right = false}) {
       final painter = TextPainter(
-        text: TextSpan(text: value, style: TextStyle(fontSize: 10, color: color)),
+        text: TextSpan(text: value, style: TextStyle(fontSize: 11, color: color)),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: size.width / 2);
       painter.paint(canvas, right ? Offset(size.width - painter.width - 8, offset.dy) : offset);

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -20,17 +21,20 @@ class WordImportSheet extends StatefulWidget {
   const WordImportSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: context.read<TextProvider>()),
-          ChangeNotifierProvider.value(
-              value: context.read<VocabularyProvider>()),
-        ],
-        child: const WordImportSheet(),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: context.read<TextProvider>()),
+            ChangeNotifierProvider.value(
+                value: context.read<VocabularyProvider>()),
+          ],
+          child: const WordImportSheet(),
+        ),
       ),
     );
   }
@@ -389,7 +393,7 @@ class _WordImportSheetState extends State<WordImportSheet>
     final selected = await showMenu<int>(
       context: context,
       position: const RelativeRect.fromLTRB(20, 150, 20, 0),
-      color: const Color(0xFF141D2E),
+      color: AppColors.surfaceModal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       items: [
         for (final value in [1, 2, 3, 4, 5, 6, 8])
@@ -472,7 +476,7 @@ class _WordImportSheetState extends State<WordImportSheet>
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1037,13 +1041,13 @@ class _WordImportSheetState extends State<WordImportSheet>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.article_outlined, size: 48, color: Colors.grey[700]),
+                Icon(Icons.article_outlined, size: 48, color: AppColors.textMuted),
                 const SizedBox(height: 12),
                 Text('Chưa có văn bản nào được mở',
                     style: TextStyle(color: Colors.grey[500])),
                 const SizedBox(height: 4),
                 Text('Mở văn bản trong tab "Đọc" trước',
-                    style: TextStyle(color: Colors.grey[700], fontSize: 12)),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
               ],
             ),
           );
@@ -1265,7 +1269,7 @@ class _WordImportSheetState extends State<WordImportSheet>
                           size: 13,
                           color: w.selected
                               ? const Color(0xFF9C8FFF)
-                              : Colors.grey[700],
+                              : AppColors.textMuted,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -1295,7 +1299,7 @@ class _WordImportSheetState extends State<WordImportSheet>
                             child: Text(
                               'đã có',
                               style: TextStyle(
-                                  color: Colors.orange[300], fontSize: 8.5),
+                                  color: Colors.orange[300], fontSize: 11),
                             ),
                           ),
                         ],
@@ -1304,7 +1308,7 @@ class _WordImportSheetState extends State<WordImportSheet>
                           Text(
                             context.uiText('×${w.frequency}'),
                             style:
-                                TextStyle(color: Colors.grey[600], fontSize: 9),
+                                TextStyle(color: Colors.grey[600], fontSize: 11),
                           ),
                         ],
                       ],
@@ -1328,7 +1332,7 @@ class _WordImportSheetState extends State<WordImportSheet>
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: Colors.grey[500],
-                            fontSize: 10.5,
+                            fontSize: 11,
                           ),
                         ),
                       ),
@@ -1492,7 +1496,7 @@ class _OptionChip extends StatelessWidget {
               context.uiText(label),
               style: TextStyle(
                 color: isActive ? const Color(0xFF9C8FFF) : Colors.grey[600],
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
             ),

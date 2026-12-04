@@ -21,7 +21,6 @@ import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../features/dictionary/models/dict_entry.dart';
 import '../../../features/dictionary/services/dictionary_service.dart';
 import '../../../features/dictionary/widgets/dict_result_sheet.dart';
 import '../../../providers/text_provider.dart';
@@ -179,6 +178,7 @@ class ReadTextActionRunner {
         await _lookupDictionary(
           context,
           target.text,
+          fromSelection: target.fromSelection,
           onOpenDictionaryManager: onOpenDictionaryManager,
         );
         return;
@@ -190,18 +190,21 @@ class ReadTextActionRunner {
   static Future<void> _lookupDictionary(
     BuildContext context,
     String text, {
+    required bool fromSelection,
     VoidCallback? onOpenDictionaryManager,
   }) async {
-    final query = _dictionaryQuery(text);
-    List<DictEntry> entries = const [];
+    final query = readDictionaryQuery(text, fromSelection: fromSelection);
+    DictLookupReport report;
     try {
-      entries = await DictionaryService.instance.lookup(query);
+      report = await DictionaryService.instance.lookupWithReport(query);
     } catch (_) {
-      entries = const [];
+      if (!context.mounted) return;
+      _snack(context, 'Không thể đọc từ điển. Hãy kiểm tra hoặc nhập lại bộ bị lỗi.');
+      return;
     }
     if (!context.mounted) return;
-    if (entries.isNotEmpty) {
-      DictResultSheet.show(context, query, entries);
+    if (report.entries.isNotEmpty || report.failedSources.isNotEmpty) {
+      DictResultSheet.show(context, query, report.entries, report: report);
       return;
     }
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -222,17 +225,6 @@ class ReadTextActionRunner {
     );
   }
 
-  /// Từ khoá tra cứu: từ đầu tiên của đoạn (MDX đánh index theo từ/cụm, tra
-  /// nguyên câu luôn trượt).
-  static String _dictionaryQuery(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return trimmed;
-    final words = trimmed.split(RegExp(r'\s+'));
-    if (words.length <= 3) return trimmed;
-    return words.first.replaceAll(RegExp(r'''^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$''',
-        unicode: true), '');
-  }
-
   static void _snack(BuildContext context, String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
@@ -245,4 +237,17 @@ class ReadTextActionRunner {
       ),
     );
   }
+}
+
+/// An explicit selection is the user's exact query, including long multi-word
+/// headwords. Only the legacy whole-line fallback uses its first token.
+String readDictionaryQuery(String text, {required bool fromSelection}) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty || fromSelection) return trimmed;
+  final words = trimmed.split(RegExp(r'\s+'));
+  if (words.length <= 3) return trimmed;
+  return words.first.replaceAll(
+    RegExp(r'^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$', unicode: true),
+    '',
+  );
 }

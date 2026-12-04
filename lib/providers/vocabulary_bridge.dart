@@ -12,10 +12,36 @@ import 'vocabulary_provider.dart';
 class VocabularyBridge {
   static VocabularyProvider? _instance;
 
+  /// Callbacks chờ bridge sẵn sàng (main_shell `init`) — dùng cho facade
+  /// đọc-ghi chung như Tipiṭaka word-difficulty cần gắn listener muộn.
+  static final List<void Function()> _readyListeners = [];
+
   static void init(VocabularyProvider provider) {
     _instance = provider;
     debugPrint('✅ VocabularyBridge initialized');
+    final pending = List<void Function()>.of(_readyListeners);
+    _readyListeners.clear();
+    for (final callback in pending) {
+      try {
+        callback();
+      } catch (e) {
+        debugPrint('⚠️ VocabularyBridge ready-listener lỗi: $e');
+      }
+    }
   }
+
+  /// Chạy [callback] NGAY nếu bridge đã sẵn sàng, hoặc một lần khi `init`.
+  /// Idempotent theo từng caller (caller tự giữ cờ của mình).
+  static void addReadyListener(void Function() callback) {
+    if (_instance != null) {
+      callback();
+      return;
+    }
+    _readyListeners.add(callback);
+  }
+
+  /// Provider đang sống để đăng listener đổi dữ liệu (null khi chưa init).
+  static Listenable? get notifier => _instance;
 
   /// Thêm từ từ bất kỳ đâu trong app
   static void addWord({
@@ -179,4 +205,26 @@ class VocabularyBridge {
   static int get dueCount => _instance?.dueCount ?? 0;
   static int get totalCount => _instance?.total ?? 0;
   static bool get isReady => _instance != null;
+
+  /// ADR-0069 (D1): Đồng bộ ngược chi tiết từ/nghĩa/IPA/ví dụ từ Vườn Nhớ
+  /// sang VocabularyProvider khi kho đã sẵn sàng (an toàn trong môi trường test).
+  static void syncDetailsForWord({
+    required String word,
+    String? meaning,
+    String? phonetic,
+    String? example,
+  }) {
+    final inst = _instance;
+    if (inst == null) return;
+    final normalized = word.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+    final existing = inst.findByWord(normalized);
+    if (existing == null) return;
+    inst.updateWord(
+      existing.id,
+      meaning: meaning,
+      phonetic: phonetic,
+      example: example,
+    );
+  }
 }

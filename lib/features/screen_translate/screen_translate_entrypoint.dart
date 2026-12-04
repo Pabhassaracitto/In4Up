@@ -35,6 +35,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../translation/translation_service.dart';
 import 'screen_translate_channel.dart';
 import 'screen_translate_controller.dart';
+import 'screen_translate_models.dart';
+import 'screen_translate_prefs.dart';
 
 /// Giữ tham chiếu để binding không bị GC khi `main` kết thúc.
 ScreenTranslateWorkerBinding? screenTranslateWorkerBinding;
@@ -63,9 +65,22 @@ Future<void> prepareScreenTranslateWorker({
 
   ScreenTranslateWorkerBinding? bind;
 
+  // B5 (P1): nạp danh sách gói user loại trừ MỘT lần (SharedPreferences chia
+  // sẻ cùng file với app) rồi truyền vào controller. Tập mặc định hệ thống nằm
+  // trong [kDefaultScreenTranslateExcludedPackages] (ghép trong matcher). Lỗi
+  // đọc không được làm chết worker — bỏ qua (chỉ mất loại trừ tuỳ chỉnh).
+  Set<String> excludedPackages = const <String>{};
+  try {
+    excludedPackages = await loadScreenTranslateExcludedPackages();
+  } catch (e) {
+    debugPrint('⚠️ screen translate worker: nạp loại trừ lỗi: $e');
+  }
+
   late final ScreenTranslateController ctrl;
   ctrl = controller ??
       ScreenTranslateController(
+        // B5 (P1): danh sách gói user loại trừ (mặc định hệ thống ghép riêng).
+        excludedPackages: excludedPackages,
         // Báo tiến trình KHÔNG được chặn OCR/dịch: `reportProgress` là
         // fire-and-forget, lỗi channel bị nuốt trong binding.
         onProgress: (stage, done, total) {
@@ -77,10 +92,53 @@ Future<void> prepareScreenTranslateWorker({
       );
   screenTranslateWorkerController = ctrl;
 
+  // PSRC-211 vòng 2 (mục 3 + 4 của `L4-hub-tra-loi.md`): hai lối vào mới của
+  // native — "Dịch tiếp" phần dư và "mở đủ" một khối thu gọn. Khối gần nhất
+  // được giữ lại đây để popup có nội dung NGUYÊN VẸN (layout không cắt chữ).
+  var lastBlocks = const <ScreenBlock>[];
+
   bind = binding ??
       ScreenTranslateWorkerBinding(
-        onFrame: ctrl.handleFrame,
+        onFrame: (frame) async {
+          final result = await ctrl.handleFrame(frame);
+          lastBlocks = result.blocks;
+          final target = bind;
+          if (target != null) unawaited(target.reportPending(result.pendingBlocks));
+          return result;
+        },
         onStopped: () => debugPrint('ℹ️ screen translate worker: service dừng'),
+        onTranslatePending: () async {
+          final result = await ctrl.translatePendingBlocks();
+          if (result == null) return null;
+          // Lượt "Dịch tiếp" chỉ vẽ phần dư ⇒ gộp vào kết quả đang hiện để
+          // người dùng thấy đủ mọi khối, không mất phần vừa dịch trước đó.
+          final merged = <ScreenBlock>[...lastBlocks, ...result.blocks];
+          lastBlocks = merged;
+          // Còn phần dư nữa (màn hình > 2× trần 32) ⇒ báo lại số cho native để
+          // chip "còn N khối" không bị ẩn sớm khi vẫn còn khối chưa dịch.
+          final pendingTarget = bind;
+          if (pendingTarget != null) {
+            unawaited(pendingTarget.reportPending(result.pendingBlocks));
+          }
+          return ScreenTranslateResult(
+            status: result.status,
+            blocks: merged,
+            message: result.message,
+            engine: result.engine,
+            missingModelCodes: result.missingModelCodes,
+            elapsed: result.elapsed,
+            pendingBlocks: result.pendingBlocks,
+          );
+        },
+        onExpandBlock: (index) {
+          if (index < 0 || index >= lastBlocks.length) return null;
+          final block = lastBlocks[index];
+          return <String, Object?>{
+            'original': block.original,
+            // Bản dịch NGUYÊN VẸN — native vẽ ở cỡ chữ đọc được (>= 10sp).
+            'translation': block.translation,
+          };
+        },
       );
   screenTranslateWorkerBinding = bind;
   await bind.attach();

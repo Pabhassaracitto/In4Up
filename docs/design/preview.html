@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>In4Up · Design tokens</title>
+<style>
+  :root {
+    --bg: #06121E; --raised: #0B1B2B; --overlay: #12283C;
+    --ivory: #F8F4EA; --muted: #94A3B8; --jade: #53D6BD;
+    --gold: #F4C95D; --danger: #EF5350;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ivory);
+         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+         line-height:1.5; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { border-bottom:1px solid rgba(255,255,255,.07); padding-bottom:20px; margin-bottom:28px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:-.5px; font-weight:800; }
+  .sub { color:var(--muted); font-size:13px; }
+  .sub code { color:var(--jade); }
+  h2 { font-size:15px; font-weight:700; margin:34px 0 12px; color:var(--ivory); }
+  h2:first-of-type { margin-top:0; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th,td { text-align:left; padding:8px 8px; border-bottom:1px solid rgba(255,255,255,.06); }
+  th { font-weight:600; color:var(--muted); font-size:11.5px; }
+  td.ok { color:var(--jade); font-weight:700; }
+  td.warn { color:var(--gold); font-weight:700; }
+  td.bad { color:var(--danger); font-weight:700; }
+  .sw { display:inline-block; width:11px; height:11px; border-radius:3px;
+         margin-right:7px; vertical-align:-1px; border:1px solid rgba(255,255,255,.18); }
+  .btn { display:inline-block; padding:3px 10px; border-radius:6px; font-weight:700; font-size:11.5px; }
+  .ba { display:grid; grid-template-columns:1fr 1fr; gap:14px; background:var(--bg);
+         border:1px solid rgba(255,255,255,.07); border-radius:10px; padding:12px; margin-bottom:10px; }
+  .lbl { font-size:10.5px; letter-spacing:.5px; color:var(--muted); margin-bottom:5px; }
+  .ba code { font-size:10.5px; color:var(--muted); display:block; margin-top:4px; }
+  .ratio { font-size:11px; font-weight:700; margin-top:5px; }
+  .ratio.ok { color:var(--jade); } .ratio.bad { color:var(--danger); }
+  .type-row { display:flex; align-items:baseline; justify-content:space-between;
+               padding:7px 0; border-bottom:1px solid rgba(255,255,255,.05); }
+  .meta { font-size:11px; color:var(--muted); flex:none; margin-left:12px; }
+  .ladder { border-radius:10px; padding:16px; margin-bottom:9px;
+             display:flex; justify-content:space-between; align-items:center; }
+  .dev { display:flex; gap:10px; font-size:12px; padding:10px 12px; border-radius:8px;
+          border:1px solid rgba(255,255,255,.07); margin-bottom:7px; }
+  .dev.cur { border-color:#53D6BD; background:rgba(83,214,189,.08); }
+  .dev b { width:70px; flex:none; }
+  .dev span { color:var(--muted); }
+  footer { margin-top:40px; padding-top:16px; border-top:1px solid rgba(255,255,255,.07);
+            color:var(--muted); font-size:11px; }
+  .note { background:var(--raised); border-left:2px solid var(--gold); padding:11px 13px;
+           border-radius:0 8px 8px 0; font-size:12.5px; color:#CBD5E1; margin:14px 0; }
+</style></head><body><div class="wrap">
+
+<header>
+  <h1>In4Up · Design tokens</h1>
+  <div class="sub">Sinh tự động từ <code>lib/core/theme/design_tokens.dart</code>
+  + <code>app_colors.dart</code> — không gõ tay, nên không lệch khỏi app.</div>
+</header>
+
+<h2>Ba bậc nền — đây là “bậc thang thị giác”</h2>
+<div class="ladder" style="background:#06121E;color:#FFFFFF"><b>canvas</b><span style="opacity:.6">bgBase — nền gốc</span></div><div class="ladder" style="background:#0B1B2B;color:#FFFFFF"><b>surfaceRaised</b><span style="opacity:.6">surfaceElevated — thanh / card</span></div><div class="ladder" style="background:#12283C;color:#FFFFFF"><b>surfaceOverlay</b><span style="opacity:.6">surfaceModal — sheet / modal</span></div>
+
+<h2>Chữ trên nền — đo bằng WCAG, không ước lượng</h2>
+<table>
+  <tr><th>Mức chữ</th><th>canvas</th><th>surfaceRaised</th><th>surfaceOverlay</th></tr>
+  <tr><th><span class="sw" style="background:#F8F4EA"></span>textPrimary</th><td class="ok">17.18</td><td class="ok">15.86</td><td class="ok">13.71</td></tr><tr><th><span class="sw" style="background:#CBD5E1"></span>textSecondary</th><td class="ok">12.71</td><td class="ok">11.73</td><td class="ok">10.14</td></tr><tr><th><span class="sw" style="background:#94A3B8"></span>textTertiary</th><td class="ok">7.36</td><td class="ok">6.79</td><td class="ok">5.87</td></tr>
+</table>
+<div class="note">Cả ba mức chữ đạt AA (≥ 4.5:1) trên cả ba bậc nền. Nếu ai đổi màu,
+con số này đổi theo và <code>tool/design_lint.py</code> sẽ đỏ.</div>
+
+<h2>Điểm nhấn — trên nền sáng nhất (#12283C)</h2>
+<table>
+  <tr><th>Màu</th><th>Hex</th><th>Tương phản</th><th>Kết luận</th><th>Chữ đi kèm</th></tr>
+  <tr><th><span class="sw" style="background:#53D6BD"></span>jade (điểm nhấn)</th><td>#53D6BD</td><td class="ok">8.41</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#53D6BD;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#F4C95D"></span>gold</th><td>#F4C95D</td><td class="ok">9.58</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#F4C95D;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#6C63FF"></span>accentListen</th><td>#6C63FF</td><td class="warn">3.49</td><td>Chỉ icon / viền</td><td><span class="btn" style="background:#6C63FF;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#2196F3"></span>accentRead</th><td>#2196F3</td><td class="ok">4.82</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#2196F3;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#26C6DA"></span>accentWrite</th><td>#26C6DA</td><td class="ok">7.29</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#26C6DA;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#FFB300"></span>accentUnderstand</th><td>#FFB300</td><td class="ok">8.39</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#FFB300;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#4CAF50"></span>accentRemember</th><td>#4CAF50</td><td class="ok">5.42</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#4CAF50;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#EF5350"></span>danger</th><td>#EF5350</td><td class="warn">4.32</td><td>Chỉ icon / viền</td><td><span class="btn" style="background:#EF5350;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#66BB6A"></span>success</th><td>#66BB6A</td><td class="ok">6.37</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#66BB6A;color:#000000">Aa</span></td></tr>
+</table>
+<div class="note"><b>jade là điểm nhấn duy nhất.</b> frontend-design: “spend your
+boldness in one place” — mỗi màn chỉ một phần tử mang màu nhấn, còn lại là ba mức
+ngà/xám đã kiểm tương phản. Màn càng nhiều nút (AB loop, đọc + tra từ điển) thì
+càng ít quyền dùng accent.</div>
+
+<h2>Lỗi đã sửa: xám Material trên nền tối</h2>
+
+        <div class="ba">
+          <div><div class="lbl">TRƯỚC</div>
+            <div style="color:#424242;font-size:15px">Chưa lưu từ nào</div>
+            <code>Colors.grey[800]</code>
+            <div class="ratio bad">1.88:1</div></div>
+          <div><div class="lbl">SAU</div>
+            <div style="color:#94A3B8;font-size:15px">Chưa lưu từ nào</div>
+            <code>AppColors.textMuted</code>
+            <div class="ratio ok">7.36:1</div></div>
+        </div>
+        <div class="ba">
+          <div><div class="lbl">TRƯỚC</div>
+            <div style="color:#616161;font-size:15px">Chưa lưu từ nào</div>
+            <code>Colors.grey[700]</code>
+            <div class="ratio bad">3.05:1</div></div>
+          <div><div class="lbl">SAU</div>
+            <div style="color:#94A3B8;font-size:15px">Chưa lưu từ nào</div>
+            <code>AppColors.textMuted</code>
+            <div class="ratio ok">7.36:1</div></div>
+        </div>
+        <div class="ba">
+          <div><div class="lbl">TRƯỚC</div>
+            <div style="color:#212121;font-size:15px">Chưa lưu từ nào</div>
+            <code>Colors.grey[900]</code>
+            <div class="ratio bad">1.17:1</div></div>
+          <div><div class="lbl">SAU</div>
+            <div style="color:#94A3B8;font-size:15px">Chưa lưu từ nào</div>
+            <code>AppColors.textMuted</code>
+            <div class="ratio ok">7.36:1</div></div>
+        </div>
+
+<h2>Thang chữ — 15 slot, không slot nào rơi về mặc định Material</h2>
+<div class="type-row"><span style="font-size:34px;line-height:1.15;color:#F8F4EA">Aa · displayLarge</span><span class="meta">34pt · lh 1.15</span></div><div class="type-row"><span style="font-size:28px;line-height:1.15;color:#F8F4EA">Aa · displayMedium</span><span class="meta">28pt · lh 1.15</span></div><div class="type-row"><span style="font-size:24px;line-height:1.15;color:#F8F4EA">Aa · displaySmall</span><span class="meta">24pt · lh 1.15</span></div><div class="type-row"><span style="font-size:22px;line-height:1.2;color:#F8F4EA">Aa · headlineLarge</span><span class="meta">22pt · lh 1.2</span></div><div class="type-row"><span style="font-size:20px;line-height:1.2;color:#F8F4EA">Aa · headlineMedium</span><span class="meta">20pt · lh 1.2</span></div><div class="type-row"><span style="font-size:18px;line-height:1.2;color:#F8F4EA">Aa · headlineSmall</span><span class="meta">18pt · lh 1.2</span></div><div class="type-row"><span style="font-size:17px;line-height:1.25;color:#F8F4EA">Aa · titleLarge</span><span class="meta">17pt · lh 1.25</span></div><div class="type-row"><span style="font-size:16px;line-height:1.25;color:#F8F4EA">Aa · titleMedium</span><span class="meta">16pt · lh 1.25</span></div><div class="type-row"><span style="font-size:15px;line-height:1.25;color:#F8F4EA">Aa · titleSmall</span><span class="meta">15pt · lh 1.25</span></div><div class="type-row"><span style="font-size:15px;line-height:1.55;color:#CBD5E1">Aa · bodyLarge</span><span class="meta">15pt · lh 1.55</span></div><div class="type-row"><span style="font-size:14px;line-height:1.55;color:#CBD5E1">Aa · bodyMedium</span><span class="meta">14pt · lh 1.55</span></div><div class="type-row"><span style="font-size:13px;line-height:1.55;color:#CBD5E1">Aa · bodySmall</span><span class="meta">13pt · lh 1.55</span></div><div class="type-row"><span style="font-size:13px;line-height:1.2;color:#CBD5E1">Aa · labelLarge</span><span class="meta">13pt · lh 1.2</span></div><div class="type-row"><span style="font-size:12px;line-height:1.2;color:#CBD5E1">Aa · labelMedium</span><span class="meta">12pt · lh 1.2</span></div><div class="type-row"><span style="font-size:11px;line-height:1.2;color:#CBD5E1">Aa · labelSmall</span><span class="meta">11pt · lh 1.2</span></div>
+
+<h2>Lớp thiết bị (Apple HIG)</h2>
+<div class="dev"><b>compact</b><span>&lt; 600pt · lề 16pt · 1 cột · bottom nav</span></div>
+<div class="dev"><b>regular</b><span>600–1023pt · lề 24pt · 2 cột · bottom nav</span></div>
+<div class="dev cur"><b>large</b><span>≥ 1024pt · lề 32pt · 3 cột · <b style="width:auto;color:var(--jade)">rail dọc</b></span></div>
+<div class="note">Trên 1024pt, 5 tab ở đáy buộc ngón cái đi xa nhất có thể. Rail dọc
+đặt điều hướng ngay cạnh nội dung. Dưới ngưỡng đó giữ nguyên bottom nav — đổi bố cục
+là đổi thói quen, chỉ đáng làm khi có chỗ thật để đổi lấy.</div>
+
+<footer>
+  Cổng CI: <code>python3 tool/design_lint.py</code> ·
+  test: <code>test/theme/design_tokens_test.dart</code><br>
+  Quy tắc: <code>docs/skills/design-tokens/SKILL.md</code> ·
+  tra cứu: <code>docs/skills/ui-ux-pro-max</code> ·
+  tư duy: <code>docs/skills/frontend-design/SKILL.md</code>
+</footer>
+</div></body></html>

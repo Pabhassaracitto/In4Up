@@ -1,3 +1,4 @@
+import '../../../core/theme/app_colors.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
@@ -89,9 +90,9 @@ class WebWordTapSheet extends StatelessWidget {
     AnalyzedWord? analyzed,
     WebReaderController controller,
   ) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -128,7 +129,7 @@ class WebWordTapSheet extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -421,7 +422,7 @@ class WebWordTapSheet extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             level.label,
-                            style: TextStyle(color: level.color, fontSize: 9),
+                            style: TextStyle(color: level.color, fontSize: 11),
                           ),
                         ],
                       ),

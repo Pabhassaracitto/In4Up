@@ -22,12 +22,19 @@
 // UI i18n: mọi widget chữ phải dùng `Text` của localized_material (KHÔNG
 // import thêm `material.dart` rồi `hide Text`) — xem AGENTS.md.
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:flutter/material.dart' as material;
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../../features/dictionary/services/dict_text_cleaner.dart';
+import '../../../features/dictionary/services/dictionary_service.dart';
+import '../../../features/dictionary/services/dict_db_service.dart';
+import '../../../features/dictionary/widgets/dictionary_screen.dart';
 import '../../../features/dictionary/widgets/dict_definition_view.dart';
+import '../../../features/dictionary/widgets/dict_lookup_notice.dart';
+import '../../../features/shadowing/widgets/word_speak_check.dart';
 import '../../../features/vocab_image/vocab_image_picker.dart';
 import '../../../features/word_lookup/services/word_insight_service.dart';
 import '../../../features/word_lookup/widgets/word_pronunciation_row.dart';
@@ -37,6 +44,7 @@ import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/ipa_resolver.dart';
 import '../services/word_pop_layout.dart';
+import '../services/dictionary_phrase_candidates.dart';
 import '../sheets/word_actions_sheet.dart';
 
 /// Key của "rèm" (kéo lên để bung thông tin đầy đủ).
@@ -60,6 +68,10 @@ const Key wordMiniPopSelectMoreKey = Key('word_mini_pop_select_more');
 /// Key của nút 🎧 YouGlish trong pop (PRON-002 — affordance phát âm thứ hai,
 /// dense, dựng WebView CHỈ khi bấm).
 const Key wordMiniPopYouGlishKey = Key('word_mini_pop_youglish');
+
+/// Key của nút 🎙 ghi âm kiểm tra phát âm trong pop (PRON-WORD-001 — gọn
+/// kiểu Eudic: chạm ghi, chạm dừng, tô màu từng ký tự/âm vị ngay trong pop).
+const Key wordMiniPopSpeakCheckKey = Key('word_mini_pop_speak_check');
 
 /// Key của cả thẻ pop (dùng cho test + để biết vùng "trong pop").
 const Key wordMiniPopCardKey = Key('word_mini_pop_card');
@@ -86,12 +98,14 @@ class WordMiniPop extends StatefulWidget {
     required this.lineIndex,
     required this.wordIndex,
     this.onSelectMore,
+    this.phraseCandidates = const [],
     this.anchorRect,
   });
 
   final AnalyzedWord word;
   final int lineIndex;
   final int wordIndex;
+  final List<String> phraseCandidates;
 
   /// Nếu khác null ⇒ hiện nút "Bôi nhiều chữ" (bật chế độ chọn nhiều từ
   /// của READ-SELECT-002). Bấm ⇒ đóng pop và bắt đầu bôi từ.
@@ -137,6 +151,7 @@ class WordMiniPop extends StatefulWidget {
     required int wordIndex,
     Rect? anchorRect,
     VoidCallback? onSelectMore,
+    List<String> phraseCandidates = const [],
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -174,6 +189,7 @@ class WordMiniPop extends StatefulWidget {
           lineIndex: lineIndex,
           wordIndex: wordIndex,
           onSelectMore: onSelectMore,
+          phraseCandidates: phraseCandidates,
           anchorRect: anchor,
         ),
       ),
@@ -217,11 +233,92 @@ class _WordMiniPopState extends State<WordMiniPop> {
   /// theo `TextProvider` như `ColoredTextWidget`).
   DifficultyLevel? _difficulty;
 
+  /// PRON-WORD-001: ghi âm kiểm tra phát âm từ đang tra. Recorder chỉ được
+  /// tạo khi bấm 🎙; pop bị đóng (chạm ngoài/cuộn) ⇒ dispose dừng ghi.
+  final WordSpeakCheckController _speakCheck = WordSpeakCheckController();
+
   @override
   void initState() {
     super.initState();
     _difficulty = widget.word.userDifficulty;
     _loadInsight();
+    if (widget.phraseCandidates.isNotEmpty) {
+      _phraseDictionary = DictionaryService.instance;
+      _phraseDictionary!.resourceRevision.addListener(_invalidatePhrases);
+      _loadPhrases();
+    }
+  }
+
+  DictionaryService? _phraseDictionary;
+  List<String> _phrases = const [];
+  Map<String, String> _phraseQueries = const {};
+
+  void _invalidatePhrases() {
+    if (mounted && _phrases.isNotEmpty) {
+      setState(() { _phrases = const []; _phraseQueries = const {}; });
+    }
+  }
+
+  Future<void> _loadPhrases() async {
+    final dictionary = _phraseDictionary;
+    if (dictionary == null) return;
+    try {
+      await dictionary.ensureInitialized();
+      if (!mounted) return;
+      final revision = dictionary.resourceRevision.value;
+      final sources = dictionary.enabledDictionaries.take(8).toList();
+      if (sources.isEmpty) return;
+      final queries = <String, String>{};
+      bool isCurrent() => mounted && dictionary.resourceRevision.value == revision;
+      final matches = await DictionaryPhraseScanner.scan(
+        widget.phraseCandidates,
+        isCurrent: isCurrent,
+        exists: (phrase) async {
+          final query = await findDictionaryPhraseQuery(phrase,
+            isCurrent: isCurrent,
+            exists: (variant) async {
+              for (final source in sources) {
+                if (!isCurrent()) return false;
+                try {
+                  if (await DictDbService.containsHeadword(source.dbPath, variant)) return true;
+                } catch (_) {
+                  // Continue with other indexes; an error is not a hit.
+                }
+              }
+              return false;
+            },
+          );
+          if (query == null) return false;
+          queries[phrase] = query;
+          return true;
+        },
+      );
+      if (mounted && dictionary.resourceRevision.value == revision && matches.isNotEmpty) {
+        setState(() { _phrases = matches; _phraseQueries = queries; });
+      }
+    } catch (_) {
+      // Suggestions are optional; a failed index must not prevent normal lookup.
+    }
+  }
+
+  void _openPhrase(String phrase) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final query = _phraseQueries[phrase] ?? phrase;
+    WordMiniPop.dismiss();
+    navigator.push(DictionaryScreen.route(query: query, source: 'read'));
+  }
+
+  @override
+  void didUpdateWidget(covariant WordMiniPop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.word.word != widget.word.word) _speakCheck.reset();
+  }
+
+  @override
+  void dispose() {
+    _phraseDictionary?.resourceRevision.removeListener(_invalidatePhrases);
+    _speakCheck.dispose();
+    super.dispose();
   }
 
   /// WORD-INSIGHT-001: hiện nghĩa NGAY từ nguồn cục bộ (MDX → offline), rồi
@@ -245,8 +342,9 @@ class _WordMiniPopState extends State<WordMiniPop> {
       final online = await service.resolve(raw);
       if (!mounted) return;
       setState(() {
-        _insight = online;
-        if (online.hasDictionary) _merged = online.mergedDictionary;
+        final combined = online.withDictionaryFallback(local);
+        _insight = combined;
+        if (combined.hasDictionary) _merged = combined.mergedDictionary;
         _loading = false;
       });
     } catch (_) {
@@ -293,6 +391,10 @@ class _WordMiniPopState extends State<WordMiniPop> {
     // Lấy navigator TRƯỚC khi ẩn pop: context của overlay entry sẽ unmount.
     final navigator = Navigator.of(context, rootNavigator: true);
     final sheetCtx = navigator.context;
+    // Capture the entries BEFORE dismissing the overlay; the full sheet must
+    // not lose results already shown when a second lookup fails or differs.
+    final initialEntries = _insight?.entries.toList() ?? const [];
+    final initialReport = _insight?.dictionaryReport;
     WordMiniPop.dismiss();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!sheetCtx.mounted) return;
@@ -301,6 +403,8 @@ class _WordMiniPopState extends State<WordMiniPop> {
         widget.word,
         widget.lineIndex,
         widget.wordIndex,
+        initialDictionaryEntries: initialEntries,
+        initialDictionaryReport: initialReport,
       );
     });
   }
@@ -401,7 +505,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
       storyTitle: title,
       lineIndex: widget.lineIndex,
       surroundingText: lineContent,
-      sourceRef: tp.currentContextSourceRef,
+      sourceRef: tp.contextSourceRefForLine(widget.lineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: widget.word.word,
     );
@@ -432,7 +536,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
     showDialog<void>(
       context: dialogCtx,
       builder: (ctx) => Dialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -487,7 +591,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF1A1A2E),
+              color: AppColors.surfaceModal,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
               boxShadow: const [
@@ -514,6 +618,21 @@ class _WordMiniPopState extends State<WordMiniPop> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildHeader(context, type),
+                          WordSpeakCheckResultView(controller: _speakCheck),
+                          if (_phrases.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(context.uiText('Cụm từ trong từ điển')),
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                for (final phrase in _phrases)
+                                  ActionChip(
+                                    label: material.Text(phrase),
+                                    onPressed: () => _openPhrase(phrase),
+                                  ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 8),
                           _buildBadges(type),
                           const SizedBox(height: 10),
@@ -522,6 +641,8 @@ class _WordMiniPopState extends State<WordMiniPop> {
                           _buildDifficultyChips(context),
                           const SizedBox(height: 10),
                           _buildMeaningBlock(context),
+                          if (_insight?.dictionaryReport != null)
+                            DictLookupNotice(report: _insight!.dictionaryReport!),
                           const SizedBox(height: 12),
                           _buildActions(context, saved),
                         ],
@@ -569,7 +690,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
                 Text(
                   context.uiText('Kéo lên để xem đầy đủ'),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: Colors.white.withValues(alpha: 0.55),
                   ),
                 ),
@@ -619,7 +740,13 @@ class _WordMiniPopState extends State<WordMiniPop> {
             tp.speak(widget.word.word, lineIndex: widget.lineIndex);
           },
         ),
-        const SizedBox(width: 4),
+        // PRON-WORD-001: 🎙 ghi âm → chấm từng ký tự/âm vị (kiểu Eudic).
+        WordSpeakCheckButton(
+          key: wordMiniPopSpeakCheckKey,
+          controller: _speakCheck,
+          word: widget.word.word,
+          beforeRecord: () => context.read<TextProvider>().stopSpeaking(),
+        ),
         // PRON-002: một affordance YouGlish DUY NHẤT, dense. Row tự lo
         // kill-switch (`youglish.enabled` → ẩn hẳn), khả dụng mạng, nguồn nhớ
         // được, dismiss-before-open và pause/restore đọc bài.
@@ -785,7 +912,7 @@ class _MiniBadge extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
           color: color,
         ),

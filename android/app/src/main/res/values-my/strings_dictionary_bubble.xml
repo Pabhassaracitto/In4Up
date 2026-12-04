@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">အဘိဓာန် ပူဖောင်း</string>
+    <string name="dict_bubble_notification">စကားလုံးရှာရန် ပူဖောင်းကို နှိပ်ပါ</string>
+    <string name="dict_bubble_stop">ရပ်ရန်</string>
+    <string name="dict_bubble_error">အဘိဓာန် ပူဖောင်း ဖွင့်၍မရပါ။</string>
+    <string name="dict_bubble_hint">စကားလုံး သို့မဟုတ် စကားစု ရိုက်ပါ</string>
+    <string name="dict_bubble_search">ရှာရန်</string>
+    <string name="dict_bubble_full">အပြည့်</string>
+    <string name="dict_bubble_close">ပိတ်ရန်</string>
+    <string name="dict_bubble_invalid">စာလုံး ၆၄ လုံးအထိ ထည့်ပါ။</string>
+    <string name="dict_bubble_wait">အဘိဓာန် စတင်နေသည်။ ထပ်ကြိုးစားပါ။</string>
+    <string name="dict_bubble_loading">ရှာနေသည်…</string>
+    <string name="dict_bubble_retry">အဘိဓာန်ကို ဖတ်၍မရပါ။ ထပ်ကြိုးစားပါ။</string>
+    <string name="dict_bubble_no_dict">ဖွင့်ထားသော အဘိဓာန်မရှိပါ။</string>
+    <string name="dict_bubble_db_error">အချို့အဘိဓာန်များကို ဖတ်၍မရပါ။</string>
+    <string name="dict_bubble_incomplete">အစမ်းမြင်ကွင်း မပြည့်စုံပါ။ အဘိဓာန်အပြည့်ဖွင့်ပါ။</string>
+    <string name="dict_bubble_no_result">ရလဒ်မရှိပါ။</string>
+    <string name="dict_bubble_open_failed">အက်ပ်ကို ဖွင့်၍မရပါ။ In4Up ကို ကိုယ်တိုင်ဖွင့်ပါ။</string>
+</resources>

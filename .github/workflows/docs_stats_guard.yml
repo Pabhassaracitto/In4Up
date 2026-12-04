@@ -1,0 +1,38 @@
+name: Docs stats guard
+
+# Guard số liệu README: khi README/docs/tool thay đổi, kiểm tra các con số trong
+# README.md + README.vi.md vẫn khớp số liệu đo thực tế (tool/refresh_readme_stats.py
+# --check). Số liệu README là cam kết tái lập được — không để lỗi thời.
+
+on:
+  push:
+    paths:
+      - 'README.md'
+      - 'README.vi.md'
+      - 'docs/**'
+      - 'tool/refresh_readme_stats.py'
+  pull_request:
+    paths:
+      - 'README.md'
+      - 'README.vi.md'
+      - 'docs/**'
+      - 'tool/refresh_readme_stats.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-stats-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check README stats
+        run: python3 tool/refresh_readme_stats.py --check

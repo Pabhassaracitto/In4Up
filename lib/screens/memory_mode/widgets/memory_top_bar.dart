@@ -1,11 +1,15 @@
 // lib/screens/memory_mode/widgets/memory_top_bar.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../widgets/sync_status_badge.dart';
-import '../../tools/word_list/word_list_screen.dart';
 import '../controllers/memory_controller.dart';
+import '../models/review_session.dart';
+import '../services/memory_vocab_audio.dart';
+import '../sheets/memory_stats_sheet.dart';
+import '../sheets/review_settings_sheet.dart';
 
 class MemoryTopBar extends StatelessWidget {
   const MemoryTopBar({super.key});
@@ -16,86 +20,131 @@ class MemoryTopBar extends StatelessWidget {
     final stats = controller.stats;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
+        color: AppColors.surfaceElevated,
         border: Border(
-          bottom: BorderSide(
-            color: Color(0xFF4CAF50).withValues(alpha: 0.1),
-          ),
+          bottom: BorderSide(color: AppColors.borderSubtle),
         ),
       ),
       child: Row(
         children: [
-          const Text(
-            '🌱 Vườn Nhớ',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (stats.dueToday > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Color(0xFFFF5252).withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                context.uiText('${stats.dueToday} cần ôn'),
-                style: const TextStyle(
-                  color: Color(0xFFFF5252),
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          const SizedBox(width: 8),
-          const SyncStatusBadge(),
-          const Spacer(),
           _ViewToggle(
             current: controller.viewMode,
             onChanged: controller.setViewMode,
           ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () {
-              HapticFeedback.mediumImpact();
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const WordListScreen(),
-                ),
-              );
-            },
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF42A5F5).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: const Color(0xFF42A5F5).withValues(alpha: 0.3),
-                ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _ReviewChip(
+                    icon: Icons.water_drop,
+                    label: 'SRS',
+                    color: const Color(0xFF4CAF50),
+                    count: stats.dueToday,
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      controller.startReview(mode: ReviewMode.spaced);
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _ReviewChip(
+                    icon: Icons.local_fire_department,
+                    label: 'Ôn nhanh',
+                    color: const Color(0xFFFF9800),
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      controller.startReview(
+                        mode: ReviewMode.cram,
+                        maxCards: 20,
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _ReviewChip(
+                    icon: Icons.warning_amber,
+                    label: 'Khó',
+                    color: const Color(0xFFF44336),
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      controller.startReview(mode: ReviewMode.difficult);
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _TopBarIconBtn(
+                    key: const Key('memory-top-stats'),
+                    icon: Icons.bar_chart_rounded,
+                    tooltip: context.uiText('Thống kê Vườn Nhớ'),
+                    onTap: () {
+                      MemoryStatsSheet.show(context, stats: stats);
+                    },
+                  ),
+                ],
               ),
-              child: const Icon(Icons.format_list_bulleted, size: 18, color: Color(0xFF42A5F5)),
             ),
           ),
-          const SizedBox(width: 8),
-          GestureDetector(
+          const SizedBox(width: 4),
+          ValueListenableBuilder<bool>(
+            valueListenable: MemoryVocabAudio.instance.autoRead,
+            builder: (context, autoRead, _) {
+              return _TopBarIconBtn(
+                key: const Key('memory-top-auto-read'),
+                icon: autoRead
+                    ? Icons.record_voice_over_rounded
+                    : Icons.voice_over_off_rounded,
+                active: autoRead,
+                tooltip: context.uiText(
+                  autoRead ? 'Tắt tự đọc từ vựng' : 'Bật tự đọc từ vựng',
+                ),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  MemoryVocabAudio.instance.toggleAutoRead();
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 4),
+          _TopBarIconBtn(
+            key: const Key('memory-top-review-settings'),
+            icon: Icons.tune_rounded,
+            tooltip: context.uiText('Cài đặt ôn tập'),
+            onTap: () {
+              ReviewSettingsSheet.show(
+                context,
+                totalDue: stats.dueToday,
+                totalItems: stats.totalItems,
+                stageDistribution: stats.stageDistribution,
+                initialShowMeaningFirst: controller.showMeaningFirst,
+                initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
+                onShowMeaningFirstChanged: controller.setShowMeaningFirst,
+                onAllowRateBeforeFlipChanged: controller.setAllowRateBeforeFlip,
+                onStart: (settings) {
+                  controller.startReview(
+                    mode: settings.mode,
+                    maxCards: settings.maxCards,
+                    stageFilter: settings.stageFilter,
+                    shuffle: settings.shuffle,
+                    showMeaningFirst: settings.showMeaningFirst,
+                    allowRateBeforeFlip: settings.allowRateBeforeFlip,
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 4),
+          const SyncStatusBadge(),
+          const SizedBox(width: 4),
+          _TopBarIconBtn(
+            key: const Key('memory-top-sort'),
+            icon: Icons.sort_rounded,
+            tooltip: context.uiText('Sắp xếp'),
             onTap: () {
               HapticFeedback.selectionClick();
               _showSortMenu(context, controller);
             },
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.sort, size: 18, color: Colors.white70),
-            ),
           ),
         ],
       ),
@@ -103,14 +152,16 @@ class MemoryTopBar extends StatelessWidget {
   }
 
   void _showSortMenu(BuildContext context, MemoryController controller) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(20),
+      builder: (_) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -150,6 +201,7 @@ class MemoryTopBar extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -202,12 +254,16 @@ class _ViewToggle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _ToggleBtn(
+            key: const Key('memory-view-garden'),
             icon: Icons.grid_view,
+            tooltip: context.uiText('Chế độ Vườn'),
             isSelected: current == MemoryViewMode.garden,
             onTap: () => onChanged(MemoryViewMode.garden),
           ),
           _ToggleBtn(
+            key: const Key('memory-view-list'),
             icon: Icons.list,
+            tooltip: context.uiText('Chế độ Danh sách'),
             isSelected: current == MemoryViewMode.list,
             onTap: () => onChanged(MemoryViewMode.list),
           ),
@@ -219,34 +275,163 @@ class _ViewToggle extends StatelessWidget {
 
 class _ToggleBtn extends StatelessWidget {
   final IconData icon;
+  final String tooltip;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _ToggleBtn({
+    super.key,
     required this.icon,
+    required this.tooltip,
     required this.isSelected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? Color(0xFF4CAF50).withValues(alpha: 0.2)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? const Color(0xFF4CAF50).withValues(alpha: 0.2)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: isSelected ? const Color(0xFF4CAF50) : Colors.grey,
+            ),
+          ),
         ),
-        child: Icon(
-          icon,
-          size: 16,
-          color: isSelected ? const Color(0xFF4CAF50) : Colors.grey,
+      ),
+    );
+  }
+}
+
+class _TopBarIconBtn extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _TopBarIconBtn({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.active = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active
+                  ? const Color(0xFF4CAF50).withValues(alpha: 0.20)
+                  : Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: active
+                  ? Border.all(
+                      color: const Color(0xFF4CAF50).withValues(alpha: 0.45),
+                    )
+                  : null,
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: active ? const Color(0xFF66BB6A) : Colors.white70,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final int? count;
+  final VoidCallback onTap;
+
+  const _ReviewChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    this.count,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: color.withValues(alpha: 0.28)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (count != null && count! > 0) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      context.uiText('$count'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

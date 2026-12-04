@@ -43,9 +43,11 @@ class StructureSection extends StatelessWidget {
           color: const Color(0xFF7E57C2).withValues(alpha: 0.22),
         ),
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
           initiallyExpanded: true,
           tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
@@ -66,6 +68,7 @@ class StructureSection extends StatelessWidget {
           ),
           subtitle: _subtitle(context, analysis),
           children: [_body(context, analysis)],
+          ),
         ),
       ),
     );

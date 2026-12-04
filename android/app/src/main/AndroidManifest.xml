@@ -83,11 +83,53 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
 
-            <!-- Handle audio files -->
+            <!-- PLAN-050 · ADR-0040: 4 lối tắt nhấn giữ biểu tượng ứng dụng -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
+            <!-- PSRC-222 (lane L7) — "Mở bằng In4Up" & "Chia sẻ tới In4Up" cho
+                 tài liệu (.txt, .pdf, .docx, .md, .lrc, .srt), âm thanh (.mp3,
+                 .m4a, .wav, .ogg, .opus, .flac) và video (.mp4, .mkv, .webm...).
+                 KHÔNG khai đại diện tất cả định dạng: chỉ nhận nhóm MIME mà
+                 app thực sự mở được. Tách riêng VIEW (có scheme content/file)
+                 và SEND (không ép scheme vì EXTRA_STREAM để intent.data = null). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/x-subrip" />
                 <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/vnd.ms-htmlhelp" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/x-subrip" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/vnd.ms-htmlhelp" />
+            </intent-filter>
+
+            <!-- Text selected by the user in another app; never edits it. -->
+            <intent-filter android:label="@string/app_name">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
 
             <!-- ADR-0018 P1 — deep link từ điển: in4up://dict?w=… và
@@ -104,10 +146,107 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="in4up" android:host="dict" />
                 <data android:scheme="in4up" android:host="open" />
+                <data android:scheme="in4up" android:host="action" />
+                <data android:scheme="in4up" android:host="nav" />
                 <data android:scheme="i4u" android:host="dict" />
                 <data android:scheme="i4u" android:host="open" />
+                <data android:scheme="i4u" android:host="action" />
+                <data android:scheme="i4u" android:host="nav" />
             </intent-filter>
+
         </activity>
+
+        <!-- PLAN-050 · ADR-0040 — Bộ 4 Home Screen Widgets 1–2 chạm -->
+        <receiver
+            android:name="com.in4up.widgets.QuickBarWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_quick_bar_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_bar_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.in4up.widgets.ContinueLearningWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_continue_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_continue_learning_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.in4up.widgets.FlashcardSrsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_flashcard_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.in4up.widgets.ACTION_FLIP_CARD" />
+                <action android:name="com.in4up.widgets.ACTION_NEXT_CARD" />
+                <action android:name="com.in4up.widgets.ACTION_GRADE_AGAIN" />
+                <action android:name="com.in4up.widgets.ACTION_GRADE_LATER" />
+                <action android:name="com.in4up.widgets.ACTION_GRADE_MASTERED" />
+                <action android:name="com.in4up.widgets.ACTION_UNDO_GRADE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_flashcard_srs_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.in4up.widgets.StreakPulseWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_streak_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_streak_pulse_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.in4up.widgets.WordSpotlightWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_spotlight_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.in4up.widgets.ACTION_SPOTLIGHT_NEXT" />
+                <action android:name="com.in4up.widgets.ACTION_SPOTLIGHT_MASTERED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_word_spotlight_info" />
+        </receiver>
+
+        <!-- PLAN-050 · ADR-0040 — 2 Ô Cài đặt nhanh (Quick Settings Tiles) -->
+        <service
+            android:name="com.in4up.widgets.ScreenTranslateTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_widget_translate"
+            android:label="@string/tile_screen_translate_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="com.in4up.widgets.VoiceCaptureTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_widget_mic"
+            android:label="@string/tile_voice_capture_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- XLAT-SCR-002 / XLAT-SCR-003 — Dịch màn hình toàn hệ thống (ADR-0011).
              Service giữ bong bóng + MediaProjection + engine Flutter nền;
@@ -136,6 +275,16 @@
                 android:value="Floating screen-translate bubble kept alive while the user browses other apps" />
         </service>
 
+        <!-- Explicitly enabled, non-exported lookup bubble; no screen capture. -->
+        <service
+            android:name="com.in4up.dictionary.DictionaryBubbleService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled floating dictionary lookup while using other apps" />
+        </service>
+
         <activity
             android:name="com.in4up.screentranslate.ScreenCaptureRequestActivity"
             android:exported="false"
@@ -143,6 +292,90 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Cabin playback capture uses its own single-use MediaProjection consent. -->
+        <!-- CABIN-BG-RESUME-001 — type thêm `specialUse` cho TRẠNG THÁI HỒI
+             SINH (app bị Android giết giữa phiên): Android 14+ từ chối
+             startForeground(type mediaProjection) khi không có consent MỚI,
+             nên trạng thái chờ hồi sinh dùng specialUse; consent mới chỉ xin
+             qua thông báo «Tiếp tục thu âm» (nở CabinCaptureRequestActivity). -->
+        <service
+            android:name="com.in4up.cabin.CabinSystemAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Cabin playback-capture resume wait: keeps a mid-capture session recoverable after Android kills the app process" />
+        </service>
+        <activity
+            android:name="com.in4up.cabin.CabinCaptureRequestActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- PSRC-221 — in4up là engine "Chuyển văn bản thành giọng nói" của
+             Android (Cài đặt ▸ Ngôn ngữ & nhập ▸ Chuyển văn bản thành giọng nói).
+
+             - Android tìm engine bằng action `android.intent.action.TTS_SERVICE`
+               + metadata `android.speech.tts` ⇒ service PHẢI `exported=true`
+               (hệ thống và app khác bind vào). Không khai `permission`: engine
+               TTS chuẩn không yêu cầu quyền nào để được bind.
+             - Tên hiển thị trong danh sách engine = nhãn app (`app_name` theo
+               flavor) — không thêm chuỗi mới.
+             - Ba activity dưới là giao thức của màn Cài đặt TTS:
+               CHECK_TTS_DATA (bắt buộc — thiếu thì nút "Nghe thử" bị khoá),
+               GET_SAMPLE_TEXT (câu nghe thử), INSTALL_TTS_DATA (mở app để
+               import giọng). Không có giao diện.
+             - Không cần `<queries>`: đó là việc của app GỌI engine, không phải
+               của engine. targetSdk 35 không đòi thêm khai báo nào để hiện
+               trong danh sách.
+             - Âm thanh do engine Flutter NỀN tạo (Piper/VieNeu offline) —
+               xem com.in4up.systemtts.SystemTtsRuntime. -->
+        <service
+            android:name="com.in4up.systemtts.In4UpTtsService"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech.tts"
+                android:resource="@xml/tts_engine" />
+        </service>
+
+        <activity
+            android:name="com.in4up.systemtts.CheckVoiceDataActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.in4up.systemtts.GetSampleTextActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="com.in4up.systemtts.InstallVoiceDataActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.INSTALL_TTS_DATA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <meta-data
             android:name="flutterEmbedding"

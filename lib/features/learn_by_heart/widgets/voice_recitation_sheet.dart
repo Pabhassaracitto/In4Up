@@ -1,6 +1,8 @@
 // lib/features/learn_by_heart/widgets/voice_recitation_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import '../i18n/learn_by_heart_l10n.dart';
 import '../models/fsrs_models.dart';
@@ -24,11 +26,14 @@ class VoiceRecitationSheet extends StatefulWidget {
     required void Function(FSRSRating rating) onRated,
   }) {
     HapticFeedback.mediumImpact();
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => VoiceRecitationSheet(item: item, onRated: onRated),
+      builder: (_) => SafeArea(
+        top: false,
+        child: VoiceRecitationSheet(item: item, onRated: onRated),
+      ),
     );
   }
 
@@ -74,12 +79,14 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
         final isTranscribing = _voiceService.isTranscribing;
         final result = _voiceService.lastResult;
 
-        return Container(
+        return AppleGlassSurface(
           padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: Color(0xFF0F172A),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
+          // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
+          // khi bật gương; tắt gương ⇒ nền đặc y như trước.
+          layer: AppGlassLayer.sheet,
+          solidColor: AppColors.surfaceModal,
+          borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(24)),
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.85,
           ),
@@ -140,7 +147,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
                               'VĂN BẢN MỤC TIÊU CẦN ĐỌC',
                               style: TextStyle(
                                 color: Colors.grey[400],
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 1.0,
                               ),
@@ -248,7 +255,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isGood ? const Color(0xFF4CAF50).withValues(alpha: 0.4) : const Color(0xFFFFB300).withValues(alpha: 0.4),

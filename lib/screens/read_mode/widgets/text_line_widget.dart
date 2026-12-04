@@ -26,12 +26,14 @@ import '../../../screens/read_mode/services/playback_controller.dart';
 import '../../../services/ipa_stress_annotator.dart';
 import '../../../services/ipa_styling.dart';
 import '../../../services/line_ipa_service.dart';
+import '../../../services/syntax_highlighter_service.dart';
 import '../controllers/read_mode_controller.dart';
+import '../services/line_word_hit.dart';
 import '../services/word_range_selection.dart';
 import '../sheets/line_actions_sheet.dart';
-import '../sheets/word_actions_sheet.dart';
 import 'colored_text_widget.dart';
 import 'floating_text_actions.dart';
+import 'word_tap_plain_text.dart';
 
 class TextLineWidget extends StatelessWidget {
   final int index;
@@ -67,7 +69,7 @@ class TextLineWidget extends StatelessWidget {
                   return const _LineData.empty();
                 }
                 final line = tp.lines[index];
-                // IPA stacked line (READ-IPA-001): hidden → không tính;
+                // IPA interlinear (READ-IPA-001): hidden → không tính;
                 // activeLine → chỉ dòng phát / dòng hiện tại; all → mọi dòng.
                 final isCurrent =
                     index == tp.currentLineIndex || isPlaybackActive;
@@ -78,6 +80,9 @@ class TextLineWidget extends StatelessWidget {
                   lineIpaSegments = tp.lineIpaSegmentsFor(index);
                 }
                 final ipaVisibility = tp.ipaColorVisibility;
+                final analyzed = index < tp.analyzedLines.length
+                    ? tp.analyzedLines[index]
+                    : const <AnalyzedWord>[];
                 return _LineData(
                   content: line.content,
                   translation: line.translation,
@@ -90,19 +95,27 @@ class TextLineWidget extends StatelessWidget {
                   // READ-WORDSTYLE-001: kiểu hiển thị từ (nền / chỉ màu chữ /
                   // gạch chân) — đổi ở Cài đặt là dòng vẽ lại ngay.
                   wordColorStyle: tp.wordColorStyle,
-                  wordTapBoxes: tp.wordTapBoxes,
+                  wordTapBoxes: tp.wordTapBoxes && analyzed.isNotEmpty,
                   showLineNumbers: tp.showLineNumbers,
                   textAlign: tp.textAlign,
                   fontSize: tp.fontSize,
+                  // READ-FONT-001 — font có chân cho văn bản dài.
+                  fontFamily: tp.readFontFamilyName,
+                  // AUDIT v1.30.1 (mục 4): giãn dòng chỉnh real-time.
+                  lineHeight: tp.readerLineHeight,
                   displayMode: tp.translationDisplayMode,
                   // AUDIT-2026-10-20 (mục 6): dùng isLineBeingSpoken ⇒
                   // dòng đang đọc được highlight kể cả khi đọc THỬ 1 dòng
                   // (trước chỉ đọc CẢ BÀI mới highlight ⇒ "có phát mà không
                   // thấy chỗ để cho dùng").
                   isSpeaking: tp.isLineBeingSpoken(index),
-                  analyzedWords: index < tp.analyzedLines.length
-                      ? tp.analyzedLines[index]
-                      : const <AnalyzedWord>[],
+                  // IPA can resolve before analysis is available. Use the same
+                  // source tokenizer so IPA still has tappable word positions.
+                  analyzedWords: analyzed.isEmpty && lineIpaSegments != null
+                      ? SyntaxHighlighterService.tokenizeText(line.content)
+                          .map((word) => AnalyzedWord(word: word))
+                          .toList(growable: false)
+                      : analyzed,
                   ghostTranslation: ghostTranslation, // ★ Đảm bảo có dòng này
                   lineIpaSegments: lineIpaSegments,
                   ipaColorByType: tp.ipaColorByType,
@@ -180,6 +193,13 @@ class TextLineWidget extends StatelessWidget {
   }
 
   Widget _buildLineContainer(BuildContext context, _LineData data) {
+    // PSRC-234: dòng ĐÃ phân tích từ được vẽ bằng `WordTapPlainText`, widget
+    // đó tự lo chạm một lần (đọc từ + pop) và chạm đúp (đọc + dịch cả dòng).
+    // Tầng dòng KHÔNG được gắn `onDoubleTap` cho những dòng này:
+    // `DoubleTapGestureRecognizer` GIỮ gesture arena ~300 ms, mà chạm một lần
+    // vào từ phải phát âm NGAY (mất phản xạ "chạm là nghe"). Chạm giữ vẫn mở
+    // `LineActionsSheet` như cũ nên không mất đường nào.
+    final wordTapPlain = _usesWordTapPlainText(data);
     return GestureDetector(
       onTap: () {
         final controller = context.read<ReadModeController>();
@@ -201,10 +221,12 @@ class TextLineWidget extends StatelessWidget {
           context.read<PlayerProvider>().seek(data.startTime!);
         }
       },
-      onDoubleTap: () {
-        SafeHaptics.lightImpact();
-        LineActionsSheet.show(context, index);
-      },
+      onDoubleTap: wordTapPlain
+          ? null
+          : () {
+              SafeHaptics.lightImpact();
+              LineActionsSheet.show(context, index);
+            },
       // IN4-36: chạm giữ KHÔNG còn mở thẳng bảng sửa dòng (chức năng ít
       // dùng — "lãng phí" cử chỉ theo audit 1.10.4). Giờ chạm giữ mở
       // LineActionsSheet (đọc TTS/luân lưu/lưu/sao chép) — hữu ích;
@@ -264,12 +286,13 @@ class TextLineWidget extends StatelessWidget {
             _LineHeader(index: index, data: data),
             const SizedBox(height: 6),
             TranslationLineDisplay(
-              key: ValueKey(context.watch<TextProvider>().translationDocumentRevision),
+              key: ValueKey(
+                  context.watch<TextProvider>().translationDocumentRevision),
               originalText: data.content,
               translatedText: data.translation,
               displayMode: data.displayMode,
               blurTranslation: context.watch<TextProvider>().blurTranslations,
-              originalWidget: _buildOriginalWithIpa(context, data, index),
+              originalWidget: _buildTextContent(context, data, index),
               textAlign: data.textAlign,
               // Ghost VI: khi đang phát ngôn ngữ nguồn, dòng bản dịch mờ đi nhưng vẫn đọc được
               // Trước đây alpha 0.15 quá mờ khiến user tưởng bản dịch biến mất
@@ -315,166 +338,62 @@ class TextLineWidget extends StatelessWidget {
     );
   }
 
-  /// Bọc text content + IPA (READ-IPA-001 stacked / READ-IPA-003 interlinear).
-  /// Nằm TRONG originalWidget nên hoạt động cả stacked lẫn side-by-side
-  /// (side-by-side: IPA nằm trong cột original, không đụng cột dịch).
-  ///
-  /// - Dòng active + có segments + KHÔNG trùng ColoredTextWidget
-  ///   → interlinear: chính dòng là word-chips (chữ trên, IPA dưới),
-  ///     tap chip = nghe phát âm từ; nhấn nháy IPA khi đang phát.
-  /// - Còn lại → text (SelectableText/colored) + dòng IPA phẳng bên dưới
-  ///   (giữ nguyên style P1).
-  Widget _buildOriginalWithIpa(
-    BuildContext context,
-    _LineData data,
-    int index,
-  ) {
-    final text = _buildTextContent(context, data, index);
+  /// Match by source position, not spelling: IPA segments can include
+  /// punctuation and repeated words can have different linking/stress marks.
+  Map<int, InlineSpan> _wordIpaSpans(_LineData data) {
     final segments = data.lineIpaSegments;
-    final coloredChipsActive = data.wordTapBoxes &&
-        data.colorMode != ColorMode.none &&
-        data.analyzedWords.isNotEmpty;
-
-    if (segments != null && !coloredChipsActive) {
-      return _buildInterlinear(context, data, segments, index);
-    }
-    if (segments == null) return text;
-
-    bool isFaded(String word) {
-      if (!data.ipaFadeKnown) return false;
-      final entry = VocabularyBridge.findByWord(word);
-      return entry != null && entry.zone == MasteryZone.mastered;
-    }
-
-    final ipa = LineIpaService.flatIpa(segments);
-    if (ipa == null || ipa.isEmpty) return text;
-    final useRichIpa = data.ipaColorByType || data.ipaFadeKnown;
-    // Dùng RichText (KHÔNG phải Text.rich — Text là shim i18n không có .rich).
-    final ipaLine = useRichIpa
-        ? RichText(
-            textAlign: data.textAlign,
-            text: TextSpan(
-              style: TextStyle(
-                fontSize: data.fontSize * 0.75,
-                color: IpaStyling.baseIpaColor.withValues(alpha: 0.9),
-                height: 1.4,
-                letterSpacing: 0.3,
-              ),
-              children: [
-                IpaStyling.buildFlatSpan(
-                  segments,
-                  colorByType: data.ipaColorByType,
-                  isFaded: isFaded,
-                  visibility: data.ipaColorVisibility,
-                  lineStress: data.lineStress,
-                  linkMarks: data.linkMarks,
-                ),
-              ],
-            ),
-          )
-        : Text(
-            ipa,
-            textAlign: data.textAlign,
-            style: TextStyle(
-              fontSize: data.fontSize * 0.75,
-              color: const Color(0xFF4DD0E1).withValues(alpha: 0.9),
-              height: 1.4,
-              letterSpacing: 0.3,
-            ),
-          );
-    return Column(
-      crossAxisAlignment: data.textAlign == TextAlign.center
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      children: [
-        text,
-        const SizedBox(height: 4),
-        ipaLine,
-      ],
+    if (segments == null) return const {};
+    final words = buildLineWordSpans(
+      content: data.content,
+      words:
+          data.analyzedWords.map((word) => word.word).toList(growable: false),
     );
-  }
-
-  /// Interlinear (READ-IPA-003): dựng lại dòng từ segments — mỗi từ 1 chip
-  /// 2 tầng (chữ thô + IPA), token punct/số là text trần. Dòng đang
-  /// TTS/playback → IPA đậm hơn + weight cao hơn (nhấn nháy cấp dòng —
-  /// không karaoke từng từ, ADR-0005 §3).
-  Widget _buildInterlinear(
-    BuildContext context,
-    _LineData data,
-    List<IpaSegment> segments,
-    int lineIndex,
-  ) {
-    final tp = context.read<TextProvider>();
-    final emphasized = data.isSpeaking || data.isPlaying;
-    final wordStyle = TextStyle(
-      fontSize: data.fontSize,
-      color: Colors.white,
-      height: 1.15,
-      fontWeight: FontWeight.w500,
-    );
-
-    bool isFaded(String word) {
-      if (!data.ipaFadeKnown) return false;
-      final entry = VocabularyBridge.findByWord(word);
-      return entry != null && entry.zone == MasteryZone.mastered;
+    final annotations = <int, List<InlineSpan>>{};
+    var cursor = 0;
+    var word = 0;
+    for (var i = 0; i < segments.length; i++) {
+      final segment = segments[i];
+      final surfaceStart = data.content.indexOf(segment.surface, cursor);
+      if (surfaceStart < 0) continue;
+      cursor = surfaceStart + segment.surface.length;
+      if (!segment.hasIpa) continue;
+      final coreInSurface = segment.surface.indexOf(segment.wordCore);
+      if (coreInSurface < 0) continue;
+      final start = surfaceStart + coreInSurface;
+      final end = start + segment.wordCore.length;
+      while (word < words.length && words[word].end <= start) {
+        word++;
+      }
+      if (word == words.length || words[word].start >= end) continue;
+      final spans = annotations.putIfAbsent(words[word].wordIndex, () => []);
+      if (spans.isNotEmpty) spans.add(const TextSpan(text: ' '));
+      spans.add(_buildSegmentSpanWithMarks(data, segments, i));
     }
-
-    return Wrap(
-      alignment: data.textAlign == TextAlign.center
-          ? WrapAlignment.center
-          : WrapAlignment.start,
-      crossAxisAlignment: WrapCrossAlignment.start,
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        for (final seg in segments)
-          if (!seg.isWord)
-            Text(seg.surface, style: wordStyle)
-          else
-            GestureDetector(
-              onTap: () {
-                SafeHaptics.selectionClick();
-                if (tp.currentLineIndex != lineIndex) tp.setCurrentLine(lineIndex);
-                tp.speak(seg.wordCore);
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(seg.surface, style: wordStyle),
-                  if (seg.hasIpa)
-                    RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          fontSize: data.fontSize * 0.72,
-                          fontWeight: emphasized
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          height: 1.25,
-                          letterSpacing: 0.3,
-                        ),
-                        children: [
-                          _buildSegmentSpanWithMarks(context, data, segments, seg, emphasized),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-      ],
-    );
+    return {
+      for (final entry in annotations.entries)
+        entry.key: TextSpan(
+          style: TextStyle(
+            fontSize: data.fontSize * 0.75,
+            fontWeight: data.isSpeaking || data.isPlaying
+                ? FontWeight.w600
+                : FontWeight.w400,
+            height: 1.25,
+            letterSpacing: 0.3,
+          ),
+          children: entry.value,
+        ),
+    };
   }
 
   /// Dựng span IPA của 1 từ trong interlinear — kèm mark nhấn/nối âm
   /// (P2/P3) + ẩn riêng từng loại (P1).
   InlineSpan _buildSegmentSpanWithMarks(
-    BuildContext context,
     _LineData data,
     List<IpaSegment> segments,
-    IpaSegment seg,
-    bool emphasized,
+    int segmentIndex,
   ) {
-    final wordIndex = _segmentWordIndex(segments, seg);
+    final seg = segments[segmentIndex];
+    final emphasized = data.isSpeaking || data.isPlaying;
     final alpha = isFadedOf(data, seg.wordCore)
         ? IpaStyling.fadedAlpha
         : (emphasized ? 1.0 : 0.8);
@@ -484,15 +403,13 @@ class TextLineWidget extends StatelessWidget {
       alpha: alpha,
       visibility: data.ipaColorVisibility,
     );
-    final primary = (wordIndex >= 0 && data.lineStress != null)
-        ? data.lineStress!.primaryPerWord[wordIndex]
-        : null;
-    final link = (wordIndex >= 0 && data.linkMarks != null &&
-            data.linkMarks!.length == segments.length)
-        ? data.linkMarks![wordIndex]
+    final primary = data.lineStress?.primaryPerWord[segmentIndex];
+    final link = data.linkMarks?.length == segments.length
+        ? data.linkMarks![segmentIndex]
         : IpaLinkMark.none;
     if (!data.ipaColorByType) return base;
-    if (!data.ipaColorVisibility.stressWords && !data.ipaColorVisibility.linking) {
+    if (!data.ipaColorVisibility.stressWords &&
+        !data.ipaColorVisibility.linking) {
       return base;
     }
     return IpaStyling.stressOrLinkFromIpa(
@@ -511,19 +428,16 @@ class TextLineWidget extends StatelessWidget {
     return entry != null && entry.zone == MasteryZone.mastered;
   }
 
-  /// Index word của [seg] trong [segments]. Dùng identity trước, fallback
-  /// theo surface+wordCore (segments do provider tạo lại từng lượt build nên
-  /// identity có thể khác).
-  static int _segmentWordIndex(List<IpaSegment> segments, IpaSegment seg) {
-    for (var i = 0; i < segments.length; i++) {
-      final s = segments[i];
-      if (identical(s, seg) ||
-          (s.surface == seg.surface && s.wordCore == seg.wordCore)) {
-        return i;
-      }
-    }
-    return -1;
-  }
+  static bool _usesWordBoxes(_LineData data) =>
+      data.wordTapBoxes &&
+      data.colorMode != ColorMode.none &&
+      data.analyzedWords.isNotEmpty;
+
+  /// Reuse PSRC-234 gestures whether or not the plain line has IPA.
+  static bool _usesWordTapPlainText(_LineData data) =>
+      !_usesWordBoxes(data) &&
+      data.analyzedWords.isNotEmpty &&
+      data.content.trim().isNotEmpty;
 
   /// POS/CEFR/difficulty: cùng đoạn chọn + lưu đầy đủ như chế độ không màu.
   /// Màu nằm trên TextSpan (không Wrap từng chip — chữ Việt không bị bể hàng).
@@ -531,20 +445,23 @@ class TextLineWidget extends StatelessWidget {
   Widget _buildTextContent(BuildContext context, _LineData data, int index) {
     final baseStyle = TextStyle(
       fontSize: data.fontSize,
+      fontFamily: data.fontFamily,
       color: Colors.white,
-      height: 1.6,
+      height: data.lineHeight,
     );
 
-    if (data.wordTapBoxes &&
-        data.colorMode != ColorMode.none &&
-        data.analyzedWords.isNotEmpty) {
+    final wordIpa = _wordIpaSpans(data);
+    if (_usesWordBoxes(data)) {
       return Align(
         alignment: data.textAlign == TextAlign.center
             ? Alignment.center
             : Alignment.centerLeft,
         child: ColoredTextWidget(
           words: data.analyzedWords,
+          wordIpa: wordIpa,
           fontSize: data.fontSize,
+          fontFamily: data.fontFamily,
+          lineHeight: data.lineHeight,
           colorMode: data.colorMode,
           lineIndex: index,
           // IN4: truyền căn lề để Wrap canh TỪNG hàng (hàng rớt khi dòng
@@ -559,7 +476,10 @@ class TextLineWidget extends StatelessWidget {
       );
     }
 
-    if (data.colorMode == ColorMode.none || data.analyzedWords.isEmpty) {
+    // PSRC-234: dòng CHƯA phân tích được từ (vừa import / đang phân tích /
+    // dòng trống) ⇒ không có từ nào để chạm; giữ `SelectableText` để người
+    // dùng vẫn bôi chọn + sao chép được như trước.
+    if (!_usesWordTapPlainText(data)) {
       return SelectableText(
         data.content,
         textAlign: data.textAlign,
@@ -569,128 +489,89 @@ class TextLineWidget extends StatelessWidget {
       );
     }
 
-    final grammarSettings =
-        context.select<TextProvider, GrammarHighlightSettings>(
-      (tp) => tp.grammarSettings,
-    );
-    final palette = context.select<TextProvider, GrammarPalette>(
-      (tp) => tp.activeGrammarPalette,
-    );
+    final useGrammar = data.colorMode == ColorMode.wordType;
+    final grammarSettings = useGrammar
+        ? context.select<TextProvider, GrammarHighlightSettings>(
+            (tp) => tp.grammarSettings,
+          )
+        : null;
+    final palette = grammarSettings?.enabled == true
+        ? context.select<TextProvider, GrammarPalette>(
+            (tp) => tp.activeGrammarPalette,
+          )
+        : null;
 
-    return SelectableText.rich(
-      TextSpan(
-        style: baseStyle,
-        children: _coloredSpans(data, grammarSettings, palette),
-      ),
+    // PSRC-234: dòng không bật box từng từ trước đây là `SelectableText` /
+    // `SelectableText.rich` ⇒ chạm một từ KHÔNG có phản ứng gì (chỉ đặt con
+    // trỏ), chạm đúp không ra dòng. Nay vẽ bằng `WordTapPlainText`: chạm một
+    // lần = đọc từ + pop tra nhanh, chạm đúp = đọc + dịch cả dòng, giữ + kéo
+    // = chọn nhiều từ (READ-SELECT-002). Màu chữ/POS/CEFR vẫn do
+    // `_wordStyle` quyết định nên nhìn không đổi.
+    return WordTapPlainText(
+      key: ValueKey<String>('read-wordtap-line-$index'),
+      content: data.content,
+      words: data.analyzedWords,
+      wordIpa: wordIpa,
+      lineIndex: index,
+      fontSize: data.fontSize,
+      fontFamily: data.fontFamily,
+      lineHeight: data.lineHeight,
       textAlign: data.textAlign,
-      onSelectionChanged: (selection, _) =>
-          _onLineSelectionChanged(context, data, selection),
-      contextMenuBuilder: (ctx, editableState) {
-        return AdaptiveTextSelectionToolbar.buttonItems(
-          anchors: editableState.contextMenuAnchors,
-          buttonItems: [
-            ...editableState.contextMenuButtonItems,
-            ContextMenuButtonItem(
-              label: 'Chi tiết từ',
-              onPressed: () {
-                ContextMenuController.removeAny();
-                _openWordAtSelection(ctx, data, editableState);
-              },
-            ),
-          ],
-        );
-      },
+      wordStyle: (wordIndex, selected) => _wordStyle(
+        data,
+        grammarSettings,
+        palette,
+        wordIndex,
+        selected,
+      ),
     );
   }
 
-  void _openWordAtSelection(
-    BuildContext context,
+  /// Nền của từ đang nằm trong vùng chọn nhiều từ (READ-SELECT-002) — cùng
+  /// tông xanh với viền mỏ neo ở chế độ ô chữ.
+  static const Color _wordSelectionHighlight = Color(0x5964B5F6);
+
+  TextStyle _wordStyle(
     _LineData data,
-    EditableTextState editableState,
+    GrammarHighlightSettings? grammarSettings,
+    GrammarPalette? palette,
+    int wordIndex,
+    bool selected,
   ) {
-    final sel = editableState.textEditingValue.selection;
-    final offset = sel.isValid ? sel.baseOffset : 0;
-    var cursor = 0;
-    for (var i = 0; i < data.analyzedWords.length; i++) {
-      final word = data.analyzedWords[i];
-      final idx = data.content.indexOf(word.word, cursor);
-      if (idx < 0) continue;
-      final end = idx + word.word.length;
-      if (offset >= idx && offset <= end) {
-        WordActionsSheet.show(context, word, index, i);
-        return;
-      }
-      cursor = end;
-    }
-  }
+    final word = data.analyzedWords[wordIndex];
+    final grammarCategory = grammarCategoryFromLegacyWordType(word.wordType);
+    final grammarResolved =
+        grammarSettings != null && palette != null && grammarCategory != null
+            ? GrammarStyleMapper.resolve(
+                category: grammarCategory,
+                palette: palette,
+                settings: grammarSettings,
+                defaultTextColor: Colors.white,
+              )
+            : null;
 
-  List<InlineSpan> _coloredSpans(
-    _LineData data,
-    GrammarHighlightSettings grammarSettings,
-    dynamic palette,
-  ) {
-    final spans = <InlineSpan>[];
-    var cursor = 0;
-    final content = data.content;
-
-    for (final word in data.analyzedWords) {
-      final idx = content.indexOf(word.word, cursor);
-      if (idx < 0) continue;
-      if (idx > cursor) {
-        spans.add(TextSpan(text: content.substring(cursor, idx)));
-      }
-
-      final useGrammar = data.colorMode == ColorMode.wordType &&
-          grammarSettings.enabled;
-      final grammarCategory = useGrammar
-          ? grammarCategoryFromLegacyWordType(word.wordType)
-          : null;
-      final grammarResolved = useGrammar && grammarCategory != null
-          ? GrammarStyleMapper.resolve(
-              category: grammarCategory,
-              palette: palette,
-              settings: grammarSettings,
-              defaultTextColor: Colors.white,
-            )
-          : null;
-
-      // READ-WORDSTYLE-001 — cùng một luật với ColoredTextWidget:
-      //   fill      → nền màu + chữ màu
-      //   textOnly  → chỉ chữ màu (không nền)
-      //   underline → chữ màu + gạch chân màu
-      final fillBackground = data.wordColorStyle == WordColorStyle.fill;
-      final underlineColor = grammarResolved?.underline ??
-          (data.wordColorStyle == WordColorStyle.underline
-              ? (grammarResolved?.foreground ??
-                  word.getColor(data.colorMode))
-              : null);
-      spans.add(
-        TextSpan(
-          text: word.word,
-          style: TextStyle(
-            color: grammarResolved?.foreground ?? word.getColor(data.colorMode),
-            backgroundColor: fillBackground
-                ? (grammarResolved?.background ??
-                    word.getBackgroundColor(data.colorMode))
-                : null,
-            fontWeight: grammarResolved?.fontWeight,
-            decoration:
-                underlineColor != null ? TextDecoration.underline : null,
-            decorationColor: underlineColor,
-            decorationThickness: underlineColor != null ? 1.6 : null,
-          ),
-        ),
-      );
-      cursor = idx + word.word.length;
-    }
-
-    if (cursor < content.length) {
-      spans.add(TextSpan(text: content.substring(cursor)));
-    }
-    if (spans.isEmpty) {
-      spans.add(TextSpan(text: content));
-    }
-    return spans;
+    // READ-WORDSTYLE-001 — cùng một luật với ColoredTextWidget:
+    //   fill      → nền màu + chữ màu
+    //   textOnly  → chỉ chữ màu (không nền)
+    //   underline → chữ màu + gạch chân màu
+    final fillBackground = data.wordColorStyle == WordColorStyle.fill;
+    final underlineColor = grammarResolved?.underline ??
+        (data.wordColorStyle == WordColorStyle.underline
+            ? (grammarResolved?.foreground ?? word.getColor(data.colorMode))
+            : null);
+    return TextStyle(
+      color: grammarResolved?.foreground ?? word.getColor(data.colorMode),
+      backgroundColor: selected
+          ? _wordSelectionHighlight
+          : fillBackground
+              ? (grammarResolved?.background ??
+                  word.getBackgroundColor(data.colorMode))
+              : null,
+      fontWeight: grammarResolved?.fontWeight,
+      decoration: underlineColor != null ? TextDecoration.underline : null,
+      decorationColor: underlineColor,
+      decorationThickness: underlineColor != null ? 1.6 : null,
+    );
   }
 
   void _showQuickBookmarkFeedback(BuildContext context) {
@@ -741,7 +622,7 @@ class _LineHeader extends StatelessWidget {
                 color: data.isCurrentLine
                     ? const Color(0xFF2196F3)
                     : Colors.grey[600],
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.bold,
                 fontFamily: 'monospace',
               ),
@@ -759,7 +640,7 @@ class _LineHeader extends StatelessWidget {
           Text(
             _formatDuration(data.startTime!),
             style: TextStyle(
-              fontSize: 9,
+              fontSize: 11,
               color:
                   data.isPlaying ? const Color(0xFF4CAF50) : Colors.grey[600],
               fontFamily: 'monospace',
@@ -798,13 +679,16 @@ class _LineData {
   final bool showLineNumbers;
   final TextAlign textAlign;
   final double fontSize;
+  final String? fontFamily;
+
+  /// AUDIT v1.30.1 (mục 4) — giãn dòng (TextStyle.height) của vùng đọc.
+  final double lineHeight;
   final TranslationDisplayMode displayMode;
   final bool isSpeaking;
   final List<AnalyzedWord> analyzedWords;
   final bool isEmpty;
   final bool ghostTranslation; // ★ ĐÃ THÊM
-  /// READ-IPA-001/003: segments IPA xếp chồng (null = ẩn/đủ điều kiện).
-  /// Dòng active render interlinear từ segments; các dòng khác join phẳng.
+  /// Segments IPA theo từ (null = ẩn hoặc không đủ điều kiện).
   final List<IpaSegment>? lineIpaSegments;
 
   /// READ-IPA-004: tô màu phoneme + mờ IPA từ đã thuộc (default OFF).
@@ -830,6 +714,10 @@ class _LineData {
     required this.showLineNumbers,
     required this.textAlign,
     required this.fontSize,
+
+    /// READ-FONT-001 — `null` = font hệ thống (mặc định, hành vi cũ).
+    this.fontFamily,
+    this.lineHeight = 1.6,
     required this.displayMode,
     required this.isSpeaking,
     required this.analyzedWords,
@@ -846,6 +734,7 @@ class _LineData {
   const _LineData.empty()
       : content = '',
         translation = null,
+        fontFamily = null,
         startTime = null,
         endTime = null,
         isCurrentLine = false,
@@ -858,6 +747,7 @@ class _LineData {
         // READ-ALIGN-001: mặc định căn GIỮA (trước đây trái).
         textAlign = TextAlign.center,
         fontSize = 18,
+        lineHeight = 1.6,
         displayMode = TranslationDisplayMode.hidden,
         isSpeaking = false,
         analyzedWords = const [],
@@ -890,14 +780,15 @@ class _LineData {
         showLineNumbers == other.showLineNumbers &&
         textAlign == other.textAlign &&
         fontSize == other.fontSize &&
+        lineHeight == other.lineHeight &&
         displayMode == other.displayMode &&
         isSpeaking == other.isSpeaking &&
         lineIpaSegments == other.lineIpaSegments &&
         ipaColorByType == other.ipaColorByType &&
         ipaFadeKnown == other.ipaFadeKnown &&
         ipaColorVisibility == other.ipaColorVisibility &&
-        _mapEqualsNullable(lineStressToMap(lineStress),
-            lineStressToMap(other.lineStress)) &&
+        _mapEqualsNullable(
+            lineStressToMap(lineStress), lineStressToMap(other.lineStress)) &&
         _listEqualsNullable(linkMarks, other.linkMarks) &&
         ghostTranslation == other.ghostTranslation; // ★ ĐÃ THÊM
   }
@@ -926,11 +817,10 @@ class _LineData {
           showLineNumbers,
           textAlign,
           fontSize,
+          lineHeight,
           displayMode,
           isSpeaking,
-          lineIpaSegments == null
-              ? null
-              : Object.hashAll(lineIpaSegments!),
+          lineIpaSegments == null ? null : Object.hashAll(lineIpaSegments!),
           ipaColorByType,
           ipaFadeKnown,
           ipaColorVisibility,

@@ -114,6 +114,17 @@ class StorageService {
     return _settings.get(key, defaultValue: defaultValue) as T?;
   }
 
+  /// First-visit hint for the Memory Garden (missing key means unseen).
+  bool getGardenOnboardingSeen() =>
+      Hive.isBoxOpen(_settingsBox) &&
+      (getSetting<bool>('garden_onboarding_seen_v1', defaultValue: false) ?? false);
+
+  Future<void> markGardenOnboardingSeen() async {
+    if (Hive.isBoxOpen(_settingsBox)) {
+      await saveSetting('garden_onboarding_seen_v1', true);
+    }
+  }
+
   // --- Các setting cụ thể ---
 
   Future<void> saveLastMode(String modeName) async {
@@ -130,6 +141,37 @@ class StorageService {
 
   double getFontSize() {
     return getSetting<double>('font_size', defaultValue: 18.0) ?? 18.0;
+  }
+
+  /// AUDIT v1.30.1 (mục 4) — giãn dòng của vùng đọc (Text Studio).
+  ///
+  /// Mặc định 1.6 = giá trị `height` đang hard-code trong `_ColoredWord`
+  /// (colored_text_widget.dart) ⇒ người dùng chưa đụng slider thấy y nguyên
+  /// bản cũ.
+  Future<void> saveReaderLineHeight(double height) async {
+    await saveSetting('reader_line_height', height);
+  }
+
+  double getReaderLineHeight() {
+    return getSetting<double>('reader_line_height', defaultValue: 1.6) ??
+        1.6;
+  }
+
+  // READ-FONT-001 (owner 2026-11-24) — font chữ vùng đọc.
+  //
+  // `sans` = font hệ thống (mặc định, hành vi cũ). `serif` = Noto Serif đã
+  // đóng gói sẵn cho Tipiṭaka, nên KHÔNG thêm KB nào vào APK. `dyslexic`
+  // chưa có: xem ghi chú ở `ReadFontFamily` — không giả vờ hỗ trợ thứ chưa
+  // đóng gói được.
+  static const String readFontFamilyKey = 'read_font_family_v1';
+
+  Future<void> saveReadFontFamily(String value) async {
+    await saveSetting(readFontFamilyKey, value);
+  }
+
+  String getReadFontFamily() {
+    return getSetting<String>(readFontFamilyKey, defaultValue: 'sans') ??
+        'sans';
   }
 
   Future<void> saveTtsSpeed(double speed) async {

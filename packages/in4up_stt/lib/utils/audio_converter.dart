@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 
 import 'src/ffmpeg_runner.dart';
+import 'owned_stt_scratch.dart';
 
 /// Chuyen doi am thanh sang dinh dang Whisper-compatible (PCM 16kHz, mono).
 class AudioConverter {
+  static final _scratch = OwnedSttScratch();
   static Future<String?> convertToWhisperCompatible(String inputPath) async {
     final file = File(inputPath);
     if (!await file.exists()) {
@@ -18,45 +20,24 @@ class AudioConverter {
       return inputPath;
     }
 
-    final dir = Directory.systemTemp.path;
     final rawName = path.basenameWithoutExtension(inputPath);
     final safeName = sanitizeFileName(rawName);
-    final outputPath = path.join(dir, '${safeName}_converted.wav');
-
-    final args = <String>[
-      '-i',
-      inputPath,
-      '-ar',
-      '16000',
-      '-ac',
-      '1',
-      '-c:a',
-      'pcm_s16le',
-      '-y',
-      outputPath,
-    ];
-
-    if (_useFFmpegKit) {
-      await FfmpegRunner.runWithKit(args);
-    } else {
-      await FfmpegRunner.runWithProcess(args);
-    }
-
-    if (!await File(outputPath).exists()) {
-      throw Exception(
-        'Chuyen doi am thanh that bai: file dau ra khong duoc tao ($outputPath)',
-      );
-    }
-
-    return outputPath;
+    return _scratch.produce('${safeName}_converted.wav', (outputPath) async {
+      final args = <String>[
+        '-i', inputPath, '-ar', '16000', '-ac', '1',
+        '-c:a', 'pcm_s16le', '-y', outputPath,
+      ];
+      if (_useFFmpegKit) {
+        await FfmpegRunner.runWithKit(args);
+      } else {
+        await FfmpegRunner.runWithProcess(args);
+      }
+    });
   }
 
   static Future<void> cleanupConvertedFile(String filePath) async {
-    final file = File(filePath);
-    if (await file.exists() && filePath.contains('_converted.wav')) {
-      try {
-        await file.delete();
-      } catch (_) {}
+    try { await _scratch.cleanup(filePath); } catch (_) {
+      debugPrint('[AudioConverter] owned scratch cleanup failed');
     }
   }
 
@@ -104,39 +85,25 @@ class AudioConverter {
     required int chunkDurationSeconds,
     String? customBaseName,
   }) async {
-    final dir = Directory.systemTemp.path;
-    final baseName = customBaseName ?? path.basenameWithoutExtension(inputWavPath);
+    final baseName = sanitizeFileName(
+        customBaseName ?? path.basenameWithoutExtension(inputWavPath));
     final startSec = chunkIndex * chunkDurationSeconds;
-    final outPath = path.join(dir, '${baseName}_chunk_${chunkIndex}_${DateTime.now().millisecondsSinceEpoch}.wav');
-
-    final args = <String>[
-      '-ss',
-      '$startSec',
-      '-i',
-      inputWavPath,
-      '-t',
-      '$chunkDurationSeconds',
-      '-ar',
-      '16000',
-      '-ac',
-      '1',
-      '-c:a',
-      'pcm_s16le',
-      '-y',
-      outPath,
-    ];
-
     try {
-      if (_useFFmpegKit) {
-        await FfmpegRunner.runWithKit(args);
-      } else {
-        await FfmpegRunner.runWithProcess(args);
-      }
-      if (await File(outPath).exists()) return outPath;
-    } catch (e) {
-      debugPrint('[AudioConverter] cutSingleChunk error chunk $chunkIndex: $e');
+      return await _scratch.produce('${baseName}_chunk_$chunkIndex.wav', (outPath) async {
+        final args = <String>[
+          '-ss', '$startSec', '-i', inputWavPath, '-t', '$chunkDurationSeconds',
+          '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', '-y', outPath,
+        ];
+        if (_useFFmpegKit) {
+          await FfmpegRunner.runWithKit(args);
+        } else {
+          await FfmpegRunner.runWithProcess(args);
+        }
+      });
+    } catch (_) {
+      debugPrint('[AudioConverter] chunk conversion failed');
+      return null;
     }
-    return null;
   }
 
   /// Cat 1 doan theo thoi gian bat dau tuy y (VAD pipeline — segment khong nam
@@ -222,14 +189,17 @@ class AudioConverter {
     return (chunkPaths: chunkPaths, durationMs: durationMs);
   }
 
+  /// Remove an owned chunk and its private directory, releasing the owner's
+  /// bookkeeping too. Propagate failures so a caller can retry in its finally.
+  /// Unknown paths are ignored; source audio must never be deleted.
+  static Future<void> cleanupChunkFile(String chunkPath) =>
+      _scratch.cleanup(chunkPath);
+
   static Future<void> cleanupChunkFiles(List<String> chunkPaths) async {
-    for (final p in chunkPaths) {
-      try {
-        final f = File(p);
-        if (await f.exists() && p.contains('_chunk_')) {
-          await f.delete();
-        }
-      } catch (_) {}
+    for (final output in chunkPaths) {
+      try { await cleanupChunkFile(output); } catch (_) {
+        debugPrint('[AudioConverter] owned chunk cleanup failed');
+      }
     }
   }
 

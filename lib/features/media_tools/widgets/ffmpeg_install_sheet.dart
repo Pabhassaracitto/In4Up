@@ -15,14 +15,14 @@ import 'package:flutter/material.dart' show AlertDialog, BorderRadius,
     BoxDecoration, BuildContext, Colors, Column, Container, CrossAxisAlignment,
     EdgeInsets, FilledButton, FontWeight, Icon, Icons, LinearProgressIndicator,
     MainAxisSize, Navigator, Row, RoundedRectangleBorder, SizedBox,
-    TextButton, TextStyle, Widget, showDialog, showModalBottomSheet;
+    TextButton, TextStyle, Widget, showDialog, showAppGlassModalSheet;
 import 'package:in4up_stt/utils/src/ffmpeg_runner.dart';
 
 import '../services/ffmpeg_runtime_bootstrap.dart';
 import '../services/ffmpeg_runtime_installer.dart';
 
 Future<void> showFfmpegInstallSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

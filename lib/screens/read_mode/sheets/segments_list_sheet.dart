@@ -1,5 +1,6 @@
 // lib/screens/read_mode/sheets/segments_list_sheet.dart
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -12,9 +13,9 @@ class SegmentsListSheet {
 
   static void show(BuildContext context) {
     SafeHaptics.mediumImpact();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -144,7 +145,7 @@ class _SegmentsListContent extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.bookmark_border, size: 48, color: Colors.grey[700]),
+          Icon(Icons.bookmark_border, size: 48, color: AppColors.textMuted),
           const SizedBox(height: 12),
           Text(
             'Chưa có segment nào',

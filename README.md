@@ -4,13 +4,29 @@
 
 # In4Up
 
+## Current branch measurements — 2026-12-03
+
+These are the current measurements for this branch. They supersede the inherited
+target-branch snapshot numbers in the overview below; they are not device acceptance.
+
+- Kanban: **277** rows; **140** done, **112** in flight, **21** proposed, **4** blocked.
+- **1043** Dart files; **431,374** lines in `lib/`; **507** `*_test.dart` files.
+- **98** ADR files; **59** PLAN entries; **26** ARB catalogues; **649** message keys.
+- **29** self-contained domain modules; **614 files** in features; **7,697** lines native; 15 workflows.
+- Roadmap: **112** cards in flight; CI/review/device gates remain per card.
+
+
+ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto language-ID code/CI ready; device QA and OCR follow-ups remain open.
+
+---
+
 ### Listen · Speak · Watch · Read · Write · Understand · Remember
 
 **An offline-first study studio for deep listening and language learning**, built on the
 **UltraTimeStretch V2** native audio engine — playback from **0.05× to 10×** with a voice that still sounds human.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![App version](https://img.shields.io/badge/pubspec-1.25.0%2B25-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![App version](https://img.shields.io/badge/pubspec-1.35.0%2B39-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#platform-support)
 [![Languages](https://img.shields.io/badge/UI%20locales-26-F4C95D?style=flat-square&labelColor=06121E)](#status-at-a-glance)
@@ -63,20 +79,20 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 ## Status at a glance
 
 > Single source of truth for work status is [`docs/project/KANBAN.md`](docs/project/KANBAN.md).
-> Every number below was **measured from the repository on 2026-11-09** (commands in
+> Every number below was **measured from the repository on 2026-11-29** (commands in
 > [How these numbers are produced](#how-these-numbers-are-produced)) — no estimates.
 
 | Signal | Value |
 |---|---|
-| Work cards on the board | **215** rows — ✅ **94** done · 🔨 **94** in flight · 📋 **21** proposed · 🚫 **4** blocked |
-| Latest release | **[1.25.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.25.0)** — **4/4 platform jobs green** (Android · iOS · Windows · Linux) |
-| App version in `pubspec.yaml` | `1.25.0+25` (`versionCode 25` ⇒ in-place update over 1.24.0) |
-| Architecture decisions | **38** ADRs in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0026 in use, 0022–0026 from the current cycle |
-| Accepted plans | **48** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Code size | **750** Dart files · **332,640** lines in `lib/` · **278** `*_test.dart` files |
-| Hand-written native code | **7,048** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
-| UI locales | **26** ARB catalogues · **555** message keys in `app_en.arb` |
-| CI oracles (5 workflows) | `app_analyze.yml` (analyze + rule #5 locale + ~40 targeted suites), `listen_queue_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml` |
+| Work cards on the board | **271** rows — ✅ **140** done · 🔨 **106** in flight · 📋 **21** proposed · 🚫 **4** blocked |
+| Latest release | **[1.35.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.35.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
+| App version in `pubspec.yaml` | `1.35.0+39` (`versionCode 39` ⇒ in-place update over 1.34.0 / 1.34.0-Beta / 1.33.0) |
+| Architecture decisions | **93** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
+| Accepted plans | **58** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
+| Code size | **1043** Dart files · **431,374** lines in `lib/` · **507** `*_test.dart` files |
+| Hand-written native code | **7,697** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
+| UI locales | **26** ARB catalogues · **649** message keys in `app_en.arb` |
+| CI oracles (15 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `size_guard.yml` (release size budget) |
 | Known blockers | None for **building**; several cards wait on the owner's **on-device acceptance** (each Kanban card lists its own) |
 
 **Legend used throughout this document:** ✅ shipped & CI green · 🔄 in progress · 📋 planned · 🚫 blocked.
@@ -164,8 +180,8 @@ Highlights from the current development cycle. Each line maps to a Kanban card I
   fails CI instead of hiding behind a gesture bar.
 - ✅ **UI-ORDER-001 — Read before Listen** everywhere (bottom bar, both library drawers, Studio grid), with a
   one-shot migration flag for existing installs.
-- ✅ **1.19 → 1.25 releases** are cut from this trunk by `build_final_complete.yml` and ship **all four**
-  platform artefacts (APK · IPA · Linux tarball · Windows zip) — 4/4 green on 1.22.0, 1.23.0, 1.24.0 and 1.25.0.
+- ✅ **1.19 → 1.31 releases** are cut from this trunk by `build_final_complete.yml` and ship **all four**
+  platform artefacts (APK · IPA · Linux tarball · Windows zip) — 4/4 green on every release from 1.22.0 through 1.33.0.
 
 </details>
 
@@ -392,7 +408,7 @@ flowchart TB
     Remember["Remember"]
   end
 
-  subgraph Features["lib/features · 19 domain modules"]
+  subgraph Features["lib/features · 29 domain modules"]
     F1["pdf_reader · web_reader · tipitaka · dictionary · video · youtube"]
     F2["shadowing · cabin · vad · voice_command · tts · translation"]
     F3["learn_by_heart · writing · grammar · word_lookup · vocab_image · canon · text"]
@@ -427,20 +443,20 @@ flowchart TB
 
 | Path | What lives there |
 |---|---|
-| `lib/screens/` | Shell, five tabs, Studio modes, tools, settings — **175 files** |
-| `lib/features/` | **25** self-contained domain modules — **387 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/screens/` | Shell, five tabs, Studio modes, tools, settings — **190 files** |
+| `lib/features/` | **29** self-contained domain modules — **594 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Knowledge MVA + six-axis models, review store, attention, grounding — **35 files** |
-| `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **35 files** |
+| `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **39 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **16 files** |
-| `lib/core/` | Language catalogue (26 locales), responsive system, i18n runtime — **13 files** |
-| `lib/l10n/` | 26 ARB catalogues × **555** keys + generated localisations |
-| `lib/ffi/`, `lib/native/`, `native/` | UltraTimeStretch bindings and C++ sources (**protected**) · **7,048** lines hand-written C/C++ |
+| `lib/core/` | Language catalogue (26 locales), responsive system, i18n runtime — **30 files** |
+| `lib/l10n/` | 26 ARB catalogues × **649** keys + generated localisations |
+| `lib/ffi/`, `lib/native/`, `native/` | UltraTimeStretch bindings and C++ sources (**protected**) · **429,302** lines hand-written C/C++ |
 | `packages/` | `in4up_core`, `in4up_stt`, `in4up_ai` — plus two legacy `vipsound_*` packages excluded from analysis |
 | `third_party/` | Submodules `llama.cpp` and `audio.cpp` (checked out by CI before native builds) |
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
-| `docs/` | Governance, Kanban, **48** plans, **38** ADRs, agent skills, handovers, user guide |
-| `test/`, `tool/`, `scripts/` | **278** `*_test.dart` files, i18n tooling, CI helpers, importers |
+| `docs/` | Governance, Kanban, **58** plans, **93** ADR files, agent skills, handovers, user guide |
+| `test/`, `tool/`, `scripts/` | **500** `*_test.dart` files, i18n tooling, CI helpers, importers |
 
 ---
 
@@ -490,12 +506,12 @@ non-colour partner (icon, label, or legend) so no information is lost to colour 
 
 ### Prerequisites
 
-- **Flutter 3.44.1** — the exact version pinned in all 5 workflows (Dart `>=3.0.0 <4.0.0`)
+- **Flutter 3.44.1** — the exact version pinned in all 12 workflows (Dart `>=3.0.0 <4.0.0`)
 - **Android**: JDK 17 · compileSdk **36** · targetSdk **35** · minSdk 24 · NDK `28.2.13676358` · CMake
 - **iOS**: Xcode with deployment target **15.5+** · **Linux**: `webkit2gtk` + CMake · **Windows**: Visual
   Studio C++ toolchain + CMake (all needed for the native engines)
 - **Git submodules** — the native AI/audio engines live in `third_party/`:
-  `git submodule update --init --depth 1 third_party/llama.cpp third_party/audio.cpp`
+  `git submodule update --init --depth 1 third_party/llama.cpp third_party/audio.cpp third_party/sea-g2p`
 - Optional: a Firebase project — without it the app still runs, sync is simply disabled
 
 ### Clone & run
@@ -597,7 +613,7 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
-Tracked live on the Kanban board (**94** cards in flight, **21** proposed). The shape of the queue today:
+Tracked live on the Kanban board (**106** cards in flight, **21** proposed). The shape of the queue today:
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 

@@ -1,0 +1,19 @@
+<resources>
+    <string name="dict_bubble_title">ශබ්දකෝෂ බුබුල</string>
+    <string name="dict_bubble_notification">වචනයක් සෙවීමට බුබුල ඔබන්න</string>
+    <string name="dict_bubble_stop">නවත්වන්න</string>
+    <string name="dict_bubble_error">ශබ්දකෝෂ බුබුල ආරම්භ කළ නොහැක.</string>
+    <string name="dict_bubble_hint">වචනයක් හෝ වැකියක් ඇතුළත් කරන්න</string>
+    <string name="dict_bubble_search">සොයන්න</string>
+    <string name="dict_bubble_full">සම්පූර්ණ</string>
+    <string name="dict_bubble_close">වසන්න</string>
+    <string name="dict_bubble_invalid">අක්ෂර 64ක් දක්වා ඇතුළත් කරන්න.</string>
+    <string name="dict_bubble_wait">ශබ්දකෝෂය ආරම්භ වේ; නැවත උත්සාහ කරන්න.</string>
+    <string name="dict_bubble_loading">සොයමින්…</string>
+    <string name="dict_bubble_retry">ශබ්දකෝෂ කියවිය නොහැක. නැවත උත්සාහ කරන්න.</string>
+    <string name="dict_bubble_no_dict">සක්‍රීය ශබ්දකෝෂ නැත.</string>
+    <string name="dict_bubble_db_error">සමහර ශබ්දකෝෂ කියවිය නොහැක.</string>
+    <string name="dict_bubble_incomplete">පෙරදසුන අසම්පූර්ණයි. සම්පූර්ණ ශබ්දකෝෂය විවෘත කරන්න.</string>
+    <string name="dict_bubble_no_result">ප්‍රතිඵල නැත.</string>
+    <string name="dict_bubble_open_failed">යෙදුම විවෘත කළ නොහැක. In4Up විවෘත කරන්න.</string>
+</resources>

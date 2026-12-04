@@ -16,8 +16,10 @@ import '../../../models/word_color_style.dart';
 import '../../../providers/text_provider.dart';
 import '../services/read_text_action_runner.dart';
 import '../services/word_range_selection.dart';
+import '../services/dictionary_phrase_candidates.dart';
 import '../sheets/word_actions_sheet.dart';
 import 'read_text_action_hooks.dart';
+import 'read_word_ipa.dart';
 import 'word_mini_pop.dart';
 
 /// Chế độ ô chữ (tô màu / IPA) của tab Đọc — mỗi từ một ô chạm được.
@@ -38,6 +40,12 @@ import 'word_mini_pop.dart';
 class ColoredTextWidget extends StatefulWidget {
   final List<AnalyzedWord> words;
   final double fontSize;
+
+  /// READ-FONT-001 — `null` = font hệ thống (mặc định).
+  final String? fontFamily;
+
+  /// AUDIT v1.30.1 (mục 4) — giãn dòng do người dùng chỉnh (TextStyle.height).
+  final double lineHeight;
   final ColorMode colorMode;
   final int lineIndex;
 
@@ -49,15 +57,20 @@ class ColoredTextWidget extends StatefulWidget {
   /// Căn lề của dòng (IN4: dòng dài rớt hàng thì phần rớt bị canh TRÁI
   /// trong khi hàng đầu canh giữa). Dùng để canh **từng hàng** của Wrap.
   final TextAlign textAlign;
+  final Map<int, InlineSpan> wordIpa;
 
   const ColoredTextWidget({
     super.key,
     required this.words,
     required this.fontSize,
+    /// READ-FONT-001 — `null` = font hệ thống.
+    this.fontFamily,
+    this.lineHeight = 1.6,
     required this.colorMode,
     required this.lineIndex,
     this.lineStartOffset,
     this.textAlign = TextAlign.left,
+    this.wordIpa = const {},
   });
 
   @override
@@ -191,7 +204,10 @@ class _ColoredTextWidgetState extends State<ColoredTextWidget> {
     return _ColoredWord(
       key: _wordKeys[index],
       word: widget.words[index],
+      ipa: widget.wordIpa[index],
       fontSize: widget.fontSize,
+      fontFamily: widget.fontFamily,
+      lineHeight: widget.lineHeight,
       colorMode: widget.colorMode,
       // READ-WORDSTYLE-001: nền màu / chỉ màu chữ / gạch chân.
       colorStyle: colorStyle,
@@ -310,6 +326,13 @@ class _ColoredTextWidgetState extends State<ColoredTextWidget> {
       lineIndex: widget.lineIndex,
       wordIndex: index,
       anchorRect: _wordRect(index),
+      phraseCandidates: dictionaryPhraseCandidates(
+        content: widget.lineIndex >= 0 && widget.lineIndex < context.read<TextProvider>().lines.length
+            ? context.read<TextProvider>().lines[widget.lineIndex].content
+            : '',
+        words: widget.words.map((w) => w.word).toList(growable: false),
+        wordIndex: index,
+      ),
       onSelectMore: () => _startSelection(index),
     );
   }
@@ -460,6 +483,10 @@ class _MiniMark extends StatelessWidget {
 class _ColoredWord extends StatelessWidget {
   final AnalyzedWord word;
   final double fontSize;
+
+  /// READ-FONT-001 — `null` = font hệ thống (mặc định).
+  final String? fontFamily;
+  final double lineHeight;
   final ColorMode colorMode;
 
   /// READ-WORDSTYLE-001 — kiểu hiển thị màu của từ.
@@ -470,6 +497,7 @@ class _ColoredWord extends StatelessWidget {
   final bool isAnchor;
   final bool selectionActive;
 
+  final InlineSpan? ipa;
   final VoidCallback onTap;
   final VoidCallback onLongPressStart;
   final void Function(Offset globalPosition) onLongPressMoveUpdate;
@@ -477,7 +505,12 @@ class _ColoredWord extends StatelessWidget {
   const _ColoredWord({
     super.key,
     required this.word,
+    this.ipa,
     required this.fontSize,
+
+    /// READ-FONT-001 — `null` = font hệ thống.
+    this.fontFamily,
+    this.lineHeight = 1.6,
     required this.colorMode,
     this.colorStyle = WordColorStyle.textOnly,
     required this.selected,
@@ -530,7 +563,8 @@ class _ColoredWord extends StatelessWidget {
 
     final baseBackground =
         grammarResolved?.background ?? word.getBackgroundColor(colorMode);
-    final baseForeground = grammarResolved?.foreground ?? word.getColor(colorMode);
+    final baseForeground =
+        grammarResolved?.foreground ?? word.getColor(colorMode);
 
     // READ-WORDSTYLE-001: kiểu hiển thị do người dùng chọn ở Cài đặt.
     //  • fill      = nền màu (mặc định cũ)
@@ -545,9 +579,8 @@ class _ColoredWord extends StatelessWidget {
     final bgColor = selected
         ? const Color(0xFF2196F3).withValues(alpha: isAnchor ? 0.45 : 0.30)
         : (filled ? baseBackground : Colors.transparent);
-    final textColor = selected && grammarResolved == null
-        ? Colors.white
-        : baseForeground;
+    final textColor =
+        selected && grammarResolved == null ? Colors.white : baseForeground;
     final decoration = !selected && (underlined || hasNestedUnderline)
         ? TextDecoration.underline
         : null;
@@ -600,6 +633,7 @@ class _ColoredWord extends StatelessWidget {
               word.word,
               style: TextStyle(
                 fontSize: fontSize,
+                fontFamily: fontFamily,
                 color: textColor,
                 fontWeight: grammarResolved?.fontWeight ??
                     (hasDifficulty || word.isSaved
@@ -609,9 +643,10 @@ class _ColoredWord extends StatelessWidget {
                 decorationColor: decorationColor,
                 decorationThickness:
                     decoration != null ? (underlined ? 1.6 : 2) : null,
-                height: 1.6,
+                height: lineHeight,
               ),
             ),
+            if (ipa != null) ReadWordIpa(span: ipa!),
             if (showModeDetails &&
                 colorMode != ColorMode.none &&
                 _colorModeDetailLabel(word, colorMode).isNotEmpty)

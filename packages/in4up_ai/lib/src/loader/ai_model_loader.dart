@@ -9,6 +9,8 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'model_copy_cancel_token.dart';
+
 /// Kết quả load model
 class ModelLoadResult {
   final bool success;
@@ -228,15 +230,23 @@ class AiModelLoader {
   /// Cho user chọn file .gguf thủ công
   /// Gọi khi user nhấn nút "Import Model"
   /// [onCopyProgress]: 0.0–1.0 trong lúc copy file vào app directory.
-  Future<ModelLoadResult> importModelFromUser(
-      {void Function(double progress)? onCopyProgress}) async {
+  /// [cancelToken]: PSRC-23 — nút Huỷ khi đang copy (kiểm tra giữa các chunk).
+  Future<ModelLoadResult> importModelFromUser({
+    void Function(double progress)? onCopyProgress,
+    ModelCopyCancelToken? cancelToken,
+    void Function()? onTransferComplete,
+  }) async {
+    Directory? stagingDir;
+    var keepStaging = false;
     try {
+      cancelToken?.throwIfCancelled();
       final result = await FilePicker.pickFiles(
         type: FileType.any,
         allowMultiple: false,
         dialogTitle: 'Chọn file AI Model (.gguf)',
       );
 
+      cancelToken?.throwIfCancelled();
       if (result == null || result.files.isEmpty) {
         return const ModelLoadResult(
           success: false,
@@ -278,18 +288,24 @@ class AiModelLoader {
       // Copy vào Documents để an toàn (tránh permission issues trên iOS).
       // Copy theo chunk để UI báo tiến độ (file GGUF thường 1–2GB).
       final docsDir = await getApplicationDocumentsDirectory();
-      final destPath = '${docsDir.path}/ai_models/${file.name}';
+      final modelDir = Directory('${docsDir.path}/ai_models');
+      await modelDir.create(recursive: true);
+      cancelToken?.throwIfCancelled();
+      stagingDir = await modelDir.createTemp('import_');
+      final destPath = '${stagingDir.path}/${file.name}';
       final destFile = File(destPath);
-      await destFile.parent.create(recursive: true);
       await _copyFileWithProgress(
         src: File(filePath),
         dest: destFile,
         onProgress: onCopyProgress,
+        cancelToken: cancelToken,
       );
 
-      // Lưu path để dùng lần sau
       final prefs = await SharedPreferences.getInstance();
+      cancelToken?.throwIfCancelled();
+      onTransferComplete?.call(); // No cancellation once persistence begins.
       await prefs.setString(AiModelConfig._prefKeyModelPath, destPath);
+      keepStaging = true;
 
       // FIX 251e (bisect R5, CI 32789239752): bản 01a02a4a đặt tên
       // `final result` lần 2 trong cùng scope — đụng tên với
@@ -304,12 +320,23 @@ class AiModelLoader {
       await _rememberFileSize();
 
       return loadResult;
+    } on ModelCopyCancelledException {
+      // PSRC-23: user bấm Huỷ — file đích dở dang đã bị copy helper xoá.
+      return const ModelLoadResult(
+        success: false,
+        source: ModelSource.none,
+        errorMessage: 'Đã huỷ copy model',
+      );
     } catch (e) {
       return ModelLoadResult(
         success: false,
         source: ModelSource.none,
         errorMessage: 'Lỗi import: $e',
       );
+    } finally {
+      if (!keepStaging && stagingDir != null && await stagingDir.exists()) {
+        await stagingDir.delete(recursive: true);
+      }
     }
   }
 
@@ -318,13 +345,21 @@ class AiModelLoader {
   /// Download model từ URL trực tiếp (HuggingFace/GitHub release/...).
   /// Dùng cho "Tải về" trong trung tâm model. Chỉ chạy trên WiFi (model lớn).
   /// [expectedMd5] optional — verify sau tải, fail thì xóa file.
+  /// [cancelToken]: PSRC-23 — nút Huỷ khi đang tải (kiểm tra giữa các chunk).
   Future<ModelLoadResult> downloadModel({
     required String url,
     String? fileName,
     String? expectedMd5,
     void Function(double progress)? onProgress,
+    ModelCopyCancelToken? cancelToken,
+    void Function()? onTransferComplete,
   }) async {
+    Directory? stagingDir;
+    var keepStaging = false;
+    final client = http.Client();
+    cancelToken?.whenCancelled.then((_) => client.close());
     try {
+      cancelToken?.throwIfCancelled();
       final uri = Uri.tryParse(url.trim());
       if (uri == null || !uri.isAbsolute || !url.trim().isNotEmpty) {
         return const ModelLoadResult(
@@ -360,26 +395,30 @@ class AiModelLoader {
               : AiModelConfig.defaultModelFileName);
 
       final docsDir = await getApplicationDocumentsDirectory();
-      final destPath = '${docsDir.path}/ai_models/$targetName';
+      final modelDir = Directory('${docsDir.path}/ai_models');
+      await modelDir.create(recursive: true);
+      cancelToken?.throwIfCancelled();
+      stagingDir = await modelDir.createTemp('download_');
+      final destPath = '${stagingDir.path}/$targetName';
       final destFile = File(destPath);
-      await destFile.parent.create(recursive: true);
 
-      // Download với progress
       final request = http.Request('GET', uri);
-      final response = await http.Client().send(request);
-
+      final response = await client.send(request);
+      cancelToken?.throwIfCancelled();
       final totalBytes = response.contentLength ?? 0;
       var downloadedBytes = 0;
-
-      final sink = destFile.openWrite();
-      await response.stream.forEach((chunk) {
-        sink.add(chunk);
-        downloadedBytes += chunk.length;
-        if (totalBytes > 0) {
-          onProgress?.call(downloadedBytes / totalBytes);
+      final output = await destFile.open(mode: FileMode.write);
+      try {
+        await for (final chunk in response.stream) {
+          cancelToken?.throwIfCancelled();
+          await output.writeFrom(chunk);
+          downloadedBytes += chunk.length;
+          if (totalBytes > 0) onProgress?.call(downloadedBytes / totalBytes);
         }
-      });
-      await sink.close();
+        cancelToken?.throwIfCancelled();
+      } finally {
+        await output.close();
+      }
 
       // Verify MD5 nếu có
       if (expectedMd5 != null && expectedMd5.isNotEmpty) {
@@ -405,9 +444,11 @@ class AiModelLoader {
         );
       }
 
-      // Lưu path để dùng lần sau
       final prefs = await SharedPreferences.getInstance();
+      cancelToken?.throwIfCancelled();
+      onTransferComplete?.call();
       await prefs.setString(AiModelConfig._prefKeyModelPath, destPath);
+      keepStaging = true;
 
       final result = ModelLoadResult(
         success: true,
@@ -422,35 +463,39 @@ class AiModelLoader {
       return ModelLoadResult(
         success: false,
         source: ModelSource.none,
-        errorMessage: 'Download thất bại: $e',
+        errorMessage: cancelToken?.isCancelled == true
+            ? 'Đã huỷ tải model'
+            : 'Download thất bại: $e',
       );
+    } finally {
+      client.close();
+      if (!keepStaging && stagingDir != null && await stagingDir.exists()) {
+        await stagingDir.delete(recursive: true);
+      }
     }
   }
 
-  /// Copy file theo chunk (8MB) kèm tiến độ — cho import model lớn.
+  /// Copy file theo chunk kèm tiến độ — cho import model lớn.
+  /// PSRC-23: uỷ thác sang [copyFileWithProgress] thuần (kiểm tra huỷ giữa
+  /// các chunk, xoá file đích dở dang khi huỷ). Giữ wrapper để không đổi
+  /// call-site cũ.
   Future<void> _copyFileWithProgress({
     required File src,
     required File dest,
     void Function(double progress)? onProgress,
+    ModelCopyCancelToken? cancelToken,
   }) async {
-    final total = await src.length();
     // FIX 251e (bisect R3/R4, CI 32788713417 + 32788973887): bản 01a02a4a
     // gọi `rs.read(buffer, ...)` — không tồn tại: `File.openRead()` trả
     // Stream<List<int>> (không phải RandomAccessFile). Copy theo stream —
     // cùng API đã được chứng minh ở downloadModel bên dưới (openRead stream
     // + openWrite IOSink).
-    var copied = 0;
-    final sink = dest.openWrite();
-    try {
-      await for (final chunk in src.openRead()) {
-        sink.add(chunk);
-        copied += chunk.length;
-        if (total > 0) onProgress?.call(copied / total);
-      }
-    } finally {
-      await sink.close();
-    }
-    onProgress?.call(1.0);
+    await copyFileWithProgress(
+      src: src,
+      dest: dest,
+      onProgress: onProgress,
+      cancelToken: cancelToken,
+    );
   }
 
   /// Kiểm tra magic header "GGUF" (4 byte đầu) của file model.

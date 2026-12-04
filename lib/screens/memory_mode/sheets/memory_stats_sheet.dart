@@ -1,6 +1,7 @@
 // lib/screens/memory_mode/sheets/memory_stats_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import '../models/memory_stage.dart';
 import '../models/memory_stats.dart';
@@ -13,11 +14,14 @@ class MemoryStatsSheet extends StatelessWidget {
 
   static void show(BuildContext context, {required MemoryStats stats}) {
     HapticFeedback.mediumImpact();
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => MemoryStatsSheet(stats: stats),
+      builder: (_) => SafeArea(
+        top: false,
+        child: MemoryStatsSheet(stats: stats),
+      ),
     );
   }
 
@@ -27,9 +31,12 @@ class MemoryStatsSheet extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.8,
       ),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0D0D1A),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceModal,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(color: AppColors.borderSubtle),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -41,7 +48,7 @@ class MemoryStatsSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[700],
+                color: AppColors.textMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -355,7 +362,7 @@ class _CompletionCircle extends StatelessWidget {
                     ),
                     Text(
                       context.uiText('$reviewedToday/$dueToday'),
-                      style: TextStyle(color: Colors.grey[600], fontSize: 10),
+                      style: TextStyle(color: Colors.grey[600], fontSize: 11),
                     ),
                   ],
                 ),

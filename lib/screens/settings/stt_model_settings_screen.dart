@@ -3,9 +3,11 @@
 // ensurePluginModelFile align ggml-<level>.bin với model manager đã verify
 // (packages/in4up_stt — ngoài paths của app_analyze.yml).
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:just_audio/just_audio.dart';
 import 'package:file_picker/file_picker.dart' as fp; // cho FilePicker
 import 'package:path_provider/path_provider.dart';
 // FIX nghiệm thu 251e (2026-08-25): bỏ import googleapis/analytics (auto-import
@@ -24,7 +26,6 @@ import 'package:in4up_stt/tts/piper_voice_catalog.dart';
 import 'package:in4up_stt/tts/sherpa_piper_tts_core.dart';
 
 import '../../features/tts/piper_voice_prefs.dart';
-import '../../features/tts/tts_service.dart';
 import '../../features/screen_translate/screen_translate_card.dart';
 import '../../features/translation/translation_toolbar.dart';
 import '../../features/translation/translation_service.dart';
@@ -33,16 +34,33 @@ import '../../services/battery_optimization_service.dart';
 import '../../services/saf_model_folder_service.dart';
 
 import 'ai_providers_screen.dart';
+import 'whisper_runtime_card.dart';
+import 'asr_unsupported_layout_text.dart';
 
 import '../../core/language/app_language.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_glass.dart';
+import '../../core/theme/app_radius.dart';
 
 class SttModelSettingsScreen extends StatelessWidget {
   const SttModelSettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: AppBar kính jade + nền thủy triều khi bật gương.
+    final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
       appBar: AppBar(
+        backgroundColor:
+            glassOn ? Colors.transparent : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -65,121 +83,177 @@ class SttModelSettingsScreen extends StatelessWidget {
           ],
         ),
         // SETTINGS-UI-COMPACT-001: 2 ghi chú chỉ-để-đọc (tải khi bấm / pin)
-        // không còn chiếm 2 thẻ lớn giữa danh sách — gom vào 1 sheet sau nút
-        // "!" ở góc. Pin vẫn hiện icon trạng thái (cam = chưa cấp quyền).
+        // không chiếm 2 thẻ lớn giữa danh sách — gom vào 1 sheet sau nút "!".
+        //
+        // BATTERY-OPT-001 (owner 2026-11-09): BỎ icon pin trên AppBar.
+        // Trước đây màn này có 2 tín hiệu về pin (icon cam trên AppBar + thẻ
+        // pin trong sheet) ⇒ cùng với thông báo lúc mở app, người dùng gặp
+        // nhiều chỗ nói về pin. Nay chỉ còn MỘT chỗ: thẻ pin trong sheet "!"
+        // (xem `_BatteryOptimizationCard`), và nó mở thẳng màn tối ưu pin của
+        // hệ thống.
         actions: const [
-          _BatteryStatusAction(),
           _InfoSheetButton(),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          _LanguageSettingCard(),
-          const SizedBox(height: 8),
-          // WP0 (API-001): entry tới màn Server & API (cloud / LAN) — tầng
-          // API tuỳ chọn BYOK, tắt mặc định, offline-first giữ nguyên.
-          Card(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.dns_outlined,
-                  color: Colors.deepPurpleAccent),
-              title: Text(
-                  AppLocalizations.of(context).aiProvidersEntryTitle),
-              subtitle: Text(
-                  AppLocalizations.of(context).aiProvidersEntrySubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const AiProvidersScreen()),
-                );
-              },
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            _LanguageSettingCard(),
+            const SizedBox(height: 8),
+            // WP0 (API-001): entry tới màn Server & API (cloud / LAN) — tầng
+            // API tuỳ chọn BYOK, tắt mặc định, offline-first giữ nguyên.
+            Card(
+              color: AppColors.surfaceElevated,
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.cardBorder,
+                side: BorderSide(
+                  color: AppColors.accentPrimary.withValues(alpha: 0.42),
+                ),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.accentPrimary.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.dns_rounded,
+                    color: AppColors.accentPrimary,
+                  ),
+                ),
+                title: Text(
+                  AppLocalizations.of(context).aiProvidersEntryTitle,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    AppLocalizations.of(context).aiProvidersEntrySubtitle,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textSecondary,
+                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AiProvidersScreen(),
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          // ── 1. Whisper ─────────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.graphic_eq_rounded,
-            color: Colors.deepPurpleAccent,
-            title: context.uiText('Whisper — bóc băng audio thành chữ'),
-            subtitle: context.uiText(
-              '2 dòng model: đa ngôn ngữ (99 ngôn ngữ) và English-only (.en)',
+            const SizedBox(height: 8),
+            // ── 1. Whisper ─────────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.graphic_eq_rounded,
+              color: Colors.deepPurpleAccent,
+              title: context.uiText('Whisper — bóc băng audio thành chữ'),
+              subtitle: context.uiText(
+                '2 dòng model: đa ngôn ngữ (99 ngôn ngữ) và English-only (.en)',
+              ),
+              initiallyExpanded: true,
+              // KHÔNG `const`: điều kiện `if (...)` trong list const đòi hỏi hằng
+              // số biên dịch, còn `isSupported` đọc `Platform.isAndroid`.
+              children: [
+                // WHISPER-CLI-WIN-001 (audit 1.29.0-Beta) — bộ chạy CLI
+                // (whisper-cli.exe + whisper.dll + ggml*.dll + SDL2.dll). Model
+                // .bin KHÔNG đủ để chạy: thiếu whisper.dll thì Windows trả
+                // exit -1073741515 mà không in gì ra stderr.
+                if (WhisperRuntimeCard.isSupported) const WhisperRuntimeCard(),
+                const _WhisperSectionBody(),
+              ],
             ),
-            initiallyExpanded: true,
-            children: const [_WhisperSectionBody()],
-          ),
-          // ── 2. Parakeet ───────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.bolt_rounded,
-            color: Colors.amberAccent,
-            title: context.uiText('Parakeet — 25 ngôn ngữ châu Âu'),
-            subtitle: context.uiText(
-              'TDT 0.6B v3 int8 · ~670MB · offline (không có tiếng Việt)',
+            // ── 2. Parakeet ───────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.bolt_rounded,
+              color: Colors.amberAccent,
+              title: context.uiText('Parakeet — 25 ngôn ngữ châu Âu'),
+              subtitle: context.uiText(
+                'TDT 0.6B v3 int8 · ~670MB · offline (không có tiếng Việt)',
+              ),
+              children: const [
+                _SherpaAsrCard(profileIds: [kParakeetProfileId]),
+              ],
             ),
-            children: const [
-              _SherpaAsrCard(profileIds: [kParakeetProfileId]),
-            ],
-          ),
-          // ── 3. Zipformer (live STT) ────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.sensors_rounded,
-            color: Colors.tealAccent,
-            title: context.uiText('Zipformer — nhận diện trực tiếp'),
-            subtitle: context.uiText(
-              'Tiếng Việt (offline + VAD) · English (streaming)',
+            // ── 3. Zipformer (live STT) ────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.sensors_rounded,
+              color: Colors.tealAccent,
+              title: context.uiText('Zipformer — nhận diện trực tiếp'),
+              subtitle: context.uiText(
+                'Tiếng Việt (offline + VAD) · English (streaming)',
+              ),
+              children: const [
+                _SherpaAsrCard(profileIds: [
+                  'asr-vi-30M-int8',
+                  'asr-en-20M-streaming-int8',
+                ]),
+              ],
             ),
-            children: const [
-              _SherpaAsrCard(profileIds: [
-                'asr-vi-30M-int8',
-                'asr-en-20M-streaming-int8',
-              ]),
-            ],
-          ),
-          // ── 4. VAD ─────────────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.hearing_rounded,
-            color: Colors.lightGreenAccent,
-            title: context.uiText('Silero VAD — lọc khoảng lặng'),
-            subtitle: context.uiText('Tạo lời file dài nhanh, không đơ UI'),
-            children: const [_SileroVadCard()],
-          ),
-          // ── 5. Piper TTS ───────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.record_voice_over_rounded,
-            color: Colors.cyanAccent,
-            title: context.uiText('Piper TTS — đọc chữ offline'),
-            subtitle: context.uiText('Giọng neural cho cabin & tab Đọc'),
-            children: const [_PiperModelCard()],
-          ),
-          // ── 6. Gemma ───────────────────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.smart_toy_outlined,
-            color: Colors.lightBlueAccent,
-            title: context.uiText('Gemma — AI Chat offline'),
-            subtitle: context.uiText('File .gguf, chạy trên máy'),
-            children: const [_GemmaChatModelCard()],
-          ),
-          // ── 7. Dịch offline/online ─────────────────────────────────────
-          _SettingsSection(
-            icon: Icons.translate_rounded,
-            color: Colors.teal,
-            title: context.uiText('Dịch offline & online — Hy-MT & ML Kit'),
-            subtitle: context.uiText('Dùng chung cho tab Đọc, Dịch Cabin, PDF'),
-            children: const [_TranslationModelSettingsCard()],
-          ),
-          // ── 8. Dịch màn hình (Android) ─────────────────────────────────
-          _SettingsSection(
-            icon: Icons.bubble_chart_outlined,
-            color: Colors.lightBlue,
-            title: context.uiText('Dịch màn hình — bong bóng nổi'),
-            subtitle: context.uiText('Chỉ Android · cần quyền chụp màn hình'),
-            children: const [ScreenTranslateCard()],
-          ),
-          const SizedBox(height: 16),
-        ],
+            // ── 4. VAD ─────────────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.hearing_rounded,
+              color: Colors.lightGreenAccent,
+              title: context.uiText('Silero VAD — lọc khoảng lặng'),
+              subtitle: context.uiText('Tạo lời file dài nhanh, không đơ UI'),
+              children: const [_SileroVadCard()],
+            ),
+            // ── 5. Piper TTS ───────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.record_voice_over_rounded,
+              color: Colors.cyanAccent,
+              title: context.uiText('Piper TTS — đọc chữ offline'),
+              subtitle: context.uiText('Giọng neural cho cabin & tab Đọc'),
+              children: const [_PiperModelCard()],
+            ),
+            // ── 6. Gemma ───────────────────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.smart_toy_outlined,
+              color: Colors.lightBlueAccent,
+              title: context.uiText('Gemma — AI Chat offline'),
+              subtitle: context.uiText('File .gguf, chạy trên máy'),
+              children: const [_GemmaChatModelCard()],
+            ),
+            // ── 7. Dịch offline/online ─────────────────────────────────────
+            _SettingsSection(
+              icon: Icons.translate_rounded,
+              color: Colors.teal,
+              title: context.uiText('Dịch offline & online — Hy-MT & ML Kit'),
+              subtitle: context.uiText('Dùng chung cho tab Đọc, Dịch Cabin, PDF'),
+              children: const [_TranslationModelSettingsCard()],
+            ),
+            // ── 8. Dịch màn hình (Android) ─────────────────────────────────
+            _SettingsSection(
+              icon: Icons.bubble_chart_outlined,
+              color: Colors.lightBlue,
+              title: context.uiText('Dịch màn hình — bong bóng nổi'),
+              subtitle: context.uiText('Chỉ Android · cần quyền chụp màn hình'),
+              children: const [ScreenTranslateCard()],
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
@@ -200,61 +274,18 @@ class _InfoSheetButton extends StatelessWidget {
   }
 }
 
-/// Icon trạng thái quyền "Dừng tối ưu pin" ngay trên AppBar.
-///
-/// Xanh = đã cấp (chỉ còn là thông tin), cam = chưa cấp → bấm mở đúng sheet
-/// để cấp quyền. Không còn thẻ pin chiếm chỗ khi mọi thứ đã ổn.
-class _BatteryStatusAction extends StatefulWidget {
-  const _BatteryStatusAction();
-
-  @override
-  State<_BatteryStatusAction> createState() => _BatteryStatusActionState();
-}
-
-class _BatteryStatusActionState extends State<_BatteryStatusAction> {
-  bool? _granted;
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    if (!BatteryOptimizationService.isSupported) return;
-    final ok = await BatteryOptimizationService.isIgnoringBatteryOptimizations();
-    if (mounted) setState(() => _granted = ok);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!BatteryOptimizationService.isSupported || _granted == null) {
-      return const SizedBox.shrink();
-    }
-    final granted = _granted!;
-    return IconButton(
-      icon: Icon(
-        granted ? Icons.battery_full_rounded : Icons.battery_alert_rounded,
-      ),
-      color: granted ? Colors.greenAccent : Colors.orangeAccent,
-      tooltip: context.uiText(
-        granted
-            ? 'Pin: đã bỏ giới hạn tối ưu pin'
-            : 'Pin: chưa bỏ giới hạn tối ưu pin — có thể dừng model khi chạy ngầm',
-      ),
-      onPressed: () => showModelInfoSheet(context),
-    );
-  }
-}
-
-/// Mở sheet thông tin/lưu ý dùng chung cho nút "!" và icon pin.
+/// Mở sheet thông tin/lưu ý — cửa DUY NHẤT tới phần quyền pin.
 Future<void> showModelInfoSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => const _ModelInfoSheet(),
+    backgroundColor: AppColors.surfaceModal,
+    builder: (_) => const SafeArea(
+      top: false,
+      child: _ModelInfoSheet(),
+    ),
   );
 }
 
@@ -418,13 +449,30 @@ class _BatteryOptimizationCard extends StatefulWidget {
       _BatteryOptimizationCardState();
 }
 
-class _BatteryOptimizationCardState extends State<_BatteryOptimizationCard> {
+class _BatteryOptimizationCardState extends State<_BatteryOptimizationCard>
+    with WidgetsBindingObserver {
   bool? _granted;
 
   @override
   void initState() {
     super.initState();
+    // BATTERY-OPT-001: khi user bấm "Cho phép" app mở THẲNG màn tối ưu pin của
+    // hệ thống (không còn dialog riêng), rồi họ tự bật rồi quay lại. Phải
+    // nghe vòng đời để cập nhật trạng thái khi quay lại — nếu không thẻ vẫn
+    // hiện "Chưa cho phép" dù đã bật.
+    WidgetsBinding.instance.addObserver(this);
     _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
   }
 
   Future<void> _refresh() async {
@@ -467,7 +515,7 @@ class _BatteryOptimizationCardState extends State<_BatteryOptimizationCard> {
             ? const Icon(Icons.check_circle, color: Colors.green)
             : FilledButton(
                 onPressed: () async {
-                  await BatteryOptimizationService.requestWithDialog(context);
+                  await BatteryOptimizationService.requestPermission(context);
                   await _refresh();
                 },
                 child: Text(context.uiText('Cho phép')),
@@ -610,7 +658,7 @@ class _ModelCard extends StatelessWidget {
                                   child: Text(
                                     context.uiText('English-only'),
                                     style: const TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 11,
                                       color: Colors.lightBlueAccent,
                                     ),
                                   ),
@@ -635,7 +683,7 @@ class _ModelCard extends StatelessWidget {
                 if (info.isDownloading) ...[
                   LinearProgressIndicator(
                     value: info.downloadProgress,
-                    backgroundColor: Colors.grey.shade800,
+                    backgroundColor: AppColors.textMuted,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1053,7 +1101,7 @@ class _SileroVadCardState extends State<_SileroVadCard> {
                 if (info.isDownloading) ...[
                   LinearProgressIndicator(
                     value: info.downloadProgress,
-                    backgroundColor: Colors.grey.shade800,
+                    backgroundColor: AppColors.textMuted,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1239,11 +1287,16 @@ class _PiperModelCardState extends State<_PiperModelCard> {
                         voice: v,
                         onDelete: () => _manager.deletePiperVoice(v.name),
                         onSelect: () async {
-                          final lang = SherpaPiperTtsCore.langFromVoiceName(
-                              v.name);
+                          // PSRC-230 — ngôn ngữ lấy từ config giọng nếu có
+                          // (`<name>.onnx.json`), và KHÔNG ghi vào
+                          // `TtsService._selectedVoiceId` dùng chung: giọng
+                          // Piper thuộc kho riêng theo ngôn ngữ, ghi chung thì
+                          // câu ngôn ngữ khác cũng bị đọc bằng giọng này.
+                          final lang = v.languageCode.isNotEmpty
+                              ? v.languageCode
+                              : SherpaPiperTtsCore.langFromVoiceName(v.name);
                           await PiperVoicePrefs.instance
                               .setVoiceForLang(lang, v.name);
-                          TtsService().configure(voiceId: v.name);
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -1263,7 +1316,7 @@ class _PiperModelCardState extends State<_PiperModelCard> {
                 if (info.isDownloading) ...[
                   LinearProgressIndicator(
                     value: info.downloadProgress,
-                    backgroundColor: Colors.grey.shade800,
+                    backgroundColor: AppColors.textMuted,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1456,36 +1509,15 @@ class _PiperModelCardState extends State<_PiperModelCard> {
   }
 
   Future<void> _downloadPiperBundle(BuildContext context) async {
-    const en = SherpaModelManager.defaultPiperVoice;
-    const enLessac = 'en_US-lessac-medium';
-    const vi = 'vi_VN-vais1000-medium';
-
-    final voice = await showDialog<String>(
+    // PSRC-252 — một nơi chọn giọng duy nhất (bản cũ có SimpleDialog 3 giọng
+    // CHÈA NGANG sheet đầy đủ → người dùng không thấy các ngôn ngữ mới).
+    final voice = await showAppGlassModalSheet<String>(
       context: context,
-      builder: (_) => SimpleDialog(
-        title: const Text('Tải giọng Piper (~75MB, tự cài)'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, en),
-            child: const Text('en_US-libritts_r-medium (Anh, nữ)'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, enLessac),
-            child: const Text('en_US-lessac-medium (Anh, nữ)'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, vi),
-            child: const Text('vi_VN-vais1000-medium (Việt, nữ)'),
-          ),
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: Text(
-              'App tự tải, giải nén và cài. Giữ Wi-Fi, đợi thanh tiến độ xong '
-              'là dùng được — không cần giải nén tay.',
-              style: TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-          ),
-        ],
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceModal,
+      builder: (_) => const SafeArea(
+        top: false,
+        child: _PiperVoiceDownloadSheet(),
       ),
     );
     if (voice == null || !mounted) return;
@@ -1529,15 +1561,59 @@ class _PiperModelCardState extends State<_PiperModelCard> {
 }
 
 class _PiperVoiceDownloadSheet extends StatefulWidget {
-  const _PiperVoiceDownloadSheet();
+  const _PiperVoiceDownloadSheet({super.key});
 
   @override
   State<_PiperVoiceDownloadSheet> createState() =>
       _PiperVoiceDownloadSheetState();
 }
 
+/// PSRC-252 — danh sách ưu tiên được render DẠNG GỘP: mỗi ngôn ngữ là một
+/// dòng với số giọng; chỉ khi bấm mũi tên mới hiện từng model. Người dùng
+/// không bị dội ~40 dòng model ngay lần đầu mở Cài đặt.
 class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
   bool _showMore = false;
+  final AudioPlayer _previewPlayer = AudioPlayer();
+  int _previewRequest = 0;
+
+  @override
+  void dispose() {
+    _previewRequest++;
+    unawaited(_previewPlayer.dispose());
+    super.dispose();
+  }
+
+  Future<void> _preview(PiperVoiceOffer voice) async {
+    final request = ++_previewRequest;
+    try {
+      await _previewPlayer.stop();
+      if (!mounted || request != _previewRequest) return;
+      await _previewPlayer.setUrl(voice.hfSampleUrl);
+      if (!mounted || request != _previewRequest) return;
+      await _previewPlayer.play();
+    } catch (_) {
+      if (!mounted || request != _previewRequest) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.uiText('Không có mẫu nghe hoặc không kết nối được.')),
+      ));
+    }
+  }
+
+  final Map<String, ExpansionTileController> _languageTiles = {};
+  String? _sriLankaChoice;
+
+  static const _priorityNote =
+      'Chọn ngôn ngữ trước, sau đó mở ra để chọn giọng. Dung lượng tính theo '
+      'file model, không phải RAM cần để chạy.';
+  // PSRC-260 — Sinhala/Tamil/Burmese KHÔNG có model Piper tải thật: không
+  // dựng chúng thành lựa chọn nổi bật ở đầu sheet, chỉ ghi chú gọn ở cuối.
+  static const _noNativeVoice =
+      'Piper chưa có giọng bản xứ cho các ngôn ngữ dưới đây (khảo sát '
+      'rhasspy/piper-voices 2026-11). Hãy dùng Edge TTS/giọng hệ thống, hoặc '
+      'tự import model tương thích — đừng tải nhầm giọng của ngôn ngữ khác.';
+  static const _sriLankaNote =
+      'Sri Lanka là quốc gia, không phải tên ngôn ngữ. Hãy chọn cụ thể: '
+      'Sinhala, Tamil hoặc English.';
 
   @override
   Widget build(BuildContext context) {
@@ -1552,28 +1628,32 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: ListView(
+            key: const Key('piper-voice-download-sheet'),
             controller: scroll,
             children: [
               Text(
-                context.uiText('Download Piper voice (~75MB, auto-install)'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
+                context.uiText('Tải giọng Piper (tự cài)'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const SizedBox(height: 6),
               Text(
-                context.uiText(
-                  'Priority: Vietnamese, English, Chinese, Hindi. '
-                  'More languages below. Source: HuggingFace rhasspy/piper-voices '
-                  '(k2-fsa bundle first). Sinhala is not in this catalog yet.',
-                ),
+                context.uiText(_priorityNote),
                 style: TextStyle(fontSize: 12, color: Colors.grey[500]),
               ),
+              TextButton.icon(
+                onPressed: () { _previewRequest++; _previewPlayer.stop(); },
+                icon: const Icon(Icons.stop),
+                label: Text(context.uiText('Dừng mẫu nghe')),
+              ),
+              Text(context.uiText('Nghe thử cần mạng; một số giọng không có mẫu.'),
+                  style: TextStyle(fontSize: 11, color: Colors.grey[500])),
               const SizedBox(height: 12),
+              _buildSriLankaChooser(context),
+              const SizedBox(height: 4),
               ..._groupTiles(context, featured),
               const SizedBox(height: 8),
               TextButton.icon(
+                key: const Key('piper-voice-show-more'),
                 onPressed: () => setState(() => _showMore = !_showMore),
                 icon: Icon(
                   _showMore ? Icons.expand_less : Icons.expand_more,
@@ -1581,11 +1661,23 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
                 ),
                 label: Text(
                   context.uiText(
-                    _showMore ? 'Hide extra languages' : 'Show more languages',
+                    _showMore ? 'Ẩn ngôn ngữ khác' : 'Xem thêm ngôn ngữ',
                   ),
                 ),
               ),
               if (_showMore) ..._groupTiles(context, extra),
+              const SizedBox(height: 8),
+              Text(
+                context.uiText(
+                  'Nguồn model: HuggingFace rhasspy/piper-voices '
+                  '(k2-fsa bundle trước, HuggingFace sau).',
+                ),
+                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              ),
+              // PSRC-260 — ngôn ngữ chưa có giọng tải thật (Sinhala/Tamil/…)
+              // chỉ là MỘT ghi chú gập ở CUỐI, không còn là chip nổi bật trên
+              // đầu như bản cũ.
+              _buildUnavailableNote(context),
             ],
           ),
         );
@@ -1593,41 +1685,167 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
     );
   }
 
-  List<Widget> _groupTiles(BuildContext context, List<PiperVoiceOffer> voices) {
-    final byLang = <String, List<PiperVoiceOffer>>{};
-    for (final v in voices) {
-      byLang.putIfAbsent(v.languageCode, () => []).add(v);
-    }
-    final out = <Widget>[];
-    for (final entry in byLang.entries) {
-      out.add(
-        Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 4),
-          child: Text(
-            context.uiText('${entry.value.first.languageLabelEn} (${entry.key})'),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF80CBC4),
-            ),
-          ),
+  /// PSRC-260: Sinhala/Tamil/Burmese… KHÔNG có giọng Piper tải thật. Thay vì
+  /// cụm chip nổi bật ở ĐẦU sheet (bản cũ — khiến Sinhala trông như một lựa
+  /// chọn tải được và lốm hơn cả ngôn ngữ dùng được), các ngôn ngữ này chỉ
+  /// hiện trong MỘT ghi chú gập ở CUỐI: đủ để giải thích, không gợi tải nhầm.
+  /// Danh sách lấy từ [PiperVoiceCatalog.unavailableLanguages] — nguồn sự
+  /// kiện duy nhất, không hardcode tên ngôn ngữ trong UI.
+  Widget _buildUnavailableNote(BuildContext context) {
+    final unavailable = PiperVoiceCatalog.unavailableLanguages;
+    if (unavailable.isEmpty) return const SizedBox.shrink();
+    return Theme(
+      // Bỏ vạch kẻ của ExpansionTile để ghi chú gọn, không như một mục chính.
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        key: const Key('piper-unavailable-note'),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding:
+            const EdgeInsets.only(left: 8, right: 8, bottom: 8),
+        leading: Icon(Icons.info_outline, size: 16, color: Colors.grey[500]),
+        title: Text(
+          context.uiText('Ngôn ngữ Piper chưa có giọng bản xứ'),
+          style: TextStyle(fontSize: 12, color: Colors.grey[500]),
         ),
-      );
-      for (final v in entry.value) {
-        out.add(
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            title: Text(v.id, style: const TextStyle(fontSize: 13)),
-            subtitle: Text(
-              context.uiText('${v.speaker} · ${v.quality} · ~${v.approxSizeMB}MB'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              context.uiText(_noNativeVoice),
               style: TextStyle(fontSize: 11, color: Colors.grey[500]),
             ),
-            trailing: const Icon(Icons.download, size: 18),
-            onTap: () => Navigator.pop(context, v.id),
           ),
-        );
-      }
+          for (final lang in unavailable)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Row(
+                children: [
+                  Icon(Icons.block, size: 12, color: Colors.grey[600]),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${lang.languageLabelEn} (${lang.languageCode})',
+                      style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// PSRC-252: Sri Lanka cần xác định NGÔN NGỮ trước khi chọn model. Các nút
+  /// này chỉ lọc/đi tới nhóm tương ứng — KHÔNG tự coi "Sri Lanka" là một mã
+  /// ngôn ngữ và cũng không gán giọng tiếng khác cho Sinhala/Tamil.
+  Widget _buildSriLankaChooser(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.uiText('Sri Lanka — chọn ngôn ngữ cụ thể'),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              context.uiText(_sriLankaNote),
+              style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final choice in <String>['Sinhala', 'Tamil', 'English'])
+                  ActionChip(
+                    key: Key('piper-sri-lanka-$choice'),
+                    label: Text(context.uiText(choice)),
+                    onPressed: () {
+                      setState(() {
+                        _sriLankaChoice = choice;
+                        if (choice == 'English') _showMore = false;
+                      });
+                      // ExpansionTile mở bằng controller: đổi state rồi mới
+                      // gán initiallyExpanded sẽ KHÔNG mở tile đã tồn tại.
+                      if (choice == 'English') {
+                        _languageTiles['en_US']?.expand();
+                      }
+                    },
+                  ),
+              ],
+            ),
+            if (_sriLankaChoice != null &&
+                _sriLankaChoice != 'English')
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  context.uiText(_noNativeVoice),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _groupTiles(BuildContext context, List<PiperVoiceOffer> voices) {
+    final grouped = PiperVoiceCatalog.groupByLanguage(
+      voices,
+      languageCodes: PiperVoiceCatalog.priorityLanguageCodes,
+    );
+    final out = <Widget>[];
+    for (final entry in grouped.entries) {
+      final code = entry.key;
+      out.add(
+        ExpansionTile(
+          key: Key('piper-lang-$code'),
+          controller: _languageTiles.putIfAbsent(
+            code,
+            ExpansionTileController.new,
+          ),
+          leading: const Icon(Icons.record_voice_over, size: 18),
+          title: Text(
+            context.uiText(
+              '${entry.value.first.languageLabelEn} (${entry.key})',
+            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(
+            context.uiText('${entry.value.length} giọng'),
+            style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+          ),
+          children: [
+            for (final v in entry.value)
+              ListTile(
+                key: Key('piper-voice-${v.id}'),
+                dense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                title: Text(v.id, style: const TextStyle(fontSize: 12)),
+                subtitle: Text(
+                  context.uiText(
+                    '${v.speaker} · ${v.quality} · ~${v.approxSizeMB}MB',
+                  ),
+                  style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                ),
+                trailing: IconButton(
+                  key: Key('piper-preview-${v.id}'),
+                  tooltip: context.uiText('Nghe thử giọng'),
+                  icon: const Icon(Icons.play_circle_outline, size: 22),
+                  onPressed: () => _preview(v),
+                ),
+                onTap: () => Navigator.pop(context, v.id),
+              ),
+          ],
+        ),
+      );
     }
     return out;
   }
@@ -1710,7 +1928,7 @@ class _PiperVoiceRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade800),
+        border: Border.all(color: AppColors.textMuted),
       ),
       child: Row(
         children: [
@@ -1836,20 +2054,38 @@ class _GemmaChatModelCard extends StatelessWidget {
                     value: facade.importStage == AiImportStage.loading
                         ? null
                         : facade.importProgress,
-                    backgroundColor: Colors.grey.shade800,
+                    backgroundColor: AppColors.textMuted,
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    context.uiText(
-                      facade.importStage == AiImportStage.copying
-                          ? 'Đang copy model… '
-                              '${(facade.importProgress * 100).toStringAsFixed(0)}%'
-                          : facade.importStage == AiImportStage.downloading
-                              ? 'Đang tải model… '
-                                  '${(facade.importProgress * 100).toStringAsFixed(0)}%'
-                              : 'Đang nạp model vào bộ nhớ — có thể mất 1–2 phút',
-                    ),
-                    style: Theme.of(context).textTheme.bodySmall,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.uiText(
+                            facade.importStage == AiImportStage.copying
+                                ? 'Đang copy model… '
+                                    '${(facade.importProgress * 100).toStringAsFixed(0)}%'
+                                : facade.importStage ==
+                                        AiImportStage.downloading
+                                    ? 'Đang tải model… '
+                                        '${(facade.importProgress * 100).toStringAsFixed(0)}%'
+                                    : 'Đang nạp model vào bộ nhớ — có thể mất 1–2 phút',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      // PSRC-23: nút Huỷ khi đang copy/tải (không huỷ khi
+                      // loading/nạp vào RAM — giai đoạn đó không an toàn).
+                      if (facade.canCancelImport)
+                        TextButton.icon(
+                          icon: const Icon(Icons.cancel, size: 16),
+                          label: Text(context.uiText('Huỷ')),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.red,
+                          ),
+                          onPressed: facade.cancelImport,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -1961,10 +2197,77 @@ class _GemmaChatModelCard extends StatelessWidget {
         ],
       ),
     );
+    // Lấy URL TRƯỚC khi dispose — controller đã dispose thì không đọc tiếp.
+    final url = controller.text.trim();
     controller.dispose();
-    if (confirmed != true) return;
+    if (confirmed != true || url.isEmpty || !context.mounted) return;
 
-    final ok = await facade.downloadModel(controller.text);
+    // PSRC-253 bổ sung: hỏi máy chủ dung lượng FILE trước khi tải. Đây là số
+    // do HEAD báo, không phải RAM cần để chạy; nếu máy chủ không trả thì vẫn
+    // tải bình thường và để preflight sau tải kiểm tra file thật.
+    final probe = await facade.probeModelDownloadFit(url);
+    if (!context.mounted) return;
+    var confirmedRisk = false;
+    if (probe.hasSize) {
+      final verdict = facade.lastModelFitVerdict;
+      if (verdict?.isBlocked == true) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              context.uiText(
+                'Dung lượng tải vượt ngưỡng RAM đo được — đã chặn trước khi tải.',
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+      if (verdict?.needsConfirmation == true) {
+        final sizeLabel = formatAiDownloadSize(probe.contentLengthBytes!);
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: Text(context.uiText('Model lớn hơn ngưỡng gợi ý')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.uiText('Máy chủ báo dung lượng tải: $sizeLabel'),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  context.uiText(
+                    'Kích thước là số do máy chủ báo qua HEAD, chưa phải file '
+                    'trên máy. RAM đỉnh khi chạy vẫn chỉ là ước tính. Tải file '
+                    'lớn có thể tốn băng thông, pin và làm app chậm/nóng.',
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(context.uiText('Không')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(context.uiText('Vẫn tải')),
+              ),
+            ],
+          ),
+        );
+        if (ok != true || !context.mounted) return;
+        confirmedRisk = true;
+      }
+    }
+
+    final ok = await facade.downloadModel(
+      url,
+      userConfirmedRisk: confirmedRisk,
+      skipSizeProbe: true, // đã dò ở trên, không gọi HEAD lần hai.
+    );
+    if (!context.mounted) return;
     final modelNote =
         facade.modelFileName != null ? ' — ${facade.modelFileName}' : '';
     messenger.showSnackBar(
@@ -2179,7 +2482,7 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                               avatar: const Icon(Icons.language, size: 12),
                               label: Text(
                                 language.toUpperCase(),
-                                style: const TextStyle(fontSize: 10),
+                                style: const TextStyle(fontSize: 11),
                               ),
                             ),
                           if (profile.languages.length > 5)
@@ -2197,7 +2500,7 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                                 _showAllLanguages
                                     ? context.uiText('Thu gọn')
                                     : '+${profile.languages.length - 5}',
-                                style: const TextStyle(fontSize: 10),
+                                style: const TextStyle(fontSize: 11),
                               ),
                               onPressed: () => setState(
                                   () => _showAllLanguages = !_showAllLanguages),
@@ -2229,7 +2532,7 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                         value: info.downloadProgress > 0
                             ? info.downloadProgress
                             : null,
-                        backgroundColor: Colors.grey.shade800,
+                        backgroundColor: AppColors.textMuted,
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -2471,6 +2774,18 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
     SherpaAsrProfile profile,
     SherpaAsrImportResult result,
   ) {
+    // PSRC-34: bộ export NVIDIA NeMo / onnx-asr bị từ chối vì DẠNG ĐÓNG GÓI
+    // (không phải lỗi nhận diện, không phải thiếu file). Snackbar dài tự biến
+    // mất sau vài giây là ngõ cụt ⇒ dùng hộp thoại: nói rõ đã nhận ra file
+    // nào, vì sao không dùng được, và đưa luôn nút tải bộ app dùng được.
+    if (result.status == SherpaAsrImportStatus.unsupportedLayout) {
+      if (result.detail != null) {
+        debugPrint('⚠️ ASR import detail: ${result.detail}');
+      }
+      _showUnsupportedLayoutDialog(context, result);
+      return;
+    }
+
     final message = switch (result.status) {
       SherpaAsrImportStatus.imported =>
         context.uiText('✅ Đã import model ASR: ${profile.name}'),
@@ -2513,6 +2828,79 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
+  }
+
+  /// PSRC-34 — hộp thoại cho bộ export NVIDIA NeMo / onnx-asr.
+  ///
+  /// Chuỗi + quyết định nằm ở `asr_unsupported_layout_text.dart` (thuần, có
+  /// test). Nút tải đi qua [_handleDownload] — vẫn có bước xác nhận dung
+  /// lượng/Wi-Fi như khi bấm "Tải về" trên thẻ (chỉ tải khi người dùng bấm).
+  Future<void> _showUnsupportedLayoutDialog(
+    BuildContext context,
+    SherpaAsrImportResult result,
+  ) async {
+    final parakeet = AsrModelRouter.parakeetProfile;
+    final nextStep = asrLayoutNextStep(
+      hasParakeetProfile: parakeet != null,
+      installed:
+          parakeet != null && _manager.isAsrProfileInstalled(parakeet.id),
+      downloading:
+          parakeet != null && _manager.asrInfo.stateFor(parakeet.id).isDownloading,
+    );
+    final small = Theme.of(context).textTheme.bodySmall;
+
+    final wantsDownload = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.uiText(kAsrLayoutDialogTitle)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.uiText(kAsrLayoutWhatItIs)),
+              const SizedBox(height: 8),
+              Text(context.uiText(kAsrLayoutWhyNot)),
+              if (result.layoutFiles.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(context.uiText(kAsrLayoutFilesHeader), style: small),
+                // Tên file là dữ liệu của người dùng — hiện nguyên văn.
+                for (final name in result.layoutFiles)
+                  Text('• $name', style: small),
+              ],
+              if (nextStep != AsrLayoutNextStep.explainOnly) ...[
+                const SizedBox(height: 12),
+                Text(
+                  context.uiText(
+                    switch (nextStep) {
+                      AsrLayoutNextStep.alreadyInstalled =>
+                        kAsrLayoutAlreadyInstalled,
+                      AsrLayoutNextStep.downloading => kAsrLayoutDownloading,
+                      _ => asrLayoutDownloadOffer(parakeet?.approxSizeMB ?? 0),
+                    },
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Đóng'),
+          ),
+          if (nextStep == AsrLayoutNextStep.offerDownload)
+            ElevatedButton.icon(
+              icon: const Icon(Icons.download, size: 16),
+              label: Text(context.uiText(kAsrLayoutDownloadButton)),
+              onPressed: () => Navigator.pop(dialogContext, true),
+            ),
+        ],
+      ),
+    );
+    if (wantsDownload != true || parakeet == null || !mounted) return;
+    await _handleDownload(context, parakeet);
   }
 
   /// Import nhiều FILE model — PARAKEET-002.
@@ -2725,17 +3113,20 @@ class _TranslationModelSettingsCard extends StatelessWidget {
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () {
-                  showModalBottomSheet(
+                  showAppGlassModalSheet(
                     context: context,
-                    backgroundColor: const Color(0xFF1A1A2E),
+                    backgroundColor: AppColors.surfaceModal,
                     isScrollControlled: true,
                     useSafeArea: true,
                     shape: const RoundedRectangleBorder(
                       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                     ),
-                    builder: (ctx) => TranslationEngineSettingsSheet(
-                      service: TranslationService(),
-                      accentColor: Colors.teal,
+                    builder: (ctx) => SafeArea(
+                      top: false,
+                      child: TranslationEngineSettingsSheet(
+                        service: TranslationService(),
+                        accentColor: Colors.teal,
+                      ),
                     ),
                   );
                 },

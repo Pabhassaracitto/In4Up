@@ -27,6 +27,8 @@ on:
       # PARAKEET-002: giải nén .tar.bz2 theo luồng nằm trong packages/in4up_stt.
       - 'packages/in4up_stt/**'
       - 'windows/**'
+      - 'android/app/src/main/kotlin/com/in4up/cabin/**'
+      - 'android/app/src/main/res/values*/strings_cabin_audio.xml'
       - 'scripts/import_tipitaka.py'
       - '.gitmodules'
       - 'test/**'
@@ -42,6 +44,8 @@ on:
       # PARAKEET-002: giải nén .tar.bz2 theo luồng nằm trong packages/in4up_stt.
       - 'packages/in4up_stt/**'
       - 'windows/**'
+      - 'android/app/src/main/kotlin/com/in4up/cabin/**'
+      - 'android/app/src/main/res/values*/strings_cabin_audio.xml'
       - 'scripts/import_tipitaka.py'
       - '.gitmodules'
       - 'test/**'
@@ -95,6 +99,22 @@ jobs:
           path: analyze.log
           if-no-files-found: ignore
 
+      - name: Read IPA layout and gesture widget tests
+        id: read-ipa-tests
+        run: |
+          set +e
+          flutter test --no-pub test/read_mode/read_line_ipa_test.dart -r expanded > read_ipa_test.log 2>&1
+          code=$?
+          cat read_ipa_test.log
+          if [ "$code" -ne 0 ]; then
+            grep -E -m 12 -A7 'EXCEPTION CAUGHT|Failed to load|Error:|\[E\]$' read_ipa_test.log |
+              sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | fold -w 3500 |
+              while IFS= read -r part || [ -n "$part" ]; do
+                echo "::error title=Read IPA widget tests::$part"
+              done
+          fi
+          exit "$code"
+
       # LINUX-AUTH-001 — Home phải render được khi logger/sync/UI cùng
       # subscribe auth, và các primary tab phải đổi cả nội dung lẫn selected.
       # Chạy sớm, có timeout để lỗi plugin/provider không treo toàn bộ oracle.
@@ -106,14 +126,42 @@ jobs:
             echo "Không có test Linux shell trên nhánh này — bỏ qua."
             exit 0
           fi
-          timeout -k 10s 3m flutter test test/linux_shell_regression_test.dart \
+          timeout -k 10s 3m flutter test test/linux_shell_regression_test.dart test/web_reader/linux_external_browser_test.dart test/web_reader/linux_youtube_external_test.dart \
             -r expanded > linux_shell_regression_test.log 2>&1
           code=$?
           cat linux_shell_regression_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py linux_shell_regression_test.log "Linux shell tests" 8
+          fi
           exit $code
 
       - name: Wordlist playback and lazy tab regression tests
         run: flutter test test/wordlist_read_sequence_test.dart test/wordlist_playback_service_test.dart test/lazy_indexed_stack_test.dart
+
+      # MASCOT-001/002 — registry hành động + chỉ mục «Mở nhanh» + cầu
+      # ShellActionHub của linh vật Sara (PLAN-053, ADR-0041). Test thuần Dart.
+      # Đỏ ⇒ bơm annotation (kênh duy nhất sandbox đọc được — skill ci-red-debugging).
+      - name: "MASCOT-001/002 — intent registry, search index, shell action hub"
+        run: |
+          set +e
+          # kèm test/voice_command_parser_test.dart: grammar mascot kế thừa từ
+          # voice_command (đã sửa bug map dấu — file test này trước nay không
+          # nằm trong bước CI nào ⇒ RangeError `_normalize` không bị phát hiện).
+          flutter test test/mascot/ test/voice_command_parser_test.dart -r expanded > mascot_test.log 2>&1
+          code=$?
+          tail -n 40 mascot_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py mascot_test.log "MASCOT-001/002 tests" 6
+          fi
+          exit $code
+
+      - name: Upload mascot test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mascot-test-log
+          path: mascot_test.log
+          if-no-files-found: ignore
 
       - name: Upload Linux shell test log
         if: always()
@@ -149,14 +197,64 @@ jobs:
           path: dharma_test.log
           if-no-files-found: ignore
 
+      - name: "GLIB tests — Thư Viện Chung: pack core + download manager (logic thuần)"
+        id: glib-tests
+        timeout-minutes: 5
+        run: |
+          set +e
+          if [ ! -d test/great_library ]; then
+            echo "Không có test/great_library trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          timeout -k 10s 4m flutter test test/great_library/ -r expanded > glib_test.log 2>&1
+          code=$?
+          cat glib_test.log
+          if [ "$code" -ne 0 ]; then
+            tailmsg=$(tail -n 18 glib_test.log | head -c 1800 | sed 's/%/%25/g; :a;N;$!ba;s/\\n/%0A/g')
+            echo "::error title=GLIB test exit $code::${tailmsg:-No test output}"
+            # Annotation chỉ gom vài dòng cuối → thêm "tail" dạng grep để thấy
+            # cả tên test fail (dòng "... [E]") + EXPECTED/ACTUAL trong stack.
+            grep -E "\[E\]|Expected|Actual|Which:|EXCEPTION" glib_test.log | tail -n 12 | while IFS= read -r line; do
+              echo "::error title=GLIB::$(echo "$line" | head -c 300)"
+            done
+            # In full log dạng annotation (mỗi dòng 1 notice) để đọc khi blob
+            # artifact/log bị chặn. Giới hạn 300 dòng quanh lỗi đầu.
+            awk '/EXCEPTION CAUGHT|\[E\]/{c=8} c&&c--{print "::notice ::GLIB:: " $0}' glib_test.log | head -n 300
+          fi
+          exit $code
+
+      - name: Upload great_library test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-great-library-test-log
+          path: glib_test.log
+          if-no-files-found: ignore
+
       - name: "I4U18 tests — Video/Listen Library (logic thuần)"
         id: i4u18-lib-tests
         run: |
           set +e
-          files="test/video_library_logic_test.dart test/subtitle_parser_test.dart test/audio_library_filters_test.dart test/audio_playlist_test.dart test/youtube_search_parser_test.dart test/yt_dlp_sidecar_test.dart test/yt_player_embed_test.dart test/yt_progressive_loading_test.dart"
+          files="test/video_library_logic_test.dart test/video_scan_failure_test.dart test/subtitle_parser_test.dart test/video_subtitle_sheet_test.dart test/video_subtitle_edit_dialog_test.dart test/video_transcript_store_test.dart test/video_transcription_job_test.dart test/video_transcription_lifecycle_test.dart test/video_transcription_dialog_test.dart test/video_stt_session_test.dart test/video_stt_manager_retry_test.dart test/video_ab_loop_state_test.dart test/video_ab_loop_wiring_test.dart test/audio_library_filters_test.dart test/audio_playlist_test.dart test/youtube_search_parser_test.dart test/yt_dlp_sidecar_test.dart test/yt_player_embed_test.dart test/yt_progressive_loading_test.dart"
+          files="$files test/cabin/cabin_stt_scratch_test.dart test/media_tools/whisper_chunk_guard_test.dart test/video_cue_study_sheet_test.dart test/video_cue_translation_session_test.dart test/yt_word_state_store_test.dart test/video_cue_sample_session_test.dart"
           flutter test $files > i4u18_lib_test.log 2>&1
           code=$?
           cat i4u18_lib_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', Path('i4u18_lib_test.log').read_text(errors='replace'))
+          lines = text.replace('\r', '\n').splitlines()
+          selected = set()
+          for i, line in enumerate(lines):
+              if '[E]' in line or 'EXCEPTION CAUGHT' in line or 'Error:' in line:
+                  selected.update(range(max(0, i - 1), min(len(lines), i + 14)))
+          excerpt = '\n'.join(lines[i] for i in sorted(selected))[-24000:]
+          escaped = excerpt.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error title=Video and library test failure::' + escaped)
+          PY
+          fi
           exit $code
 
       - name: Upload I4U18 lib test log
@@ -241,6 +339,39 @@ jobs:
           path: media_tools_test.log
           if-no-files-found: ignore
 
+      # PSRC-205 vòng 2 (audit 1.29.0-Beta) — file .m4a 7 phút / .mp3 17 phút:
+      # VAD băm câu thành mảnh, mỗi mảnh một lượt transcribe ⇒ chậm, lắt nhắt,
+      # thiếu đầu câu; bấm Hủy không dừng. Máy bắt gồm hàm THUẦN
+      # `mergeSpeechSegments` + hằng số mặc định của bộ cắt VAD + quét nguồn
+      # (pipeline phải gộp đoạn, mixin phải hủy cả pipeline).
+      - name: "PSRC-205 tests — gộp đoạn VAD cho file dài (không băm nát câu)"
+        id: psrc205-tests
+        run: |-
+          set +e
+          if [ ! -d test/vad ]; then
+            echo "Không có test/vad trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          timeout -k 10s 4m flutter test test/vad/ -r expanded > psrc205_test.log 2>&1
+          code=$?
+          cat psrc205_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py psrc205_test.log "PSRC-205 tests" 4 || true
+            echo "### flutter test test/vad — exit $code" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 psrc205_test.log >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code
+
+      - name: Upload PSRC-205 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-psrc205-test-log
+          path: psrc205_test.log
+          if-no-files-found: ignore
+
       - name: Rule 5 test — chrome UI không tiếng Việt (locale ≠ vi)
         id: locale-test
         run: |
@@ -254,6 +385,10 @@ jobs:
           flutter test $files > locale_test.log 2>&1
           code=$?
           cat locale_test.log
+          if [ "$code" -ne 0 ]; then
+            msg=$(head -c 60000 locale_test.log | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Rule 5 full log::$msg"
+          fi
           exit $code
 
       - name: Upload locale test log
@@ -303,14 +438,26 @@ jobs:
         run: |
           set +e
           files=""
-          for f in test/dictionary/dict_text_cleaner_test.dart \
+          for f in test/dictionary/dict_entry_links_test.dart \
+                   test/dictionary/dict_source_entries_test.dart \
+                   test/dictionary/dict_source_images_test.dart \
+                   test/dictionary/dict_css_policy_test.dart \
+                   test/dictionary/dict_audio_test.dart \
+                   test/dictionary/mdx_parser_test.dart \
+                   test/dictionary/mdd_reader_test.dart \
+                   test/dictionary/dict_mdd_resources_test.dart \
+                   test/dictionary/dict_mdd_worker_test.dart \
+                   test/dictionary/dict_text_cleaner_test.dart \
                    test/dictionary/dict_result_sheet_test.dart \
+                   test/dictionary/dictionary_selection_action_test.dart \
                    test/dictionary/dict_cleaner_noise_test.dart \
                    test/dictionary/dict_multilang_pos_test.dart \
                    test/dictionary/dict_state_and_title_test.dart \
                    test/dictionary/dict_history_test.dart \
                    test/dictionary/dict_suggest_test.dart \
                    test/dictionary/dict_deep_link_test.dart \
+                   test/dictionary/process_text_route_test.dart \
+                   test/dictionary/process_text_native_contract_test.dart \
                    test/dictionary/dict_pack_test.dart \
                    test/dictionary/dict_sqlite_import_test.dart \
                    test/dict_bundle_scanner_test.dart \
@@ -323,7 +470,7 @@ jobs:
             exit 0
           fi
           echo "Chạy:$files"
-          flutter test $files > dict_word_insight_test.log 2>&1
+          flutter test $files -r expanded > dict_word_insight_test.log 2>&1
           code=$?
           cat dict_word_insight_test.log
           exit $code
@@ -339,7 +486,11 @@ jobs:
           log = pathlib.Path('dict_word_insight_test.log')
           if not log.exists():
               raise SystemExit(0)
-          text = log.read_text(encoding='utf-8', errors='replace')[-6000:]
+          lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+          failed = [i for i, line in enumerate(lines) if '[E]' in line]
+          text = '\n'.join(
+              line for i in failed for line in lines[max(0, i-8):i+22]
+          )[-12000:] if failed else '\n'.join(lines[-60:])[-12000:]
           escaped = (text.replace('%', '%25')
                          .replace('\r', '')
                          .replace('\n', '%0A'))
@@ -396,6 +547,139 @@ jobs:
           path: pron_002_test.log
           if-no-files-found: ignore
 
+      # PSRC-23 — nút Huỷ khi đang copy model (logic thuần + temp dir,
+      # không plugin). Bỏ qua nếu file test chưa có trên nhánh.
+      - name: "PSRC-23 tests — huỷ copy model"
+        id: psrc23-tests
+        run: |
+          set +e
+          if [ ! -f test/ai_chat/model_copy_cancel_test.dart ]; then
+            echo "Không có test PSRC-23 trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          timeout -k 10s 5m flutter test test/ai_chat/model_copy_cancel_test.dart -r expanded > psrc23_test.log 2>&1
+          code=$?
+          cat psrc23_test.log
+          if [ "$code" -ne 0 ]; then
+            tailmsg=$(tail -n 18 psrc23_test.log | head -c 1800 | sed 's/%/%25/g; :a;N;$!ba;s/\\n/%0A/g')
+            echo "::error title=PSRC-23 test exit $code::${tailmsg:-No test output}"
+          fi
+          exit $code
+
+      - name: "PSRC-21 tests — xoá hàng loạt WordList"
+        run: |
+          set +e
+          timeout -k 10s 5m flutter test test/word_list_bulk_delete_test.dart -r expanded > psrc21_test.log 2>&1
+          code=$?
+          cat psrc21_test.log
+          if [ "$code" -ne 0 ]; then
+            tailmsg=$(tail -n 18 psrc21_test.log | head -c 1800 | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=PSRC-21 test exit $code::${tailmsg:-No test output}"
+          fi
+          exit $code
+
+      - name: "PSRC-19 tests — chỉ báo đang suy nghĩ"
+        run: |
+          set +e
+          timeout -k 10s 5m flutter test test/ai_chat/thinking_indicator_test.dart -r expanded > psrc19_test.log 2>&1
+          code=$?
+          cat psrc19_test.log
+          if [ "$code" -ne 0 ]; then
+            tailmsg=$(tail -n 18 psrc19_test.log | head -c 1800 | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=PSRC-19 test exit $code::${tailmsg:-No test output}"
+          fi
+          exit $code
+
+      # PLAN-049 P1 (2026-11-24) — copy-answer + chip gợi ý prompt + confirm
+      # xoá hội thoại. Thuần source-scan/đọc JSON (không widget, không plugin)
+      # nên chạy an toàn; cũng là máy bắt i18n 4 chuỗi gợi ý (legacy JSON +
+      # pack 8 locale, rule #5). Bỏ qua nếu file test chưa có trên nhánh.
+      - name: "PLAN-049 P1 tests — AI Chat copy/suggest/confirm"
+        id: plan049-p1-tests
+        run: |
+          set +e
+          if [ ! -f test/ai_chat/chat_p1_copy_suggest_test.dart ]; then
+            echo "Không có test PLAN-049 P1 trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          timeout -k 10s 5m flutter test test/ai_chat/chat_p1_copy_suggest_test.dart -r expanded > plan049_p1_test.log 2>&1
+          code=$?
+          cat plan049_p1_test.log
+          if [ "$code" -ne 0 ]; then
+            tailmsg=$(tail -n 18 plan049_p1_test.log | head -c 1800 | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=PLAN-049 P1 test exit $code::${tailmsg:-No test output}"
+          fi
+          exit $code
+
+      - name: "PSRC-22 tests — chấm điểm Vườn nhớ"
+        run: |
+          set +e
+          timeout -k 10s 5m flutter test test/srs/garden_rating_test.dart -r expanded > psrc22_test.log 2>&1
+          code=$?
+          cat psrc22_test.log
+          if [ "$code" -ne 0 ]; then
+            tailmsg=$(tail -n 18 psrc22_test.log | head -c 1800 | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=PSRC-22 test exit $code::${tailmsg:-No test output}"
+          fi
+          exit $code
+
+      # PSRC-197 — chấm điểm khi chưa lật thẻ: một cổng quyết định dùng chung
+      # cho nút bấm lẫn vuốt (`RatingGate`), controller chốt cuối, và widget
+      # test bảo đảm 4 nút vẫn hiện trước khi lật. Bỏ qua nếu nhánh chưa có.
+      - name: "PSRC-197 tests — chấm điểm không cần lật thẻ"
+        id: psrc197-tests
+        run: |-
+          set +e
+          if [ ! -f test/srs/rate_before_flip_test.dart ]; then
+            echo "Không có test PSRC-197 trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          timeout -k 10s 5m flutter test test/srs/rate_before_flip_test.dart -r expanded > psrc197_test.log 2>&1
+          code=$?
+          cat psrc197_test.log
+          exit $code
+
+      # Blob log/artifact KHÔNG tải được trong môi trường agent ⇒ khi đỏ, đẩy
+      # NGUYÊN VĂN khối lỗi (tên test + Expected/Actual + stack) lên annotation.
+      - name: "PSRC-197 — đưa lỗi lên annotation khi đỏ"
+        if: always() && steps.psrc197-tests.outcome == 'failure'
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          log = pathlib.Path('psrc197_test.log')
+          if not log.exists():
+              raise SystemExit(0)
+          lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+          # Flutter in "EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK" NGAY TRƯỚC
+          # dòng [E] ⇒ lấy khối từ mốc đó để thấy Expected/Actual + finder.
+          markers = [i for i, l in enumerate(lines) if 'EXCEPTION CAUGHT' in l]
+          blocks = []
+          for start in markers[:4]:
+              blocks.append('~'.join(lines[start:start + 22]))
+          if not blocks:
+              blocks = ['~'.join(lines[max(0, i - 12):i + 4])
+                        for i, l in enumerate(lines) if '[E]' in l][:4]
+          for idx, block in enumerate(blocks):
+              print('::error title=PSRC-197 fail %d::' % (idx + 1)
+                    + block.replace('%', '%25')[:3000])
+          PYEOF
+
+      - name: Upload PSRC-197 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-psrc197-test-log
+          path: psrc197_test.log
+          if-no-files-found: ignore
+
+      - name: Upload PSRC-23 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-psrc23-test-log
+          path: psrc23_test.log
+          if-no-files-found: ignore
+
       - name: Upload PRON-001 test log
         if: always()
         uses: actions/upload-artifact@v4
@@ -450,6 +734,8 @@ jobs:
           test/tipitaka_display_phase2_test.dart
           test/tipitaka_import_concurrency_test.dart
           test/tipitaka_catalog_tts_test.dart
+          # TIPI-PERF-01: opens must stay O(1) and titles must not regress.
+          test/tipitaka_open_performance_test.dart
 
       # IN4-15 (LOGIN-CRASH-002): đăng nhập release — guard cấu trúc cho
       # CI gate SHA-1 ↔ google-services.json + log trạng thái auth.
@@ -459,14 +745,55 @@ jobs:
           test/login_release_verification_test.dart
 
       # IN4-94 + IN4-83 (AI-PROV-BUILTIN-001): hết vạch vàng-đen overflow ở
-      # màn "Sửa nhà cung cấp" + provider CÓ SẴN OpenRouter (bật, model
-      # minimax/minimax-m3.1-flash:free) + routing Chat → ưu tiên online +
+      # màn "Sửa nhà cung cấp" + provider CÓ SẴN OpenRouter (bật, model mặc
+      # định — PSRC-181: `openrouter/free`) + routing Chat → ưu tiên online +
       # OpenRouter + căn lề MỌI hàng của tab Đọc. Test thuần + source-scan
       # (không plugin, không mạng) nên chạy được trên CI.
       - name: "AI provider builtin + read alignment (2026-10-17)"
         run: >-
           flutter test
           test/ai_provider_builtin_and_read_align_test.dart
+
+      # PSRC-181 + PSRC-182 + PSRC-188 + PSRC-28 (owner 2026-11-10/11): model mặc định
+      # của provider có sẵn = `openrouter/free` (kèm migrate cấu hình cũ,
+      # KHÔNG ghi đè model user tự chọn) + gói dịch offline ML Kit ĐÃ TẢI
+      # không còn hiện nút "Tải về" (icon + chữ "Đã tải" xanh) + **tải gói
+      # tiếp tục khi đóng popup** (registry `MlKitPackDownloads` sống trong
+      # TranslationService, không trong State của sheet) + **danh sách gói
+      # offline gọn 3 ngôn ngữ phổ biến, mở ra đủ 19 ngôn ngữ ML Kit** nằm
+      # trong danh mục 26 ngôn ngữ của app. Test thuần + source-scan (không
+      # plugin, không mạng) nên chạy được trên CI. Kèm PSRC-191: sheet engine
+      # sắp lại thành các thẻ nhóm (nhóm nâng cao thu gọn, không mất chức năng
+      # nào) — test widget thuần + source-scan.
+      - name: "PSRC-181/182/188/28/191 — openrouter/free + gói ML Kit + sheet engine"
+        id: psrc-181-182-tests
+        timeout-minutes: 8
+        if: always() && steps.analyze.outcome != 'cancelled'
+        run: |-
+          set +e
+          files="test/ai_openrouter_default_free_test.dart \
+            test/translation/mlkit_pack_download_ui_test.dart \
+            test/translation/mlkit_pack_downloads_test.dart \
+            test/translation/mlkit_pack_catalog_test.dart \
+            test/translation/engine_sheet_layout_test.dart"
+          flutter test $files -r expanded > psrc_181_182_test.log 2>&1
+          code=$?
+          cat psrc_181_182_test.log
+          if [ "$code" -ne 0 ]; then
+            grep -nE -B4 -A6 'Expected:' psrc_181_182_test.log \
+              | head -100 | while IFS= read -r line; do
+              echo "::error title=PSRC-181/182/188/28/191 test fail::$line"
+            done
+          fi
+          exit $code
+
+      - name: Upload PSRC-181/182 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-psrc-181-182-test-log
+          path: psrc_181_182_test.log
+          if-no-files-found: ignore
 
       # API-TRANS-MODEL-001 / MODEL-PICKER-001 / API-SYNC-001 / API-DIAG-001:
       # model dịch riêng, hòa giải cấu hình cloud (LWW + bia mộ), báo cáo
@@ -578,6 +905,9 @@ jobs:
       - name: "Agent F tests — line mode / OCR guard / PDF TTS + batch OCR + page translate"
         id: agent-f-tests
         run: |
+          npm install --prefix "$RUNNER_TEMP/l10-dom" --no-audit --no-fund jsdom@26
+          NODE_PATH="$RUNNER_TEMP/l10-dom/node_modules" node test/web_reader/reader_selection_dom_test.cjs
+          NODE_PATH="$RUNNER_TEMP/l10-dom/node_modules" node test/web_reader/reader_follow_dom_test.cjs
           set +e
           files=""
           for f in test/read_mode/docx_line_mode_test.dart \
@@ -585,6 +915,10 @@ jobs:
                    test/ocr/ocr_cancel_token_test.dart \
                    test/pdf_reader/pdf_text_layer_probe_test.dart \
                    test/pdf_reader/pdf_tts_machine_test.dart \
+                   test/pdf_reader/pdf_reading_pages_test.dart \
+                   test/web_reader/reader_cues_test.dart \
+                   test/pdf_reader/reader_follow_policy_test.dart \
+                   test/pdf_reader/reader_speed_test.dart \
                    test/pdf_reader/pdf_batch_ocr_test.dart \
                    test/pdf_reader/pdf_page_translate_test.dart; do
             [ -f "$f" ] && files="$files $f"
@@ -646,6 +980,15 @@ jobs:
           path: ocr_scan_test.log
           if-no-files-found: ignore
 
+      # BATTERY-PROMPT-001 + OCR-AI-REFINE-001 — single-flight battery
+      # permission request and optional OCR AI action/locale coverage.
+      - name: "Misc regressions — battery prompt + OCR AI refinement"
+        run: >-
+          flutter test
+          test/services/battery_prompt_gate_test.dart
+          test/ocr/ocr_ai_refine_test.dart
+          -r expanded
+
       # TTS-EDGE-001 (Edge Read Aloud — giao thức edge-tts) + WP4 (API-005
       # Server TTS): engine TTS thuần logic (http.Client giả, source-scan
       # pin đăng ký TtsService) — chạy được trên CI không cần mạng. Bỏ qua
@@ -655,12 +998,23 @@ jobs:
         run: |
           set +e
           files=""
+          # PSRC-187: + kênh hỏi/đáp worker isolate, khám giọng Piper, chia
+          # đoạn TTS (đều thuần Dart / isolate thật trên host VM).
+          # PSRC-221 (L8): + worker "in4up làm giọng đọc hệ thống Android"
+          # (WAV→PCM, danh mục giọng, chia đoạn, huỷ) và hợp đồng với phần
+          # native (manifest + chuỗi giao thức Kotlin, đọc từ file nguồn).
           for f in test/edge_tts_engine_test.dart \
                    test/edge_voice_prefs_test.dart \
                    test/tts_candidate_router_test.dart \
                    test/tts_cache_key_test.dart \
+                   test/tts/language_voice_routing_test.dart \
                    test/tts_api_wp4_test.dart \
-                   test/tts_settings_edge_and_api_test.dart; do
+                   test/tts_settings_edge_and_api_test.dart \
+                   test/psrc187_isolate_rpc_test.dart \
+                   test/psrc187_piper_voice_doctor_test.dart \
+                   test/psrc187_tts_chunking_test.dart \
+                   test/system_tts/system_tts_worker_test.dart \
+                   test/system_tts/system_tts_contract_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then
@@ -668,16 +1022,25 @@ jobs:
             exit 0
           fi
           echo "Chạy:$files"
-          flutter test $files > tts_edge_test.log 2>&1
+          # -r expanded: mỗi test 1 dòng (compact reporter dùng \b khi
+          # redirect, khó grep tên test fail).
+          flutter test $files -r expanded > tts_edge_test.log 2>&1
           code=$?
           cat tts_edge_test.log
           # Đẩy test hỏng thành annotation check-runs (đọc được qua
           # api.github.com khi blob log bị chặn — tiền lệ bước analyze).
+          # GitHub chỉ giữ 10 annotation lỗi mỗi step ⇒ MỖI test hỏng là MỘT
+          # annotation nhiều dòng (tên test + Expected/Actual + stack đầu),
+          # cùng cách bước "I4U18 scanner tests" đang làm.
           if [ "$code" -ne 0 ]; then
-            grep -nE -B4 -A6 'Expected:' tts_edge_test.log \
-              | head -100 | while IFS= read -r line; do
-              echo "::error title=TTS engine test fail::$line"
-            done
+            sed 's/\x1b\[[0-9;]*[A-Za-z]//g; s/\r//g; s/\x08//g' \
+              tts_edge_test.log > tts_edge_clean.log || true
+            grep -nE '\[E\]|Failed to load|Compilation failed' tts_edge_clean.log \
+              | cut -d: -f1 | head -10 | while read -r ln; do
+              msg=$(sed -n "${ln},$((ln + 22))p" tts_edge_clean.log \
+                | head -c 900 | sed ':a;N;$!ba;s/\n/%0A/g')
+              echo "::error title=TTS engine test fail::$msg"
+            done || true
           fi
           exit $code
 
@@ -732,7 +1095,8 @@ jobs:
         run: |
           set +e
           files=""
-          for f in test/read_mode/read_text_action_runner_test.dart \
+          for f in test/read_mode/dictionary_phrase_candidates_test.dart \
+                   test/read_mode/read_text_action_runner_test.dart \
                    test/read_mode/word_range_selection_test.dart \
                    test/read_mode/focus_title_and_scroll_test.dart \
                    test/read_mode/line_edit_gesture_test.dart \
@@ -740,9 +1104,20 @@ jobs:
                    test/read_mode/word_pop_layout_test.dart \
                    test/read_mode/read_word_style_align_test.dart \
                    test/read_mode/read_listen_understand_owner_requests_test.dart \
+                   test/read_mode/line_sync_test.dart \
+                   test/read_mode/psrc_234_plain_line_tap_test.dart \
+                   test/read_mode/psrc_235_read_settings_dedup_test.dart \
+                   test/read_mode/psrc_236_read_settings_groups_test.dart \
+                   test/read_mode/psrc_237_role_swap_test.dart \
+                   test/read_mode/psrc_238_source_language_test.dart \
+                   test/read_mode/psrc_239_display_controls_convention_test.dart \
+                   test/translation_source_language_test.dart \
+                   test/read_chrome_layout_test.dart \
                    test/safe_haptics_test.dart \
                    test/read_ui_121_contract_test.dart \
-                   test/translation/mixed_language_test.dart; do
+                   test/translation/mixed_language_test.dart \
+                   test/tts/auto_language_identifier_test.dart \
+                   test/translation/auto_language_integration_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then
@@ -758,6 +1133,16 @@ jobs:
               | head -100 | while IFS= read -r line; do
               echo "::error title=Read action test fail::$line"
             done
+            # Test hỏng vì NÉM lỗi (exception, không nạp được file, quá giờ)
+            # không có dòng 'Expected:' ⇒ ở trên không ghi gì. Gom tên test
+            # hỏng + vài dòng lỗi đầu vào MỘT annotation (mỗi step chỉ hiện
+            # được 10 annotation lỗi).
+            summary=$(grep -nE -A14 '\[E\]$|Failed to load|Some tests failed' \
+              read_act_test.log | head -150 \
+              | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            if [ -n "$summary" ]; then
+              echo "::error title=Read action test fail (tóm tắt)::$summary"
+            fi
           fi
           exit $code
 
@@ -883,9 +1268,12 @@ jobs:
         if: always() && steps.analyze.outcome != 'cancelled'
         run: |
           set +e
-          flutter test test/cabin/ > cabin_test.log 2>&1
+          flutter test test/cabin/ -r expanded > cabin_test.log 2>&1
           code=$?
           cat cabin_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py cabin_test.log "Cabin tests" 8
+          fi
           exit $code
 
       - name: Upload cabin test log
@@ -943,6 +1331,7 @@ jobs:
           for f in test/model_bundle_scanner_test.dart \
                    test/model_import_saf_bytes_test.dart \
                    test/model_import_multi_bundle_test.dart \
+                   test/psrc34_nemo_export_layout_test.dart \
                    test/dict_bundle_scanner_test.dart \
                    test/dictionary/dict_db_service_test.dart \
                    test/dictionary/dict_result_sheet_test.dart \
@@ -1009,7 +1398,9 @@ jobs:
                    test/yt_tts_provider_collision_test.dart \
                    test/yt_one_bar_and_loop_test.dart \
                    test/yt_channels_and_prepare_test.dart \
-                   test/yt_audit_v1_23_paint_pause_sync_test.dart; do
+                   test/yt_audit_v1_23_paint_pause_sync_test.dart \
+                   test/yt_explorer_dot_a_2026_11_09_test.dart \
+                   test/yt_explorer_dot_b_2026_11_09_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then
@@ -1116,6 +1507,39 @@ jobs:
       # edge-to-edge; Flutter chỉ tự chừa cho `Scaffold.bottomNavigationBar`,
       # KHÔNG chừa cho thanh neo đáy tự dựng trong `Stack`/`Positioned`.
       # Test gồm: helper đơn vị + widget `BottomSafeArea` + quét nguồn 4 surface.
+      # BATTERY-PROMPT-001 (owner 2026-11-09): "mở lên gặp 2 thông báo pin, tôi
+      # muốn chỉ 1 và bấm vô là vào chỗ mở pin" + VOICE-CLONE-PERM-001 (chốt
+      # việc 2 chỗ báo lỗi quyền micro phải KHÁC nhau — CI đã đỏ 2 lần vì bị
+      # "sửa cả hai cho giống nhau").
+      - name: "BATTERY-PROMPT + VOICE-CLONE-PERM — pin 1 thông báo & quyền micro tách nhánh"
+        id: battery-voice-perm-tests
+        timeout-minutes: 8
+        if: always() && steps.analyze.outcome != 'cancelled'
+        run: |
+          set +e
+          files="test/services/battery_prompt_single_test.dart \
+            test/tts/voice_clone_permission_split_test.dart"
+          flutter test $files -r expanded > battery_voice_perm_test.log 2>&1
+          code=$?
+          cat battery_voice_perm_test.log
+          if [ "$code" -ne 0 ]; then
+            sed 's/\x1b\[[0-9;]*[A-Za-z]//g; s/\r//g; s/\x08//g' \
+              battery_voice_perm_test.log > battery_voice_perm_clean.log || true
+            grep -nE -B2 -A10 'Expected:|Actual:|\[E\]|Some tests failed|Exception|Error:' \
+              battery_voice_perm_clean.log | head -200 | while IFS= read -r line; do
+              echo "::error title=BATTERY-PROMPT/VOICE-CLONE-PERM fail::$line"
+            done || true
+          fi
+          exit $code
+
+      - name: Upload BATTERY-PROMPT + VOICE-CLONE-PERM test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-battery-voice-perm-test-log
+          path: battery_voice_perm_test.log
+          if-no-files-found: ignore
+
       - name: "SAFE-INSET-001 — bottom bar không chìm dưới thanh điều hướng"
         id: safe-inset-tests
         timeout-minutes: 8
@@ -1144,6 +1568,118 @@ jobs:
           path: safe_inset_test.log
           if-no-files-found: ignore
 
+      - name: "BETA-1.29.0 / L9 — shadowing samples, hints and scoring"
+        id: shadowing-tests
+        timeout-minutes: 5
+        if: always() && steps.analyze.outcome != 'cancelled'
+        run: |
+          set +e
+          if [ ! -d test/shadowing ]; then
+            echo "No L9 shadowing tests on this branch — skipping."
+            exit 0
+          fi
+          timeout -k 10s 4m flutter test test/shadowing/ test/lrc_ab_suggestions_test.dart \
+            --timeout 45s -r expanded > shadowing_test.log 2>&1
+          code=$?
+          cat shadowing_test.log
+          if [ "$code" -ne 0 ]; then
+            grep -nE -B2 -A8 'Expected:|Actual:|Which:|\[E\]' shadowing_test.log \
+              | head -120 | while IFS= read -r line; do
+              echo "::error title=L9 shadowing detail::$line"
+            done || true
+            python3 scripts/ci/emit_failure_annotation.py shadowing_test.log "L9 shadowing"
+          fi
+          exit $code
+
+      - name: Upload L9 shadowing test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-shadowing-test-log
+          path: shadowing_test.log
+          if-no-files-found: ignore
+
+      # BETA-1.29.0 · lane L6: engine VieNeu chỉ chạy được khi đủ 3 mảnh
+      # (libvieneu_tts.so + libsea_g2p_rs.so + sea_g2p.bin). Test này khoá hợp
+      # đồng trộn stereo→mono, cách truyền SEA-G2P, .gitmodules và workflow
+      # build engine. Build native thật do `vieneu_engine_build.yml` làm.
+      - name: "BETA-1.29.0 / L6 — VieNeu native engine contract"
+        id: vieneu-native-contract
+        timeout-minutes: 5
+        if: always() && steps.analyze.outcome != 'cancelled'
+        run: |
+          set +e
+          files="test/tts/vieneu_native_engine_contract_test.dart"
+          if [ -f test/tts/vieneu_g2p_dictionary_test.dart ]; then
+            files="$files test/tts/vieneu_g2p_dictionary_test.dart"
+          fi
+          flutter test $files -r expanded \
+            > vieneu_contract_test.log 2>&1
+          code=$?
+          cat vieneu_contract_test.log
+          if [ "$code" -ne 0 ]; then
+            sed 's/\x1b\[[0-9;]*[A-Za-z]//g; s/\r//g; s/\x08//g' \
+              vieneu_contract_test.log > vieneu_contract_clean.log || true
+            grep -nE -B2 -A10 'Expected:|Actual:|\[E\]|Some tests failed|Exception|Error:' \
+              vieneu_contract_clean.log | head -120 | while IFS= read -r line; do
+              echo "::error title=VieNeu engine contract fail::$line"
+            done || true
+          fi
+          exit $code
+
+      - name: Upload VieNeu engine contract test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-vieneu-contract-test-log
+          path: vieneu_contract_test.log
+          if-no-files-found: ignore
+
+      # BETA-1.29.0 · lane L7 (PSRC-204, PSRC-222): khoá nơi lưu mặc định In4Up,
+      # nút "Đổi…" từng lần xuất, phục hồi khi mất quyền SAF, ghi nguyên tử .part
+      # và luồng "Mở bằng in4up" (copy URI vào bộ nhớ app + định tuyến theo loại tệp).
+      - name: "BETA-1.29.0 / L7 — file export destination & open-with contract"
+        id: l7-files-contract
+        timeout-minutes: 4
+        if: always() && steps.analyze.outcome != 'cancelled'
+        run: |
+          set +e
+          flutter test test/files -r expanded > l7_files_test.log 2>&1
+          code=$?
+          cat l7_files_test.log
+          if [ "$code" -ne 0 ]; then
+            sed 's/\x1b\[[0-9;]*[A-Za-z]//g; s/\r//g; s/\x08//g' \
+              l7_files_test.log > l7_files_clean.log || true
+            grep -nE -B2 -A10 'Expected:|Actual:|\[E\]|Some tests failed|Exception|Error:' \
+              l7_files_clean.log | head -120 | while IFS= read -r line; do
+              echo "::error title=L7 files contract fail::$line"
+            done || true
+            exit $code
+          fi
+          if command -v kotlinc >/dev/null 2>&1 && [ -f "${ANDROID_HOME:-}/platforms/android-36/android.jar" ]; then
+            kt_files="android/app/src/main/kotlin/com/in4up/ExportStorageHelper.kt"
+            if [ -f android/app/src/main/kotlin/com/in4up/IncomingFileResolver.kt ]; then
+              kt_files="$kt_files android/app/src/main/kotlin/com/in4up/IncomingFileResolver.kt"
+            fi
+            kotlinc -classpath "$ANDROID_HOME/platforms/android-36/android.jar" \
+              $kt_files -d "$RUNNER_TEMP/in4up-l7-kotlin.jar" > l7_kotlin_compile.log 2>&1
+            kcode=$?
+            cat l7_kotlin_compile.log
+            if [ "$kcode" -ne 0 ]; then
+              msg=$(head -c 4000 l7_kotlin_compile.log | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+              echo "::error title=L7 Kotlin helpers compile fail::$msg"
+              exit $kcode
+            fi
+          fi
+
+      - name: Upload L7 files contract test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-l7-files-test-log
+          path: l7_files_test.log
+          if-no-files-found: ignore
+
       # ⚠ KHÔNG nối `test/workspace_shell_integration_test.dart` vào CI (2026-10-25):
       # lần nối đầu (run 40229976121) nó TREO >8 phút ở `flutter test` (widget +
       # Hive) — dù đã bọc `timeout-minutes` + `--timeout` thì nó vẫn ăn hết ngân
@@ -1151,6 +1687,64 @@ jobs:
       # chạy TAY trên máy dev; cổng CI cho quy tắc thứ tự là file thuần Dart ở
       # trên. Muốn nối lại: chạy `flutter test test/workspace_shell_integration_test.dart`
       # ở máy trước, sửa chỗ treo, rồi thêm bước gate.
+
+  # Keep the review/audio regressions independent of the wide oracle and
+  # bounded even if a widget or plugin stalls in the test environment.
+  review-audio-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+      - name: Verify priority translations
+        run: python3 tool/generate_priority_native_pack.py --check
+      - name: Review, PCM and Piper regressions
+        timeout-minutes: 5
+        run: |
+          set +e
+          timeout -k 10s 4m flutter test --no-pub \
+            test/mascot/mascot_quiz_widget_test.dart \
+            test/mascot/mascot_tutor_test.dart \
+            test/srs/rate_before_flip_test.dart \
+            test/srs/memory_card_details_test.dart \
+            test/srs/memory_vocab_audio_race_test.dart \
+            test/tools/review_speech_practice_test.dart \
+            test/tools/listen_live_transcript_test.dart \
+            test/home/quick_capture_startup_test.dart \
+            test/cabin/buffered_pcm_stream_test.dart \
+            test/cabin/live_pre_roll_test.dart \
+            test/cabin/finalize_vad_segment_test.dart \
+            test/cabin/coalescing_async_action_test.dart \
+            test/cabin/online_stream_flush_test.dart \
+            test/cabin/sherpa_vad_session_contract_test.dart \
+            test/cabin/cabin_android_capture_contract_test.dart \
+            test/sherpa_stt_engine_test.dart \
+            test/asr_model_routing_test.dart \
+            test/piper_voice_catalog_test.dart \
+            --timeout 45s -r expanded > review_audio_test.log 2>&1
+          code=$?
+          cat review_audio_test.log
+          if [ "$code" -ne 0 ]; then
+            # GitHub exposes only the first ten annotations per step. Pack
+            # the relevant context into one annotation rather than losing the
+            # assertion or stack trace behind many separate lines.
+            details=$(grep -nE -B3 -A10 'Expected:|Actual:|\[E\]|Exception|Error:' review_audio_test.log \
+              | head -c 12000 | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Review/audio tests failed (exit $code)::${details:-No matching failure output}"
+          fi
+          exit "$code"
+      - name: Upload review/audio test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-audio-test-log
+          path: review_audio_test.log
+          if-no-files-found: ignore
 
   # Independent job: a failure or stalled gesture test must not skip the
   # existing app/locale regression suites above.
@@ -1230,6 +1824,45 @@ jobs:
           path: knowledge_test.log
           if-no-files-found: ignore
 
+      # PSRC-183..186 (2026-11-11): worker protocol (response phải đi qua
+      # replyPort), một nguồn sự thật model/engine, import voices + WAV, và
+      # Rule #5 cho chrome mới. Test thuần + source-scan, không cần native lib.
+      - name: "PSRC-183..186 + PSRC-171 — VieNeu TTS state/import/clone contract"
+        id: psrc-183-186-tests
+        run: |
+          set +e
+          files="test/tts/vieneu_tts_paths_test.dart \
+            test/tts/vieneu_worker_protocol_test.dart \
+            test/tts/vieneu_state_contract_test.dart"
+          # PSRC-171: thiếu model spec ⇒ engine không nạp được model nào;
+          # "tạo giọng" cũ chỉ ghi embedding placeholder. Test này khoá cả
+          # chuỗi (nhúng spec / encode_reference_only / phân loại lỗi).
+          if [ -f test/tts/psrc171_voice_creation_test.dart ]; then
+            files="$files test/tts/psrc171_voice_creation_test.dart"
+          fi
+          # PSRC-171 (bổ sung): "import giọng báo thành công mà giọng không
+          # hiện" — nhận diện file giọng theo NỘI DUNG (mirror cộng đồng đặt
+          # tên khác) + bảng chẩn đoán lý do từng thư mục bị bỏ qua.
+          if [ -f test/tts/psrc171b_voice_disk_discovery_test.dart ]; then
+            files="$files test/tts/psrc171b_voice_disk_discovery_test.dart"
+          fi
+          flutter test $files \
+            > vieneu_psrc_test.log 2>&1
+          code=$?
+          cat vieneu_psrc_test.log
+          if [ "$code" -ne 0 ]; then
+            msg=$(head -c 60000 vieneu_psrc_test.log | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=VieNeu PSRC-183..186 full log::$msg"
+          fi
+          exit $code
+      - name: Upload VieNeu PSRC-183..186 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vieneu-psrc-183-186-test-log
+          path: vieneu_psrc_test.log
+          if-no-files-found: ignore
+
   # Compilation only: never deploy or push gh-pages from this validation job.
   web-build-validation:
     runs-on: ubuntu-latest
@@ -1262,4 +1895,53 @@ jobs:
         with:
           name: web-build-validation-log
           path: web_build_test.log
+          if-no-files-found: ignore
+
+
+  # Keep MLKIT-LANG-001 executable even if an earlier legacy step in the wide
+  # job fails. Native behavior uses fake channels; no model/network required.
+  mlkit-language-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: ML Kit language, OCR scripts and durable study regressions
+        run: |
+          set +e
+          flutter test --timeout 60s -r expanded \
+            test/ocr \
+            test/tts/auto_language_identifier_test.dart \
+            test/translation/auto_language_integration_test.dart \
+            test/translation_source_language_test.dart \
+            test/translation/mixed_language_test.dart \
+            test/tts/language_voice_routing_test.dart \
+            test/edge_tts_engine_test.dart > mlkit_language_test.log 2>&1
+          code=$?
+          cat mlkit_language_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 - <<'PYLOG'
+          import pathlib
+          text = pathlib.Path('mlkit_language_test.log').read_text()
+          for marker in ('EXCEPTION CAUGHT', '[E]', 'Error:', 'Expected:', 'Failed to load'):
+              pos = text.find(marker)
+              if pos >= 0:
+                  msg = text[max(0, pos - 400):pos + 6000]
+                  msg = msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error title=ML Kit language regression::{msg}')
+          PYLOG
+          fi
+          exit "$code"
+      - name: Upload ML Kit language test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlkit-language-test-log
+          path: mlkit_language_test.log
           if-no-files-found: ignore

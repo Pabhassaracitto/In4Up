@@ -22,18 +22,31 @@ class ShadowingButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton.icon(
+    return ElevatedButton(
       onPressed: enabled ? onTap : null,
-      icon: Icon(icon),
-      label: Text(label),
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
         disabledBackgroundColor: color.withValues(alpha: 0.3),
-        minimumSize: fullWidth ? const Size(double.infinity, 48) : null,
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        minimumSize: fullWidth ? const Size(double.infinity, 48) : const Size(44, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,5 +1,6 @@
 // lib/widgets/save_segment_dialog.dart
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 
@@ -38,7 +39,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
         right: 20,
       ),
       decoration: const BoxDecoration(
-        color: Color(0xFF1A1A2E),
+        color: AppColors.surfaceModal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SingleChildScrollView(
@@ -238,7 +239,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
                               color: isSelected
                                   ? Colors.white.withValues(alpha: 0.8)
                                   : Colors.grey,
-                              fontSize: 10,
+                              fontSize: 11,
                             ),
                           ),
                         ],

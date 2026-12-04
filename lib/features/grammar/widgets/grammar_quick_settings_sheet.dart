@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
 import '../models/grammar_category.dart';
 import '../models/grammar_highlight_preset.dart';
@@ -64,32 +65,35 @@ class GrammarQuickSettingsSheet extends StatefulWidget {
     required Future<void> Function(bool visible) onToggleLegend,
     required Future<void> Function() onShowAllCategories,
   }) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.9,
-        child: GrammarQuickSettingsSheet(
-          title: title,
-          settings: settings,
-          palette: palette,
-          activePreset: activePreset,
-          presets: presets,
-          onToggleEnabled: onToggleEnabled,
-          onSelectPreset: onSelectPreset,
-          onSaveCurrentAsPreset: onSaveCurrentAsPreset,
-          onRestorePreviousPreset: onRestorePreviousPreset,
-          onToggleAdvancedMode: onToggleAdvancedMode,
-          onSelectPalette: onSelectPalette,
-          onSelectStyle: onSelectStyle,
-          onToggleCategory: onToggleCategory,
-          onToggleLegend: onToggleLegend,
-          onShowAllCategories: onShowAllCategories,
+      builder: (_) => SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: 0.9,
+          child: GrammarQuickSettingsSheet(
+            title: title,
+            settings: settings,
+            palette: palette,
+            activePreset: activePreset,
+            presets: presets,
+            onToggleEnabled: onToggleEnabled,
+            onSelectPreset: onSelectPreset,
+            onSaveCurrentAsPreset: onSaveCurrentAsPreset,
+            onRestorePreviousPreset: onRestorePreviousPreset,
+            onToggleAdvancedMode: onToggleAdvancedMode,
+            onSelectPalette: onSelectPalette,
+            onSelectStyle: onSelectStyle,
+            onToggleCategory: onToggleCategory,
+            onToggleLegend: onToggleLegend,
+            onShowAllCategories: onShowAllCategories,
+          ),
         ),
       ),
     );
@@ -687,7 +691,7 @@ class _PresetCard extends StatelessWidget {
                     context.uiText(preset.audienceLabel),
                     style: TextStyle(
                       color: selected ? const Color(0xFFD4D2FF) : Colors.white70,
-                      fontSize: 10.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -802,7 +806,7 @@ class _PalettePreviewCard extends StatelessWidget {
                     palette.isDark ? 'Dark' : 'Light',
                     style: TextStyle(
                       color: selected ? const Color(0xFFD4D2FF) : Colors.white70,
-                      fontSize: 10.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1154,7 +1158,7 @@ class _ChoiceChipButton extends StatelessWidget {
                 context.uiText(subtitle!),
                 style: TextStyle(
                   color: Colors.grey[400],
-                  fontSize: 10.5,
+                  fontSize: 11,
                   height: 1.35,
                 ),
               ),

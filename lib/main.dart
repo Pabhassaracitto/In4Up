@@ -11,6 +11,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/screens/memory_mode/controllers/memory_controller.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
 import 'package:in4up/features/media_tools/services/ffmpeg_runtime_bootstrap.dart';
+import 'package:in4up/features/media_tools/services/whisper_runtime_bootstrap.dart';
 import 'package:in4up/services/storage_service.dart';
 import 'package:in4up/services/read_chrome_layout_store.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -20,8 +21,12 @@ import 'package:in4up_stt/stt_service_facade.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/files/incoming_file_router.dart';
 import 'core/responsive/app_responsive.dart';
+import 'core/theme/app_theme.dart';
 import 'features/learn_by_heart/controllers/learn_by_heart_provider.dart';
+import 'features/mascot/mascot_controller.dart';
+import 'features/mascot/mascot_proactive_service.dart';
 import 'features/shadowing/providers/shadowing_provider.dart';
 import 'firebase_options.dart';
 import 'providers/audio_library_provider.dart';
@@ -43,6 +48,7 @@ import 'screens/read_mode/services/tts_service.dart';
 import 'services/ai_settings_cloud_sync.dart';
 import 'services/auth_service.dart';
 import 'services/firebase_rest_auth.dart';
+import 'services/linux_media_backends.dart';
 import 'screens/read_mode/services/tts_service_impl.dart';
 import 'services/reader_display_settings.dart';
 import 'services/whisper_service.dart';
@@ -57,8 +63,20 @@ import 'services/whisper_service.dart';
 // ignore: unused_import
 import 'features/screen_translate/screen_translate_entrypoint.dart';
 
+// PSRC-221: entrypoint của engine nền cho "in4up làm giọng đọc hệ thống"
+// (In4UpTtsService tra `in4upSystemTtsMain` bằng chuỗi) — cùng lý do bắt buộc
+// import như dòng trên.
+// ignore: unused_import
+import 'core/platform/system_tts/system_tts_entrypoint.dart';
+
+// Android dictionary overlay's read-only background entrypoint must be retained
+// in the AOT snapshot, even though it is invoked by name from the service.
+// ignore: unused_import
+import 'features/dictionary/services/dict_bubble_entrypoint.dart';
+
 // ADR-0018 (P1) — link/tệp từ ngoài app (in4up://dict?w=…, "Mở bằng In4Up").
 import 'features/dictionary/services/dict_deep_link_router.dart';
+import 'features/dictionary/services/process_text_router.dart';
 import 'features/dharma/services/dharma_provider.dart';
 
 bool isFirebaseAvailable = false;
@@ -119,6 +137,20 @@ final Map<WhisperModelLevel, List<String>> _acceptedModelNames = {
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // P1-1 (OPT-001) — khởi động chia phase (lazy-init):
+  //  * Phase 0 (blocking, trước runApp): binding, media backend, Firebase,
+  //    StorageService (Hive), box sync — những thứ app shell cần ngay.
+  //  * Phase 1 (sau UI): local services (SharedPreferences, chrome layout).
+  //  * Phase 2 (lazy, khi dùng): TextDevice/Soundlist/Dharma scan+load,
+  //    AI init + OCR probe, STT/whisper bootstrap (đã background). Xem comment
+  //    tại từng provider trong `_buildApp` và trigger ở màn hình tương ứng.
+
+  // PSRC-219/220 (beta 1.29.0, L2) — Linux không có plugin âm thanh/video của
+  // Flutter. Cắm backend media_kit (libmpv) TRƯỚC khi tạo AudioPlayer/
+  // VideoPlayerController đầu tiên. Không có libmpv ⇒ hàm trả false và app
+  // giữ nguyên hành vi cũ (báo đúng nguyên nhân + mở bằng trình phát hệ thống).
+  LinuxMediaBackends.install();
+
   // ★ Chỉ Firebase là bắt buộc trước runApp
   await _initializeFirebaseSafely();
 
@@ -129,6 +161,12 @@ Future<void> main(List<String> args) async {
   // AVTOOL-002 (PLAN-047 P1) — nối FFmpeg tải về (nếu có) vào đường tìm
   // binary. Không await phần dò (chỉ stat file): khởi động không bị chậm.
   unawaited(FfmpegRuntimeBootstrap.init());
+
+  // WHISPER-CLI-WIN-001 (audit 1.29.0-Beta) — nối "bộ chạy Whisper" (nếu
+  // người dùng đã cài bằng nút trong Cài đặt) vào đường tìm binary của
+  // `in4up_stt`. Trước đây `whisper-cli.exe` chỉ được dò cạnh .exe/PATH nên
+  // báo "Khong tim thay whisper binary" dù file đã có trong documents.
+  unawaited(WhisperRuntimeBootstrap.init());
 
   // Mở box chứa hàng đợi các tác vụ đồng bộ dở dang khi mất mạng
   if (!Hive.isBoxOpen('vocab_sync_pending')) {
@@ -150,6 +188,16 @@ Future<void> main(List<String> args) async {
   // tới khi `navigatorKey` có Navigator. `args` là `argv` trên Windows/Linux
   // (`in4up.exe "C:\a.mdx"`); Android/iOS để trống.
   unawaited(DictDeepLinkRouter.instance.start(args));
+  // ADR-0018 P2 — chữ bôi chọn từ app khác (ACTION_PROCESS_TEXT: Chrome,
+  // đọc PDF…): một từ → mở Từ điển, cụm/câu → hiện bảng dịch (smart split).
+  // Dùng chung `navigatorKey` với deep link (MaterialApp chỉ nhận một key).
+  unawaited(ProcessTextRouter.instance.start());
+  if (!kIsWeb) {
+    DictDeepLinkRouter.instance.attachFileOpenHandler(
+      IncomingFileRouter.instance.handleOpenPathLink,
+    );
+    unawaited(IncomingFileRouter.instance.start(args));
+  }
 
   // IN4-15 (LOGIN-CRASH-002): chẩn đoán lúc khởi động — logcat trả lời
   // ngay: bản nào đang chạy (flavor), phiên đã khôi phục được chưa, và
@@ -287,10 +335,21 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   late final Future<_AppLocalServices> _localInitFuture;
 
+  /// GLASS-SYNC-001: cầu nối `AppGlassSettings.enabled` → Provider để
+  /// `MaterialApp` dựng lại ThemeData (Sara Jade) ngay khi bật/tắt gương.
+  late final _GlassFlagNotifier _glassFlag;
+
   @override
   void initState() {
     super.initState();
+    _glassFlag = _GlassFlagNotifier();
     _localInitFuture = _initializeLocalServices();
+  }
+
+  @override
+  void dispose() {
+    _glassFlag.dispose();
+    super.dispose();
   }
 
   @override
@@ -307,7 +366,10 @@ class _MyAppState extends State<MyApp> {
         }
 
         final localServices = snapshot.data!;
-        return _buildApp(localServices);
+        return AnimatedBuilder(
+          animation: _glassFlag,
+          builder: (context, _) => _buildApp(localServices),
+        );
       },
     );
   }
@@ -342,6 +404,8 @@ class _MyAppState extends State<MyApp> {
   }
 
   Widget _buildApp(_AppLocalServices localServices) {
+    // GLASS-SYNC-001: theme đổi theo công tắc «hiệu ứng gương» (xem
+    // `_glassFlag` / `AnimatedBuilder` ở `build`).
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
@@ -356,20 +420,26 @@ class _MyAppState extends State<MyApp> {
           ),
         ),
         // Âm mục (Soundlist): điểm, mục lục, đoạn âm thanh + theo dõi thói quen lặp
+        // P1-1 (OPT-001): KHÔNG load eager — soundlist_panel initState và
+        // `_saveMark` đã gọi `load()` (guard `isLoaded`) khi panel/âm mục mở.
         ChangeNotifierProvider(
           create: (ctx) => SoundlistProvider()
-            ..load()
             ..attachPlayer(ctx.read<PlayerProvider>()),
         ),
         // Pháp thoại (PLAN-042 / DHRM-001): catalog + tiến độ nghe theo
         // `episodeKey`. Attach SAU PlayerProvider để bắt được vị trí phát.
+        // P1-1 (OPT-001): KHÔNG load eager — dharma_library_screen initState
+        // kích hoạt `load()` (guard `_loaded`) khi màn Pháp thoại mở; UI đã có
+        // spinner cho trạng thái !isLoaded.
         ChangeNotifierProvider(
           create: (ctx) => DharmaProvider()
-            ..attachPlayer(ctx.read<PlayerProvider>())
-            ..load(),
+            ..attachPlayer(ctx.read<PlayerProvider>()),
         ),
         // Thư viện đọc (tab Thiết bị): quét thư mục trên máy (SAF tree, Android)
-        ChangeNotifierProvider(create: (_) => TextDeviceProvider()..init()),
+        // P1-1 (OPT-001): KHÔNG init eager — library_screen initState đã gọi
+        // `ensureScanned()` (gồm init) khi tab Thiết bị mở. Khởi động không
+        // phải trả chi phí quét thư mục nếu người dùng không dùng tab này.
+        ChangeNotifierProvider(create: (_) => TextDeviceProvider()),
         ChangeNotifierProvider(create: (_) => TextProvider()),
         ChangeNotifierProvider(create: (_) => WaveformProvider()),
         ChangeNotifierProvider(
@@ -395,6 +465,21 @@ class _MyAppState extends State<MyApp> {
         ),
         ChangeNotifierProvider(create: (_) => ShadowingProvider()),
         ChangeNotifierProvider(create: (_) => FocusProvider()),
+        // MASCOT-006 (PLAN-053): quản gia chủ động — singleton attach 4
+        // provider học tập; chip UI tự lắng nghe qua AnimatedBuilder
+        // (không phụ thuộc Provider — linux_shell_regression).
+        ChangeNotifierProvider<MascotProactiveService>(
+          create: (context) {
+            final service = MascotProactiveService.instance;
+            service.attach(
+              text: context.read<TextProvider>(),
+              player: context.read<PlayerProvider>(),
+              vocab: context.read<VocabularyProvider>(),
+              focus: context.read<FocusProvider>(),
+            );
+            return service;
+          },
+        ),
         ChangeNotifierProvider(
             create: (_) => KaraokeSettingsProvider()..load()),
         ChangeNotifierProvider(
@@ -450,12 +535,19 @@ class _MyAppState extends State<MyApp> {
           ),
         ),
 
+        // P1-1 (OPT-001): KHÔNG initializeAsync eager — facade tự init lazy ở
+        // các entry method (sendMessage/analyze*/importModel*... — idempotent).
+        // OCR probe (PSRC-253: đo RAM) cũng chuyển sang trigger khi mở bảng
+        // model AI (ai_model_options_sheet) — không probe ML Kit lúc khởi động.
         ChangeNotifierProvider<AiServiceFacade>(
-          create: (_) {
-            final facade = AiServiceFacade();
-            facade.initializeAsync();
-            return facade;
-          },
+          create: (_) => AiServiceFacade(),
+        ),
+        // MASCOT-003 (PLAN-053/ADR-0041): bộ não phiên chat của linh vật
+        // Sara — ĐẶT SAU facade (create đọc facade qua context.read).
+        ChangeNotifierProvider<MascotController>(
+          create: (context) => MascotController(
+            facade: context.read<AiServiceFacade>(),
+          ),
         ),
       ],
       child: Consumer<LocaleProvider>(
@@ -484,7 +576,7 @@ class _MyAppState extends State<MyApp> {
               return const Locale('en', '');
             },
             supportedLocales: AppLocalizations.supportedLocales,
-            theme: _buildTheme(),
+            theme: _buildTheme(_glassFlag.glassOn),
             builder: (context, child) => _appBuilder(context, child),
             home: const MainShell(),
           );
@@ -493,22 +585,27 @@ class _MyAppState extends State<MyApp> {
     );
   }
 
-  ThemeData _buildTheme() {
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6C63FF),
-        brightness: Brightness.dark,
-        surface: const Color(0xFF080B1A),
-        surfaceTint: const Color(0xFF6C63FF).withValues(alpha: 0.1),
-      ),
-      appBarTheme: const AppBarTheme(
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        backgroundColor: Color(0xFF1A1A2E),
-      ),
-    );
+  ThemeData _buildTheme([bool glass = false]) {
+    return AppTheme.dark(glass: glass);
+  }
+}
+
+/// Cầu nối `AppGlassSettings.enabled` → `Provider`, để `MaterialApp` dựng lại
+/// `ThemeData` (Sara Jade) ngay khi bật/tắt hiệu ứng gương.
+class _GlassFlagNotifier extends ChangeNotifier {
+  _GlassFlagNotifier() {
+    AppGlassSettings.load();
+    AppGlassSettings.enabled.addListener(_onGlassChanged);
+  }
+
+  bool get glassOn => AppGlassSettings.enabled.value;
+
+  void _onGlassChanged() => notifyListeners();
+
+  @override
+  void dispose() {
+    AppGlassSettings.enabled.removeListener(_onGlassChanged);
+    super.dispose();
   }
 }
 
@@ -536,54 +633,64 @@ class _AppLoadingScreen extends StatelessWidget {
     return MaterialApp(
       title: 'In4Up',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: AppTheme.dark(),
       builder: (context, child) => _appBuilder(context, child),
       home: Scaffold(
-        backgroundColor: const Color(0xFF080B1A),
+        backgroundColor: AppColors.bgBase,
         body: SafeArea(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Brand mark
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(
-                    'assets/icons/app_icon.png',
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
-                    semanticLabel: 'In4Up logo',
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'In4Up',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Đang khởi động...',
-                  style: TextStyle(
-                    color: Colors.grey[500],
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 40),
-                const SizedBox(
-                  width: 200,
-                  child: LinearProgressIndicator(
-                    backgroundColor: Colors.white12,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      Color(0xFF53D6BD),
+          child: Builder(
+            builder: (innerContext) => Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Brand mark
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset(
+                      'assets/icons/app_icon.png',
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.cover,
+                      semanticLabel: 'In4Up logo',
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  const Text(
+                    'In4Up',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    innerContext.uiText('Đang khởi động...'),
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                  const SizedBox(
+                    width: 200,
+                    child: LinearProgressIndicator(
+                      backgroundColor: Colors.white12,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Color(0xFF53D6BD),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -602,24 +709,34 @@ class _AppErrorScreen extends StatelessWidget {
     return MaterialApp(
       title: 'In4Up',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: AppTheme.dark(),
       builder: (context, child) => _appBuilder(context, child),
       home: Scaffold(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceElevated,
         body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error, color: Colors.red, size: 64),
-                  const SizedBox(height: 20),
-                  Text(
-                    context.uiText('Initialization Error:\n$error'),
-                    style: const TextStyle(color: Colors.white),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+          child: Builder(
+            builder: (innerContext) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error, color: AppColors.danger, size: 64),
+                    const SizedBox(height: 20),
+                    Text(
+                      '${innerContext.uiText('Lỗi khởi tạo ứng dụng')}:\n$error',
+                      style: const TextStyle(color: AppColors.textPrimary),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

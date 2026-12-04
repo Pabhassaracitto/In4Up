@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +8,8 @@ import '../features/ocr/ocr_service.dart';
 import '../features/pdf_reader/pdf_reader_screen.dart';
 import '../features/web_reader/web_reader_screen.dart';
 import '../models/vocab_context.dart';
+import '../features/cabin/widgets/cabin_source_button.dart';
+import '../features/cabin/services/cabin_vocab_bridge.dart';
 import '../models/word_entry.dart';
 import '../providers/text_provider.dart';
 import '../providers/vocabulary_provider.dart';
@@ -20,15 +23,18 @@ class UnifiedKnowledgeSheet extends StatefulWidget {
   const UnifiedKnowledgeSheet({super.key, required this.word});
 
   static Future<void> show(BuildContext context, {required WordEntry word}) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => UnifiedKnowledgeSheet(word: word),
+      builder: (_) => SafeArea(
+        top: false,
+        child: UnifiedKnowledgeSheet(word: word),
+      ),
     );
   }
 
@@ -673,7 +679,7 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Color(0xFF90CAF9),
-                                  fontSize: 10.8,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -685,7 +691,11 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton.icon(
+                      child: CabinVocabBridge.source(entry) != null
+                          ? CabinSourceButton(source: CabinVocabBridge.source(entry)!,
+                              textFocus: CabinVocabBridge.textFocus(entry),
+                              beforeOpen: () async {})
+                          : TextButton.icon(
                         onPressed: entry.canReopenSource
                             ? () => _openContextSource(entry, word)
                             : null,
@@ -714,6 +724,14 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final ref = contextEntry.sourceRef!;
     final type = contextEntry.sourceRefType!;
+
+    if (type == CabinVocabBridge.sourceRefType) {
+      // Valid anchors use CabinSourceButton above. Malformed synchronized
+      // references must not fall through silently or be treated as file paths.
+      messenger.showSnackBar(SnackBar(content: Text(context.uiText(
+          'Không tìm thấy câu nguồn trên thiết bị này. Bản sao ôn tập vẫn được giữ.'))));
+      return;
+    }
 
     if (type == 'pdfPath') {
       final pageHint = contextEntry.pageIndexHint ??
@@ -774,6 +792,14 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return;
+    }
+
+    if (type == 'ocrDocument') {
+      final loaded = await OcrFlow.reopenDocument(context, ref);
+      if (!mounted || !loaded) return;
+      navigator.pop();
+      navigator.push(MaterialPageRoute(builder: (_) => ReadModeScreen()));
       return;
     }
 

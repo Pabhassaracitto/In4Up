@@ -17,11 +17,15 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import com.in4up.cabin.CabinSystemAudioPlugin
+import com.in4up.dictionary.DictionaryBubblePlugin
 import com.in4up.screentranslate.ScreenTranslatePlugin
+import com.in4up.widgets.HomeWidgetPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -74,10 +78,20 @@ import java.util.Locale
 class MainActivity : FlutterActivity() {
     private val channelName = "in4up/audiolib"
     private val audioCacheExecutor = Executors.newSingleThreadExecutor()
+    private val textScanExecutor = Executors.newFixedThreadPool(2)
+    private val cancelledScanIds = ConcurrentHashMap.newKeySet<String>()
     private val audioCacheResolver by lazy { AudioContentCacheResolver(applicationContext) }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val textChannelName = "in4up/textlib"
+    private var textChannel: MethodChannel? = null
     private val dictionaryChannelName = "in4up/dictionary"
+    private val filesChannelName = "in4up/files"
+    private var filesChannel: MethodChannel? = null
+    private val incomingFileExecutor = Executors.newSingleThreadExecutor()
+    private var pendingIncomingFile: Map<String, Any?>? = null
+    private var incomingFileListenerReady = false
+    private var initialIncomingInFlight = false
+    private val waitingInitialIncomingResults = ArrayList<MethodChannel.Result>()
 
     // ADR-0018 P1 — deep link từ điển (`in4up://dict?w=…`, `in4up://open?path=…`).
     // Native CHỈ chuyển tiếp URL thô; toàn bộ kiểm tra an toàn (độ dài từ, đuôi
@@ -87,22 +101,61 @@ class MainActivity : FlutterActivity() {
     private val deepLinkChannelName = "in4up/deeplink"
     private var deepLinkChannel: MethodChannel? = null
     private var pendingDeepLink: String? = null
+    private var deepLinkListenerReady = false
+
+    // ADR-0018 P2 — chữ bôi chọn từ app khác (`ACTION_PROCESS_TEXT`).
+    // Native CHỈ lấy `EXTRA_PROCESS_TEXT` rồi chuyển tiếp chuỗi thô; smart
+    // split (một từ → Từ điển, cụm/câu → sheet dịch) nằm ở Dart:
+    // features/dictionary/services/process_text_router.dart.
+    private val processTextChannelName = "in4up/process_text"
+    private var processTextChannel: MethodChannel? = null
+    private var pendingProcessText: String? = null
+    private var processTextListenerReady = false
+
+    // PSRC-222 §6 (owner 2026-11-24) — "Chia sẻ tới In4Up" MỘT ĐOẠN VĂN BẢN
+    // thuần (`ACTION_SEND` + `EXTRA_TEXT`).
+    //
+    // Vì sao cần: manifest đã khai `ACTION_SEND text/*` từ lâu, nhưng
+    // `IncomingFileResolver` chỉ đọc `EXTRA_STREAM`/`clipData` ⇒ chia sẻ một
+    // câu/đoạn văn (từ Zalo, trình duyệt, ghi chú…) mở app ra mà KHÔNG có gì
+    // xảy ra. Nay phần văn bản đi đường riêng (kênh `process_text`) và được
+    // bọc như một lần "bôi chọn" ⇒ dùng lại smart split sẵn có: một từ → Từ
+    // điển, cụm/câu → bảng dịch. Không thêm luồng UI nào.
+
+    // BATTERY-OPT-001 — mở ĐÚNG màn "Tối ưu pin" của HỆ THỐNG cho app này.
+    //
+    // Vì sao cần native thay vì chỉ `permission_handler`:
+    //   * `Permission.ignoreBatteryOptimizations.request()` trên nhiều ROM
+    //     (MIUI/OneUI/EMUI…) trả `denied` NGAY mà KHÔNG mở màn nào ⇒ user bấm
+    //     mà không thấy gì xảy ra.
+    //   * Yêu cầu của chủ dự án (2026-11-09): "bấm vô là vào chỗ mở pin".
+    //     ⇒ dùng `ACTION_IGNORE_BATTERY_OPTIMIZATIONS` với `package:` của app:
+    //     Android mở thẳng hộp thoại/màn cho phép In4Up, chỉ 1 bước.
+    //   * Không có màn đó (một số máy ẩn) ⇒ lùi về danh sách tối ưu pin
+    //     (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`), rồi tới
+    //     `ACTION_BATTERY_SAVER_SETTINGS`, cuối cùng là Settings chung.
+    private val platformChannelName = "in4up/platform"
 
     // XLAT-SCR-002 — channel điều khiển "Dịch màn hình toàn hệ thống".
     // Service + capture + overlay nằm ở package screentranslate; activity này
     // chỉ là nơi đăng ký channel (createScreenCaptureIntent cần Activity nên
     // có activity trong suốt riêng — xem ScreenCaptureRequestActivity).
     private var screenTranslatePlugin: ScreenTranslatePlugin? = null
+    private var dictionaryBubblePlugin: DictionaryBubblePlugin? = null
+    private var cabinSystemAudioPlugin: CabinSystemAudioPlugin? = null
+    private var homeWidgetPlugin: HomeWidgetPlugin? = null
 
     // Request code riêng cho SAF folder picker (tránh đụng file_picker...).
     private val reqOpenTextTree = 0x2A11
     private val reqOpenDictionaryDocuments = 0x2A12
+    private val reqOpenExportTree = 0x2A13
     private val maxDictionaryReadBytes = 64 * 1024
 
     // Result của MethodChannel đang chờ picker SAF (chỉ một picker modal tại
     // một thời điểm).
     private var pendingFolderPicker: MethodChannel.Result? = null
     private var pendingDictionaryDocumentsPicker: MethodChannel.Result? = null
+    private var pendingExportFolderPicker: MethodChannel.Result? = null
 
     private data class OpenDictionaryDocument(
         val descriptor: AssetFileDescriptor,
@@ -150,25 +203,113 @@ class MainActivity : FlutterActivity() {
             interruptedScanPending = true
         }
         installOcrCrashShield()
+        if (savedInstanceState == null && IncomingFileResolver.isIncomingFileIntent(intent)) {
+            captureIncomingFileIntent(intent, isInitialLaunch = true)
+        }
+        // Keep an unconsumed selection across activity recreation, but never
+        // replay a selection that Dart already consumed.
+        // §6 — `selectedProcessText` giờ nhận CẢ `ACTION_SEND` văn bản thuần.
+        pendingProcessText = if (savedInstanceState != null) {
+            savedInstanceState.getString(STATE_PENDING_PROCESS_TEXT)
+        } else {
+            selectedProcessText(intent)
+        }
+        if (intent.action == Intent.ACTION_PROCESS_TEXT) {
+            intent.removeExtra(Intent.EXTRA_PROCESS_TEXT)
+            setIntent(Intent(Intent.ACTION_MAIN))
+        }
+        // §6 — văn bản chia sẻ cũng phải xoá sau khi đã chuyển cho Dart, để
+        // activity dựng lại (xoay màn/process restore) không xử lý lần hai.
+        if (intent.action == Intent.ACTION_SEND && pendingProcessText != null) {
+            intent.removeExtra(Intent.EXTRA_TEXT)
+            setIntent(Intent(Intent.ACTION_MAIN))
+        }
     }
 
     /**
-     * ADR-0018 P1 — app ĐANG CHẠY và người dùng bấm một link `in4up://…`
-     * (Activity là `singleTop` nên Android gọi `onNewIntent`, không tạo
-     * instance mới). Chuyển thẳng sang Dart qua `onLink`.
+     * ADR-0018 P1 & PSRC-222 — app ĐANG CHẠY (`singleTop`) và người dùng chọn
+     * "Mở bằng In4Up" / "Chia sẻ tới In4Up" hoặc bấm một link `in4up://…`.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (IncomingFileResolver.isIncomingFileIntent(intent)) {
+            captureIncomingFileIntent(intent, isInitialLaunch = false)
+            return
+        }
+        // PROCESS_TEXT (và từ §6: ACTION_SEND văn bản thuần) đi qua smart
+        // split, không đi qua kênh deep link — giữ nguyên "link ready guard"
+        // của nhánh gốc cho mọi trường hợp còn lại.
+        if (intent.action == Intent.ACTION_PROCESS_TEXT ||
+            (intent.action == Intent.ACTION_SEND && sharedPlainText(intent) != null)
+        ) {
+            val text = selectedProcessText(intent)
+            intent.removeExtra(Intent.EXTRA_PROCESS_TEXT)
+            intent.removeExtra(Intent.EXTRA_TEXT)
+            setIntent(Intent(Intent.ACTION_MAIN))
+            if (text != null) {
+                val processChannel = processTextChannel
+                if (processChannel == null || !processTextListenerReady) {
+                    pendingProcessText = text
+                } else {
+                    processChannel.invokeMethod("onProcessText", text)
+                }
+            }
+            return
+        }
         val link = intent.dataString
         if (link.isNullOrEmpty()) return
+        // Xóa intent đã nhận để xoay màn hình không chạy lại hành động cũ.
+        setIntent(Intent(Intent.ACTION_MAIN))
         val channel = deepLinkChannel
-        if (channel == null) {
+        if (channel == null || !deepLinkListenerReady) {
             // Engine chưa sẵn (rất hiếm) ⇒ để Dart lấy qua getInitialLink.
             pendingDeepLink = link
             return
         }
         channel.invokeMethod("onLink", link)
+    }
+
+    private fun captureIncomingFileIntent(
+        incoming: Intent,
+        isInitialLaunch: Boolean,
+    ) {
+        val snapshot = Intent(incoming)
+        // Xoa intent da nhan de xoay man hinh khong mo lai tep cu.
+        setIntent(Intent(Intent.ACTION_MAIN))
+        if (isInitialLaunch) {
+            initialIncomingInFlight = true
+        }
+        val ctx = applicationContext
+        incomingFileExecutor.execute {
+            val payload = try {
+                IncomingFileResolver.materializeIncomingIntent(ctx, snapshot)
+            } catch (e: Throwable) {
+                e.printStackTrace()
+                null
+            }
+            mainHandler.post {
+                if (isInitialLaunch) {
+                    initialIncomingInFlight = false
+                    if (waitingInitialIncomingResults.isNotEmpty()) {
+                        val waiters = ArrayList(waitingInitialIncomingResults)
+                        waitingInitialIncomingResults.clear()
+                        waiters.first().success(payload)
+                        for (i in 1 until waiters.size) {
+                            waiters[i].success(null)
+                        }
+                        return@post
+                    }
+                }
+                if (payload == null) return@post
+                val ch = filesChannel
+                if (ch != null && incomingFileListenerReady) {
+                    ch.invokeMethod("onIncomingFile", payload)
+                } else {
+                    pendingIncomingFile = payload
+                }
+            }
+        }
     }
 
     /**
@@ -185,6 +326,50 @@ class MainActivity : FlutterActivity() {
      * CI đỏ với "Expecting member declaration" ở dòng KHÔNG liên quan (đã xảy
      * ra: run 40628219927 / 40629835587 / 40631471443 / 40633324522).
      */
+    // Handle Spannable/CharSequence selections too, and bound untrusted input.
+    private fun selectedProcessText(incoming: Intent?): String? {
+        if (incoming?.action == Intent.ACTION_PROCESS_TEXT) {
+            return selectedProcessTextBody(incoming)
+        }
+        // §6 — chia sẻ văn bản thuần: không có `EXTRA_TEXT` thì rơi về null và
+        // `IncomingFileResolver` cũ vẫn là bên quyết định nếu có `EXTRA_STREAM`.
+        if (incoming?.action == Intent.ACTION_SEND) {
+            return sharedPlainText(incoming)
+        }
+        return null
+    }
+
+    private fun selectedProcessTextBody(incoming: Intent): String? {
+        if (incoming.type != "text/plain") return null
+        val text = try { incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString() }
+            catch (_: RuntimeException) { null } ?: return null
+        return text.takeIf { it.isNotBlank() && it.length <= 32768 }
+    }
+
+    /**
+     * §6 — `EXTRA_TEXT` của một lần "Chia sẻ tới In4Up" văn bản thuần.
+     *
+     * Chỉ nhận khi `ACTION_SEND` không kèm tệp: intent có `EXTRA_STREAM` là
+     * chia sẻ TỆP và phải đi đường `IncomingFileResolver` như cũ, không được
+     * biến thành một lần tra từ điển vô nghĩa.
+     *
+     * Giới hạn 32 768 ký tự giống `EXTRA_PROCESS_TEXT`: cùng lý do — dữ liệu
+     * lạ từ ứng dụng khác, không được để một chuỗi khổng lồ làm nghẽn kênh.
+     */
+    private fun sharedPlainText(incoming: Intent): String? {
+        val hasStream = try { incoming.hasExtra(Intent.EXTRA_STREAM) }
+            catch (_: RuntimeException) { false }
+        if (hasStream) return null
+        val clipCount = try { incoming.clipData?.itemCount ?: 0 }
+            catch (_: RuntimeException) { 0 }
+        if (clipCount > 0) return null
+        val type = incoming.type?.lowercase() ?: ""
+        if (type.isNotEmpty() && !type.startsWith("text/")) return null
+        val text = try { incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() }
+            catch (_: RuntimeException) { null } ?: return null
+        return text.takeIf { it.isNotBlank() && it.length <= 32768 }
+    }
+
     private fun consumeInitialDeepLink(): String? {
         val queued = pendingDeepLink
         pendingDeepLink = null
@@ -193,20 +378,76 @@ class MainActivity : FlutterActivity() {
         val scheme = data.scheme?.lowercase()
         val host = data.host?.lowercase()
         val isAppLink = (scheme == "in4up" || scheme == "i4u") &&
-            (host == "dict" || host == "open")
+            (host == "dict" || host == "open" || host == "action" || host == "nav")
         val isWebLink = (scheme == "https" || scheme == "http") &&
             (host == "in4up.app" || host == "www.in4up.app")
         if (!isAppLink && !isWebLink) return null
-        return data.toString()
+        val consumed = data.toString()
+        setIntent(Intent(Intent.ACTION_MAIN))
+        return consumed
+    }
+
+    /**
+     * ADR-0018 P2 — trả `EXTRA_PROCESS_TEXT` MỘT LẦN cho Dart (ProcessTextRouter
+     * gọi ngay sau runApp qua `getInitialProcessText`). Đọc xong xoá extra để
+     * activity dựng lại (xoay màn/process restore) không gửi lại chuỗi cũ.
+     */
+    private fun consumeInitialProcessText(): String? {
+        val queued = pendingProcessText
+        pendingProcessText = null
+        return queued
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        pendingProcessText?.let { outState.putString(STATE_PENDING_PROCESS_TEXT, it) }
         // Chỉ lưu khi thật sự có phiên quét đang chờ: instance mới đọc cờ này
         // để biết kết quả máy quét đã bị hệ thống nuốt mất.
         if (scanSessionInFlight) {
             outState.putBoolean(STATE_OCR_SCAN_IN_FLIGHT, true)
         }
+    }
+
+    /**
+     * Mở màn cho phép "Dừng tối ưu mức sử dụng pin" — trả về true nếu đã mở
+     * được một màn nào đó của hệ thống.
+     *
+     * Thứ tự thử (dừng ở cái đầu tiên mở được):
+     *   1. `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` + `package:<appId>` — mở
+     *      THẲNG hộp thoại cho In4Up (1 bước, đúng yêu cầu "bấm là vào chỗ mở pin").
+     *   2. `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` — danh sách app được
+     *      miễn tối ưu pin (máy ẩn hộp thoại bước 1).
+     *   3. `ACTION_BATTERY_SAVER_SETTINGS` — màn tiết kiệm pin chung.
+     *   4. Settings của hệ thống — lưới an toàn cuối.
+     *
+     * Không bao giờ ném ra Dart: mọi lỗi nuốt lại và trả `false` để UI hiện
+     * thông báo hướng dẫn thay vì crash.
+     */
+    private fun openBatteryOptimizationSettings(): Boolean {
+        val candidates = listOf(
+            // ⚠ TÊN CHÍNH XÁC là ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+            // (có chữ REQUEST). Viết thiếu REQUEST ⇒ "Unresolved reference"
+            // và Kotlin báo cascade sang cả `listOf` / `addFlags` / `action`.
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:$packageName")
+            },
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        for (intent in candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                Log.i("in4up-battery", "đã mở: ${intent.action}")
+                return true
+            } catch (e: Exception) {
+                // ROM không hỗ trợ action này ⇒ thử action kế tiếp.
+                Log.w("in4up-battery", "không mở được ${intent.action}: ${e.message}")
+            }
+        }
+        Log.e("in4up-battery", "không mở được màn tối ưu pin nào")
+        return false
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -220,14 +461,56 @@ class MainActivity : FlutterActivity() {
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     // App vừa được mở bằng link ⇒ trả URL một lần rồi xoá.
-                    "getInitialLink" -> result.success(consumeInitialDeepLink())
+                    "getInitialLink" -> {
+                        deepLinkListenerReady = true
+                        result.success(consumeInitialDeepLink())
+                    }
                     else -> result.notImplemented()
                 }
             }
         }
+        // ADR-0018 P2 — chữ bôi chọn từ app khác. Native CHỈ chuyển tiếp
+        // `EXTRA_PROCESS_TEXT` thô; smart split nằm ở Dart
+        // (features/dictionary/services/process_text_router.dart).
+        processTextChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            processTextChannelName,
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    // App vừa được mở bằng PROCESS_TEXT ⇒ trả chuỗi một lần.
+                    "getInitialProcessText" -> {
+                        processTextListenerReady = true
+                        result.success(consumeInitialProcessText())
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        // BATTERY-OPT-001 — mở màn "Tối ưu pin" của hệ thống cho app này.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, platformChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "openBatteryOptimizationSettings" ->
+                        result.success(openBatteryOptimizationSettings())
+                    else -> result.notImplemented()
+                }
+            }
+        DictionaryBubblePlugin(this).also {
+            it.attach(flutterEngine.dartExecutor.binaryMessenger)
+            dictionaryBubblePlugin = it
+        }
         ScreenTranslatePlugin(this).also {
             it.attach(flutterEngine.dartExecutor.binaryMessenger)
             screenTranslatePlugin = it
+        }
+        CabinSystemAudioPlugin(this).also {
+            it.attach(flutterEngine.dartExecutor.binaryMessenger)
+            cabinSystemAudioPlugin = it
+        }
+        HomeWidgetPlugin(this).also {
+            it.attach(flutterEngine.dartExecutor.binaryMessenger)
+            homeWidgetPlugin = it
         }
         ocrChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OCR_CHANNEL_NAME)
         ocrChannel?.setMethodCallHandler { call, result ->
@@ -277,8 +560,8 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, textChannelName)
-            .setMethodCallHandler { call, result ->
+        textChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, textChannelName)
+        textChannel!!.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "pickFolder" -> launchFolderPicker(result)
                     "videoSdkVersion" -> result.success(Build.VERSION.SDK_INT)
@@ -298,6 +581,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "scanTree" -> {
                         val treeUri = call.argument<String>("treeUri")
+                        val scanId = call.argument<String>("scanId")
                         // Danh sách extension muốn quét (chữ thường, không kèm
                         // dấu chấm). null/rỗng → dùng bộ mặc định textExtensions
                         // (giữ tương thích với Thư viện đọc). Thư viện video
@@ -309,27 +593,74 @@ class MainActivity : FlutterActivity() {
                         if (treeUri.isNullOrBlank()) {
                             result.success(emptyList<Map<String, Any?>>())
                         } else {
-                            try {
-                                result.success(scanTextTree(treeUri, exts))
-                            } catch (se: SecurityException) {
-                                // Mất persistable permission (gỡ/cập nhật app,
-                                // user thu hồi quyền) → phía Dart hiện lỗi +
-                                // hướng user CHỌN LẠI thư mục.
-                                result.error(
-                                    "PERMISSION_LOST",
-                                    "Mất quyền đọc thư mục: ${se.message}",
-                                    null,
-                                )
-                            } catch (iae: IllegalArgumentException) {
-                                result.error("BAD_URI", iae.message, null)
-                            } catch (e: Exception) {
-                                result.error("SCAN_FAILED", e.message, null)
+                            if (!scanId.isNullOrBlank()) {
+                                cancelledScanIds.remove(scanId)
+                            }
+                            // PSRC-206: chạy SAF traversal ngoài UI thread để không
+                            // khóa khung hình / gây ANR trên thư mục lớn.
+                            textScanExecutor.execute {
+                                try {
+                                    val scanned = scanTextTree(
+                                        treeUri = treeUri,
+                                        extensions = exts,
+                                        scanId = scanId,
+                                    )
+                                    val cancelled = !scanId.isNullOrBlank() &&
+                                        cancelledScanIds.remove(scanId)
+                                    mainHandler.post {
+                                        if (cancelled) {
+                                            result.error("SCAN_CANCELLED", "Đã dừng quét thư mục.", null)
+                                        } else {
+                                            result.success(scanned)
+                                        }
+                                    }
+                                } catch (se: SecurityException) {
+                                    if (!scanId.isNullOrBlank()) cancelledScanIds.remove(scanId)
+                                    // Mất persistable permission (gỡ/cập nhật app,
+                                    // user thu hồi quyền) → phía Dart hiện lỗi +
+                                    // hướng user CHỌN LẠI thư mục.
+                                    mainHandler.post {
+                                        result.error(
+                                            "PERMISSION_LOST",
+                                            "Mất quyền đọc thư mục: ${se.message}",
+                                            null,
+                                        )
+                                    }
+                                } catch (iae: IllegalArgumentException) {
+                                    if (!scanId.isNullOrBlank()) cancelledScanIds.remove(scanId)
+                                    mainHandler.post {
+                                        result.error("BAD_URI", iae.message, null)
+                                    }
+                                } catch (e: Exception) {
+                                    if (!scanId.isNullOrBlank()) cancelledScanIds.remove(scanId)
+                                    mainHandler.post {
+                                        result.error("SCAN_FAILED", e.message, null)
+                                    }
+                                }
                             }
                         }
+                    }
+                    "cancelScanTree" -> {
+                        val scanId = call.argument<String>("scanId")
+                        if (!scanId.isNullOrBlank()) {
+                            cancelledScanIds.add(scanId)
+                        }
+                        result.success(true)
                     }
                     "keepTreePermission" -> {
                         val treeUri = call.argument<String>("treeUri")
                         result.success(treeUri?.let { keepTreePermission(it) } ?: false)
+                    }
+                    "videoSourceMetadata" -> {
+                        val uri = call.argument<String>("uri")
+                        if (uri.isNullOrBlank()) {
+                            result.success(null)
+                        } else {
+                            Thread {
+                                val metadata = queryVideoSourceMetadata(uri)
+                                runOnUiThread { result.success(metadata) }
+                            }.start()
+                        }
                     }
                     // M4U-IMPORT-002 — copy 1 file SAF (content://) ra đường dẫn
                     // thật (model .onnx nặng hàng trăm MB ⇒ copy nền, KHÔNG
@@ -348,7 +679,16 @@ class MainActivity : FlutterActivity() {
                     }
                     "copyContentToCache" -> {
                         val uri = call.argument<String>("uri")
-                        result.success(uri?.let { copyContentToCache(it) })
+                        if (uri.isNullOrBlank()) {
+                            result.success(null)
+                        } else {
+                            // PSRC-206: mở tài liệu lớn (.pdf/.docx) từ SAF không
+                            // copy đồng bộ trên main thread.
+                            audioCacheExecutor.execute {
+                                val cachedPath = copyContentToCache(uri)
+                                mainHandler.post { result.success(cachedPath) }
+                            }
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -366,14 +706,23 @@ class MainActivity : FlutterActivity() {
                         if (treeUri.isNullOrBlank()) {
                             result.success(emptyList<Map<String, Any?>>())
                         } else {
-                            try {
-                                result.success(scanTextTree(treeUri, exts))
-                            } catch (se: SecurityException) {
-                                result.error("PERMISSION_LOST", se.message, null)
-                            } catch (iae: IllegalArgumentException) {
-                                result.error("BAD_URI", iae.message, null)
-                            } catch (e: Exception) {
-                                result.error("SCAN_FAILED", e.message, null)
+                            textScanExecutor.execute {
+                                try {
+                                    val scanned = scanTextTree(treeUri, exts)
+                                    mainHandler.post { result.success(scanned) }
+                                } catch (se: SecurityException) {
+                                    mainHandler.post {
+                                        result.error("PERMISSION_LOST", se.message, null)
+                                    }
+                                } catch (iae: IllegalArgumentException) {
+                                    mainHandler.post {
+                                        result.error("BAD_URI", iae.message, null)
+                                    }
+                                } catch (e: Exception) {
+                                    mainHandler.post {
+                                        result.error("SCAN_FAILED", e.message, null)
+                                    }
+                                }
                             }
                         }
                     }
@@ -470,6 +819,121 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        val exportChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            filesChannelName,
+        )
+        exportChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getInitialIncomingFile" -> {
+                    incomingFileListenerReady = true
+                    if (initialIncomingInFlight && pendingIncomingFile == null) {
+                        waitingInitialIncomingResults.add(result)
+                    } else {
+                        val payload = pendingIncomingFile
+                        pendingIncomingFile = null
+                        result.success(payload)
+                    }
+                }
+                "getAndroidSdkInt" -> result.success(Build.VERSION.SDK_INT)
+                "getLegacyDownloadsRoot" -> {
+                    result.success(ExportStorageHelper.legacyDownloadsRoot())
+                }
+                "pickExportTree" -> launchExportFolderPicker(result)
+                "isExportTreeWritable" -> {
+                    val treeUri = call.argument<String>("treeUri")
+                    if (treeUri.isNullOrBlank()) {
+                        result.success(false)
+                    } else {
+                        Thread {
+                            val ok = ExportStorageHelper.isTreeWritable(
+                                applicationContext,
+                                treeUri,
+                            )
+                            runOnUiThread { result.success(ok) }
+                        }.start()
+                    }
+                }
+                "saveFileToDownloads" -> {
+                    val sourcePath = call.argument<String>("sourcePath")
+                    val fileName = call.argument<String>("fileName")
+                    val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                    val subFolder = call.argument<String>("subFolder") ?: "In4Up"
+                    if (sourcePath.isNullOrBlank() || fileName.isNullOrBlank()) {
+                        result.error("BAD_ARGS", "Thiếu sourcePath hoặc fileName.", null)
+                    } else {
+                        Thread {
+                            try {
+                                val saved = ExportStorageHelper.saveToDownloads(
+                                    context = applicationContext,
+                                    sourceFile = File(sourcePath),
+                                    desiredFileName = fileName,
+                                    mimeType = mimeType,
+                                    subFolder = subFolder,
+                                )
+                                runOnUiThread { result.success(saved) }
+                            } catch (e: SecurityException) {
+                                runOnUiThread {
+                                    result.error("PERMISSION_DENIED", e.message, null)
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    result.error("EXPORT_FAILED", e.message, null)
+                                }
+                            }
+                        }.start()
+                    }
+                }
+                "saveFileToSafTree" -> {
+                    val sourcePath = call.argument<String>("sourcePath")
+                    val treeUri = call.argument<String>("treeUri")
+                    val fileName = call.argument<String>("fileName")
+                    val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                    if (sourcePath.isNullOrBlank() ||
+                        treeUri.isNullOrBlank() ||
+                        fileName.isNullOrBlank()
+                    ) {
+                        result.error("BAD_ARGS", "Thiếu sourcePath, treeUri hoặc fileName.", null)
+                    } else {
+                        Thread {
+                            try {
+                                val saved = ExportStorageHelper.saveToSafTree(
+                                    context = applicationContext,
+                                    sourceFile = File(sourcePath),
+                                    treeUriString = treeUri,
+                                    desiredFileName = fileName,
+                                    mimeType = mimeType,
+                                )
+                                runOnUiThread { result.success(saved) }
+                            } catch (e: SecurityException) {
+                                runOnUiThread {
+                                    result.error("PERMISSION_LOST", e.message, null)
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    result.error("EXPORT_FAILED", e.message, null)
+                                }
+                            }
+                        }.start()
+                    }
+                }
+                "openExportLocation" -> {
+                    val kind = call.argument<String>("kind") ?: ""
+                    val location = call.argument<String>("location") ?: ""
+                    val fileUri = call.argument<String>("fileUri")
+                    result.success(
+                        ExportStorageHelper.openExportFolder(
+                            activity = this,
+                            kind = kind,
+                            location = location,
+                            fileUri = fileUri,
+                        ),
+                    )
+                }
+                else -> result.notImplemented()
+            }
+        }
+        filesChannel = exportChannel
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -477,7 +941,10 @@ class MainActivity : FlutterActivity() {
     // ═══════════════════════════════════════════════════════════
 
     private fun launchFolderPicker(result: MethodChannel.Result) {
-        if (pendingFolderPicker != null || pendingDictionaryDocumentsPicker != null) {
+        if (pendingFolderPicker != null ||
+            pendingDictionaryDocumentsPicker != null ||
+            pendingExportFolderPicker != null
+        ) {
             result.error("PICKER_BUSY", "SAF picker đang mở.", null)
             return
         }
@@ -497,8 +964,35 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun launchExportFolderPicker(result: MethodChannel.Result) {
+        if (pendingFolderPicker != null ||
+            pendingDictionaryDocumentsPicker != null ||
+            pendingExportFolderPicker != null
+        ) {
+            result.error("PICKER_BUSY", "SAF picker đang mở.", null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+        }
+        pendingExportFolderPicker = result
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, reqOpenExportTree)
+        } catch (e: Exception) {
+            pendingExportFolderPicker = null
+            result.error("PICKER_UNAVAILABLE", e.message, null)
+        }
+    }
+
     private fun launchDictionaryDocumentsPicker(result: MethodChannel.Result) {
-        if (pendingFolderPicker != null || pendingDictionaryDocumentsPicker != null) {
+        if (pendingFolderPicker != null ||
+            pendingDictionaryDocumentsPicker != null ||
+            pendingExportFolderPicker != null
+        ) {
             result.error("PICKER_BUSY", "SAF picker đang mở.", null)
             return
         }
@@ -525,7 +1019,43 @@ class MainActivity : FlutterActivity() {
         when (requestCode) {
             reqOpenTextTree -> handleFolderPickerResult(resultCode, data)
             reqOpenDictionaryDocuments -> handleDictionaryDocumentsResult(resultCode, data)
+            reqOpenExportTree -> handleExportFolderPickerResult(resultCode, data)
         }
+    }
+
+    private fun handleExportFolderPickerResult(resultCode: Int, data: Intent?) {
+        val pending = pendingExportFolderPicker
+        pendingExportFolderPicker = null
+        if (pending == null) return
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            pending.success(null)
+            return
+        }
+        val uri = data.data
+        if (uri == null) {
+            pending.success(null)
+            return
+        }
+        val writeFlag = data.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        if (writeFlag == 0) {
+            pending.error("PERMISSION_DENIED", "Thư mục chọn không cấp quyền ghi.", null)
+            return
+        }
+        try {
+            val takeFlags = data.flags and (
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            contentResolver.takePersistableUriPermission(uri, takeFlags)
+        } catch (_: SecurityException) {
+            // Neu provider chi cho quyen tam thoi trong phien hien tai thi van dung duoc cho 1 lan xuat.
+        }
+        pending.success(
+            mapOf(
+                "uri" to uri.toString(),
+                "displayName" to ExportStorageHelper.queryTreeDisplayName(applicationContext, uri),
+            ),
+        )
     }
 
     private fun handleFolderPickerResult(resultCode: Int, data: Intent?) {
@@ -604,6 +1134,35 @@ class MainActivity : FlutterActivity() {
             pending.error("PERMISSION_PERSIST_FAILED", e.message, null)
         } catch (e: Exception) {
             pending.error("PICK_FAILED", e.message, null)
+        }
+    }
+
+    // Best-effort metadata only, not a content fingerprint. Some providers
+    // omit fields or reject queries; callers must treat null as unknown.
+    private fun queryVideoSourceMetadata(rawUri: String): Map<String, Long>? {
+        return try {
+            val uri = Uri.parse(rawUri)
+            if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return null
+                fun positiveValue(column: String): Long? {
+                    val index = cursor.getColumnIndex(column)
+                    if (index < 0 || cursor.isNull(index)) return null
+                    return cursor.getLong(index).takeIf { it > 0 }
+                }
+                val size = positiveValue(OpenableColumns.SIZE)
+                val documentModified = positiveValue(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                val mediaModified = positiveValue(MediaStore.MediaColumns.DATE_MODIFIED)
+                val modified = documentModified ?: mediaModified?.let { seconds ->
+                    if (seconds <= Long.MAX_VALUE / 1000) seconds * 1000 else null
+                }
+                val result = mutableMapOf<String, Long>()
+                if (size != null) result["sizeBytes"] = size
+                if (modified != null) result["modifiedMs"] = modified
+                result
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -704,9 +1263,25 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private val ignoredScanDirectories = setOf(
+        ".git",
+        ".svn",
+        ".hg",
+        ".trash",
+        ".thumbnails",
+        "node_modules",
+        "__pycache__",
+    )
+
+    private fun isScanCancelled(scanId: String?): Boolean {
+        if (Thread.currentThread().isInterrupted) return true
+        return !scanId.isNullOrBlank() && cancelledScanIds.contains(scanId)
+    }
+
     private fun scanTextTree(
         treeUri: String,
         extensions: Set<String>? = null,
+        scanId: String? = null,
     ): List<Map<String, Any?>> {
         val out = mutableListOf<Map<String, Any?>>()
         // Bộ extension hiệu lực: caller truyền → dùng; không → textExtensions.
@@ -728,8 +1303,35 @@ class MainActivity : FlutterActivity() {
             if (idx >= 0) safeDecodePercent(normalized.substring(idx + "/tree/".length)) else ""
         }
         if (rootDocId.isBlank()) return out
+        var lastProgressEmitMs = 0L
+        fun maybeEmitProgress(folder: String) {
+            if (scanId.isNullOrBlank()) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastProgressEmitMs < 150L) return
+            lastProgressEmitMs = now
+            val count = out.size
+            mainHandler.post {
+                textChannel?.invokeMethod(
+                    "onScanProgress",
+                    mapOf(
+                        "scanId" to scanId,
+                        "count" to count,
+                        "folder" to folder,
+                    ),
+                )
+            }
+        }
         try {
-            scanTextFolder(rootUri, rootDocId, out, 0, exts, "")
+            scanTextFolder(
+                treeUri = rootUri,
+                docId = rootDocId,
+                out = out,
+                depth = 0,
+                extensions = exts,
+                relativeDir = "",
+                scanId = scanId,
+                onProgress = ::maybeEmitProgress,
+            )
         } catch (e: SecurityException) {
             // Mất quyền từ gốc (chưa quét được file nào) → ném lên để báo
             // PERMISSION_LOST. Mất quyền giữa chừng (thư mục con) → trả
@@ -768,10 +1370,13 @@ class MainActivity : FlutterActivity() {
         depth: Int,
         extensions: Set<String> = textExtensions,
         relativeDir: String = "",
+        scanId: String? = null,
+        onProgress: ((String) -> Unit)? = null,
     ) {
         // Giới hạn: depth 12, 5000 file — đủ cho thư viện sách, tránh quét
         // hang trên tree khổng lồ.
-        if (depth > 12 || out.size >= 5000) return
+        if (depth > 12 || out.size >= 5000 || isScanCancelled(scanId)) return
+        onProgress?.invoke(relativeDir)
         val childUri = try {
             DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
         } catch (e: Exception) {
@@ -792,6 +1397,9 @@ class MainActivity : FlutterActivity() {
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
+        // PSRC-206: thu thập thư mục con rồi ĐÓNG Cursor ngay trước khi đệ quy,
+        // tránh giữ 10+ Binder CursorWindow mở lồng nhau khi duyệt cây lớn.
+        val childDirectories = ArrayList<Pair<String, String>>()
         try {
             contentResolver.query(childUri, projection, null, null, null)?.use { c ->
                 val idCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
@@ -800,20 +1408,16 @@ class MainActivity : FlutterActivity() {
                 val modCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                 val mimeCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
 
-                while (c.moveToNext() && out.size < 5000) {
-                    val id = c.getString(idCol)
+                while (c.moveToNext() && out.size < 5000 && !isScanCancelled(scanId)) {
+                    val id = c.getString(idCol) ?: continue
                     val name = c.getString(nameCol) ?: ""
                     val mime = c.getString(mimeCol) ?: ""
 
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        scanTextFolder(
-                            treeUri,
-                            id,
-                            out,
-                            depth + 1,
-                            extensions,
-                            "$relativeDir$name/",
-                        )
+                        val lowerName = name.lowercase(Locale.ROOT)
+                        if (ignoredScanDirectories.contains(lowerName)) continue
+                        if (depth == 0 && lowerName == "android") continue
+                        childDirectories.add(id to "$relativeDir$name/")
                         continue
                     }
 
@@ -840,6 +1444,9 @@ class MainActivity : FlutterActivity() {
                             "ext" to ext,
                         ),
                     )
+                    if (out.size % 50 == 0) {
+                        onProgress?.invoke(relativeDir)
+                    }
                 }
             }
         } catch (e: SecurityException) {
@@ -849,6 +1456,20 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             // Thư mục con không truy cập được (lỗi khác) — bỏ qua, tiếp tục.
             e.printStackTrace()
+        }
+
+        for ((subId, subRelDir) in childDirectories) {
+            if (out.size >= 5000 || isScanCancelled(scanId)) break
+            scanTextFolder(
+                treeUri = treeUri,
+                docId = subId,
+                out = out,
+                depth = depth + 1,
+                extensions = extensions,
+                relativeDir = subRelDir,
+                scanId = scanId,
+                onProgress = onProgress,
+            )
         }
     }
 
@@ -973,9 +1594,14 @@ class MainActivity : FlutterActivity() {
             val uri = Uri.parse(contentUri)
             val input = resolver.openInputStream(uri) ?: return null
 
-            // Tên file tạm: giữ extension nếu lấy được từ OpenableColumns.
-            val name = queryDisplayName(resolver, uri) ?: "audio_${System.currentTimeMillis()}.bin"
-            val outFile = File(cacheDir, "in4up_$name")
+            // Tên file tạm: giữ extension nếu lấy được từ OpenableColumns,
+            // lọc ký tự đường dẫn lạ (/, \, :) để FileOutputStream không lỗi.
+            val rawName = queryDisplayName(resolver, uri) ?: "doc_${System.currentTimeMillis()}.bin"
+            val safeName = rawName
+                .replace(Regex("[/\\\\:*?\"<>|\\u0000]"), "_")
+                .trim()
+                .ifEmpty { "doc_${System.currentTimeMillis()}.bin" }
+            val outFile = File(cacheDir, "in4up_$safeName")
             FileOutputStream(outFile).use { output ->
                 input.use { inputStream ->
                     inputStream.copyTo(output)
@@ -1061,11 +1687,19 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        cabinSystemAudioPlugin?.detach()
+        cabinSystemAudioPlugin = null
+        homeWidgetPlugin?.detach()
+        homeWidgetPlugin = null
+        dictionaryBubblePlugin?.detach()
+        dictionaryBubblePlugin = null
         screenTranslatePlugin?.detach()
         screenTranslatePlugin = null
         openDictionaryDocuments.keys.toList().forEach(::closeDictionaryDocument)
         ocrChannel = null
+        textChannel = null
         audioCacheExecutor.shutdown()
+        textScanExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -1081,6 +1715,7 @@ class MainActivity : FlutterActivity() {
         private const val OCR_TAG = "In4UpOcr"
         private const val OCR_CHANNEL_NAME = "in4up/ocr"
         private const val STATE_OCR_SCAN_IN_FLIGHT = "in4up.ocrScanInFlight"
+        private const val STATE_PENDING_PROCESS_TEXT = "in4up.pendingProcessText"
 
         /** Dấu vết nhận diện exception đến từ lane quét tài liệu (ML Kit/GMS). */
         private val OCR_CRASH_MARKERS = listOf(

@@ -36,6 +36,9 @@ import 'models/stt_config.dart';
 import 'models/stt_model_info.dart';
 import 'models/stt_result.dart';
 import 'utils/audio_converter.dart';
+import 'utils/src/whisper_chunk_guard.dart';
+import 'utils/src/whisper_cli_locator.dart';
+import 'utils/src/whisper_cli_runtime.dart';
 import 'utils/whisper_language.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -857,8 +860,13 @@ class SttEngineWhisper {
 
     final allSegments = <SttSegment>[];
     final allWords = <SttWord>[];
-    var chunkMsOffset = 0;
     final chunkTimes = <int>[]; // luu thoi gian xu ly tung chunk de tinh ETA
+    // PSRC-198: sổ chunk của job này — một chunk hỏng không được giết cả job
+    // (xem utils/src/whisper_chunk_guard.dart).
+    final chunkBudget = WhisperChunkFailureBudget();
+    // Track only files returned by this job; a directory-wide basename sweep
+    // can delete an input WAV or another job's files with a similar name.
+    final jobChunks = <String>{};
 
     try {
       for (var i = 0; i < effectiveTotal; i++) {
@@ -866,6 +874,11 @@ class SttEngineWhisper {
           debugPrint('⏹️ Whisper bi huy tai chunk $i/$effectiveTotal');
           break;
         }
+
+        // PSRC-198: mốc thời gian của chunk là HÀM của chỉ số chunk, không
+        // cộng dồn theo từng nhánh — chunk bị bỏ qua/lỗi ở bất kỳ nhánh nào
+        // cũng không làm lệch mốc của các chunk sau.
+        final chunkMsOffset = i * effectiveChunkDuration * 1000;
 
         chunkSw.reset();
         chunkSw.start();
@@ -881,22 +894,33 @@ class SttEngineWhisper {
 
         if (chunkPath == null) {
           debugPrint('[Whisper] Khong cat duoc chunk $i, bo qua');
-          chunkMsOffset += effectiveChunkDuration * 1000;
+          chunkBudget.recordSkipped();
           continue;
         }
 
+        jobChunks.add(chunkPath);
+
         // ── Pre-flight TRƯỚC khi vào C++ (fix crash SIGSEGV) ──────────────
-        // (a) Chunk WAV hỏng/0 byte (FFmpeg "thành công" nhưng không ghi
-        //     đủ) → bỏ qua chunk thay vì ném file rác vào dr_wav.
-        final chunkFile = File(chunkPath);
-        int chunkBytes = 0;
-        try {
-          chunkBytes = await chunkFile.length();
-        } catch (_) {}
-        if (!await chunkFile.exists() || chunkBytes < 44) {
+        // (a) Chunk WAV hỏng / RỖNG / quá ngắn → bỏ qua chunk thay vì ném
+        //     xuống native.
+        //     PSRC-198: chốt cũ chỉ so `size < 44`. FFmpeg cắt chunk ĐUÔI nằm
+        //     tại/sau điểm hết file vẫn "thành công" và ghi WAV 78 byte chỉ
+        //     có header (0 mẫu) ⇒ lọt chốt ⇒ với ngôn ngữ `auto` whisper.cpp
+        //     trả "failed to process audio" và CẢ JOB hỏng ở chunk cuối.
+        //     Giờ đọc header để biết số mẫu thật.
+        final chunkVerdict = await inspectChunkFile(chunkPath);
+        if (!chunkVerdict.shouldTranscribe) {
           debugPrint(
-              '[Whisper] Chunk $i hong (size=$chunkBytes <44B) — bo qua');
-          chunkMsOffset += effectiveChunkDuration * 1000;
+            '[Whisper] Chunk $i/$effectiveTotal khong co gi de nhan dien '
+            '(${chunkVerdict.name}) — bo qua, KHONG dua xuong native',
+          );
+          chunkBudget.recordSkipped();
+          try {
+            await AudioConverter.cleanupChunkFile(chunkPath);
+            jobChunks.remove(chunkPath);
+          } catch (_) {
+            // The outer finally retries any owned chunk that could not be removed.
+          }
           continue;
         }
         // (b) Model file bi mat/hong GIUA job (Android thuong xoa file app
@@ -954,7 +978,7 @@ class SttEngineWhisper {
             allWords.addAll(shifted.words);
           }
 
-          chunkMsOffset += effectiveChunkDuration * 1000;
+          chunkBudget.recordTranscribed();
           chunkSw.stop();
           chunkTimes.add(chunkSw.elapsedMilliseconds);
 
@@ -974,14 +998,26 @@ class SttEngineWhisper {
             language: language,
           ));
 
+        } catch (e, st) {
+          // PSRC-198: trước đây KHÔNG có nhánh catch ⇒ một chunk native báo
+          // lỗi (điển hình: chunk đuôi → "failed to process audio") ném
+          // thẳng ra ngoài vòng lặp, vứt mọi chunk đã nhận diện xong. Giờ bỏ
+          // qua chunk đó và chạy tiếp; lỗi lặp lại quá ngưỡng thì dừng bằng
+          // lỗi đầu tiên (mỗi lần lỗi plugin rò một whisper_context).
+          final mayContinue = chunkBudget.recordNativeFailure(e, st);
+          final nextStep = mayContinue
+              ? 'bo qua chunk nay, chay tiep'
+              : 'qua nguong ${chunkBudget.maxNativeFailures} chunk loi, dung job';
+          debugPrint(
+            '[Whisper] ⚠️ Chunk $i/$effectiveTotal loi native: $e — $nextStep',
+          );
+          if (!mayContinue) chunkBudget.throwFirstError();
         } finally {
-          // Giai phong file chunk ngay lap tuc - quan trong de tranh OOM
+          // Release the owned directory and its bookkeeping, not just the WAV.
+          // On failure retain the path so the outer finally can retry.
           try {
-            final f = File(chunkPath);
-            if (await f.exists()) {
-              await f.delete();
-              debugPrint('[Whisper] Da xoa chunk file: $chunkPath');
-            }
+            await AudioConverter.cleanupChunkFile(chunkPath);
+            jobChunks.remove(chunkPath);
           } catch (e) {
             debugPrint('[Whisper] Khong xoa duoc chunk $chunkPath: $e');
           }
@@ -1001,20 +1037,26 @@ class SttEngineWhisper {
       if (isFullConverted) {
         await AudioConverter.cleanupConvertedFile(wavPath);
       }
-      // Don bat ky chunk file con sot
-      try {
-        final tempDir = Directory.systemTemp;
-        final files = tempDir.listSync().where((f) => f.path.contains(baseName) && f.path.contains('_chunk_'));
-        for (final f in files) {
-          try {
-            await (f as File).delete();
-          } catch (_) {}
+      // Retry cleanup only for chunk paths created by this transcription.
+      for (final chunkPath in jobChunks) {
+        try {
+          await AudioConverter.cleanupChunkFile(chunkPath);
+        } catch (e) {
+          debugPrint('[Whisper] Khong xoa duoc chunk $chunkPath: $e');
         }
-      } catch (_) {}
+      }
     }
 
+    // PSRC-198: không chunk nào ra chữ mà CÓ chunk native báo lỗi ⇒ đó là
+    // lỗi thật của job (không trả "thành công rỗng").
+    chunkBudget.throwIfNothingTranscribed();
+
     sw.stop();
-    debugPrint('[Whisper] Hoan thanh ${allSegments.length} segments trong ${sw.elapsed.inSeconds}s');
+    debugPrint(
+      '[Whisper] Hoan thanh ${allSegments.length} segments trong '
+      '${sw.elapsed.inSeconds}s (chunk: ${chunkBudget.transcribed} xong, '
+      '${chunkBudget.skipped} bo qua, ${chunkBudget.nativeFailures} loi)',
+    );
 
     return SttResult(
       fullText: allSegments.map((s) => s.text).join(' ').trim(),
@@ -1025,6 +1067,33 @@ class SttEngineWhisper {
       audioFingerprint: audioFingerprint,
       hasWordTimestamps: allWords.isNotEmpty,
     );
+  }
+
+  /// PSRC-198 — soi một chunk WAV TRƯỚC khi đưa xuống whisper.cpp.
+  ///
+  /// Chỉ đọc vài KB đầu file (header). Không soi được (lỗi I/O) ⇒ trả
+  /// [WhisperChunkVerdict.transcribe]: để native tự quyết, lỗi của nó đi qua
+  /// [WhisperChunkFailureBudget] chứ không giết cả job.
+  static Future<WhisperChunkVerdict> inspectChunkFile(String chunkPath) async {
+    try {
+      final file = File(chunkPath);
+      if (!await file.exists()) return WhisperChunkVerdict.skipCorrupt;
+      final length = await file.length();
+      if (length < 44) return WhisperChunkVerdict.skipCorrupt;
+      final raf = await file.open();
+      try {
+        final want = length < kWhisperChunkHeaderProbeBytes
+            ? length
+            : kWhisperChunkHeaderProbeBytes;
+        final head = await raf.read(want);
+        return assessWhisperChunk(head: head, fileLength: length);
+      } finally {
+        await raf.close();
+      }
+    } catch (e) {
+      debugPrint('[Whisper] Khong soi duoc chunk $chunkPath: $e');
+      return WhisperChunkVerdict.transcribe;
+    }
   }
 
   /// Gom các segment đã có thành một SttResult tạm (cho progress/stream).
@@ -1274,10 +1343,18 @@ class SttEngineWhisper {
     final sw = Stopwatch()..start();
 
     // ── Đường 1: FFI trực tiếp (cần whisper.dll build với WHISPER_SHARED) ──
-    final lib = _tryLoadWhisperLib();
+    //
+    // WHISPER-CLI-WIN-001: chỉ thử FFI khi có hàm đọc WAV → PCM thật. Trước
+    // đây bộ đọc PCM là stub trả `[]`, nên đường FFI chạy
+    // `whisper_full` với 0 mẫu rồi mới rơi xuống CLI — vừa chậm vừa che mất
+    // lỗi thật. Không có PCM loader thì đi CLI ngay (đường đã được kiểm).
+    final lib = whisperPcmLoader == null ? null : _tryLoadWhisperLib();
     if (lib != null) {
       try {
-        final pcmSamples = await _loadAudioAsPcm(audioPath);
+        final pcmSamples = await whisperPcmLoader!(audioPath);
+        if (pcmSamples.isEmpty) {
+          throw StateError('Không đọc được mẫu PCM từ audio.');
+        }
         final ctxPtr = _initWhisperContext(lib, modelPath);
         try {
           final returnCode = _buildAndRunWhisper(
@@ -1313,7 +1390,7 @@ class SttEngineWhisper {
       }
     }
 
-    // ── Đường 2: CLI whisper.exe (whisper.cpp release — có sẵn ggml DLLs) ──
+    // ── Đường 2: CLI whisper-cli.exe (bộ chạy whisper.cpp, app tự cài được) ──
     return _transcribeViaCli(
       audioPath: audioPath,
       modelPath: modelPath,
@@ -1323,12 +1400,24 @@ class SttEngineWhisper {
     );
   }
 
-  /// Chạy whisper.cpp CLI (whisper.exe) qua Process rồi parse kết quả SRT.
+  /// Chạy CLI whisper.cpp (`whisper-cli.exe`, hoặc `whisper.exe` bản cũ) rồi
+  /// parse file SRT.
   ///
-  /// Hoạt động với bộ file release chuẩn của whisper.cpp:
-  /// whisper.exe + ggml-base.dll + ggml-cpu.dll + SDL2.dll (+ ffmpeg.exe).
-  /// Đây là fallback khi whisper.dll không export C API (không phải bản
-  /// WHISPER_SHARED) — lỗi "undefined symbol: whisper_free" thường gặp đó.
+  /// WHISPER-CLI-WIN-001 (audit 1.29.0-Beta) — hai lỗi người dùng gặp trên
+  /// Windows và cách chữa tận gốc ở đây:
+  ///
+  ///  1) `Bad state: Khong tim thay whisper binary: whisper-cli.exe`
+  ///     ⇒ việc tìm binary chuyển sang [WhisperCliLocator]: bộ chạy app tự
+  ///       cài (documents/whisper_runtime), env `WHISPER_PATH`, cạnh .exe,
+  ///       `windows/libs` (chạy từ source), PATH, vị trí cài phổ biến.
+  ///       Câu báo lỗi nói rõ ĐÃ TÌM Ở ĐÂU + 3 cách chữa.
+  ///
+  ///  2) `whisper.exe thất bại (exit -1073741515)` với STDOUT/STDERR RỖNG
+  ///     ⇒ `0xC0000135 STATUS_DLL_NOT_FOUND`. "4 file" mà người dùng hay chép
+  ///       thiếu `whisper.dll`; loader Windows chạy trước `main()` nên không
+  ///       có log nào. Nay trước khi chạy, app đọc **import table của PE** để
+  ///       biết thiếu DLL nào và báo đúng tên file — xem
+  ///       `utils/src/whisper_cli_runtime.dart`.
   static Future<SttResult> _transcribeViaCli({
     required String audioPath,
     required String modelPath,
@@ -1336,270 +1425,179 @@ class SttEngineWhisper {
     required bool wordTimestamps,
     required String audioFingerprint,
   }) async {
-    final cli = _findCliBinary();
+    final sw = Stopwatch()..start();
 
-    // Kiểm tra model tồn tại trước khi chạy
-    if (!File(modelPath).existsSync()) {
+    // ── Kiểm tra model TRƯỚC (lỗi hay gặp, câu báo rõ ràng) ────────────────
+    final modelFile = File(modelPath);
+    if (!modelFile.existsSync()) {
       throw StateError(
         'Model Whisper không tồn tại: $modelPath\n'
         'Hãy tải model trong Settings > STT Model hoặc kiểm tra đường dẫn.',
       );
     }
-
-    // Kiem tra binary ton tai truoc khi chay
-    bool cliExists = false;
-    try {
-      if (File(cli).existsSync()) {
-        cliExists = true;
-      } else if (!path.isAbsolute(cli)) {
-        if (Platform.isWindows) {
-          final r = Process.runSync('where', [cli]);
-          cliExists = r.exitCode == 0 && (r.stdout as String).trim().isNotEmpty;
-        } else {
-          final r = Process.runSync('which', [cli]);
-          cliExists = r.exitCode == 0 && (r.stdout as String).trim().isNotEmpty;
-        }
-      }
-    } catch (_) {
-      cliExists = false;
-    }
-    if (!cliExists) {
+    if (modelFile.lengthSync() < 1000000) {
       throw StateError(
-        'Khong tim thay whisper binary: $cli\n'
-        'Cach fix:\n'
-        '1. Tai whisper.cpp release moi tu https://github.com/ggerganov/whisper.cpp/releases\n'
-        '   Lay file whisper-cli.exe (khong dung whisper.exe cu)\n'
-        '   Copy whisper-cli.exe + ggml-*.dll vao windows/libs/\n'
-        '2. Hoac dat env WHISPER_PATH:\n'
-        '   setx WHISPER_PATH "C:\\path\\to\\whisper-cli.exe"\n'
-        '3. Hoac copy binary canh in2up.exe trong build/windows/x64/runner/Debug/\n'
-        'Da thu: $cli Model exists=${File(modelPath).existsSync()}',
+        'File model Whisper quá nhỏ (${modelFile.lengthSync()} byte): $modelPath\n'
+        'File có thể bị tải dở/hỏng — hãy tải lại model.',
       );
     }
 
-    // whisper.cpp CLI yêu cầu file audio 16kHz mono WAV → convert trước.
-    String? wavPath;
-    try {
-      wavPath = await AudioConverter.convertToWhisperCompatible(audioPath) ??
-          audioPath;
-    } catch (e) {
-      // Nếu lỗi do thiếu ffmpeg, báo rõ để user cài
-      throw StateError('Lỗi convert audio sang WAV 16k: $e');
+    // ── Tìm binary + soi DLL phụ thuộc ─────────────────────────────────────
+    final location = WhisperCliLocator.resolve();
+    if (!location.found) {
+      throw StateError(
+        describeMissingBinary(
+          searched: location.searched,
+          suggestedDir: WhisperCliLocator.suggestedDirectory(),
+        ),
+      );
     }
 
+    final probe = location.probe;
+    if (probe != null && !probe.scanned) {
+      debugPrint(
+        '[WhisperCLI] ⚠️ Không đọc được import table của ${location.binaryPath} '
+        '(file hỏng?) — vẫn thử chạy.',
+      );
+    }
+    // Không chặn ở đây: DLL có thể nằm trong thư mục đã thêm vào PATH. Chỉ
+    // ghi log để nếu tiến trình chết với 0xC0000135 thì câu báo lỗi bên dưới
+    // đã có sẵn chẩn đoán.
+    if (probe != null && probe.scanned && !probe.isRunnable) {
+      debugPrint('[WhisperCLI] ⚠️ Thiếu DLL theo import table: ${probe.summary}');
+    }
+
+    // ── Convert sang WAV 16 kHz mono (whisper.cpp yêu cầu) ────────────────
+    String? wavPath;
+    try {
+      wavPath = await AudioConverter.convertToWhisperCompatible(audioPath) ?? audioPath;
+    } catch (e) {
+      throw StateError('Lỗi convert audio sang WAV 16k: $e');
+    }
     if (!File(wavPath).existsSync()) {
       throw StateError('File WAV tạm không tồn tại sau convert: $wavPath');
     }
 
-    // Đầu ra SRT vào thư mục temp để parse segment + timestamp.
     final outBase = path.join(
       Directory.systemTemp.path,
       'in2up_whisper_${DateTime.now().millisecondsSinceEpoch}',
     );
-    final srtPath = '$outBase.srt';
 
-    final langCode = WhisperLanguage.code(language);
-    final args = <String>[
-      '-m',
-      modelPath,
-      '-f',
-      wavPath,
-      '-l',
-      langCode,
-      '-osrt',
-      '-of',
-      outBase,
-    ];
+    final args = buildWhisperCliArgs(
+      modelPath: modelPath,
+      wavPath: wavPath,
+      // WhisperLanguage đã chuẩn hóa: 1 trong 99 mã hoặc 'auto'.
+      language: WhisperLanguage.code(language),
+      outBase: outBase,
+    );
 
-    debugPrint('[Whisper CLI] $cli ${args.join(' ')}');
+    debugPrint('[Whisper CLI] ${location.binaryPath} ${args.join(' ')}');
 
-    ProcessResult result;
-    try {
-      result = await Process.run(
-        cli,
-        args,
-        stdoutEncoding: systemEncoding,
-        stderrEncoding: systemEncoding,
-      );
-    } on ProcessException catch (e) {
-      // Binary không chạy được (thiếu DLL, ...)
-      throw StateError(
-        'Không chạy được $cli: ${e.message}\n'
-        'Chi tiết: $e\n'
-        'Kiểm tra ggml.dll, whisper.dll có cạnh whisper.exe không.',
-      );
-    }
+    final result = await _runWhisperCliProcess(
+      location: location,
+      args: args,
+    );
 
     final stdoutStr = result.stdout?.toString() ?? '';
     final stderrStr = result.stderr?.toString() ?? '';
-    final combined = (stdoutStr + '\n' + stderrStr).trim();
 
     if (result.exitCode != 0) {
-      // Dọn wav tạm trước khi throw để tránh rác
+      if (wavPath != audioPath) {
+        try {
+          await AudioConverter.cleanupConvertedFile(wavPath);
+        } catch (_) {}
+      }
+      // 0xC0000135 / 0xC000007B: loader Windows chết TRƯỚC chương trình ⇒
+      // stderr rỗng. Báo đúng file thiếu thay vì "exit -1073741515".
+      if (Platform.isWindows && isNativeLoadFailure(result.exitCode)) {
+        throw StateError(
+          describeDllLoadFailure(
+            probe: probe,
+            binaryDir: location.binaryDir,
+            exitCode: result.exitCode,
+          ),
+        );
+      }
+      throw StateError(
+        'whisper-cli thất bại (${Platform.isWindows ? describeWindowsExitCode(result.exitCode) : 'exit ${result.exitCode}'}):\n'
+        'BINARY: ${location.binaryPath}\n'
+        'ARGS: ${args.join(' ')}\n'
+        'STDOUT: ${stdoutStr.trim().isEmpty ? '(rỗng)' : stdoutStr.trim()}\n'
+        'STDERR: ${stderrStr.trim().isEmpty ? '(rỗng)' : stderrStr.trim()}\n'
+        'Model: $modelPath (exists: true)\n'
+        'WAV: $wavPath (exists: ${File(wavPath).existsSync()}, '
+        'size: ${File(wavPath).existsSync() ? File(wavPath).lengthSync() : 0})\n'
+        '${probe == null ? '' : 'Soi DLL: ${probe.summary}'}',
+      );
+    }
+
+    // ── Đọc SRT (whisper.cpp có vài cách đặt tên đuôi) ────────────────────
+    File? srtFile;
+    for (final candidate in alternateSrtPaths(outBase, wavPath)) {
+      final f = File(candidate);
+      if (await f.exists()) {
+        srtFile = f;
+        break;
+      }
+    }
+    if (srtFile == null) {
       if (wavPath != audioPath) {
         try {
           await AudioConverter.cleanupConvertedFile(wavPath);
         } catch (_) {}
       }
       throw StateError(
-        'whisper.exe thất bại (exit ${result.exitCode}):\n'
-        'ARGS: $cli ${args.join(' ')}\n'
-        'STDOUT: $stdoutStr\n'
-        'STDERR: $stderrStr\n'
-        'Combined: $combined\n'
-        'Model: $modelPath (exists: ${File(modelPath).existsSync()})\n'
-        'WAV: $wavPath (exists: ${File(wavPath).existsSync()}, size: ${File(wavPath).existsSync() ? File(wavPath).lengthSync() : 0})\n',
+        'whisper-cli không tạo file SRT (${srtPathFor(outBase)}).\n'
+        'STDOUT: ${stdoutStr.trim().isEmpty ? '(rỗng)' : stdoutStr.trim()}\n'
+        'STDERR: ${stderrStr.trim().isEmpty ? '(rỗng)' : stderrStr.trim()}',
       );
     }
 
-    final srtFile = File(srtPath);
-    if (!await srtFile.exists()) {
-      throw StateError(
-        'whisper.exe không tạo file SRT: $srtPath\n'
-        'STDOUT: $stdoutStr\n'
-        'STDERR: $stderrStr',
-      );
-    }
-
-    final segments = _parseSrt(await srtFile.readAsString(),
-        audioFingerprint: audioFingerprint);
-    await srtFile.delete();
-
-    // Dọn file tạm của converter.
+    final segments =
+        _parseSrt(await srtFile.readAsString(), audioFingerprint: audioFingerprint);
+    try {
+      await srtFile.delete();
+    } catch (_) {}
     if (wavPath != audioPath) {
-      await AudioConverter.cleanupConvertedFile(wavPath);
+      try {
+        await AudioConverter.cleanupConvertedFile(wavPath);
+      } catch (_) {}
     }
 
+    sw.stop();
     return SttResult(
       fullText: segments.map((s) => s.text).join(' ').trim(),
       segments: segments,
       engineUsed: SttEngineType.whisper,
       language: language,
-      processingTime: Duration.zero,
+      processingTime: sw.elapsed,
       audioFingerprint: audioFingerprint,
       hasWordTimestamps: false,
     );
   }
 
-  /// Tim whisper binary: uu tien ten moi whisper-cli.exe, whisper-whisper.exe
-  /// Do whisper.cpp doi ten, whisper.exe cu chi in warning roi exit 1.
-  static String _findCliBinary() {
-    const candidates = [
-      'whisper-cli.exe',
-      'whisper-whisper.exe',
-      'whisper.exe',
-      'main.exe',
-    ];
-
-    bool isValidBinary(String p) {
-      try {
-        final f = File(p);
-        if (!f.existsSync()) return false;
-        final size = f.lengthSync();
-        if (size < 50000 && p.toLowerCase().endsWith('whisper.exe')) {
-          debugPrint('[Whisper CLI] Skip small shim: $p size=$size');
-          return false;
-        }
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-
+  /// Chạy tiến trình whisper-cli với `PATH` đã gộp thư mục DLL (bộ chạy do app
+  /// cài có DLL nằm ngoài thư mục .exe trên một số bản đóng gói).
+  static Future<ProcessResult> _runWhisperCliProcess({
+    required WhisperCliLocation location,
+    required List<String> args,
+  }) async {
     try {
-      final envPaths = [
-        Platform.environment['WHISPER_PATH'],
-        Platform.environment['WHISPER_CPP_PATH'],
-      ];
-      for (final env in envPaths) {
-        if (env == null || env.isEmpty) continue;
-        if (File(env).existsSync()) {
-          debugPrint('[Whisper CLI] Found via env: $env');
-          return env;
-        }
-        for (final name in candidates) {
-          final joined = path.join(env, name);
-          if (File(joined).existsSync()) return joined;
-        }
-      }
-    } catch (_) {}
-
-    try {
-      final exeDir = File(Platform.resolvedExecutable).parent.path;
-      for (final name in candidates) {
-        final near = path.join(exeDir, name);
-        if (isValidBinary(near)) {
-          debugPrint('[Whisper CLI] Found near exe: $near');
-          return near;
-        }
-        final nearData = path.join(exeDir, 'data', 'flutter_assets', name);
-        if (isValidBinary(nearData)) return nearData;
-        final nearData2 = path.join(exeDir, 'data', 'flutter_assets', 'assets', 'whisper', name);
-        if (isValidBinary(nearData2)) return nearData2;
-      }
-    } catch (_) {}
-
-    try {
-      final current = Directory.current.path;
-      for (final name in candidates) {
-        final devPaths = [
-          path.join(current, 'windows', 'libs', name),
-          path.join(current, 'windows', 'libs', 'whisper', name),
-          path.join(current, 'windows', 'libs', 'ffmpeg', 'bin', name),
-          path.join(current, 'build', 'windows', 'x64', 'runner', 'Debug', name),
-          path.join(current, 'build', 'windows', 'x64', 'runner', 'Release', name),
-        ];
-        for (final p in devPaths) {
-          if (isValidBinary(p)) {
-            debugPrint('[Whisper CLI] Found in dev: $p');
-            return p;
-          }
-        }
-      }
-    } catch (_) {}
-
-    if (Platform.isWindows) {
-      for (final name in candidates) {
-        try {
-          final result = Process.runSync('where', [name]);
-          if (result.exitCode == 0) {
-            final found = (result.stdout as String).split('\n').first.trim();
-            if (found.isNotEmpty && File(found).existsSync()) {
-              if (isValidBinary(found) || !found.toLowerCase().endsWith('whisper.exe')) {
-                debugPrint('[Whisper CLI] Found in PATH via where: $found');
-                return found;
-              }
-            }
-          }
-        } catch (_) {}
-      }
-    } else {
-      for (final name in ['whisper-cli', 'whisper', 'main']) {
-        try {
-          final result = Process.runSync('which', [name]);
-          if (result.exitCode == 0) {
-            final found = (result.stdout as String).trim();
-            if (found.isNotEmpty) return found;
-          }
-        } catch (_) {}
-      }
+      return await Process.run(
+        location.binaryPath,
+        args,
+        stdoutEncoding: systemEncoding,
+        stderrEncoding: systemEncoding,
+        environment: Platform.isWindows ? location.childEnvironment : null,
+        includeParentEnvironment: true,
+      );
+    } on ProcessException catch (e) {
+      throw StateError(
+        'Không chạy được ${location.binaryPath}: ${e.message}\n'
+        'Chi tiết: $e\n'
+        '${describeDllLoadFailure(probe: location.probe, binaryDir: location.binaryDir, exitCode: kStatusDllNotFound)}',
+      );
     }
-
-    const commonDirs = [
-      r'C:\whisper',
-      r'C:\whisper.cpp',
-      r'C:\ffmpeg\bin',
-      r'C:\Program Files\whisper',
-    ];
-    for (final dir in commonDirs) {
-      for (final name in candidates) {
-        final full = path.join(dir, name);
-        if (isValidBinary(full)) return full;
-      }
-    }
-
-    debugPrint('[Whisper CLI] No binary found, will throw helpful error');
-    return 'whisper-cli.exe';
   }
 
   /// Parse nội dung SRT → List<SttSegment>.
@@ -1697,56 +1695,81 @@ class SttEngineWhisper {
     }
   }
 
-  /// Cố gắng nạp thư viện Whisper cho FFI. Trả về null nếu không nạp được
-  /// hoặc file DLL không export C API (chuyển sang CLI fallback).
+  /// Cố gắng nạp thư viện Whisper cho FFI. Trả về `null` nếu không nạp được
+  /// hoặc DLL không export C API (khi đó đi đường CLI).
   ///
-  /// Tên thư viện thực tế phụ thuộc bản build của whisper.cpp:
-  ///   - Linux/macOS : libwhisper.so / libwhisper.dylib
-  ///   - Windows     : whisper.cpp CMake tạo "libwhisper.dll"
-  ///                   (kèm ggml-base.dll, ggml-cpu.dll, SDL2.dll).
-  ///                   Một số người đặt tên lại thành "whisper.dll".
-  /// Thử nhiều tên để tương thích cả hai trường hợp.
+  /// WHISPER-CLI-WIN-001 (audit 1.29.0-Beta): DLL phải được mở bằng ĐƯỜNG DẪN
+  /// TUYỆT ĐỐI. `DynamicLibrary.open('whisper.dll')` chỉ dò theo thư mục app +
+  /// PATH của Windows — bộ chạy app tự cài nằm ở `documents/whisper_runtime`
+  /// nên trước đây FFI luôn trượt rồi rơi xuống CLI (và CLI lại thiếu DLL).
+  /// Nay dùng chung [WhisperCliLocator] để biết thư mục chứa DLL.
+  ///
+  /// Điều kiện thứ hai: đường FFI cần PCM Float32 trong RAM. Chừng nào
+  /// `whisperPcmLoader` còn `null` (bản này chưa nối bộ đọc WAV) thì caller
+  /// không gọi hàm này — tránh `whisper_full` với 0 mẫu (exit -3, đúng lỗi
+  /// PSRC-198 trước đây).
   static _WhisperLib? _tryLoadWhisperLib() {
-    final candidates = Platform.isWindows
-        ? const <String>['libwhisper.dll', 'whisper.dll']
+    final names = Platform.isWindows
+        ? const <String>['whisper.dll', 'libwhisper.dll']
         : const <String>['libwhisper.so', 'libwhisper.dylib'];
 
+    final dirs = <String>[];
+    try {
+      final location = WhisperCliLocator.resolve();
+      if (location.found) dirs.add(location.binaryDir);
+      dirs.addAll(location.dllDirs);
+    } catch (_) {}
+
     Object? lastError;
-    _WhisperLib? lib;
-    String? openedName;
-    for (final name in candidates) {
+    for (final dir in dirs) {
+      for (final name in names) {
+        final full = path.join(dir, name);
+        if (!File(full).existsSync()) continue;
+        final lib = _openWhisperLib(full);
+        if (lib != null) return lib;
+      }
+    }
+
+    for (final name in names) {
       try {
         final dylib = ffi.DynamicLibrary.open(name);
-        lib = _WhisperLib(dylib);
-        openedName = name;
-        break;
+        final lib = _WhisperLib(dylib);
+        if (lib.whisperFree != null && lib.whisperFull != null) {
+          debugPrint('[Whisper] FFI nạp được $name từ PATH');
+          return lib;
+        }
       } catch (e) {
         lastError = e;
       }
     }
 
-    if (lib == null) {
-      debugPrint(
-        'ℹ️ Whisper FFI không nạp được thư viện (${candidates.join(', ')}): '
-        '$lastError → chuyển sang CLI fallback.',
-      );
+    debugPrint(
+      'ℹ️ Whisper FFI không nạp được thư viện ${names.join(', ')}'
+      '${dirs.isEmpty ? '' : ' trong ${dirs.join(', ')}'}'
+      '${lastError == null ? '' : ': $lastError'} → dùng CLI.',
+    );
+    return null;
+  }
+
+  static _WhisperLib? _openWhisperLib(String fullPath) {
+    try {
+      final dylib = ffi.DynamicLibrary.open(fullPath);
+      final lib = _WhisperLib(dylib);
+      // DLL mở được nhưng thiếu symbol ⇒ build KHÔNG phải WHISPER_SHARED
+      // (WHISPER_API rỗng nên không export whisper_*). Chỉ dùng khi có API.
+      if (lib.whisperFree == null || lib.whisperFull == null) {
+        debugPrint(
+          '[Whisper] $fullPath không export whisper_* '
+          '(build thiếu -DWHISPER_SHARED) → CLI.',
+        );
+        return null;
+      }
+      debugPrint('[Whisper] FFI nạp được DLL: $fullPath');
+      return lib;
+    } catch (e) {
+      debugPrint('[Whisper] FFI mở $fullPath thất bại: $e');
       return null;
     }
-
-    // DLL mở được nhưng thiếu symbol cần thiết (vd: whisper_free) → tức là
-    // file .dll được build KHÔNG export C API. Whisper chỉ export các hàm
-    // "whisper_*" khi được build với cờ -DWHISPER_SHARED=ON (WHISPER_API =
-    // __declspec(dllexport) trong whisper.h). Nếu không, DLL chỉ chứa logic
-    // bên trong mà không lộ hàm nào → mọi lookup đều fail "undefined symbol".
-    if (lib.whisperFree == null || lib.whisperFull == null) {
-      debugPrint(
-        'ℹ️ ${openedName ?? 'whisper DLL'} không export C API whisper_* '
-        '(undefined symbol: whisper_free/whisper_full) → chuyển sang CLI.',
-      );
-      return null;
-    }
-
-    return lib;
   }
 
   static ffi.Pointer<WhisperContext> _initWhisperContext(
@@ -1808,6 +1831,21 @@ class SttEngineWhisper {
   }
 }
 
-// Dummy/Mock implementations needed to compile for this snippet
-Future<List<double>> _loadAudioAsPcm(String path) async => [];
+/// Bộ đọc WAV → PCM Float32 cho đường FFI.
+///
+/// `null` (mặc định) = CHƯA có bộ đọc ⇒ engine đi thẳng đường CLI của
+/// whisper.cpp. Giữ điểm nối này thay vì stub trả `[]`: gọi `whisper_full`
+/// với 0 mẫu khiến whisper.cpp trả -3 và người dùng nhận lỗi khó hiểu
+/// (WHISPER-CLI-WIN-001 / PSRC-198).
+typedef WhisperPcmLoader = Future<List<double>> Function(String wavPath);
+
+/// Điểm nối ĐỔI ĐƯỢC (mặc định `null` = không dùng FFI).
+///
+/// App bơm bộ đọc WAV thật vào đây; để `null` thì engine đi đường CLI — an
+/// toàn hơn hẳn so với stub trả `[]` (xem ghi chú ở `_transcribeCore`).
+WhisperPcmLoader? whisperPcmLoader;
+
+/// Đăng ký bộ đọc PCM (dùng trong test và khi app đã có bộ giải mã WAV).
+void registerWhisperPcmLoader(WhisperPcmLoader? loader) =>
+    whisperPcmLoader = loader;
 

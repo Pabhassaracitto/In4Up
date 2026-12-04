@@ -1,24 +1,72 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 
+import '../core/files/incoming_file_classifier.dart';
+import '../core/files/incoming_file_router.dart';
+import '../core/background/background_task_tray.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_glass.dart';
+import '../core/theme/tab_accent.dart';
+import '../core/theme/app_spacing.dart';
+import '../core/theme/design_tokens.dart';
+import 'main_shell_workspace_widgets.dart';
 import '../features/learn_by_heart/screens/learn_by_heart_hub_screen.dart';
+import '../features/home_widgets/models/widget_action_link.dart';
+import '../features/home_widgets/screens/home_widgets_settings_screen.dart';
+import '../features/home_widgets/services/home_widget_sync_coordinator.dart';
+import '../features/home_widgets/services/widget_action_router.dart';
+import '../features/ocr/ocr_flow.dart';
+import '../features/screen_translate/screen_translate_channel.dart';
+import '../features/screen_translate/screen_translate_permission.dart';
+import '../features/screen_translate/screen_translate_prefs.dart';
 import '../features/cabin/screens/live_cabin_screen.dart';
 import '../features/dictionary/widgets/dict_manager_screen.dart';
 import '../features/dictionary/widgets/dictionary_screen.dart';
 import '../features/dictionary/widgets/dict_pack_screen.dart';
+import '../features/video/models/video_info.dart';
+import '../features/video/services/video_library_logic.dart';
+import '../features/video/services/video_library_service.dart';
 import '../features/video/widgets/video_player_screen.dart';
 import '../features/video/widgets/video_library_screen.dart';
 import '../features/media_tools/screens/media_tools_screen.dart';
+import '../features/great_library/ui/great_library_screen.dart';
 import '../core/navigation/shell_navigation_request.dart';
+import '../features/mascot/mascot_bubble_visibility.dart';
+import '../features/mascot/mascot_skin_preference.dart';
+import '../features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
+import '../features/mascot/mascot_context_builder.dart';
+import '../features/mascot/mascot_controller.dart';
+import '../features/mascot/mascot_intent_registry.dart';
+import '../features/mascot/mascot_proactive_rules.dart';
+import '../features/mascot/mascot_proactive_service.dart';
+import '../features/mascot/mascot_search_index.dart';
+import '../features/mascot/mascot_tour_registry.dart';
+import '../features/mascot/shell_action_hub.dart';
+import '../features/mascot/mascot_pdf_action.dart';
+import '../features/mascot/mascot_recent_pdf_action.dart';
+import '../features/mascot/mascot_playback_action.dart';
+import '../features/mascot/widgets/mascot_bubble.dart';
+import '../features/mascot/widgets/mascot_chat_sheet.dart';
+import '../features/mascot/widgets/mascot_palette.dart';
+import '../features/mascot/widgets/mascot_proactive_chip.dart';
+import '../features/mascot/widgets/mascot_tour_overlay.dart';
+import '../models/audio_library_entry.dart';
+import '../providers/audio_library_provider.dart';
+import '../providers/focus_provider.dart';
 import '../features/cabin/widgets/live_caption_bubble.dart';
 import '../features/pdf_reader/pdf_reader_screen.dart';
 import '../features/web_reader/web_reader_screen.dart';
+import '../features/web_reader/services/web_bundle.dart';
 import '../features/tipitaka/tipitaka.dart';
 import '../features/understand_ai/understand_ai_context.dart';
 import '../features/youtube/youtube_explorer_screen.dart';
@@ -29,27 +77,36 @@ import '../providers/player_provider.dart';
 import '../providers/text_provider.dart';
 import '../providers/vocabulary_bridge.dart';
 import '../providers/vocabulary_provider.dart';
+import '../services/audio_import_service.dart';
 import '../services/battery_optimization_service.dart';
 import '../services/read_chrome_layout_store.dart';
 import '../services/storage_service.dart';
 import 'ai_chat/ai_chat_screen.dart';
 import 'home/home_screen.dart';
+import 'home/quick_capture/quick_capture_sheet.dart';
 import 'listen_mode/listen_mode_screen.dart';
+import 'listen_mode/services/recent_audio_service.dart';
 import 'listen_mode/speak_mode_screen.dart';
 import 'listen_mode/widgets/audio_library_drawer.dart';
+import 'listen_mode/widgets/listen_library_screen.dart';
 import 'listen_mode/widgets/mini_player.dart';
+import 'memory_mode/memory_provider.dart';
+import 'memory_mode/models/memory_vocab_sync_logic.dart';
 import 'memory_mode/remember_workspace_screen.dart';
 import 'read_mode/read_mode_screen.dart';
+import 'read_mode/models/recent_file.dart';
+import 'read_mode/services/recent_files_service.dart';
+import 'read_mode/services/unified_read_import_service.dart';
 import 'read_mode/sheets/read_settings_sheet.dart';
 import 'read_mode/services/read_text_action_runner.dart';
-import 'read_mode/widgets/read_top_bar.dart';
 import 'read_mode/widgets/read_source_picker.dart';
 import 'read_mode/widgets/read_text_action_hooks.dart';
+import 'read_mode/widgets/library_screen.dart';
 import 'read_mode/write_studio_screen.dart';
 import 'settings/shell_ui_settings_screen.dart';
-import 'settings/stt_model_settings_screen.dart';
 import 'text_library_drawer.dart';
 import 'tools/map_tab.dart';
+import 'tools/quick_add_word_sheet.dart';
 import 'tools/review_tab.dart';
 import 'tools/stats_tab.dart';
 import 'tools/tools_overlay_v2.dart' as tools;
@@ -81,6 +138,110 @@ class _MainShellState extends State<MainShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final StorageService _storage = StorageService();
 
+  /// MASCOT-001: cầu thực thi cho palette «Mở nhanh»/linh vật Sara — gắn ở
+  /// initState, gỡ ở dispose (xem `ShellActionHub`). Callbacks là các hàm
+  /// có sẵn của shell, không đổi hành vi.
+  late final ShellActionCallbacks _shellActionCallbacks = ShellActionCallbacks(
+    onSetListenMode: _setListenMode,
+    onSetReadMode: _setReadMode,
+    onHandleTool: _handleTool,
+    onExecuteTool: _executeSaraTool,
+    onPlayback: _executeSaraPlayback,
+  );
+
+  /// MASCOT-004: bong bóng Sara hiển thị hay không (Cài đặt qua sheet «Ẩn
+  /// linh vật» — prefs sync `getSetting`, mặc định HIỆN).
+  bool _mascotBubbleVisible = true;
+  bool _mascotPaletteOpen = false;
+
+  // ===== MASCOT-008 — Tour GlobalKeys: widget thật mà tour tô sáng. =====
+  // Tên key trùng `targetKey` trong mascot_tour_registry.dart.
+  final GlobalKey _tourKeyTabHome = GlobalKey(debugLabel: 'tour-tab-home');
+  final GlobalKey _tourKeyTabListen = GlobalKey(debugLabel: 'tour-tab-listen');
+  final GlobalKey _tourKeyTabRead = GlobalKey(debugLabel: 'tour-tab-read');
+  final GlobalKey _tourKeyTabUnderstand =
+      GlobalKey(debugLabel: 'tour-tab-understand');
+  final GlobalKey _tourKeyTabRemember =
+      GlobalKey(debugLabel: 'tour-tab-remember');
+  final GlobalKey _tourKeyQuickActions =
+      GlobalKey(debugLabel: 'tour-quick-actions');
+  final GlobalKey _tourKeyMascotBubble =
+      GlobalKey(debugLabel: 'tour-mascot-bubble');
+
+  /// Map targetKey → GlobalKey cho overlay tour tìm đích.
+  Map<String, GlobalKey> get _tourTargets => {
+        kTourKeyTabHome: _tourKeyTabHome,
+        kTourKeyTabListen: _tourKeyTabListen,
+        kTourKeyTabRead: _tourKeyTabRead,
+        kTourKeyTabUnderstand: _tourKeyTabUnderstand,
+        kTourKeyTabRemember: _tourKeyTabRemember,
+        kTourKeyQuickActions: _tourKeyQuickActions,
+        kTourKeyMascotBubble: _tourKeyMascotBubble,
+      };
+
+  /// Tìm rect của đích tour — null khi widget chưa mount (bước bị bỏ qua).
+  Rect? _resolveTourTarget(String targetKey) {
+    final context = _tourTargets[targetKey]?.currentContext;
+    if (context == null) return null;
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return null;
+    if (!renderObject.attached) return null;
+    return renderObject.localToGlobal(Offset.zero) & renderObject.size;
+  }
+
+  /// MASCOT-008: chạy tour + đánh dấu onboarding đã chạy (prefs
+  /// `mascot_onboarding_done_v1` — chỉ 1 lần).
+  Future<void> _startMascotTour(String tourId) async {
+    final tour = mascotTourById(tourId);
+    if (tour == null || !mounted) return;
+    await showMascotTour(
+      context,
+      tour: tour,
+      resolveTarget: _resolveTourTarget,
+    );
+  }
+
+  /// Onboarding lần đầu mở app — 3 bước, bỏ qua được, KHÔNG lặp lại.
+  Future<void> _maybeStartOnboardingTour() async {
+    final done = _storage.getSetting<bool>('mascot_onboarding_done_v1',
+        defaultValue: false) ??
+        false;
+    if (done) return;
+    await _storage.saveSetting('mascot_onboarding_done_v1', true);
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    if (!mounted || !_mascotBubbleVisible) return;
+    await _startMascotTour('onboarding');
+  }
+
+  /// MASCOT-006: chạm chip gợi ý — hành động nhanh theo loại gợi ý.
+  void _onMascotHintTap(MascotProactiveHint hint) {
+    switch (hint.kind) {
+      case MascotProactiveKind.reviewDue:
+        _setPrimaryTab(_PrimaryTab.remember);
+        break;
+      case MascotProactiveKind.resumeReading:
+        _setPrimaryTab(_PrimaryTab.read);
+        break;
+      case MascotProactiveKind.resumeListening:
+        _setPrimaryTab(_PrimaryTab.listen);
+        break;
+      case MascotProactiveKind.streakNudge:
+      case MascotProactiveKind.dailySummary:
+        unawaited(_openMascotChatSheet());
+        break;
+    }
+  }
+
+  /// MASCOT-006: chạm chip tổng kết — mở sheet và gửi câu tổng kết ngay.
+  Future<void> _onMascotSummaryTap() async {
+    await _openMascotChatSheet();
+    if (!mounted) return;
+    unawaited(context
+        .read<MascotController>()
+        .send(context.uiText('Tổng kết hôm nay giúp mình với')));
+  }
+
+
   // ===== SHELL-GEAR-001: logging seam (CHỈ debug — không đổi hành vi) =====
   // Owner long-press nút gear → sọc vàng-đen (phải + đáy) + assertion
   // overlay.dart. Chưa tái hiện được ngoài máy owner → seam này để logcat
@@ -109,21 +270,49 @@ class _MainShellState extends State<MainShell> {
   bool _modeSwitchExpanded = false;
   Timer? _modeSwitchHideTimer;
   Timer? _shellHintTimer;
+  late final _MainShellIncomingFileHost _incomingFileHost =
+      _MainShellIncomingFileHost(this);
+  late final _MainShellWidgetActionHost _widgetActionHost =
+      _MainShellWidgetActionHost(this);
+  final HomeWidgetSyncCoordinator _homeWidgetSync = HomeWidgetSyncCoordinator();
 
   @override
   void initState() {
     super.initState();
     _loadShellUiSettings();
+    // MASCOT-004 nâng cấp: khôi phục hiển thị bong bóng Sara qua SINGLETON
+    // (nguồn duy nhất — Cài đặt → «Hiện linh vật Sara» ghi lại được khi đã
+    // ẩn từ sheet; prefs key `mascot_bubble_visible_v1` giữ nguyên).
+    MascotBubbleVisibility.instance.load();
+    MascotSkinPreference.instance.load();
+    _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
+    MascotBubbleVisibility.instance.addListener(_onMascotVisibilityChanged);
+    MascotLipSyncSettings.instance.load();
     // READ-UI-120: cùng một nguồn cấu hình cho app bar, workspace header và
     // dock đáy. Đổi trong «Giao diện shell» ⇒ setState tức thì, không cần
     // restart app.
     ReadChromeLayoutStore.instance.load();
+    // READ-DOCK-GHOST-001: mở panel là việc TRONG phiên đọc. Đọc lại lúc
+    // khởi động thì vẫn đọc (giữ vị trí công cụ / tuỳ biến), nhưng KHÔNG dựng
+    // lại panel đang mở dở từ hôm trước — đó chính là "đoạn trống" người dùng
+    // thấy giữa dock và thanh điều hướng.
+    unawaited(ReadChromeLayoutStore.instance.collapseToolsForSession());
     ReadChromeLayoutStore.instance.layout.addListener(_onReadChromeLayoutChanged);
     ShellNavigationRequest.pending.addListener(_onShellNavigationRequest);
+    // MASCOT-001: gắn cầu thực thi cho registry linh vật (palette/giọng).
+    ShellActionHub.instance.attach(_shellActionCallbacks);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final vocabProvider = context.read<VocabularyProvider>();
       VocabularyBridge.init(vocabProvider);
+      unawaited(IncomingFileRouter.instance.attachHost(_incomingFileHost));
+      WidgetActionRouter.instance.attachHost(_widgetActionHost);
+      _homeWidgetSync.attach(context);
       _scheduleShellHintIfNeeded();
+      // MASCOT-006: kiểm tra «Tổng kết hôm nay» sau frame đầu (một lần/ngày).
+      unawaited(MascotProactiveService.instance.onAppReady());
+      // MASCOT-008: onboarding 3 bước lần đầu mở app (prefs — không lặp).
+      unawaited(_maybeStartOnboardingTour());
       // BATTERY-OPT-001: xin miễn tối ưu pin (models STT/AI chạy ngầm).
       unawaited(BatteryOptimizationService.maybeRequestOnStartup(context));
     });
@@ -133,11 +322,25 @@ class _MainShellState extends State<MainShell> {
     if (mounted) setState(() {});
   }
 
+  /// MASCOT-004 nâng cấp: «Hiện linh vật Sara» trong Cài đặt đổi singleton
+  /// ⇒ bong bóng bung lại NGAY, không cần restart.
+  void _onMascotVisibilityChanged() {
+    if (!mounted) return;
+    setState(
+        () => _mascotBubbleVisible = MascotBubbleVisibility.instance.visible);
+  }
+
   @override
   void dispose() {
+    MascotBubbleVisibility.instance
+        .removeListener(_onMascotVisibilityChanged);
+    _homeWidgetSync.dispose();
+    WidgetActionRouter.instance.detachHost(_widgetActionHost);
+    IncomingFileRouter.instance.detachHost(_incomingFileHost);
     ReadChromeLayoutStore.instance.layout
         .removeListener(_onReadChromeLayoutChanged);
     ShellNavigationRequest.pending.removeListener(_onShellNavigationRequest);
+    ShellActionHub.instance.detach(_shellActionCallbacks);
     _modeSwitchHideTimer?.cancel();
     _shellHintTimer?.cancel();
     super.dispose();
@@ -380,34 +583,58 @@ class _MainShellState extends State<MainShell> {
       case _PrimaryTab.home:
         return 'In4Up';
       case _PrimaryTab.listen:
-        if (_listenModeIndex == 0) return '🎧 Nghe';
-        if (_listenModeIndex == 1) return '🎙️ Nói';
-        return '📹 Xem';
+        if (_listenModeIndex == 0) return 'Nghe';
+        if (_listenModeIndex == 1) return 'Nói';
+        return 'Xem';
       case _PrimaryTab.read:
-        return _readModeIndex == 0 ? '📖 Đọc' : '✍️ Viết';
+        return _readModeIndex == 0 ? 'Đọc' : 'Viết';
       case _PrimaryTab.understand:
-        return '💡 Hiểu';
+        return 'Hiểu';
       case _PrimaryTab.remember:
-        return '🧠 Nhớ';
+        return 'Nhớ';
+    }
+  }
+
+  IconData? get _titleIcon {
+    switch (_currentTab) {
+      case _PrimaryTab.home:
+        return null;
+      case _PrimaryTab.listen:
+        if (_listenModeIndex == 0) return Icons.headphones_rounded;
+        if (_listenModeIndex == 1) return Icons.mic_rounded;
+        return Icons.smart_display_rounded;
+      case _PrimaryTab.read:
+        return _readModeIndex == 0
+            ? Icons.menu_book_rounded
+            : Icons.edit_note_rounded;
+      case _PrimaryTab.understand:
+        return Icons.lightbulb_outline_rounded;
+      case _PrimaryTab.remember:
+        return Icons.psychology_outlined;
     }
   }
 
   bool get _shouldShowShellMiniPlayer {
-    if (_currentTab == _PrimaryTab.home) return false;
-    if (_currentTab == _PrimaryTab.listen) return false;
-    if (_currentTab == _PrimaryTab.read) return false;
-    if (_currentTab == _PrimaryTab.understand) return false;
+    if (_currentTab == _PrimaryTab.listen && _listenModeIndex == 0) {
+      return false;
+    }
+    // ADR-0069 (D1): Tab Hiểu đã có thanh phát 5 điểm chạm nội bộ ở đáy ⇒ không
+    // chồng thêm ShellMiniPlayer lần thứ 2 bên dưới.
+    if (_currentTab == _PrimaryTab.understand) {
+      return false;
+    }
     return true;
   }
 
+  // PSRC-247 — ô góc trái trên KHÔNG đổi nghĩa theo tab nữa: luôn là thư viện
+  // (văn bản/âm thanh) như các tab Đọc/Nghe/Xem. Robot «Quản lý Model AI»
+  // chuyển về header của Home (cạnh nút Đăng nhập) để mỗi nơi một công dụng.
   IconData get _leadingIcon {
-    if (_currentTab == _PrimaryTab.home) return Icons.smart_toy_outlined;
     if (_currentTab == _PrimaryTab.remember) return Icons.format_list_bulleted;
     return _leftLibraryIcon;
   }
 
   Color get _leadingColor {
-    if (_currentTab == _PrimaryTab.home) return const Color(0xFFFF9800);
     if (_currentTab == _PrimaryTab.remember) return const Color(0xFF66BB6A);
     return _leftLibraryIsAudio
         ? const Color(0xFF6C63FF)
@@ -415,7 +642,6 @@ class _MainShellState extends State<MainShell> {
   }
 
   String get _leadingTooltip {
-    if (_currentTab == _PrimaryTab.home) return 'Quản lý Model AI';
     if (_currentTab == _PrimaryTab.remember) return 'Danh sách từ';
     return _leftLibraryTooltip;
   }
@@ -453,6 +679,492 @@ class _MainShellState extends State<MainShell> {
         .addPostFrameCallback((_) => _scheduleShellHintIfNeeded());
   }
 
+  Future<bool> _openVideoExportInListen(String path, String title) async {
+    final loaded = await context.read<PlayerProvider>().loadSong(
+          path: path,
+          title: title,
+          autoPlay: true,
+        );
+    if (!mounted || !loaded) return false;
+    _setListenMode(0);
+    return true;
+  }
+
+  void _popOverlaysToShellRoot() {
+    final nav = Navigator.maybeOf(context);
+    if (nav != null && nav.canPop()) {
+      nav.popUntil((route) => route.isFirst);
+    }
+  }
+
+  Future<void> _openIncomingPdf(String localPath) async {
+    if (!mounted) return;
+    final persisted =
+        await UnifiedReadImportService.instance.persistImportedFile(
+      localPath,
+      forcePdfDir: true,
+    );
+    await RecentFilesService().addOrUpdate(RecentFile.fromLocalPdf(persisted));
+    if (!mounted) return;
+    _popOverlaysToShellRoot();
+    setState(() {
+      _currentTab = _PrimaryTab.read;
+      _readModeIndex = 0;
+      _readSource = ReadContentSource.document;
+      _syncModeSwitchVisibility();
+    });
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PdfReaderScreen(pdfPath: persisted),
+      ),
+    );
+  }
+
+  Future<void> _openIncomingTextDocument(
+    String localPath,
+    String displayName,
+  ) async {
+    if (!mounted) return;
+    final persisted =
+        await UnifiedReadImportService.instance.persistImportedFile(
+      localPath,
+      preferredName: displayName,
+      forcePdfDir: false,
+    );
+    if (!mounted) return;
+    _popOverlaysToShellRoot();
+    setState(() {
+      _currentTab = _PrimaryTab.read;
+      _readModeIndex = 0;
+      _readSource = ReadContentSource.document;
+      _syncModeSwitchVisibility();
+    });
+    final textProvider = context.read<TextProvider>();
+    final loaded = await textProvider.loadTextFile(persisted);
+    if (!mounted) return;
+    if (!loaded) {
+      _showIncomingSnack('Không mở được tệp: $displayName');
+      return;
+    }
+    await RecentFilesService().addOrUpdate(
+      RecentFile.fromLocalText(persisted).copyWith(
+        totalLines: textProvider.lines.length,
+      ),
+    );
+  }
+
+  Future<void> _openIncomingAudio(String localPath, String displayName) async {
+    if (!mounted) return;
+    var resolvedPath = localPath;
+    try {
+      final imported = await AudioImportService.instance.ensurePersistent(
+        sourcePath: localPath,
+        displayName: displayName,
+      );
+      resolvedPath = imported.path;
+    } catch (_) {
+      resolvedPath = localPath;
+    }
+    if (!mounted) return;
+    _popOverlaysToShellRoot();
+    _setListenMode(0);
+    final title = p.basenameWithoutExtension(displayName).trim();
+    final loaded = await context.read<PlayerProvider>().loadSong(
+          path: resolvedPath,
+          title: title.isEmpty ? displayName : title,
+          autoPlay: true,
+        );
+    if (!mounted) return;
+    if (!loaded) {
+      _showIncomingSnack('Không mở được tệp: $displayName');
+    }
+  }
+
+  Future<void> _openIncomingVideo(String localPath, String displayName) async {
+    if (!mounted) return;
+    final stat = await File(localPath).stat();
+    final rawTitle = p.basenameWithoutExtension(displayName).trim();
+    final title = rawTitle.isEmpty ? displayName : rawTitle;
+    final id = md5
+        .convert(
+          utf8.encode('$localPath:${stat.modified.millisecondsSinceEpoch}'),
+        )
+        .toString();
+    final video = VideoInfo(
+      id: id,
+      title: title,
+      filePath: VideoLibraryLogic.normalizeUri(localPath),
+      duration: Duration.zero,
+      addedAt: DateTime.now(),
+      sizeBytes: stat.size,
+      folder: VideoLibraryLogic.folderLabel(localPath),
+      source: VideoSource.picked,
+    );
+    await VideoLibraryService.instance.addVideo(video);
+    if (!mounted) return;
+    _popOverlaysToShellRoot();
+    _setListenMode(2);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoPlayerScreen(
+          video: video,
+          onOpenAudioInListen: _openVideoExportInListen,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openIncomingDictionary() async {
+    if (!mounted) return;
+    _popOverlaysToShellRoot();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const DictManagerScreen(),
+      ),
+    );
+  }
+
+  /// PLAN-064 — Mở gói web offline (.i4ubnd / .zip có manifest) từ
+  /// «Mở bằng in4up». .chm được nhận vào classifier nhưng báo cần
+  /// chuyển đổi bằng tool P0 trước.
+  Future<void> _openIncomingWebBundle(String localPath, String displayName) async {
+    if (!mounted) return;
+    final ext = displayName.toLowerCase().split('.').last;
+    if (ext == 'chm') {
+      _showIncomingSnack(
+        'Định dạng .chm cần chuyển đổi bằng tool trước khi mở — hãy tạo gói .i4ubnd/.zip rồi import.',
+      );
+      return;
+    }
+    _popOverlaysToShellRoot();
+    try {
+      final info =
+          await WebBundleStore.instance.installFromZip(File(localPath));
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => WebReaderScreen(initialBundleDir: info.directory),
+        ),
+      );
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      _showIncomingSnack('Gói web không hợp lệ (thiếu manifest hoặc checksum sai).');
+    } on Object catch (e) {
+      if (!mounted) return;
+      _showIncomingSnack('Không mở được gói web: $displayName');
+    }
+  }
+
+  /// PLAN-050 · ADR-0036: thực thi hành động 1-chạm từ Home Screen Widget,
+  /// App Icon Shortcut hoặc Quick Settings Tile.
+  Future<void> _executeWidgetAction(WidgetActionRequest request) async {
+    if (!mounted) return;
+    switch (request.kind) {
+      case WidgetActionKind.dictSearch:
+        _popOverlaysToShellRoot();
+        await Navigator.of(context).push(
+          DictionaryScreen.route(source: request.source),
+        );
+        return;
+      case WidgetActionKind.voiceCapture:
+        _popOverlaysToShellRoot();
+        await QuickCaptureSheet.show(context);
+        return;
+      case WidgetActionKind.addWord:
+        // §6 — «+ Từ» trên Home Screen Widget. Ô nhập bật sẵn để gõ ngay;
+        // `wordHint` (nếu có) điền trước, ví dụ khi đến từ "Chia sẻ tới
+        // In4Up". IPA do `VocabularyProvider` tự điền sau khi lưu.
+        _popOverlaysToShellRoot();
+        await QuickAddWordSheet.show(
+          context,
+          initialWord: request.wordHint,
+        );
+        return;
+      case WidgetActionKind.ocrScan:
+        _popOverlaysToShellRoot();
+        _setReadMode(0);
+        await OcrFlow.start(context);
+        return;
+      case WidgetActionKind.screenTranslate:
+        await _handleWidgetScreenTranslate();
+        return;
+      case WidgetActionKind.aiChat:
+        _popOverlaysToShellRoot();
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const AiChatScreen(),
+          ),
+        );
+        return;
+      case WidgetActionKind.reviewDue:
+        _popOverlaysToShellRoot();
+        if (request.reviewMode == WidgetReviewMode.learnByHeart) {
+          await _handleTool('learn_by_heart');
+        } else {
+          await _handleTool('review');
+        }
+        return;
+      case WidgetActionKind.resumeRead:
+        await _handleWidgetResumeRead(resourceId: request.resourceId);
+        return;
+      case WidgetActionKind.resumeListen:
+        await _handleWidgetResumeListen(
+          autoPlay: request.autoPlay,
+          resourceId: request.resourceId,
+        );
+        return;
+      case WidgetActionKind.widgetSettings:
+        _popOverlaysToShellRoot();
+        await Navigator.of(context).push(HomeWidgetsSettingsScreen.route());
+        return;
+      case WidgetActionKind.openStudio:
+        _handleWidgetOpenStudio(request.studioTarget ?? WidgetStudioTarget.home);
+        return;
+      case WidgetActionKind.openTool:
+        final toolId = request.toolId;
+        if (toolId != null && toolId.isNotEmpty) {
+          _popOverlaysToShellRoot();
+          await _handleTool(toolId);
+        }
+        return;
+      case WidgetActionKind.quickGrade:
+        final outcome = request.quickOutcome;
+        if (outcome != null) {
+          final vocab = Provider.of<VocabularyProvider>(context, listen: false);
+          final applied = vocab.applyWidgetQuickOutcome(
+            request.resourceId ?? '',
+            fallbackWord: request.wordHint,
+            outcome: outcome,
+          );
+          final wordText = request.wordHint ??
+              (request.resourceId != null
+                  ? vocab.findById(request.resourceId!)?.word
+                  : null);
+          if (wordText != null && wordText.isNotEmpty) {
+            await MemoryProvider.controller
+                .applyWidgetOutcomeByWord(wordText, outcome);
+          }
+          if (applied) {
+            _showIncomingSnack('Đã cập nhật trạng thái ôn tập từ vựng');
+          }
+        }
+        return;
+    }
+  }
+
+  Future<void> _handleWidgetScreenTranslate() async {
+    if (!ScreenTranslateChannel.platformSupported) {
+      _showIncomingSnack('Dịch màn hình hiện chỉ hỗ trợ trên Android');
+      return;
+    }
+    final channel = ScreenTranslateChannel();
+    final status = await channel.status();
+    if (!mounted) return;
+    if (status.running) {
+      await channel.stop();
+      if (!mounted) return;
+      _showIncomingSnack('Đã tắt bong bóng dịch màn hình');
+      return;
+    }
+
+    const resolver = ScreenTranslatePermissionResolver();
+    final permState = resolver.resolve(status);
+    if (permState.state ==
+        ScreenTranslatePermissionState.needsOverlayPermission) {
+      _showIncomingSnack(
+        'Hãy cấp quyền hiển thị trên ứng dụng khác rồi chạm lại nút Dịch màn hình',
+      );
+      await channel.requestOverlayPermission();
+      return;
+    }
+
+    final localeTag =
+        Localizations.maybeLocaleOf(context)?.toLanguageTag() ??
+            WidgetsBinding.instance.platformDispatcher.locale.toLanguageTag();
+    final target = await loadScreenTranslateTarget(
+      fallback: defaultScreenTranslateTargetForLocale(localeTag),
+    );
+    final source = await loadScreenTranslateSource();
+    final selectRegion = await loadScreenTranslateSelectRegion();
+    if (!mounted) return;
+
+    final started = await channel.start(
+      targetLanguage: target,
+      sourceLanguage: source,
+      selectRegion: selectRegion,
+      locale: localeTag,
+    );
+    if (!mounted) return;
+    _showIncomingSnack(
+      started
+          ? 'Đã bật bong bóng dịch màn hình'
+          : 'Không bật được bong bóng. Kiểm tra quyền hiển thị trên ứng dụng khác.',
+    );
+  }
+
+  Future<void> _handleWidgetResumeRead({String? resourceId}) async {
+    if (!mounted) return;
+    _popOverlaysToShellRoot();
+    final recents = await RecentFilesService().getAll();
+    if (!mounted) return;
+
+    if (resourceId != null && resourceId.isNotEmpty) {
+      for (final item in recents) {
+        if (item.id != resourceId) continue;
+        final path = item.localPath;
+        if (path != null && path.isNotEmpty && File(path).existsSync()) {
+          if (item.type == RecentFileType.localPdf) {
+            await _openIncomingPdf(path);
+            return;
+          }
+          if (item.type == RecentFileType.localText) {
+            await _openIncomingTextDocument(path, item.title);
+            return;
+          }
+        }
+        break;
+      }
+    }
+
+    if (recents.isNotEmpty) {
+      final latest = recents.first;
+      final latestPath = latest.localPath;
+      if (latest.type == RecentFileType.localPdf &&
+          latestPath != null &&
+          latestPath.isNotEmpty &&
+          File(latestPath).existsSync()) {
+        await _openIncomingPdf(latestPath);
+        return;
+      }
+    }
+
+    final textProvider = context.read<TextProvider>();
+    if (textProvider.lines.isNotEmpty) {
+      _setReadMode(0);
+      return;
+    }
+
+    if (recents.isNotEmpty) {
+      final latest = recents.first;
+      final latestPath = latest.localPath;
+      if (latest.type == RecentFileType.localText &&
+          latestPath != null &&
+          latestPath.isNotEmpty &&
+          File(latestPath).existsSync()) {
+        await _openIncomingTextDocument(latestPath, latest.title);
+        return;
+      }
+    }
+
+    _setReadMode(0);
+  }
+
+  Future<void> _handleWidgetResumeListen({
+    required bool autoPlay,
+    String? resourceId,
+  }) async {
+    if (!mounted) return;
+    _popOverlaysToShellRoot();
+    _setListenMode(0);
+
+    final player = context.read<PlayerProvider>();
+    if (resourceId == null || resourceId.isEmpty) {
+      if (player.currentSongPath != null &&
+          player.currentSongPath!.isNotEmpty) {
+        if (autoPlay && !player.isPlaying) {
+          await player.togglePlayPause();
+        }
+        return;
+      }
+    }
+
+    final recents = await RecentAudioService().getAll();
+    if (!mounted || recents.isEmpty) return;
+
+    var target = recents.first;
+    if (resourceId != null && resourceId.isNotEmpty) {
+      for (final item in recents) {
+        if (item.id == resourceId) {
+          target = item;
+          break;
+        }
+      }
+    }
+
+    final path = target.localPath ?? target.youtubeUrl;
+    if (path == null || path.isEmpty) return;
+    if (player.currentSongPath == path) {
+      if (autoPlay && !player.isPlaying) {
+        await player.togglePlayPause();
+      }
+      return;
+    }
+
+    final isRemote = path.startsWith('http://') || path.startsWith('https://');
+    if (!isRemote && !File(path).existsSync()) {
+      return;
+    }
+
+    await player.loadSong(
+      path: path,
+      title: target.title,
+      artist: target.artist,
+      autoPlay: autoPlay,
+      initialPosition:
+          target.lastPosition > Duration.zero ? target.lastPosition : null,
+    );
+  }
+
+  void _handleWidgetOpenStudio(WidgetStudioTarget target) {
+    if (!mounted) return;
+    _popOverlaysToShellRoot();
+    switch (target) {
+      case WidgetStudioTarget.home:
+        _setPrimaryTab(_PrimaryTab.home);
+        return;
+      case WidgetStudioTarget.read:
+        _setReadMode(0);
+        return;
+      case WidgetStudioTarget.write:
+        _setReadMode(1);
+        return;
+      case WidgetStudioTarget.listen:
+        _setListenMode(0);
+        return;
+      case WidgetStudioTarget.speak:
+        _setListenMode(1);
+        return;
+      case WidgetStudioTarget.watch:
+        _setListenMode(2);
+        return;
+      case WidgetStudioTarget.understand:
+        _setPrimaryTab(_PrimaryTab.understand);
+        return;
+      case WidgetStudioTarget.remember:
+        _setPrimaryTab(_PrimaryTab.remember);
+        return;
+      case WidgetStudioTarget.cabin:
+        unawaited(_handleTool('live_cabin'));
+        return;
+      case WidgetStudioTarget.tipitaka:
+        unawaited(_handleTool('tipitaka'));
+        return;
+      case WidgetStudioTarget.youtube:
+        unawaited(_handleTool('youtube_downloader'));
+        return;
+    }
+  }
+
+  void _showIncomingSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText(message)),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   void _setListenMode(int index) {
     // SHELL-GEAR-001: log swap screen Nghe/Nói/Xem (IndexedStack index đổi).
     _shellGearLog('set-listen-mode: $_listenModeIndex→$index (surface swap)');
@@ -478,6 +1190,19 @@ class _MainShellState extends State<MainShell> {
         // YT-MEDIA-LIB-001: màn "Kho media YouTube" mở tab Nghe (chế độ Nghe
         // = 0). File âm thanh đã được màn gọi nạp vào `PlayerProvider` trước.
         _setListenMode(0);
+      case ShellNavigationTarget.home:
+        _setPrimaryTab(_PrimaryTab.home);
+      case ShellNavigationTarget.understand:
+        _setPrimaryTab(_PrimaryTab.understand);
+      case ShellNavigationTarget.remember:
+        _setPrimaryTab(_PrimaryTab.remember);
+      case ShellNavigationTarget.tool:
+        // MASCOT-001: mở tool qua cùng dispatcher quick actions.
+        final toolId = ShellNavigationRequest.pendingToolId.value;
+        ShellNavigationRequest.pendingToolId.value = null;
+        if (toolId != null && toolId.isNotEmpty) {
+          unawaited(_handleTool(toolId));
+        }
     }
   }
 
@@ -582,14 +1307,37 @@ class _MainShellState extends State<MainShell> {
     );
 
     if (!mounted || toolId == null) return;
-    await _storage.recordQuickActionUsage(toolId);
+    if (toolId == 'mascot_palette') {
+      // Ghi thống kê không được giữ bảng tìm kiếm chờ I/O của storage.
+      unawaited(_storage.recordQuickActionUsage(toolId).catchError((Object e) {
+        debugPrint('MASCOT-002: ghi thống kê lỗi ($e)');
+      }));
+    } else {
+      await _storage.recordQuickActionUsage(toolId);
+    }
+    // MASCOT-002 nâng cấp (máy thật 2026-11-29): đợi route overlay tools gỡ
+    // bỏ hẳn (frame hiện tại flush xong) rồi mới mở màn đích — push ngay
+    // khi pop có thể treo route mới trên Android («Mở nhanh» bị đơ).
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     await _handleTool(toolId);
   }
 
-  List<tools.ToolItem> _buildQuickActions(BuildContext context) {
+  /// MASCOT-001/002: bản đồ ToolItem dùng chung cho quick actions và palette
+  /// «Mở nhanh» (Sara) — tách method để tái dùng, nội dung giữ nguyên.
+  Map<String, tools.ToolItem> _buildToolById(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
     final toolById = <String, tools.ToolItem>{
+      // MASCOT-002: palette «Mở nhanh» cũng là một tool — xuất hiện trong
+      // quick actions (mọi tab) và tự mở lại được từ _handleTool.
+      'mascot_palette': tools.ToolItem(
+        id: 'mascot_palette',
+        title: context.uiText('Mở nhanh'),
+        subtitle: context.uiText('Tìm chức năng, tệp hoặc lệnh…'),
+        icon: Icons.manage_search_rounded,
+        color: const Color(0xFF53D6BD),
+      ),
       'shell_ui_settings': tools.ToolItem(
         id: 'shell_ui_settings',
         title: context.uiText('Giao diện shell'),
@@ -617,6 +1365,20 @@ class _MainShellState extends State<MainShell> {
         subtitle: l10n.webReaderSubtitle,
         icon: Icons.language,
         color: const Color(0xFF26A69A),
+      ),
+      'read_library': tools.ToolItem(
+        id: 'read_library',
+        title: context.uiText('Thư viện đọc'),
+        subtitle: context.uiText('Gần đây · Cloud · Thiết bị'),
+        icon: Icons.local_library_rounded,
+        color: const Color(0xFF42A5F5),
+      ),
+      'listen_library': tools.ToolItem(
+        id: 'listen_library',
+        title: context.uiText('Thư viện nghe'),
+        subtitle: context.uiText('Gần đây · Thiết bị · Drive · Pháp thoại'),
+        icon: Icons.library_music_rounded,
+        color: const Color(0xFF6C63FF),
       ),
       'pdf_reader': tools.ToolItem(
         id: 'pdf_reader',
@@ -680,6 +1442,14 @@ class _MainShellState extends State<MainShell> {
         subtitle: context.uiText('Cài từ điển có sẵn bằng một chạm (offline)'),
         icon: Icons.cloud_download_outlined,
         color: const Color(0xFF4DD0E1),
+      ),
+      // GLIB-004 (PLAN-049): Thư Viện Chung I4U — thư viện cộng đồng.
+      'great_library': tools.ToolItem(
+        id: 'great_library',
+        title: l10n.glLibraryTitle,
+        subtitle: l10n.glLibrarySubtitle,
+        icon: Icons.local_library_rounded,
+        color: const Color(0xFFF4C95D),
       ),
       'speak_mode': tools.ToolItem(
         id: 'speak_mode',
@@ -786,7 +1556,20 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.hub_outlined,
         color: const Color(0xFFAB47BC),
       ),
+      'home_widgets': tools.ToolItem(
+        id: 'home_widgets',
+        title: context.uiText('Widget màn hình chính'),
+        subtitle: context.uiText('Thanh lệnh nhanh · Thẻ từ · Ghim 1 chạm'),
+        icon: Icons.widgets_rounded,
+        color: const Color(0xFF6C63FF),
+      ),
     };
+
+    return toolById;
+  }
+
+  List<tools.ToolItem> _buildQuickActions(BuildContext context) {
+    final toolById = _buildToolById(context);
 
     List<tools.ToolItem> take(List<String> ids) => [
           for (final id in ids)
@@ -795,7 +1578,10 @@ class _MainShellState extends State<MainShell> {
 
     final openContent = switch (_currentTab) {
       _PrimaryTab.home => take([
+          'mascot_palette',
+          'home_widgets',
           'shell_ui_settings',
+          'great_library',
           'tipitaka',
           'youtube_downloader',
           'web_reader',
@@ -808,6 +1594,8 @@ class _MainShellState extends State<MainShell> {
           'dict_packs',
         ]),
       _PrimaryTab.listen => take([
+          'mascot_palette',
+          'listen_library',
           'media_tools',
           'youtube_downloader',
           'video_library',
@@ -815,6 +1603,8 @@ class _MainShellState extends State<MainShell> {
           'shell_ui_settings',
         ]),
       _PrimaryTab.read => take([
+          'mascot_palette',
+          'read_library',
           'web_reader',
           'pdf_reader',
           'tipitaka',
@@ -823,14 +1613,17 @@ class _MainShellState extends State<MainShell> {
           'shell_ui_settings',
         ]),
       _PrimaryTab.understand => take([
+          'mascot_palette',
           'pdf_reader',
           'web_reader',
           'youtube_downloader',
           'shell_ui_settings',
         ]),
       _PrimaryTab.remember => take([
+          'mascot_palette',
           'word_list',
           'learn_by_heart',
+          'great_library',
           'shell_ui_settings',
         ]),
     };
@@ -967,6 +1760,7 @@ class _MainShellState extends State<MainShell> {
       'write_mode': 97,
       'understand_tab': 96,
       'tipitaka': 94,
+      'home_widgets': 93,
       'shell_ui_settings': 92,
       'youtube_downloader': 90,
       'web_reader': 88,
@@ -1028,7 +1822,85 @@ class _MainShellState extends State<MainShell> {
     return map[id] ?? 50;
   }
 
+  Future<MascotActionStatus> _executeSaraTool(String id, bool Function() isCurrent) async {
+    bool current() => mounted && isCurrent();
+    if (!current()) return MascotActionStatus.cancelled;
+    if (id == 'pdf_reopen_recent') {
+      final writing = _currentTab == _PrimaryTab.read && _readModeIndex == 1;
+      return executeMascotRecentPdf(
+        loadRecentFiles: RecentFilesService().getAll,
+        isCurrent: current,
+        openViewer: (file) async {
+          if (!current()) return;
+          await RecentFilesService().addOrUpdate(file, requirePersistence: true);
+          if (!current()) return;
+          // Reuse the real path and let the viewer restore its own bookmark.
+          // RecentFile.lastReadLine is not a PDF page index.
+          unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => PdfReaderScreen(pdfPath: file.localPath!, writingMode: writing),
+          )));
+        },
+      );
+    }
+    if (id == 'pdf_reader') {
+      final writing = _currentTab == _PrimaryTab.read && _readModeIndex == 1;
+      return executeMascotPdf(
+        isCurrent: current,
+        pick: () async {
+          final result = await FilePicker.pickFiles(type: FileType.custom,
+            allowedExtensions: const ['pdf'], allowMultiple: false);
+          if (result == null || result.files.isEmpty || result.files.single.path == null) return null;
+          return (path: result.files.single.path!, name: result.files.single.name);
+        },
+        persist: (path, name) => UnifiedReadImportService.instance.persistImportedFile(
+          path, preferredName: name, forcePdfDir: true, requireDurableCopy: true),
+        openViewer: (path) async {
+          if (!current()) return;
+          await RecentFilesService().addOrUpdate(RecentFile.fromLocalPdf(path));
+          if (!current()) return;
+          // Do not await the route's lifetime: receipt acknowledges the push.
+          unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+            PdfReaderScreen(pdfPath: path, writingMode: writing))));
+        },
+      );
+    }
+    if (id == 'mascot_palette') {
+      await _openMascotPalette(isCurrent: current);
+      return current() ? MascotActionStatus.dispatched : MascotActionStatus.cancelled;
+    }
+    if (id == 'understand_ai_coach') {
+      _setPrimaryTab(_PrimaryTab.understand);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (current()) openUnderstandAiCoach(context);
+      });
+      return MascotActionStatus.dispatched;
+    }
+    await _handleTool(id);
+    // Older tool dispatchers cannot attest to the result of nested pickers.
+    return current() ? MascotActionStatus.dispatched : MascotActionStatus.cancelled;
+  }
+
+  Future<MascotActionStatus> _executeSaraPlayback(String id, bool Function() isCurrent) async {
+    if (!mounted || !isCurrent()) return MascotActionStatus.cancelled;
+    final player = context.read<PlayerProvider>();
+    return MascotPlaybackHost(
+      hasAudio: () => player.currentSongPath != null,
+      isLoading: () => player.isQueueLoading,
+      isPlaying: () => player.isPlaying,
+      speed: () => player.state.speed,
+      play: player.play, pause: player.pause,
+      next: player.nextTrack, previous: player.previousTrack,
+      faster: () => player.increaseSpeed(0.25),
+      slower: () => player.decreaseSpeed(0.25),
+    ).execute(id, () => mounted && isCurrent());
+  }
+
   Future<void> _handleTool(String toolId) async {
+    // Palette không phụ thuộc VocabularyProvider hoặc navigator của tool khác.
+    if (toolId == 'mascot_palette') {
+      await _openMascotPalette();
+      return;
+    }
     final nav = Navigator.of(context);
     final vocabProvider = context.read<VocabularyProvider>();
     final l10n = AppLocalizations.of(context);
@@ -1038,7 +1910,7 @@ class _MainShellState extends State<MainShell> {
         MaterialPageRoute(
           builder: (_) => ChangeNotifierProvider<VocabularyProvider>.value(
             value: vocabProvider,
-            child: _ToolPage(title: title, color: color, child: child),
+            child: ToolPage(title: title, color: color, child: child),
           ),
         ),
       );
@@ -1108,23 +1980,44 @@ class _MainShellState extends State<MainShell> {
         );
         return;
       case 'pdf_reader':
-        final result = await FilePicker.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['pdf'],
-        );
-        if (!mounted) return;
-        if (result != null && result.files.single.path != null) {
-          final openForWriting =
-              _currentTab == _PrimaryTab.read && _readModeIndex == 1;
-          nav.push(
-            MaterialPageRoute(
-              builder: (_) => PdfReaderScreen(
-                pdfPath: result.files.single.path!,
-                writingMode: openForWriting,
-              ),
-            ),
+        final openForWriting =
+            _currentTab == _PrimaryTab.read && _readModeIndex == 1;
+        if (openForWriting) {
+          final result = await FilePicker.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: ['pdf'],
           );
+          if (!mounted) return;
+          if (result != null && result.files.single.path != null) {
+            final persisted = await UnifiedReadImportService.instance
+                .persistImportedFile(
+              result.files.single.path!,
+              preferredName: result.files.single.name,
+              forcePdfDir: true,
+            );
+            if (!mounted) return;
+            nav.push(
+              MaterialPageRoute(
+                builder: (_) => PdfReaderScreen(
+                  pdfPath: persisted,
+                  writingMode: true,
+                ),
+              ),
+            );
+          }
+          return;
         }
+        await UnifiedReadImportService.instance.pickAndImportDocument(
+          context,
+          allowedExtensions: const ['pdf'],
+          forceAskPdfIntent: true,
+          onCompleted: () async {
+            if (!mounted) return;
+            if (context.read<TextProvider>().hasLyrics) {
+              _setReadMode(0);
+            }
+          },
+        );
         return;
       case 'youglish':
         nav.push(MaterialPageRoute(builder: (_) => const YouGlishScreen()));
@@ -1162,7 +2055,11 @@ class _MainShellState extends State<MainShell> {
         return;
       case 'video_player':
         nav.push(
-          MaterialPageRoute(builder: (_) => const VideoLibraryScreen()),
+          MaterialPageRoute(
+            builder: (_) => VideoLibraryScreen(
+              onOpenAudioInListen: _openVideoExportInListen,
+            ),
+          ),
         );
         return;
       case 'media_tools':
@@ -1178,6 +2075,9 @@ class _MainShellState extends State<MainShell> {
       case 'shell_ui_settings':
         await _openShellUiSettings();
         return;
+      case 'home_widgets':
+        await nav.push(HomeWidgetsSettingsScreen.route());
+        return;
       case 'dict_manager':
         nav.push(
           MaterialPageRoute(builder: (_) => const DictManagerScreen()),
@@ -1188,13 +2088,362 @@ class _MainShellState extends State<MainShell> {
           MaterialPageRoute(builder: (_) => const DictPackScreen()),
         );
         return;
+      // GLIB-004 (PLAN-049): Thư Viện Chung I4U — pack cộng đồng.
+      case 'great_library':
+        nav.push(
+          MaterialPageRoute(builder: (_) => const GreatLibraryScreen()),
+        );
+        return;
+      case 'read_library':
+        _openReadLibrary();
+        return;
+      case 'listen_library':
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const ListenLibraryScreen(showBackButton: true),
+          ),
+        );
+        return;
       case 'video_library':
         nav.push(
-          MaterialPageRoute(builder: (_) => const VideoLibraryScreen()),
+          MaterialPageRoute(
+            builder: (_) => VideoLibraryScreen(
+              onOpenAudioInListen: _openVideoExportInListen,
+            ),
+          ),
         );
         return;
     }
   }
+
+  // ═══════════════ MASCOT-001/002 — Palette «Mở nhanh» (Sara) ═══════════════
+
+  /// Mở palette «Mở nhanh»: tìm kiếm hợp nhất tab/mode/tool + tệp gần đây +
+  /// âm thanh; thực thi qua cùng cơ chế quick actions (hub/_handleTool).
+  ///
+  /// Không chờ tệp/âm thanh trước khi hiện bảng; chúng được bổ sung sau
+  /// frame đầu. Chặn nhiều lời gọi đồng thời từ tools và chat Sara.
+  Future<void> _openMascotPalette({bool Function()? isCurrent}) async {
+    bool current() => mounted && (isCurrent?.call() ?? true);
+    if (!current() || _mascotPaletteOpen) return;
+    _mascotPaletteOpen = true;
+    String? actionId;
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!current()) return;
+      final entries = _buildPaletteEntries();
+      actionId = await showMascotPalette(
+        context,
+        entries: entries,
+        loadAdditionalEntries: _loadAdditionalPaletteEntries,
+      );
+    } catch (e) {
+      debugPrint('MASCOT-002: mở palette lỗi ($e)');
+      if (mounted) {
+        _showWorkspaceSnack(context.uiText('Không mở được «Mở nhanh»'));
+      }
+      return;
+    } finally {
+      _mascotPaletteOpen = false;
+    }
+    if (!current() || actionId == null || actionId.isEmpty) return;
+    await _executeMascotAction(actionId);
+  }
+
+  /// Mục palette — nhãn lấy từ cùng nguồn quick actions (ToolItem/l10n/uiText)
+  /// nên đã i18n; boost theo usage + ngữ cảnh tab hiện tại (khuôn
+  /// `_quickActionScore`). Tệp/âm thanh chỉ thêm khi có định danh nguồn thật
+  /// (quy tắc vàng 3 — không chế tạo đường dẫn).
+  List<MascotSearchEntry> _buildPaletteEntries() {
+    final l10n = AppLocalizations.of(context);
+    final toolById = _buildToolById(context);
+    return <MascotSearchEntry>[
+      // Tab chính — cùng nhãn bottom nav.
+      MascotSearchEntry(
+        id: 'tab_home',
+        kind: MascotSearchKind.tab,
+        title: l10n.home,
+        boost: _currentTab == _PrimaryTab.home ? 0.5 : 0,
+      ),
+      MascotSearchEntry(
+        id: 'tab_listen',
+        kind: MascotSearchKind.tab,
+        title: l10n.listen,
+        boost: _currentTab == _PrimaryTab.listen ? 0.5 : 0,
+      ),
+      MascotSearchEntry(
+        id: 'tab_read',
+        kind: MascotSearchKind.tab,
+        title: l10n.read,
+        boost: _currentTab == _PrimaryTab.read ? 0.5 : 0,
+      ),
+      MascotSearchEntry(
+        id: 'tab_understand',
+        kind: MascotSearchKind.tab,
+        title: l10n.understand,
+        boost: _currentTab == _PrimaryTab.understand ? 0.5 : 0,
+      ),
+      MascotSearchEntry(
+        id: 'tab_remember',
+        kind: MascotSearchKind.tab,
+        title: l10n.remember,
+        boost: _currentTab == _PrimaryTab.remember ? 0.5 : 0,
+      ),
+      // Sub-mode — nhãn đã có sẵn trong catalog i18n.
+      MascotSearchEntry(
+        id: 'mode_listen',
+        kind: MascotSearchKind.mode,
+        title: context.uiText('Nghe'),
+      ),
+      MascotSearchEntry(
+        id: 'mode_speak',
+        kind: MascotSearchKind.mode,
+        title: context.uiText('Nói'),
+      ),
+      MascotSearchEntry(
+        id: 'mode_watch',
+        kind: MascotSearchKind.mode,
+        title: context.uiText('Xem'),
+      ),
+      MascotSearchEntry(
+        id: 'mode_read',
+        kind: MascotSearchKind.mode,
+        title: context.uiText('Đọc'),
+      ),
+      MascotSearchEntry(
+        id: 'mode_write',
+        kind: MascotSearchKind.mode,
+        title: context.uiText('Viết'),
+      ),
+      // Tools — trừ chính palette (đang mở rồi).
+      for (final tool in toolById.values)
+        if (tool.id != 'mascot_palette')
+          MascotSearchEntry(
+            id: tool.id,
+            kind: MascotSearchKind.tool,
+            title: tool.title,
+            subtitle: tool.subtitle,
+            boost: _paletteToolBoost(tool.id),
+          ),
+    ];
+  }
+
+  Future<List<MascotSearchEntry>> _loadAdditionalPaletteEntries() async {
+    final entries = <MascotSearchEntry>[];
+    // Chụp dữ liệu provider trước await, không dùng context khi đã dispose.
+    try {
+      final audioEntries = context.read<AudioLibraryProvider>().firstEntries(40);
+      for (final audio in audioEntries) {
+        if (audio.uri.isEmpty) continue;
+        entries.add(MascotSearchEntry(
+          id: 'audio:${audio.libraryId}',
+          kind: MascotSearchKind.audio,
+          title: audio.title,
+          subtitle: audio.artist,
+          boost: 0.25,
+        ));
+      }
+    } catch (e) {
+      debugPrint('MASCOT-002: nạp thư viện âm thanh lỗi ($e)');
+    }
+
+    // Tệp gần đây (tab Đọc) — chỉ dùng định danh và đường dẫn thật.
+    // I/O lỗi hoặc chậm không ảnh hưởng các mục lõi đã hiển thị.
+    try {
+      final recents = await RecentFilesService()
+          .getAll()
+          .timeout(const Duration(milliseconds: 800));
+      for (final file in recents.take(30)) {
+        final path = file.localPath;
+        if (path == null || path.isEmpty) continue;
+        if (file.type != RecentFileType.localText &&
+            file.type != RecentFileType.localPdf) {
+          continue;
+        }
+        entries.add(MascotSearchEntry(
+          id: 'file:${file.id}',
+          kind: MascotSearchKind.file,
+          title: file.title,
+          subtitle: path,
+          boost: 0.4,
+        ));
+      }
+    } catch (e) {
+      debugPrint('MASCOT-002: nạp tệp gần đây lỗi ($e)');
+    }
+
+    return entries;
+  }
+
+  /// Boost 0..1 cho tool: ưu tiên nền theo tab (khuôn `_basePriorityForTool`)
+  /// + đã dùng bao giờ + dùng gần 72h.
+  double _paletteToolBoost(String id) {
+    var boost = (_basePriorityForTool(id) / 100) * 0.4;
+    if (_storage.getQuickActionUsageCount(id) > 0) boost += 0.2;
+    final lastUsed = _storage.getQuickActionLastUsedMillis(id);
+    if (lastUsed > 0 &&
+        DateTime.now().millisecondsSinceEpoch - lastUsed < 72 * 3600000) {
+      boost += 0.2;
+    }
+    return boost.clamp(0.0, 1.0);
+  }
+
+  /// Thực thi lựa chọn palette: registry trước (tab/mode/tool qua hub);
+  /// `file:`/`audio:` mở qua service hiện có; tool chưa kịp đăng ký đi thẳng
+  /// `_handleTool` như quick actions cũ.
+  Future<void> _executeMascotAction(String actionId) async {
+    if (!mounted) return;
+    final audioProvider = context.read<AudioLibraryProvider>();
+
+    if (actionId.startsWith('file:')) {
+      final recentId = actionId.substring('file:'.length);
+      final file = await _findRecentFileById(recentId);
+      if (!mounted) return;
+      if (file != null) {
+        await _openPaletteFile(file);
+      } else {
+        _showWorkspaceSnack(
+            context.uiText('Không tìm thấy tệp trong danh sách gần đây'));
+      }
+      return;
+    }
+
+    if (actionId.startsWith('audio:')) {
+      final libraryId = actionId.substring('audio:'.length);
+      AudioLibraryEntry? audio;
+      for (final entry in audioProvider.entries) {
+        if (entry.libraryId == libraryId) {
+          audio = entry;
+          break;
+        }
+      }
+      if (!mounted) return;
+      if (audio != null) {
+        await _openPaletteAudio(audio);
+      } else {
+        _showWorkspaceSnack(
+            context.uiText('Không tìm thấy bài trong thư viện âm thanh'));
+      }
+      return;
+    }
+
+    final def = MascotIntentRegistry.byId(actionId);
+    if (def != null) {
+      final result = await ShellActionHub.instance.execute(def);
+      if (result.executed && def.group == MascotActionGroup.tool) {
+        await _storage.recordQuickActionUsage(def.id);
+      }
+      return;
+    }
+    await _storage.recordQuickActionUsage(actionId);
+    await _handleTool(actionId);
+  }
+
+  Future<RecentFile?> _findRecentFileById(String id) async {
+    try {
+      final recents = await RecentFilesService().getAll();
+      for (final file in recents) {
+        if (file.id == id) return file;
+      }
+    } catch (e) {
+      debugPrint('MASCOT-002: tra tệp gần đây lỗi ($e)');
+    }
+    return null;
+  }
+
+  /// Mở tệp gần đây bằng đúng đường mở hiện có: text →
+  /// `TextProvider.loadTextFile` + tab Đọc; PDF → `PdfReaderScreen`
+  /// (giống nhánh 'pdf_reader' của quick actions).
+  Future<void> _openPaletteFile(RecentFile file) async {
+    final path = file.localPath;
+    if (path == null || path.isEmpty) return;
+    if (file.type == RecentFileType.localPdf) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PdfReaderScreen(pdfPath: path),
+        ),
+      );
+      return;
+    }
+    final ok = await context.read<TextProvider>().loadTextFile(path);
+    if (!mounted) return;
+    if (ok) {
+      _setReadMode(0);
+    } else {
+      _showWorkspaceSnack(context.uiText('Không mở được tệp'));
+    }
+  }
+
+  /// Nạp bài vào `PlayerProvider` (autoPlay:false như luồng Kho media
+  /// YouTube) rồi mở tab Nghe qua `ShellNavigationRequest`.
+  Future<void> _openPaletteAudio(AudioLibraryEntry audio) async {
+    final ok = await context
+        .read<PlayerProvider>()
+        .loadSong(path: audio.uri, title: audio.title, artist: audio.artist);
+    if (!mounted) return;
+    if (ok) {
+      ShellNavigationRequest.openListen();
+    } else {
+      _showWorkspaceSnack(context.uiText('Không mở được tệp'));
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+
+  // ═══════════════ MASCOT-003/004 — Sheet hội thoại Sara ═══════════════
+
+  /// Mở sheet hội thoại: thu thập ngữ cảnh THẬT từ provider (surface, tài
+  /// liệu đang mở, bài nghe, từ đến hạn, streak) → controller.beginSession.
+  Future<void> _openMascotChatSheet() async {
+    final l10n = AppLocalizations.of(context);
+    final controller = context.read<MascotController>();
+    final text = context.read<TextProvider>();
+    final player = context.read<PlayerProvider>();
+    final vocab = context.read<VocabularyProvider>();
+    final focus = context.read<FocusProvider>();
+
+    final surface = switch (_currentTab) {
+      _PrimaryTab.home => l10n.home,
+      _PrimaryTab.listen =>
+        '${l10n.listen} · ${context.uiText(_listenModeIndex == 0 ? 'Nghe' : (_listenModeIndex == 1 ? 'Nói' : 'Xem'))}',
+      _PrimaryTab.read =>
+        '${l10n.read} · ${context.uiText(_readModeIndex == 0 ? 'Đọc' : 'Viết')}',
+      _PrimaryTab.understand => l10n.understand,
+      _PrimaryTab.remember => l10n.remember,
+    };
+
+    controller.beginSession(MascotContextData(
+      surface: surface,
+      documentTitle: text.currentDocument?.title,
+      documentExcerpt: text.fullText.isEmpty ? null : text.fullText,
+      audioTitle: player.currentSongTitle,
+      dueWordCount: vocab.dueCount,
+      streakDays: focus.streak,
+      isPlaying: player.isPlaying,
+    ));
+
+    await showMascotChatSheet(
+      context,
+      onOpenPalette: _openMascotPalette,
+      onOpenFullChat: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AiChatScreen()),
+        );
+      },
+      onHideBubble: _hideMascotBubble,
+      // MASCOT-008: card FAQ/tour picker mở overlay tour.
+      onStartTour: _startMascotTour,
+    );
+  }
+
+  /// «Ẩn linh vật» trong sheet: ghi qua singleton (prefs + notify) — Cài
+  /// đặt → Giao diện shell đọc lại được để KHÔI PHỤC (bug máy thật
+  /// 2026-11-29: ẩn xong không còn đường mở lại).
+  void _hideMascotBubble() {
+    unawaited(MascotBubbleVisibility.instance.setVisible(false));
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
 
   Widget _buildCurrentScreen() {
     switch (_currentTab) {
@@ -1227,7 +2476,10 @@ class _MainShellState extends State<MainShell> {
             ),
             // LISTEN-VIEW-001: embedded → no back button (nothing to pop;
             // popping here would pop the root route = black screen).
-            (_) => const VideoLibraryScreen(showBackButton: false),
+            (_) => VideoLibraryScreen(
+              showBackButton: false,
+              onOpenAudioInListen: _openVideoExportInListen,
+            ),
           ],
         );
       case _PrimaryTab.read:
@@ -1244,6 +2496,7 @@ class _MainShellState extends State<MainShell> {
                 onOpenTipitakaLibrary: () => _handleTool('tipitaka'),
               ),
               textActionCallbacks: _readTextActionCallbacks,
+              onOpenReadLibrary: _openReadLibrary,
               // READ-UI-120: picker chỉ dựng khi nhóm Nguồn được bung trong
               // «Giao diện shell». Mặc định gộp ⇒ vẫn chỉ 2 icon ở app bar.
               showSourcePicker: true,
@@ -1266,6 +2519,7 @@ class _MainShellState extends State<MainShell> {
           initialMode: _understandLearningMode,
           onModeChanged: _handleUnderstandModeChanged,
           showInternalModeTabs: false,
+          showWorkspaceHeader: false,
           onOpenSpeakMode: () => _setListenMode(1),
           onOpenYouGlish: () {
             _handleTool('youglish');
@@ -1295,6 +2549,23 @@ class _MainShellState extends State<MainShell> {
           onOpenMap: () {
             _handleTool('word_map');
           },
+          // NHỚ-WORKSPACE-010 — tool tab Nhớ từng "chôn sâu" giờ lộ trên
+          // thanh công cụ: đi qua đúng `_handleTool` như Quick Actions.
+          onOpenSoundList: () {
+            _handleTool('sound_list');
+          },
+          onOpenWordListStats: () {
+            _handleTool('wordlist_stats');
+          },
+          onOpenTriangle: () {
+            _handleTool('triangle');
+          },
+          onOpenVenn: () {
+            _handleTool('venn');
+          },
+          onOpenYouGlish: () {
+            _handleTool('youglish');
+          },
           onOpenQuickActions: _openQuickActions,
         );
     }
@@ -1302,9 +2573,18 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: const Color(0xFF080B1A),
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppGlassSettings.enabled,
+      // TAB-ACCENT-001: phát accent của TAB đang mở xuống TOÀN BỘ cây con.
+      // Mọi sheet/dialog/panel bên trong tự đọc được mà không phải truyền
+      // `accent:` qua từng chỗ gọi (>100 chỗ — quên một chỗ là không có lỗi
+      // biên dịch, chỉ lặng lẽ ra jade).
+      builder: (context, glassOn, _) => TabAccentScope(
+        accent: _currentAccent,
+        child: Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: AppColors.bgBase,
+        extendBody: glassOn,
       // Keep the physical drawer side paired with the content-tab side. The
       // same preference also controls the bottom navigation order.
       drawer: _listenFirst
@@ -1315,89 +2595,89 @@ class _MainShellState extends State<MainShell> {
           : const AudioLibraryDrawer(isLeft: false),
       drawerEnableOpenDragGesture: !_isHome,
       endDrawerEnableOpenDragGesture: !_isHome,
-      body: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                _buildAppBar(context),
-                _buildWorkspaceHeader(context),
-                Expanded(
-                  child: ClipRect(
-                    child: _buildCurrentScreen(),
-                  ),
-                ),
-                if (_shouldShowShellMiniPlayer)
-                  Consumer<PlayerProvider>(
-                    builder: (context, player, _) {
-                      if (player.currentSongPath == null && !player.isQueueLoading) {
-                        return const SizedBox.shrink();
-                      }
-                      return Dismissible(
-                        key: const ValueKey('session-mini-player'),
-                        direction: DismissDirection.horizontal,
-                        background: Container(
-                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.only(left: 24),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.close,
-                                  color: Colors.redAccent, size: 18),
-                              SizedBox(width: 6),
-                              Text('Vuốt để ẩn',
-                                  style: TextStyle(
-                                      color: Colors.redAccent, fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                        secondaryBackground: Container(
-                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 24),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text('Vuốt để ẩn',
-                                  style: TextStyle(
-                                      color: Colors.redAccent, fontSize: 12)),
-                              SizedBox(width: 6),
-                              Icon(Icons.close,
-                                  color: Colors.redAccent, size: 18),
-                            ],
-                          ),
-                        ),
-                        onDismissed: (_) {
-                          HapticFeedback.mediumImpact();
-                          player.clearCurrentSong();
-                        },
-                        child: MiniPlayer(
-                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                          onTap: () => _setListenMode(0),
-                        ),
-                      );
-                    },
-                  ),
-              ],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: AppleGlassAmbientBackdrop(
+              accentColor: _isHome ? AppColors.accentPrimary : _currentAccent,
             ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Stack(
+              children: [
+                Column(
+                  children: [
+                    _buildAppBar(context),
+                    _buildWorkspaceHeader(context),
+                    Expanded(
+                      child: ClipRect(
+                        child: _buildCurrentScreen(),
+                      ),
+                    ),
+                  ],
+                ),
+            // ★ BG-TASK-001 — chip nhiệm vụ chạy nền (import từ điển…):
+            // không chặn điều hướng, bấm vào xem danh sách nhiệm vụ.
+            const BackgroundTaskTray(),
             // ★ Wordlist floating bubble – persistent TTS across tabs
             const WordlistBubble(),
             // ★ Live Cabin floating bubble – persistent STS across tabs
             const LiveCaptionBubble(),
-          ],
+            // ★ MASCOT-004 — linh vật Sara: bong bóng nổi mọi tab (ẩn theo
+            // prefs; autohide bên trong widget).
+            if (_mascotBubbleVisible)
+              Positioned(
+                right: 14,
+                // SHELL-MINI-002: mini player nay là một hàng trong
+                // `bottomNavigationBar`, nên bong bóng chỉ cần cách nav một
+                // khoảng nhỏ — không cộng chiều cao mini player nữa (nav đã
+                // nằm ngoài `body`).
+                bottom: 12,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    // MASCOT-006: chip gợi ý chủ động — 1 dòng, tự biến mất.
+                    MascotProactiveChip(
+                      onHintTap: _onMascotHintTap,
+                      onSummaryTap: () {
+                        unawaited(_onMascotSummaryTap());
+                      },
+                    ),
+                    KeyedSubtree(
+                      key: _tourKeyMascotBubble,
+                      child: MascotBubble(onTap: _openMascotChatSheet),
+                    ),
+                  ],
+                ),
+              ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      // SHELL-MINI-002: mini player nằm TRONG `bottomNavigationBar`, xếp
+      // trên nav bằng Column — Flutter tự cộng chiều cao thật của cả cụm, nên
+      // không còn 3 hằng số ma thuật (74 / 78 / 66) từng đè lên thanh nav.
+      // DESIGN-TOKENS-001 — trên tablet ngang (>=1024pt) 5 tab ở đáy buộc ngón
+      // cái đi xa nhất có thể. Đưa sang rail dọc: ngón cái nằm cạnh nội dung.
+      // Dưới ngưỡng đó thì giữ nguyên bottom nav — đổi bố cục là thay đổi thói
+      // quen, chỉ đáng làm khi có chỗ thật để đổi lấy.
+      bottomNavigationBar:
+          DesignTokens.deviceClassOf(MediaQuery.sizeOf(context).width) ==
+                  DeviceClass.large
+              ? _buildSideRail(context)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_shouldShowShellMiniPlayer)
+                      _buildShellMiniPlayer(context),
+                    _buildBottomNav(context),
+                  ],
+                ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNav(context),
     );
   }
 
@@ -1415,6 +2695,16 @@ class _MainShellState extends State<MainShell> {
     } else {
       _openRightLibrary();
     }
+  }
+
+  /// PSRC-246 — mở Thư viện đọc THẬT (3 tab Gần đây / Cloud / Thiết bị) như
+  /// một route có nút quay lại, thay vì lặp lại drawer «Mở nguồn».
+  void _openReadLibrary() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const ReadLibraryScreen(showBackButton: true),
+      ),
+    );
   }
 
   void _openTextLibrary() {
@@ -1450,19 +2740,26 @@ class _MainShellState extends State<MainShell> {
     final rightLibraryIsAudio =
         hasMappedLibraryPair ? !_leftLibraryIsAudio : true;
     final isWatch = _currentTab == _PrimaryTab.listen && _listenModeIndex == 2;
+    final showCabin = _currentTab == _PrimaryTab.listen &&
+        (_listenModeIndex == 0 || _listenModeIndex == 1);
     final isReader = _currentTab == _PrimaryTab.read && _readModeIndex == 0;
 
-    return Container(
+    return AppleGlassSurface(
+      layer: AppGlassLayer.bar,
+      solidColor: AppColors.surfaceElevated,
+      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+      glassAlpha: 0.88,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
-        border: Border(
-          bottom: BorderSide(
-            color: _isHome
-                ? Colors.white.withValues(alpha: 0.06)
-                : _currentAccent.withValues(alpha: 0.2),
-          ),
+      // Tắt gương: viền theo accent như cũ. Bật gương: mép ngọc bích Sara.
+      border: Border(
+        bottom: BorderSide(
+          color: _isHome
+              ? Colors.white.withValues(alpha: 0.16)
+              : _currentAccent.withValues(alpha: 0.28),
         ),
+      ),
+      glassBorder: Border(
+        bottom: BorderSide(color: AppColors.borderJade),
       ),
       child: Row(
         children: [
@@ -1471,26 +2768,29 @@ class _MainShellState extends State<MainShell> {
           // trái TRỐNG, còn icon YouTube nằm lẻ loi bên phải (trong header
           // "Video thiết bị"). Nay tab Xem mở đầu bằng 「Thư viện văn bản」
           // đúng như tab Đọc, rồi tới các lối tắt YouTube / Thư viện video.
-          _ShellActionButton(
-            icon: (isReader || isWatch)
+          ShellActionButton(
+            icon: (isReader || isWatch || showCabin)
                 ? Icons.menu_book_rounded
                 : _leadingIcon,
-            color: (isReader || isWatch)
+            color: (isReader || isWatch || showCabin)
                 ? const Color(0xFF2196F3)
                 : _leadingColor,
-            tooltip: (isReader || isWatch)
+            tooltip: (isReader || isWatch || showCabin)
                 ? context.uiText('Thư viện văn bản')
                 : _leadingTooltip,
             onTap: () {
               if (isReader || isWatch) {
+                if (isReader && context.read<TextProvider>().hasLyrics) {
+                  _openReadLibrary();
+                } else {
+                  _openTextLibrary();
+                }
+              } else if (showCabin) {
                 _openTextLibrary();
               } else if (_currentTab == _PrimaryTab.home) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SttModelSettingsScreen(),
-                  ),
-                );
+                // PSRC-247 — Home dùng CHUNG nghĩa với các tab khác: thư viện
+                // văn bản (robot Model AI đã về header Home).
+                _openTextLibrary();
               } else if (_currentTab == _PrimaryTab.remember) {
                 _handleTool('word_list');
               } else {
@@ -1500,14 +2800,21 @@ class _MainShellState extends State<MainShell> {
               }
             },
           ),
+          if (showCabin)
+            ShellActionButton(
+              icon: Icons.interpreter_mode_rounded,
+              color: const Color(0xFF00E676),
+              tooltip: context.uiText('Dịch Live Cabin'),
+              onTap: () => _handleTool('live_cabin'),
+            ),
           if (isReader) ...[
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.public,
               color: const Color(0xFF2196F3),
               tooltip: context.uiText('Web'),
               onTap: () => _setReadSource(ReadContentSource.web, openSource: true),
             ),
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.temple_buddhist_outlined,
               color: const Color(0xFFDAAD67),
               tooltip: context.uiText('Tam tạng'),
@@ -1517,13 +2824,13 @@ class _MainShellState extends State<MainShell> {
           // YT-WATCH-QUICK-001: hai lối tắt của tab Xem — đặt SÁT nút thư viện
           // (góc trên trái) thay vì đẩy YouTube sang header bên dưới.
           if (isWatch) ...[
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.play_circle_filled,
               color: const Color(0xFFFF0000),
               tooltip: context.uiText('YouTube'),
               onTap: () => _handleTool('youtube_downloader'),
             ),
-            _ShellActionButton(
+            ShellActionButton(
               icon: Icons.video_library_outlined,
               color: const Color(0xFF53D6BD),
               tooltip: context.uiText('Thư viện video'),
@@ -1533,69 +2840,53 @@ class _MainShellState extends State<MainShell> {
           const SizedBox(width: 8),
           Expanded(child: _buildTitleSection()),
           const SizedBox(width: 8),
-          _ShellActionButton(
-            icon: Icons.bolt_rounded,
-            color: const Color(0xFFB388FF),
-            tooltip: context.uiText('Công cụ nhanh'),
-            onTap: _openQuickActions,
-          ),
-          // READ-UI-120: MỘT nút overflow cạnh ⚡ chứa «Hiển thị» +
-          // «Cài đặt». Không thêm 2 icon rời rạc (app bar reader đã có 4
-          // icon + tiêu đề ⇒ 320px không đủ chỗ).
-          if (isReader &&
-              _readChromeLayout.useBottomDock &&
-              !_readChromeLayout.displayHidden)
-            PopupMenuButton<String>(
-              padding: EdgeInsets.zero,
-              icon: const Icon(Icons.tune_rounded,
-                  color: Color(0xFF26C6DA), size: 20),
-              tooltip: context.uiText('Hiển thị'),
-              onSelected: (value) {
-                if (value == 'display') {
-                  if (_readChromeLayout.useBottomDock) {
-                    // READ-UI-121: 1 chạm mở đúng panel «Hiển thị» của dock
-                    // (có ReadModeController ⇒ đủ auto-sync + Focus). Vẫn là
-                    // MỘT nguồn sự thật `ReadChromeLayoutStore`.
-                    final store = ReadChromeLayoutStore.instance;
-                    unawaited(store.update(store.layout.value.copyWith(
-                      toolsState: ReadChromeGroupState.expanded,
-                      lastPanel: ReadDockPanel.display,
-                    )));
-                  } else {
-                    // Đường «Công cụ ở trên» đã có ReadTopBar ⇒ dùng sheet.
-                    showReadDisplaySheet(context);
-                  }
-                }
-                if (value == 'settings') ReadSettingsSheet.show(context);
-              },
-              itemBuilder: (menuContext) => [
-                PopupMenuItem<String>(
-                  value: 'display',
-                  child: Text(menuContext.uiText('Hiển thị')),
-                ),
-                PopupMenuItem<String>(
-                  value: 'settings',
-                  child: Text(menuContext.uiText('Cài đặt')),
-                ),
-              ],
+          // MASCOT-008: KeyedSubtree cho tour overlay (nút tia sét nằm trong
+          // header theo tab — bước tour tự bỏ qua khi không mount).
+          KeyedSubtree(
+            key: _tourKeyQuickActions,
+            child: ShellActionButton(
+              icon: Icons.bolt_rounded,
+              color: const Color(0xFFB388FF),
+              tooltip: context.uiText('Công cụ nhanh'),
+              onTap: _openQuickActions,
             ),
-          const SizedBox(width: 8),
+          ),
+          // AUDIT v1.30.1 (mục 6) — «góc trên phải đang hiện 2 lựa chọn ⇒ nhấn
+          // vào mở THẲNG bảng cài đặt».
+          //
+          // Trước: một menu popup bung ra 2 mục «Tùy biến» + «Cài đặt»
+          // ⇒ 2 chạm mới tới cài đặt, và «Tùy biến» (panel dock) lại CHỨA
+          // thêm 2 chip «Bố cục đọc» + «Cài đặt» (4 tầng cùng đích). Nay:
+          //   • MỘT icon ⚙ mở thẳng `ReadSettingsSheet` (nơi duy nhất chứa
+          //     cài đặt đọc);
+          //   • «Bố cục đọc» (chọn preset, vị trí bản dịch, IPA, một dòng) —
+          //     thứ người dùng đổi LIÊN TỤC — không còn nằm sau menu: nó là
+          //     chip thường trực ngay cạnh, trong vùng đọc.
+          if (isReader) ...[
+            ShellActionButton(
+              icon: Icons.settings_rounded,
+              color: const Color(0xFF26C6DA),
+              tooltip: context.uiText('Cài đặt'),
+              onTap: () => ReadSettingsSheet.show(context),
+            ),
+            const SizedBox(width: 8),
+          ],
           // Tab Xem đã có 「Thư viện văn bản」 ở bên trái ⇒ bỏ nút phải để
           // không có hai nút cùng mở một thư viện (và để tiết kiệm chỗ).
           if (!isReader && !isWatch)
-            _ShellActionButton(
-              icon: hasMappedLibraryPair
+            ShellActionButton(
+              icon: !showCabin && hasMappedLibraryPair
                   ? _rightLibraryIcon
                   : Icons.library_music_rounded,
-              color: rightLibraryIsAudio
+              color: (showCabin || rightLibraryIsAudio)
                   ? const Color(0xFF6C63FF)
                   : const Color(0xFF2196F3),
               tooltip: context.uiText(
-                hasMappedLibraryPair
+                !showCabin && hasMappedLibraryPair
                     ? _rightLibraryTooltip
                     : 'Thư viện âm thanh',
               ),
-              onTap: hasMappedLibraryPair
+              onTap: !showCabin && hasMappedLibraryPair
                   ? _openRightLibrary
                   : _openAudioLibrary,
             ),
@@ -1613,21 +2904,44 @@ class _MainShellState extends State<MainShell> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            _titleText,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: _isHome ? 18 : 15,
-              fontWeight: FontWeight.bold,
-              color: _isHome ? Colors.white : _currentAccent,
-              letterSpacing: -0.3,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (_titleIcon != null) ...[
+                Icon(_titleIcon, size: 16, color: _currentAccent),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  _titleText,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: _isHome ? 18 : 15,
+                    fontWeight: FontWeight.bold,
+                    color: _isHome ? Colors.white : _currentAccent,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+            ],
           ),
           Consumer<PlayerProvider>(
             builder: (_, player, __) {
-              if (player.currentSongTitle == null) {
+              // PLAN-057 / ADR-0055: khi đang ở đúng màn phát Tab Nghe
+              // (`_listenModeIndex == 0`), tiêu đề bài nghe đã hiển thị nổi bật
+              // trên `_SongInfoBar` ngay bên dưới ⇒ không lặp lại lần thứ 2 trên
+              // AppBar để giữ thanh tiêu đề thoáng sạch chuẩn Apple Podcasts.
+              final showingListenPlayer =
+                  _currentTab == _PrimaryTab.listen && _listenModeIndex == 0;
+              final showingUnderstandPlayer =
+                  _currentTab == _PrimaryTab.understand &&
+                      player.currentSongPath != null;
+              if (player.currentSongTitle == null ||
+                  showingListenPlayer ||
+                  showingUnderstandPlayer) {
                 return const SizedBox(height: 2);
               }
               return Padding(
@@ -1637,7 +2951,7 @@ class _MainShellState extends State<MainShell> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: Colors.grey[500],
                   ),
                 ),
@@ -1648,7 +2962,7 @@ class _MainShellState extends State<MainShell> {
               (_showModeChip || _enableLongPressModeSwitch))
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: _ModeHintChip(
+              child: ModeHintChip(
                 label: _currentModeLabel,
                 altLabel: _alternateModeLabel,
                 color: _currentAccent,
@@ -1709,82 +3023,50 @@ class _MainShellState extends State<MainShell> {
   Widget _buildListenContextHeader(BuildContext context) {
     if (_listenModeIndex == 2) {
       // YT-WATCH-QUICK-001 (#5): icon YouTube ĐÃ chuyển lên app bar, sát nút
-      //「Thư viện văn bản」. Header này chỉ còn nhãn — không còn nút lẻ loi
-      // bên phải làm tốn một hàng chiều cao.
-      return _WorkspaceHeaderSurface(
-        accent: _currentAccent,
-        child: Row(children: [
-          Expanded(child: Text(context.uiText('Video thiết bị'),
-              style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600))),
-        ]),
-      );
+      // 「Thư viện văn bản」 — bỏ luôn hàng nhãn đơn lẻ «Video thiết bị» bên dưới
+      // để tiết kiệm chiều cao cho danh sách video.
+      return const SizedBox.shrink();
+    }
+    if (_listenModeIndex == 0 &&
+        context.watch<PlayerProvider>().currentSongPath != null) {
+      // PLAN-057 / ADR-0055: khi đang phát âm thanh ở Tab Nghe, trả lại ~48pt
+      // chiều cao cho Sóng âm & Karaoke LRC; đổi bài/nguồn đi qua tiêu đề bài
+      // hát (`QuickAudioSheet`) hoặc nút Thư viện âm thanh trên AppBar.
+      return const SizedBox.shrink();
     }
     final actions = switch (_listenModeIndex) {
-      0 => <_WorkspaceHeaderAction>[
-          _WorkspaceHeaderAction(
+      0 => <WorkspaceHeaderAction>[
+          WorkspaceHeaderAction(
             label: 'Mở âm thanh',
             icon: Icons.library_music_rounded,
             onPressed: () => _openListenSource(_listenSource),
           ),
-          _WorkspaceHeaderAction(
-            label: 'Học từ nội dung',
-            icon: Icons.lightbulb_outline,
-            onPressed: () => _setPrimaryTab(_PrimaryTab.understand),
-          ),
         ],
-      1 => <_WorkspaceHeaderAction>[
-          _WorkspaceHeaderAction(
+      1 => <WorkspaceHeaderAction>[
+          WorkspaceHeaderAction(
             label: 'YouGlish',
             icon: Icons.record_voice_over,
             onPressed: () => _handleTool('youglish'),
           ),
-          _WorkspaceHeaderAction(
-            label: 'Hỏi AI',
-            icon: Icons.psychology_outlined,
-            onPressed: () => _setPrimaryTab(_PrimaryTab.understand),
-          ),
         ],
-      // Chế độ 2 (Xem) đã `return` ở trên ⇒ nhánh này không còn chạy được.
-      // Trước đây nó giữ bản sao hai nút YouTube / Thư viện video (đã chuyển
-      // lên app bar) — để trống hẳn, tránh có hai nguồn sự thật cho cùng lối
-      // tắt. `_ =>` vẫn cần vì switch trên int là exhaustive.
-      _ => <_WorkspaceHeaderAction>[],
+      _ => <WorkspaceHeaderAction>[],
     };
 
-    return _WorkspaceHeaderSurface(
+    return WorkspaceHeaderSurface(
       accent: _currentAccent,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(context.uiText('Công cụ nghe'),
-                    style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
-              ),
-              IconButton(
-                tooltip: context.uiText(_listenToolsExpanded ? 'Thu gọn công cụ' : 'Mở công cụ'),
-                visualDensity: VisualDensity.compact,
-                onPressed: () {
-                  final next = !_listenToolsExpanded;
-                  setState(() => _listenToolsExpanded = next);
-                  unawaited(_storage.saveSetting('listen_workspace_tools_expanded_v1', next));
-                },
-                icon: Icon(_listenToolsExpanded ? Icons.expand_less : Icons.expand_more,
-                    color: Colors.white70),
-              ),
-            ],
-          ),
-          if (_listenToolsExpanded) ...[
           // AUDIT-2026-10-20 (mục 5): nhãn + nguồn CHUNG MỘT HÀNG (chips
-          // cuộn ngang) ⇒ header gọn hơn, vẫn đồng bộ 3 tab.
+          // cuộn ngang) ⇒ một thanh gọn ≤ 44pt, bấm mũi tên để bung thêm action.
           Row(
             children: [
-              _WorkspaceHeaderLabel(
+              WorkspaceHeaderLabel(
                 icon: Icons.source_outlined,
                 label: context.uiText('Nguồn'),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: WorkspaceSourcePicker<ListenContentSource>(
                   items: _listenSourceItems(context),
@@ -1795,10 +3077,27 @@ class _MainShellState extends State<MainShell> {
                   menuTooltip: context.uiText('Chọn nguồn'),
                 ),
               ),
+              IconButton(
+                tooltip: context.uiText(_listenToolsExpanded ? 'Thu gọn công cụ' : 'Mở công cụ'),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: () {
+                  final next = !_listenToolsExpanded;
+                  setState(() => _listenToolsExpanded = next);
+                  unawaited(_storage.saveSetting('listen_workspace_tools_expanded_v1', next));
+                },
+                icon: Icon(
+                  _listenToolsExpanded ? Icons.expand_less : Icons.expand_more,
+                  size: 18,
+                  color: Colors.white70,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
-          _WorkspaceHeaderActions(actions: actions),
+          if (_listenToolsExpanded && actions.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            WorkspaceHeaderActions(dense: true, actions: actions),
           ],
         ],
       ),
@@ -1828,7 +3127,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildReadContextHeader(BuildContext context) {
-    return _WorkspaceHeaderSurface(
+    return WorkspaceHeaderSurface(
       accent: _currentAccent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1862,30 +3161,30 @@ class _MainShellState extends State<MainShell> {
               );
             },
           ),
-          _WorkspaceHeaderActions(
+          WorkspaceHeaderActions(
             dense: true,
             actions: [
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Mở nguồn',
                 icon: Icons.open_in_new_rounded,
                 onPressed: () => _openReadSource(_readSource),
               ),
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Dịch',
                 icon: Icons.translate,
                 onPressed: () => _handleReadTextAction(ReadTextAction.translate),
               ),
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Ngữ pháp',
                 icon: Icons.auto_awesome_motion,
                 onPressed: () => _handleReadTextAction(ReadTextAction.grammar),
               ),
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Phát âm',
                 icon: Icons.record_voice_over,
                 onPressed: () => _handleReadTextAction(ReadTextAction.pronounce),
               ),
-              _WorkspaceHeaderAction(
+              WorkspaceHeaderAction(
                 label: 'Từ điển',
                 icon: Icons.menu_book,
                 onPressed: () => _handleReadTextAction(ReadTextAction.dictionary),
@@ -1898,50 +3197,46 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildUnderstandContextHeader(BuildContext context) {
-    return _WorkspaceHeaderSurface(
+    return WorkspaceHeaderSurface(
       accent: _currentAccent,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          // AUDIT-2026-10-20 (mục 5): nhãn + chế độ chung một hàng.
-          Row(
-            children: [
-              _WorkspaceHeaderLabel(
-                icon: Icons.route_outlined,
-                label: context.uiText('Chế độ'),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: WorkspaceModeBar<UnderstandWorkspaceMode>(
-                  items: _understandModeItems(context),
-                  selectedValue: _understandMode,
-                  onChanged: _setUnderstandMode,
-                  presentation: WorkspaceNavigationPresentation.chips,
-                  menuTooltip: context.uiText('Chọn chế độ'),
-                ),
-              ),
-            ],
+          // AUDIT-2026-10-20 (mục 5): gộp chế độ + trạng thái Audio/Text + Hỏi AI
+          // vào MỘT hàng duy nhất ≤ 44pt để không chồng nhiều tầng header.
+          Expanded(
+            child: WorkspaceModeBar<UnderstandWorkspaceMode>(
+              items: _understandModeItems(context),
+              selectedValue: _understandMode,
+              onChanged: _setUnderstandMode,
+              presentation: WorkspaceNavigationPresentation.chips,
+              menuTooltip: context.uiText('Chọn chế độ'),
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(width: 8),
           Consumer2<PlayerProvider, TextProvider>(
             builder: (context, player, textProvider, _) {
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              final hasAudio = player.currentSongPath != null;
+              final hasText = textProvider.hasLyrics;
+              final bothReady = hasAudio && hasText;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _StatusPill(
-                    icon: Icons.headphones,
-                    label: 'Audio',
-                    ready: player.currentSongPath != null,
-                  ),
-                  _StatusPill(
-                    icon: Icons.menu_book,
-                    label: 'Text',
-                    ready: textProvider.hasLyrics,
-                  ),
-                  _WorkspaceHeaderActionButton(
-                    action: _WorkspaceHeaderAction(
+                  if (!bothReady) ...[
+                    StatusPill(
+                      icon: Icons.headphones,
+                      label: 'Audio',
+                      ready: hasAudio,
+                    ),
+                    const SizedBox(width: 6),
+                    StatusPill(
+                      icon: Icons.menu_book,
+                      label: 'Text',
+                      ready: hasText,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  WorkspaceHeaderActionButton(
+                    action: WorkspaceHeaderAction(
                       label: 'Hỏi AI',
                       icon: Icons.psychology_outlined,
                       onPressed: () => openUnderstandAiCoach(context),
@@ -2037,19 +3332,30 @@ class _MainShellState extends State<MainShell> {
     final selectedIndex = isListen ? _listenModeIndex : _readModeIndex;
     final accent = _currentAccent;
 
-    return Container(
+    return AppleGlassSurface(
       key: ValueKey('mode-switch-${_currentTab.name}-$selectedIndex'),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      color: const Color(0xFF111827),
+      layer: AppGlassLayer.bar,
+      solidColor: AppColors.surfaceElevated,
+      accentTint: accent,
+      glassAlpha: 0.88,
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: Row(
         children: [
           Expanded(
-            child: Row(
-              children: List.generate(labels.length, (index) {
-                final selected = index == selectedIndex;
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: index == 0 ? 8 : 0),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.06),
+                ),
+              ),
+              child: Row(
+                children: List.generate(labels.length, (index) {
+                  final selected = index == selectedIndex;
+                  return Expanded(
                     child: InkWell(
                       onTap: () {
                         HapticFeedback.selectionClick();
@@ -2059,36 +3365,36 @@ class _MainShellState extends State<MainShell> {
                           _setReadMode(index);
                         }
                       },
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(8),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: selected
-                              ? accent.withValues(alpha: 0.18)
-                              : Colors.white.withValues(alpha: 0.04),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: selected
-                                ? accent.withValues(alpha: 0.35)
-                                : Colors.white.withValues(alpha: 0.06),
-                          ),
+                              ? accent.withValues(alpha: 0.2)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          border: selected
+                              ? Border.all(color: accent.withValues(alpha: 0.35))
+                              : null,
                         ),
                         child: Text(
                           context.uiText(labels[index]),
                           textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: selected ? accent : Colors.grey[400],
                             fontWeight:
                                 selected ? FontWeight.w700 : FontWeight.w500,
-                            fontSize: 13,
+                            fontSize: 12.5,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              }),
+                  );
+                }),
+              ),
             ),
           ),
           // IN4-31: dấu X để TẮT chế độ tự ẩn — thanh mode giữ hiện.
@@ -2099,16 +3405,19 @@ class _MainShellState extends State<MainShell> {
               icon: const Icon(Icons.close, size: 18, color: Colors.white54),
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildListenNavItem(AppLocalizations l10n) {
-    return Expanded(
-      child: _BottomNavItem(
+  /// Widget THUẦN (không bọc `Expanded`): bottom nav tự bọc `Expanded`,
+  /// còn rail dọc thì không có khái niệm "giãn ngang". Trước đây hàm này trả
+  /// `Expanded` nên không tái dùng được cho thanh dọc.
+  Widget _listenNavItem(AppLocalizations l10n) {
+    return BottomNavItem(
+        key: _tourKeyTabListen, // MASCOT-008 tour
         label: l10n.listen,
         selected: _currentTab == _PrimaryTab.listen,
         color: _currentTab == _PrimaryTab.listen
@@ -2127,13 +3436,12 @@ class _MainShellState extends State<MainShell> {
                 _setListenMode(1);
               }
             : null,
-      ),
     );
   }
 
-  Widget _buildReadNavItem(AppLocalizations l10n) {
-    return Expanded(
-      child: _BottomNavItem(
+  Widget _readNavItem(AppLocalizations l10n) {
+    return BottomNavItem(
+        key: _tourKeyTabRead, // MASCOT-008 tour
         label: l10n.read,
         selected: _currentTab == _PrimaryTab.read,
         color: _currentTab == _PrimaryTab.read
@@ -2152,6 +3460,169 @@ class _MainShellState extends State<MainShell> {
                 _setReadMode(1);
               }
             : null,
+    );
+  }
+
+  /// SHELL-MINI-002 — mini player dạng "hàng trước nav" thay vì nhảy tự do
+  /// trong `Stack`. Trước đây nó là `Positioned`/`margin` đáy với ba hằng số
+  /// cứng (74, 78, 66) không đọc chiều cao thật của BottomNav ⇒ trên máy có
+  /// tai thỏ / gesture bar nó bị nav che một nửa. Đặt trong `Column` của
+  /// `bottomNavigationBar` thì chiều cao được Flutter tính, luôn xếp trên nav.
+  Widget _buildShellMiniPlayer(BuildContext context) {
+    return Consumer<PlayerProvider>(
+      builder: (context, player, _) {
+        if (player.currentSongPath == null && !player.isQueueLoading) {
+          return const SizedBox.shrink();
+        }
+        return Dismissible(
+          key: const ValueKey('session-mini-player'),
+          direction: DismissDirection.horizontal,
+          background: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.only(left: 24),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.close, color: Colors.redAccent, size: 18),
+                SizedBox(width: 6),
+                Text('Vuốt để ẩn',
+                    style:
+                        TextStyle(color: Colors.redAccent, fontSize: 12)),
+              ],
+            ),
+          ),
+          secondaryBackground: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 24),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Vuốt để ẩn',
+                    style:
+                        TextStyle(color: Colors.redAccent, fontSize: 12)),
+                SizedBox(width: 6),
+                Icon(Icons.close, color: Colors.redAccent, size: 18),
+              ],
+            ),
+          ),
+          onDismissed: (_) {
+            HapticFeedback.mediumImpact();
+            player.clearCurrentSong();
+          },
+          child: MiniPlayer(
+            // Chỉ còn lề hai bên + đáy mảnh: khoảng cách tới nav do layout
+            // Column quyết định, không phải hằng số ở đây.
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            onTap: () => _setListenMode(0),
+          ),
+        );
+      },
+    );
+  }
+
+  /// DESIGN-TOKENS-001 — rail dọc cho màn rộng (>=1024pt).
+  ///
+  /// Vì sao không dùng `NavigationRail` của Material: nó tự vẽ nền/chỉ số theo
+  /// Material 3, sẽ phá bảng màu kính của app. Ở đây tái dùng đúng các
+  /// `BottomNavItem` đã có (cùng icon, cùng nhãn, cùng haptic, cùng tour key)
+  /// để hai bố cục không bao giờ lệch nội dung.
+  ///
+  /// Mini player vẫn nằm dưới rail — nó thuộc về "đang phát", không thuộc
+  /// điều hướng, nên đứng ngoài nhóm tab.
+  Widget _buildSideRail(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final items = <Widget>[];
+
+    void add(Widget Function() build) => items.add(build());
+
+    add(() => BottomNavItem(
+          key: _tourKeyTabHome,
+          label: l10n.home,
+          selected: _currentTab == _PrimaryTab.home,
+          color: Colors.white,
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _setPrimaryTab(_PrimaryTab.home);
+          },
+        ));
+
+    if (_listenFirst) {
+      add(() => _listenNavItem(l10n));
+      add(() => _readNavItem(l10n));
+    } else {
+      add(() => _readNavItem(l10n));
+      add(() => _listenNavItem(l10n));
+    }
+
+    add(() => BottomNavItem(
+          key: _tourKeyTabUnderstand,
+          label: l10n.understand,
+          selected: _currentTab == _PrimaryTab.understand,
+          color: _currentTab == _PrimaryTab.understand
+              ? _currentAccent
+              : const Color(0xFFFFB300),
+          icon: Icons.lightbulb_outline,
+          selectedIcon: Icons.lightbulb,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _setPrimaryTab(_PrimaryTab.understand);
+          },
+        ));
+
+    add(() => BottomNavItem(
+          key: _tourKeyTabRemember,
+          label: l10n.remember,
+          selected: _currentTab == _PrimaryTab.remember,
+          color: _currentTab == _PrimaryTab.remember
+              ? _currentAccent
+              : const Color(0xFF4CAF50),
+          icon: Icons.psychology_outlined,
+          selectedIcon: Icons.psychology,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _setPrimaryTab(_PrimaryTab.remember);
+          },
+        ));
+
+    return SizedBox(
+      width: 96,
+      child: AppleGlassSurface(
+        layer: AppGlassLayer.bar,
+        solidColor: AppColors.surfaceElevated,
+        accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+        glassAlpha: 0.88,
+        glassBorder: const Border(
+          right: BorderSide(color: AppColors.borderJade),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: item,
+                ),
+              if (_shouldShowShellMiniPlayer) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _buildShellMiniPlayer(context),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2160,24 +3631,28 @@ class _MainShellState extends State<MainShell> {
     final l10n = AppLocalizations.of(context);
     final orderedContentTabs = _listenFirst
         ? <Widget>[
-            _buildListenNavItem(l10n),
-            _buildReadNavItem(l10n),
+            Expanded(child: _listenNavItem(l10n)),
+            Expanded(child: _readNavItem(l10n)),
           ]
         : <Widget>[
-            _buildReadNavItem(l10n),
-            _buildListenNavItem(l10n),
+            Expanded(child: _readNavItem(l10n)),
+            Expanded(child: _listenNavItem(l10n)),
           ];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF111827),
-        border: Border(
-          top: BorderSide(
-            color: _isHome
-                ? Colors.white.withValues(alpha: 0.06)
-                : _currentAccent.withValues(alpha: 0.2),
-          ),
+    return AppleGlassSurface(
+      layer: AppGlassLayer.bar,
+      solidColor: AppColors.surfaceElevated,
+      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+      glassAlpha: 0.88,
+      border: Border(
+        top: BorderSide(
+          color: _isHome
+              ? Colors.white.withValues(alpha: 0.16)
+              : _currentAccent.withValues(alpha: 0.28),
         ),
+      ),
+      glassBorder: Border(
+        top: BorderSide(color: AppColors.borderJade),
       ),
       child: SafeArea(
         top: false,
@@ -2186,7 +3661,8 @@ class _MainShellState extends State<MainShell> {
           child: Row(
             children: [
               Expanded(
-                child: _BottomNavItem(
+                child: BottomNavItem(
+                  key: _tourKeyTabHome, // MASCOT-008 tour
                   label: l10n.home,
                   selected: _currentTab == _PrimaryTab.home,
                   color: Colors.white,
@@ -2200,7 +3676,8 @@ class _MainShellState extends State<MainShell> {
               ),
               ...orderedContentTabs,
               Expanded(
-                child: _BottomNavItem(
+                child: BottomNavItem(
+                  key: _tourKeyTabUnderstand, // MASCOT-008 tour
                   label: l10n.understand,
                   selected: _currentTab == _PrimaryTab.understand,
                   color: _currentTab == _PrimaryTab.understand
@@ -2215,21 +3692,31 @@ class _MainShellState extends State<MainShell> {
                 ),
               ),
               Expanded(
-                child: Consumer<VocabularyProvider>(
-                  builder: (_, vocab, __) => _BottomNavItem(
-                    label: l10n.remember,
-                    selected: _currentTab == _PrimaryTab.remember,
-                    color: _currentTab == _PrimaryTab.remember
-                        ? _currentAccent
-                        : const Color(0xFF4CAF50),
-                    icon: Icons.psychology_outlined,
-                    selectedIcon: Icons.psychology,
-                    badgeText: vocab.dueCount > 0
-                        ? (vocab.dueCount > 99 ? '99+' : '${vocab.dueCount}')
-                        : null,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      _setPrimaryTab(_PrimaryTab.remember);
+                child: ListenableBuilder(
+                  listenable: MemoryProvider.controller,
+                  builder: (_, __) => Consumer<VocabularyProvider>(
+                    builder: (_, vocab, __) {
+                      final unifiedDue = computeUnifiedRememberCounts(
+                        vocabWords: vocab.allWords,
+                        memoryItems: MemoryProvider.controller.allItems,
+                      ).dueCount;
+                      return BottomNavItem(
+                        key: _tourKeyTabRemember, // MASCOT-008 tour
+                        label: l10n.remember,
+                        selected: _currentTab == _PrimaryTab.remember,
+                        color: _currentTab == _PrimaryTab.remember
+                            ? _currentAccent
+                            : const Color(0xFF4CAF50),
+                        icon: Icons.psychology_outlined,
+                        selectedIcon: Icons.psychology,
+                        badgeText: unifiedDue > 0
+                            ? (unifiedDue > 99 ? '99+' : '$unifiedDue')
+                            : null,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _setPrimaryTab(_PrimaryTab.remember);
+                        },
+                      );
                     },
                   ),
                 ),
@@ -2244,400 +3731,92 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-class _WorkspaceHeaderAction {
-  const _WorkspaceHeaderAction({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
 
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-}
+/// PSRC-222: triển khai `IncomingFileOpenHost` gắn vào `_MainShellState` để
+/// định tuyến tệp mở từ ngoài ứng dụng (cả khởi động lạnh lẫn `onNewIntent`).
+class _MainShellIncomingFileHost implements IncomingFileOpenHost {
+  const _MainShellIncomingFileHost(this._shell);
 
-class _WorkspaceHeaderSurface extends StatelessWidget {
-  const _WorkspaceHeaderSurface({
-    required this.accent,
-    required this.child,
-  });
-
-  final Color accent;
-  final Widget child;
+  final _MainShellState _shell;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const Key('workspace-context-header'),
-      width: double.infinity,
-      // AUDIT-2026-10-20 (mục 5): padding gọn hơn để dành chỗ cho nội dung.
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF101827),
-        border: Border(
-          bottom: BorderSide(color: accent.withValues(alpha: 0.14)),
-        ),
-      ),
-      child: child,
+  bool get isReady => _shell.mounted;
+
+  @override
+  Future<void> openPdf({
+    required String localPath,
+    required String displayName,
+  }) =>
+      _shell._openIncomingPdf(localPath);
+
+  @override
+  Future<void> openTextDocument({
+    required String localPath,
+    required String displayName,
+  }) =>
+      _shell._openIncomingTextDocument(localPath, displayName);
+
+  @override
+  Future<void> openAudio({
+    required String localPath,
+    required String displayName,
+  }) =>
+      _shell._openIncomingAudio(localPath, displayName);
+
+  @override
+  Future<void> openVideo({
+    required String localPath,
+    required String displayName,
+  }) =>
+      _shell._openIncomingVideo(localPath, displayName);
+
+  @override
+  Future<void> openDictionary({
+    required String localPath,
+    required String displayName,
+  }) =>
+      _shell._openIncomingDictionary();
+
+  @override
+  Future<void> openWebBundle({
+    required String localPath,
+    required String displayName,
+  }) =>
+      _shell._openIncomingWebBundle(localPath, displayName);
+
+  @override
+  void showUnsupportedMessage({
+    required IncomingUnsupportedReason reason,
+    required String displayName,
+  }) {
+    if (reason == IncomingUnsupportedReason.legacyDoc) {
+      _shell._showIncomingSnack(
+        'Định dạng .doc (Word 97–2003) chưa hỗ trợ — hãy lưu lại thành .docx hoặc .txt.',
+      );
+      return;
+    }
+    _shell._showIncomingSnack(
+      'Định dạng tệp này chưa được In4Up hỗ trợ ($displayName).',
     );
+  }
+
+  @override
+  void showOpenError({required String displayName}) {
+    _shell._showIncomingSnack('Không mở được tệp: $displayName');
   }
 }
 
-class _WorkspaceHeaderLabel extends StatelessWidget {
-  const _WorkspaceHeaderLabel({
-    required this.icon,
-    required this.label,
-  });
+/// PLAN-050 · ADR-0036: triển khai `WidgetActionHost` gắn vào `_MainShellState`
+/// để xử lý mọi hành động 1-chạm từ Widget / App Shortcut / Quick Settings Tile.
+class _MainShellWidgetActionHost implements WidgetActionHost {
+  const _MainShellWidgetActionHost(this._shell);
 
-  final IconData icon;
-  final String label;
+  final _MainShellState _shell;
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 15, color: Colors.white70),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WorkspaceHeaderActions extends StatelessWidget {
-  const _WorkspaceHeaderActions({required this.actions, this.dense = false});
-
-  final List<_WorkspaceHeaderAction> actions;
-
-  /// READ-ACT-001 (audit 1.c): hàng nút thấp hơn và cuộn ngang trên điện
-  /// thoại thay vì `Wrap` thành hai hàng cao chiếm hết màn hình đọc.
-  final bool dense;
-
-  /// AUDIT-2026-10-20 (mục 5): dùng chung [CollapsibleActionBar] — hẹp thì
-  /// GỘP (chỉ icon + mũi tên), rộng/bung thì có nhãn. Nhờ vậy thanh chức
-  /// năng của 3 tab (Nghe / Đọc / Hiểu) gọn gàng, tiết kiệm không gian mà
-  /// vẫn đồng bộ và tiện dụng.
-  @override
-  Widget build(BuildContext context) {
-    if (actions.isEmpty) return const SizedBox.shrink();
-    return CollapsibleActionBar(
-      actions: [
-        for (final a in actions)
-          CollapsibleAction(
-            label: a.label,
-            icon: a.icon,
-            onPressed: a.onPressed,
-          ),
-      ],
-    );
-  }
-}
-
-class _WorkspaceHeaderActionButton extends StatelessWidget {
-  const _WorkspaceHeaderActionButton({
-    required this.action,
-    this.compact = false,
-    this.dense = false,
-  });
-
-  final _WorkspaceHeaderAction action;
-  final bool compact;
-  final bool dense;
+  bool get isReady => _shell.mounted;
 
   @override
-  Widget build(BuildContext context) {
-    return WorkspaceActionButton(
-      label: context.uiText(action.label),
-      icon: action.icon,
-      onPressed: action.onPressed,
-      compact: compact,
-      dense: dense,
-      tooltip: context.uiText(action.label),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({
-    required this.icon,
-    required this.label,
-    required this.ready,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool ready;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = ready ? const Color(0xFF66BB6A) : Colors.grey;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.24)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 6),
-          Text(
-            '${context.uiText(label)} · ${context.uiText(ready ? 'Sẵn sàng' : 'Chưa có')}',
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ToolPage extends StatelessWidget {
-  final String title;
-  final Widget child;
-  final Color color;
-
-  const _ToolPage({
-    required this.title,
-    required this.child,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Theme(
-      data: Theme.of(context).copyWith(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF080B1A),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF1A1A2E),
-          elevation: 0,
-        ),
-      ),
-      child: Scaffold(
-        appBar: AppBar(
-          title:
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back, color: color),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ),
-        body: child,
-      ),
-    );
-  }
-}
-
-class _ShellActionButton extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _ShellActionButton({
-    required this.icon,
-    required this.color,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: context.uiText(tooltip),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withValues(alpha: 0.25)),
-          ),
-          child: Icon(icon, color: color, size: 20),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeHintChip extends StatelessWidget {
-  final String label;
-  final String altLabel;
-  final Color color;
-  final bool compactEnabled;
-  final bool longPressEnabled;
-  final bool expanded;
-
-  const _ModeHintChip({
-    required this.label,
-    required this.altLabel,
-    required this.color,
-    required this.compactEnabled,
-    required this.longPressEnabled,
-    required this.expanded,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final suffix = compactEnabled
-        ? (expanded ? 'Chạm để ẩn' : 'Chạm để hiện')
-        : longPressEnabled
-            ? 'Giữ để đổi'
-            : altLabel;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
-      ),
-      child: Text(
-        '${context.uiText(label)} · ${context.uiText(suffix)}',
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomNavItem extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final Color color;
-  final IconData icon;
-  final IconData selectedIcon;
-  final String? badgeText;
-  final bool showLongPressHint;
-  final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-
-  const _BottomNavItem({
-    required this.label,
-    required this.selected,
-    required this.color,
-    required this.icon,
-    required this.selectedIcon,
-    required this.onTap,
-    this.onLongPress,
-    this.badgeText,
-    this.showLongPressHint = false,
-  });
-
-  @override
-Widget build(BuildContext context) {
-  final activeColor = selected ? color : Colors.grey[500]!;
-
-
-  return Semantics(
-    button: true,
-    selected: selected,
-    label: label,
-    hint: onLongPress != null ? 'Có thao tác nhấn giữ để đổi mode' : null,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: 56,
-        minHeight: kMinInteractiveDimension,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-            decoration: BoxDecoration(
-              color: selected ? color.withValues(alpha: 0.14) : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? color.withValues(alpha: 0.24) : Colors.transparent,
-              ),
-
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(selected ? selectedIcon : icon,
-                        color: activeColor, size: 22),
-                    if (badgeText != null)
-                      Positioned(
-                        top: -6,
-                        right: -14,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.red,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            badgeText!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (showLongPressHint)
-                      Positioned(
-                        bottom: -2,
-                        right: -8,
-                        child: Icon(
-                          Icons.subdirectory_arrow_left,
-                          size: 10,
-                          color: activeColor.withValues(alpha: 0.8),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: activeColor,
-                      fontSize: 10,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ), // <-- Đóng InkWell
-      ), // <-- Đóng Padding
-    ), // <-- Đóng ConstrainedBox
-  ); // <-- Đóng Semantics và kết thúc hàm build
-}
+  Future<void> dispatchWidgetAction(WidgetActionRequest request) =>
+      _shell._executeWidgetAction(request);
 }

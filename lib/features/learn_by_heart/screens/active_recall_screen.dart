@@ -1,6 +1,8 @@
 // lib/features/learn_by_heart/screens/active_recall_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
@@ -15,6 +17,7 @@ import '../widgets/cloze_interactive_text.dart';
 import '../widgets/fsrs_rating_bar.dart';
 import '../widgets/voice_recitation_sheet.dart';
 import 'assessment_screen.dart';
+import '../../cabin/widgets/cabin_source_button.dart';
 
 enum RecallModeType {
   cloze, // Dạng 1: Điền khuyết (Cloze Deletion 4 tầng)
@@ -110,11 +113,12 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
   }
 
   void _showAssessmentPrompt() {
-    showDialog(
+    // GLASS-SYNC-001: hộp thoại dùng chất Sara khi bật gương (nền đặc
+    // `glassCard` + viền ngọc bích); tắt gương ⇒ như cũ.
+    showAppGlassDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
@@ -167,10 +171,25 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
     final item = widget.item;
     final l10n = LearnByHeartL10n.of(context);
 
+    // GLASS-SYNC-001: màn này cũng theo công tắc gương.
+
+    final glassOn = AppGlassSettings.activeIn(context);
+
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: glassOn
+            ? Colors.transparent
+            : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
+
         elevation: 0,
         title: Text(
           item.title,
@@ -179,10 +198,13 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         actions: [
+          if (item.cabinSource != null)
+            CabinSourceButton(source: item.cabinSource!,
+                beforeOpen: () async { await _audioService.stop(); }),
           // Voice Recall Button
           IconButton(
             icon: const Icon(Icons.mic_rounded, color: Color(0xFF6C63FF)),
-            tooltip: 'Đọc bằng giọng nói (Voice Recall)',
+            tooltip: context.uiText('Đọc bằng giọng nói (Voice Recall)'),
             onPressed: _openVoiceRecitation,
           ),
           if (item.isReadyForAssessment)
@@ -198,72 +220,75 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
             ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Mode Selector Bar (Cloze / Nối xích / Ý nghĩa / Audio)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              color: const Color(0xFF0F172A),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _ModeChip(
-                      label: l10n.modeCloze,
-                      icon: Icons.edit_note_rounded,
-                      isSelected: _currentMode == RecallModeType.cloze,
-                      onTap: () => _switchMode(RecallModeType.cloze),
-                    ),
-                    const SizedBox(width: 6),
-                    _ModeChip(
-                      label: 'Nối xích',
-                      icon: Icons.link_rounded,
-                      isSelected: _currentMode == RecallModeType.firstLetterChain,
-                      onTap: () => _switchMode(RecallModeType.firstLetterChain),
-                    ),
-                    const SizedBox(width: 6),
-                    _ModeChip(
-                      label: l10n.modeMeaning,
-                      icon: Icons.lightbulb_outline_rounded,
-                      isSelected: _currentMode == RecallModeType.meaningToVerse,
-                      onTap: () => _switchMode(RecallModeType.meaningToVerse),
-                    ),
-                    const SizedBox(width: 6),
-                    _ModeChip(
-                      label: l10n.modeAudio,
-                      icon: Icons.record_voice_over_rounded,
-                      isSelected: _currentMode == RecallModeType.audioToVerse,
-                      onTap: () => _switchMode(RecallModeType.audioToVerse),
-                    ),
-                  ],
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Mode Selector Bar (Cloze / Nối xích / Ý nghĩa / Audio)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                color: const Color(0xFF0F172A),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _ModeChip(
+                        label: l10n.modeCloze,
+                        icon: Icons.edit_note_rounded,
+                        isSelected: _currentMode == RecallModeType.cloze,
+                        onTap: () => _switchMode(RecallModeType.cloze),
+                      ),
+                      const SizedBox(width: 6),
+                      _ModeChip(
+                        label: 'Nối xích',
+                        icon: Icons.link_rounded,
+                        isSelected: _currentMode == RecallModeType.firstLetterChain,
+                        onTap: () => _switchMode(RecallModeType.firstLetterChain),
+                      ),
+                      const SizedBox(width: 6),
+                      _ModeChip(
+                        label: l10n.modeMeaning,
+                        icon: Icons.lightbulb_outline_rounded,
+                        isSelected: _currentMode == RecallModeType.meaningToVerse,
+                        onTap: () => _switchMode(RecallModeType.meaningToVerse),
+                      ),
+                      const SizedBox(width: 6),
+                      _ModeChip(
+                        label: l10n.modeAudio,
+                        icon: Icons.record_voice_over_rounded,
+                        isSelected: _currentMode == RecallModeType.audioToVerse,
+                        onTap: () => _switchMode(RecallModeType.audioToVerse),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // Main Active Recall Content Area
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_currentMode == RecallModeType.cloze) _buildClozeSection(),
-                    if (_currentMode == RecallModeType.firstLetterChain) ChainRecitationView(item: widget.item),
-                    if (_currentMode == RecallModeType.meaningToVerse) _buildMeaningSection(l10n),
-                    if (_currentMode == RecallModeType.audioToVerse) _buildAudioSection(l10n),
-                  ],
+              // Main Active Recall Content Area
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_currentMode == RecallModeType.cloze) _buildClozeSection(),
+                      if (_currentMode == RecallModeType.firstLetterChain) ChainRecitationView(item: widget.item),
+                      if (_currentMode == RecallModeType.meaningToVerse) _buildMeaningSection(l10n),
+                      if (_currentMode == RecallModeType.audioToVerse) _buildAudioSection(l10n),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // Bottom SRS Rating Bar
-            FSRSRatingBar(
-              item: item,
-              onRated: _handleReviewRating,
-            ),
-          ],
+              // Bottom SRS Rating Bar
+              FSRSRatingBar(
+                item: item,
+                onRated: _handleReviewRating,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -451,7 +476,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.4)),
       ),

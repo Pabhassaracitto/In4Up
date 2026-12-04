@@ -7,20 +7,19 @@
 // • Tab TỪ: Known 36 / Learning 3 / Ignored 7, rank filter
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 // YT-AUDIT-02 (IN4-98): chế độ "Làm mờ bản dịch" KHÔNG còn dùng
 // `dart:ui` (MaskFilter / ImageFilter). Cả hai cách đó đều hỏng trên máy thật
 // (xem chú thích tại `_buildTranslationLine`); giờ làm mờ bằng
 // `TextStyle.shadows` — thuần Flutter, chạy được trên mọi backend.
 
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../web_core/linux_external_browser_screen.dart';
 import '../../features/translation/translation_service.dart';
 import '../../features/tts/tts_service.dart';
 import '../../models/vocab_context.dart';
@@ -31,6 +30,7 @@ import '../../providers/vocabulary_bridge.dart';
 import '../../services/syntax_highlighter_service.dart';
 import 'models/yt_learning_settings.dart';
 import 'models/yt_subtitle.dart';
+import 'yt_player_widgets.dart';
 import 'models/yt_video.dart';
 import 'services/yt_cloud_copy_service.dart';
 import 'services/yt_downloader.dart';
@@ -41,6 +41,7 @@ import 'services/yt_prepare_plan.dart';
 import 'services/yt_read_aloud_controller.dart';
 import 'services/yt_read_aloud_sequence.dart';
 import 'services/yt_sentence_segmenter.dart';
+import 'services/yt_word_state_store.dart';
 import 'services/yt_service.dart';
 import 'widgets/yt_lexa_chat_tab.dart';
 import 'widgets/yt_media_library_sheet.dart';
@@ -131,16 +132,35 @@ bool ytLooksLikePlayerError(String bodyText) {
 // ══════════════════════════════════════════════════════════
 //  YT PLAYER SCREEN
 // ══════════════════════════════════════════════════════════
-class YtPlayerScreen extends StatefulWidget {
+class YtPlayerScreen extends StatelessWidget {
   final YtExVideo video;
   final String? audioPath;
   const YtPlayerScreen({super.key, required this.video, this.audioPath});
 
   @override
-  State<YtPlayerScreen> createState() => _YtPlayerScreenState();
+  Widget build(BuildContext context) {
+    if (Platform.isLinux) {
+      return LinuxExternalBrowserScreen(
+        initialInput: Uri.https('www.youtube.com', '/watch', {'v': video.id}).toString(),
+        normalizeInput: (input) => input,
+        editable: false,
+        message: 'Linux chưa hỗ trợ trình phát YouTube trong ứng dụng. Video sẽ mở trong trình duyệt hệ thống; phụ đề và công cụ học trong ứng dụng không khả dụng.',
+      );
+    }
+    return _EmbeddedYtPlayerScreen(video: video, audioPath: audioPath);
+  }
 }
 
-class _YtPlayerScreenState extends State<YtPlayerScreen>
+class _EmbeddedYtPlayerScreen extends StatefulWidget {
+  final YtExVideo video;
+  final String? audioPath;
+  const _EmbeddedYtPlayerScreen({required this.video, this.audioPath});
+
+  @override
+  State<_EmbeddedYtPlayerScreen> createState() => _YtPlayerScreenState();
+}
+
+class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
   late WebViewController _ytCtrl;
@@ -229,7 +249,6 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
   // ── Word knowledge ────────────────────────────────────────
   final Map<String, WordState> _wordStates = {};
   bool _looping = false;
-  static const _kWordBox = 'yt_lr_word_states';
 
   // ── YT-LR-002: cài đặt học tập (IN4-88) ───────────────────
   /// Cài đặt phụ đề/bố cục/ngưỡng tần suất — lưu toàn cục, áp dụng mọi video.
@@ -282,6 +301,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
     // `FlutterTtsServiceImpl` cũng bọc đúng singleton đó (`app_tts.TtsService()`)
     // ⇒ vẫn dùng CHUNG giọng/engine/cài đặt với tab Đọc.
     _readAloud = YtReadAloudController(_tts)..addListener(_onReadAloudChanged);
+    YtWordStateStore.instance.addListener(_onWordStatesChanged);
     unawaited(_loadWordStates());
     unawaited(_loadSettings());
     unawaited(_loadRealSubtitles());
@@ -461,7 +481,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
   }
 
   @override
-  void didUpdateWidget(covariant YtPlayerScreen oldWidget) {
+  void didUpdateWidget(covariant _EmbeddedYtPlayerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     // IN4-81: đổi video ⇒ huỷ kết quả của video cũ (token thế hệ tăng),
     // xoá lời cũ, nạp lại từ đầu cho video mới.
@@ -490,6 +510,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
 
   @override
   void dispose() {
+    YtWordStateStore.instance.removeListener(_onWordStatesChanged);
     _timer?.cancel();
     _errWatchdog?.cancel();
     _loadWatchdog?.cancel();
@@ -881,42 +902,37 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
 
   Future<void> _loadWordStates() async {
     try {
-      if (!Hive.isBoxOpen(_kWordBox)) {
-        await Hive.openBox<String>(_kWordBox);
-      }
-      final raw = Hive.box<String>(_kWordBox).get('map');
-      if (raw == null || raw.isEmpty) return;
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map) return;
-      decoded.forEach((key, value) {
-        final k = key.toString().toLowerCase();
-        final label = value.toString();
-        if (label == 'known') {
-          _wordStates[k] = WordState.known;
-        } else if (label == 'learning') {
-          _wordStates[k] = WordState.learning;
-        } else if (label == 'ignored') {
-          _wordStates[k] = WordState.ignored;
-        }
-      });
-      if (mounted) setState(() {});
+      await YtWordStateStore.instance.refresh();
     } catch (e) {
       debugPrint('yt_lr load word states: $e');
     }
   }
 
-  Future<void> _persistWordStates() async {
-    try {
-      if (!Hive.isBoxOpen(_kWordBox)) {
-        await Hive.openBox<String>(_kWordBox);
+  void _onWordStatesChanged() {
+    if (!mounted) return;
+    final states = YtWordStateStore.instance.states;
+    setState(() {
+      _wordStates
+        ..clear()
+        ..addAll(states);
+      for (final line in _lines) {
+        for (final word in line.words) {
+          final key = word.text.toLowerCase().trim();
+          var state = states[key] ?? WordState.unknown;
+          if (state == WordState.unknown && VocabularyBridge.hasWord(key)) {
+            state = WordState.learning;
+          }
+          word.state = state;
+        }
       }
-      final map = <String, String>{};
-      _wordStates.forEach((k, v) {
-        if (v != WordState.unknown) map[k] = v.name;
-      });
-      await Hive.box<String>(_kWordBox).put('map', jsonEncode(map));
+    });
+  }
+
+  Future<void> _persistWordState(String word, WordState state) async {
+    try {
+      await YtWordStateStore.instance.setStateFor(word, state);
     } catch (e) {
-      debugPrint('yt_lr persist word states: $e');
+      debugPrint('yt_lr persist word state: $e');
     }
   }
 
@@ -1113,7 +1129,6 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
   List<LrWord> _parseWords(String text) {
     final analyzed = SyntaxHighlighterService.analyzeLine(text);
     final words = <LrWord>[];
-    var rank = 100;
     for (final w in analyzed) {
       final token = w.originalWord.trim();
       if (token.isEmpty) continue;
@@ -1142,13 +1157,24 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
       if (state == WordState.unknown && VocabularyBridge.hasWord(lower)) {
         state = WordState.learning;
       }
+      // YT1-16: KHÔNG bịa thứ hạng tần suất.
+      //
+      // Bản cũ chạy `var rank = 100; … rank += 40` cho mỗi từ ⇒ "rank" chỉ là
+      // VỊ TRÍ trong câu, không liên quan gì tới độ khó; tab Từ vựng lại chia
+      // nhóm theo các dải 1-100/101-200/201-300 dựa trên con số đó.
+      //
+      // KHÔNG đọc ngược độ khó từ hệ dùng chung ở đây: đồng bộ độ khó
+      // YouTube ↔ hệ chung là MỘT CHIỀU (owner chốt ở đợt 7), đọc lại sẽ phá
+      // vỡ quyết định đó. Thứ duy nhất YouTube thật sự biết về từ này là
+      // TRẠNG THÁI người dùng đã tô trong video (unknown/known/learning/
+      // ignored) ⇒ tab Từ vựng nhóm theo trạng thái, còn `langRank` để `0`
+      // (chưa có dữ liệu) thay vì bịa số.
       words.add(LrWord(
         text: token,
         type: type,
-        langRank: rank,
+        langRank: 0,
         state: state,
       ));
-      rank += 40;
     }
     return words;
   }
@@ -1166,7 +1192,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
         }
       }
     });
-    unawaited(_persistWordStates());
+    unawaited(_persistWordState(word, state));
     _syncSharedDifficulty(word, state);
     if (state == WordState.learning) {
       final line = _lines.isEmpty
@@ -1231,7 +1257,9 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
           ? null
           : _lines[_currentLineIdx.clamp(0, _lines.length - 1)];
       VocabularyBridge.upsertDifficulty(
-        text: word,
+        // Khoá chuẩn hoá dùng chung — phụ đề có thể bám dấu câu vào từ
+        // ("dhammā." ≠ hydration key "dhammā").
+        text: normalizeVocabKey(word),
         difficulty: difficulty,
         context: VocabContext.fromStory(
           storyTitle: widget.video.title,
@@ -1332,7 +1360,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
                 onPressed: _openMediaLibrary,
               ),
               IconButton(
-                tooltip: 'Học trong tab Nghe',
+                tooltip: context.uiText('Học trong tab Nghe'),
                 icon: Icon(
                   Icons.headphones,
                   color: widget.audioPath == null
@@ -1556,21 +1584,21 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
             scrollDirection: Axis.horizontal,
             child: Row(
             children: [
-              _ActionBtn(
+              ActionBtn(
                 icon: Icons.check,
                 label: 'Biết hết',
                 color: const Color(0xFF4CAF50),
                 onTap: () => _markWholeLine(line, WordState.known),
               ),
               const SizedBox(width: 8),
-              _ActionBtn(
+              ActionBtn(
                 icon: Icons.menu_book,
                 label: 'Học cả câu',
                 color: const Color(0xFF9C27B0),
                 onTap: () => _markWholeLine(line, WordState.learning),
               ),
               const SizedBox(width: 8),
-              _ActionBtn(
+              ActionBtn(
                 icon: _looping ? Icons.repeat_on : Icons.repeat,
                 label: _looping ? 'Bỏ lặp câu' : 'Lặp câu',
                 color: _looping
@@ -1586,7 +1614,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
               ),
               const SizedBox(width: 8),
               // YT-PAINT-001 (#6): mở "khay màu" để tô từng từ.
-              _ActionBtn(
+              ActionBtn(
                 icon: Icons.palette_outlined,
                 label: _paintTrayOpen ? 'Đóng khay màu' : 'Khay màu',
                 color: _paintTrayOpen
@@ -1645,7 +1673,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
               spacing: 5,
               runSpacing: 4,
               children: line.words
-                  .map((w) => _WordChip(
+                  .map((w) => WordChip(
                         word: w,
                         paintMode: _paintState != null,
                         // YT-PAINT-001: đang cầm cọ thì bấm là tô, không mở
@@ -1684,7 +1712,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
         context.uiText(
           'Ngôn ngữ dịch trùng với phụ đề gốc — đang tạm dùng tiếng Việt.',
         ),
-        style: const TextStyle(color: Colors.amber, fontSize: 10, height: 1.3),
+        style: const TextStyle(color: Colors.amber, fontSize: 11, height: 1.3),
       ),
     );
   }
@@ -1694,7 +1722,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
   /// Dải "khay màu": chọn màu để tô + nút tô cả dòng + nút thoát.
   Widget _buildPaintTray(SubtitleLine line) {
     Widget chip(WordState st, IconData icon, String label, Color color) {
-      return _ActionBtn(
+      return ActionBtn(
         icon: icon,
         label: label,
         color: color,
@@ -1725,7 +1753,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
           Text(
             context.uiText(
                 'Màu này áp cho cả hệ (Đọc / Web / Từ vựng) — đổi ở đâu cũng đổi chung'),
-            style: const TextStyle(color: Colors.white38, fontSize: 10),
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -1739,7 +1767,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
                   const Color(0xFF9C27B0)),
               chip(WordState.ignored, Icons.visibility_off_outlined,
                   'Bỏ qua', const Color(0xFF607D8B)),
-              _ActionBtn(
+              ActionBtn(
                 icon: Icons.done_all,
                 label: 'Tô cả dòng',
                 color: const Color(0xFF29B6F6),
@@ -1823,7 +1851,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
             _translationRevealed
                 ? context.uiText('Bấm để làm mờ bản dịch.')
                 : context.uiText('Bấm để hiện bản dịch.'),
-            style: const TextStyle(color: Colors.white38, fontSize: 10),
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
           ),
         ],
       ),
@@ -1957,7 +1985,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
   /// Ba nguyên nhân, sửa cả ba:
   ///  1. Bản cũ chỉ đổi từ có state `unknown`; nếu cả câu đã `known`/`learning`
   ///     thì **không có gì xảy ra** và cũng không có thông báo.
-  ///  2. `learning` và `unknown` được VẼ GIỐNG HỆT NHAU trong `_WordChip`
+  ///  2. `learning` và `unknown` được VẼ GIỐNG HỆT NHAU trong `WordChip`
   ///     (chỉ `known` mới gạch chân) ⇒ đổi state xong người dùng vẫn không thấy
   ///     gì đổi ⇒ tưởng nút hỏng. Nay `learning` có gạch chân chấm màu tím.
   ///  3. Không có phản hồi bằng lời. Nay luôn có snackbar nói ĐÚNG số từ đã
@@ -2630,7 +2658,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
         Text(
           context.uiText(
               'App bỏ qua phần đã có trên máy — không tải lại thứ đã tải rồi.'),
-          style: TextStyle(color: Colors.grey[600], fontSize: 10.5, height: 1.35),
+          style: TextStyle(color: Colors.grey[600], fontSize: 11, height: 1.35),
         ),
         const SizedBox(height: 8),
         _prepareSwitch(
@@ -2850,7 +2878,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
               child: Text(
                 context.uiText('Xem trong Thư viện đã tải'),
                 style: const TextStyle(
-                    fontSize: 10.5, color: Color(0xFF53D6BD)),
+                    fontSize: 11, color: Color(0xFF53D6BD)),
               ),
             ),
           ],
@@ -2871,7 +2899,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
           Text(
             label,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 11,
               color: ok ? Colors.white70 : Colors.grey[600],
             ),
           ),
@@ -2895,7 +2923,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
       title: Text(label,
           style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
       subtitle: Text(hint,
-          style: TextStyle(fontSize: 10, color: Colors.grey[600], height: 1.3)),
+          style: TextStyle(fontSize: 11, color: Colors.grey[600], height: 1.3)),
     );
   }
 
@@ -2956,7 +2984,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
                     child: Text(
                       context.uiText(labels[code] ?? code),
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 11,
                         height: 1.3,
                         color: code.endsWith('_ok')
                             ? Colors.white70
@@ -2973,7 +3001,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
               child: Text(
                 context.uiText(
                     'Đăng nhập trong Cài đặt để lưu phụ đề lên Thư viện đọc đám mây.'),
-                style: TextStyle(fontSize: 10, color: Colors.grey[600], height: 1.3),
+                style: TextStyle(fontSize: 11, color: Colors.grey[600], height: 1.3),
               ),
             ),
         ],
@@ -3010,7 +3038,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
           v.channel,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white38, fontSize: 10),
+          style: const TextStyle(color: Colors.white38, fontSize: 11),
         ),
         onTap: () {
           Navigator.pop(context);
@@ -3234,7 +3262,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
                 _tsPaintState == null
                     ? context.uiText('Chọn màu, rồi bấm vào từ ở bất kỳ dòng nào')
                     : context.uiText('Đang tô — bấm vào từ để tô màu này'),
-                style: TextStyle(color: Colors.grey[400], fontSize: 10.5),
+                style: TextStyle(color: Colors.grey[400], fontSize: 11),
               ),
             ),
             GestureDetector(
@@ -3249,7 +3277,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
           Text(
             context.uiText(
                 'Màu này áp cho cả hệ (Đọc / Web / Từ vựng) — đổi ở đâu cũng đổi chung'),
-            style: const TextStyle(color: Colors.white38, fontSize: 9.5),
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -3465,7 +3493,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Stats row
-          _WordStatsRow(
+          WordStatsRow(
             known: known,
             learning: learning,
             ignored: ignored,
@@ -3473,21 +3501,29 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
           ),
           const SizedBox(height: 12),
 
-          // Word groups by rank
-          _buildWordGroup('1 - 100', allWords, countMap, 1, 100),
-          _buildWordGroup('101 - 200', allWords, countMap, 101, 200),
-          _buildWordGroup('201 - 300', allWords, countMap, 201, 300),
-          _buildWordGroup('301+', allWords, countMap, 301, 999999),
+          // YT1-16: nhóm theo TRẠNG THÁI đã tô (dữ liệu thật của màn này),
+          // không theo dải rank bịa.
+          _buildWordGroup(allWords, countMap, 'Đang học',
+              (w) => w.state == WordState.learning),
+          _buildWordGroup(
+              allWords, countMap, 'Đã biết', (w) => w.state == WordState.known),
+          _buildWordGroup(allWords, countMap, 'Bỏ qua',
+              (w) => w.state == WordState.ignored),
+          // Từ chưa tô vẫn phải thấy — đó thường là phần lớn video mới mở.
+          _buildWordGroup(allWords, countMap, 'Chưa tô màu',
+              (w) => w.state == WordState.unknown),
         ],
       ),
     );
   }
 
-  Widget _buildWordGroup(String label, Map<String, LrWord> allWords,
-      Map<String, int> countMap, int minRank, int maxRank) {
-    final words = allWords.values
-        .where((w) => w.langRank >= minRank && w.langRank <= maxRank)
-        .toList()
+  Widget _buildWordGroup(
+    Map<String, LrWord> allWords,
+    Map<String, int> countMap,
+    String label,
+    bool Function(LrWord) test,
+  ) {
+    final words = allWords.values.where(test).toList()
       ..sort((a, b) => countMap[b.text.toLowerCase()]!
           .compareTo(countMap[a.text.toLowerCase()]!));
 
@@ -3505,7 +3541,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(label,
+          child: Text(context.uiText(label),
               style: TextStyle(
                   color: Colors.grey[500],
                   fontSize: 12,
@@ -3528,7 +3564,7 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
                     child: Text(context.uiText('${e.key}'),
                         style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(width: 8),
@@ -3572,209 +3608,3 @@ class _YtPlayerScreenState extends State<YtPlayerScreen>
 //  HELPER WIDGETS
 // ══════════════════════════════════════════════════════════
 
-class _WordChip extends StatelessWidget {
-  final LrWord word;
-  final VoidCallback onTap;
-
-  /// Đang bật khay màu ⇒ vẽ gạch chấm dưới từ để thấy chỗ bấm được.
-  final bool paintMode;
-
-  const _WordChip({
-    required this.word,
-    required this.onTap,
-    this.paintMode = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = word.type == 'other' || word.type == 'prep'
-        ? Colors.white
-        : word.typeColor;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Text(
-        context.uiText('${word.text} '),
-        style: TextStyle(
-          // YT-BATCH-LINE-001: "đang học" phải TRÔNG KHÁC "chưa biết", nếu
-          // không thì bấm "Học cả câu" xong người dùng không thấy gì đổi.
-          color: word.state == WordState.learning
-              ? const Color(0xFFCE93D8)
-              : color,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          height: 1.4,
-          decoration: switch (word.state) {
-            WordState.known => TextDecoration.underline,
-            WordState.learning => TextDecoration.underline,
-            // Từ "chưa đánh dấu" chỉ có gạch chấm khi đang cầm cọ — để thấy
-            // ngay vùng bấm được mà không làm rối câu khi đọc bình thường.
-            _ => paintMode ? TextDecoration.underline : null,
-          },
-          decorationStyle: switch (word.state) {
-            WordState.learning => TextDecorationStyle.dotted,
-            WordState.known => TextDecorationStyle.solid,
-            _ => TextDecorationStyle.dashed,
-          },
-          decorationColor: switch (word.state) {
-            WordState.learning => const Color(0xFF9C27B0),
-            WordState.known => const Color(0xFF4CAF50).withValues(alpha: 0.6),
-            _ => const Color(0xFF53D6BD).withValues(alpha: 0.5),
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _WordStatsRow extends StatefulWidget {
-  final int known, learning, ignored, total;
-  const _WordStatsRow(
-      {required this.known,
-      required this.learning,
-      required this.ignored,
-      required this.total});
-
-  @override
-  State<_WordStatsRow> createState() => _WordStatsRowState();
-}
-
-class _WordStatsRowState extends State<_WordStatsRow> {
-  String? _tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            _StatChip(
-              label: '✓ ${widget.known}',
-              color: const Color(0xFF4CAF50),
-              bgColor: const Color(0xFF1B5E20),
-              onTap: () => setState(
-                  () => _tooltip = _tooltip == 'known' ? null : 'known'),
-            ),
-            const SizedBox(width: 6),
-            _StatChip(
-              label: '📖 ${widget.learning}',
-              color: const Color(0xFF9C27B0),
-              bgColor: const Color(0xFF4A148C),
-              onTap: () => setState(
-                  () => _tooltip = _tooltip == 'learning' ? null : 'learning'),
-            ),
-            const SizedBox(width: 6),
-            _StatChip(
-              label: '⊘ ${widget.ignored}',
-              color: Colors.grey,
-              bgColor: Colors.grey.withValues(alpha: 0.2),
-              onTap: () => setState(
-                  () => _tooltip = _tooltip == 'ignored' ? null : 'ignored'),
-            ),
-            const SizedBox(width: 8),
-            Text(context.uiText('/ ${widget.total}'),
-                style: TextStyle(color: Colors.grey[600], fontSize: 11)),
-          ],
-        ),
-        if (_tooltip != null) ...[
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              _tooltip == 'known'
-                  ? 'Known\n(Click to show / hide)'
-                  : _tooltip == 'learning'
-                      ? 'Learning\n(Click to show / hide)'
-                      : 'Ignored\n(Click to show / hide)',
-              style: TextStyle(color: Colors.grey[300], fontSize: 11),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  final String label;
-  final Color color;
-  final Color bgColor;
-  final VoidCallback onTap;
-
-  const _StatChip({
-    required this.label,
-    required this.color,
-    required this.bgColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.5)),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                color: color, fontSize: 12, fontWeight: FontWeight.bold)),
-      ),
-    );
-  }
-}
-
-class _ActionBtn extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  /// Đang ở trạng thái bật (khay màu / lặp câu) ⇒ nền đậm + viền rõ để người
-  /// dùng thấy ngay "tôi đang cầm cọ" chứ không đoán qua chữ.
-  final bool active;
-
-  const _ActionBtn({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    this.active = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: active ? 0.35 : 0.15),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: color.withValues(alpha: active ? 1 : 0.4),
-            width: active ? 1.4 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 14),
-            const SizedBox(width: 4),
-            Text(label,
-                style: TextStyle(
-                    color: color, fontSize: 11, fontWeight: FontWeight.bold)),
-          ],
-        ),
-      ),
-    );
-  }
-}

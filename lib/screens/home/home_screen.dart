@@ -1,29 +1,20 @@
 import 'dart:math' as math;
 
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 
 import '../../core/responsive/app_responsive.dart';
-import '../../providers/player_provider.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_glass.dart';
+import '../settings/stt_model_settings_screen.dart';
 import '../../services/auth_service.dart';
 import 'quick_capture/quick_capture_sheet.dart';
 import 'quick_capture/quick_suggestion_sheet.dart';
 import 'widgets/continue_learning_card.dart';
 import 'widgets/focus_streak_card.dart';
-import 'widgets/hebbian_input_card.dart';
 import 'widgets/knowledge_graph_preview.dart';
 import 'widgets/memory_garden_card.dart';
-
-/// Chiều cao card Phòng Studio.
-///
-/// Cố định theo `mainAxisExtent` (thay vì `childAspectRatio`) để card không
-/// tràn khi 7 thẻ bị ép xuống 2 cột: icon 26 + tiêu đề 1 dòng + phụ đề 2 dòng
-/// ở cỡ chữ tối đa app cho phép (text scale bị kẹp ≤ 1.15 trong `main.dart`).
-const double _studioCardExtent = 108;
 
 class HomeScreen extends StatefulWidget {
   /// Phòng Studio: 7 mode riêng — mỗi card mở đúng một sub-mode của shell.
@@ -59,15 +50,15 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF080B1A),
+      color: AppColors.bgBase,
       child: Stack(
         children: [
           const _AnimatedBackground(),
           SafeArea(
             child: RefreshIndicator(
               onRefresh: () async {},
-              backgroundColor: const Color(0xFF1A1A2E),
-              color: const Color(0xFF6C63FF),
+              backgroundColor: AppColors.surfaceElevated,
+              color: AppColors.accentPrimary,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final horizontalPadding =
@@ -78,13 +69,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       physics: const BouncingScrollPhysics(),
                       slivers: [
                         SliverToBoxAdapter(child: _buildGlassHeader(context)),
-                        // HOME-CONTINUE-001: "Tiếp tục học" đứng đầu dashboard
-                        // — đưa người học quay lại đúng hoạt động đang dở
-                        // (bài nghe, văn bản, từ đến hạn) từ dữ liệu thật.
+                        // 1. HERO: "Tiếp tục học" đứng đầu dashboard — đưa người
+                        // học quay lại đúng hoạt động đang dở từ dữ liệu thật.
                         SliverPadding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: horizontalPadding,
-                            vertical: 12,
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPadding,
+                            8,
+                            horizontalPadding,
+                            8,
                           ),
                           sliver: SliverToBoxAdapter(
                             child: ContinueLearningCard(
@@ -94,66 +86,48 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
+                        // 2. BENTO AI + Gợi ý nhanh (gộp I4U AI Chat & Gợi ý từ vựng,
+                        // bỏ HebbianInputCard lặp lại nút Mic với FAB).
                         SliverPadding(
                           padding: EdgeInsets.symmetric(
                             horizontal: horizontalPadding,
-                            vertical: 12,
+                            vertical: 8,
                           ),
                           sliver: SliverToBoxAdapter(
-                            child: _buildAiChatCard(context),
+                            child: _buildAiAndQuickSuggestionRow(context),
                           ),
                         ),
+                        // 3. Lối tắt Studio chuyên biệt (chỉ giữ các sub-mode
+                        // phụ Viết · Nói · Xem không nằm trực tiếp trên BottomNav).
                         SliverPadding(
                           padding: EdgeInsets.symmetric(
                             horizontal: horizontalPadding,
-                            vertical: 12,
-                          ),
-                          sliver: const SliverToBoxAdapter(
-                            child: FocusStreakCard(),
-                          ),
-                        ),
-                        SliverPadding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: horizontalPadding,
-                            vertical: 12,
+                            vertical: 8,
                           ),
                           sliver: SliverToBoxAdapter(
-                            child: MemoryGardenCard(
-                              onStartReview: widget.onNavigateToMemory,
-                            ),
+                            child: _buildStudioSubmodesStrip(context),
                           ),
                         ),
+                        // 4. BENTO Tiến độ (2 cột trên tablet/desktop, dọc gọn trên phone).
                         SliverPadding(
                           padding: EdgeInsets.symmetric(
                             horizontal: horizontalPadding,
-                            vertical: 12,
+                            vertical: 8,
                           ),
                           sliver: SliverToBoxAdapter(
-                            child: HebbianInputCard(
-                              onStartVoiceCapture: _openQuickCapture,
-                              onShowSuggestion: _openSuggestion,
-                            ),
+                            child: _buildProgressBento(context),
                           ),
                         ),
                         SliverPadding(
                           padding: EdgeInsets.symmetric(
                             horizontal: horizontalPadding,
-                            vertical: 12,
-                          ),
-                          sliver: SliverToBoxAdapter(
-                            child: _buildBentoModesGrid(context),
-                          ),
-                        ),
-                        SliverPadding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: horizontalPadding,
-                            vertical: 12,
+                            vertical: 8,
                           ),
                           sliver: const SliverToBoxAdapter(
                             child: KnowledgeGraphPreview(),
                           ),
                         ),
-                        const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                        const SliverToBoxAdapter(child: SizedBox(height: 96)),
                       ],
                     ),
                   );
@@ -161,15 +135,13 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _GlobalMiniPlayer(),
-          ),
-          Positioned(
-            right: 16,
-            bottom: 16,
+          ValueListenableBuilder<bool>(
+            valueListenable: AppGlassSettings.enabled,
+            builder: (context, glassOn, child) => Positioned(
+              right: 16,
+              bottom: glassOn ? 82 : 16,
+              child: child!,
+            ),
             child: _buildOmniMicrophone(),
           ),
         ],
@@ -177,70 +149,165 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildAiChatCard(BuildContext context) {
-    return InkWell(
-      onTap: widget.onOpenAiChat,
-      borderRadius: BorderRadius.circular(20),
+  Widget _buildAiAndQuickSuggestionRow(BuildContext context) {
+    // GLASS-SYNC-001: thẻ AI dùng kính jade Sara (trước đây gradient indigo
+    // đặc `#312E81 → #172554` — tông duy nhất không theo bảng màu chung).
+    final aiCard = AppGlassSettings.activeIn(context)
+        ? Padding(
+            padding: EdgeInsets.zero,
+            child: AppleBentoCard(
+              padding: EdgeInsets.zero,
+              accentTint: AppColors.jade,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: widget.onOpenAiChat,
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: _buildAiCardBody(context, glass: true),
+                ),
+              ),
+            ),
+          )
+        : InkWell(
+            onTap: widget.onOpenAiChat,
+            borderRadius: BorderRadius.circular(18),
+            child: Ink(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF312E81), Color(0xFF172554)],
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
+                ),
+              ),
+              child: _buildAiCardBody(context, glass: false),
+            ),
+          );
+
+    final suggestionAccent =
+        AppGlassSettings.activeIn(context) ? AppColors.jade : const Color(0xFF00D1FF);
+    final suggestionBtn = InkWell(
+      onTap: _openSuggestion,
+      borderRadius: BorderRadius.circular(18),
       child: Ink(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF312E81), Color(0xFF172554)],
-          ),
-          borderRadius: BorderRadius.circular(20),
+          color: suggestionAccent.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
+            color: suggestionAccent.withValues(alpha: 0.28),
           ),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.auto_awesome, color: Color(0xFFE9D5FF), size: 30),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.uiText('I4U AI Chat'),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    context.uiText('Hỏi đáp về từ vựng và ngữ pháp'),
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                ],
+            const Icon(
+              Icons.tips_and_updates_outlined,
+              color: Color(0xFF00D1FF),
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              context.uiText('Gợi ý'),
+              style: const TextStyle(
+                color: Color(0xFF00D1FF),
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.white70),
           ],
         ),
       ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 360) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              aiCard,
+              const SizedBox(height: 8),
+              suggestionBtn,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: aiCard),
+            const SizedBox(width: 10),
+            suggestionBtn,
+          ],
+        );
+      },
+    );
+  }
+
+  /// Thân thẻ AI dùng chung cho cả hai chế độ (kính / gradient cũ).
+  Widget _buildAiCardBody(BuildContext context, {required bool glass}) {
+    final titleColor = AppColors.ivory;
+    final subColor = glass ? AppColors.textSecondary : Colors.white70;
+    final iconColor = glass ? AppColors.jade : const Color(0xFFE9D5FF);
+    return Row(
+      children: [
+        Icon(Icons.auto_awesome, color: iconColor, size: 24),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.uiText('I4U AI Chat'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                context.uiText('Hỏi đáp về từ vựng và ngữ pháp'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: subColor, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        Icon(Icons.chevron_right, size: 18, color: subColor),
+      ],
     );
   }
 
   Widget _buildGlassHeader(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    // Home trước có 2 icon robot "Quản lý Model AI" (1 ở AppBar của shell + 1 ở
-    // header này). Bỏ icon robot ở HEADER, trả chỗ đó lại cho **thư viện Đọc**
-    // (yêu cầu owner 2026-10-25) — robot vẫn còn ở AppBar nên không mất lối vào.
+    // PSRC-247 (owner 2026-11-15) — HOÁN ĐỔI hai biểu tượng:
+    //   * ô góc trái trên của AppBar shell = **Thư viện Đọc** ở MỌI tab
+    //     (trước đây ở Home ô này là robot ⇒ cùng một ô đổi nghĩa theo tab,
+    //     còn thư viện lại nằm thêm ở header này ⇒ trùng chỗ);
+    //   * header Home = **robot «Quản lý Model AI»** đặt cạnh nút Đăng nhập.
     final headerActions = <Widget>[
-      // Thư viện Đọc (văn bản) — màu xanh Đọc #2196F3. Mở đúng drawer mà
-      // ShellContentOrder đang gán cho Đọc (trái/phải) nên luôn khớp hướng tab.
-      if (widget.onOpenTextLibrary != null)
-        IconButton(
-          icon: const Icon(
-            Icons.menu_book_rounded,
-            color: Color(0xFF2196F3),
-            size: 24,
-          ),
-          tooltip: l10n.readLibrary,
-          onPressed: widget.onOpenTextLibrary,
+      IconButton(
+        key: const Key('home-model-ai'),
+        icon: const Icon(
+          Icons.smart_toy_outlined,
+          color: Color(0xFFFF9800),
+          size: 24,
         ),
+        tooltip: context.uiText('Quản lý Model AI'),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SttModelSettingsScreen()),
+        ),
+      ),
       _FirebaseAuthButton(),
     ];
 
@@ -250,169 +317,115 @@ class _HomeScreenState extends State<HomeScreen> {
         final horizontal = isCompact ? 16.0 : 24.0;
 
         return Padding(
-          padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 8),
-          child: isCompact
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeaderTextBlock(context, l10n),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: headerActions,
-                    ),
-                  ],
-                )
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _buildHeaderTextBlock(context, l10n)),
-                    const SizedBox(width: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: headerActions,
-                    ),
-                  ],
-                ),
+          padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 4),
+          child: Row(
+            children: [
+              Expanded(child: _buildHeaderTextBlock(context, l10n)),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: headerActions,
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
   Widget _buildHeaderTextBlock(BuildContext context, AppLocalizations l10n) {
+    return Text(
+      l10n.knowledgeOS,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+        letterSpacing: -0.5,
+      ),
+    );
+  }
+
+  Widget _buildStudioSubmodesStrip(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final items = [
+      (
+        icon: Icons.edit_note_rounded,
+        title: context.uiText('Viết'),
+        color: const Color(0xFF26C6DA),
+        onTap: widget.onNavigateToWrite,
+      ),
+      (
+        icon: Icons.mic_rounded,
+        title: context.uiText('Nói'),
+        color: const Color(0xFFB388FF),
+        onTap: widget.onNavigateToSpeak,
+      ),
+      (
+        icon: Icons.smart_display_rounded,
+        title: context.uiText('Xem'),
+        color: const Color(0xFFFFB300),
+        onTap: widget.onNavigateToWatch,
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          l10n.commandCenter,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w900,
-            color: Colors.blue[400],
-            letterSpacing: 2,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          l10n.knowledgeOS,
+          l10n.studioRoom,
           style: const TextStyle(
-            fontSize: 24,
+            fontSize: 11,
             fontWeight: FontWeight.w800,
-            color: Colors.white,
-            letterSpacing: -0.5,
+            color: Colors.grey,
+            letterSpacing: 1.0,
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          context.uiText(
-            'Home là trung tâm điều phối: tiếp tục học, theo dõi tiến độ và truy cập nhanh hệ thống.',
-          ),
-          style: TextStyle(
-            color: Colors.grey[400],
-            fontSize: 12,
-            height: 1.4,
-          ),
+        Row(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _StudioPillTile(
+                  icon: items[i].icon,
+                  title: items[i].title,
+                  color: items[i].color,
+                  onTap: items[i].onTap,
+                ),
+              ),
+            ],
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildBentoModesGrid(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
+  Widget _buildProgressBento(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        // 7 card (NGHE · NÓI · XEM · ĐỌC · VIẾT · HIỂU · NHỚ): 2 cột trên phone
-        // (2+2+2+1), 3–5 cột khi rộng (4+3 …). Chiều cao card cố định theo
-        // `mainAxisExtent` để không phụ thuộc tỉ lệ chữ → không overflow.
-        final crossAxisCount = AppResponsive.adaptiveGridColumns(
-          width,
-          compact: width < 380 ? 1 : 2,
-          medium: 3,
-          expanded: 4,
-          large: 5,
-        );
-
+        final twoCols = constraints.maxWidth >= 720;
+        if (twoCols) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(child: FocusStreakCard()),
+              const SizedBox(width: 12),
+              Expanded(
+                child: MemoryGardenCard(
+                  onStartReview: widget.onNavigateToMemory,
+                ),
+              ),
+            ],
+          );
+        }
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              l10n.studioRoom,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: Colors.grey,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: 16),
-            GridView(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                mainAxisExtent: _studioCardExtent,
-              ),
-              // Thứ tự card = thứ tự tab dưới đáy (owner 2026-10-25: Đọc
-              // trước Nghe). Đổi tab mà không đổi Studio là hai nơi nói hai
-              // hướng khác nhau ⇒ người học phải nhớ 2 bản đồ.
-              children: [
-                _BentoCard(
-                  icon: Icons.menu_book,
-                  title: l10n.read,
-                  subtitle: l10n.readLibrary,
-                  color: const Color(0xFF2196F3),
-                  onTap: widget.onNavigateToRead,
-                ),
-                _BentoCard(
-                  icon: Icons.edit_note,
-                  title: context.uiText('VIẾT'),
-                  subtitle: l10n.readTextStudio,
-                  color: const Color(0xFF26C6DA),
-                  onTap: widget.onNavigateToWrite,
-                ),
-                _BentoCard(
-                  icon: Icons.headphones,
-                  title: l10n.listen,
-                  subtitle: l10n.listenLibrary,
-                  color: const Color(0xFF6C63FF),
-                  onTap: widget.onNavigateToListen,
-                ),
-                _BentoCard(
-                  icon: Icons.mic,
-                  title: context.uiText('NÓI'),
-                  subtitle: l10n.shadowingSubtitle,
-                  color: const Color(0xFFB388FF),
-                  onTap: widget.onNavigateToSpeak,
-                ),
-                _BentoCard(
-                  icon: Icons.smart_display,
-                  title: context.uiText('XEM'),
-                  subtitle: context.uiText('Thư viện video'),
-                  color: const Color(0xFFFFB300),
-                  onTap: widget.onNavigateToWatch,
-                ),
-                _BentoCard(
-                  icon: Icons.lightbulb,
-                  title: l10n.understand,
-                  subtitle: context.uiText('Đồng bộ · Hiểu sâu'),
-                  color: const Color(0xFFFFB300),
-                  onTap: widget.onNavigateToUnderstand,
-                ),
-                _BentoCard(
-                  icon: Icons.psychology,
-                  title: l10n.remember,
-                  subtitle: context.uiText('Ôn tập · SRS'),
-                  color: const Color(0xFF4CAF50),
-                  onTap: widget.onNavigateToMemory,
-                ),
-              ],
+            const FocusStreakCard(),
+            const SizedBox(height: 12),
+            MemoryGardenCard(
+              onStartReview: widget.onNavigateToMemory,
             ),
           ],
         );
@@ -446,165 +459,69 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _BentoCard extends StatelessWidget {
+class _StudioPillTile extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
   final Color color;
   final VoidCallback onTap;
 
-  const _BentoCard({
+  const _StudioPillTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
     required this.color,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        HapticFeedback.mediumImpact();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -10,
-              top: -10,
-              child: Icon(
-                icon,
-                size: 60,
-                color: color.withValues(alpha: 0.05),
+    // GLASS-SYNC-001: viên Studio cũng là kính jade khi bật gương.
+    final glass = AppGlassSettings.activeIn(context);
+    final body = Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: glass
+          ? null
+          : BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: color.withValues(alpha: 0.24)),
+            ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: glass ? AppColors.jade : color, size: 18),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: glass ? AppColors.ivory : color,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, color: color, size: 26),
-                    const SizedBox(height: 8),
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: color.withValues(alpha: 0.82),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                        height: 1.25,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
-  }
-}
-
-class _GlobalMiniPlayer extends StatelessWidget {
-  const _GlobalMiniPlayer();
-
-  @override
-  Widget build(BuildContext context) {
-    return Consumer<PlayerProvider>(
-      builder: (context, player, _) {
-        if (player.currentSongTitle == null) return const SizedBox.shrink();
-
-        return Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A1A2E).withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: const Color(0xFF6C63FF).withValues(alpha: 0.3),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.4),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.music_note,
-                  color: Color(0xFF6C63FF),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      player.currentSongTitle ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      AppLocalizations.of(context).nowPlaying,
-                      style: const TextStyle(color: Colors.grey, fontSize: 10),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: Icon(
-                  player.isPlaying ? Icons.pause : Icons.play_arrow,
-                  color: Colors.white,
-                ),
-                onPressed: player.togglePlayPause,
-              ),
-            ],
-          ),
-        );
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
       },
+      borderRadius: BorderRadius.circular(14),
+      child: glass
+          ? AppleGlassSurface(
+              layer: AppGlassLayer.pill,
+              solidColor: AppColors.surfaceModal,
+              accentTint: color,
+              borderRadius: BorderRadius.circular(14),
+              showSpecularSheen: false,
+              child: body,
+            )
+          : body,
     );
   }
 }
@@ -614,10 +531,13 @@ class _AnimatedBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const RepaintBoundary(
-      child: CustomPaint(
-        painter: _BackgroundPainter(0.5),
-        child: SizedBox.expand(),
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppGlassSettings.enabled,
+      builder: (context, glassOn, _) => RepaintBoundary(
+        child: CustomPaint(
+          painter: _BackgroundPainter(0.5, glassMode: glassOn),
+          child: const SizedBox.expand(),
+        ),
       ),
     );
   }
@@ -625,25 +545,34 @@ class _AnimatedBackground extends StatelessWidget {
 
 class _BackgroundPainter extends CustomPainter {
   final double t;
+  final bool glassMode;
 
-  const _BackgroundPainter(this.t);
+  const _BackgroundPainter(this.t, {this.glassMode = false});
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 80);
+      ..maskFilter = MaskFilter.blur(
+        BlurStyle.normal,
+        glassMode ? 65 : 80,
+      );
 
-    paint.color = const Color(0xFF6C63FF).withValues(alpha: 0.1);
+    // GLASS-SYNC-001: chế độ gương dùng quầng ngọc bích Sara thay indigo.
+    paint.color = glassMode
+        ? AppColors.jade.withValues(alpha: 0.20)
+        : const Color(0xFF6C63FF).withValues(alpha: 0.1);
     canvas.drawCircle(
       Offset(
         size.width * (0.3 + 0.1 * math.sin(t * 2 * math.pi)),
         size.height * (0.2 + 0.1 * math.cos(t * 2 * math.pi)),
       ),
-      size.width * 0.4,
+      size.width * 0.42,
       paint,
     );
 
-    paint.color = const Color(0xFF2196F3).withValues(alpha: 0.08);
+    paint.color = glassMode
+        ? AppColors.jadeSoft.withValues(alpha: 0.14)
+        : const Color(0xFF2196F3).withValues(alpha: 0.08);
     canvas.drawCircle(
       Offset(
         size.width * (0.8 + 0.1 * math.cos(t * 2 * math.pi)),
@@ -652,10 +581,20 @@ class _BackgroundPainter extends CustomPainter {
       size.width * 0.5,
       paint,
     );
+
+    if (glassMode) {
+      paint.color = AppColors.glassOceanMid.withValues(alpha: 0.45);
+      canvas.drawCircle(
+        Offset(size.width * 0.2, size.height * 0.78),
+        size.width * 0.36,
+        paint,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BackgroundPainter oldDelegate) =>
+      oldDelegate.glassMode != glassMode || oldDelegate.t != t;
 }
 
 class _FirebaseAuthButton extends StatelessWidget {
@@ -673,7 +612,7 @@ class _FirebaseAuthButton extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return IconButton(
-            tooltip: 'Đăng nhập',
+            tooltip: context.uiText('Đăng nhập'),
             icon: const Icon(Icons.account_circle_outlined,
                 color: Colors.white, size: 28),
             onPressed: () => _handleSignIn(context),

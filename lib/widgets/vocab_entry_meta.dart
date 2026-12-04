@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../models/vocabulary_type.dart';
@@ -333,7 +334,7 @@ class _MetaTag extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w600),
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -343,14 +344,17 @@ class _MetaTag extends StatelessWidget {
 /// Chỉ sửa meta + tag; word/context/SM-2/ghi chú giữ nguyên.
 class VocabEntryEditSheet {
   static Future<void> show(BuildContext context, WordEntry entry) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _VocabEntryEditSheet(entry: entry),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _VocabEntryEditSheet(entry: entry),
+      ),
     );
   }
 }
@@ -441,7 +445,7 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -463,7 +467,7 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
                 const SizedBox(width: 4),
                 Text(
                   context.uiText('từ + ngữ cảnh giữ nguyên'),
-                  style: TextStyle(color: Colors.white24, fontSize: 10),
+                  style: TextStyle(color: Colors.white24, fontSize: 11),
                 ),
               ],
             ),

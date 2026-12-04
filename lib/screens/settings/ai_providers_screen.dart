@@ -1,19 +1,25 @@
 // lib/screens/settings/ai_providers_screen.dart
 //
-// WP0 (API-001) — Màn "Server & API": cấu hình nhà cung cấp AI
-// (cloud: Gemini/Groq/OpenRouter/OpenAI… hoặc server nhà: Ollama/LM Studio)
-// + chính sách định tuyến offline/online cho từng năng lực.
+// WP0 (API-001) + Apple HIG Calm Bento Upgrade — Màn "Server & API":
+// cấu hình nhà cung cấp AI (cloud: Gemini/Groq/OpenRouter/OpenAI… hoặc
+// server nhà: Ollama/LM Studio) + chính sách định tuyến offline/online.
 //
 // Nguyên tắc:
-// - Chuỗi UI 100% qua AppLocalizations (rule vàng #5 — không literal vi).
+// - Chuỗi UI 100% qua AppLocalizations / context.uiText (rule vàng #5 — 8 locale).
 // - Tên preset là proper noun (không dịch).
 // - KHÔNG log/hiển thị apiKey ở dạng rõ (obscure text field).
 // - Chưa cấu hình gì → app hành xử y hệt trước khi có tầng API.
+// - Tương thích 100% hợp đồng MODEL-PICKER-001 (`_ModelPickerField`,
+//   `_ProviderPickerField`, `_SearchPickerDialog`, `_RoutingTile`).
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
-// localized_material = material.dart (hide Text) + extension uiText đã locale-hóa.
-// `hide Text` để không đụng `Text` của material (dùng trong file này).
 import 'package:in4up/core/language/localized_material.dart' hide Text;
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_glass.dart';
+import 'package:in4up/core/theme/app_radius.dart';
+import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/services/ai_settings_cloud_sync.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -22,16 +28,41 @@ import 'package:in4up_ai/in4up_ai.dart';
 class _Preset {
   final String name;
   final String baseUrl;
-  const _Preset(this.name, this.baseUrl);
+  final IconData icon;
+  const _Preset(this.name, this.baseUrl, this.icon);
 }
 
 const _kPresets = <_Preset>[
-  _Preset('Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'),
-  _Preset('Groq', 'https://api.groq.com/openai/v1'),
-  _Preset('OpenRouter', 'https://openrouter.ai/api/v1'),
-  _Preset('OpenAI', 'https://api.openai.com/v1'),
-  _Preset('Ollama (LAN)', 'http://192.168.1.10:11434'),
-  _Preset('LM Studio (LAN)', 'http://192.168.1.10:1234'),
+  _Preset(
+    'OpenRouter',
+    'https://openrouter.ai/api/v1',
+    Icons.hub_rounded,
+  ),
+  _Preset(
+    'Gemini',
+    'https://generativelanguage.googleapis.com/v1beta/openai',
+    Icons.auto_awesome_rounded,
+  ),
+  _Preset(
+    'Groq',
+    'https://api.groq.com/openai/v1',
+    Icons.bolt_rounded,
+  ),
+  _Preset(
+    'OpenAI',
+    'https://api.openai.com/v1',
+    Icons.psychology_rounded,
+  ),
+  _Preset(
+    'Ollama (LAN)',
+    'http://192.168.1.10:11434',
+    Icons.router_rounded,
+  ),
+  _Preset(
+    'LM Studio (LAN)',
+    'http://192.168.1.10:1234',
+    Icons.desktop_windows_rounded,
+  ),
 ];
 
 class AiProvidersScreen extends StatefulWidget {
@@ -43,6 +74,7 @@ class AiProvidersScreen extends StatefulWidget {
 
 class _AiProvidersScreenState extends State<AiProvidersScreen> {
   final _store = AiProviderStore.instance;
+  bool _cloudAdvancedExpanded = false;
 
   @override
   void initState() {
@@ -50,96 +82,269 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
     _store.ensureLoaded();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.aiProvidersTitle),
-      ),
-      body: ListenableBuilder(
-        listenable: _store,
-        builder: (context, _) {
-          final providers = _store.providers;
-          return ListView(
-            padding: const EdgeInsets.all(16),
+  void _showPrivacySheet(BuildContext context, AppLocalizations l10n) {
+    showAppGlassModalSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surfaceModal,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Card(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.dns_outlined,
-                              color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              l10n.aiProvidersSubtitle,
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.aiProvidersPrivacy,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              if (providers.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.cloud_off_outlined),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(l10n.aiProvidersEmpty)),
-                      ],
+              Row(
+                children: [
+                  const Icon(
+                    Icons.verified_user_outlined,
+                    color: AppColors.accentPrimary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.aiProvidersTitle,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n.aiProvidersSubtitle,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13.5,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                l10n.aiProvidersPrivacy,
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12.5,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // GLASS-SYNC-001: AppBar kính jade + nền thủy triều khi bật gương.
+    final glassOn = AppGlassSettings.activeIn(context);
+    return Scaffold(
+      backgroundColor: AppColors.bgBase,
+      appBar: AppBar(
+        backgroundColor:
+            glassOn ? Colors.transparent : AppColors.surfaceElevated,
+        flexibleSpace: glassOn
+            ? const AppleGlassSurface(
+                layer: AppGlassLayer.bar,
+                solidColor: AppColors.surfaceElevated,
+                accentTint: AppColors.jade,
+                child: SizedBox.expand(),
+              )
+            : null,
+        title: Text(
+          l10n.aiProvidersTitle,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          IconButton(
+            tooltip: context.uiText('Quyền riêng tư & nguyên tắc BYOK'),
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            icon: const Icon(
+              Icons.shield_outlined,
+              color: AppColors.textSecondary,
+              size: 20,
+            ),
+            onPressed: () => _showPrivacySheet(context, l10n),
+          ),
+        ],
+      ),
+      body: AppGlassPageBackdrop(
+        accentColor: AppColors.jade,
+        child: ListenableBuilder(
+          listenable: _store,
+          builder: (context, _) {
+            final providers = _store.providers;
+            return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            children: [
+              // ── 1. TỔNG QUAN AI ĐANG CHẠY (Hero Bento) ─────────────────
+              _RuntimeReportSection(store: _store),
+              const SizedBox(height: 20),
+
+              // ── 2. DANH SÁCH NHÀ CUNG CẤP AI ───────────────────────────
+              Row(
+                children: [
+                  Expanded(
+                    child: _SectionHeader(
+                      icon: Icons.dns_rounded,
+                      accent: AppColors.accentPrimary,
+                      title: context.uiText('Nhà cung cấp AI'),
+                      subtitle: providers.length > 1
+                          ? context.uiText(
+                              'Kéo để sắp xếp ưu tiên. Provider trên lỗi sẽ tự '
+                              'chuyển sang provider kế tiếp theo thứ tự này.',
+                            )
+                          : l10n.aiProvidersSubtitle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _openForm(null),
+                    style: FilledButton.styleFrom(
+                      backgroundColor:
+                          AppColors.accentPrimary.withValues(alpha: 0.18),
+                      foregroundColor: AppColors.textPrimary,
+                      minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.controlBorder,
+                        side: BorderSide(
+                          color: AppColors.accentPrimary.withValues(alpha: 0.4),
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(
+                      l10n.aiProviderAdd,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              if (providers.isEmpty)
+                AppleBentoCard(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.cloud_off_outlined,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          l10n.aiProvidersEmpty,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 )
               else
-                ...providers.map(
-                  (p) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _ProviderCard(
-                      config: p,
-                      onChanged: (next) => _store.upsert(next),
-                      onEdit: () => _openForm(p),
-                      onDeleted: () => _confirmDelete(p),
-                    ),
+                ReorderableListView.builder(
+                  key: const Key('ai-provider-reorder-list'),
+                  shrinkWrap: true,
+                  buildDefaultDragHandles: false,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: providers.length,
+                  proxyDecorator: (child, _, animation) => Material(
+                    color: Colors.transparent,
+                    elevation: 8 * animation.value,
+                    borderRadius: AppRadius.cardBorder,
+                    child: child,
                   ),
+                  onReorder: (oldIndex, newIndex) {
+                    final next = List<AiProviderConfig>.from(providers);
+                    if (newIndex > oldIndex) newIndex--;
+                    final moved = next.removeAt(oldIndex);
+                    next.insert(newIndex, moved);
+                    unawaited(_store.reorderProviders(
+                      next.map((p) => p.id).toList(),
+                    ));
+                  },
+                  itemBuilder: (context, index) {
+                    final p = providers[index];
+                    return Padding(
+                      key: ValueKey('ai-provider-${p.id}'),
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _ProviderCard(
+                        config: p,
+                        rankIndex: index,
+                        showDragHandle: providers.length > 1,
+                        onChanged: (next) => _store.upsert(next),
+                        onEdit: () => _openForm(p),
+                        onDeleted: () => _confirmDelete(p),
+                      ),
+                    );
+                  },
                 ),
-              OutlinedButton.icon(
-                onPressed: () => _openForm(null),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.aiProviderAdd),
-              ),
-              const SizedBox(height: 24),
-              const _CloudSyncSection(),
-              const SizedBox(height: 24),
-              _RuntimeReportSection(store: _store),
-              const SizedBox(height: 24),
+
+              const SizedBox(height: 18),
+
+              // ── 3. ĐỊNH TUYẾN ONLINE / OFFLINE THEO NĂNG LỰC ───────────
               _RoutingSection(store: _store),
+
+              const SizedBox(height: 18),
+
+              // ── 4. ĐỒNG BỘ FIREBASE (Gập gọn theo Calm Bento) ──────────
+              _CloudSyncSection(
+                expanded: _cloudAdvancedExpanded,
+                onToggleExpanded: () => setState(
+                  () => _cloudAdvancedExpanded = !_cloudAdvancedExpanded,
+                ),
+              ),
             ],
           );
-        },
+          },
+        ),
       ),
     );
   }
 
   Future<void> _openForm(AiProviderConfig? existing) async {
-    final saved = await showDialog<bool>(
+    final saved = await showAppGlassModalSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surfaceModal,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
       builder: (_) => _ProviderFormDialog(existing: existing),
     );
     if (saved == true && mounted) {
@@ -152,6 +357,7 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surfaceModal,
         title: Text(l10n.aiProviderDelete),
         content: Text(l10n.aiProviderDeleteConfirm),
         actions: [
@@ -160,6 +366,10 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
             child: Text(l10n.aiProviderCancel),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l10n.aiProviderDelete),
           ),
@@ -172,18 +382,73 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
   }
 }
 
+class _SectionHeader extends StatelessWidget {
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String? subtitle;
+
+  const _SectionHeader({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 17, color: accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (subtitle != null && subtitle!.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            subtitle!,
+            style: const TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
-// Card 1 provider
+// Card 1 provider (Apple Grouped Bento Card — không tràn trên màn 320–360dp)
 // ═══════════════════════════════════════════════════════════════════════════
 
 class _ProviderCard extends StatefulWidget {
   final AiProviderConfig config;
+  final int rankIndex;
+  final bool showDragHandle;
   final ValueChanged<AiProviderConfig> onChanged;
   final VoidCallback onEdit;
   final VoidCallback onDeleted;
 
   const _ProviderCard({
     required this.config,
+    required this.rankIndex,
+    required this.showDragHandle,
     required this.onChanged,
     required this.onEdit,
     required this.onDeleted,
@@ -199,102 +464,264 @@ class _ProviderCardState extends State<_ProviderCard> {
 
   AiProviderConfig get _config => widget.config;
 
+  Widget _buildModelBadge(
+    BuildContext context, {
+    required IconData icon,
+    required String prefix,
+    required String model,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: AppColors.accentPrimary),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              context.uiText('$prefix: $model'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final modelChips = <Widget>[
+    final modelBadges = <Widget>[
       if (_config.chatModel != null)
-        Chip(label: Text(context.uiText('${l10n.aiProviderChatModel}: ${_config.chatModel}'))),
-      // API-DIAG-001: model dịch RIÊNG (nếu chưa chọn thì dịch dùng chat
-      // model — chip bên dưới nói rõ để không tưởng là đã cấu hình).
+        _buildModelBadge(
+          context,
+          icon: Icons.chat_bubble_outline_rounded,
+          prefix: l10n.aiProviderChatModel,
+          model: _config.chatModel!,
+        ),
       if (_config.translationModel != null)
-        Chip(label: Text(context.uiText('${l10n.aiRoutingTranslation}: ${_config.translationModel}'))),
+        _buildModelBadge(
+          context,
+          icon: Icons.translate_rounded,
+          prefix: l10n.aiRoutingTranslation,
+          model: _config.translationModel!,
+        ),
       if (_config.sttModel != null)
-        Chip(label: Text(context.uiText('${l10n.aiProviderSttModel}: ${_config.sttModel}'))),
+        _buildModelBadge(
+          context,
+          icon: Icons.graphic_eq_rounded,
+          prefix: l10n.aiProviderSttModel,
+          model: _config.sttModel!,
+        ),
       if (_config.ttsModel != null)
-        Chip(label: Text(context.uiText('${l10n.aiProviderTtsModel}: ${_config.ttsModel}'))),
+        _buildModelBadge(
+          context,
+          icon: Icons.record_voice_over_outlined,
+          prefix: l10n.aiProviderTtsModel,
+          model: _config.ttsModel!,
+        ),
     ];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  _config.enabled
-                      ? Icons.cloud_done_outlined
-                      : Icons.cloud_off_outlined,
-                  color: _config.enabled
-                      ? Colors.green
-                      : theme.disabledColor,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_config.label,
-                          style: theme.textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.bold)),
-                      Text(_config.baseUrl,
-                          style: theme.textTheme.bodySmall),
-                    ],
+
+    final activeAccent =
+        _config.enabled ? AppColors.success : AppColors.textMuted;
+
+    return AppleBentoCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
+      accentTint: _config.enabled ? AppColors.accentPrimary : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (widget.showDragHandle) ...[
+                ReorderableDragStartListener(
+                  index: widget.rankIndex,
+                  child: SizedBox(
+                    width: 32,
+                    height: AppSpacing.minTouchTarget,
+                    child: Center(
+                      child: Icon(
+                        Icons.drag_indicator_rounded,
+                        size: 18,
+                        color: Colors.white.withValues(alpha: 0.36),
+                      ),
+                    ),
                   ),
                 ),
-                Semantics(
-                  label: l10n.aiProviderEnabled,
-                  child: Switch(
-                    value: _config.enabled,
-                    onChanged: (v) =>
-                        widget.onChanged(_config.copyWith(enabled: v)),
-                  ),
-                ),
+                const SizedBox(width: 2),
               ],
-            ),
-            if (modelChips.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 4, children: modelChips),
-            ],
-            if (_health != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _healthText(l10n),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: _health!.ok ? Colors.green : Colors.red,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: activeAccent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: activeAccent.withValues(alpha: 0.30),
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    '#${widget.rankIndex + 1}',
+                    style: TextStyle(
+                      color: activeAccent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _config.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _config.baseUrl,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Semantics(
+                label: l10n.aiProviderEnabled,
+                child: Switch.adaptive(
+                  value: _config.enabled,
+                  activeColor: AppColors.success,
+                  onChanged: (v) =>
+                      widget.onChanged(_config.copyWith(enabled: v)),
                 ),
               ),
             ],
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: _testing ? null : _testConnection,
-                  icon: _testing
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.wifi_tethering),
-                  label: Text(l10n.aiProviderTestConnection),
-                ),
-                TextButton.icon(
-                  onPressed: widget.onEdit,
-                  icon: const Icon(Icons.edit_outlined),
-                  label: Text(l10n.aiProviderEdit),
-                ),
-                TextButton.icon(
-                  onPressed: widget.onDeleted,
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(l10n.aiProviderDelete),
-                ),
-              ],
+          ),
+          if (modelBadges.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: modelBadges),
+          ],
+          if (_health != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: (_health!.ok ? AppColors.success : AppColors.danger)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _health!.ok
+                        ? Icons.check_circle_rounded
+                        : Icons.error_outline_rounded,
+                    size: 15,
+                    color: _health!.ok ? AppColors.success : AppColors.danger,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _healthText(l10n),
+                      style: TextStyle(
+                        color:
+                            _health!.ok ? AppColors.success : AppColors.danger,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
-        ),
+          const SizedBox(height: 8),
+          const Divider(height: 1, color: AppColors.borderSubtle),
+          const SizedBox(height: 4),
+          // Dùng Wrap + nút xoá dạng icon 44×44 để KHÔNG BAO GIỜ tràn ngang
+          // trên màn hình nhỏ 320–360dp hoặc bản dịch dài.
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 4,
+                  runSpacing: 2,
+                  children: [
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        foregroundColor: AppColors.textSecondary,
+                      ),
+                      onPressed: _testing ? null : _testConnection,
+                      icon: _testing
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.wifi_tethering_rounded, size: 17),
+                      label: Text(
+                        l10n.aiProviderTestConnection,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        foregroundColor: AppColors.accentRead,
+                      ),
+                      onPressed: widget.onEdit,
+                      icon: const Icon(Icons.tune_rounded, size: 17),
+                      label: Text(
+                        l10n.aiProviderEdit,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.aiProviderDelete,
+                constraints: const BoxConstraints(
+                  minWidth: AppSpacing.minTouchTarget,
+                  minHeight: AppSpacing.minTouchTarget,
+                ),
+                onPressed: widget.onDeleted,
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 19,
+                  color: AppColors.danger.withValues(alpha: 0.85),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -327,7 +754,7 @@ class _ProviderCardState extends State<_ProviderCard> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Form thêm/sửa provider (dialog)
+// Form thêm/sửa provider (Apple Bottom Sheet + Preset Pills 1 chạm)
 // ═══════════════════════════════════════════════════════════════════════════
 
 class _ProviderFormDialog extends StatefulWidget {
@@ -349,8 +776,6 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
   String? _loadModelsError;
 
   String? _chatModel;
-  // API-DIAG-001 (owner 2026-10-26): dịch là năng lực RIÊNG — phải chọn được
-  // model dịch, không bắt buộc dùng chung chat model nữa.
   String? _translationModel;
   String? _sttModel;
   String? _ttsModel;
@@ -362,9 +787,9 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _label = TextEditingController(text: e?.label ?? '');
-    _baseUrl = TextEditingController(
-        text: e?.baseUrl ?? _kPresets.first.baseUrl);
+    _label = TextEditingController(text: e?.label ?? _kPresets.first.name);
+    _baseUrl =
+        TextEditingController(text: e?.baseUrl ?? _kPresets.first.baseUrl);
     _apiKey = TextEditingController(text: e?.apiKey ?? '');
     _chatModel = e?.chatModel;
     _translationModel = e?.translationModel;
@@ -385,195 +810,386 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
         apiKey: _apiKey.text.isEmpty ? null : _apiKey.text,
       );
 
+  void _applyPreset(_Preset p) {
+    setState(() {
+      final currentLabel = _label.text.trim();
+      final matchesAnyPreset =
+          currentLabel.isEmpty || _kPresets.any((x) => x.name == currentLabel);
+      if (matchesAnyPreset) {
+        _label.text = p.name;
+      }
+      _baseUrl.text = p.baseUrl;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(widget.existing == null
-          ? l10n.aiProviderAdd
-          : l10n.aiProviderEdit),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DropdownButtonFormField<String>(
-                value: _detectPreset(),
-                decoration: InputDecoration(labelText: l10n.aiProviderPreset),
-                items: [
-                  ..._kPresets.map(
-                    (p) => DropdownMenuItem(value: p.baseUrl, child: Text(p.name)),
-                  ),
-                  DropdownMenuItem(
-                    value: '',
-                    child: Text(l10n.aiProviderPresetCustom),
-                  ),
-                ],
-                onChanged: (v) {
-                  if (v != null && v.isNotEmpty) {
-                    setState(() => _baseUrl.text = v);
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _label,
-                decoration: InputDecoration(labelText: l10n.aiProviderLabel),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _baseUrl,
-                decoration:
-                    InputDecoration(labelText: l10n.aiProviderBaseUrl),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _apiKey,
-                obscureText: _obscureKey,
-                decoration: InputDecoration(
-                  labelText: l10n.aiProviderApiKey,
-                  hintText: l10n.aiProviderApiKeyHint,
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                        _obscureKey ? Icons.visibility : Icons.visibility_off),
-                    onPressed: () =>
-                        setState(() => _obscureKey = !_obscureKey),
+    final activePresetUrl = _detectPreset();
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: DraggableScrollableSheet(
+          initialChildSize: 0.88,
+          minChildSize: 0.55,
+          maxChildSize: 0.96,
+          expand: false,
+          builder: (context, scrollController) {
+            return Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ),
-              // Provider OpenRouter CÓ SẴN: nếu build này không có key
-              // (build cục bộ / thiếu secret CI) ⇒ báo rõ để user dán key
-              // một lần thay vì tưởng app hỏng.
-              if (_isBuiltinOpenRouterWithoutKey) ...[
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.info_outline,
-                        size: 14, color: Colors.orange),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        context.uiText(
-                            'Chưa có API key cho OpenRouter. Dán key (sk-or-v1-…) vào ô trên, hoặc build lại bằng CI có secret OPENROUTER_API_KEY.'),
-                        style: const TextStyle(
-                            color: Colors.orange, fontSize: 11),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
+                  child: Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: Text(l10n.aiProviderCancel),
                       ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: _testing ? null : _testConnection,
-                    icon: _testing
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child:
-                                CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.wifi_tethering),
-                    label: Text(l10n.aiProviderTestConnection),
-                  ),
-                  const SizedBox(width: 8),
-                  if (_health != null)
-                    Expanded(
-                      child: Text(
-                        _healthText(l10n),
-                        style: TextStyle(
-                          color: _health!.ok ? Colors.green : Colors.red,
+                      Expanded(
+                        child: Text(
+                          widget.existing == null
+                              ? l10n.aiProviderAdd
+                              : l10n.aiProviderEdit,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const Divider(),
-              OutlinedButton.icon(
-                onPressed: _loadingModels ? null : _loadModels,
-                icon: _loadingModels
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download_outlined),
-                label: Text(l10n.aiProviderLoadModels),
-              ),
-              if (_loadModelsError != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  _loadModelsError!,
-                  style: const TextStyle(color: Colors.red),
+                      FilledButton(
+                        onPressed: _save,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.accentPrimary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.controlBorder,
+                          ),
+                        ),
+                        child: Text(l10n.aiProviderSave),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.borderSubtle),
+                Expanded(
+                  child: ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                    children: [
+                      // ── Preset chọn nhanh 1 chạm ─────────────────────────
+                      Text(
+                        l10n.aiProviderPreset,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final p in _kPresets)
+                            ChoiceChip(
+                              avatar: Icon(
+                                p.icon,
+                                size: 15,
+                                color: activePresetUrl == p.baseUrl
+                                    ? AppColors.accentPrimary
+                                    : AppColors.textMuted,
+                              ),
+                              label: Text(p.name),
+                              selected: activePresetUrl == p.baseUrl,
+                              onSelected: (_) => _applyPreset(p),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // ── Nhóm 1: Thông tin máy chủ & API Key ──────────────
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceElevated,
+                          borderRadius: AppRadius.cardBorder,
+                          border: Border.all(color: AppColors.borderSubtle),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextField(
+                              controller: _label,
+                              decoration: InputDecoration(
+                                labelText: l10n.aiProviderLabel,
+                                prefixIcon: const Icon(
+                                  Icons.badge_outlined,
+                                  size: 19,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: AppRadius.controlBorder,
+                                ),
+                                isDense: true,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _baseUrl,
+                              keyboardType: TextInputType.url,
+                              onChanged: (_) => setState(() {}),
+                              decoration: InputDecoration(
+                                labelText: l10n.aiProviderBaseUrl,
+                                prefixIcon: const Icon(
+                                  Icons.link_rounded,
+                                  size: 19,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: AppRadius.controlBorder,
+                                ),
+                                isDense: true,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _apiKey,
+                              obscureText: _obscureKey,
+                              onChanged: (_) => setState(() {}),
+                              decoration: InputDecoration(
+                                labelText: l10n.aiProviderApiKey,
+                                hintText: l10n.aiProviderApiKeyHint,
+                                prefixIcon: const Icon(
+                                  Icons.key_rounded,
+                                  size: 19,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: AppRadius.controlBorder,
+                                ),
+                                isDense: true,
+                                suffixIcon: IconButton(
+                                  constraints: const BoxConstraints(
+                                    minWidth: AppSpacing.minTouchTarget,
+                                    minHeight: AppSpacing.minTouchTarget,
+                                  ),
+                                  icon: Icon(
+                                    _obscureKey
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _obscureKey = !_obscureKey,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (_isBuiltinOpenRouterWithoutKey) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color:
+                                      AppColors.warning.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: AppColors.warning
+                                        .withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 16,
+                                      color: AppColors.warning,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        context.uiText(
+                                          'Chưa có API key cho OpenRouter. Dán key (sk-or-v1-…) vào ô trên, hoặc build lại bằng CI có secret OPENROUTER_API_KEY.',
+                                        ),
+                                        style: const TextStyle(
+                                          color: AppColors.warning,
+                                          fontSize: 11.5,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: _testing ? null : _testConnection,
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 40),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.controlBorder,
+                                    ),
+                                  ),
+                                  icon: _testing
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.wifi_tethering_rounded,
+                                          size: 17,
+                                        ),
+                                  label: Text(l10n.aiProviderTestConnection),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed:
+                                      _loadingModels ? null : _loadModels,
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 40),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.controlBorder,
+                                    ),
+                                  ),
+                                  icon: _loadingModels
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.download_outlined,
+                                          size: 17,
+                                        ),
+                                  label: Text(l10n.aiProviderLoadModels),
+                                ),
+                              ],
+                            ),
+                            if (_health != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                _healthText(l10n),
+                                style: TextStyle(
+                                  color: _health!.ok
+                                      ? AppColors.success
+                                      : AppColors.danger,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                            if (_loadModelsError != null) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                _loadModelsError!,
+                                style: const TextStyle(
+                                  color: AppColors.danger,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // ── Nhóm 2: Gán Model cho từng năng lực ──────────────
+                      Text(
+                        context.uiText('Model theo năng lực'),
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _models.isEmpty
+                            ? l10n.aiProviderNoModels
+                            : '${_models.length} ${l10n.aiProviderModelsLabel}',
+                        style: const TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceElevated,
+                          borderRadius: AppRadius.cardBorder,
+                          border: Border.all(color: AppColors.borderSubtle),
+                        ),
+                        child: Column(
+                          children: [
+                            _ModelPickerField(
+                              label: l10n.aiProviderChatModel,
+                              models: _models,
+                              value: _chatModel,
+                              noneLabel: l10n.aiProviderNone,
+                              onChanged: (v) => setState(() => _chatModel = v),
+                            ),
+                            _ModelPickerField(
+                              label: context
+                                  .uiText('Model dịch (dùng cho Dịch thuật)'),
+                              models: _models,
+                              value: _translationModel,
+                              noneLabel: context.uiText(
+                                'Dùng chung chat model (chưa chọn riêng)',
+                              ),
+                              onChanged: (v) =>
+                                  setState(() => _translationModel = v),
+                            ),
+                            _ModelPickerField(
+                              label: l10n.aiProviderSttModel,
+                              models: _models,
+                              value: _sttModel,
+                              noneLabel: l10n.aiProviderNone,
+                              onChanged: (v) => setState(() => _sttModel = v),
+                            ),
+                            _ModelPickerField(
+                              label: l10n.aiProviderTtsModel,
+                              models: _models,
+                              value: _ttsModel,
+                              noneLabel: l10n.aiProviderNone,
+                              onChanged: (v) => setState(() => _ttsModel = v),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
-              // MODEL-PICKER-001: vẫn hiện 4 ô chọn kể cả khi chưa tải được
-              // danh sách — dialog cho GÕ TAY tên model (server nhà/private
-              // model không nằm trong /v1/models).
-              if (_models.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 8),
-                  child: Text(l10n.aiProviderNoModels,
-                      style: Theme.of(context).textTheme.bodySmall),
-                ),
-              const SizedBox(height: 12),
-              // MODEL-PICKER-001 (owner 2026-10-26): danh sách model của
-              // provider thật có thể vài trăm dòng (OpenRouter) — dropdown bắt
-              // cuộn tay rất lâu. Đổi sang picker CÓ Ô TÌM KIẾM (+ gõ tay tên
-              // model không có trong /v1/models).
-              _ModelPickerField(
-                label: l10n.aiProviderChatModel,
-                models: _models,
-                value: _chatModel,
-                noneLabel: l10n.aiProviderNone,
-                onChanged: (v) => setState(() => _chatModel = v),
-              ),
-              // API-TRANS-MODEL-001: ô chọn model DỊCH (trước đây không có).
-              _ModelPickerField(
-                label: context.uiText('Model dịch (dùng cho Dịch thuật)'),
-                models: _models,
-                value: _translationModel,
-                noneLabel:
-                    context.uiText('Dùng chung chat model (chưa chọn riêng)'),
-                onChanged: (v) => setState(() => _translationModel = v),
-              ),
-              _ModelPickerField(
-                label: l10n.aiProviderSttModel,
-                models: _models,
-                value: _sttModel,
-                noneLabel: l10n.aiProviderNone,
-                onChanged: (v) => setState(() => _sttModel = v),
-              ),
-              _ModelPickerField(
-                label: l10n.aiProviderTtsModel,
-                models: _models,
-                value: _ttsModel,
-                noneLabel: l10n.aiProviderNone,
-                onChanged: (v) => setState(() => _ttsModel = v),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l10n.aiProviderCancel),
-        ),
-        FilledButton(
-          onPressed: _save,
-          child: Text(l10n.aiProviderSave),
-        ),
-      ],
     );
   }
 
-  /// Provider OpenRouter có sẵn mà build này KHÔNG có key
-  /// (build cục bộ, hoặc CI thiếu secret OPENROUTER_API_KEY).
   bool get _isBuiltinOpenRouterWithoutKey =>
       widget.existing?.id == kBuiltinOpenRouterId &&
       _apiKey.text.trim().isEmpty;
@@ -641,13 +1257,11 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
     final label = _label.text.trim();
     final baseUrl = OpenAiCompatClient.normalizeBaseUrl(_baseUrl.text);
     if (label.isEmpty || baseUrl.isEmpty) {
-      // Thiếu tên / URL — không lưu (form đã có gợi ý rõ từng trường).
       return;
     }
     final existing = widget.existing;
     final config = AiProviderConfig(
-      id: existing?.id ??
-          'provider-${DateTime.now().microsecondsSinceEpoch}',
+      id: existing?.id ?? 'provider-${DateTime.now().microsecondsSinceEpoch}',
       label: label,
       baseUrl: baseUrl,
       apiKey: _apiKey.text.isEmpty ? null : _apiKey.text,
@@ -662,12 +1276,7 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
   }
 }
 
-/// MODEL-PICKER-001 (owner 2026-10-26): *"danh sách dài, kéo tìm lâu"* —
-/// thay `DropdownButtonFormField` bằng **ô chọn có tìm kiếm**.
-///
-/// Một dòng hiển thị giá trị hiện tại (bấm vào → mở dialog); dialog có ô lọc
-/// gõ tới đâu lọc tới đó trên `label` (+ `subtitle`), chọn "None" để bỏ chọn.
-/// Giữ `isExpanded`/ellipsis như bản cũ để tên model dài không tràn ngang.
+/// MODEL-PICKER-001 (owner 2026-10-26): thay Dropdown bằng **ô chọn có tìm kiếm**.
 class _ModelPickerField extends StatelessWidget {
   final String label;
   final List<String> models;
@@ -704,7 +1313,7 @@ class _ModelPickerField extends StatelessWidget {
             searchPlaceholder: context.uiText('Gõ để tìm nhanh…'),
             emptyLabel: context.uiText('Không tìm thấy'),
           );
-          if (picked == null) return; // huỷ dialog
+          if (picked == null) return;
           onChanged(picked.id);
         },
       ),
@@ -712,8 +1321,7 @@ class _ModelPickerField extends StatelessWidget {
   }
 }
 
-/// Ô chọn provider ưu tiên cho 1 năng lực — cũng CÓ TÌM KIẾM (provider có
-/// thể nhiều: cloud + LAN + server nhà).
+/// Ô chọn provider ưu tiên cho 1 năng lực — cũng CÓ TÌM KIẾM.
 class _ProviderPickerField extends StatelessWidget {
   final List<AiProviderConfig> candidates;
   final String? value;
@@ -757,7 +1365,6 @@ class _ProviderPickerField extends StatelessWidget {
   }
 }
 
-/// Ô "bấm để chọn" (không tự gõ) — hiển thị giá trị hiện tại hoặc placeholder.
 class _PickerField extends StatelessWidget {
   final String label;
   final String? value;
@@ -773,26 +1380,26 @@ class _PickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final hasValue = value != null && value!.isNotEmpty;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: AppRadius.controlBorder,
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          border: const OutlineInputBorder(),
-          suffixIcon: const Icon(Icons.search),
+          border: OutlineInputBorder(borderRadius: AppRadius.controlBorder),
+          suffixIcon: const Icon(Icons.search_rounded, size: 19),
           isDense: true,
         ),
         child: Text(
           hasValue ? value! : placeholder,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: hasValue
-              ? theme.textTheme.bodyMedium
-              : theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.hintColor),
+          style: TextStyle(
+            color: hasValue ? AppColors.textPrimary : AppColors.textMuted,
+            fontSize: 13,
+            fontWeight: hasValue ? FontWeight.w600 : FontWeight.w400,
+          ),
         ),
       ),
     );
@@ -807,12 +1414,11 @@ class _PickerOption {
 }
 
 class _PickerResult {
-  /// null = "không chọn" (None); dialog bị huỷ trả về null thay vì object này.
   final String? id;
   const _PickerResult(this.id);
 }
 
-/// Dialog chọn có tìm kiếm — dùng chung cho model & provider.
+/// Sheet chọn có tìm kiếm — dùng chung cho model & provider.
 class _SearchPickerDialog extends StatefulWidget {
   final String title;
   final String hint;
@@ -832,7 +1438,6 @@ class _SearchPickerDialog extends StatefulWidget {
     required this.selectedId,
   });
 
-  /// Trả về null khi huỷ, [_PickerResult] khi chọn (id null = bỏ chọn).
   static Future<_PickerResult?> show(
     BuildContext context, {
     required String title,
@@ -843,8 +1448,12 @@ class _SearchPickerDialog extends StatefulWidget {
     required List<_PickerOption> options,
     String? selectedId,
   }) {
-    return showDialog<_PickerResult>(
+    return showAppGlassModalSheet<_PickerResult>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surfaceModal,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
       builder: (_) => _SearchPickerDialog(
         title: title,
         hint: hint,
@@ -895,105 +1504,185 @@ class _SearchPickerDialogState extends State<_SearchPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SizedBox(
-        width: 460,
-        height: 420,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _query,
-              autofocus: true,
-              onChanged: _filter,
-              decoration: InputDecoration(
-                labelText: widget.hint,
-                hintText: widget.searchPlaceholder,
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                isDense: true,
-                suffixIcon: _query.text.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _query.clear();
-                          _filter('');
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.72,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pop(context, const _PickerResult(null)),
+                      child: Text(widget.noneLabel),
+                    ),
+                    IconButton(
+                      tooltip: AppLocalizations.of(context).aiProviderCancel,
+                      constraints: const BoxConstraints(
+                        minWidth: AppSpacing.minTouchTarget,
+                        minHeight: AppSpacing.minTouchTarget,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: TextField(
+                  controller: _query,
+                  autofocus: true,
+                  onChanged: _filter,
+                  decoration: InputDecoration(
+                    labelText: widget.hint,
+                    hintText: widget.searchPlaceholder,
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    suffixIcon: _query.text.isEmpty
+                        ? null
+                        : IconButton(
+                            constraints: const BoxConstraints(
+                              minWidth: AppSpacing.minTouchTarget,
+                              minHeight: AppSpacing.minTouchTarget,
+                            ),
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _query.clear();
+                              _filter('');
+                            },
+                          ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+                child: Text(
+                  '${_filtered.length} / ${widget.options.length}',
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+              const Divider(height: 1, color: AppColors.borderSubtle),
+              if (_query.text.trim().isNotEmpty &&
+                  !_filtered.any((o) => o.id == _query.text.trim()))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Card(
+                    color: AppColors.surfaceElevated,
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.keyboard_outlined,
+                        color: AppColors.accentPrimary,
+                      ),
+                      title: Text(
+                        '${context.uiText("Dùng tên đã gõ")}: '
+                        '${_query.text.trim()}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => Navigator.pop(
+                        context,
+                        _PickerResult(_query.text.trim()),
+                      ),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: _filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          widget.emptyLabel,
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: _filtered.length,
+                        itemBuilder: (context, i) {
+                          final o = _filtered[i];
+                          final selected = o.id == widget.selectedId;
+                          return ListTile(
+                            dense: true,
+                            selected: selected,
+                            leading: Icon(
+                              selected
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              color: selected
+                                  ? AppColors.accentPrimary
+                                  : AppColors.textMuted,
+                              size: 20,
+                            ),
+                            title: Text(
+                              o.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                            subtitle: o.subtitle == null
+                                ? null
+                                : Text(
+                                    o.subtitle!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.textMuted,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                            onTap: () =>
+                                Navigator.pop(context, _PickerResult(o.id)),
+                          );
                         },
                       ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${_filtered.length} / ${widget.options.length}',
-              style: theme.textTheme.bodySmall,
-            ),
-            const Divider(height: 8),
-            // Cho phép GÕ TAY: `/v1/models` không phải lúc nào cũng có model
-            // riêng (server nhà, model vừa deploy, proxy…) — gõ tên rồi chọn.
-            if (_query.text.trim().isNotEmpty &&
-                !_filtered.any((o) => o.id == _query.text.trim()))
-              Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.keyboard_outlined),
-                  title: Text(
-                    '${context.uiText("Dùng tên đã gõ")}: '
-                    '${_query.text.trim()}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () => Navigator.pop(
-                      context, _PickerResult(_query.text.trim())),
-                ),
-              ),
-            Expanded(
-              child: _filtered.isEmpty
-                  ? Center(
-                      child: Text(widget.emptyLabel,
-                          style: theme.textTheme.bodySmall),
-                    )
-                  : ListView.builder(
-                      itemCount: _filtered.length,
-                      itemBuilder: (context, i) {
-                        final o = _filtered[i];
-                        final selected = o.id == widget.selectedId;
-                        return ListTile(
-                          dense: true,
-                          selected: selected,
-                          leading: Icon(selected
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked),
-                          title: Text(o.label,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: o.subtitle == null
-                              ? null
-                              : Text(o.subtitle!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall),
-                          onTap: () =>
-                              Navigator.pop(context, _PickerResult(o.id)),
-                        );
-                      },
-                    ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, const _PickerResult(null)),
-          child: Text(widget.noneLabel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(AppLocalizations.of(context).aiProviderCancel),
-        ),
-      ],
     );
   }
 }
@@ -1001,6 +1690,19 @@ class _SearchPickerDialogState extends State<_SearchPickerDialog> {
 // ═══════════════════════════════════════════════════════════════════════════
 // Helpers nhãn dùng chung (routing + báo cáo "AI đang chạy")
 // ═══════════════════════════════════════════════════════════════════════════
+
+IconData _capabilityIconOf(AiRouteCapability cap) {
+  switch (cap) {
+    case AiRouteCapability.chat:
+      return Icons.chat_bubble_outline_rounded;
+    case AiRouteCapability.sttFile:
+      return Icons.graphic_eq_rounded;
+    case AiRouteCapability.translation:
+      return Icons.translate_rounded;
+    case AiRouteCapability.tts:
+      return Icons.record_voice_over_outlined;
+  }
+}
 
 String _capabilityLabelOf(AppLocalizations l10n, AiRouteCapability cap) {
   switch (cap) {
@@ -1018,8 +1720,6 @@ String _capabilityLabelOf(AppLocalizations l10n, AiRouteCapability cap) {
 String _routeModeLabelOf(
     BuildContext context, AppLocalizations l10n, AiRouteMode m) {
   switch (m) {
-    // Nhãn "Tự động" đi qua `uiText()` — không cần thêm khoá ARB cho 26
-    // locale, English fallback nằm trong catalog rule #5.
     case AiRouteMode.auto:
       return context.uiText('Tự động (theo mạng)');
     case AiRouteMode.offlineFirst:
@@ -1045,13 +1745,18 @@ String _localEngineLabelOf(BuildContext context, AiLocalEngineHint hint) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// API-SYNC-001 — đồng bộ cấu hình lên Firebase
+// API-SYNC-001 — đồng bộ cấu hình lên Firebase (Progressive Disclosure)
 // ═══════════════════════════════════════════════════════════════════════════
 
 class _CloudSyncSection extends StatelessWidget {
-  const _CloudSyncSection();
+  final bool expanded;
+  final VoidCallback onToggleExpanded;
 
-  /// Ghép câu trạng thái ở UI (rule vàng #5) — service chỉ trả enum + mốc.
+  const _CloudSyncSection({
+    required this.expanded,
+    required this.onToggleExpanded,
+  });
+
   String _statusText(BuildContext context, AiSettingsSyncStatus st) {
     switch (st.state) {
       case AiSettingsSyncState.idle:
@@ -1077,7 +1782,6 @@ class _CloudSyncSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final sync = AiSettingsCloudSync.instance;
     return ListenableBuilder(
       listenable: sync,
@@ -1085,79 +1789,133 @@ class _CloudSyncSection extends StatelessWidget {
         final st = sync.status;
         final busy = st.state == AiSettingsSyncState.syncing;
         final color = switch (st.state) {
-          AiSettingsSyncState.ok => Colors.green,
-          AiSettingsSyncState.error => Colors.red,
-          _ => theme.hintColor,
+          AiSettingsSyncState.ok => AppColors.success,
+          AiSettingsSyncState.error => AppColors.danger,
+          _ => AppColors.textMuted,
         };
-        return Card(
-          color: theme.colorScheme.surfaceContainerLow,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.cloud_sync_outlined,
-                        color: theme.colorScheme.primary),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        context.uiText('Đồng bộ cấu hình lên Firebase'),
-                        style: theme.textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.bold),
+        return AppleBentoCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                borderRadius: AppRadius.controlBorder,
+                onTap: onToggleExpanded,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: AppColors.accentRead.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.cloud_sync_outlined,
+                          color: AppColors.accentRead,
+                          size: 19,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.uiText('Đồng bộ cấu hình lên Firebase'),
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _statusText(context, st),
+                              style: TextStyle(
+                                color: color,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        expanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (expanded) ...[
+                const SizedBox(height: 10),
+                const Divider(height: 1, color: AppColors.borderSubtle),
+                const SizedBox(height: 10),
+                Text(
+                  context.uiText(
+                    'Đăng nhập là có sẵn cấu hình (provider, key, chế độ định tuyến) ở máy khác — không phải nhập lại. Chỉ lưu trong tài khoản của bạn.',
+                  ),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   context.uiText(
-                      'Đăng nhập là có sẵn cấu hình (provider, key, chế độ định tuyến) ở máy khác — không phải nhập lại. Chỉ lưu trong tài khoản của bạn.'),
-                  style: theme.textTheme.bodySmall,
+                    'Phạm vi đồng bộ: chỉ qua tài khoản đã đăng nhập (Firebase). '
+                    'Thứ tự ưu tiên kéo-thả được lưu cùng cấu hình. Chưa đăng '
+                    'nhập ⇒ chỉ lưu trên máy; app KHÔNG có đồng bộ xuyên thiết '
+                    'bị tự động.',
+                  ),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 11.5,
+                    height: 1.4,
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(
-                      busy
-                          ? Icons.sync
-                          : (st.state == AiSettingsSyncState.error
-                              ? Icons.error_outline
-                              : Icons.cloud_done_outlined),
-                      size: 16,
-                      color: color,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(_statusText(context, st),
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: color)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    TextButton.icon(
+                    OutlinedButton.icon(
                       onPressed: busy
                           ? null
                           : () => sync.syncNow(store: AiProviderStore.instance),
-                      icon: const Icon(Icons.cloud_upload_outlined),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.controlBorder,
+                        ),
+                      ),
+                      icon: const Icon(Icons.cloud_upload_outlined, size: 17),
                       label: Text(context.uiText('Đẩy lên Firebase')),
                     ),
-                    TextButton.icon(
+                    OutlinedButton.icon(
                       onPressed: busy
                           ? null
                           : () => sync.pullNow(store: AiProviderStore.instance),
-                      icon: const Icon(Icons.cloud_download_outlined),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.controlBorder,
+                        ),
+                      ),
+                      icon: const Icon(Icons.cloud_download_outlined, size: 17),
                       label: Text(context.uiText('Tải từ Firebase')),
                     ),
                   ],
                 ),
               ],
-            ),
+            ],
           ),
         );
       },
@@ -1166,7 +1924,7 @@ class _CloudSyncSection extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// API-DIAG-001 — "AI đang chạy hiện tại là gì" + chạy thử THẬT
+// API-DIAG-001 — Hero Bento "AI đang chạy hiện tại" + Chạy thử 1 chạm
 // ═══════════════════════════════════════════════════════════════════════════
 
 class _RuntimeReportSection extends StatefulWidget {
@@ -1183,73 +1941,118 @@ class _RuntimeReportSectionState extends State<_RuntimeReportSection> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final reports = buildAiRoutingReport(
       store: widget.store,
       network: AiConnectivityRouter.instance.kind,
     );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.monitor_heart_outlined,
-                    color: theme.colorScheme.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    context.uiText('AI đang chạy hiện tại'),
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
+    return AppleBentoCard(
+      accentTint: AppColors.accentPrimary,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.accentPrimary.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.monitor_heart_outlined,
+                  color: AppColors.accentPrimary,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.uiText('AI đang chạy hiện tại'),
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.uiText(
+                        'Báo cáo theo cấu hình thật đang chạy: năng lực nào đi API (provider + model nào), năng lực nào chạy trên máy. Bấm "Chạy thử" để gửi một request thật, rất nhỏ, tới đúng provider/model đó.',
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 11.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: AppColors.borderSubtle),
+          const SizedBox(height: 6),
+          ...reports.map((r) => _row(context, l10n, r)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: _running ? null : () => _probe(reports),
+                style: FilledButton.styleFrom(
+                  backgroundColor:
+                      AppColors.accentPrimary.withValues(alpha: 0.18),
+                  foregroundColor: AppColors.textPrimary,
+                  minimumSize: const Size(0, 40),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.controlBorder,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              context.uiText(
-                  'Báo cáo theo cấu hình thật đang chạy: năng lực nào đi API (provider + model nào), năng lực nào chạy trên máy. Bấm "Chạy thử" để gửi một request thật, rất nhỏ, tới đúng provider/model đó.'),
-              style: theme.textTheme.bodySmall,
-            ),
-            const Divider(),
-            ...reports.map((r) => _row(context, l10n, r)),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: _running ? null : () => _probe(reports),
-                  icon: _running
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.play_circle_outline),
-                  label: Text(context.uiText('Chạy thử tất cả')),
+                icon: _running
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.play_circle_outline_rounded, size: 18),
+                label: Text(
+                  context.uiText('Chạy thử tất cả'),
+                  style: const TextStyle(fontSize: 12.5),
                 ),
+              ),
+              if (_results.isNotEmpty)
                 TextButton.icon(
                   onPressed: () => setState(_results.clear),
-                  icon: const Icon(Icons.refresh),
-                  label: Text(context.uiText('Xoá kết quả thử')),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    foregroundColor: AppColors.textMuted,
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: Text(
+                    context.uiText('Xoá kết quả thử'),
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
-              ],
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   Widget _row(
       BuildContext context, AppLocalizations l10n, AiCapabilityReport r) {
-    final theme = Theme.of(context);
     final probe = _results[r.capability];
-    final warnColor = Colors.orange;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -1257,58 +2060,100 @@ class _RuntimeReportSectionState extends State<_RuntimeReportSection> {
         children: [
           Row(
             children: [
-              Expanded(
-                child: Text(_capabilityLabelOf(l10n, r.capability),
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontWeight: FontWeight.w600)),
+              Icon(
+                _capabilityIconOf(r.capability),
+                size: 15,
+                color: r.usesApi ? AppColors.success : AppColors.textMuted,
               ),
-              Text(
-                _routeModeLabelOf(context, l10n, r.effectiveMode),
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.hintColor),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  _capabilityLabelOf(l10n, r.capability),
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  _routeModeLabelOf(context, l10n, r.effectiveMode),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 2),
-          // Dòng chính: API · <provider> · <model>  |  trên máy: engine
-          Text(
-            r.usesApi
-                ? 'API · ${r.provider!.label} · ${r.model}'
-                : '${context.uiText("Trên máy")} · '
-                    '${_localEngineLabelOf(context, r.localEngine)}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: r.usesApi ? Colors.green.shade700 : null,
+          const SizedBox(height: 3),
+          Padding(
+            padding: const EdgeInsets.only(left: 22),
+            child: Text(
+              r.usesApi
+                  ? 'API · ${r.provider!.label} · ${r.model}'
+                  : '${context.uiText("Trên máy")} · '
+                      '${_localEngineLabelOf(context, r.localEngine)}',
+              style: TextStyle(
+                color: r.usesApi ? AppColors.success : AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: r.usesApi ? FontWeight.w600 : FontWeight.w400,
+              ),
             ),
           ),
           if (r.translationFallsBackToChatModel)
-            Text(
-              context.uiText(
-                  'Chưa chọn model dịch riêng ⇒ đang dùng chat model ở trên.'),
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.hintColor),
-            ),
-          if (r.warning != AiRouteWarning.none)
-            Text(
-              r.warning == AiRouteWarning.noProviderForCapability
-                  ? context.uiText(
-                      'Chưa có nhà cung cấp nào phục vụ năng lực này ⇒ sẽ chạy trên máy.')
-                  : context.uiText(
-                      'Provider chưa chọn model cho năng lực này ⇒ sẽ chạy trên máy.'),
-              style: theme.textTheme.bodySmall?.copyWith(color: warnColor),
-            ),
-          if (probe != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              _probeText(context, probe),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: switch (probe.status) {
-                  AiProbeStatus.ok => Colors.green,
-                  AiProbeStatus.failed => Colors.red,
-                  AiProbeStatus.skipped => theme.hintColor,
-                },
+            Padding(
+              padding: const EdgeInsets.only(left: 22, top: 2),
+              child: Text(
+                context.uiText(
+                  'Chưa chọn model dịch riêng ⇒ đang dùng chat model ở trên.',
+                ),
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 11,
+                ),
               ),
             ),
-          ],
+          if (r.warning != AiRouteWarning.none)
+            Padding(
+              padding: const EdgeInsets.only(left: 22, top: 2),
+              child: Text(
+                r.warning == AiRouteWarning.noProviderForCapability
+                    ? context.uiText(
+                        'Chưa có nhà cung cấp nào phục vụ năng lực này ⇒ sẽ chạy trên máy.',
+                      )
+                    : context.uiText(
+                        'Provider chưa chọn model cho năng lực này ⇒ sẽ chạy trên máy.',
+                      ),
+                style: const TextStyle(
+                  color: AppColors.warning,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          if (probe != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 22, top: 3),
+              child: Text(
+                _probeText(context, probe),
+                style: TextStyle(
+                  color: switch (probe.status) {
+                    AiProbeStatus.ok => AppColors.success,
+                    AiProbeStatus.failed => AppColors.danger,
+                    AiProbeStatus.skipped => AppColors.textMuted,
+                  },
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -1322,13 +2167,13 @@ class _RuntimeReportSectionState extends State<_RuntimeReportSection> {
             : context.uiText('Chưa thử: không có provider ⇒ chạy trên máy.');
       case AiProbeStatus.failed:
         final code = r.errorCode == null ? '' : ' · ${r.errorCode!.name}';
-        final detail =
-            r.errorDetail == null ? '' : ' · ${r.errorDetail}';
+        final detail = r.errorDetail == null ? '' : ' · ${r.errorDetail}';
         if (r.capability == AiRouteCapability.sttFile &&
             r.modelPresentInModelList == false) {
           return context.uiText(
-                  'LỖI: model chưa có trong danh sách của provider ⇒ bóc băng sẽ lỗi.')
-              + code;
+                'LỖI: model chưa có trong danh sách của provider ⇒ bóc băng sẽ lỗi.',
+              ) +
+              code;
         }
         return '${context.uiText("LỖI")}$code$detail';
       case AiProbeStatus.ok:
@@ -1366,7 +2211,7 @@ class _RuntimeReportSectionState extends State<_RuntimeReportSection> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Routing — khi nào dùng API, ưu tiên provider nào
+// Routing — khi nào dùng API, ưu tiên provider nào (Grouped Bento Cards)
 // ═══════════════════════════════════════════════════════════════════════════
 
 class _RoutingSection extends StatelessWidget {
@@ -1379,14 +2224,26 @@ class _RoutingSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l10n.aiRoutingTitle,
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        ...AiRouteCapability.values.map(
-          (cap) => _RoutingTile(capability: cap, store: store),
+        _SectionHeader(
+          icon: Icons.alt_route_rounded,
+          accent: AppColors.accentWrite,
+          title: l10n.aiRoutingTitle,
+        ),
+        const SizedBox(height: 10),
+        AppleBentoCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            children: [
+              for (int i = 0; i < AiRouteCapability.values.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, color: AppColors.borderSubtle),
+                _RoutingTile(
+                  capability: AiRouteCapability.values[i],
+                  store: store,
+                ),
+              ],
+            ],
+          ),
         ),
       ],
     );
@@ -1410,41 +2267,63 @@ class _RoutingTile extends StatelessWidget {
         store.enabledProviders.where((p) => p.supports(capability)).toList();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_capabilityLabel(l10n),
-              style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(
+                _capabilityIconOf(capability),
+                size: 16,
+                color: AppColors.accentWrite,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _capabilityLabel(l10n),
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Wrap(
-            spacing: 8,
+            spacing: 6,
+            runSpacing: 6,
             children: [
               for (final m in AiRouteMode.values)
                 ChoiceChip(
-                  label: Text(_modeLabel(context, l10n, m)),
+                  label: Text(
+                    _modeLabel(context, l10n, m),
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  visualDensity: VisualDensity.compact,
                   selected: mode == m,
                   onSelected: (_) => _setMode(m),
                 ),
             ],
           ),
-          // YT-AUDIT-06 (IN4-104): nói rõ "Tự động" đang thành cái gì trên
-          // máy này — người dùng không phải đoán.
           if (mode == AiRouteMode.auto)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
                 _autoModeHint(context),
-                style: const TextStyle(color: Colors.grey, fontSize: 11),
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 11.5,
+                ),
               ),
             ),
           if (mode != AiRouteMode.offlineOnly && candidates.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
-                  // MODEL-PICKER-001: danh sách provider cũng dài (cloud +
-                  // LAN + server nhà) ⇒ picker CÓ TÌM KIẾM, không bắt cuộn.
                   Expanded(
                     child: _ProviderPickerField(
                       label: l10n.aiRoutingProvider,
@@ -1470,9 +2349,6 @@ class _RoutingTile extends StatelessWidget {
 
   String _modeLabel(BuildContext context, AppLocalizations l10n, AiRouteMode m) {
     switch (m) {
-      // YT-AUDIT-06 (IN4-104): nhãn "Tự động" đi qua `uiText()` + English
-      // fallback trong `tool/legacy_ui_english_overrides.json` (không cần
-      // thêm khoá ARB mới cho 26 locale).
       case AiRouteMode.auto:
         return context.uiText('Tự động (theo mạng)');
       case AiRouteMode.offlineFirst:
@@ -1484,7 +2360,6 @@ class _RoutingTile extends StatelessWidget {
     }
   }
 
-  /// YT-AUDIT-06 (IN4-104): giải thích mode `auto` theo loại mạng hiện tại.
   String _autoModeHint(BuildContext context) {
     final kind = AiConnectivityRouter.instance.kind;
     return switch (kind) {

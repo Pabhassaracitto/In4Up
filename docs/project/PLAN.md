@@ -1487,3 +1487,314 @@ Package: `video_player: ^2.8.0` (Flutter official)
     251e (hai số đó đã bị nhánh khác dùng).
   - Còn lại: QA máy thật (clip A–B trên Android, "Tạo lời thoại" sau P0, tải
     FFmpeg trên Windows, huỷ giữa đường) + P3/P4 (card `AVTOOL-004/005`).
+
+### PLAN-048 — I4U Tab Video: A–B loop và luyện nghe bằng audio engine (VID-AB-001)
+- Nguồn: người sở hữu (2026-11-09, qua agent `arena/879a40d0-in4up`).
+- Trạng thái: doing — V1–V3 export-to-Listen code; pure and wiring tests added; Flutter CI xanh (run `42693444830`), device QA pending.
+- Milestone đề xuất: M2 — hoàn thiện học bằng video local.
+- Chi tiết: [`plans/PLAN-048-video-ab-audio-learning.md`](../plans/PLAN-048-video-ab-audio-learning.md).
+  A/B thủ công, lặp theo cue phụ đề, xuất đúng range qua Media Tools và có thể mở clip vào Tab Nghe; chưa tuyên bố realtime UltraTimeStretch cho video vì chưa có audio PCM integration path. V4 chờ feasibility spike và ADR nếu cần.
+- Lịch sử:
+  - 2026-11-09 | 12:44 UTC | created→doing | agent `arena/879a40d0-in4up` | triển khai A/B, lặp cue, export A/B action + tests; sandbox chưa có Flutter SDK.
+  - 2026-11-09 | 20:26 UTC | doing→doing | agent session `arena/afaff427-in4up` | nối follow-up export sang `PlayerProvider.loadSong` và Tab Nghe; title giữ video + timestamp clip; thêm wiring test, Flutter CI pending.
+  - 2026-11-09 | 20:36 UTC | doing→doing | agent session `arena/afaff427-in4up` | Flutter analyze/locale + video/A-B/media tests xanh tại run `42693444830`; QA Android/iOS vẫn pending.
+
+### PLAN-049 — Thư Viện Chung I4U (Great Library): thư viện cộng đồng audio · hình ảnh · từ vựng (GLIB-001..008)
+- Nguồn: người sở hữu (2026-11-15, qua agent `arena/a04e4405-in4up`) — ideation
+  [`docs/great_library_ideation_v1.md`](../great_library_ideation_v1.md) v1.2,
+  **6/6 quyết định D1–D6 LOCKED**.
+- Trạng thái: 🔨 **doing** (owner duyệt 2026-11-15; GLIB-001/002 code + test thuần, chờ CI).
+- Milestone đề xuất: nhánh milestone mới «Cộng đồng / Thư Viện Chung» — owner xếp khi duyệt.
+- Chi tiết: [`plans/PLAN-049-thu-vien-chung-i4u.md`](../plans/PLAN-049-thu-vien-chung-i4u.md);
+  kiến trúc: [ADR-0036](../adr/0036-thu-vien-chung-pack-storage-moderation.md)
+  (gói `.i4upack`, catalog Firestore REST, `PackStorageBackend` pluggable
+  Firebase→Supabase, moderation pending-first, admin in-app gate uid owner).
+- Tóm tắt: màn **Thư Viện Chung I4U** — duyệt/xem trước/tải pack **không cần
+  đăng nhập**, import thẳng vào Studio (Vocab→Vườn nhớ, Audio→Tab Nghe, Ảnh→
+  flashcard); P0 = khung pack + catalog + UI + import + **~22 pack seed EN→VI
+  do team soạn** (NGSL/NAWL + TTS bulk + LibriVox/Tatoeba/CC0); P1 = wizard
+  đóng góp (AI gợi ý metadata opt-in BYOK) + màn admin moderation.
+- Lịch sử:
+  - 2026-11-15 | created (proposed) | agent `arena/a04e4405-in4up` | PLAN-049 +
+    ADR-0036 + 8 card GLIB-001..008; chưa code, chờ owner duyệt.
+  - 2026-11-15 | proposed→doing | owner duyệt («Duyệt, hãy tiến hành»); agent
+    `arena/a04e4405-in4up` | GLIB-001 (pack_manifest + pack_file) + GLIB-002
+    (backend interface + Firebase REST + DownloadManager) code + 3 file test
+    thuần + bước CI `GLIB tests` trong app_analyze.yml. Chờ CI.
+  - 2026-11-15 | doing — CI 🟢 | agent `arena/a04e4405-in4up` | run
+    45074714897: analyze + GLIB tests xanh (run đầu 45073927840 đỏ 2 analyzer
+    ERROR: `storageBucket` String? + const-interpolation → sửa, verify() bắt
+    thêm ArchiveException khi giải nén vùng hỏng). GLIB-001/002 ✅ done.
+  - 2026-11-15 | doing — CI 🟢 run 45079525127 | agent `arena/a04e4405-in4up` |
+    GLIB-003 ✅ (code): catalog service (TTL cache + offline fallback) +
+    transport public (không cần token — D5) + schema/rules doc; owner deploy
+    rules theo `docs/great_library_firestore_schema.md` §4.
+  - 2026-11-23 | doing — CI 🟢 run 45182347010 | agent `arena/a04e4405-in4up` |
+    GLIB-005 ✅: PackImportService pack→Studio — schema data/ (vocab entries,
+    audio tracks+LRC, image items) + sinks thuần (route theo loại, chặn import
+    lặp cùng version, update additive giữ SM-2) + sinks production (Vocab→
+    VocabularyProvider fill-empty, Audio→audio_imports+LRC bind, Image→kho
+    vocabulary_images) + installed store (prefs) + nút Nhập vào Studio + chip
+    Có bản mới. Owner vẫn nợ deploy rules (§4 schema doc).
+  - 2026-11-23 | doing — CI 🟢 run 45226505832 | agent `arena/a04e4405-in4up` |
+    GLIB-004b ✅: preview nội dung theo loại (Vocab 20 thẻ + nghe thử TTS;
+    Audio tracks + LRC; Image grid) + GlCatalogFileCache persist catalog
+    snapshot ra đĩa (offline mở app vẫn có catalog cũ).
+  - 2026-11-23 | done — CI 🟢 run 45257255992 | agent `arena/a04e4405-in4up` |
+    GLIB-007 ✅ (P1): màn admin moderation — gate uid ∈ gl_config/admins,
+    state machine pending→published/rejected/hidden (reject/hide bắt buộc lý
+    do), màn hàng chờ + entry AppBar gate. 10 test thuần.
+  - 2026-11-23 | done — CI 🟢 run 45251116597 | agent `arena/a04e4405-in4up` |
+    GLIB-006 ✅ (P1): wizard đóng góp 3 bước + AI gợi ý metadata BYOK opt-in +
+    quota 10/tháng + màn Đóng góp của tôi (pending/published/rejected + lý do).
+    Luồng submit pin bằng service test (fake backend/transport).
+  - 2026-11-23 | done — CI 🟢 run 45231501777 | agent `arena/a04e4405-in4up` |
+    GLIB-008 ✅: seed pipeline `tool/great_library_seed/` — 22 pack .i4upack
+    theo ideation §9.3, đúng schema GLIB-001/005, validator 22/22 pass; v1
+    nội dung tự soạn CC0 + audio/ảnh placeholder (TTS bulk/LibriVox/ảnh CC0
+    thật thay lúc soạn máy chủ); seed_publish.py publish nội bộ. Chặn: owner
+    deploy rules §4 mới đọc catalog được.
+  - 2026-11-23 | doing — CI 🟢 run 45114987418 | agent `arena/a04e4405-in4up` |
+    GLIB-004 ✅: UI browse/search/lọc/sắp xếp + chi tiết pack + tải với
+    progress + entry Home/Quick Actions; i18n 19 key gl* qua ARB ×26 locale
+    (T2 hi/zh/zh_TW/si dịch native cùng PR); download store file (native) /
+    memory (web) pluggable; 14 test (controller + widget). Preview theo loại +
+    persist cache = GLIB-004b. Owner vẫn nợ deploy rules (§4 schema doc).
+### PLAN-050 — Beta 1.29.0: hub tổng hợp & kiểm thử 9 lane audit v1.28.0
+- Nguồn: người sở hữu (2026-11-12, qua agent `arena/60e35d65-in4up`).
+- Trạng thái: doing — hub mở, chờ 9 nhánh agent land.
+- Milestone đề xuất: M2 — ổn định bản phát hành 1.29.0.
+- Chi tiết: [`BETA-1.29.0.md`](BETA-1.29.0.md) + card `BETA-1.29.0` trong `KANBAN.md`.
+  - 9 lane / 30 issue Linear `PSRC-199…228` (audit v1.28.0): cabin · âm thanh–video ·
+    Đọc+PDF/OCR · bong bóng dịch · Web/YouTube Linux · VieNeu · tệp & "Mở bằng" ·
+    TTS hệ thống Android · Shadowing + UI Nói/Hiểu.
+  - Luồng: nhánh agent → **land vào `arena/60e35d65-in4up`** → CI + nghiệm thu máy →
+    chỉ khi xanh mới sang nhánh cha `arena/01a0251e-in4up` (251e) để phát hành 1.29.0.
+  - Cổng G0–G5 trong `BETA-1.29.0.md` §5; version giữ `1.28.0+28` tới G4 rồi bump một lần
+    `1.29.0+29`; tag beta `1.29.0-beta.N` là **prerelease**.
+- Lịch sử:
+  - 2026-11-12 | created→doing | agent `arena/60e35d65-in4up` | dựng hợp đồng land cho
+    9 agent, sửa `deploy-web.yml` (không auto-publish beta) + `build_final_complete.yml`
+    (tag beta ⇒ prerelease), thêm `scripts/beta/beta_board.sh`.
+
+### PLAN-051 — Beta 1.30.0: hợp nhất GLIB (Thư Viện Chung) vào dòng 1.29.2 và phát hành beta
+- Nguồn: người sở hữu (2026-11-24, qua agent `arena/395208ef-in4up`).
+- Trạng thái: doing — rebase tuyến tính xong, chờ CI + build 4 nền tảng.
+- Milestone: M2 — ổn định bản phát hành 1.30.0.
+- Chi tiết: card `REL-1.30.0-Beta` trong [`KANBAN.md`](KANBAN.md).
+  - Nhánh `arena/a04e4405-in4up` (GLIB-001…008b) được rebase **tuyến tính**
+    (0 merge commit) lên dòng 1.29.x; `pubspec` `1.29.2+31` → `1.30.0+32`.
+  - Trùng số tài liệu sau hợp nhất đã xử: ADR Thư Viện Chung `0031` → `0036`,
+    card Beta 1.29.0 `PLAN-049` → `PLAN-050` (card Thư Viện Chung giữ `PLAN-049`).
+- Lịch sử:
+  - 2026-11-24 | created→doing | agent `arena/395208ef-in4up` | rebase 166 commit,
+    gộp KANBAN/PLAN giữ cả hai phía, bump `1.30.0+32`, thêm pattern tag beta.
+
+### PLAN-052 — Beta 1.30.1: tiếp nhận sprint 4 (59b6e40a) tuyến tính vào nhánh phát hành
+- Nguồn: người sở hữu (2026-11-26, qua agent `arena/395208ef-in4up`).
+- Trạng thái: doing — đã tiếp nhận 4 commit, chờ CI + build 4 nền tảng.
+- Milestone: M2 — ổn định bản phát hành 1.30.1.
+- Chi tiết: card `REL-1.30.1-Beta` trong [`KANBAN.md`](KANBAN.md).
+  - 4 commit sprint 4 (`36b5ec2e`, `fd980fb9`, `8dfd7302`, `4efcab69`) được
+    cherry-pick tuyến tính (0 merge); `pubspec` `1.30.0+32` → `1.30.1+33`.
+  - Vì lịch sử đã viết lại ở 1.30.0, `rebase --onto` sẽ replay từ gốc ⇒ dùng
+    cách append + `cherry-pick -x` để giữ tuyến tính và truy vết nguồn commit.
+- Lịch sử:
+  - 2026-11-26 | created→doing | agent `arena/395208ef-in4up` | tiếp nhận 4 commit,
+    bump `1.30.1+33`, giữ nguyên tag/commit của 1.30.0.
+
+### PLAN-055 — Live Cabin: môi trường ngôn ngữ nghe, nhìn và ôn lại
+- Nguồn: người sở hữu (2026-11-29, qua agent `arena/bff364cb-in4up`).
+- Trạng thái: doing — bắt đầu P0; chưa hoàn thành hoặc nghiệm thu.
+- Milestone đề xuất: M2+ / M3.
+- Chi tiết: [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md) — bong bóng hai dòng vào/đích xanh tinh tế cho micro và hệ thống; ghép cặp thông minh, xem/nghe lại, nhập ghi âm và ôn tập theo pha. Phân biệt bong bóng trong app với overlay toàn hệ thống, chỉ hỗ trợ theo khả năng nền tảng.
+- Lịch sử:
+  - 2026-11-29 | created | agent `arena/bff364cb-in4up` | khảo sát Cabin hiện có; đề xuất P0–P3, kiểm thử và câu hỏi cần xác nhận; chưa triển khai.
+  - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | không phát thì ưu tiên ghi; khi phát có thể gián đoạn, đồng thời nghiên cứu tách TTS để vừa phát vừa ghi đủ (§3.4 PLAN-055).
+  - 2026-11-29 | proposed→proposed | người sở hữu qua agent `arena/bff364cb-in4up` | bổ sung tiết kiệm dung lượng khi dùng Cabin thường xuyên: ghi nhận cài đặt tắt WAV đã có, đề xuất lựa chọn lưu và quản lý dung lượng an toàn (PLAN-055 §5.1).
+  - 2026-11-29 | proposed→doing | người sở hữu qua agent `arena/bff364cb-in4up` | bắt đầu P0 một phần; theo dõi CABIN-BUBBLE-001, còn overlay micro và các pha tiếp theo.
+  - 2026-11-29 | doing→doing | agent `arena/bff364cb-in4up` | rebase 251e `a2ae9bb`, đổi ID PLAN-054→PLAN-055 tránh trùng; bổ sung overlay micro và review phiên ban đầu, còn các pha sau và QA.
+  - 2026-11-29 | 16:48 UTC | doing→doing | agent `arena/a8b63361-in4up` | tiếp nhận PLAN-055 từ PR #238 (`10019490`) bằng content-sync phần chênh so với 251e `5aa716fe` lên nền `051d56ab`; giữ cả lịch sử KANBAN và Tipiṭaka #242, không force-push/merge commit; PR kế tiếp chỉ rebase-and-merge, chờ CI mới và QA thiết bị.
+  - 2026-11-29 | 17:26 UTC | doing→doing | agent `arena/0596a382-in4up` | sau PR #243 (`88e82430`): nối snapshot câu Cabin sang Thuộc Lòng với anchor phiên/câu/mốc, giữ lịch ôn cũ; hàng đợi playback chặn load cũ phát sau dừng/chuyển câu; ADR-0053 + test hành vi, chờ CI/review/QA. Shadowing ghi âm và tách TTS còn mở.
+  - 2026-11-29 | 17:57 UTC | doing→doing | agent `arena/8f353863-in4up` | sau PR #244 (`f2c66992`): lưu từ/cụm vào VocabularyProvider với anchor Cabin, giữ 3 kỹ năng; bảo toàn endMs STT qua journal/edit/export và dùng khi lặp; gom thao tác phụ; ADR-0054 + 18 test mới, chờ CI/review/QA. Shadowing ghi âm, TTS isolation và low-storage còn mở.
+
+  - 2026-11-29 | 18:26 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: thêm ghi/nghe lại Cabin cục bộ tối đa 30 giây, reservation loại trừ live capture, teardown/xóa cache thuộc sở hữu; không STT/chấm điểm/lịch ôn. ADR-0055 + 23 test mới, chờ CI/review/QA; PLAN-055 chưa hoàn tất.
+  - 2026-11-29 | 18:34 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: bổ sung báo lỗi teardown native và test thứ 24; phân loại nhãn lastError runtime, generator legacy giữ nguyên lỗi stale baseline 1.006 override (đã tái hiện trên f2d3875), không phát sinh stale mới. CI mới chờ xác nhận.
+  - 2026-11-29 | 19:00 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: CI 46297437973 bắt lỗi thật createTemp (nhầm parent/prefix) và transition lifecycle của widget test; sửa root.createTemp(prefix), mô phỏng đủ inactive/hidden/paused. Bỏ trộn fake/real async zone gây treo test timer; chờ CI mới, không tuyên bố xanh.
+  - 2026-11-29 | 19:20 UTC | doing→doing | agent `arena/8f353863-in4up` | tiếp tục cùng nhánh theo owner; đọc PLAN-055 + PR #243/#244, content-sync code đã merge tới fbc9e8c (không merge commit/rebase/force-push). Union 4.177 mục i18n, giữ đủ dòng lịch sử cả hai phía và phục hồi phần đích từng làm rơi; ADR từ vựng 0054→0056 tránh trùng. merge-tree thử không xung đột, chờ CI cây kết hợp; không merge PR.
+  - 2026-11-29 | 19:22 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: nối highlight đúng occurrence từ Vocabulary về câu Cabin bằng snapshot/range UTF-16 kiểm biên grapheme; câu sửa hoặc metadata lỗi chỉ hiện chữ gốc, không đoán vị trí. ADR-0057 + 10 test hành vi/widget, chờ CI cây kết hợp; không merge, còn TTS/low-storage/cache/STT và QA thiết bị.
+  - 2026-11-29 | 19:28 UTC | doing→doing | agent `arena/8f353863-in4up` | sửa lỗi kế thừa size_guard.yml thiếu run block gây workflow failure 0 giây; thêm GH_TOKEN và truyền release tag qua env, không nhúng dữ liệu vào shell. Parse cả 15 YAML + bash -n xanh. Do file cùng được thêm từ nền cũ, sửa thật tạo add/add còn lại với đích fbc9e8c; không giấu lỗi, không force-push/merge PR. CI head mới tiếp tục.
+  - 2026-11-29 | 19:54 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: ADR-0058, WAV có buffer hữu hạn và lỗi sticky, recorder giữ cờ storageIncomplete tương thích JSON cũ, cảnh báo 8 locale và dừng live an toàn khi ghi lỗi. Thêm 12 test hành vi disk/PCM/journal/export; chờ CI, không nhận nghiệm thu thiết bị. Baseline legacy vẫn 1018 stale; không hạ guard. Chưa merge, TTS/cache/STT/QA còn mở.
+  - 2026-11-29 | 19:56 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: ADR-0059, lease chặn playback TtsService mới/pending suốt route luyện ghi âm, release sau teardown; epoch chặn repeat cũ. Cấp thư mục phiên nguyên tử tránh 2 begin cùng ID. Thêm 6 test policy/wiring/concurrent dirs; chờ CI. Không coi đây là lossless loopback hay QA native; không merge.
+  - 2026-11-29 | 19:59 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: ADR-0060, AudioConverter cấp scratch riêng nguyên tử và chỉ cleanup path có ownership, không dò tên _converted/_chunk để xóa. File session chặn overlap và loại kết quả native trả muộn sau cancel trước cache/LRC. Thêm 6 scratch + 2 mutex/cancel test; chờ CI. Không sweep cache chung, không nhận QA native, không merge.
+  - 2026-11-29 | 20:03 UTC | doing→doing | agent `arena/8f353863-in4up` | CI 46303423540 bắt test journal treo 30s: fake StreamConsumer chờ EOF trong khi IOSink.flush là barrier, không phải EOF. Đổi fake IOSink mô phỏng flush/close/done trực tiếp và kiểm đã close, giữ assertion lỗi sticky/export. Không đổi production để né test, chạy CI mới; các job analyze/web/knowledge/vocabulary đã qua, chưa nhận toàn bộ xanh.
+  - 2026-11-29 | 20:08 UTC | doing→doing | agent `arena/8f353863-in4up` | PR #246: siết chuẩn bị luyện ghi âm: sau Stop best-effort phải xác nhận stop cả 2 transport TTS không nuốt lỗi; lỗi native không cấp lease mở micro. Thêm 2 test delayed/failed stop và ownership lồng nhau (28 test mới tổng storage/TTS/STT đợt này). CI cũ chỉ đỏ test journal fake đã sửa a4bd4a5, chờ CI mới; không merge.
+  - 2026-11-29 | 20:09 UTC | doing→doing | agent `arena/8f353863-in4up` | phép hợp thử phát hiện 2 nhãn cảnh báo vừa append cuối JSON chạm hunk union cuối file từ đích. Chỉ chuyển vị trí 2 entry trong priority_native_pack, xác nhận mapping 4179×8 bằng nhau tuyệt đối và generated Dart không đổi; không xóa/đổi bản dịch nào. Giữ sửa thật size guard và không merge PR; CI code 01c3d13 đang chạy.
+  - 2026-11-29 | 20:16 UTC | doing→doing | agent `arena/8f353863-in4up` | CI 46304788044 trên code 01c3d13 XANH cả 4 job: full analyze/locale, toàn Cabin (26 test mới), file-session/mutex (2 test mới), knowledge/vocabulary/web. 46303912726 Nghe 19 job xanh; 46303723791 Đọc xanh; head ad231e2 chỉ đổi thứ tự JSON có mapping bằng tuyệt đối, web 46304900170/docs 46304900156 xanh. Native Android 46304788071 còn chạy; baseline legacy1018 không đổi, hợp thử còn đúng size_guard add/add. Không merge; QA thiết bị/lossless loopback và policy cache chưa chốt còn mở.
+  - 2026-11-29 | 20:27 UTC | doing→doing | agent `arena/8f353863-in4up` | owner chọn rebase nhánh hiện tại để xử lý conflict PR #246; rebase 18 commit từ f2c66992 lên target mới 01f352d (kế thừa PLAN-057 controls) không merge commit. Giữ size_guard YAML sửa đúng, listen workflow có test 5-slot mới; runtime lib/packages/test bằng cây hợp thử đã kiểm. Giữ mọi dòng không rỗng hai bản governance và mọi mapping i18n (union4190×8); ADR recording0055→0061 tránh trùng ADR controls đã vào đích. Chờ CI mới; force-with-lease khóa remote e937ce1 theo owner cho phép, không merge PR.
+
+### PLAN-053 — Linh vật AI In4Up: quản gia · gia sư · hướng dẫn dùng app (chat + giọng nói + mở nhanh)
+- Nguồn: người sở hữu (2026-11-25, qua agent `arena/4ad3035e-in4up`).
+- Trạng thái: doing — owner chốt DQ1–DQ5 (2026-11-25: Sara lá bồ đề · vi+en
+  trước · routing hiện có · duyệt P0); P0 (MASCOT-001+002) đang thi công.
+- Milestone đề xuất: M3 — lớp trợ lý AI nền tảng (phạm vi mới ngoài bàn giao M0–M2;
+  không đụng danh mục M3 cũ của Knowledge).
+- Chi tiết: [`plans/PLAN-053-linh-vat-ai-i4u.md`](../plans/PLAN-053-linh-vat-ai-i4u.md)
+  + [ADR-0041](../adr/0041-linh-vat-ai-assistant-overlay-intent-registry.md) (proposed)
+  + card `MASCOT-001..008` trong `KANBAN.md`.
+  - 3 vai trò: quản gia (chủ động từ dữ liệu thật — LearningActivityService/providers),
+    gia sư (theo ngữ cảnh tab, quiz dueWords, nối coach Hiểu), hướng dẫn dùng app
+    (tour + FAQ "cách làm X" offline).
+  - 2 hình thức: chat chữ (tái dùng AiServiceFacade) + hội thoại âm thanh
+    (SttServiceFacade → MascotVoiceLoop → TtsService, có barge-in, không tự TTS khi
+    audio đang phát).
+  - Mở nhanh: một registry hành động (nguồn sự thật cho palette + lệnh giọng + LLM)
+    + chỉ mục tìm kiếm hợp nhất (tools ~28 id + tab/mode + file/audio/video/Tipiṭaka/
+    từ điển/WordList) + cầu điều hướng mở rộng `ShellNavigationRequest`.
+  - Tái dùng tối đa facade/provider hiện có; KHÔNG đụng FFI UltraTimeStretch, KHÔNG
+    gộp SM-2, KHÔNG thêm dependency; i18n chrome T2 trong cùng PR từng card.
+- Lịch sử:
+  - 2026-11-25 | created | agent `arena/4ad3035e-in4up` | khảo sát shell/AI/STT/TTS/
+    voice_command/libraries/brand/governance ⇒ PLAN-053 + ADR-0041 + 8 card KANBAN
+    (proposed); chờ DQ1–DQ5 (tên, ngôn ngữ giọng, não mặc định, vị trí bong bóng,
+    duyệt P0).
+  - 2026-11-25 | created→doing | agent `arena/4ad3035e-in4up` | owner chốt DQ1–DQ5
+    (Sara lá bồ đề · vi+en trước · routing hiện có · P0 làm ngay) ⇒ thi công P0
+    (MASCOT-001+002): `lib/features/mascot/` (registry + search index + hub thuần
+    Dart), `ShellNavigationRequest` mở rộng, palette «Mở nhanh» trong main_shell,
+    i18n 9 chuỗi T2, test thuần `test/mascot/` + bước CI mới.
+  - 2026-11-25 | doing→doing | agent `arena/4ad3035e-in4up` | P0 qua 4 vòng CI:
+    3 lỗi compile (mất import foundation khi viết lại shell_navigation_request;
+    import sai cấp trong shell_action_hub; Text ambiguous trong palette khi
+    import material+localized_material) rồi 1 lỗi analyzer (KeyboardListener vs
+    Focus.onKeyEvent) — **app_analyze 🟢 run 45573131816**. Phát hiện BUG CÓ SẴN
+    của app: `_normalize` voice_command_parser lệch map dấu (to=65 vs from=67 ⇒
+    RangeError vòng 65 với MỌI chuỗi có dấu) do test mồ côi không nằm trong bước
+    CI nào — sửa cả mascot lẫn parser, đưa test về oracle.
+  - 2026-11-25 | doing→doing | agent `arena/4ad3035e-in4up` | thi công P1
+    (MASCOT-003+004): persona prompts + context builder (ngân sách 1200/500, cắt
+    biên câu) + reply parser ([[action:id]] chính, JSON fallback) + MascotController
+    (tái dùng AiServiceFacade, tự thực thi qua ShellActionHub) + bong bóng nổi
+    trong Stack body (autohide 12 s, prefs `mascot_bubble_visible_v1`) + chat
+    sheet (chip Ôn từ đến hạn/Mở AI Chat, nút Dừng khi streaming) + provider ở
+    main.dart sau facade; i18n 10 chuỗi T2 mới («Mở AI Chat»/«Gửi» dùng lại
+    catalog có sẵn); test thuần 3 file mới; giao thức chính đổi sang
+    directive-line (ghi nhận ở PLAN-053 §5).
+
+### PLAN-054 — Tối ưu I4U (Performance & Maintainability)
+- Nguồn: người sở hữu (2026-11-29, qua agent `arena/07736fef-in4up` — "Được hãy thực thi")
+- Trạng thái: doing (Phase 0 done — code + guards; Phase 1 done — code + audit + benchmark tool; Phase 2 split 5 màn hình lớn done)
+- Milestone đề xuất: M4 (tối ưu)
+- Chi tiết: kế hoạch đầy đủ ở [`docs/project/OPTIMIZATION_PLAN_I4U_v1.md`](OPTIMIZATION_PLAN_I4U_v1.md):
+  - **Phase 0 (done 2026-11-29):** gỡ 5 dependency/asset dư (`graphview`,
+    `device_preview`, `audio_service`, `audio_session`, `cupertino_icons`); refresh
+    README số liệu thực tế; CI guards (`docs_stats_guard.yml`, `size_guard.yml` +
+    `tool/refresh_readme_stats.py`, `tool/size_guard.py`, baseline
+    `tool/baseline_app_sizes.json`).
+  - **Phase 1 (đang làm 2026-11-29):** lazy-init startup 3 phase **done code**
+    (TextDevice/Soundlist/Dharma load + AI init + OCR probe chuyển lazy, choke
+    point trong facade); audit rebuild + virtualization 5 màn hình lớn **done**
+    ([OPTIMIZATION_PHASE1_AUDIT.md](OPTIMIZATION_PHASE1_AUDIT.md)); benchmark pack
+    i18n **tool sẵn** (`tool/i18n_pack_benchmark.dart`) — quyết định ADR chờ
+    baseline thực tế.
+  - **Phase 2 (done 2026-11-29):** split **5 màn hình lớn** (tách widget thuần,
+    rename class công khai, hành vi không đổi): yt_player 3.818→3.613,
+    main_shell 3.714→3.229, listen_mode 3.708→3.551, word_list 3.619→2.508,
+    write_studio 3.533→2.740 (tổng 18.382→15.641 dòng, ~15%); file widget mới:
+    `yt_player_widgets.dart`, `main_shell_workspace_widgets.dart`,
+    `listen_mode_control_widgets.dart`, `word_list_widgets.dart`,
+    `write_studio_widgets.dart`. còn lại: dependency quarterly review,
+    golden/widget/perf tests; coverage gate báo cáo.
+  - **Phase 3 (đề xuất):** Crashlytics/telemetry (cần owner); web/desktop parity.
+- Lịch sử:
+  - 2026-11-29 | created→doing | agent `arena/07736fef-in4up` | thi công Phase 0
+    xong (pubspec gỡ dep dư; README refresh; guards + 2 workflow; stats guard
+    `--check` exit 0). Chờ `flutter pub get` tái tạo lock + CI validate + nghiệm thu.
+
+### PLAN-059 — Đồng bộ «Hiệu ứng gương» về bảng màu Sara (Jade · Deep Ocean)
+- Nguồn: người sở hữu (2026-11-24, agent `arena/a8f06ada-in4up`): *«Hiện trạng tôi thấy hiệu
+  ứng gương có nhiều chỗ chưa được áp dụng. Và hãy tránh trường hợp gương sáng trùng chữ trắng.
+  Khung chat Sara tôi thấy gương xanh rất hài hoà, bạn có thể giúp tôi đồng bộ dạng này được
+  không (Kiểu chọn hiệu ứng gương sẽ được áp dụng đồng bộ dạng này)»*
+- Trạng thái: done (2026-11-24) — chờ nghiệm thu trên máy thật
+- Milestone: M4 (giao diện) · ADR: [`ADR-0064`](../adr/0064-unified-sara-jade-glass.md)
+- Phạm vi đã làm:
+  1. **Một bảng màu duy nhất** — `AppColors` nay là bảng Sara (`#06121E` nền · `#0B1B2B`
+     kính chìm · `#12283C` kính nổi · `#53D6BD` ngọc · `#F8F4EA` ngà · `#F4C95D` vàng Bodhi).
+     `mascot_chat_sheet.dart` + `mascot_palette.dart` alias về token, không còn mã màu chép tay.
+  2. **Chống «gương sáng trùng chữ trắng»** — `AppGlassTokens`: sàn `minAlpha = 0.84`,
+     `darken()` hạ sáng mọi màu nền về ≤ 0.06 luminance, vân sheen chuyển **xuống dưới**
+     `child` (bỏ `foregroundDecoration`). Đo tương phản nền trắng tinh: 8.3–10.9 : 1 (AAA).
+  3. **Đồng bộ mọi bề mặt** — AppBar / BottomNav / mode switch / header workspace / Drawer
+     thư viện / ~160 bottom sheet (`showAppGlassModalSheet`) / Tools overlay / MiniPlayer /
+     3 bong bóng nổi / trang Giọng đọc & engine / Nhà cung cấp AI / Quản lý Model AI / AI Chat /
+     pallet Sara. `AppTheme.dark({glass})` đổi cả theme ngay khi bật công tắc.
+  4. **Giữ luật an toàn** — không blur trong `ReadBottomDock` (`READ-TOOLBAR-001`) hay trên
+     `yt_player_screen`; `MiniPlayer` tắt blur khi app ẩn; tôn trọng `disableAnimations`.
+- Kiểm thử: `test/glass_sync_sara_jade_test.dart` (màu, sàn tối, đường đi của sheet, GPU).
+- i18n: 2 khoá mới trong `tool/priority_native_pack.json` (8 ngôn ngữ ưu tiên), sinh lại
+  `generated_priority_native_pack.dart`; README stats refresh.
+
+### PLAN-062 — Khẩu hình Linh vật Sara (Lip-Sync P0 & P1 — ADR-0065..0068)
+- Nguồn: người sở hữu (2026-11-30, qua agent `arena/b88f963c-in4up`)
+- Trạng thái: doing (S0 + P0 `LS-P0-1..LS-P0-6` + P1 `LS-P1-1..LS-P1-2` + 2 diện mạo Cậu bé tóc sen xong code + 11 suite test; chờ nghiệm thu máy thật)
+- Milestone đề xuất: M4 (linh vật học tập & phát âm trực quan)
+- Chi tiết: xem [`docs/plans/PLAN-062-lipsync-sara.md`](../plans/PLAN-062-lipsync-sara.md), [`docs/plans/PLAN-062-S0-audit.md`](../plans/PLAN-062-S0-audit.md) và các ADR `0065`–`0068`:
+  - **S0 (`LS-S0-1`)**: kiểm kê 6 engine TTS + 4 bề mặt gắn không đè nội dung, tu chính ADR-0041 D7 (`ADR-0065`).
+  - **P0 (`LS-P0-1..LS-P0-6`)**: schema `i4u.viseme.v1` 15 Viseme × 7 kênh cơ mặt + mặt cắt lưỡi–răng (`ADR-0066`), mapper âm vị EN (CMUdict/ARPAbet) + VI 6 thanh & âm đầu/vần/coda (`p/m`, `n/t/c`, `k/ng/nh`), bộ định thời 3 tầng A/B/C + đồng hồ `LipSyncClock` khóa `playbackEpoch` (barge-in ≤1 frame), renderer `R0-Vector` + 2 diện mạo Cậu bé tóc sen (`originLotusBoy` / `waterLotusBoy`) + 0 Ticker khi rảnh + thanh `PhonemeScrubber`, điều phối `TtsLipSyncCoordinator` + 3 công tắc ngữ cảnh độc lập (`chat=true`, `practice=true`, `reading=false` — `ADR-0068`), CLI `tools/gen_viseme_sidecar.dart` & Eval Gate tự động.
+  - **P1 (`LS-P1-1`, `LS-P1-2`)**: cue sóng thu âm `SaraMicVadCue` + thẻ replay khẩu hình mẫu `SaraTargetPhonemeReplay` tại âm lệch (kèm nhãn minh bạch ADR-0047, 0 đụng SM-2); Spike `S0-4` renderer `R1-3D` trên WebView sẵn có với giao thức **Push-Once Timeline** + cổng tải on-demand `MascotModelGate` (0 byte cài đặt gốc, hỏi xác nhận Wi-Fi/4G, khóa `<3 GB` RAM & Linux/Web, tự lùi nóng về `R0-Vector` — `ADR-0067`).
+- Lịch sử:
+  - 2026-11-30 | created→doing | agent `arena/b88f963c-in4up` | hoàn thành S0 + P0 (`LS-P0-1..6`) + P1 (`LS-P1-1..2`) + hợp nhất 2 diện mạo Cậu bé tóc sen (`d2e67b07`), i18n đủ 8 locale ưu tiên, rebase tuyến tính lên tip `arena/01a0251e-in4up`.
+
+### PLAN-063 — Beta 1.34.0: phát hành thử nghiệm khẩu hình Sara P0 & P1 trên nền 1.33.0
+- Nguồn: người sở hữu (2026-11-30 — *"Hãy rebase từ 251e sau đó tạo bản release beta với version phù hợp."*)
+- Trạng thái: done (rebase tuyến tính lên `1.33.0` + bump `1.34.0+37` + phát hành prerelease `1.34.0-Beta` 5/5 job 🟢)
+- Milestone đề xuất: Release Beta `1.34.0-Beta`
+- Chi tiết: rebase tuyến tính `arena/b88f963c-in4up` lên `1.33.0+36`, nâng MINOR lên `1.34.0+37` (`versionCode 36 → 37` để cài đè `1.33.0`/`1.32.0` trên Android), phát hành tag `1.34.0-Beta` (`prerelease: true` đủ 4 nền tảng + `SHA256SUMS.txt`, build `46546040344` 5/5 🟢).
+- Lịch sử:
+  - 2026-11-30 | created→done | agent `arena/b88f963c-in4up` | phát hành `1.34.0-Beta` 5/5 job 🟢, tiếp tục rebase lên `dce534f` (`PLAN-059`) để hợp nhất tuyến tính vào `251e`.
+
+
+### PLAN-064 — ML Kit: Auto ngôn ngữ và vòng học từ sách scan
+- Nguồn: owner (2026-12-03) — lưu khảo sát ML Kit và tiến hành đề xuất chốt;
+  có thể xuất prompt giao agent Arena khác làm cùng.
+- Trạng thái: doing — P1 Language Identification đã code + CI 6/6 xanh, chờ review/thiết bị;
+  P2/P3 đã triển khai trên cùng nhánh, CI host 6/6 xanh, chờ review/native QA;
+  GenAI chỉ lưu hướng optional, chưa bật.
+- Milestone đề xuất: M2 (Đọc/Hiểu/Nhớ); GenAI sau nghiệm thu pipeline nền.
+- Chi tiết: [PLAN-064](../plans/PLAN-064-mlkit-learning-pipeline.md),
+  [ADR-0074](../adr/0074-optional-mlkit-language-identification.md).
+- Card: `MLKIT-LANG-001`, `MLKIT-STUDY-001`, `MLKIT-SCRIPT-001`, `MLKIT-GENAI-001`.
+- Không đổi version/release, không thêm tab, không tự tải model lúc bootstrap,
+  không thay nguồn user đã chọn hoặc gửi cloud khi local thiếu hỗ trợ.
+- Lịch sử:
+  - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | owner yêu cầu lưu và tiến hành đề xuất.
+  - 2026-12-03 | 19:18 UTC | proposed→doing | agent `arena/2e233497-in4up` | P1 `dcb4357`, CI run 47183584788; lưu roadmap và hai prompt P2/P3.
+  - 2026-12-03 | 19:38 UTC | doing→doing | agent `arena/2e233497-in4up` | `96231be`, [CI 47185237985](https://github.com/Pabhassaracitto/In4Up/actions/runs/47185237985) xanh 6/6; cập nhật README theo bộ đo để Docs stats guard khớp. Chưa QA thiết bị, native build, dung lượng/pin.
+  - 2026-12-03 | 20:42 UTC | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu thực hiện hai prompt; `3008187`, `a34c3d5`: P2/P3 scripts + study snapshot/page provenance, ADR-0075, tests và reports. CI sau sửa test I/O đang chạy; chưa native build/binary delta/device QA, không release.
+  - 2026-12-03 | 20:57 UTC | doing→doing | agent `arena/2e233497-in4up` | P2/P3 `d3b2f72`: [CI 47199882887](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882887) **success 6/6**, Docs 47199882977 xanh; báo cáo MLKIT-SCRIPT/STUDY có schema/ma trận/test/native gates. Chưa native build/size/device/ADR review, không release.
+
+
+### Sara Action Reliability — bổ sung PLAN-053 (owner 2026-12-03)
+- Trạng thái: doing — SARA-ACTION-001, ADR-0076; chờ CI/review/QA thiết bị.
+- P1: executor trả kết quả thật, không báo mở PDF khi đã hủy; receipt theo
+  lượt chat, epoch stop/clear/close; command exact offline; nối playback sẵn có.
+- P2: lệnh có ngữ cảnh tài liệu (tên sách/trang/đoạn chọn) chỉ sau P1.
+- P3: khảo sát ML Kit Function Calling/Agent như backend optional, cần gate
+  thiết bị/AICore/ngôn ngữ/toolchain; không thêm dependency preview ở P1.
+- Lịch sử:
+  - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | owner chấp thuận khuyến nghị audit, bắt đầu P1; chưa release.
+
+- 2026-12-04 | 00:12 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara Action Reliability / SARA-ACTION-001: host CI 47232858650 xanh 6/6 tại `c716e731`; chưa đóng gate review/QA thiết bị, P2/P3 chưa triển khai.
+
+### Sara P2a — Mở lại PDF gần nhất (tiếp PLAN-053 / SARA-DOC-001)
+- Nguồn: owner 2026-12-03 yêu cầu tiếp tục sau PR #280.
+- Trạng thái: doing — code/test; chờ CI, review và QA thiết bị. ADR-0077.
+- P2a chỉ dùng PDF local có lần mở gần nhất trong RecentFilesService;
+  thiếu/hỏng/mơ hồ không tự chọn sách khác; viewer giữ identity/bookmark.
+- Phạm vi tiếp theo vẫn mở: phân giải tên sách, trang, trích đoạn và các thao
+  tác học theo nguồn. Không thêm ML Kit preview dependency ở P2a.
+- Lịch sử:
+  - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | bắt đầu P2a bằng command exact VI/EN và executor có cancellation/receipt; không tuyên bố đã xong toàn bộ P2.
+
+  - 2026-12-04 | 03:36 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara P2a / SARA-DOC-001: `19a2758`, app run 47258674697 xanh 6/6, Docs 47258674582 xanh; named-book/page/selected-text và native/device gates vẫn mở.

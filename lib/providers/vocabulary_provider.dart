@@ -43,6 +43,10 @@ class VocabularyProvider extends ChangeNotifier {
   String? _filterTopic;
   String? _filterLearningStatus;
 
+  /// TPI-LEARN-002 — lọc theo độ khó dùng chung (đánh ở Đọc/PDF/Web/
+  /// YouTube/Tipiṭaka đều đi qua `userDifficulty`).
+  DifficultyLevel? _filterDifficulty;
+
   final Set<String> _customLanguages = {};
   final Set<String> _customTopics = {};
 
@@ -84,6 +88,7 @@ class VocabularyProvider extends ChangeNotifier {
   String? get filterLanguage => _filterLanguage;
   String? get filterTopic => _filterTopic;
   String? get filterLearningStatus => _filterLearningStatus;
+  DifficultyLevel? get filterDifficulty => _filterDifficulty;
   String? get filterSource => _filterSource;
   String get searchQuery => _searchQuery;
 
@@ -163,6 +168,9 @@ class VocabularyProvider extends ChangeNotifier {
     }
     if (_filterTopic != null) {
       list = list.where((w) => w.topics.contains(_filterTopic)).toList();
+    }
+    if (_filterDifficulty != null) {
+      list = list.where((w) => w.userDifficulty == _filterDifficulty).toList();
     }
     if (_filterLearningStatus != null) {
       switch (_filterLearningStatus) {
@@ -383,6 +391,15 @@ class VocabularyProvider extends ChangeNotifier {
   }
 
   Future<void> forcePushAll() => _sync.pushAll();
+
+  /// PSRC-262 — chẩn đoán "từ đã lưu trên cloud có nhiều hơn đang hiển thị
+  /// không". Trả về số liệu best-effort (không ghi/xoá gì) để UI giải thích
+  /// cho người dùng và gợi ý "Đồng bộ lại toàn bộ" khi cloud có nhiều hơn.
+  Future<VocabSyncDiagnostic> inspectSyncCounts() => _sync.inspectCounts();
+
+  /// Số từ ĐANG ĐƯỢC HIỂN THỊ (sau lọc/tìm) — để UI đối chiếu với [total]
+  /// (tổng đã lưu cục bộ) khi người dùng thấy danh sách "ít hơn mong đợi".
+  int get displayedCount => displayedWords.length;
 
   Future<void> _saveWord(WordEntry w) async {
     try {
@@ -605,7 +622,14 @@ class VocabularyProvider extends ChangeNotifier {
     _filterLanguage = null;
     _filterTopic = null;
     _filterLearningStatus = null;
+    _filterDifficulty = null;
     _searchQuery = '';
+    notifyListeners();
+  }
+
+  /// Bật/tắt lọc theo một mức độ khó (gọi lại với mức đang bật ⇒ tắt).
+  void setFilterDifficulty(DifficultyLevel? level) {
+    _filterDifficulty = _filterDifficulty == level ? null : level;
     notifyListeners();
   }
 
@@ -1183,9 +1207,119 @@ class VocabularyProvider extends ChangeNotifier {
   bool hasWord(String word) => findByWord(word) != null;
 
   List<WordEntry> getDueForSkill(Skill skill) =>
-      _words.where((w) => w.isSkillDue(skill)).toList()
+      _words.where((w) => !w.isRetiredFromWidget && w.isSkillDue(skill)).toList()
         ..sort((a, b) =>
             a.skillDaysUntilDue(skill).compareTo(b.skillDaysUntilDue(skill)));
+
+  /// PLAN-054 (ADR-0048) — các từ người dùng đã đánh dấu «✓ Đã thuộc / Xong không ôn»
+  /// trên Widget màn hình chính (có thể khôi phục 1 chạm bất kỳ lúc nào).
+  List<WordEntry> get widgetRetiredWords =>
+      _words.where((w) => w.isRetiredFromWidget).toList()
+        ..sort((a, b) => b.widgetRetiredAt!.compareTo(a.widgetRetiredAt!));
+
+  /// PLAN-054 (ADR-0048) — áp dụng kết quả chấm nhanh từ Widget lên [entry].
+  ///
+  /// Bảo toàn Golden Rule #2:
+  /// - Tuyệt đối KHÔNG gộp 3 điểm và KHÔNG tự động chạm `listenData` (vì thao
+  ///   tác trên màn hình chính là đọc/nhớ nghĩa thị giác, chưa nghe âm thanh).
+  /// - Dùng chính `SkillReviewData.review(q)` → `SM2Algorithm.calculate()` chuẩn
+  ///   theo `ADR-0001`.
+  static bool applyWidgetOutcomeToEntry(
+    WordEntry entry, {
+    required String outcome,
+    DateTime? actedAt,
+  }) {
+    final ts = actedAt ?? DateTime.now();
+    switch (outcome) {
+      case 'again':
+        entry.widgetRetiredAt = null;
+        entry.understandData.review(1);
+        if (entry.readData.isDue) {
+          entry.readData.review(1);
+        }
+        entry.lastReviewed = ts;
+        entry.updatedAt = ts;
+        return true;
+      case 'later':
+        entry.understandData.review(4);
+        if (entry.readData.isDue) {
+          entry.readData.review(4);
+        }
+        entry.lastReviewed = ts;
+        entry.updatedAt = ts;
+        return true;
+      case 'mastered':
+        entry.widgetRetiredAt = ts;
+        entry.understandData.review(5);
+        entry.readData.review(5);
+        entry.lastReviewed = ts;
+        entry.updatedAt = ts;
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// Áp dụng 1 sự kiện chấm nhanh từ Widget (tra theo `id`, fallback theo `word`).
+  bool applyWidgetQuickOutcome(
+    String id, {
+    String? fallbackWord,
+    required String outcome,
+    DateTime? actedAt,
+  }) {
+    WordEntry? target = findById(id);
+    if (target == null && fallbackWord != null && fallbackWord.trim().isNotEmpty) {
+      target = findByWord(fallbackWord);
+    }
+    if (target == null) return false;
+    final ok = applyWidgetOutcomeToEntry(
+      target,
+      outcome: outcome,
+      actedAt: actedAt,
+    );
+    if (!ok) return false;
+    _saveWord(target);
+    _recordLearningEvent(target.word);
+    notifyListeners();
+    return true;
+  }
+
+  /// Khôi phục 1 từ đã đánh dấu «✓ Đã thuộc» trên Widget về hàng đợi nhắc ôn.
+  bool restoreWidgetRetiredWord(String id) {
+    final target = findById(id);
+    if (target == null || target.widgetRetiredAt == null) return false;
+    target.widgetRetiredAt = null;
+    target.updatedAt = DateTime.now();
+    _saveWord(target);
+    notifyListeners();
+    return true;
+  }
+
+  /// Khôi phục toàn bộ từ đã ẩn khỏi hàng đợi Widget.
+  int restoreAllWidgetRetiredWords() {
+    var count = 0;
+    final now = DateTime.now();
+    for (final w in _words) {
+      if (w.widgetRetiredAt != null) {
+        w.widgetRetiredAt = null;
+        w.updatedAt = now;
+        _saveWord(w);
+        count++;
+      }
+    }
+    if (count > 0) notifyListeners();
+    return count;
+  }
+
+  /// Ghi nhận tiếp xúc thị giác từ «Từ Đập Vào Mắt» (không nâng điểm SM-2).
+  void incrementWordGlance(String id, {int delta = 1}) {
+    if (delta <= 0) return;
+    final target = findById(id);
+    if (target == null) return;
+    target.glanceCount += delta;
+    _saveWord(target);
+    notifyListeners();
+  }
 
   List<WordEntry> weakest(Skill skill, {int count = 10}) =>
       (List<WordEntry>.from(_words)

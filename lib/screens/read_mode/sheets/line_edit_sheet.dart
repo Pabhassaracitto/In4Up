@@ -1,6 +1,7 @@
 // lib/screens/read_mode/sheets/line_edit_sheet.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -10,7 +11,7 @@ class LineEditSheet {
   LineEditSheet._();
 
   static void show(BuildContext context, int lineIndex) {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -259,7 +260,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                       child: Text(
                         'Nhấn Enter trong ô để tách thành nhiều dòng. '
                         'Bản dịch sẽ ghép theo thứ tự dòng tương ứng.',
-                        style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+                        style: TextStyle(fontSize: 11, color: Colors.grey[600]),
                       ),
                     ),
                   ],
@@ -294,7 +295,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                       onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.grey,
-                        side: BorderSide(color: Colors.grey[700]!),
+                        side: BorderSide(color: AppColors.textMuted!),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -311,7 +312,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                       label: const Text('Lưu'),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF2196F3),
-                        disabledBackgroundColor: Colors.grey[800],
+                        disabledBackgroundColor: AppColors.textMuted,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -335,10 +336,10 @@ class _LineEditSheetState extends State<_LineEditSheet> {
   // xác nhận hiển thị rõ nội dung dòng + cảnh báo không hoàn tác được.
   void _confirmDelete() {
     final preview = _contentCtrl.text.trim();
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: AppColors.surfaceModal,
         title: const Text('Xoá dòng?',
             style: TextStyle(color: Colors.white, fontSize: 16)),
         content: Column(
@@ -433,7 +434,7 @@ class _FieldLabel extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           hint,
-          style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
         ),
       ],
     );
@@ -478,7 +479,7 @@ class _EditField extends StatelessWidget {
         ),
         decoration: InputDecoration(
           hintText: context.uiText(hintText),
-          hintStyle: TextStyle(color: Colors.grey[700], fontSize: 13),
+          hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 13),
           border: InputBorder.none,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

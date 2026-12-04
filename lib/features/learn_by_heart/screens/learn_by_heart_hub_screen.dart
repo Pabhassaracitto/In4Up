@@ -1,6 +1,7 @@
 // lib/features/learn_by_heart/screens/learn_by_heart_hub_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
@@ -17,7 +18,12 @@ import 'item_editor_dialog.dart';
 import 'new_learning_screen.dart';
 
 class LearnByHeartHubScreen extends StatefulWidget {
-  const LearnByHeartHubScreen({super.key});
+  final bool embedded;
+
+  const LearnByHeartHubScreen({
+    super.key,
+    this.embedded = false,
+  });
 
   @override
   State<LearnByHeartHubScreen> createState() => _LearnByHeartHubScreenState();
@@ -150,14 +156,15 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
   }
 
   void _openSyncSheet(LearnByHeartProvider provider, LearnByHeartL10n l10n) {
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (sheetCtx) {
         return SafeArea(
+          top: false,
           child: Consumer<LearnByHeartProvider>(
             builder: (context, prov, _) => Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
@@ -196,7 +203,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                             _syncStatusLabel(l10n, status),
                             style: TextStyle(
                               color: _syncColor(status),
-                              fontSize: 10.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -315,14 +322,163 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     );
   }
 
+  List<Widget> _buildHeaderActions(LearnByHeartL10n l10n) {
+    return [
+      _buildSyncButton(l10n),
+      IconButton(
+        icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF4CAF50)),
+        tooltip: context.uiText('Thêm bài kinh mới'),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        onPressed: () => _openItemEditor(),
+      ),
+      PopupMenuButton<String>(
+        icon: const Icon(Icons.more_vert_rounded, color: Colors.white70),
+        color: const Color(0xFF1E293B),
+        onSelected: (val) {
+          if (val == 'reset') {
+            _confirmResetDefaults();
+          }
+        },
+        itemBuilder: (context) => [
+          const PopupMenuItem(
+            value: 'reset',
+            child: Row(
+              children: [
+                Icon(Icons.restart_alt_rounded, size: 18, color: Colors.orangeAccent),
+                SizedBox(width: 8),
+                Text('Khôi phục mẫu gốc', style: TextStyle(color: Colors.white)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = LearnByHeartL10n.of(context);
 
+    final content = Consumer<LearnByHeartProvider>(
+      builder: (context, provider, _) {
+        if (provider.isLoading) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
+          );
+        }
+
+        final filteredItems = provider.filteredItems;
+
+        return RefreshIndicator(
+          onRefresh: provider.loadData,
+          color: const Color(0xFF4CAF50),
+          backgroundColor: AppColors.glassCard,
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              // 1. Top Dashboard Stats & Quick SRS Action
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    widget.embedded ? 8 : 16,
+                    16,
+                    8,
+                  ),
+                  child: _buildHeroStatsCard(provider, l10n),
+                ),
+              ),
+
+              // 2. Search & Category Filter Section
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSearchBar(provider, l10n),
+                      const SizedBox(height: 12),
+                      _buildCategoryChips(provider, l10n),
+                      const SizedBox(height: 8),
+                      _buildStateFilterChips(provider, l10n),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 3. Items List
+              if (filteredItems.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildEmptyState(),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final item = filteredItems[index];
+                        return _buildItemCard(item, provider);
+                      },
+                      childCount: filteredItems.length,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (widget.embedded) {
+      return ColoredBox(
+        key: const Key('remember-embedded-learn-by-heart'),
+        color: AppColors.bgBase,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceElevated,
+                border: Border(
+                  bottom: BorderSide(color: AppColors.borderSubtle),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.auto_stories_rounded,
+                    color: Color(0xFF4CAF50),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.moduleTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  ..._buildHeaderActions(l10n),
+                ],
+              ),
+            ),
+            Expanded(child: content),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: const Color(0xFF080B1A),
+      backgroundColor: AppColors.bgBase,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.surfaceElevated,
         elevation: 0,
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -335,102 +491,9 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
             ),
           ],
         ),
-        actions: [
-          _buildSyncButton(l10n),
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF4CAF50)),
-            tooltip: 'Thêm bài kinh mới',
-            onPressed: () => _openItemEditor(),
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded, color: Colors.white70),
-            color: const Color(0xFF1E293B),
-            onSelected: (val) {
-              if (val == 'reset') {
-                _confirmResetDefaults();
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'reset',
-                child: Row(
-                  children: [
-                    Icon(Icons.restart_alt_rounded, size: 18, color: Colors.orangeAccent),
-                    SizedBox(width: 8),
-                    Text('Khôi phục mẫu gốc', style: TextStyle(color: Colors.white)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
+        actions: _buildHeaderActions(l10n),
       ),
-      body: Consumer<LearnByHeartProvider>(
-        builder: (context, provider, _) {
-          if (provider.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
-            );
-          }
-
-          final filteredItems = provider.filteredItems;
-
-          return RefreshIndicator(
-            onRefresh: provider.loadData,
-            color: const Color(0xFF4CAF50),
-            backgroundColor: const Color(0xFF1E293B),
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // 1. Top Dashboard Stats & Quick SRS Action
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: _buildHeroStatsCard(provider, l10n),
-                  ),
-                ),
-
-                // 2. Search & Category Filter Section
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildSearchBar(provider, l10n),
-                        const SizedBox(height: 12),
-                        _buildCategoryChips(provider, l10n),
-                        const SizedBox(height: 8),
-                        _buildStateFilterChips(provider, l10n),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // 3. Items List
-                if (filteredItems.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: _buildEmptyState(),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final item = filteredItems[index];
-                          return _buildItemCard(item, provider);
-                        },
-                        childCount: filteredItems.length,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
+      body: content,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openItemEditor(),
         backgroundColor: const Color(0xFF4CAF50),
@@ -596,7 +659,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
             label: Text(l10n.allCategories),
             selected: selectedCat == null,
             selectedColor: const Color(0xFF4CAF50).withValues(alpha: 0.25),
-            backgroundColor: const Color(0xFF1E293B),
+            backgroundColor: AppColors.glassCard,
             labelStyle: TextStyle(
               color: selectedCat == null ? const Color(0xFF81C784) : Colors.white70,
               fontSize: 11,
@@ -612,7 +675,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                 label: Text(cat.displayName),
                 selected: isSel,
                 selectedColor: cat.color.withValues(alpha: 0.25),
-                backgroundColor: const Color(0xFF1E293B),
+                backgroundColor: AppColors.glassCard,
                 labelStyle: TextStyle(
                   color: isSel ? cat.color : Colors.white70,
                   fontSize: 11,
@@ -641,7 +704,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
             backgroundColor: Colors.transparent,
             labelStyle: TextStyle(
               color: selectedState == null ? Colors.white : Colors.grey[400],
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: selectedState == null ? FontWeight.bold : FontWeight.normal,
             ),
             onSelected: (_) => provider.setStateFilter(null),
@@ -657,7 +720,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                 backgroundColor: Colors.transparent,
                 labelStyle: TextStyle(
                   color: isSel ? st.color : Colors.grey[400],
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
                 ),
                 onSelected: (_) => provider.setStateFilter(st),
@@ -676,7 +739,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF111827),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDue ? const Color(0xFF4CAF50).withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.06),
@@ -711,7 +774,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                       item.category.displayName,
                       style: TextStyle(
                         color: item.category.color,
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -727,7 +790,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                       state.displayName,
                       style: TextStyle(
                         color: state.color,
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -747,7 +810,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                           SizedBox(width: 3),
                           Text(
                             'Sẵn sàng test',
-                            style: TextStyle(color: Color(0xFFFFD54F), fontSize: 9.5, fontWeight: FontWeight.bold),
+                            style: TextStyle(color: Color(0xFFFFD54F), fontSize: 11, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -873,7 +936,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                   else if (item.nextReviewDate != null)
                     Text(
                       context.uiText('Ôn sau ${_formatDaysUntil(item.nextReviewDate!)}'),
-                      style: TextStyle(fontSize: 10.5, color: Colors.grey[400]),
+                      style: TextStyle(fontSize: 11, color: Colors.grey[400]),
                     ),
                 ],
               ),
@@ -912,10 +975,10 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
   }
 
   void _confirmDeleteItem(String id, LearnByHeartProvider provider) {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: AppColors.glassCard,
         title: const Text('Xác nhận xóa', style: TextStyle(color: Colors.white)),
         content: const Text('Bạn có chắc muốn xóa bài học này không? Tiến trình ôn tập sẽ bị mất.',
             style: TextStyle(color: Colors.white70)),
@@ -938,10 +1001,10 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
   }
 
   void _confirmResetDefaults() {
-    showDialog(
+    showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: AppColors.glassCard,
         title: const Text('Khôi phục dữ liệu mẫu', style: TextStyle(color: Colors.white)),
         content: const Text(
           'Hành động này sẽ nạp lại toàn bộ 10 Kệ Pháp Cú và các bài kinh tụng chuẩn mẫu ban đầu. Bạn có muốn tiếp tục không?',
@@ -989,7 +1052,7 @@ class _MiniStatPill extends StatelessWidget {
         context.uiText('$label: $value'),
         style: TextStyle(
           color: color,
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
       ),

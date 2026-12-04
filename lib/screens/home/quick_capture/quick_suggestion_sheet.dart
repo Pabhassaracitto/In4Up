@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
 import '../../../features/tts/tts_service.dart';
@@ -25,15 +26,18 @@ class QuickSuggestionSheet extends StatefulWidget {
   const QuickSuggestionSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+    return showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => const QuickSuggestionSheet(),
+      builder: (_) => const SafeArea(
+        top: false,
+        child: QuickSuggestionSheet(),
+      ),
     );
   }
 
@@ -75,10 +79,9 @@ class _QuickSuggestionSheetState extends State<QuickSuggestionSheet> {
     }
     final language = suggestion.entry.language.trim();
     try {
-      _tts.configure(language: language.isEmpty ? 'auto' : language);
       _speaking = true;
       if (mounted) setState(() {});
-      await _tts.speak(suggestion.word);
+      await _tts.speak(suggestion.word, language: language.isEmpty ? 'auto' : language);
     } catch (_) {
       // TTS không khả dụng (thiếu model Piper / engine máy) — im lặng bỏ qua,
       // word/IPA/nghĩa vẫn hiện đủ.

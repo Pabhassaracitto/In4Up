@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="cabin_audio_channel">即時傳譯音訊</string>
+    <string name="cabin_audio_notification_title">即時傳譯正在擷取系統音訊</string>
+    <string name="cabin_audio_notification_body">點選停止以結束擷取。</string>
+    <string name="cabin_audio_stop">停止</string>
+    <string name="cabin_caption_collapse">收合字幕</string>
+    <string name="cabin_caption_expand">展開字幕</string>
+    <string name="cabin_audio_headless_body">正在錄音（未翻譯）。點選「繼續」以繼續擷取。</string>
+    <string name="cabin_audio_resume_action">繼續擷取</string>
+    <string name="cabin_audio_open_app">重新開啟應用程式</string>
+</resources>

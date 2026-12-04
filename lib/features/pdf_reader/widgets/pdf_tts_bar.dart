@@ -11,11 +11,19 @@
 // qua catalog, nên chỉ import shim.
 import 'dart:async';
 
+import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
+import 'package:in4up/features/tts/reader_voice_preference.dart';
+
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 
+import '../../mascot/mascot_bubble_visibility.dart';
+import '../../mascot/lipsync/services/mascot_lip_sync_settings.dart';
+import '../../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import '../../ocr/ocr_service.dart';
 import '../pdf_reader_controller.dart';
+import '../services/reader_speed.dart';
 import 'pdf_ocr_sheet.dart';
 
 class PdfTtsBar extends StatelessWidget {
@@ -38,6 +46,7 @@ class PdfTtsBar extends StatelessWidget {
     final paused = controller.ttsState == PdfTtsState.paused;
     final loading = controller.ttsState == PdfTtsState.loading;
     final active = controller.isReadingActive;
+    final compactWidth = MediaQuery.sizeOf(context).width < 400;
 
     return Container(
       padding: EdgeInsets.only(
@@ -47,9 +56,9 @@ class PdfTtsBar extends StatelessWidget {
         bottom: MediaQuery.of(context).padding.bottom + 8,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1117),
+        color: AppColors.surfaceElevated,
         border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
+          top: BorderSide(color: AppColors.borderSubtle),
         ),
       ),
       child: Row(
@@ -72,11 +81,13 @@ class PdfTtsBar extends StatelessWidget {
             ),
             const SizedBox(width: 10),
           ],
+          const SaraInlineDockedSlot(),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (active) const ReaderPlaybackLabel(TtsReader.pdf),
                 Text(_statusLabel(context, playing, paused, active),
                     style: TextStyle(color: Colors.grey[400], fontSize: 11)),
                 const SizedBox(height: 5),
@@ -117,18 +128,20 @@ class PdfTtsBar extends StatelessWidget {
             ),
             const SizedBox(width: 4),
           ],
-          _BarBtn(
-            icon: Icons.skip_previous_rounded,
-            tooltip: context.uiText('Trang trước'),
-            onTap: controller.currentPage > 0
-                ? () {
-                    onUserInteraction?.call();
-                    HapticFeedback.selectionClick();
-                    controller.previousPage();
-                  }
-                : null,
-          ),
-          const SizedBox(width: 4),
+          if (!compactWidth) ...[
+            _BarBtn(
+              icon: Icons.skip_previous_rounded,
+              tooltip: context.uiText('Trang trước'),
+              onTap: controller.currentPage > 0
+                  ? () {
+                      onUserInteraction?.call();
+                      HapticFeedback.selectionClick();
+                      controller.previousPage();
+                    }
+                  : null,
+            ),
+            const SizedBox(width: 4),
+          ],
           _BarBtn(
             icon: Icons.undo_rounded,
             tooltip: context.uiText('Câu trước'),
@@ -211,33 +224,73 @@ class PdfTtsBar extends StatelessWidget {
                   }
                 : null,
           ),
-          const SizedBox(width: 4),
-          _BarBtn(
-            icon: Icons.skip_next_rounded,
-            tooltip: context.uiText('Trang kế'),
-            onTap: controller.currentPage < controller.totalPages - 1
-                ? () {
-                    onUserInteraction?.call();
-                    HapticFeedback.selectionClick();
-                    controller.nextPage();
-                  }
-                : null,
-          ),
+          if (!compactWidth) ...[
+            const SizedBox(width: 4),
+            _BarBtn(
+              icon: Icons.skip_next_rounded,
+              tooltip: context.uiText('Trang kế'),
+              onTap: controller.currentPage < controller.totalPages - 1
+                  ? () {
+                      onUserInteraction?.call();
+                      HapticFeedback.selectionClick();
+                      controller.nextPage();
+                    }
+                  : null,
+            ),
+          ],
           const SizedBox(width: 6),
-          // Auto-advance trang — đọc liên tục như audiobook.
-          _BarBtn(
-            icon: controller.ttsAutoAdvance
-                ? Icons.auto_awesome_motion_rounded
-                : Icons.radio_button_unchecked_rounded,
-            tooltip: context.uiText('Tự lật trang khi đọc xong'),
-            active: controller.ttsAutoAdvance,
-            onTap: () {
-              onUserInteraction?.call();
-              HapticFeedback.selectionClick();
-              controller.setTtsAutoAdvance(!controller.ttsAutoAdvance);
+          PopupMenuButton<int>(
+            icon: const Icon(Icons.tune, color: Colors.white70),
+            onSelected: (value) {
+              if (value == 0) {
+                controller.toggleKaraoke();
+              } else if (value == 1) {
+                controller.toggleFollow();
+              } else if (value == 2) {
+                MascotLipSyncSettings.instance.setReadingEnabled(
+                  !MascotLipSyncSettings.instance.readingEnabled,
+                );
+              } else if (value == 3) {
+                controller.setTtsAutoAdvance(!controller.ttsAutoAdvance);
+              }
             },
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem(value: 0,
+                checked: controller.followPolicy.karaoke,
+                child: Text(context.uiText('Đánh dấu câu đang đọc'))),
+              CheckedPopupMenuItem(value: 1,
+                checked: controller.followPolicy.autoScroll,
+                child: Text(context.uiText('Tự cuộn theo câu đọc'))),
+              if (compactWidth)
+                CheckedPopupMenuItem(
+                  value: 3,
+                  checked: controller.ttsAutoAdvance,
+                  child: Text(context.uiText('Tự lật trang khi đọc xong')),
+                ),
+              if (MascotBubbleVisibility.instance.visible)
+                CheckedPopupMenuItem(
+                  value: 2,
+                  checked: MascotLipSyncSettings.instance.readingEnabled,
+                  child: Text(context.uiText('Hiện khẩu hình Sara khi đọc')),
+                ),
+            ],
           ),
-          const SizedBox(width: 4),
+          // Auto-advance trang — đọc liên tục như audiobook (ở màn hẹp < 400 dp nằm trong menu tune).
+          if (!compactWidth) ...[
+            _BarBtn(
+              icon: controller.ttsAutoAdvance
+                  ? Icons.auto_awesome_motion_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              tooltip: context.uiText('Tự lật trang khi đọc xong'),
+              active: controller.ttsAutoAdvance,
+              onTap: () {
+                onUserInteraction?.call();
+                HapticFeedback.selectionClick();
+                controller.setTtsAutoAdvance(!controller.ttsAutoAdvance);
+              },
+            ),
+            const SizedBox(width: 4),
+          ],
           GestureDetector(
             onTap: () {
               onUserInteraction?.call();
@@ -250,7 +303,7 @@ class PdfTtsBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                context.uiText('${controller.ttsSpeed.toStringAsFixed(1)}x'),
+                context.uiText(readerSpeedLabel(controller.ttsSpeed)),
                 style: const TextStyle(
                   color: Colors.white70,
                   fontSize: 12,
@@ -346,7 +399,7 @@ class _BarBtn extends StatelessWidget {
             icon,
             size: 19,
             color: onTap == null
-                ? Colors.grey[700]
+                ? AppColors.textMuted
                 : (active ? const Color(0xFF64B5F6) : Colors.white70),
           ),
         ),
@@ -359,14 +412,17 @@ class _BarBtn extends StatelessWidget {
 /// hay dùng khi đang cầm điện thoại một tay.
 class TtsSpeedPickerSheet {
   static Future<void> show(BuildContext context, PdfReaderController controller) =>
-      showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: const Color(0xFF1A1A2E),
-        shape: const RoundedRectangleBorder(
+      showAppGlassModalSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.surfaceModal,
+      shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
-        builder: (_) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        builder: (_) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -419,5 +475,6 @@ class TtsSpeedPickerSheet {
             ],
           ),
         ),
-      );
+      ),
+    );
 }

@@ -5,22 +5,23 @@
 //
 // Khi chọn bất kỳ văn bản nào → load vào TextProvider → đóng drawer
 
-import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../features/ocr/ocr_flow.dart';
 import '../features/ocr/ocr_service.dart';
-import '../features/pdf_reader/pdf_reader_screen.dart';
 import '../features/youtube/youtube_explorer_screen.dart';
 import '../providers/text_provider.dart';
 import '../services/text_library_service.dart';
-//news
 import 'read_mode/models/recent_file.dart';
 import 'read_mode/services/recent_files_service.dart';
+import 'read_mode/services/unified_read_import_service.dart';
+import 'read_mode/widgets/library_screen.dart';
 import 'text_library/local_text_entry_dialog.dart';
 import 'text_library/text_entry_dialog.dart';
 
@@ -63,28 +64,35 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-SYNC-001: drawer dùng chung khung kính Sara (jade + đại dương);
+    // tắt gương ⇒ nền `AppColors.surfaceModal` đặc như cũ.
     return Drawer(
-      backgroundColor: const Color(0xFF0D1520),
-      child: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildTabBar(),
-            Expanded(
-              child: TabBarView(
-                controller: _tabCtrl,
-                children: [
-                  _LocalTab(onClose: () => Navigator.pop(context)),
-                  _CloudTab(
-                    searchQuery: _searchQuery,
-                    onSearchChanged: (q) => setState(() => _searchQuery = q),
-                    onClose: () => Navigator.pop(context),
-                  ),
-                ],
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(),
+      elevation: 0,
+      child: AppGlassDrawerSurface(
+        isLeft: widget.isLeft,
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              _buildTabBar(),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabCtrl,
+                  children: [
+                    _LocalTab(onClose: () => Navigator.pop(context)),
+                    _CloudTab(
+                      searchQuery: _searchQuery,
+                      onSearchChanged: (q) => setState(() => _searchQuery = q),
+                      onClose: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            _buildFooter(),
-          ],
+              _buildFooter(),
+            ],
+          ),
         ),
       ),
     );
@@ -96,10 +104,13 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
+          // GLASS-SYNC-001: cùng quầng ngọc bích với drawer âm thanh.
           colors: [
-            Color(0xFF2196F3).withValues(alpha: 0.15),
+            AppColors.jade.withValues(alpha: 0.16),
+            AppColors.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
+          stops: const [0.0, 0.55, 1.0],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -109,11 +120,14 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Color(0xFF2196F3).withValues(alpha: 0.2),
+              color: AppColors.jade.withValues(alpha: 0.20),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.jade.withValues(alpha: 0.30),
+              ),
             ),
             child:
-                const Icon(Icons.menu_book, color: Color(0xFF2196F3), size: 22),
+                const Icon(Icons.menu_book, color: AppColors.jade, size: 22),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -133,6 +147,24 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
                   style: TextStyle(color: Colors.grey, fontSize: 11),
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            key: const Key('text-drawer-open-full-library'),
+            tooltip: context.uiText('Mở Thư viện đọc đầy đủ'),
+            onPressed: () {
+              final nav = Navigator.of(context);
+              nav.pop();
+              nav.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ReadLibraryScreen(showBackButton: true),
+                ),
+              );
+            },
+            icon: const Icon(
+              Icons.open_in_full_rounded,
+              color: Color(0xFF64B5F6),
+              size: 19,
             ),
           ),
         ],
@@ -202,13 +234,13 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          Icon(Icons.swipe, size: 14, color: Colors.grey[700]),
+          Icon(Icons.swipe, size: 14, color: AppColors.textMuted),
           const SizedBox(width: 6),
           Text(
             widget.isLeft
                 ? 'Vuốt từ cạnh trái để mở'
                 : 'Vuốt từ cạnh phải để mở',
-            style: TextStyle(color: Colors.grey[700], fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
         ],
       ),
@@ -238,10 +270,26 @@ class _LocalTab extends StatelessWidget {
                       final compact = constraints.maxWidth < 430;
                       final tiles = [
                         _ActionButton(
-                          icon: Icons.upload_file,
-                          label: 'Import',
+                          icon: Icons.upload_file_rounded,
+                          label: 'Chọn tệp',
                           color: const Color(0xFF2196F3),
-                          onTap: () => _importTextFile(context),
+                          onTap: () => _importUnifiedDocument(context),
+                        ),
+                        _ActionButton(
+                          icon: Icons.local_library_outlined,
+                          label: 'Thư viện đọc',
+                          color: const Color(0xFF42A5F5),
+                          onTap: () {
+                            final nav = Navigator.of(context);
+                            onClose();
+                            nav.push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const ReadLibraryScreen(
+                                  showBackButton: true,
+                                ),
+                              ),
+                            );
+                          },
                         ),
                         _ActionButton(
                           icon: Icons.content_paste_rounded,
@@ -363,28 +411,12 @@ class _LocalTab extends StatelessWidget {
   }
 
   Future<void> _importPdfFile(BuildContext context) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf'],
+    await UnifiedReadImportService.instance.pickAndImportDocument(
+      context,
+      allowedExtensions: const ['pdf'],
+      forceAskPdfIntent: true,
+      onBeforeNavigateOrLoad: onClose,
     );
-    if (result == null || result.files.single.path == null) return;
-
-    final path = result.files.single.path!;
-    if (!context.mounted) return;
-
-    // ★ THÊM: Lưu vào recent trước khi navigate
-    final file = RecentFile.fromLocalPdf(path);
-    await RecentFilesService().addOrUpdate(file);
-
-    if (context.mounted) {
-      onClose();
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PdfReaderScreen(pdfPath: path),
-        ),
-      );
-    }
   }
 
   /// OCR: ảnh trang sách / sách scan → văn bản (ADR-0009 · KANBAN OCR-001).
@@ -399,40 +431,12 @@ class _LocalTab extends StatelessWidget {
     onClose();
   }
 
-  Future<void> _importTextFile(BuildContext context) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const [
-        'txt', 'lrc', 'srt', 'md', 'markdown', 'json', 'docx',
-      ],
+  Future<void> _importUnifiedDocument(BuildContext context) async {
+    await UnifiedReadImportService.instance.pickAndImportDocument(
+      context,
+      allowedExtensions: kUnifiedReadExtensions,
+      onBeforeNavigateOrLoad: onClose,
     );
-    if (result == null || result.files.single.path == null) return;
-
-    final path = result.files.single.path!;
-    if (!context.mounted) return;
-
-    final tp = context.read<TextProvider>();
-    final loaded = await tp.loadTextFile(path);
-    if (!loaded && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Không đọc được file — .doc cũ vui lòng lưu lại .docx hoặc .txt',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    if (context.mounted) {
-      final file = RecentFile.fromLocalText(path).copyWith(
-        totalLines: tp.lines.length,
-      );
-      await RecentFilesService().addOrUpdate(file);
-    }
-
-    onClose();
   }
 
   bool _isFirebaseLoggedInSafe() {
@@ -627,13 +631,12 @@ class _LocalTab extends StatelessWidget {
       return;
     }
 
-    final selected = await showModalBottomSheet<TextLibraryEntry>(
+    final selected = await showAppGlassModalSheet<TextLibraryEntry>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
-      backgroundColor: const Color(0xFF0D1520),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (sheetCtx) => SafeArea(
+        top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: Column(
@@ -680,8 +683,7 @@ class _LocalTab extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      ));
 
     if (selected == null || !context.mounted) return;
 
@@ -869,7 +871,7 @@ class _CloudTabState extends State<_CloudTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0D1520),
+        backgroundColor: AppColors.surfaceModal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Xoá văn bản?',
             style: TextStyle(color: Colors.white, fontSize: 16)),
@@ -1187,7 +1189,7 @@ class _CloudEntryCard extends StatelessWidget {
                                 entry.category!,
                                 style: const TextStyle(
                                   color: Color(0xFF9C8FFF),
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -1429,7 +1431,7 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 44, color: Colors.grey[700]),
+            Icon(icon, size: 44, color: AppColors.textMuted),
             const SizedBox(height: 14),
             Text(
               title,
@@ -1442,7 +1444,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: TextStyle(color: Colors.grey[700], fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               textAlign: TextAlign.center,
             ),
             if (action != null) ...[

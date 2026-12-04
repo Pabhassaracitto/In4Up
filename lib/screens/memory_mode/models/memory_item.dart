@@ -69,6 +69,9 @@ class MemoryItem {
   });
 
   // ==================== COMPUTED PROPERTIES ====================
+  /// ADR-0069 · PLAN-063 (P2.2) — thẻ có đính đường dẫn âm thanh người thật gốc.
+  bool get hasAudioClip => (audioPath ?? '').trim().isNotEmpty;
+
   bool get needsReview {
     if (nextReviewAt == null) return true;
     return DateTime.now().isAfter(nextReviewAt!);
@@ -123,8 +126,11 @@ class MemoryItem {
   }
 
   // ==================== VISUAL PROPERTIES ====================
+  /// ADR-0069 (D4): sàn chữ động >= 12.0sp (trên ngưỡng cứng 11.0sp toàn repo)
+  /// kể cả khi từ đã ở giai đoạn [MemoryStage.bloom] và [urgencyScore] = 0.
   double getFontSize(double baseFontSize) {
-    return baseFontSize * stage.fontScale * (0.85 + urgencyScore * 0.3);
+    return (baseFontSize * stage.fontScale * (0.85 + urgencyScore * 0.3))
+        .clamp(12.0, 28.0);
   }
 
   Color get displayColor {
@@ -302,6 +308,9 @@ class MemoryItem {
   }
 
   MemoryItem _copyWith({
+    String? meaning,
+    String? phonetic,
+    String? example,
     MemoryStage? stage,
     int? correctCount,
     int? totalReviews,
@@ -317,9 +326,9 @@ class MemoryItem {
     return MemoryItem(
       id: id,
       word: word,
-      meaning: meaning,
-      phonetic: phonetic,
-      example: example,
+      meaning: meaning ?? this.meaning,
+      phonetic: phonetic ?? this.phonetic,
+      example: example ?? this.example,
       context: context,
       imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
       imageUrl2: clearImageUrl2 ? null : (imageUrl2 ?? this.imageUrl2),
@@ -342,6 +351,10 @@ class MemoryItem {
     );
   }
 
+  /// Update card text without changing review history or media.
+  MemoryItem withDetails({required String meaning, required String phonetic, required String example}) =>
+      _copyWith(meaning: meaning, phonetic: phonetic, example: example);
+
   /// LOTTIE-001 — đổi/bỏ minh họa của thẻ (null = bỏ hẳn).
   MemoryItem withImageUrl(String? url) =>
       _copyWith(imageUrl: url, clearImageUrl: url == null || url.trim().isEmpty);
@@ -357,6 +370,56 @@ class MemoryItem {
     return secondary.isEmpty
         ? _copyWith(clearImageUrl: true)
         : _copyWith(imageUrl: secondary, clearImageUrl2: true);
+  }
+
+  /// ADR-0069 · PLAN-063 (P2.2) — bổ sung phi phá hủy đoạn cắt âm thanh gốc
+  /// và thông tin nguồn bài học khi người học gặp lại/gieo lại từ ở câu có audio.
+  MemoryItem withEnrichedContext({
+    String? meaning,
+    String? phonetic,
+    String? example,
+    String? context,
+    String? audioPath,
+    Duration? audioStart,
+    Duration? audioEnd,
+    String? sourceFile,
+    int? sourceLine,
+  }) {
+    String? keepOrFill(String? existing, String? incoming) {
+      if ((existing ?? '').trim().isNotEmpty) return existing;
+      final trimmed = (incoming ?? '').trim();
+      return trimmed.isEmpty ? existing : trimmed;
+    }
+
+    final useIncomingAudio =
+        !hasAudioClip && (audioPath ?? '').trim().isNotEmpty;
+
+    return MemoryItem(
+      id: id,
+      word: word,
+      meaning: keepOrFill(this.meaning, meaning),
+      phonetic: keepOrFill(this.phonetic, phonetic),
+      example: keepOrFill(this.example, example),
+      context: keepOrFill(this.context, context),
+      imageUrl: imageUrl,
+      imageUrl2: imageUrl2,
+      audioPath: useIncomingAudio ? audioPath!.trim() : this.audioPath,
+      audioStart: useIncomingAudio ? audioStart : this.audioStart,
+      audioEnd: useIncomingAudio ? audioEnd : this.audioEnd,
+      stage: stage,
+      correctCount: correctCount,
+      totalReviews: totalReviews,
+      incorrectCount: incorrectCount,
+      easeFactor: easeFactor,
+      createdAt: createdAt,
+      lastReviewedAt: lastReviewedAt,
+      nextReviewAt: nextReviewAt,
+      wordType: wordType,
+      cefrLevel: cefrLevel,
+      sourceFile: keepOrFill(this.sourceFile, sourceFile),
+      sourceLine: this.sourceLine ?? sourceLine,
+      tags: tags,
+    );
   }
 
   @override

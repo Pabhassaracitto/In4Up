@@ -113,6 +113,25 @@ void main() {
       expect(ByteData.sublistView(bytes).getUint32(40, Endian.little), 32000);
     });
 
+    test('PCM continues in order while WAV flush and close overlap', () async {
+      final path = '${tmp.path}/overlap.wav';
+      final w = await CabinWavWriter.open(path);
+      w.add(Uint8List.fromList([1, 2]));
+      final flush = w.flush();
+      // The sink is busy flushing. A real recorder can deliver several chunks
+      // before it completes; none may throw or disappear from the WAV.
+      final chunk = Uint8List.fromList([3, 4]);
+      w.add(chunk);
+      chunk[0] = 99; // producer may reuse its buffer
+      w.add(Uint8List.fromList([5, 6]));
+      final close = w.close();
+      await Future.wait([flush, close]);
+      final bytes = await File(path).readAsBytes();
+      expect(bytes.sublist(44), [1, 2, 3, 4, 5, 6]);
+      expect(ByteData.sublistView(bytes).getUint32(40, Endian.little), 6);
+      expect(w.dataBytes, 6);
+    });
+
     test('repairHeader: file bị cắt ngang (header 0, byte lẻ)', () async {
       final path = '${tmp.path}/b.wav';
       File(path).writeAsBytesSync([
@@ -203,6 +222,42 @@ void main() {
       expect(listed.single.title, 'Bài giảng');
     });
 
+    test('audio-only save removes journal as well as text exports', () async {
+      final s = await makeSession(status: CabinSessionStatus.unsaved);
+      await store.writeTranscripts(s, await store.loadEntries(s), CabinTextMode.bilingual);
+      final saved = await store.save(s, title: 'Audio',
+          textMode: CabinTextMode.bilingual, keepAudio: true, keepText: false);
+      expect(saved!.entryCount, 0);
+      expect(await File(s.audioPath).exists(), isTrue);
+      expect(await File(s.journalPath).exists(), isFalse);
+      expect(await File(s.lrcPath).exists(), isFalse);
+      expect(await File(s.txtPath).exists(), isFalse);
+    });
+
+    test('removeAudio keeps transcript and refuses recording sessions', () async {
+      final session = await makeSession(status: CabinSessionStatus.unsaved);
+      final before = await store.sessionBytes(session);
+      final saved = await store.removeAudio(session);
+      expect(saved!.hasAudio, isFalse);
+      expect(await File(session.audioPath).exists(), isFalse);
+      expect(await store.loadEntries(saved), hasLength(2));
+      expect(await store.sessionBytes(saved), lessThan(before));
+      final active = await makeSession(status: CabinSessionStatus.recording);
+      expect(await store.removeAudio(active), isNull);
+      expect(await File(active.audioPath).exists(), isTrue);
+    });
+
+    test('audio deletion failure does not claim the audio was removed', () async {
+      final session = await makeSession(status: CabinSessionStatus.unsaved);
+      await File(session.audioPath).delete();
+      await Directory(session.audioPath).create();
+      await expectLater(store.save(session, title: 'Fail',
+          textMode: CabinTextMode.bilingual, keepAudio: false), throwsA(isA<FileSystemException>()));
+      expect((await store.readMeta(Directory(session.dirPath)))!.hasAudio, isTrue);
+      await expectLater(store.removeAudio(session), throwsA(isA<FileSystemException>()));
+      expect((await store.readMeta(Directory(session.dirPath)))!.hasAudio, isTrue);
+    });
+
     test('save bỏ cả audio lẫn text ⇒ xoá phiên', () async {
       final s = await makeSession(status: CabinSessionStatus.unsaved);
       final saved = await store.save(s,
@@ -212,6 +267,14 @@ void main() {
           keepText: false);
       expect(saved, isNull);
       expect(Directory(s.dirPath).existsSync(), isFalse);
+    });
+
+    test('delete surfaces an invalid session path instead of pretending success', () async {
+      final s = await makeSession(status: CabinSessionStatus.unsaved);
+      await Directory(s.dirPath).delete(recursive: true);
+      await File(s.dirPath).writeAsString('not a session directory');
+      await expectLater(store.delete(s), throwsA(isA<FileSystemException>()));
+      expect(await File(s.dirPath).exists(), isTrue);
     });
 
     test('WAV và LRC cùng tên gốc (tab Nghe tự tìm sidecar)', () async {

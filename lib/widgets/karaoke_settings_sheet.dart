@@ -1,9 +1,12 @@
 // lib/widgets/karaoke_settings_sheet.dart
 //
 // Bottom sheet tuỳ chỉnh hiển thị karaoke: cỡ chữ, màu sắc, căn lề,
-// và bật/tắt bản dịch.
+// và 2 trục phụ đề Gốc × Dịch (Design 3 — rõ → mờ → ẩn từng lớp,
+// kế thừa TranscriptVisibility của tab Viết).
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
 
@@ -11,14 +14,17 @@ class KaraokeSettingsSheet extends StatefulWidget {
   const KaraokeSettingsSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
+    return showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       isScrollControlled: true,
-      builder: (_) => const KaraokeSettingsSheet(),
+      builder: (_) => const SafeArea(
+        top: false,
+        child: KaraokeSettingsSheet(),
+      ),
     );
   }
 
@@ -122,14 +128,65 @@ class _KaraokeSettingsSheetState extends State<KaraokeSettingsSheet> {
                   setState(() => _draft = _draft.copyWith(textAlign: s.first)),
             ),
 
-            // Bản dịch
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Hiện bản dịch (nếu có)',
-                  style: TextStyle(color: Colors.white)),
-              value: _draft.showTranslation,
+            // Design 3 — 2 trục độc lập Gốc × Dịch, mỗi trục rõ → mờ → ẩn
+            // (kế thừa TranscriptVisibility / WRITE-TRANSLATE-001). Icon +
+            // tooltip tái dùng chuỗi đã có đủ 8 locale trong priority pack —
+            // không thêm chrome tiếng Việt trần (Golden Rule #5).
+            _label(context.uiText('Bản gốc')),
+            _LayerVisibilitySegmented(
+              value: _draft.sourceVisibility,
               onChanged: (v) => setState(
-                  () => _draft = _draft.copyWith(showTranslation: v)),
+                  () => _draft = _draft.copyWith(sourceVisibility: v)),
+            ),
+            const SizedBox(height: 8),
+            _label(context.uiText('Bản dịch')),
+            _LayerVisibilitySegmented(
+              value: _draft.translationVisibility,
+              onChanged: (v) => setState(
+                  () => _draft = _draft.copyWith(translationVisibility: v)),
+            ),
+            const SizedBox(height: 8),
+
+            // Preset nhanh — cùng từ vựng với chip "Luyện nghe" của tab Đọc
+            // (read_bottom_dock): Song ngữ / Luyện nghe / Chép chính tả.
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                ChoiceChip(
+                  label: Text(context.uiText('Song ngữ')),
+                  selected: _draft.sourceVisibility ==
+                          SubtitleVisibility.clear &&
+                      _draft.translationVisibility ==
+                          SubtitleVisibility.clear,
+                  onSelected: (_) => setState(() => _draft = _draft.copyWith(
+                    sourceVisibility: SubtitleVisibility.clear,
+                    translationVisibility: SubtitleVisibility.clear,
+                  )),
+                ),
+                ChoiceChip(
+                  label: Text(context.uiText('Luyện nghe')),
+                  selected: _draft.sourceVisibility ==
+                          SubtitleVisibility.blurred &&
+                      _draft.translationVisibility ==
+                          SubtitleVisibility.hidden,
+                  onSelected: (_) => setState(() => _draft = _draft.copyWith(
+                    sourceVisibility: SubtitleVisibility.blurred,
+                    translationVisibility: SubtitleVisibility.hidden,
+                  )),
+                ),
+                ChoiceChip(
+                  label: Text(context.uiText('Chép chính tả')),
+                  selected: _draft.sourceVisibility ==
+                          SubtitleVisibility.hidden &&
+                      _draft.translationVisibility ==
+                          SubtitleVisibility.hidden,
+                  onSelected: (_) => setState(() => _draft = _draft.copyWith(
+                    sourceVisibility: SubtitleVisibility.hidden,
+                    translationVisibility: SubtitleVisibility.hidden,
+                  )),
+                ),
+              ],
             ),
 
             const SizedBox(height: 12),
@@ -155,4 +212,35 @@ class _KaraokeSettingsSheetState extends State<KaraokeSettingsSheet> {
         child: Text(s,
             style: const TextStyle(color: Colors.grey, fontSize: 12)),
       );
+}
+
+/// Ba mức rõ → mờ → ẩn cho MỘT lớp phụ đề. SegmentedButton icon (cùng
+/// glyph với TranscriptCard tab Viết) + Tooltip bằng đúng chuỗi trạng thái
+/// đã có 8 locale — không nhãn chữ mới, không chrome trần.
+class _LayerVisibilitySegmented extends StatelessWidget {
+  const _LayerVisibilitySegmented({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final SubtitleVisibility value;
+  final ValueChanged<SubtitleVisibility> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<SubtitleVisibility>(
+      segments: [
+        for (final state in SubtitleVisibility.values)
+          ButtonSegment(
+            value: state,
+            icon: Tooltip(
+              message: context.uiText(state.chromeLabel),
+              child: Icon(state.icon, size: 18),
+            ),
+          ),
+      ],
+      selected: {value},
+      onSelectionChanged: (s) => onChanged(s.first),
+    );
+  }
 }

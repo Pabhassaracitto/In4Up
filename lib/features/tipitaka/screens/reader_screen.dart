@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
@@ -8,15 +12,21 @@ import 'package:in4up/features/tipitaka/models/book.dart';
 import 'package:in4up/features/tipitaka/models/reader_appearance.dart';
 import 'package:in4up/features/tipitaka/models/highlight.dart';
 import 'package:in4up/features/tipitaka/models/segment.dart';
+import 'package:in4up/features/tipitaka/models/word_difficulty.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_word_difficulty_store.dart';
 import 'package:in4up/features/tipitaka/services/reading_position_store.dart';
 import 'package:in4up/features/tipitaka/services/scroll_sync.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_language_resolver.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_learn_by_heart_service.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_markup.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_coverage.dart';
+import 'package:in4up/features/tipitaka/services/tipitaka_karaoke.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_tts.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_worklist_service.dart';
+import 'package:in4up/screens/read_mode/services/read_auto_scroll_policy.dart';
 import 'package:in4up/models/vocabulary_type.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/features/mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import 'package:in4up/features/tipitaka/screens/download_screen.dart';
 import 'package:in4up/features/tipitaka/services/db_service.dart';
 import 'package:in4up/features/tts/tts_service.dart';
@@ -93,6 +103,14 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   int? _speakingSegmentId;
   bool _readingArticle = false;
   int _ttsCursor = 0;
+  // TPI-LEARN-002 F3 — karaoke K1: cụm từ đang phát + auto-follow (P1).
+  TipitakaKaraoke? _karaoke;
+  // TPI-LEARN-002 F5 — độ phủ từ đã biết (trên các đoạn đã tải) + ôn từ khó.
+  TipitakaCoverage? _coverage;
+  List<String> _coverageTokens = [];
+  bool _reviewingWords = false;
+  final GlobalKey _speakingSegmentKey = GlobalKey();
+  DateTime? _manualScrollUntil;
   double _scrollProgress = 0;
   bool _restoreAttempted = false;
   double _lastSavedPixels = -1;
@@ -137,6 +155,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
           orderIndex: 0,
         );
     _appearance.addListener(_onAppearanceChanged);
+    TipitakaWordDifficultyStore.instance
+        .addListener(_onWordLevelsChanged);
+    unawaited(TipitakaWordDifficultyStore.instance.ensureLoaded());
     TipitakaDb.importRevision.addListener(_onDatabaseImportChanged);
     _appearance.ensureLoaded();
     _scrollController.addListener(_onScroll);
@@ -164,9 +185,11 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       );
     }
     _appearance.removeListener(_onAppearanceChanged);
+    TipitakaWordDifficultyStore.instance
+        .removeListener(_onWordLevelsChanged);
     TipitakaDb.importRevision.removeListener(_onDatabaseImportChanged);
     widget.scrollSync?.removeListener(_onSyncedScroll);
-    if (_readingArticle || _speakingSegmentId != null) {
+    if (_readingArticle || _speakingSegmentId != null || _reviewingWords) {
       _globalTtsGeneration++;
       _tts.stop();
     }
@@ -178,6 +201,162 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
 
   void _onAppearanceChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onWordLevelsChanged() {
+    // A word's difficulty rating changed elsewhere (or finished loading) — repaint
+    // the reader so colours stay in sync without reopening the book.
+    // F5: độ phủ từ đã biết cũng đổi theo — recompute từ token đã cache.
+    _refreshCoverage();
+    if (mounted) setState(() {});
+  }
+
+  /// TPI-LEARN-002 F5 — độ phủ từ đã biết trên các đoạn ĐÃ TẢI (tăng dần
+  /// khi cuộn). Token được cache theo đoạn nên recompute khi chấm từ chỉ
+  /// là duyệt danh sách — rẻ, không tokenize lại.
+  void _refreshCoverage() {
+    if (_coverageTokens.isEmpty) {
+      _coverage = null;
+      return;
+    }
+    final store = TipitakaWordDifficultyStore.instance;
+    _coverage = computeTipitakaCoverage(
+      tokens: _coverageTokens,
+      isKnown: (word) => store.levelFor(word) == DifficultyLevel.easy,
+    );
+  }
+
+  List<String> _tokensOfSegments(List<TipitakaSegment> segments) {
+    final out = <String>[];
+    for (final segment in segments) {
+      out.addAll(tipitakaContentTokens(segment.canonicalPaliText));
+    }
+    return out;
+  }
+
+  void _rateWord(String word, String language) =>
+      _openWordRatingSheet(word, language);
+
+  void _openWordRatingSheet(String word, String language) {
+    final store = TipitakaWordDifficultyStore.instance;
+    final key = normalizeTipitakaWord(word);
+    if (key.isEmpty || !mounted) return;
+    final current = store.levelFor(key);
+    // TPI-LEARN-002 F7 — danh sách ngôn ngữ có thể chấm: Pāli + các ngôn ngữ
+    // bản dịch hiện có trong sách + English; luôn bao gồm ngôn ngữ của từ
+    // đang được chấm (dù nó không nằm trong danh sách trên).
+    final candidates = <String>{'pi'};
+    for (final code in _availableLanguages) {
+      if (code != 'pi') candidates.add(code);
+    }
+    candidates.add('en');
+    if (language.isNotEmpty) candidates.add(language);
+    final languageOptions = candidates.toList()..sort();
+    String selectedLang =
+        languageOptions.contains(language) ? language : 'pi';
+    showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  context.uiText('Đánh giá độ khó từ'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  word,
+                  style: const TextStyle(
+                    fontStyle: FontStyle.italic,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // TPI-LEARN-002 F7 — chọn ngôn ngữ của từ được chấm (mặc định =
+                // ngôn ngữ khối đang hiển thị; user có thể đổi nếu muốn).
+                Row(
+                  children: [
+                    Text(context.uiText('Ngôn ngữ')),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        value: selectedLang,
+                        isExpanded: true,
+                        items: [
+                          for (final code in languageOptions)
+                            DropdownMenuItem(
+                              value: code,
+                              child: Text(tipitakaLanguageLabel(code)),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setSheetState(() => selectedLang = value);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    // 4 mức dùng chung toàn app (Đọc/PDF/Web/YouTube/wordlist)
+                    // — chấm trong này hiện màu ở mọi tab, không còn enum riêng.
+                    for (final level in DifficultyLevel.values)
+                      _WordRatingButton(
+                        level: level,
+                        selected: current == level,
+                        onTap: () async {
+                          // Source links may open the reader without a full book.
+                          // Resolve it before attaching provenance; never guess it.
+                          TipitakaBook? book = widget.book;
+                          if (book == null) {
+                            try {
+                              final db = await TipitakaDb.openReady();
+                              book =
+                                  await TipitakaDb.getBookById(db, widget.bookId);
+                            } catch (_) {
+                              // Keep the global rating even if lookup fails.
+                            }
+                          }
+                          await store.setLevel(key, level,
+                              language: selectedLang,
+                              bookKey: book == null
+                                  ? null
+                                  : tipitakaVocabularyBookKey(book));
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                        },
+                      ),
+                  ],
+                ),
+                if (current != null) ...[
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await store.removeLevel(key);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(context.uiText('Xoá đánh giá')),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _onDatabaseImportChanged() {
@@ -338,13 +517,21 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       // selected language still exists in the current DB (PSRC-159).
       await _appearance.ensureLoaded();
       final db = await TipitakaDb.openReady();
-      final total = await TipitakaDb.getBookSegmentCount(db, widget.bookId);
-      final info = await TipitakaDb.info(db);
+      // TIPI-PERF-01: `info()` probes every translation column with a full
+      // scan on a full canon, and the reader only needs the language set —
+      // which is cached per installed pack. Count and languages also run in
+      // parallel instead of one after the other.
+      final basics = await Future.wait<Object?>([
+        TipitakaDb.getBookSegmentCount(db, widget.bookId),
+        TipitakaDb.availableLanguages(db),
+      ]);
+      final total = basics[0]! as int;
+      final availableLanguages = basics[1]! as Set<String>;
       // PSRC-159: a persisted language/mode from a previous (Pāli-only) DB
       // must not keep hiding an imported target translation forever.
       final previousLanguage = _appearance.primaryLanguage;
       final displayLanguage = resolveTipitakaDisplayLanguage(
-        availableLanguages: info.availableLanguages,
+        availableLanguages: availableLanguages,
         preferredLanguage: previousLanguage,
         uiLanguage: uiLanguage,
       );
@@ -366,10 +553,13 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         offset: requestedOffset,
       );
       if (!mounted) return;
+      // F5 — độ phủ tính lại từ trang đầu (DB import cũng đi qua đây).
+      _coverageTokens = _tokensOfSegments(firstPage);
+      _refreshCoverage();
       setState(() {
         _totalCount = total;
-        _availableLanguages = info.availableLanguages;
-        _hasPali = info.availableLanguages.contains('pi');
+        _availableLanguages = availableLanguages;
+        _hasPali = availableLanguages.contains('pi');
         _loadedOffset = requestedOffset;
         _segments = firstPage;
         _hasMore = _loadedOffset + firstPage.length < total;
@@ -409,6 +599,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         offset: _loadedOffset + _segments.length,
       );
       if (!mounted) return;
+      // F5 — token của trang mới nối vào cache độ phủ.
+      _coverageTokens.addAll(_tokensOfSegments(nextPage));
+      _refreshCoverage();
       setState(() {
         _segments = [..._segments, ...nextPage];
         _hasMore =
@@ -441,6 +634,10 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         offset: newOffset,
       );
       if (!mounted) return;
+      // F5 — token của trang phía trước nối vào cache độ phủ (thứ tự không
+      // quan trọng với đếm lượt xuất hiện).
+      _coverageTokens.addAll(_tokensOfSegments(previousPage));
+      _refreshCoverage();
       setState(() {
         _segments = [...previousPage, ..._segments];
         _loadedOffset = newOffset;
@@ -467,12 +664,15 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   }
 
   Future<void> _openSettings() async {
-    await showModalBottomSheet<void>(
+    await showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) {
-        return AnimatedBuilder(
+        return StatefulBuilder(
+          builder: (context, setSheetState) => AnimatedBuilder(
           animation: _appearance,
           builder: (context, _) {
             final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -619,6 +819,59 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                       onChanged: (value) => _appearance.apparatusInline = value,
                     ),
                     const SizedBox(height: 18),
+                    _SettingsSectionLabel(context.uiText('Độ khó từ vựng')),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(context.uiText('Hiện màu độ khó từ Pāli')),
+                      subtitle: Text(
+                        context.uiText(
+                          'Nhấn vào một từ Pāli để đánh giá dễ/khó.',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      value: _appearance.wordDifficultyEnabled,
+                      onChanged: (value) =>
+                          _appearance.wordDifficultyEnabled = value,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(context.uiText('Làm mờ từ dễ đã biết')),
+                      subtitle: Text(
+                        context.uiText(
+                          'Giảm độ nét từ đã đánh giá "Dễ" để tập trung từ khó.',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      value: _appearance.fadeKnownWords,
+                      onChanged: _appearance.wordDifficultyEnabled
+                          ? (value) => _appearance.fadeKnownWords = value
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 8,
+                      children: [
+                        _LegendDot(
+                          color: DifficultyLevel.easy.color,
+                          label: context.uiText('Dễ'),
+                        ),
+                        _LegendDot(
+                          color: DifficultyLevel.medium.color,
+                          label: context.uiText('Trung bình'),
+                        ),
+                        _LegendDot(
+                          color: DifficultyLevel.hard.color,
+                          label: context.uiText('Khó'),
+                        ),
+                        _LegendDot(
+                          color: DifficultyLevel.veryHard.color,
+                          label: context.uiText('Rất khó'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
                     _SettingsSectionLabel(context.uiText('Cỡ chữ')),
                     Row(
                       children: [
@@ -644,6 +897,41 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
+                    // TPI-LEARN-002 F4 — phát âm độc lập hiển thị: người
+                    // dùng xem song ngữ vẫn nghe Pāli-only, và ngược lại.
+                    _SettingsSectionLabel(context.uiText('Ngôn ngữ phát âm')),
+                    SegmentedButton<TipitakaAudioMode>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: TipitakaAudioMode.followDisplay,
+                          icon: const Icon(Icons.record_voice_over_outlined,
+                              size: 18),
+                          label: Text(context.uiText('Theo hiển thị')),
+                        ),
+                        ButtonSegment(
+                          value: TipitakaAudioMode.paliOnly,
+                          enabled: _hasPali,
+                          icon: const Icon(Icons.menu_book_outlined, size: 18),
+                          label: const Text('Pāḷi'),
+                        ),
+                        ButtonSegment(
+                          value: TipitakaAudioMode.translationOnly,
+                          icon: const Icon(Icons.article_outlined, size: 18),
+                          label: Text(context.uiText('Chỉ bản dịch')),
+                        ),
+                        ButtonSegment(
+                          value: TipitakaAudioMode.bilingual,
+                          icon: const Icon(Icons.translate, size: 18),
+                          label: Text(context.uiText('Song ngữ')),
+                        ),
+                      ],
+                      selected: {_appearance.audioMode},
+                      onSelectionChanged: (selection) =>
+                          _appearance.audioMode = selection.first,
+                    ),
+                    const SizedBox(height: 10),
+                    const ReaderVoiceTile(TtsReader.tipitaka),
                     _SettingsSectionLabel(context.uiText('Tốc độ đọc')),
                     Row(
                       children: [
@@ -655,7 +943,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                             divisions: 10,
                             label: '${_ttsSpeed.toStringAsFixed(2)}x',
                             onChanged: (value) {
-                              setState(() => _ttsSpeed = value);
+                              setSheetState(() => _ttsSpeed = value);
                               _tts.configure(speed: value);
                             },
                           ),
@@ -668,6 +956,112 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    // TPI-LEARN-002 F5 — read-along (kế thừa `readAloud*`
+                    // của YouTube): lượt đọc cả bài, lặp mỗi đoạn, nghỉ
+                    // giữa các đoạn.
+                    _SettingsSectionLabel(
+                        context.uiText('Số lượt đọc lại cả bài')),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            value: _appearance.readAloudPasses.toDouble(),
+                            min: TipitakaReaderAppearance.minReadAloudPasses
+                                .toDouble(),
+                            max: TipitakaReaderAppearance.maxReadAloudPasses
+                                .toDouble(),
+                            divisions: TipitakaReaderAppearance
+                                    .maxReadAloudPasses -
+                                TipitakaReaderAppearance.minReadAloudPasses,
+                            label: '${_appearance.readAloudPasses}',
+                            onChanged: (value) =>
+                                _appearance.readAloudPasses = value.round(),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            '${_appearance.readAloudPasses}',
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _SettingsSectionLabel(
+                        context.uiText('Số lần lặp mỗi đoạn')),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            value: _appearance.readAloudRepeats.toDouble(),
+                            min: TipitakaReaderAppearance.minReadAloudRepeats
+                                .toDouble(),
+                            max: TipitakaReaderAppearance.maxReadAloudRepeats
+                                .toDouble(),
+                            divisions: TipitakaReaderAppearance
+                                    .maxReadAloudRepeats -
+                                TipitakaReaderAppearance.minReadAloudRepeats,
+                            label: '${_appearance.readAloudRepeats}',
+                            onChanged: (value) =>
+                                _appearance.readAloudRepeats = value.round(),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            '${_appearance.readAloudRepeats}',
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _SettingsSectionLabel(
+                        context.uiText('Khoảng nghỉ giữa các đoạn')),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Slider(
+                            value: _appearance.readAloudGapMs.toDouble(),
+                            min: TipitakaReaderAppearance.minReadAloudGapMs
+                                .toDouble(),
+                            max: TipitakaReaderAppearance.maxReadAloudGapMs
+                                .toDouble(),
+                            divisions: 12,
+                            label:
+                                '${(_appearance.readAloudGapMs / 1000).toStringAsFixed(1)}s',
+                            onChanged: (value) =>
+                                _appearance.readAloudGapMs = value.round(),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            context.uiText(
+                                '${(_appearance.readAloudGapMs / 1000).toStringAsFixed(1)}s'),
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    // TPI-LEARN-002 F6 — karaoke từng từ (mặc định TẮT): đọc
+                    // trọn câu mượt, chỉ tô nền đoạn; bật để highlight từng chữ.
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(context.uiText('Hiện karaoke từng từ')),
+                      subtitle: Text(
+                        context.uiText(
+                          'Tắt (mặc định): đọc trọn câu, TTS mượt, chỉ tô nền đoạn đang đọc.',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      value: _appearance.karaokeWordByWord,
+                      onChanged: (value) =>
+                          _appearance.karaokeWordByWord = value,
                     ),
                     const SizedBox(height: 8),
                     Align(
@@ -683,6 +1077,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               ),
             );
           },
+          ),
         );
       },
     );
@@ -748,7 +1143,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     _selectionSheetOpen = true;
     try {
       final isWord = !selectedText.trim().contains(RegExp(r'\s'));
-      final action = await showModalBottomSheet<String>(
+      final action = await showAppGlassModalSheet<String>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
         context: context,
         showDragHandle: true,
         builder: (context) => SafeArea(
@@ -1008,8 +1405,69 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       setState(() {
         _readingArticle = false;
         _speakingSegmentId = null;
+        _karaoke = null;
+        // F5 — dừng mọi phiên TTS kể cả ôn từ khó.
+        _reviewingWords = false;
       });
     }
+  }
+
+  /// TPI-LEARN-002 F3 — tự cuộn theo đoạn đang TTS. Dùng đúng chính sách
+  /// READ-UI-121 của tab Đọc: nhường quyền cuộn cho người dùng 5 giây sau
+  /// mỗi cú kéo tay rồi tự nối lại; đoạn chưa dựng (ngoài vùng cache) được
+  /// nhảy xấp xỉ theo tỉ lệ như `_onSyncedScroll`, frame kế tiếp chính xác.
+  void _followSpeakingSegment() {
+    final id = _speakingSegmentId;
+    if (id == null || !_scrollController.hasClients || _segments.isEmpty) {
+      return;
+    }
+    final index = _segments.indexWhere((s) => s.id == id);
+    if (index < 0) return;
+    final manualScrollActive = _manualScrollUntil != null &&
+        DateTime.now().isBefore(_manualScrollUntil!);
+    final follow = shouldAutoFollowPlayback(
+      autoSyncEnabled: true,
+      isRunning: true,
+      singleLineMode: false,
+      manualScrollActive: manualScrollActive,
+      lineIndex: index,
+      lineCount: _segments.length,
+    );
+    if (!follow) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      void reveal() {
+        final target = _speakingSegmentKey.currentContext;
+        if (target == null) return;
+        Scrollable.ensureVisible(
+          target,
+          alignment: .15,
+          duration: const Duration(milliseconds: 320),
+        );
+      }
+
+      reveal();
+      if (_speakingSegmentKey.currentContext != null) return;
+      // Segment chưa được SliverList dựng (vượt cacheExtent) — nhảy gần
+      // đúng vị trí theo tỉ lệ, rồi chính xác hoá bằng ensureVisible frame sau.
+      final relative = index / _segments.length;
+      final position = _scrollController.position;
+      _scrollController.jumpTo(
+        (relative * position.maxScrollExtent)
+            .clamp(0.0, position.maxScrollExtent)
+            .toDouble(),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) reveal();
+      });
+    });
+  }
+
+  /// Tắt karaoke khi phiên TTS kết thúc (idempotent).
+  void _clearKaraoke() {
+    if (_karaoke == null) return;
+    _karaoke = null;
+    if (mounted) setState(() {});
   }
 
   List<TipitakaSpeechChunk> _speechChunks(TipitakaSegment segment) =>
@@ -1020,16 +1478,85 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             : TipitakaDisplayMode.translationOnly,
         translationLanguage: _appearance.primaryLanguage,
         includeEnglish: _appearance.englishSecondary,
+        // TPI-LEARN-002 F4 — «Ngôn ngữ phát âm» độc lập hiển thị.
+        audioMode: _appearance.audioMode,
       );
 
   Future<void> _speakSegmentChunks(
     TipitakaSegment segment,
     int generation,
   ) async {
-    for (final chunk in _speechChunks(segment)) {
+    // TPI-LEARN-002 F5 — read-along: lặp mỗi đoạn N lần (shadowing), nghỉ
+    // giữa các lượt theo `readAloudGapMs`.
+    // TPI-LEARN-002 F6 — karaoke từng từ mặc định TẮT: TTS đọc TRỌN chunk một
+    // lượt (mượt như bình thường), chỉ tô nền block đoạn đang phát (do
+    // `isSpeaking`), KHÔNG quét màu từng chữ. Bật `karaokeWordByWord` để lùi
+    // về karaoke K1 cũ (highlight từng cụm — có thể đứt quãng TTS).
+    final repeats = _appearance.readAloudRepeats;
+    final gapMs = _appearance.readAloudGapMs;
+    final wordByWord = _appearance.karaokeWordByWord;
+    for (var repeat = 0; repeat < repeats; repeat++) {
+      if (repeat > 0 && gapMs > 0) {
+        await Future.delayed(Duration(milliseconds: gapMs));
+        if (generation != _globalTtsGeneration) return;
+      }
+      for (final chunk in _speechChunks(segment)) {
+        if (generation != _globalTtsGeneration) return;
+        if (wordByWord) {
+          // TPI-LEARN-002 F3 — karaoke K1: đọc từng cụm từ, highlight nhảy
+          // theo đúng thứ tự. Chữ khớp hiển thị ([displayText]), giọng vẫn
+          // nhận dạng chuẩn hoá (Pāli qua `preparePaliForTts`).
+          final clusters = splitKaraokeClusters(chunk.displayText);
+          setState(() {
+            _karaoke = TipitakaKaraoke(
+              clusters: clusters,
+              activeIndex: -1,
+              isPali: chunk.isPali,
+              languageCode: chunk.languageCode,
+            );
+          });
+          for (var i = 0; i < clusters.length; i++) {
+            if (generation != _globalTtsGeneration) return;
+            setState(() {
+              _karaoke = TipitakaKaraoke(
+                clusters: clusters,
+                activeIndex: i,
+                isPali: chunk.isPali,
+                languageCode: chunk.languageCode,
+              );
+            });
+            // Pāli: cluster lấy từ chữ gốc nên cần qua chuẩn hoá cho giọng
+            // Hindi (idempotent — khớp nguyên chunk); bản dịch đọc nguyên văn.
+            final spoken =
+                chunk.isPali ? preparePaliForTts(clusters[i]) : clusters[i];
+            await _tts.speak(spoken, reader: TtsReader.tipitaka,
+                language: chunk.languageCode, matchVoiceLanguage: true);
+            if (_tts.playbackUnavailable) {
+              _clearKaraoke();
+              return;
+            }
+          }
+        } else {
+          // TPI-LEARN-002 F6 (mặc định) — đọc TRỌN chunk một lượt, TTS trơn
+          // tru; KHÔNG set `_karaoke` nên renderer chỉ giữ nền block đoạn
+          // đang phát (isSpeaking), không highlight từng chữ. Đảm bảo state
+          // sạch (tránh di tích karaoke từ lần bật trước / đoạn trước).
+          if (_karaoke != null) {
+            setState(() {
+              _karaoke = null;
+            });
+          }
+          await _tts.speak(chunk.text, reader: TtsReader.tipitaka,
+              language: chunk.languageCode, matchVoiceLanguage: true);
+          if (_tts.playbackUnavailable) {
+            _clearKaraoke();
+            return;
+          }
+        }
+      }
       if (generation != _globalTtsGeneration) return;
-      await _tts.speak(chunk.text, language: chunk.languageCode);
     }
+    _clearKaraoke();
   }
 
   Future<void> _toggleSegmentTts(
@@ -1048,12 +1575,17 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       _readingArticle = false;
       _speakingSegmentId = segment.id;
       _ttsCursor = absoluteIndex;
+      _karaoke = null;
+      // F5 — phát đoạn đơn lẻ thay phiên ôn từ khó.
+      _reviewingWords = false;
     });
+    _followSpeakingSegment();
     await _speakSegmentChunks(segment, generation);
     if (!mounted || generation != _globalTtsGeneration) return;
     setState(() {
       _speakingSegmentId = null;
-      _ttsCursor = absoluteIndex + 1;
+      _karaoke = null;
+      _ttsCursor = _tts.playbackUnavailable ? absoluteIndex : absoluteIndex + 1;
     });
   }
 
@@ -1065,29 +1597,52 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     final generation = ++_globalTtsGeneration;
     await _tts.stop();
     if (!mounted) return;
-    setState(() => _readingArticle = true);
-    var offset = _ttsCursor.clamp(0, _totalCount).toInt();
-    if (offset == 0 && _loadedOffset > 0) offset = _loadedOffset;
+    setState(() {
+      _readingArticle = true;
+      // F5 — đọc bài thay phiên ôn từ khó.
+      _reviewingWords = false;
+    });
+    final startOffset = _ttsCursor.clamp(0, _totalCount).toInt();
+    // TPI-LEARN-002 F5 — read-along: đọc lại cả bài N lượt (mỗi lượt bắt
+    // đầu từ cùng vị trí), nghỉ giữa các đoạn theo `readAloudGapMs`.
+    final passes = _appearance.readAloudPasses;
+    final gapMs = _appearance.readAloudGapMs;
     try {
       final db = await TipitakaDb.openReady();
-      while (offset < _totalCount && generation == _globalTtsGeneration) {
-        final page = await TipitakaDb.getSegmentsByBook(
-          db,
-          widget.bookId,
-          limit: 30,
-          offset: offset,
-        );
-        if (page.isEmpty) break;
-        for (final segment in page) {
-          if (generation != _globalTtsGeneration) return;
-          setState(() {
-            _speakingSegmentId = segment.id;
+      for (var pass = 0; pass < passes; pass++) {
+        var offset = startOffset == 0 && _loadedOffset > 0
+            ? _loadedOffset
+            : startOffset;
+        while (offset < _totalCount && generation == _globalTtsGeneration) {
+          final page = await TipitakaDb.getSegmentsByBook(
+            db,
+            widget.bookId,
+            limit: 30,
+            offset: offset,
+          );
+          if (page.isEmpty) break;
+          for (final segment in page) {
+            if (generation != _globalTtsGeneration) return;
+            setState(() {
+              _speakingSegmentId = segment.id;
+              _ttsCursor = offset;
+              _karaoke = null;
+            });
+            // TPI-LEARN-002 F3 — tự cuộn theo đoạn đang đọc (nhường tay
+            // người dùng 5s rồi nối lại, chính sách tab Đọc).
+            _followSpeakingSegment();
+            await _speakSegmentChunks(segment, generation);
+            if (generation != _globalTtsGeneration || _tts.playbackUnavailable) return;
+            offset++;
             _ttsCursor = offset;
-          });
-          await _speakSegmentChunks(segment, generation);
-          if (generation != _globalTtsGeneration) return;
-          offset++;
-          _ttsCursor = offset;
+            // F5 — khoảng nghỉ giữa các đoạn (trừ đoạn cuối của lượt cuối;
+            // khoảng nghỉ sau đoạn cuối của lượt trước chính là khoảng
+            // nghỉ giữa các lượt đọc lại cả bài).
+            if (gapMs > 0 && (offset < _totalCount || pass < passes - 1)) {
+              await Future.delayed(Duration(milliseconds: gapMs));
+              if (generation != _globalTtsGeneration) return;
+            }
+          }
         }
       }
     } finally {
@@ -1095,8 +1650,69 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         setState(() {
           _readingArticle = false;
           _speakingSegmentId = null;
+          _karaoke = null;
           if (_ttsCursor >= _totalCount) _ttsCursor = 0;
         });
+      }
+    }
+  }
+
+  /// TPI-LEARN-002 F5 — "ôn từ khó của sách này": đọc các từ đã chấm trong
+  /// sách theo thứ tự khó → dễ (giống `speakDifficultWordsFirst` của tab
+  /// Đọc), mỗi từ lặp theo `repeatCount` và tốc độ theo `ttsSpeed` của mức.
+  /// Từ Pāli qua giọng Hindi như các chunk thường.
+  Future<void> _toggleVocabReview() async {
+    if (_reviewingWords) {
+      await _stopTts();
+      return;
+    }
+    final store = TipitakaWordDifficultyStore.instance;
+    final ratings =
+        store.ratingsForBook(tipitakaVocabularyBookKey(_worklistBook));
+    if (ratings.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.uiText('Chưa có từ khó nào để ôn'))),
+      );
+      return;
+    }
+    final words = orderDifficultWordsFirst(ratings);
+    final generation = ++_globalTtsGeneration;
+    await _tts.stop();
+    if (!mounted) return;
+    setState(() {
+      _readingArticle = false;
+      _speakingSegmentId = null;
+      _reviewingWords = true;
+      _karaoke = null;
+    });
+    final previousSpeed = _ttsSpeed;
+    try {
+      for (final word in words) {
+        if (generation != _globalTtsGeneration) return;
+        final level = ratings[word]!;
+        _tts.configure(speed: level.ttsSpeed);
+        for (var i = 0; i < level.repeatCount; i++) {
+          if (generation != _globalTtsGeneration) return;
+          await _tts.speak(
+            preparePaliForTts(word),
+            reader: TtsReader.tipitaka,
+            language: 'hi',
+            matchVoiceLanguage: true,
+          );
+          if (_tts.playbackUnavailable) return;
+          if (i < level.repeatCount - 1) {
+            await Future.delayed(const Duration(milliseconds: 500));
+          }
+        }
+        await Future.delayed(const Duration(milliseconds: 800));
+      }
+    } finally {
+      // Trả tốc độ người dùng đã chọn (tab Đọc reset về 1.0; ở đây giữ
+      // đúng slider hiện tại của reader).
+      _tts.configure(speed: previousSpeed);
+      if (mounted && generation == _globalTtsGeneration) {
+        setState(() => _reviewingWords = false);
       }
     }
   }
@@ -1120,7 +1736,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     final db = await TipitakaDb.openReady();
     final outline = await TipitakaDb.getBookOutline(db, widget.bookId);
     if (!mounted) return;
-    final selected = await showModalBottomSheet<TipitakaSegment>(
+    final selected = await showAppGlassModalSheet<TipitakaSegment>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -1214,7 +1832,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
 
   void _showTechnicalDetails() {
     final index = _worklistBook.catalogIndex;
-    showModalBottomSheet<void>(
+    showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -1230,6 +1850,29 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   ThemeData _resolveReadingTheme(ThemeData base) {
     final theme = _appearance.readingTheme;
     if (theme == TipitakaReadingTheme.system) return base;
+    // `ColorScheme.fromSeed` runs the Material colour algorithm (~ms). The
+    // reader rebuilds on every scroll step, appearance change and TTS cue, so
+    // resolving the same seed+mode again is pure waste.
+    if (identical(base, _themeCacheBase) &&
+        theme == _themeCacheMode &&
+        _themeCache != null) {
+      return _themeCache!;
+    }
+    final resolved = _buildReadingTheme(base, theme);
+    _themeCacheBase = base;
+    _themeCacheMode = theme;
+    _themeCache = resolved;
+    return resolved;
+  }
+
+  ThemeData? _themeCache;
+  ThemeData? _themeCacheBase;
+  TipitakaReadingTheme? _themeCacheMode;
+
+  ThemeData _buildReadingTheme(
+    ThemeData base,
+    TipitakaReadingTheme theme,
+  ) {
     if (theme == TipitakaReadingTheme.light) {
       return _applyScheme(
         base,
@@ -1286,9 +1929,16 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   Widget build(BuildContext context) {
     final readerTheme = _resolveReadingTheme(Theme.of(context));
     if (_loading) {
+      // TIPI-PERF-01: a full-screen spinner told the user nothing and made a
+      // 300 ms open feel like a stall. The skeleton paints the real chrome
+      // (title, progress, page shape) on the first frame, and the text fades
+      // in as soon as the first page arrives.
       return Theme(
         data: readerTheme,
-        child: const Scaffold(body: Center(child: CircularProgressIndicator())),
+        child: _ReaderLoadingSkeleton(
+          title: widget.bookName.trim(),
+          showBackButton: !widget.embedded,
+        ),
       );
     }
     if (_error != null && _segments.isEmpty) {
@@ -1358,7 +2008,20 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               final horizontal = available > 840
                   ? ((available - 800) / 2).clamp(12.0, 480.0).toDouble()
                   : 12.0;
-              return CustomScrollView(
+              // TPI-LEARN-002 F3 — nhường quyền cuộn cho người dùng 5s
+              // (READ-UI-121): chỉ cú kéo tay thật (dragDetails) mới đếm.
+              return NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  // `dragDetails` chỉ có trên ScrollUpdateNotification
+                  // (đúng pattern tab Đọc): chỉ kéo tay thật mới đếm.
+                  if (notification is ScrollUpdateNotification &&
+                      notification.dragDetails != null) {
+                    _manualScrollUntil =
+                        DateTime.now().add(readAutoScrollManualPause);
+                  }
+                  return false;
+                },
+                child: CustomScrollView(
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
@@ -1375,7 +2038,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        Text(
+                        if (_speakingSegmentId != null)
+                          const ReaderPlaybackLabel(TtsReader.tipitaka)
+                        else Text(
                           _segments.isEmpty
                               ? '0/$_totalCount ${context.uiText('đoạn')}'
                               : '${context.uiText('Đoạn')} ${_loadedOffset + 1}'
@@ -1397,6 +2062,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                         onPressed: _openTableOfContents,
                         icon: const Icon(Icons.format_list_numbered),
                       ),
+                      if (_readingArticle || _speakingSegmentId != null)
+                        const SaraInlineDockedSlot(),
                       IconButton(
                         tooltip: _readingArticle
                             ? context.uiText('Dừng đọc bài')
@@ -1439,6 +2106,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                     ),
                   ),
                 ],
+                ),
               );
             },
           ),
@@ -1462,8 +2130,11 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
           label: tipitakaParagraphNumber(segment),
         );
       }
+      final isSpeaking = _speakingSegmentId == segment.id;
       return _SectionBlock(
-        key: _keyForSegment(segment),
+        // Đoạn đang phát dùng GlobalKey riêng để auto-follow (F3) tìm
+        // đúng context cho `Scrollable.ensureVisible`.
+        key: isSpeaking ? _speakingSegmentKey : _keyForSegment(segment),
         segment: segment,
         number: number,
         kind: kind,
@@ -1472,7 +2143,8 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         primaryLanguage: _appearance.primaryLanguage,
         showEnglishSecondary: _showEnglishSecondary,
         fontScale: _appearance.fontScale,
-        isSpeaking: _speakingSegmentId == segment.id,
+        isSpeaking: isSpeaking,
+        karaoke: isSpeaking ? _karaoke : null,
         isAnchor: _requestedSegmentId == segment.id,
         highlight: _highlights[segment.id],
         apparatusInline: _appearance.apparatusInline,
@@ -1483,6 +2155,11 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         onPaliSelection: _onPaliSelection,
         onSaveSegment: _saveWholeSegment,
         onLearnSegment: _learnWholeSegment,
+        wordStore: _appearance.wordDifficultyEnabled
+            ? TipitakaWordDifficultyStore.instance
+            : null,
+        fadeKnownWords: _appearance.fadeKnownWords,
+        onRateWord: _appearance.wordDifficultyEnabled ? _rateWord : null,
       );
     }
     return _buildEndOfBook(context);
@@ -1578,6 +2255,40 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               ),
             ],
           ),
+          // TPI-LEARN-002 F5 — độ phủ từ đã biết (trên các đoạn đã tải) +
+          // nút ôn từ khó của sách này.
+          if (_hasPali) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.school_outlined,
+                    size: 16, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _coverage == null || _coverage!.tokens == 0
+                        ? context.uiText('Độ phủ từ đã biết')
+                        : '${context.uiText('Độ phủ từ đã biết')}: '
+                            '${_coverage!.percent}%',
+                    style: theme.textTheme.labelMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _reviewingWords ? _stopTts : _toggleVocabReview,
+                  icon: Icon(
+                    _reviewingWords
+                        ? Icons.stop_circle_outlined
+                        : Icons.repeat_outlined,
+                    size: 18,
+                  ),
+                  label: Text(_reviewingWords
+                      ? context.uiText('Dừng ôn từ khó')
+                      : context.uiText('Ôn từ khó của sách này')),
+                ),
+              ],
+            ),
+          ],
           if (!_hasPali) ...[
             const SizedBox(height: 8),
             Row(
@@ -1682,6 +2393,9 @@ class _SectionBlock extends StatelessWidget {
   final bool isSpeaking;
   final bool isAnchor;
   final TipitakaHighlight? highlight;
+
+  /// TPI-LEARN-002 F3 — trạng thái karaoke (cụm từ đang phát) của đoạn này.
+  final TipitakaKaraoke? karaoke;
   final bool apparatusInline;
   final Future<void> Function(TipitakaSegment segment)? onEditHighlight;
   final Future<void> Function(TipitakaSegment segment)? onShareSegment;
@@ -1690,6 +2404,9 @@ class _SectionBlock extends StatelessWidget {
       onPaliSelection;
   final Future<void> Function(TipitakaSegment segment)? onSaveSegment;
   final Future<void> Function(TipitakaSegment segment)? onLearnSegment;
+  final TipitakaWordDifficultyStore? wordStore;
+  final bool fadeKnownWords;
+  final void Function(String word, String language)? onRateWord;
 
   const _SectionBlock({
     super.key,
@@ -1704,6 +2421,7 @@ class _SectionBlock extends StatelessWidget {
     required this.isSpeaking,
     required this.isAnchor,
     required this.highlight,
+    this.karaoke,
     required this.apparatusInline,
     this.onEditHighlight,
     this.onShareSegment,
@@ -1711,6 +2429,9 @@ class _SectionBlock extends StatelessWidget {
     this.onPaliSelection,
     this.onSaveSegment,
     this.onLearnSegment,
+    this.wordStore,
+    this.fadeKnownWords = false,
+    this.onRateWord,
   });
 
   @override
@@ -1754,6 +2475,25 @@ class _SectionBlock extends StatelessWidget {
     final verse = kind == TipitakaBlockKind.gatha;
 
     final scheme = Theme.of(context).colorScheme;
+    // TPI-LEARN-002 F3 — karaoke chỉ tô khối khớp ngôn ngữ của chunk đang
+    // phát (Pāli ↔ chunk isPali; bản dịch/EN ↔ languageCode).
+    final activeKaraoke = karaoke;
+    final karaokeLang =
+        (activeKaraoke?.languageCode ?? '').trim().toLowerCase();
+    final primaryLang =
+        (translation.language ?? '').trim().toLowerCase().replaceAll('_', '-');
+    final karaokeOnPali = activeKaraoke != null &&
+        activeKaraoke.isActive &&
+        activeKaraoke.isPali;
+    final karaokeOnTranslation = activeKaraoke != null &&
+        activeKaraoke.isActive &&
+        !activeKaraoke.isPali &&
+        karaokeLang.isNotEmpty &&
+        karaokeLang == primaryLang;
+    final karaokeOnEnglish = activeKaraoke != null &&
+        activeKaraoke.isActive &&
+        !activeKaraoke.isPali &&
+        karaokeLang == 'en';
     final decorated = isSpeaking || isAnchor || highlight != null;
     return GestureDetector(
       onLongPress: onEditHighlight == null ? null : () => onEditHighlight!(segment),
@@ -1793,6 +2533,11 @@ class _SectionBlock extends StatelessWidget {
               italic: true,
               verse: verse,
               color: scheme.onSurface,
+              wordStore: wordStore,
+              fadeKnownWords: fadeKnownWords,
+              karaoke: karaokeOnPali ? activeKaraoke : null,
+              language: 'pi',
+              onRateWord: onRateWord,
               onSelectionChanged: onPaliSelection == null
                   ? null
                   : (selection) => onPaliSelection!(segment, selection),
@@ -1808,6 +2553,9 @@ class _SectionBlock extends StatelessWidget {
               fontSize: 16 * fontScale,
               color: scheme.onSurface,
               tinted: true,
+              karaoke: karaokeOnTranslation ? activeKaraoke : null,
+              language: translation.language ?? primaryLanguage,
+              onRateWord: onRateWord,
             ),
           ],
           if (showEnglishBlock) ...[
@@ -1818,6 +2566,9 @@ class _SectionBlock extends StatelessWidget {
               fontSize: 16 * fontScale,
               color: scheme.onSurface,
               tinted: true,
+              karaoke: karaokeOnEnglish ? activeKaraoke : null,
+              language: 'en',
+              onRateWord: onRateWord,
             ),
           ],
           if (!hasVisibleText)
@@ -1838,7 +2589,9 @@ class _SectionBlock extends StatelessWidget {
                   ActionChip(
                     avatar: const Icon(Icons.info_outline, size: 16),
                     label: Text(context.uiText('Chú thích dị bản')),
-                    onPressed: () => showModalBottomSheet<void>(
+                    onPressed: () => showAppGlassModalSheet<void>(
+      // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
+      backgroundColor: AppColors.surfaceModal,
                       context: context,
                       showDragHandle: true,
                       builder: (context) => SafeArea(
@@ -2235,6 +2988,142 @@ class _HeadingBlock extends StatelessWidget {
   }
 }
 
+class _WordDifficultyPaliText extends StatelessWidget {
+  final String text;
+  final double fontSize;
+  final bool italic;
+  final Color baseColor;
+  final TipitakaWordDifficultyStore wordStore;
+  final bool fadeKnownWords;
+
+  /// TPI-LEARN-002 F3 — karaoke: cụm từ đang phát (null = không tô).
+  final TipitakaKaraoke? karaoke;
+  final void Function(String word, String language)? onRateWord;
+  final String language;
+
+  const _WordDifficultyPaliText({
+    required this.text,
+    required this.fontSize,
+    required this.italic,
+    required this.baseColor,
+    required this.wordStore,
+    required this.fadeKnownWords,
+    this.karaoke,
+    required this.language,
+    this.onRateWord,
+  });
+
+  TextStyle _style(Color color) => TextStyle(
+        color: color,
+        fontSize: fontSize,
+        height: 1.72,
+        fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+        fontFamily: tipitakaSerifFamily,
+        fontFamilyFallback: tipitakaSerifFallback,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // Word-difficulty study view: every Pāli word becomes a tappable, colour-
+    // coded chip. Whitespace is re-inserted as plain spaces so spacing stays
+    // natural. Newlines are flattened to spaces (Pāli paragraphs are single
+    // line); this is an opt-in study mode, so copy/selection is intentionally
+    // dropped here.
+    // TPI-LEARN-002 F3: cùng tokenization với `splitKaraokeClusters` nên
+    // chỉ số token khớp tuyệt đối với cụm đang phát.
+    final scheme = Theme.of(context).colorScheme;
+    final words = karaokeTokens(text);
+    final activeKaraoke = karaoke;
+    final widgets = <Widget>[];
+    for (var i = 0; i < words.length; i++) {
+      final token = words[i];
+      final key = normalizeTipitakaWord(token);
+      final level = key.isEmpty ? null : wordStore.levelFor(key);
+      final color = level?.color ?? baseColor;
+      final faded = fadeKnownWords && level == DifficultyLevel.easy;
+      final spoken = activeKaraoke != null &&
+          activeKaraoke.isActive &&
+          activeKaraoke.isTokenSpoken(i);
+      widgets.add(
+        GestureDetector(
+          onTap: onRateWord == null ? null : () => onRateWord!(token, language),
+          child: Text(
+            token,
+            style: _style(color).copyWith(
+                  color: faded ? color.withValues(alpha: 0.32) : color,
+                  // Karaoke: cụm đã đọc nổi bật — vẫn GIỮ màu độ khó
+                  // (study view) nên chỉ thêm đậm + nền.
+                  fontWeight: spoken ? FontWeight.w800 : null,
+                  backgroundColor: spoken
+                      ? scheme.primaryContainer.withValues(alpha: .85)
+                      : null,
+                ),
+          ),
+        ),
+      );
+      if (i < words.length - 1) {
+        widgets.add(Text(' ', style: _style(baseColor)));
+      }
+    }
+    return Wrap(spacing: 0, runSpacing: 2, children: widgets);
+  }
+}
+
+class _WordRatingButton extends StatelessWidget {
+  final DifficultyLevel level;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _WordRatingButton({
+    required this.level,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        decoration: BoxDecoration(
+          color: level.color.withValues(alpha: selected ? 0.28 : 0.14),
+          border: Border.all(color: level.color, width: selected ? 2 : 1),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          context.uiText(level.label),
+          style: TextStyle(color: level.color, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
 class _TextBlock extends StatelessWidget {
   final String label;
   final String text;
@@ -2244,6 +3133,13 @@ class _TextBlock extends StatelessWidget {
   final Color color;
   final bool tinted;
   final ValueChanged<TextSelection>? onSelectionChanged;
+  final TipitakaWordDifficultyStore? wordStore;
+  final bool fadeKnownWords;
+
+  /// TPI-LEARN-002 F3 — karaoke: cụm từ đang phát (null = không tô).
+  final TipitakaKaraoke? karaoke;
+  final void Function(String word, String language)? onRateWord;
+  final String language;
 
   const _TextBlock({
     required this.label,
@@ -2254,11 +3150,61 @@ class _TextBlock extends StatelessWidget {
     this.verse = false,
     this.tinted = false,
     this.onSelectionChanged,
+    this.wordStore,
+    this.fadeKnownWords = false,
+    this.karaoke,
+    required this.language,
+    this.onRateWord,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Word-difficulty study mode: replace the plain selectable paragraph with a
+    // tappable, colour-coded word view. The default path is untouched.
+    if (wordStore != null) {
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(verse ? 26 : 13, 10, 13, 11),
+        decoration: BoxDecoration(
+          color: tinted
+              ? scheme.surfaceContainerHighest.withValues(alpha: .45)
+              : null,
+          border: Border(
+            left: BorderSide(
+              color: tinted ? scheme.secondary : scheme.primary,
+              width: 3,
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    letterSpacing: 1.1,
+                    fontWeight: FontWeight.w800,
+                    color: tinted ? scheme.secondary : scheme.primary,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            _WordDifficultyPaliText(
+              text: text,
+              fontSize: fontSize,
+              italic: italic,
+              baseColor: color,
+              wordStore: wordStore!,
+              fadeKnownWords: fadeKnownWords,
+              karaoke: karaoke,
+              language: language,
+              onRateWord: onRateWord,
+            ),
+          ],
+        ),
+      );
+    }
+    final activeKaraoke = karaoke;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(verse ? 26 : 13, 10, 13, 11),
@@ -2285,23 +3231,83 @@ class _TextBlock extends StatelessWidget {
                 ),
           ),
           const SizedBox(height: 6),
-          SelectableText(
-            text,
-            onSelectionChanged: onSelectionChanged == null
-                ? null
-                : (selection, _) => onSelectionChanged!(selection),
-            style: TextStyle(
-              color: color,
+          // TPI-LEARN-002 F3 — karaoke thay SelectableText trong lúc phát
+          // (mất selection tạm thời là đánh đổi có chủ đích, như study view).
+          if (activeKaraoke != null && activeKaraoke.isActive)
+            _KaraokeText(
+              text: text,
               fontSize: fontSize,
-              height: 1.72,
-              fontStyle: italic ? FontStyle.italic : FontStyle.normal,
-              fontFamily: tipitakaSerifFamily,
-              fontFamilyFallback: tipitakaSerifFallback,
+              italic: italic,
+              baseColor: color,
+              karaoke: activeKaraoke,
+            )
+          else
+            SelectableText(
+              text,
+              onSelectionChanged: onSelectionChanged == null
+                  ? null
+                  : (selection, _) => onSelectionChanged!(selection),
+              style: TextStyle(
+                color: color,
+                fontSize: fontSize,
+                height: 1.72,
+                fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+                fontFamily: tipitakaSerifFamily,
+                fontFamilyFallback: tipitakaSerifFallback,
+              ),
             ),
-          ),
         ],
       ),
     );
+  }
+}
+
+/// TPI-LEARN-002 F3 — khối chữ (bản dịch/EN, hoặc Pāli khi study view tắt)
+/// tô theo cụm karaoke: cụm đã đọc sáng màu chủ đạo + đậm, chưa đọc để màu
+/// gốc. Token lấy đúng từ chữ gốc nên không bao giờ lệch chính tả.
+class _KaraokeText extends StatelessWidget {
+  final String text;
+  final double fontSize;
+  final bool italic;
+  final Color baseColor;
+  final TipitakaKaraoke karaoke;
+
+  const _KaraokeText({
+    required this.text,
+    required this.fontSize,
+    required this.italic,
+    required this.baseColor,
+    required this.karaoke,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tokens = karaokeTokens(text);
+    final widgets = <Widget>[];
+    for (var i = 0; i < tokens.length; i++) {
+      final spoken = karaoke.isTokenSpoken(i);
+      widgets.add(
+        Text(
+          tokens[i],
+          style: TextStyle(
+            color: spoken ? scheme.primary : baseColor,
+            fontSize: fontSize,
+            height: 1.72,
+            fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+            fontWeight: spoken ? FontWeight.w800 : FontWeight.w500,
+            backgroundColor:
+                spoken ? scheme.primaryContainer.withValues(alpha: .85) : null,
+            fontFamily: tipitakaSerifFamily,
+            fontFamilyFallback: tipitakaSerifFallback,
+          ),
+        ),
+      );
+      if (i < tokens.length - 1) {
+        widgets.add(Text(' ', style: TextStyle(color: baseColor)));
+      }
+    }
+    return Wrap(spacing: 0, runSpacing: 2, children: widgets);
   }
 }
 
@@ -2319,6 +3325,91 @@ class _SettingsSectionLabel extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: Theme.of(context).colorScheme.primary,
           ),
+    );
+  }
+}
+
+/// First-frame placeholder for the Tipiṭaka reader.
+///
+/// Shows the book's real title and the shape of a reading page instead of an
+/// indeterminate spinner, so opening a book feels instant even when the first
+/// SQLite page takes a moment on a large canon.
+class _ReaderLoadingSkeleton extends StatelessWidget {
+  final String title;
+  final bool showBackButton;
+
+  const _ReaderLoadingSkeleton({
+    required this.title,
+    required this.showBackButton,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final skeletonColor = scheme.onSurface.withValues(alpha: .08);
+    final accentColor = scheme.onSurface.withValues(alpha: .05);
+
+    Widget line(double widthFactor, double height) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: widthFactor,
+            child: Container(
+              height: height,
+              decoration: BoxDecoration(
+                color: skeletonColor,
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+          ),
+        );
+
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: showBackButton,
+        title: Text(
+          title.isEmpty ? 'Tipiṭaka' : title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(2),
+          child: LinearProgressIndicator(minHeight: 2),
+        ),
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final available = constraints.maxWidth;
+          final horizontal = available > 840
+              ? ((available - 800) / 2).clamp(12.0, 480.0).toDouble()
+              : 12.0;
+          return ListView(
+            padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 32),
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              line(.55, 22),
+              const SizedBox(height: 10),
+              line(.32, 12),
+              const SizedBox(height: 22),
+              for (var block = 0; block < 6; block++) ...[
+                Container(
+                  height: 10,
+                  width: 34,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                line(1, 14),
+                line(.96, 14),
+                line(.7, 14),
+                const SizedBox(height: 22),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }

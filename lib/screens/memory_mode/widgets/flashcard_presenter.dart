@@ -2,44 +2,63 @@
 
 import 'dart:math';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../features/vocab_image/vocab_image_picker_sheet.dart';
+import '../../../features/tts/tts_service.dart';
+import '../models/memory_context_audio_logic.dart';
+import '../services/memory_source_launcher.dart';
+import '../services/memory_vocab_audio.dart';
 import '../../../features/vocab_image/vocabulary_media_widget.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../controllers/memory_controller.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
+import '../models/rating_gate.dart';
 import '../models/review_session.dart'; // ← SwipeDirection lấy từ đây
+import '../sheets/review_settings_sheet.dart';
+import 'swipe_grade_resolver.dart';
+
+/// ADR-0069 (D3) — mở hộp thoại chỉnh sửa nhanh thẻ nhớ dùng chung cho cả
+/// FlashcardPresenter, MemoryGardenView và MemoryListView.
+Future<void> showEditMemoryCardDialog(
+  BuildContext context,
+  MemoryItem card,
+  MemoryController controller,
+) async {
+  final result =
+      await showDialog<({String meaning, String phonetic, String example})>(
+    context: context,
+    builder: (_) => _EditMemoryCardDialog(card: card),
+  );
+  if (!context.mounted || result == null) return;
+  controller.updateDetails(
+    card.id,
+    meaning: result.meaning,
+    phonetic: result.phonetic,
+    example: result.example,
+  );
+}
 
 // ══════════════════════════════════════════════════════
 //  SWIPE CONTROLLER - Logic timer ngầm
 // ══════════════════════════════════════════════════════
+/// PSRC-197 — phần ngưỡng thời gian đã tách sang `SwipeGradeResolver`
+/// (test được bằng logic thuần); ở đây chỉ còn việc đo thời gian.
 class _SwipeTimerController {
   DateTime? _cardShownAt;
 
   void onCardShown() => _cardShownAt = DateTime.now();
 
-  int get _elapsedSeconds {
-    if (_cardShownAt == null) return 99;
-    return DateTime.now().difference(_cardShownAt!).inSeconds;
+  Duration get _elapsed {
+    if (_cardShownAt == null) return const Duration(seconds: 99);
+    return DateTime.now().difference(_cardShownAt!);
   }
 
   /// Vuốt → Grade (có timer ngầm)
-  ReviewGrade resolveGrade(SwipeDirection dir) {
-    switch (dir) {
-      case SwipeDirection.right:
-        // ≤3s → Easy, >3s → Good
-        return _elapsedSeconds <= 3 ? ReviewGrade.easy : ReviewGrade.good;
-      case SwipeDirection.left:
-        // ≤2s → Hard (nhớ mang máng), >2s → Forgot
-        return _elapsedSeconds <= 2 ? ReviewGrade.hard : ReviewGrade.forgot;
-      case SwipeDirection.up:
-        return ReviewGrade.retired;
-      case SwipeDirection.down:
-        return ReviewGrade.snoozed;
-    }
-  }
+  ReviewGrade resolveGrade(SwipeDirection dir) =>
+      SwipeGradeResolver.resolve(dir, _elapsed);
 }
 
 // ══════════════════════════════════════════════════════
@@ -66,9 +85,23 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
         if (card != null && card.id != _lastCardId) {
           _lastCardId = card.id;
           _swipeTimer.onCardShown();
+          final shownId = card.id;
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            await MemoryVocabAudio.instance.ensureLoaded();
+            if (!mounted || _lastCardId != shownId ||
+                !MemoryVocabAudio.instance.autoRead.value) return;
+            // ADR-0069 (D2): khi đang bật «Hiện nghĩa trước», không tự đọc từ
+            // vựng ở mặt trước để tránh lộ đáp án trước khi người học nhớ ra.
+            final hideWordOnFront = controller.showMeaningFirst &&
+                (card.meaning ?? '').trim().isNotEmpty &&
+                !controller.isCardFlipped;
+            if (hideWordOnFront) return;
+            await _speakCard(card);
+          });
         }
 
         if (card == null) {
+          _lastCardId = null;
           return _buildComplete(context, controller);
         }
 
@@ -80,27 +113,148 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
               stage: card.stage,
               onExit: controller.exitReview,
             ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  key: const Key('memory-review-speak'),
+                  tooltip: context.uiText(
+                    card.hasAudioClip ? 'Nghe câu gốc' : 'Nghe phát âm',
+                  ),
+                  onPressed: () => _speakCard(card),
+                  icon: Icon(
+                    card.hasAudioClip
+                        ? Icons.graphic_eq_rounded
+                        : Icons.volume_up_outlined,
+                  ),
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: MemoryVocabAudio.instance.autoRead,
+                  builder: (context, enabled, _) => TextButton.icon(
+                    key: const Key('memory-review-auto-read'),
+                    onPressed: () async {
+                      await MemoryVocabAudio.instance.ensureLoaded();
+                      final next = !MemoryVocabAudio.instance.autoRead.value;
+                      final audio = MemoryVocabAudio.instance;
+                      final saving = audio.setAutoRead(next);
+                      final revision = audio.revision;
+                      await saving;
+                      final hideWordOnFront = controller.showMeaningFirst &&
+                          (card.meaning ?? '').trim().isNotEmpty &&
+                          !controller.isCardFlipped;
+                      if (next && !hideWordOnFront && mounted &&
+                          _lastCardId == card.id &&
+                          audio.autoRead.value && audio.revision == revision) {
+                        await _speakCard(card);
+                      }
+                    },
+                    icon: Icon(enabled ? Icons.check_box : Icons.check_box_outline_blank),
+                    label: Text(context.uiText('Tự đọc')),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('memory-review-edit'),
+                  tooltip: context.uiText('Chỉnh sửa thẻ nhớ'),
+                  onPressed: () => _editCard(card, controller),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                IconButton(
+                  key: const Key('memory-review-settings'),
+                  tooltip: context.uiText('Cài đặt ôn tập'),
+                  onPressed: () {
+                    final stats = controller.stats;
+                    ReviewSettingsSheet.show(
+                      context,
+                      totalDue: stats.dueToday,
+                      totalItems: stats.totalItems,
+                      stageDistribution: stats.stageDistribution,
+                      initialShowMeaningFirst: controller.showMeaningFirst,
+                      initialAllowRateBeforeFlip: controller.allowRateBeforeFlip,
+                      onShowMeaningFirstChanged: controller.setShowMeaningFirst,
+                      onAllowRateBeforeFlipChanged:
+                          controller.setAllowRateBeforeFlip,
+                      onStart: (settings) {
+                        controller.startReview(
+                          mode: settings.mode,
+                          maxCards: settings.maxCards,
+                          stageFilter: settings.stageFilter,
+                          shuffle: settings.shuffle,
+                          showMeaningFirst: settings.showMeaningFirst,
+                          allowRateBeforeFlip: settings.allowRateBeforeFlip,
+                        );
+                      },
+                    );
+                  },
+                  icon: const Icon(Icons.tune_rounded),
+                ),
+              ],
+            ),
             Expanded(
               child: _SwipeCardArea(
                 item: card,
                 isFlipped: controller.isCardFlipped,
+                allowRateBeforeFlip: controller.allowRateBeforeFlip,
+                showMeaningFirst: controller.showMeaningFirst,
                 swipeTimer: _swipeTimer,
                 onTap: controller.flipCard,
+                onLongPress: () => _editCard(card, controller),
                 onGrade: (grade) => _handleGrade(context, controller, grade),
               ),
             ),
             // ── Grade buttons: ẩn retired/snoozed (hiếm dùng) ──
-            if (controller.isCardFlipped)
+            // PSRC-197 — hiện ngay cả khi thẻ chưa lật (mặc định); chỉ ẩn khi
+            // người học tự tắt "chấm điểm khi chưa lật" trong Cài đặt ôn tập.
+            if (controller.canRateCurrentCard)
               _GradeButtons(
                 onGrade: (grade) => _handleGrade(context, controller, grade),
               )
             else
               _FlipHint(),
-            const SizedBox(height: 24),
+            // Nhắc chỉ có nghĩa khi thẻ còn ở mặt trước — lật rồi thì thôi.
+            if (controller.allowRateBeforeFlip && !controller.isCardFlipped)
+              const _RateBeforeFlipHint(),
+            SizedBox(height: max(24.0, MediaQuery.paddingOf(context).bottom + 8)),
           ],
         );
       },
     );
+  }
+
+  Future<void> _speakCard(MemoryItem card) async {
+    final linked = Provider.of<VocabularyProvider?>(
+      context,
+      listen: false,
+    )?.findByWord(card.word);
+    final clip = resolveMemoryAudioClip(card, entry: linked);
+    if (clip != null) {
+      final played = await MemoryVocabAudio.instance.playContextClip(clip);
+      if (played) return;
+    }
+    await _speak(card.word, languageCode: linked?.language);
+  }
+
+  Future<void> _speak(String word, {String? languageCode}) async {
+    try {
+      final tts = TtsService();
+      await tts.speak(
+        word,
+        language: resolveBcp47LanguageTag(languageCode),
+        matchVoiceLanguage: true,
+      );
+      if (mounted && tts.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tts.error!)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.uiText('Không phát được âm thanh. Kiểm tra giọng đọc trong Cài đặt.')),
+        ));
+      }
+    }
+  }
+
+  Future<void> _editCard(MemoryItem card, MemoryController controller) async {
+    await showEditMemoryCardDialog(context, card, controller);
   }
 
   Future<void> _handleGrade(
@@ -226,21 +380,87 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
   }
 }
 
+class _EditMemoryCardDialog extends StatefulWidget {
+  const _EditMemoryCardDialog({required this.card});
+  final MemoryItem card;
+
+  @override
+  State<_EditMemoryCardDialog> createState() => _EditMemoryCardDialogState();
+}
+
+class _EditMemoryCardDialogState extends State<_EditMemoryCardDialog> {
+  late final TextEditingController _meaning;
+  late final TextEditingController _phonetic;
+  late final TextEditingController _example;
+
+  @override
+  void initState() {
+    super.initState();
+    _meaning = TextEditingController(text: widget.card.meaning ?? '');
+    _phonetic = TextEditingController(text: widget.card.phonetic ?? '');
+    _example = TextEditingController(text: widget.card.example ?? '');
+  }
+
+  @override
+  void dispose() {
+    _meaning.dispose();
+    _phonetic.dispose();
+    _example.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Chỉnh sửa thẻ nhớ')),
+      content: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(widget.card.word),
+          Text(context.uiText('Chỉ sửa thẻ nhớ; không thay đổi mục trong danh sách từ.')),
+          TextField(controller: _meaning, decoration: InputDecoration(labelText: context.uiText('Nghĩa'))),
+          TextField(controller: _phonetic, decoration: InputDecoration(labelText: context.uiText('Phiên âm'))),
+          TextField(controller: _example, decoration: InputDecoration(labelText: context.uiText('Ví dụ'))),
+        ],
+      )),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.uiText('Hủy'))),
+        TextButton(
+          onPressed: () => Navigator.pop(context, (
+            meaning: _meaning.text.trim(),
+            phonetic: _phonetic.text.trim(),
+            example: _example.text.trim(),
+          )),
+          child: Text(context.uiText('Lưu')),
+        ),
+      ],
+    );
+  }
+}
+
 // ══════════════════════════════════════════════════════
 //  SWIPE CARD AREA - Bao ngoài _FlipCard
 // ══════════════════════════════════════════════════════
 class _SwipeCardArea extends StatefulWidget {
   final MemoryItem item;
   final bool isFlipped;
+
+  /// PSRC-197 — cho phép chấm bằng vuốt khi thẻ chưa lật.
+  final bool allowRateBeforeFlip;
+  final bool showMeaningFirst;
   final _SwipeTimerController swipeTimer;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final void Function(ReviewGrade) onGrade;
 
   const _SwipeCardArea({
     required this.item,
     required this.isFlipped,
+    required this.allowRateBeforeFlip,
+    this.showMeaningFirst = false,
     required this.swipeTimer,
     required this.onTap,
+    required this.onLongPress,
     required this.onGrade,
   });
 
@@ -313,8 +533,13 @@ class _SwipeCardAreaState extends State<_SwipeCardArea>
   }
 
   void _commitSwipe(SwipeDirection dir) {
-    // Chưa lật thẻ và không phải snoozed → không cho grade
-    if (!widget.isFlipped && dir != SwipeDirection.down) {
+    // PSRC-197 — cùng một cổng quyết định với nút chấm điểm (`RatingGate`):
+    // mặc định chấm được khi chưa lật; vuốt xuống (hoãn học) luôn được phép.
+    if (!RatingGate.allowsSwipe(
+      isFlipped: widget.isFlipped,
+      direction: dir,
+      allowRateBeforeFlip: widget.allowRateBeforeFlip,
+    )) {
       _snapBack();
       HapticFeedback.selectionClick();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -348,6 +573,7 @@ class _SwipeCardAreaState extends State<_SwipeCardArea>
       padding: const EdgeInsets.all(24),
       child: GestureDetector(
         onTap: widget.onTap, // lật thẻ
+        onLongPress: widget.onLongPress,
         onPanUpdate: _onPanUpdate,
         onPanEnd: _onPanEnd,
         child: Stack(
@@ -362,6 +588,8 @@ class _SwipeCardAreaState extends State<_SwipeCardArea>
               child: _FlipCard(
                 item: widget.item,
                 isFlipped: widget.isFlipped,
+                allowRateBeforeFlip: widget.allowRateBeforeFlip,
+                showMeaningFirst: widget.showMeaningFirst,
               ),
             ),
 
@@ -373,7 +601,11 @@ class _SwipeCardAreaState extends State<_SwipeCardArea>
               ),
 
             // ── Gợi ý 4 hướng (mờ, luôn hiển thị khi không kéo) ──
-            if (_activeDir == null && widget.isFlipped) const _DirectionHints(),
+            // PSRC-197 — hiện cả trước khi lật khi đã cho chấm bằng vuốt, để
+            // người học biết bốn hướng đều dùng được ngay.
+            if (_activeDir == null &&
+                (widget.isFlipped || widget.allowRateBeforeFlip))
+              const _DirectionHints(),
           ],
         ),
       ),
@@ -580,7 +812,7 @@ class _HintArrow extends StatelessWidget {
             label,
             style: TextStyle(
               color: color,
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -597,7 +829,16 @@ class _FlipCard extends StatelessWidget {
   final MemoryItem item;
   final bool isFlipped;
 
-  const _FlipCard({required this.item, required this.isFlipped});
+  /// PSRC-197 — mặt trước chỉ mời "chấm luôn" khi thật sự được chấm.
+  final bool allowRateBeforeFlip;
+  final bool showMeaningFirst;
+
+  const _FlipCard({
+    required this.item,
+    required this.isFlipped,
+    required this.allowRateBeforeFlip,
+    this.showMeaningFirst = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -618,7 +859,11 @@ class _FlipCard extends StatelessWidget {
                   transform: Matrix4.identity()..rotateY(pi),
                   child: _BackFace(item: item),
                 )
-              : _FrontFace(item: item),
+              : _FrontFace(
+                  item: item,
+                  allowRateBeforeFlip: allowRateBeforeFlip,
+                  showMeaningFirst: showMeaningFirst,
+                ),
         );
       },
     );
@@ -630,11 +875,21 @@ class _FlipCard extends StatelessWidget {
 // ══════════════════════════════════════════════════════
 class _FrontFace extends StatelessWidget {
   final MemoryItem item;
-  const _FrontFace({required this.item});
+  final bool allowRateBeforeFlip;
+  final bool showMeaningFirst;
+
+  const _FrontFace({
+    required this.item,
+    required this.allowRateBeforeFlip,
+    this.showMeaningFirst = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final stage = item.stage;
+    final hasMeaning = (item.meaning ?? '').trim().isNotEmpty;
+    final reversePrompt = showMeaningFirst && hasMeaning;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -660,17 +915,18 @@ class _FrontFace extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(
-              item.word,
+              reversePrompt ? item.meaning! : item.word,
               style: TextStyle(
-                fontSize: 32 * stage.fontScale,
+                fontSize: (reversePrompt ? 24 * stage.fontScale : 32 * stage.fontScale)
+                    .clamp(16.0, 38.0),
                 fontWeight: FontWeight.bold,
                 color: stage.primaryColor,
-                letterSpacing: 1,
+                letterSpacing: reversePrompt ? 0.3 : 1,
               ),
               textAlign: TextAlign.center,
             ),
           ),
-          if (item.phonetic != null) ...[
+          if (!reversePrompt && item.phonetic != null) ...[
             const SizedBox(height: 12),
             Text(
               item.phonetic!,
@@ -683,8 +939,11 @@ class _FrontFace extends StatelessWidget {
           ],
           const SizedBox(height: 32),
           Text(
-            'Tap để lật',
-            style: TextStyle(color: Colors.grey[700], fontSize: 12),
+            // PSRC-197 — nói rõ hai lựa chọn: lật xem nghĩa, hay chấm luôn.
+            allowRateBeforeFlip
+                ? 'Tap để lật · hoặc chấm luôn bên dưới'
+                : 'Tap để lật',
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ],
       ),
@@ -702,8 +961,8 @@ class _BackFace extends StatelessWidget {
   String? _mediaUrl(BuildContext context) {
     final own = (item.imageUrl ?? '').trim();
     if (own.isNotEmpty) return own;
-    final provider = context.watch<VocabularyProvider>();
-    final shared = provider.findByWord(item.word)?.imageUrl?.trim() ?? '';
+    final provider = Provider.of<VocabularyProvider?>(context);
+    final shared = provider?.findByWord(item.word)?.imageUrl?.trim() ?? '';
     return shared.isEmpty ? null : shared;
   }
 
@@ -712,8 +971,8 @@ class _BackFace extends StatelessWidget {
   String? _mediaUrl2(BuildContext context) {
     final own = (item.imageUrl2 ?? '').trim();
     if (own.isNotEmpty) return own;
-    final provider = context.watch<VocabularyProvider>();
-    final shared = provider.findByWord(item.word)?.imageUrl2?.trim() ?? '';
+    final provider = Provider.of<VocabularyProvider?>(context);
+    final shared = provider?.findByWord(item.word)?.imageUrl2?.trim() ?? '';
     return shared.isEmpty ? null : shared;
   }
 
@@ -773,161 +1032,243 @@ class _BackFace extends StatelessWidget {
     final mediaUrl = _mediaUrl(context);
     // VOCAB-MEDIA-003 (ADR-0013) — ảnh thứ hai (slot 2) cũng hiện ở mặt sau.
     final mediaUrl2 = _mediaUrl2(context);
+    final linkedEntry =
+        Provider.of<VocabularyProvider?>(context)?.findByWord(item.word);
+    final resolvedClip = resolveMemoryAudioClip(item, entry: linkedEntry);
+    final sourceDescriptor =
+        resolveMemorySourceDescriptor(item, entry: linkedEntry);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: Color(0xFF4CAF50).withValues(alpha: 0.3),
           width: 2,
         ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            item.word,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 20),
-          // LOTTIE-001 — minh họa (ẢNH hoặc LOTTIE) ở MẶT SAU: không lộ
-          // đáp án trước khi lật. repeat=true vì user tự nhịp đọc lâu >1s.
-          // VOCAB-MEDIA-003 — có 2 ảnh thì hiện cả hai cạnh nhau.
-          if (mediaUrl != null && mediaUrl2 != null) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: VocabularyMediaWidget(
-                    imageUrl: mediaUrl,
-                    height: 110,
-                    animate: true,
-                    repeat: true,
-                    onMaterialized: (path) =>
-                        _applyMaterializedPath(context, path, slot: 1),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: VocabularyMediaWidget(
-                    imageUrl: mediaUrl2,
-                    height: 110,
-                    animate: true,
-                    repeat: true,
-                    onMaterialized: (path) =>
-                        _applyMaterializedPath(context, path, slot: 2),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ] else if (mediaUrl != null || mediaUrl2 != null) ...[
-            VocabularyMediaWidget(
-              imageUrl: mediaUrl ?? mediaUrl2,
-              height: 120,
-              animate: true,
-              repeat: true,
-              onMaterialized: (path) => _applyMaterializedPath(
-                context,
-                path,
-                slot: mediaUrl != null ? 1 : 2,
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-          if (item.meaning != null)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Color(0xFF4CAF50).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                item.meaning!,
-                style: const TextStyle(
-                  fontSize: 18,
-                  color: Color(0xFF4CAF50),
-                  fontWeight: FontWeight.w600,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          if (item.example != null) ...[
-            const SizedBox(height: 16),
-            Text(
-              context.uiText('"${item.example!}"'),
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[400],
-                fontStyle: FontStyle.italic,
-                height: 1.5,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-          if (item.context != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              context.uiText('📖 ${item.context!}'),
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
-          ],
-          const SizedBox(height: 20),
-          Row(
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (item.wordType != null)
-                _MetaBadge(
-                  label: item.wordType!,
-                  color: const Color(0xFF2196F3),
+              Text(
+                item.word,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
                 ),
-              if (item.cefrLevel != null) ...[
-                const SizedBox(width: 8),
-                _MetaBadge(
-                  label: item.cefrLevel!,
-                  color: const Color(0xFFFF9800),
+              ),
+              const SizedBox(height: 20),
+              // LOTTIE-001 — minh họa (ẢNH hoặc LOTTIE) ở MẶT SAU: không lộ
+              // đáp án trước khi lật. repeat=true vì user tự nhịp đọc lâu >1s.
+              // VOCAB-MEDIA-003 — có 2 ảnh thì hiện cả hai cạnh nhau.
+              if (mediaUrl != null && mediaUrl2 != null) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: VocabularyMediaWidget(
+                        imageUrl: mediaUrl,
+                        height: 110,
+                        animate: true,
+                        repeat: true,
+                        onMaterialized: (path) =>
+                            _applyMaterializedPath(context, path, slot: 1),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: VocabularyMediaWidget(
+                        imageUrl: mediaUrl2,
+                        height: 110,
+                        animate: true,
+                        repeat: true,
+                        onMaterialized: (path) =>
+                            _applyMaterializedPath(context, path, slot: 2),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ] else if (mediaUrl != null || mediaUrl2 != null) ...[
+                VocabularyMediaWidget(
+                  imageUrl: mediaUrl ?? mediaUrl2,
+                  height: 120,
+                  animate: true,
+                  repeat: true,
+                  onMaterialized: (path) => _applyMaterializedPath(
+                    context,
+                    path,
+                    slot: mediaUrl != null ? 1 : 2,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (item.meaning != null)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF4CAF50).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    item.meaning!,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      color: Color(0xFF4CAF50),
+                      fontWeight: FontWeight.w600,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (item.example != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  context.uiText('"${item.example!}"'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey[400],
+                    fontStyle: FontStyle.italic,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
               ],
-              const SizedBox(width: 8),
-              _MetaBadge(
-                label: context.uiText('${item.totalReviews}x ôn'),
-                color: Colors.grey,
+              if (item.context != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  context.uiText('📖 ${item.context!}'),
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (resolvedClip != null || sourceDescriptor != null) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (resolvedClip != null)
+                      OutlinedButton.icon(
+                        key: const Key('memory-flashcard-play-clip'),
+                        onPressed: () async {
+                          final ok = await MemoryVocabAudio.instance
+                              .playContextClip(resolvedClip);
+                          if (!ok) {
+                            await MemoryVocabAudio.instance.speakOnce(
+                              item.word,
+                              languageCode: linkedEntry?.language,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.graphic_eq_rounded, size: 15),
+                        label: Text(
+                          resolvedClip.formattedRange != null
+                              ? '${context.uiText('Nghe câu gốc')} (${resolvedClip.formattedRange})'
+                              : context.uiText('Nghe câu gốc'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.accentRemember,
+                          side: BorderSide(
+                            color:
+                                AppColors.accentRemember.withValues(alpha: 0.35),
+                          ),
+                          minimumSize: const Size(44, 38),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                    if (sourceDescriptor != null)
+                      OutlinedButton.icon(
+                        key: const Key('memory-flashcard-open-source'),
+                        onPressed: () => MemorySourceLauncher.open(
+                          context,
+                          descriptor: sourceDescriptor,
+                          item: item,
+                        ),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                        label: Text(
+                          context.uiText(sourceDescriptor.actionLabel),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white70,
+                          side: BorderSide(color: AppColors.borderSubtle),
+                          minimumSize: const Size(44, 38),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (item.wordType != null)
+                    _MetaBadge(
+                      label: item.wordType!,
+                      color: const Color(0xFF2196F3),
+                    ),
+                  if (item.cefrLevel != null) ...[
+                    const SizedBox(width: 8),
+                    _MetaBadge(
+                      label: item.cefrLevel!,
+                      color: const Color(0xFFFF9800),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  _MetaBadge(
+                    label: context.uiText('${item.totalReviews}x ôn'),
+                    color: Colors.grey,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // LOTTIE-001 — đổi/thêm/bỏ minh họa ngay trên thẻ (picker dùng
+              // chung với WordList: ảnh mạng, ảnh máy, dán URL Lottie/ảnh).
+              TextButton.icon(
+                onPressed: () => _changeIllustration(context),
+                icon: Icon(
+                  mediaUrl == null
+                      ? Icons.add_photo_alternate_outlined
+                      : Icons.image_outlined,
+                  size: 15,
+                ),
+                label: Text(
+                  context.uiText(
+                    mediaUrl == null ? 'Thêm minh họa' : 'Đổi minh họa',
+                  ),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: Colors.grey[400],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          // LOTTIE-001 — đổi/thêm/bỏ minh họa ngay trên thẻ (picker dùng
-          // chung với WordList: ảnh mạng, ảnh máy, dán URL Lottie/ảnh).
-          TextButton.icon(
-            onPressed: () => _changeIllustration(context),
-            icon: Icon(
-              mediaUrl == null
-                  ? Icons.add_photo_alternate_outlined
-                  : Icons.image_outlined,
-              size: 15,
-            ),
-            label: Text(
-              context.uiText(
-                mediaUrl == null ? 'Thêm minh họa' : 'Đổi minh họa',
-              ),
-              style: const TextStyle(fontSize: 12),
-            ),
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              foregroundColor: Colors.grey[400],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1002,7 +1343,10 @@ class _GradeButtons extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      grade.label,
+                      // Rule #5 — nhãn Việt của ReviewGrade phải đi qua
+                      // `uiText` thì mới được dịch (code cũ để shim `Text`
+                      // dịch nguyên văn, ở đây dùng chung một đường).
+                      context.uiText(grade.label),
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -1035,6 +1379,24 @@ class _FlipHint extends StatelessWidget {
   }
 }
 
+/// PSRC-197 — nhắc rằng đã chấm được ngay, không cần lật thẻ.
+/// Đặt dưới hàng nút, chữ nhỏ để không giành chỗ của thẻ.
+class _RateBeforeFlipHint extends StatelessWidget {
+  const _RateBeforeFlipHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, left: 16, right: 16),
+      child: Text(
+        'Chấm được ngay khi chưa lật — hoặc tap thẻ để xem nghĩa',
+        style: TextStyle(color: Colors.grey[600], fontSize: 11),
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+}
+
 class _PresenterHeader extends StatelessWidget {
   final int current;
   final int total;
@@ -1053,7 +1415,7 @@ class _PresenterHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A2E),
+        color: AppColors.surfaceElevated,
         border: Border(
           bottom: BorderSide(
             color: stage.primaryColor.withValues(alpha: 0.2),

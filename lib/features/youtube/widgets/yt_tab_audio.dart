@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' show AudioOnlyStreamInfo;
@@ -106,9 +107,9 @@ class _YtTabAudioState extends State<YtTabAudio>
 
   // ─── Hiện sheet chọn chất lượng ──────────────────────
   void _showQualitySheet() {
-    showModalBottomSheet(
+    showAppGlassModalSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A2235),
+      backgroundColor: AppColors.surfaceModal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -250,7 +251,13 @@ class _YtTabAudioState extends State<YtTabAudio>
       children: [
         Row(
           children: [
-            const Text('📥 Tải Audio',
+            const Icon(
+              Icons.download_for_offline_outlined,
+              size: 17,
+              color: Color(0xFF81C784),
+            ),
+            const SizedBox(width: 6),
+            const Text('Tải Audio',
                 style: TextStyle(
                     color: Colors.white,
                     fontSize: 14,
@@ -339,7 +346,7 @@ class _YtTabAudioState extends State<YtTabAudio>
                         : 'Tải nhanh'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.grey,
-                      side: BorderSide(color: Colors.grey.shade700),
+                      side: BorderSide(color: AppColors.textMuted),
                       padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                   ),
@@ -472,14 +479,14 @@ class _YtTabAudioState extends State<YtTabAudio>
                         if (_savedPath != null) ...[
                           Text(_savedPath!.split('/').last,
                               style: const TextStyle(
-                                  color: Colors.white54, fontSize: 10),
+                                  color: Colors.white54, fontSize: 11),
                               overflow: TextOverflow.ellipsis),
                           // YT-MEDIA-STORE-001: đường dẫn ĐẦY ĐỦ để người dùng
                           // tìm lại được bằng trình quản lý file.
                           Text(
                             _folderOf(_savedPath!),
                             style: const TextStyle(
-                                color: Colors.white38, fontSize: 9),
+                                color: Colors.white38, fontSize: 11),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -573,7 +580,7 @@ class _YtTabAudioState extends State<YtTabAudio>
         padding: const EdgeInsets.all(32),
         child: Column(
           children: [
-            Icon(Icons.music_video_outlined, size: 56, color: Colors.grey[700]),
+            Icon(Icons.music_video_outlined, size: 56, color: AppColors.textMuted),
             const SizedBox(height: 12),
             const Text('Dán URL YouTube ở trên để bắt đầu',
                 style: TextStyle(color: Colors.white70, fontSize: 14),
@@ -668,7 +675,7 @@ class _QualitySheet extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                  color: Colors.grey[700],
+                  color: AppColors.textMuted,
                   borderRadius: BorderRadius.circular(2)),
             ),
           ),
@@ -740,7 +747,7 @@ class _QualitySheet extends StatelessWidget {
                                     ? '~128kbps – cân bằng chất lượng/dung lượng'
                                     : '~64kbps – nhỏ nhất, phù hợp mạng chậm',
                             style: TextStyle(
-                                color: Colors.grey[600], fontSize: 10),
+                                color: Colors.grey[600], fontSize: 11),
                           ),
                         ],
                       ),
@@ -759,14 +766,14 @@ class _QualitySheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                Expanded(child: Divider(color: Colors.grey[800])),
+                Expanded(child: Divider(color: AppColors.textMuted)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text('Chọn cụ thể',
                       style:
                           TextStyle(color: Colors.grey[600], fontSize: 11)),
                 ),
-                Expanded(child: Divider(color: Colors.grey[800])),
+                Expanded(child: Divider(color: AppColors.textMuted)),
               ]),
             ),
             Wrap(

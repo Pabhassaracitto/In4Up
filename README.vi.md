@@ -10,7 +10,7 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **277** dòng; **140** xong, **112** đang làm, **21** đề xuất, **4** nghẽn.
-- **1060** file Dart; **436.704** dòng trong `lib/`; **517** file `*_test.dart`.
+- **1060** file Dart; **436.729** dòng trong `lib/`; **517** file `*_test.dart`.
 - **103** file ADR; **59** mục trong PLAN; **26** bộ ARB; **649** key.
 - **30** module nghiệp vụ; **630 file** trong features; **7.697** dòng native; 16 workflow.
 - Lộ trình: **112** thẻ đang làm; CI/review/QA theo từng thẻ.
@@ -89,7 +89,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Phiên bản trong `pubspec.yaml` | `1.35.0+39` (`versionCode 39` ⇒ cài đè được lên 1.34.0 / 1.34.0-Beta / 1.33.0) |
 | Quyết định kiến trúc | **93** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Kế hoạch đã tiếp nhận | **58** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1051** file Dart · **432.787** dòng trong `lib/` · **513** file `*_test.dart` |
+| Quy mô mã nguồn | **1060** file Dart · **436.729** dòng trong `lib/` · **517** file `*_test.dart` |
 | Mã native tự viết | **429.302** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **649** key thông điệp trong `app_en.arb` |
 | Oracle CI (16 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release) |

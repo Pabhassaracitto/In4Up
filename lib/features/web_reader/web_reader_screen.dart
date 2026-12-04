@@ -17,6 +17,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_win_floating/webview_win_floating.dart';
 
@@ -32,6 +33,7 @@ import '../../widgets/selection_save_sheet.dart';
 import '../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import '../web_core/linux_external_browser_screen.dart';
 import 'js/web_reader_js.dart';
+import 'services/web_auth_handoff.dart';
 import 'services/web_bundle.dart';
 import 'services/web_bundle_server.dart';
 import 'web_reader_controller.dart';
@@ -130,6 +132,9 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
             (widget.initialUrl == null || widget.initialUrl!.trim().isEmpty);
     _controller = WebReaderController();
     _controller.addListener(_onStateChanged);
+    // WEB-AUTH-HANDOFF-001: nạp sẵn danh sách "luôn mở bằng trình duyệt" để
+    // `onNavigationRequest` (đồng bộ) kiểm tra được ngay.
+    unawaited(WebExternalSitesStore.instance.load());
 
     if (Platform.isWindows) {
       _initWindows();
@@ -242,13 +247,8 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
             debugPrint('WebReader error: ${err.description}');
           }
         },
-        onNavigationRequest: (req) => _bundleMode
-            ? (req.isMainFrame && _isBundleOrigin(Uri.parse(req.url))
-                ? NavigationDecision.navigate
-                : NavigationDecision.prevent)
-            : (req.isMainFrame
-                ? NavigationDecision.navigate
-                : NavigationDecision.prevent),
+        onNavigationRequest: (req) =>
+            _decideNavigation(req.url, isMainFrame: req.isMainFrame),
       ));
 
     if (_bundleMode && _bundleServer != null) {
@@ -260,7 +260,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
         ? ''
         : WebReaderController.normalizeUrl(widget.initialUrl!);
     if (url.isNotEmpty) {
-      _mobileCtrl!.loadRequest(Uri.parse(url));
+      unawaited(_loadOrHandoff(Uri.parse(url)));
     }
   }
 
@@ -298,13 +298,8 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
         onWebResourceError: (err) {
           debugPrint('WebReader Windows error: ${err.description}');
         },
-        onNavigationRequest: (req) => _bundleMode
-            ? (req.isMainFrame && _isBundleOrigin(Uri.parse(req.url))
-                ? NavigationDecision.navigate
-                : NavigationDecision.prevent)
-            : (req.isMainFrame
-                ? NavigationDecision.navigate
-                : NavigationDecision.prevent),
+        onNavigationRequest: (req) =>
+            _decideNavigation(req.url, isMainFrame: req.isMainFrame),
       ));
 
     if (_bundleMode && _bundleServer != null) {
@@ -316,7 +311,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
         ? ''
         : WebReaderController.normalizeUrl(widget.initialUrl!);
     if (url.isNotEmpty) {
-      _winCtrl!.loadRequest(Uri.parse(url));
+      unawaited(_loadOrHandoff(Uri.parse(url)));
     }
   }
 
@@ -366,15 +361,246 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     final normalized = WebReaderController.normalizeUrl(urlOrCommand);
     if (normalized.isEmpty) return;
 
+    final uri = Uri.parse(normalized);
+    // WEB-AUTH-HANDOFF-001: tên miền đã chọn "Luôn mở bằng trình duyệt".
+    if (await WebExternalSitesStore.instance.contains(uri.host)) {
+      await _openRememberedSite(uri);
+      return;
+    }
+
     if (mounted) {
       setState(() {
         _showDashboard = false;
       });
     }
 
-    final uri = Uri.parse(normalized);
     await _mobileCtrl?.loadRequest(uri);
     await _winCtrl?.loadRequest(uri);
+  }
+
+  // ─── WEB-AUTH-HANDOFF-001: đăng nhập Google/Firebase ─────────
+  //
+  // Xem giải thích nguyên nhân gốc ở `services/web_auth_handoff.dart`.
+  // Tóm tắt: WebView nhúng làm mất sessionStorage giữa các lần chuyển hướng
+  // đăng nhập (lỗi "missing initial state") và Google chặn OAuth trong WebView.
+  // ⇒ chặn bước đăng nhập, mở lại TRANG GỐC bằng trình duyệt hệ thống trong app
+  // (Custom Tabs / SFSafariViewController) — dùng chung cookie với trình duyệt máy.
+
+  bool _authSheetOpen = false;
+
+  NavigationDecision _decideNavigation(String url, {required bool isMainFrame}) {
+    final uri = Uri.tryParse(url);
+    if (_bundleMode) {
+      return isMainFrame && uri != null && _isBundleOrigin(uri)
+          ? NavigationDecision.navigate
+          : NavigationDecision.prevent;
+    }
+    if (uri == null) {
+      return isMainFrame
+          ? NavigationDecision.navigate
+          : NavigationDecision.prevent;
+    }
+    if (isMainFrame) {
+      if (WebAuthHandoff.isLoginNavigation(uri)) {
+        unawaited(_offerAuthHandoff(uri));
+        return NavigationDecision.prevent;
+      }
+      if (WebAuthHandoff.hostMatches(
+        uri.host,
+        WebExternalSitesStore.instance.cached,
+      )) {
+        unawaited(_openRememberedSite(uri));
+        return NavigationDecision.prevent;
+      }
+      return NavigationDecision.navigate;
+    }
+    // Subframe: vẫn chặn mặc định (quảng cáo/tracker), chỉ mở cho iframe hỗ
+    // trợ đăng nhập (Firebase `/__/auth/iframe`, reCAPTCHA, Google Sign-In).
+    return WebAuthHandoff.isAuthSupportFrame(uri)
+        ? NavigationDecision.navigate
+        : NavigationDecision.prevent;
+  }
+
+  /// Nạp URL vào WebView, trừ khi tên miền đã được ghi nhớ "mở bằng trình duyệt".
+  Future<void> _loadOrHandoff(Uri uri) async {
+    if (await WebExternalSitesStore.instance.contains(uri.host)) {
+      await _openRememberedSite(uri);
+      return;
+    }
+    await _mobileCtrl?.loadRequest(uri);
+    await _winCtrl?.loadRequest(uri);
+  }
+
+  /// Mở bằng trình duyệt hệ thống trong app; lùi về app trình duyệt ngoài.
+  Future<bool> _openInBrowser(Uri uri) async {
+    final preferInApp = Platform.isAndroid || Platform.isIOS;
+    try {
+      // Android: Custom Tabs chỉ dùng được khi máy có trình duyệt hỗ trợ
+      // (cần `<queries>` CustomTabsService trong manifest). Không hỗ trợ thì
+      // url_launcher sẽ lùi về WebView riêng — chính là thứ gây lỗi — nên
+      // kiểm tra trước và dùng trình duyệt ngoài thay thế.
+      if (preferInApp &&
+          await supportsLaunchMode(LaunchMode.inAppBrowserView) &&
+          await launchUrl(uri, mode: LaunchMode.inAppBrowserView)) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('WebReader inAppBrowserView error: $e');
+    }
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('WebReader externalApplication error: $e');
+    }
+    _showSnack('Không mở được trình duyệt');
+    return false;
+  }
+
+  Future<void> _openCurrentPageInBrowser() async {
+    final uri = Uri.tryParse(_controller.currentUrl);
+    if (uri == null || uri.host.isEmpty) return;
+    await _openInBrowser(uri);
+  }
+
+  Future<void> _openRememberedSite(Uri uri) async {
+    final opened = await _openInBrowser(uri);
+    if (!mounted) return;
+    if (_controller.currentUrl.isEmpty && !_showDashboard) {
+      setState(() => _showDashboard = true);
+    }
+    if (!opened) return;
+    final host = WebAuthHandoff.normalizeHost(uri.host);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context
+              .uiText('Đã mở {value0} bằng trình duyệt (trang cần đăng nhập)')
+              .replaceAll('{value0}', host),
+        ),
+        backgroundColor: const Color(0xFF1A237E),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        action: SnackBarAction(
+          label: context.uiText('Bỏ ghi nhớ'),
+          onPressed: () async {
+            await WebExternalSitesStore.instance.remove(host);
+            if (!mounted) return;
+            _showSnack(
+              context
+                  .uiText('Đã bỏ ghi nhớ — {value0} sẽ mở lại trong khung đọc')
+                  .replaceAll('{value0}', host),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _offerAuthHandoff(Uri loginUri) async {
+    if (_authSheetOpen || !mounted) return;
+    final target = WebAuthHandoff.originToReopen(
+          currentUrl: _controller.currentUrl,
+          loginUri: loginUri,
+        ) ??
+        loginUri;
+    final host = WebAuthHandoff.normalizeHost(target.host);
+    _authSheetOpen = true;
+    String? choice;
+    try {
+      choice = await showAppGlassModalSheet<String>(
+        context: context,
+        useSafeArea: true,
+        backgroundColor: AppColors.surfaceModal,
+        builder: (sheetContext) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.lock_person_outlined,
+                        color: AppColors.accentRead, size: 24),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Trang này cần đăng nhập',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  host,
+                  style: const TextStyle(
+                    color: AppColors.accentRead,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Google không cho đăng nhập bên trong khung đọc nhúng của ứng dụng. Hãy mở trang bằng trình duyệt trong app để đăng nhập — phiên đăng nhập được giữ cho lần sau.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 15,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    backgroundColor: AppColors.accentRead,
+                  ),
+                  onPressed: () => Navigator.of(sheetContext).pop('open'),
+                  icon: const Icon(Icons.open_in_browser_rounded),
+                  label: const Text('Mở trong trình duyệt'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                  ),
+                  onPressed: () => Navigator.of(sheetContext).pop('always'),
+                  child: Text(
+                    sheetContext
+                        .uiText('Luôn mở {value0} bằng trình duyệt')
+                        .replaceAll('{value0}', host),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                  ),
+                  onPressed: () => Navigator.of(sheetContext).pop('stay'),
+                  child: const Text('Ở lại khung đọc'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } finally {
+      _authSheetOpen = false;
+    }
+    if (!mounted || choice == null || choice == 'stay') return;
+    if (choice == 'always' && host.isNotEmpty) {
+      await WebExternalSitesStore.instance.add(host);
+    }
+    await _openInBrowser(target);
   }
 
   Future<void> _runJS(String script) async {
@@ -1318,6 +1544,9 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
         break;
       case 'saveAudio':
         _saveArticleAsAudio();
+        break;
+      case 'openInBrowser':
+        _openCurrentPageInBrowser();
         break;
     }
   }

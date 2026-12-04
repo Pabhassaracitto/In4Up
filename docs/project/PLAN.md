@@ -1811,3 +1811,15 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | triển khai P2b + test page-zero/bookmark precedence; chưa tuyên bố native rendering đã QA.
 
   - 2026-12-04 | 03:58 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara P2b `70f6854`: app CI 47261715721 xanh 6/6, Docs 47261715720 xanh; không đóng native/thiết bị hoặc thao tác nguồn đang chọn.
+
+
+### Sara P2c — Thao tác trên nguồn PDF đang mở (SARA-DOC-001)
+- Nguồn: owner yêu cầu rebase/merge 251e tuyến tính rồi hoàn thiện phần còn lại.
+- Trạng thái: doing — ADR-0079, code/host tests mới; chờ CI/review/native QA.
+- #284 đã rebase-merge 251e (`bc7d9d7` + `0ad0e7b`), app 47351328846 xanh 6/6.
+- Session-scoped source capability: trang có xác thực viewer, bản dịch đoạn chọn,
+  OCR trang có nhãn nháp, editor lưu từ vựng có receipt/guard, tutor theo nguồn.
+- Chưa hứa hỗ trợ text-mode selection khi chưa map global offset; không tự nhập
+  nháp OCR; preview backend vẫn optional, không thêm dependency bắt buộc.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | bắt đầu P2c trên tree đã tích hợp #284; tests mới chưa có kết quả CI, chưa QA native/thiết bị.

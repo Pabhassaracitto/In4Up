@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/features/mascot/mascot_action_policy.dart';
 import 'package:in4up/features/mascot/mascot_controller.dart';
+import 'package:in4up/features/mascot/mascot_context_builder.dart';
+import 'package:in4up/features/mascot/mascot_live_document.dart';
 import 'package:in4up/features/mascot/mascot_intent_registry.dart';
 import 'package:in4up/features/mascot/mascot_pdf_action.dart';
 import 'package:in4up/features/mascot/mascot_pdf_request.dart';
@@ -540,6 +542,36 @@ void main() {
       );
     },
   );
+
+  test('bare page without live source is unsupported, not model or shell navigation', () async {
+    await controller.send('trang 2');
+    expect(controller.lastExecution!.status, MascotActionStatus.unsupported);
+    expect(calls, isEmpty);
+    expect(facade.chatMessages, isEmpty);
+  });
+
+  test('live binding expires on close and stale session cannot cancel replacement', () async {
+    MascotLiveDocument host() => MascotLiveDocument(
+      path: '/book.pdf', title: 'Book', isSourceAlive: () => true,
+      pageCount: () => 3, currentPage: () => 0,
+      goToPage: (page, _) async { calls.add('page:$page'); return true; },
+      translate: (_, __) async => null, ocr: (_, __) async => null,
+      save: (_, __) async => null);
+    final first = host();
+    final second = host();
+    const data = MascotContextData(surface: 'PDF Reader');
+    controller.beginDocumentSession(data, first);
+    await controller.send('page 2');
+    expect(calls, ['page:1']);
+    expect(controller.lastExecution!.status, MascotActionStatus.completed);
+    controller.beginDocumentSession(data, second);
+    controller.endDocumentSession(first);
+    expect(controller.liveDocument, same(second));
+    controller.endDocumentSession(second);
+    await controller.send('page 2');
+    expect(controller.lastExecution!.status, MascotActionStatus.unsupported);
+    expect(calls, ['page:1']);
+  });
 
   test('every action receipt has priority-locale feedback', () {
     for (final status in MascotActionStatus.values) {

@@ -8,7 +8,7 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a/P2b host CI xanh; chờ review/native QA | ADR-0077/0078 |
+| SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a/P2b đã tích hợp; P2c code/test, chờ CI/review/native QA | ADR-0077/0078 |
 | SARA-ACTION-001 | Sara: action receipts, PDF thật, hủy và playback | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0076 |
 | MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code + CI 6/6 xanh, chờ review/QA thiết bị | ADR-0074, PLAN-064, `96231be`, run 47185237985 |
 | MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 🔨 doing — CI 6/6 xanh; chờ review/QA native | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
@@ -11348,3 +11348,16 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu tiếp tục; ADR-0078 + typed request/named resolver/choice UI/page validation + regression seams, chờ CI.
 
   - 2026-12-04 | 03:58 UTC | doing→doing | agent `arena/2e233497-in4up` | SARA-DOC-001 P2b: `70f6854`, app 47261715721 success 6/6 + Docs 47261715720 success; vẫn chờ review/native/device QA, P2c chưa triển khai.
+
+
+#### SARA-DOC-001 — P2c: Sara gắn nguồn PDF đang mở
+- **Trạng thái:** doing — code/test mới; chờ CI/review/native QA. ADR-0079.
+- PR #284 đã rebase-merge vào 251e `0ad0e7b`, hai commit lớn, 0 merge commit;
+  app run 47351328846 success 6/6 và toàn bộ PR checks xanh trước merge.
+- Lối vào Sara ở PDF options/selection; live document chỉ sống theo sheet;
+  trang trần kiểm tra bounds/await viewer, dịch đoạn chọn, OCR trang dạng nháp,
+  editor từ vựng có guard/receipt thật và giải thích theo nguồn chụp.
+- Chưa đóng: CI P2c, review/QA thiết bị, nguồn chọn text mode/global offset,
+  promotion OCR nháp, preview function-calling optional. Không release mới.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu tích hợp tuyến tính rồi hoàn thiện phần còn lại; #284 MERGED, ADR-0079 + live PDF capability/UI/editor receipts + host/widget tests; CI mới pending.

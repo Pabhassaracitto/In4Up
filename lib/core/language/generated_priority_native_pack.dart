@@ -1906,6 +1906,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'ต้นฉบับ',
     'ja': '原文',
   },
+  'Bản nháp OCR — kiểm tra với trang gốc.': {
+    'en': 'OCR draft — check against the original page.',
+    'zh': 'OCR 草稿 — 请与原始页面核对。',
+    'zh_TW': 'OCR 草稿 — 請與原始頁面核對。',
+    'hi': 'OCR मसौदा — मूल पृष्ठ से जाँचें।',
+    'si': 'OCR කෙටුම්පත — මුල් පිටුව සමඟ සසඳා බලන්න.',
+    'my': 'OCR မူကြမ်း — မူရင်းစာမျက်နှာနှင့် တိုက်စစ်ပါ။',
+    'th': 'ฉบับร่าง OCR — ตรวจสอบกับหน้าต้นฉบับ',
+    'ja': 'OCR の下書き — 元のページと照合してください。',
+  },
   'Bản sao văn bản được lưu riêng; xóa phiên Cabin không xóa từ đã lưu.': {
     'en': 'The text copy is stored separately; deleting the Cabin session will not delete saved vocabulary.',
     'zh': '文本副本单独保存；删除 Cabin 会话不会删除已保存的词汇。',

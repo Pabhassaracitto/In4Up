@@ -4460,5 +4460,6 @@
   "Mở nguồn trang": "Open page source",
   "Mở bản quét đã lưu": "Open saved scan",
   "Mỗi lượt chỉ lưu tối đa 1000 trang. Hãy chọn ít trang hơn.": "Each scan can save up to 1000 pages. Select fewer pages.",
-  "Chọn PDF để mở": "Choose a PDF to open"
+  "Chọn PDF để mở": "Choose a PDF to open",
+  "Bản nháp OCR — kiểm tra với trang gốc.": "OCR draft — check against the original page."
 }

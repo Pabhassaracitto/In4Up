@@ -27,12 +27,47 @@ import 'mascot_voice_loop.dart';
 import 'shell_action_hub.dart';
 import 'mascot_action_policy.dart';
 import 'mascot_pdf_request.dart';
+import 'mascot_live_document.dart';
 
 /// Controller phiên chat Sara — ChangeNotifier cho sheet lắng nghe.
 class MascotController extends ChangeNotifier {
   MascotController({required AiServiceFacade facade}) : _facade = facade;
 
   final AiServiceFacade _facade;
+  MascotLiveDocument? _liveDocument;
+  MascotLiveDocument? get liveDocument => _liveDocument;
+  MascotDocumentResult? _documentResult;
+  MascotDocumentResult? get documentResult => _documentResult;
+
+  void beginDocumentSession(MascotContextData data, MascotLiveDocument document) {
+    beginSession(data);
+    _liveDocument = document;
+  }
+
+  void endDocumentSession(MascotLiveDocument document) {
+    if (!identical(_liveDocument, document)) return;
+    cancelActions();
+    _liveDocument?.dispose();
+    _liveDocument = null;
+  }
+
+  Future<void> _executeDocument(MascotDocumentCommand command, int epoch) async {
+    bool current() => !_disposed && epoch == _actionEpoch;
+    final action = MascotIntentRegistry.byId('pdf_reader')!;
+    _actionBusy = true;
+    _lastExecution = MascotActionExecution.outcome(action, MascotActionStatus.waiting);
+    notifyListeners();
+    final host = _liveDocument;
+    final result = host == null
+        ? const MascotDocumentResult(MascotActionStatus.unsupported)
+        : await host.execute(command, isCurrent: current);
+    if (!current()) return;
+    _actionBusy = false;
+    _documentResult = result;
+    _lastExecution = MascotActionExecution.outcome(action, result.status);
+    notifyListeners();
+  }
+
   int _actionEpoch = 0;
   bool _disposed = false;
   MascotActionExecution? _lastExecution;
@@ -47,6 +82,8 @@ class MascotController extends ChangeNotifier {
           'Không thực hiện được thao tác. Hãy kiểm tra rồi thử lại.');
 
   void cancelActions() {
+    _liveDocument?.cancelPending();
+    _documentResult = null;
     _actionEpoch++;
     _pendingAction = null;
     _actionBusy = false;
@@ -146,6 +183,8 @@ class MascotController extends ChangeNotifier {
   /// khi mở sheet (thu thập từ provider THẬT, không hardcode).
   void beginSession(MascotContextData data) {
     cancelActions();
+    _liveDocument?.dispose();
+    _liveDocument = null;
     _lastExecution = null;
     _lastExecutedAction = null;
     _lastExecutionError = null;
@@ -159,6 +198,8 @@ class MascotController extends ChangeNotifier {
   Future<void> send(String message) async {
     final text = message.trim();
     if (text.isEmpty || _disposed) return;
+    _liveDocument?.cancelPending();
+    _documentResult = null;
     final epoch = ++_actionEpoch;
     _pendingAction = null;
     _lastExecution = null;
@@ -172,6 +213,11 @@ class MascotController extends ChangeNotifier {
 
     // Explicit, exact commands use the same host without waiting for a model.
     // Tutor source blocks must be consumed only by the tutor, not as commands.
+    final documentCommand = _pendingTutorBlock == null ? MascotDocumentCommand.parse(text) : null;
+    if (documentCommand != null) {
+      await _executeDocument(documentCommand, epoch);
+      return;
+    }
     final pdfRequest = _pendingTutorBlock == null ? MascotPdfRequest.parse(text) : null;
     if (pdfRequest != null) {
       await _executeAction(MascotIntentRegistry.byId('pdf_reader')!, epoch, pdfRequest: pdfRequest);
@@ -262,6 +308,8 @@ class MascotController extends ChangeNotifier {
   @override
   void dispose() {
     cancelActions();
+    _liveDocument?.dispose();
+    _liveDocument = null;
     _disposed = true;
     super.dispose();
   }

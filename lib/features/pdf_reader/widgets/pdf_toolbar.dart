@@ -38,6 +38,7 @@ class PdfToolbar extends StatelessWidget {
   final VoidCallback? onShowToc;
   final VoidCallback? onJumpToPage;
   final VoidCallback? onShowShortcuts;
+  final VoidCallback? onAskSara;
   /// Mở bảng chọn chủ đề đọc + độ sáng trang (Wave 1.5).
   final VoidCallback? onShowReaderTheme;
   /// Trạng thái theme hiện tại — chỉ để dòng menu hiển thị nhãn đang chọn.
@@ -58,6 +59,7 @@ class PdfToolbar extends StatelessWidget {
     this.onShowToc,
     this.onJumpToPage,
     this.onShowShortcuts,
+    this.onAskSara,
     this.onShowReaderTheme,
     this.readerThemeState,
   });
@@ -184,6 +186,7 @@ class PdfToolbar extends StatelessWidget {
                 onShowAnnotations: onShowAnnotations,
                 onOpenGrammarSettings: onOpenGrammarSettings,
                 onShowShortcuts: onShowShortcuts,
+                onAskSara: onAskSara,
                 onShowReaderTheme: onShowReaderTheme,
                 readerThemeState: readerThemeState,
                 onBatchSavePage: onBatchSavePage,
@@ -585,6 +588,7 @@ class _MoreButton extends StatelessWidget {
   final VoidCallback? onBatchSavePage;
   final VoidCallback? onOpenOcrSheet;
   final VoidCallback? onShowShortcuts;
+  final VoidCallback? onAskSara;
   final VoidCallback? onShowReaderTheme;
   final PdfReaderThemeState? readerThemeState;
 
@@ -596,6 +600,7 @@ class _MoreButton extends StatelessWidget {
     this.onBatchSavePage,
     this.onOpenOcrSheet,
     this.onShowShortcuts,
+    this.onAskSara,
     this.onShowReaderTheme,
     this.readerThemeState,
   });
@@ -636,6 +641,7 @@ class _MoreButton extends StatelessWidget {
           onBatchSavePage: onBatchSavePage,
           onOpenOcrSheet: onOpenOcrSheet,
           onShowShortcuts: onShowShortcuts,
+                onAskSara: onAskSara,
           onShowReaderTheme: onShowReaderTheme,
           readerThemeState: readerThemeState,
         )),
@@ -653,6 +659,7 @@ class _PdfOptionsSheet extends StatelessWidget {
   final VoidCallback? onShowReaderTheme;
   final PdfReaderThemeState? readerThemeState;
   final VoidCallback? onShowShortcuts;
+  final VoidCallback? onAskSara;
 
   const _PdfOptionsSheet({
     required this.controller,
@@ -661,6 +668,7 @@ class _PdfOptionsSheet extends StatelessWidget {
     this.onBatchSavePage,
     this.onOpenOcrSheet,
     this.onShowShortcuts,
+    this.onAskSara,
     this.onShowReaderTheme,
     this.readerThemeState,
   });
@@ -804,6 +812,16 @@ class _PdfOptionsSheet extends StatelessWidget {
               onTap: () {
                 Navigator.pop(context);
                 onShowReaderTheme?.call();
+              },
+            ),
+
+          if (onAskSara != null)
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline, color: AppColors.textSecondary),
+              title: const Text('Sara'),
+              onTap: () {
+                Navigator.pop(context);
+                onAskSara?.call();
               },
             ),
 

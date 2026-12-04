@@ -1,5 +1,15 @@
 import 'dart:async';
 
+import '../../learn_by_heart/screens/active_recall_screen.dart';
+import '../../mascot/mascot_controller.dart';
+import '../../mascot/mascot_bubble_visibility.dart';
+import '../../mascot/mascot_intent_registry.dart';
+import '../../mascot/shell_action_hub.dart';
+import '../../../screens/ai_chat/ai_chat_screen.dart';
+import '../../mascot/mascot_context_builder.dart';
+import '../../mascot/mascot_dharma_guard.dart';
+import '../../mascot/widgets/mascot_chat_sheet.dart';
+
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
@@ -1308,11 +1318,109 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     );
   }
 
-  Future<void> _learnWholeSegment(TipitakaSegment segment) async {
+  bool _openingRecall = false;
+
+  Future<void> _consultSegment(TipitakaSegment segment) async {
     try {
+      final language = _showPrimaryTranslation
+          ? _segmentTranslationLanguage(segment)
+          : 'pi';
+      final raw = language == 'pi'
+          ? segment.canonicalPaliText
+          : segment.translationFor(language);
+      final text = raw.trim();
+      if (text.isEmpty) return;
+      final capture = await const TipitakaWorklistService().capture(
+        book: _worklistBook,
+        segment: segment,
+        selectedText: text,
+        startOffset: raw.indexOf(text),
+        endOffset: raw.indexOf(text) + text.length,
+        translationLanguage: language == 'pi'
+            ? _segmentTranslationLanguage(segment)
+            : language,
+      );
+      if (!mounted) return;
+      context.read<MascotController>().beginSession(MascotContextData(
+        surface: 'Tipiṭaka',
+        documentTitle: widget.bookName,
+      ));
+      await showMascotChatSheet(
+        context,
+        initialDharmaSource: MascotDharmaSource(
+          title: widget.bookName.isEmpty ? widget.bookCode : widget.bookName,
+          anchor: capture.anchor,
+          snapshot: capture.snapshot,
+        ),
+        onOpenPalette: () {
+          final action = MascotIntentRegistry.byId('mascot_palette')!;
+          unawaited(ShellActionHub.instance.execute(action));
+        },
+        onOpenFullChat: () {
+          if (!mounted) return;
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const AiChatScreen(),
+          ));
+        },
+        onHideBubble: () =>
+            unawaited(MascotBubbleVisibility.instance.setVisible(false)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.uiText(
+            'Chưa mở được nguồn để cùng tra. Hãy thử lại.')),
+      ));
+    }
+  }
+
+  Future<void> _learnWholeSegment(TipitakaSegment segment) async {
+    if (_openingRecall) return;
+    _openingRecall = true;
+    try {
+      final languages = <String>{
+        if (segment.canonicalPaliText.trim().isNotEmpty) 'pi',
+        for (final code in ['vi', 'en', 'my', 'th', ...segment.translations.keys])
+          if (code != 'pi' && segment.translationFor(code).trim().isNotEmpty) code,
+      };
+      if (languages.isEmpty) return;
+      final preferred = _showPrimaryTranslation
+          ? _segmentTranslationLanguage(segment) : 'pi';
+      final ordered = languages.toList()
+        ..sort((a, b) {
+          if (a == b) return 0;
+          if (a == preferred) return -1;
+          if (b == preferred) return 1;
+          return a.compareTo(b);
+        });
+      final language = ordered.length == 1 ? ordered.single
+          : await showAppGlassModalSheet<String>(
+              context: context,
+              showDragHandle: true,
+              builder: (sheetContext) => SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(context.uiText('Chọn ngôn ngữ để ôn ngay')),
+                    ),
+                    for (final code in ordered)
+                      ListTile(
+                        title: Text(code.toUpperCase()),
+                        onTap: () => Navigator.pop(sheetContext, code),
+                      ),
+                  ]),
+                ),
+              ),
+            );
+      if (language == null || !mounted) return;
+      await _stopTts();
+      if (!mounted) return;
       final index = _segments.indexWhere((item) => item.id == segment.id);
-      await const TipitakaLearnByHeartService().savePassage(
+      final item = await const TipitakaLearnByHeartService().savePassage(
         provider: context.read<LearnByHeartProvider>(),
+        studyLanguage: language,
         book: _worklistBook,
         segment: segment,
         bookName: widget.bookName.trim().isEmpty
@@ -1325,14 +1433,16 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             : '',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.uiText('Đã thêm đoạn vào Học thuộc lòng.'))),
-      );
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ActiveRecallScreen(item: item),
+      ));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.uiText('Không thể thêm vào Học thuộc lòng: $error'))),
       );
+    } finally {
+      _openingRecall = false;
     }
   }
 
@@ -2164,6 +2274,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         onPaliSelection: _onPaliSelection,
         onSaveSegment: _saveWholeSegment,
         onLearnSegment: _learnWholeSegment,
+        onConsultSegment: _consultSegment,
         wordStore: _appearance.wordDifficultyEnabled
             ? TipitakaWordDifficultyStore.instance
             : null,
@@ -2413,6 +2524,7 @@ class _SectionBlock extends StatelessWidget {
       onPaliSelection;
   final Future<void> Function(TipitakaSegment segment)? onSaveSegment;
   final Future<void> Function(TipitakaSegment segment)? onLearnSegment;
+  final Future<void> Function(TipitakaSegment segment)? onConsultSegment;
   final TipitakaWordDifficultyStore? wordStore;
   final bool fadeKnownWords;
   final void Function(String word, String language)? onRateWord;
@@ -2438,6 +2550,7 @@ class _SectionBlock extends StatelessWidget {
     this.onPaliSelection,
     this.onSaveSegment,
     this.onLearnSegment,
+    this.onConsultSegment,
     this.wordStore,
     this.fadeKnownWords = false,
     this.onRateWord,
@@ -2530,6 +2643,7 @@ class _SectionBlock extends StatelessWidget {
             onSpeakSegment: onSpeakSegment,
             onSaveSegment: onSaveSegment,
             onLearnSegment: onLearnSegment,
+            onConsultSegment: onConsultSegment,
             onEditHighlight: onEditHighlight,
             onShareSegment: onShareSegment,
           ),
@@ -2656,6 +2770,7 @@ class _SegmentMetaBar extends StatelessWidget {
   final Future<void> Function(TipitakaSegment segment)? onSpeakSegment;
   final Future<void> Function(TipitakaSegment segment)? onSaveSegment;
   final Future<void> Function(TipitakaSegment segment)? onLearnSegment;
+  final Future<void> Function(TipitakaSegment segment)? onConsultSegment;
   final Future<void> Function(TipitakaSegment segment)? onEditHighlight;
   final Future<void> Function(TipitakaSegment segment)? onShareSegment;
 
@@ -2666,6 +2781,7 @@ class _SegmentMetaBar extends StatelessWidget {
     this.onSpeakSegment,
     this.onSaveSegment,
     this.onLearnSegment,
+    this.onConsultSegment,
     this.onEditHighlight,
     this.onShareSegment,
   });
@@ -2678,6 +2794,12 @@ class _SegmentMetaBar extends StatelessWidget {
         final compact = constraints.maxWidth < 430;
         final tight = constraints.maxWidth < 330;
         final menuItems = <PopupMenuEntry<String>>[
+          if (onConsultSegment != null)
+            PopupMenuItem<String>(
+              value: 'consult',
+              child: _menuRow(context, Icons.eco_outlined,
+                  context.uiText('Cùng Sara tra đoạn này')),
+            ),
           if (tight && onSpeakSegment != null)
             PopupMenuItem<String>(
               value: 'speak',
@@ -2722,11 +2844,11 @@ class _SegmentMetaBar extends StatelessWidget {
               child: _menuRow(
                 context,
                 Icons.school_outlined,
-                context.uiText('Học thuộc đoạn này'),
+                context.uiText('Ôn đoạn này ngay'),
               ),
             ),
         ];
-        final useOverflowMenu = tight ||
+        final useOverflowMenu = onConsultSegment != null || tight ||
             (compact && (onSaveSegment != null || onLearnSegment != null ||
                 onEditHighlight != null || onShareSegment != null));
         return Row(
@@ -2792,7 +2914,9 @@ class _SegmentMetaBar extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
                 onSelected: (value) {
-                  if (value == 'speak') {
+                  if (value == 'consult') {
+                    onConsultSegment?.call(segment);
+                  } else if (value == 'speak') {
                     onSpeakSegment?.call(segment);
                   } else if (value == 'save') {
                     onSaveSegment?.call(segment);
@@ -2833,7 +2957,7 @@ class _SegmentMetaBar extends StatelessWidget {
                 ),
               if (onLearnSegment != null)
                 IconButton(
-                  tooltip: context.uiText('Học thuộc đoạn này'),
+                  tooltip: context.uiText('Ôn đoạn này ngay'),
                   visualDensity: VisualDensity.compact,
                   color: scheme.onSurfaceVariant,
                   onPressed: () => onLearnSegment!(segment),

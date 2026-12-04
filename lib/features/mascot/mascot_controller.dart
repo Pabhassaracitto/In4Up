@@ -23,6 +23,7 @@ import 'mascot_intent_registry.dart';
 import 'mascot_prompts.dart';
 import 'mascot_reply_parser.dart';
 import 'mascot_tutor.dart';
+import 'mascot_dharma_guard.dart';
 import 'mascot_voice_loop.dart';
 import 'shell_action_hub.dart';
 import 'mascot_action_policy.dart';
@@ -35,6 +36,29 @@ class MascotController extends ChangeNotifier {
   MascotController({required AiServiceFacade facade}) : _facade = facade;
 
   final AiServiceFacade _facade;
+  MascotDharmaReceipt? _dharmaReceipt;
+  MascotDharmaReceipt? get dharmaReceipt => _dharmaReceipt;
+  bool _dharmaScope = false;
+
+  /// Explicit reader capability: no LLM, no action parsing, no auto speech.
+  void consultDharma(MascotDharmaSource source) {
+    cancelActions();
+    _pendingTutorBlock = null;
+    _lastHelpAnswer = null;
+    _lastExecution = null;
+    _lastExecutionError = null;
+    _dharmaScope = true;
+    _pendingCitation = null;
+    _dharmaReceipt = MascotDharmaReceipt.consult(source);
+    notifyListeners();
+  }
+
+  void endDharmaConsultation({bool notify = true}) {
+    _dharmaReceipt = null;
+    _dharmaScope = false;
+    if (notify) notifyListeners();
+  }
+
   MascotLiveDocument? _liveDocument;
   MascotLiveDocument? get liveDocument => _liveDocument;
   MascotDocumentResult? _documentResult;
@@ -232,6 +256,8 @@ class MascotController extends ChangeNotifier {
     _lastExecutionError = null;
     _lastHelpAnswer = null;
     _sessionContext = data;
+    _dharmaReceipt = null;
+    _dharmaScope = false;
     notifyListeners();
   }
 
@@ -251,6 +277,7 @@ class MascotController extends ChangeNotifier {
     _lastExecutedAction = null;
     _lastExecutionError = null;
     _lastHelpAnswer = null; // MASCOT-008: reset mỗi lượt — không stale
+    _dharmaReceipt = null;
     notifyListeners();
 
     // Explicit, exact commands use the same host without waiting for a model.
@@ -278,6 +305,17 @@ class MascotController extends ChangeNotifier {
     if (help != null) {
       _lastParsedReply = null; // vòng giọng đọc [lastHelpAnswer], không stale
       _lastHelpAnswer = help;
+      notifyListeners();
+      return;
+    }
+
+    // Bounded Dharma flow fails closed before any streaming model output can
+    // reach shared history. Previous evidence is never reused as a new answer.
+    if (_dharmaScope || isMascotDharmaQuestion(text)) {
+      _pendingTutorBlock = null;
+      _pendingCitation = null;
+      _dharmaScope = true;
+      _dharmaReceipt = MascotDharmaReceipt.consult(null);
       notifyListeners();
       return;
     }
@@ -355,6 +393,9 @@ class MascotController extends ChangeNotifier {
     _replyCitations.clear();
     _citationHosts.clear();
     _lastExecution = null;
+    _pendingTutorBlock = null;
+    _dharmaReceipt = null;
+    _dharmaScope = false;
     await _facade.clearChat();
     if (_disposed) return;
     _lastParsedReply = null;

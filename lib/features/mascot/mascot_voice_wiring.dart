@@ -140,6 +140,12 @@ class MascotVoiceWiring {
     if (help != null) {
       return help.answer.trim();
     }
+    // Only a fixed, localized scope message may be voiced after an explicit
+    // voice request. Never speak raw source data or parse it as an action.
+    final dharma = _controller.dharmaReceipt;
+    if (dharma != null) {
+      return AppUITranslations.translate(dharma.messageSource, language);
+    }
     final feedback = _controller.actionFeedbackSource;
     if (feedback != null) return AppUITranslations.translate(feedback, language);
     final say = _controller.lastParsedReply?.say.trim() ?? '';

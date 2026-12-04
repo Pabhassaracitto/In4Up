@@ -33,6 +33,10 @@ String buildMascotSystemPrompt(Iterable<MascotActionDef> actions) {
       'app; nếu câu hỏi là một YÊU CẦU MỞ CHỖ/HÀNH ĐỘNG thì dùng giao thức '
       'hành động ở dưới thay vì chỉ hướng dẫn suông.');
   buffer.writeln();
+  buffer.writeln('GIỚI HẠN PHÁP HỌC P0: không tự diễn giải giáo lý, không bịa '
+      'tên kinh/số đoạn/trích dẫn. Nếu câu hỏi cần căn cứ pháp học, hãy nói chưa '
+      'đủ nguồn và mời chọn một đoạn Tipiṭaka để cùng tra. Chỉ luồng trích nguồn '
+      'của app mới hiển thị nguyên văn đã kiểm tra; không tự tạo citation.');
   buffer.writeln('Phong cách: tiếng Việt (theo ngôn ngữ người dùng nếu họ dùng '
       'ngôn ngữ khác), tối đa 4 câu mỗi lượt, ấm áp nhưng không dài dòng, '
       'không emoji trừ khi người dùng dùng trước.');

@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../providers/vocabulary_provider.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 
 import '../../core/responsive/app_responsive.dart';
@@ -13,6 +15,7 @@ import '../../services/auth_service.dart';
 import 'quick_capture/quick_capture_sheet.dart';
 import 'quick_capture/quick_suggestion_sheet.dart';
 import 'widgets/continue_learning_card.dart';
+import 'widgets/learning_goal_card.dart';
 import 'widgets/focus_streak_card.dart';
 import 'widgets/knowledge_graph_preview.dart';
 import 'widgets/memory_garden_card.dart';
@@ -92,6 +95,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               onResumeListening: widget.onNavigateToListen,
                               onResumeReading: widget.onNavigateToRead,
                               onReviewDue: widget.onNavigateToMemory,
+                            ),
+                          ),
+                        ),
+                        SliverPadding(
+                          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                          sliver: SliverToBoxAdapter(
+                            child: Consumer<VocabularyProvider>(
+                              builder: (context, vocabulary, _) => LearningGoalCard(
+                                dueWordCount: vocabulary.dueCount,
+                                onRead: widget.onNavigateToRead,
+                                onListen: widget.onNavigateToListen,
+                                onMemorize: widget.onNavigateToMemory,
+                              ),
                             ),
                           ),
                         ),

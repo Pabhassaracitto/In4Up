@@ -163,7 +163,15 @@ void main() {
         expect(src.contains('solidColor: Colors.white.withValues(alpha: 0.05)'),
             isFalse,
             reason: '$path còn nền trắng mờ làm base kính');
-        expect(src, contains('AppColors.glassCard'));
+        // Từ GLASS-TAB-003 lớp kính có thể đọc bản TĨNH (`AppColors.glassCard`,
+        // cho chỗ const) hoặc bản ĐỘNG (`AppSurfaceTone.glassCard`, theo mức
+        // nền người dùng chọn). Điều cần khoá là "base kính đến từ hệ token",
+        // không phải một chuỗi cụ thể.
+        expect(
+            src.contains('AppColors.glassCard') ||
+                src.contains('AppSurfaceTone.glassCard'),
+            isTrue,
+            reason: '$path phải lấy base kính từ hệ token');
       }
     });
   });
@@ -231,14 +239,23 @@ void main() {
       // dẹp — nên phải theme ở tầng ThemeData.
       final theme = _code('lib/core/theme/app_theme.dart');
       expect(theme, contains('tooltipTheme: TooltipThemeData('));
-      expect(theme, contains('AppColors.glassCard'));
+      // ThemeData dựng lại mỗi lần đổi mức nền, nên đọc bản ĐỘNG.
+      expect(
+          theme.contains('AppSurfaceTone.glassCard') ||
+              theme.contains('AppColors.glassCard'),
+          isTrue,
+          reason: 'tooltip phải lấy base kính từ hệ token');
       expect(theme, contains('AppColors.ivory'));
     });
 
     test('menu ngữ cảnh (PopupMenu) theo bảng Sara', () {
       final theme = _code('lib/core/theme/app_theme.dart');
       expect(theme, contains('popupMenuTheme'));
-      expect(theme, contains('AppColors.glassCard'));
+      expect(
+          theme.contains('AppSurfaceTone.glassCard') ||
+              theme.contains('AppColors.glassCard'),
+          isTrue,
+          reason: 'popup menu phải lấy base kính từ hệ token');
     });
 
     test('hộp thoại: showAppGlassDialog có nhánh bật/tắt, KHÔNG nền trong suốt trần', () {

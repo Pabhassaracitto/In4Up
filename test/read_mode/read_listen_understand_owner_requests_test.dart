@@ -203,15 +203,27 @@ void main() {
     expect(unwrappedProps, isEmpty,
         reason: 'Vietnamese tooltip/labelText/hintText must use context.uiText');
 
-    // AppColors surface tokens wired across MainShell, HomeScreen, Read & Understand.
+    // Nền đến từ HỆ TOKEN, không vẽ tay — trên MainShell, HomeScreen,
+    // Understand. Từ GLASS-TAB-003 có hai nguồn hợp lệ:
+    //   AppColors.bgBase     — tĩnh, cho chỗ bắt buộc phải là hằng (`const`)
+    //   AppSurfaceTone.base  — động, đổi theo mức đậm nền người dùng chọn
+    // Pin chuỗi tuyệt đối `contains('AppColors.bgBase')` sẽ đỏ oan khi ai đó
+    // đổi một bề mặt sang bản động — mà đó chính là điều ta MUỐN xảy ra.
+    // Nên pin Ý ĐỊNH: một trong hai nguồn, và không được là mã màu trần.
     final homeScreen = File('lib/screens/home/home_screen.dart').readAsStringSync();
     final understandScreen =
         File('lib/screens/understand_mode/understand_mode_screen.dart')
             .readAsStringSync();
-    expect(shell, contains('AppColors.bgBase'));
-    expect(shell, contains('AppColors.surfaceElevated'));
-    expect(homeScreen, contains('AppColors.bgBase'));
-    expect(understandScreen, contains('AppColors.surfaceElevated'));
+    bool usesSurface(String src, {required String token, required String tone}) =>
+        src.contains('AppColors.$token') || src.contains('AppSurfaceTone.$tone');
+    expect(usesSurface(shell, token: 'bgBase', tone: 'base'), isTrue,
+        reason: 'MainShell phải lấy nền canvas từ hệ token');
+    expect(usesSurface(shell, token: 'surfaceElevated', tone: 'elevated'), isTrue,
+        reason: 'MainShell phải lấy nền elevated từ hệ token');
+    expect(usesSurface(homeScreen, token: 'bgBase', tone: 'base'), isTrue,
+        reason: 'HomeScreen phải lấy nền canvas từ hệ token');
+    expect(usesSurface(understandScreen, token: 'surfaceElevated', tone: 'elevated'),
+        isTrue, reason: 'Understand phải lấy nền elevated từ hệ token');
   });
 
   test('Read full library ẩn header nguồn, nhưng giữ affordance Công cụ đọc', () {

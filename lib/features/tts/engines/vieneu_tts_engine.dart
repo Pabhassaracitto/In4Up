@@ -20,6 +20,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import './tts_engine.dart';
+import '../tts_text_chunker.dart' show kVieneuTtsChunkChars;
+import '../vieneu_speed_stats.dart';
 import 'package:in4up_stt/tts/vieneu_model_files.dart';
 import 'package:in4up_stt/tts/vieneu_voice_import.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
@@ -149,7 +151,10 @@ class VieneuTtsEngine implements TtsEngine {
   String get id => 'vieneu_tts';
 
   @override
-  int get maxCharsPerRequest => 3000; // audio.cpp tự chia đoạn dài (chunk)
+  // PSRC-VIENEU-SPEED: ~một câu mỗi lượt để tiếng đầu tiên đến sau một câu và
+  // TtsService chuẩn bị sẵn đoạn kế trong lúc đoạn này phát (trước đây 3000
+  // ⇒ cả đoạn văn một lượt, phải chờ tổng hợp xong toàn bộ).
+  int get maxCharsPerRequest => kVieneuTtsChunkChars;
 
   @override
   List<String> get supportedLanguages => const ['vi-VN'];
@@ -778,6 +783,9 @@ class VieneuTtsEngine implements TtsEngine {
       if (desiredVoice != _workerVoiceId) {
         await selectVoice(desiredVoice);
       }
+      // PSRC-VIENEU-SPEED: đo CHỈ phần tổng hợp (không tính init/đổi giọng)
+      // để ra hệ số thời gian thực đúng của máy này.
+      final watch = Stopwatch()..start();
       final result = await _core.synthesize(
         text: text,
         language: language,
@@ -785,13 +793,29 @@ class VieneuTtsEngine implements TtsEngine {
         pitch: pitch,
         voiceId: desiredVoice,
       );
+      watch.stop();
       if (result == null) {
         return TtsResult.failure(
           error: 'VieNeu-TTS không tổng hợp được âm thanh',
           engine: name,
         );
       }
-      return TtsResult.successBytes(data: result.wavBytes, engine: name);
+      final audioMs = wavDurationMs(result.wavBytes);
+      VieneuSpeedStats.instance.record(
+        chars: text.length,
+        synthMs: watch.elapsedMilliseconds,
+        audioMs: audioMs,
+      );
+      debugPrint(
+        '⏱️ VieNeu-TTS: ${text.length} ký tự → ${audioMs}ms âm thanh trong '
+        '${watch.elapsedMilliseconds}ms (RTF '
+        '${audioMs > 0 ? (watch.elapsedMilliseconds / audioMs).toStringAsFixed(2) : '?'})',
+      );
+      return TtsResult.successBytes(
+        data: result.wavBytes,
+        engine: name,
+        responseTime: watch.elapsed,
+      );
     } catch (e) {
       debugPrint('⚠️ VieNeu-TTS synthesize error: $e');
       return TtsResult.failure(error: 'VieNeu-TTS lỗi: $e', engine: name);

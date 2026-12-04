@@ -1613,6 +1613,14 @@ jobs:
           if [ -f test/tts/vieneu_g2p_dictionary_test.dart ]; then
             files="$files test/tts/vieneu_g2p_dictionary_test.dart"
           fi
+          # PSRC-VIENEU-SPEED / PSRC-VIENEU-RENDER (ADR-0083): đo RTF, đọc
+          # theo đoạn 200 ký tự, «Tạo bản đọc» (ghép WAV, phụ đề, FGS Android).
+          for f in test/tts/vieneu_speed_stats_test.dart \
+                   test/tts/vieneu_speed_panel_test.dart \
+                   test/tts/vieneu_render_timeline_test.dart \
+                   test/tts/vieneu_render_contract_test.dart; do
+            [ -f "$f" ] && files="$files $f"
+          done
           flutter test $files -r expanded \
             > vieneu_contract_test.log 2>&1
           code=$?

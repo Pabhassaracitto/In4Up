@@ -14,6 +14,7 @@
 
 import '../../core/navigation/shell_navigation_request.dart';
 import 'mascot_intent_registry.dart';
+import 'mascot_action_policy.dart';
 
 /// Callbacks shell đăng ký cho hub. Tất cả đều là hàm có sẵn của
 /// `main_shell.dart` — không đổi hành vi shell.
@@ -24,23 +25,43 @@ class ShellActionCallbacks {
 
   final Future<void> Function(String toolId) onHandleTool;
 
+  /// Typed hosts acknowledge the actual outcome, not just callback completion.
+  final Future<MascotActionStatus> Function(String id, bool Function() isCurrent)? onExecuteTool;
+  final Future<MascotActionStatus> Function(String id, bool Function() isCurrent)? onPlayback;
+
   const ShellActionCallbacks({
     required this.onSetListenMode,
     required this.onSetReadMode,
     required this.onHandleTool,
+    this.onExecuteTool,
+    this.onPlayback,
   });
 }
 
-/// Kết quả thực thi — caller hiển thị phản hồi đúng sự thật (không fake).
+enum MascotActionStatus { completed, opened, dispatched, waiting, cancelled, failed, unsupported }
+
+/// An opened receipt means the viewer route was opened, not that every page
+/// has rendered. Legacy void callbacks can only acknowledge dispatch.
 class MascotActionExecution {
   final MascotActionDef action;
-
-  final bool executed;
-
-  /// Lý do khi không thực thi được (vd hub chưa gắn, nhóm chưa nối).
+  final MascotActionStatus status;
   final String? reason;
+  bool get executed => status == MascotActionStatus.completed ||
+      status == MascotActionStatus.opened || status == MascotActionStatus.dispatched;
 
-  const MascotActionExecution(this.action, this.executed, {this.reason});
+  const MascotActionExecution(this.action, bool executed, {this.reason})
+      : status = executed ? MascotActionStatus.completed : MascotActionStatus.failed;
+  const MascotActionExecution.outcome(this.action, this.status, {this.reason});
+
+  String get feedbackSource => switch (status) {
+    MascotActionStatus.completed => 'Đã thực hiện thao tác.',
+    MascotActionStatus.opened => 'Đã mở trình xem. Tệp sẽ được kiểm tra khi tải.',
+    MascotActionStatus.dispatched => 'Đã gửi yêu cầu mở chức năng.',
+    MascotActionStatus.waiting => 'Đang chờ bạn chọn tệp hoặc hoàn tất thao tác.',
+    MascotActionStatus.cancelled => 'Đã hủy thao tác.',
+    MascotActionStatus.failed => 'Không thực hiện được thao tác. Hãy kiểm tra rồi thử lại.',
+    MascotActionStatus.unsupported => 'Thao tác này chưa được hỗ trợ trong ngữ cảnh hiện tại.',
+  };
 }
 
 class ShellActionHub {
@@ -49,6 +70,7 @@ class ShellActionHub {
   static final ShellActionHub instance = ShellActionHub._();
 
   ShellActionCallbacks? _callbacks;
+  bool _toolBusy = false;
 
   bool get isAttached => _callbacks != null;
 
@@ -67,7 +89,33 @@ class ShellActionHub {
 
   /// Thực thi một hành động đã đăng ký. KHÔNG ném exception — mọi lỗi trả về
   /// qua [MascotActionExecution.executed] = false + [reason].
-  Future<MascotActionExecution> execute(MascotActionDef action) async {
+  Future<MascotActionExecution> execute(MascotActionDef action,
+      {bool Function()? isCurrent}) async {
+    final attached = _callbacks;
+    bool current() => (isCurrent?.call() ?? true) && identical(attached, _callbacks);
+    if (!current()) return MascotActionExecution.outcome(action, MascotActionStatus.cancelled);
+    if (attached == null) return MascotActionExecution.outcome(action, MascotActionStatus.unsupported, reason: 'Shell unavailable');
+    if (!identical(MascotIntentRegistry.byId(action.id), action)) {
+      return MascotActionExecution.outcome(action, MascotActionStatus.unsupported);
+    }
+    // Lock only the owned picker pipeline. Palette intentionally dispatches
+    // a second hub action after selection, so locking all tools deadlocks it.
+    final tool = action.id == 'pdf_reader';
+    if (tool && _toolBusy) return MascotActionExecution.outcome(action, MascotActionStatus.unsupported, reason: 'Another tool is waiting');
+    if (tool) _toolBusy = true;
+    try {
+      final result = await _execute(action, current);
+      if (!current()) return MascotActionExecution.outcome(action, MascotActionStatus.cancelled);
+      return result;
+    } catch (_) {
+      return MascotActionExecution.outcome(action,
+        current() ? MascotActionStatus.failed : MascotActionStatus.cancelled);
+    } finally {
+      if (tool) _toolBusy = false;
+    }
+  }
+
+  Future<MascotActionExecution> _execute(MascotActionDef action, bool Function() current) async {
     switch (action.group) {
       case MascotActionGroup.tab:
         switch (action.id) {
@@ -85,7 +133,7 @@ class ShellActionHub {
             return MascotActionExecution(action, false,
                 reason: 'Tab không hỗ trợ: ${action.id}');
         }
-        return MascotActionExecution(action, true);
+        return MascotActionExecution.outcome(action, MascotActionStatus.dispatched);
 
       case MascotActionGroup.mode:
         final callbacks = _callbacks;
@@ -116,14 +164,19 @@ class ShellActionHub {
           return MascotActionExecution(action, false,
               reason: 'Shell chưa gắn hub');
         }
+        final typed = callbacks.onExecuteTool;
+        if (typed != null) {
+          return MascotActionExecution.outcome(action, await typed(action.id, current));
+        }
         await callbacks.onHandleTool(action.id);
-        return MascotActionExecution(action, true);
+        return MascotActionExecution.outcome(action, MascotActionStatus.dispatched);
 
       case MascotActionGroup.playback:
-        // P0: chỉ đăng ký định danh + từ khoá; nối executor phát lại ở P2
-        // (vòng giọng) — không tự chế đường phát thứ hai.
-        return MascotActionExecution(action, false,
-            reason: 'Playback chưa nối ở P0 (PLAN-053 §9)');
+        final host = _callbacks?.onPlayback;
+        if (host == null || !MascotActionPolicy.supportsPlayback(action.id)) {
+          return MascotActionExecution.outcome(action, MascotActionStatus.unsupported, reason: 'Playback host unavailable');
+        }
+        return MascotActionExecution.outcome(action, await host(action.id, current));
     }
   }
 }

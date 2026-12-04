@@ -174,6 +174,8 @@ class AiServiceFacade extends ChangeNotifier {
   /// giữa chừng được — lượt hiện tại vẫn chạy tới watchdog như trước (hàng
   /// đợi/epoch cũ giữ nguyên).
   void stopGenerating() {
+    // A partial reply may remain visible, but is never an action receipt.
+    _activePendingChat?.cancelled = true;
     _activeChatToken?.cancel('user stopped');
   }
 
@@ -416,6 +418,7 @@ class AiServiceFacade extends ChangeNotifier {
   // ngay khi `isChatLoading` ⇒ tin thứ hai bị NUỐT (chat screen cũng chặn nút
   // gửi), còn nếu có request khác đang chạy thì engine trả "not ready" giả.
   // Hàng đợi này giữ mọi tin theo thứ tự, mỗi tin được await đúng lượt.
+  _PendingChat? _activePendingChat;
   final List<_PendingChat> _chatQueue = <_PendingChat>[];
   bool _chatDraining = false;
 
@@ -479,6 +482,7 @@ class AiServiceFacade extends ChangeNotifier {
   }
 
   Future<void> clearChat() async {
+    _activePendingChat?.cancelled = true;
     _chatEpoch++;
     for (final item in _chatQueue) {
       if (!item.done.isCompleted) item.done.complete();
@@ -509,7 +513,8 @@ class AiServiceFacade extends ChangeNotifier {
   /// hàng đợi (`chatQueueLength`) và tự chạy sau khi tin trước xong — isolate
   /// native vốn xử lý tuần tự nên đây chính là hành vi đúng (DoD AI-CHAT-01 #3:
   /// "hai tin liên tiếp được queue đúng, không trả 'engine not ready' giả").
-  Future<void> sendMessage(String message, {String? oneShotContext}) async {
+  Future<void> sendMessage(String message, {String? oneShotContext,
+      void Function(ChatMessage? reply)? onReply}) async {
     // P1-1 (OPT-001): init lazy — lần đầu dùng AI thì chờ init (idempotent:
     // no-op nếu đã init ở startup hoặc trước đó). Hành vi không đổi — op chỉ
     // chạy sau khi init xong, nhưng chi phí init chuyển từ khởi động sang
@@ -527,6 +532,7 @@ class AiServiceFacade extends ChangeNotifier {
         oneShotContext: contextText.isEmpty ? null : contextText,
       ),
       epoch: _chatEpoch,
+      onReply: onReply,
     );
     _chatMessages.add(item.message);
     await _persistChatHistory();
@@ -548,6 +554,8 @@ class AiServiceFacade extends ChangeNotifier {
           if (!item.done.isCompleted) item.done.complete();
           continue;
         }
+        final priorIds = _chatMessages.map((message) => message.id).toSet();
+        _activePendingChat = item;
         _setFacadeState(AiFacadeState.chatting);
         _lastError = null;
         if (!_disposed) notifyListeners();
@@ -563,6 +571,20 @@ class AiServiceFacade extends ChangeNotifier {
           _addAssistantMessage('Có lỗi khi xử lý. Vui lòng thử lại.', isError: true);
         } finally {
           await _persistChatHistory();
+          // Capture only this queue item's new assistant before another item
+          // can start. Never search shared history from a consumer later.
+          ChatMessage? reply;
+          if (!item.cancelled && !_disposed && item.epoch == _chatEpoch && item.actionReplyAllowed) {
+            for (final message in _chatMessages) {
+              if (!priorIds.contains(message.id) && message.role == ChatRole.assistant && !message.isError) {
+                reply = message;
+              }
+            }
+          }
+          try { item.onReply?.call(reply); } catch (error) {
+            debugPrint('[AiFacade] Reply receipt consumer failed: $error');
+          }
+          _activePendingChat = null;
           _setFacadeState(AiFacadeState.idle);
           if (!_disposed) notifyListeners();
           if (!item.done.isCompleted) item.done.complete();
@@ -700,6 +722,7 @@ class AiServiceFacade extends ChangeNotifier {
         return 'Mình chưa tạo được câu trả lời cho tin nhắn này.';
       }
       final isRealModel = _modelLoaded && !_useMock;
+      item.actionReplyAllowed = isRealModel && result.success;
       _addAssistantMessage(
         isRealModel
             ? answer
@@ -891,6 +914,7 @@ class AiServiceFacade extends ChangeNotifier {
       // dừng sạch, không treo, không crash.
       finalText += '\n\n⚠️ ${_chatFailureNotice(failure)}';
     }
+    item.actionReplyAllowed = !userStopped && failure == null;
     _chatMessages[idx] =
         _chatMessages[idx].copyWith(text: finalText, isError: failure != null && !userStopped);
     await _persistChatHistory();
@@ -1993,7 +2017,11 @@ class AiServiceFacade extends ChangeNotifier {
 /// Một tin nhắn đang trong hàng đợi chat. Giữ Completer để `sendMessage` await
 /// đúng lượt của tin đó (thay vì `return` sớm và nuốt tin khi engine đang bận).
 class _PendingChat {
-  _PendingChat({required this.message, required this.epoch});
+  _PendingChat({required this.message, required this.epoch, this.onReply});
+
+  final void Function(ChatMessage? reply)? onReply;
+  bool cancelled = false;
+  bool actionReplyAllowed = false;
 
   final ChatMessage message;
 

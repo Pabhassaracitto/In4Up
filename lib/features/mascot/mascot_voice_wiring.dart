@@ -19,6 +19,7 @@ import 'package:in4up_stt/models/stt_result.dart';
 import 'package:in4up_stt/stt_service_facade.dart';
 
 import '../../providers/player_provider.dart';
+import '../../core/language/app_ui_translations.dart';
 import '../tts/tts_service.dart';
 import 'mascot_controller.dart';
 import 'mascot_voice_loop.dart';
@@ -139,6 +140,8 @@ class MascotVoiceWiring {
     if (help != null) {
       return help.answer.trim();
     }
+    final feedback = _controller.actionFeedbackSource;
+    if (feedback != null) return AppUITranslations.translate(feedback, language);
     final say = _controller.lastParsedReply?.say.trim() ?? '';
     return say.isEmpty ? null : say;
   }

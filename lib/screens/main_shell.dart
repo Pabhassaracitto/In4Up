@@ -52,6 +52,8 @@ import '../features/mascot/mascot_proactive_service.dart';
 import '../features/mascot/mascot_search_index.dart';
 import '../features/mascot/mascot_tour_registry.dart';
 import '../features/mascot/shell_action_hub.dart';
+import '../features/mascot/mascot_pdf_action.dart';
+import '../features/mascot/mascot_playback_action.dart';
 import '../features/mascot/widgets/mascot_bubble.dart';
 import '../features/mascot/widgets/mascot_chat_sheet.dart';
 import '../features/mascot/widgets/mascot_palette.dart';
@@ -142,6 +144,8 @@ class _MainShellState extends State<MainShell> {
     onSetListenMode: _setListenMode,
     onSetReadMode: _setReadMode,
     onHandleTool: _handleTool,
+    onExecuteTool: _executeSaraTool,
+    onPlayback: _executeSaraPlayback,
   );
 
   /// MASCOT-004: bong bóng Sara hiển thị hay không (Cài đặt qua sheet «Ẩn
@@ -1817,6 +1821,62 @@ class _MainShellState extends State<MainShell> {
     return map[id] ?? 50;
   }
 
+  Future<MascotActionStatus> _executeSaraTool(String id, bool Function() isCurrent) async {
+    bool current() => mounted && isCurrent();
+    if (!current()) return MascotActionStatus.cancelled;
+    if (id == 'pdf_reader') {
+      final writing = _currentTab == _PrimaryTab.read && _readModeIndex == 1;
+      return executeMascotPdf(
+        isCurrent: current,
+        pick: () async {
+          final result = await FilePicker.pickFiles(type: FileType.custom,
+            allowedExtensions: const ['pdf'], allowMultiple: false);
+          if (result == null || result.files.isEmpty || result.files.single.path == null) return null;
+          return (path: result.files.single.path!, name: result.files.single.name);
+        },
+        persist: (path, name) => UnifiedReadImportService.instance.persistImportedFile(
+          path, preferredName: name, forcePdfDir: true, requireDurableCopy: true),
+        openViewer: (path) async {
+          if (!current()) return;
+          await RecentFilesService().addOrUpdate(RecentFile.fromLocalPdf(path));
+          if (!current()) return;
+          // Do not await the route's lifetime: receipt acknowledges the push.
+          unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+            PdfReaderScreen(pdfPath: path, writingMode: writing))));
+        },
+      );
+    }
+    if (id == 'mascot_palette') {
+      await _openMascotPalette(isCurrent: current);
+      return current() ? MascotActionStatus.dispatched : MascotActionStatus.cancelled;
+    }
+    if (id == 'understand_ai_coach') {
+      _setPrimaryTab(_PrimaryTab.understand);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (current()) openUnderstandAiCoach(context);
+      });
+      return MascotActionStatus.dispatched;
+    }
+    await _handleTool(id);
+    // Older tool dispatchers cannot attest to the result of nested pickers.
+    return current() ? MascotActionStatus.dispatched : MascotActionStatus.cancelled;
+  }
+
+  Future<MascotActionStatus> _executeSaraPlayback(String id, bool Function() isCurrent) async {
+    if (!mounted || !isCurrent()) return MascotActionStatus.cancelled;
+    final player = context.read<PlayerProvider>();
+    return MascotPlaybackHost(
+      hasAudio: () => player.currentSongPath != null,
+      isLoading: () => player.isQueueLoading,
+      isPlaying: () => player.isPlaying,
+      speed: () => player.state.speed,
+      play: player.play, pause: player.pause,
+      next: player.nextTrack, previous: player.previousTrack,
+      faster: () => player.increaseSpeed(0.25),
+      slower: () => player.decreaseSpeed(0.25),
+    ).execute(id, () => mounted && isCurrent());
+  }
+
   Future<void> _handleTool(String toolId) async {
     // Palette không phụ thuộc VocabularyProvider hoặc navigator của tool khác.
     if (toolId == 'mascot_palette') {
@@ -2045,13 +2105,14 @@ class _MainShellState extends State<MainShell> {
   ///
   /// Không chờ tệp/âm thanh trước khi hiện bảng; chúng được bổ sung sau
   /// frame đầu. Chặn nhiều lời gọi đồng thời từ tools và chat Sara.
-  Future<void> _openMascotPalette() async {
-    if (_mascotPaletteOpen) return;
+  Future<void> _openMascotPalette({bool Function()? isCurrent}) async {
+    bool current() => mounted && (isCurrent?.call() ?? true);
+    if (!current() || _mascotPaletteOpen) return;
     _mascotPaletteOpen = true;
     String? actionId;
     try {
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
+      if (!current()) return;
       final entries = _buildPaletteEntries();
       actionId = await showMascotPalette(
         context,
@@ -2067,7 +2128,7 @@ class _MainShellState extends State<MainShell> {
     } finally {
       _mascotPaletteOpen = false;
     }
-    if (!mounted || actionId == null || actionId.isEmpty) return;
+    if (!current() || actionId == null || actionId.isEmpty) return;
     await _executeMascotAction(actionId);
   }
 
@@ -2250,10 +2311,10 @@ class _MainShellState extends State<MainShell> {
 
     final def = MascotIntentRegistry.byId(actionId);
     if (def != null) {
-      if (def.group == MascotActionGroup.tool) {
+      final result = await ShellActionHub.instance.execute(def);
+      if (result.executed && def.group == MascotActionGroup.tool) {
         await _storage.recordQuickActionUsage(def.id);
       }
-      await ShellActionHub.instance.execute(def);
       return;
     }
     await _storage.recordQuickActionUsage(actionId);

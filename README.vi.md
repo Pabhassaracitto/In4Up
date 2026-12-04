@@ -9,11 +9,11 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **275** dòng; **140** xong, **109** đang làm, **22** đề xuất, **4** nghẽn.
-- **1039** file Dart; **430.728** dòng trong `lib/`; **505** file `*_test.dart`.
+- Kanban: **275** dòng; **140** xong, **110** đang làm, **22** đề xuất, **4** nghẽn.
+- **1039** file Dart; **430.810** dòng trong `lib/`; **505** file `*_test.dart`.
 - **96** file ADR; **59** mục trong PLAN; **26** bộ ARB; **649** key.
 - **29** module nghiệp vụ; **610 file** trong features; **7.697** dòng native; 15 workflow.
-- Lộ trình: **109** thẻ đang làm; CI/review/QA theo từng thẻ.
+- Lộ trình: **110** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
 Lộ trình ML Kit: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto ngôn ngữ đã code/CI xanh; còn QA thiết bị và các đợt OCR kế tiếp.

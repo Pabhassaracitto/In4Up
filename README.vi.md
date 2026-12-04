@@ -10,9 +10,9 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **277** dòng; **140** xong, **112** đang làm, **21** đề xuất, **4** nghẽn.
-- **1055** file Dart; **433.906** dòng trong `lib/`; **516** file `*_test.dart`.
-- **102** file ADR; **59** mục trong PLAN; **26** bộ ARB; **649** key.
-- **29** module nghiệp vụ; **625 file** trong features; **7.697** dòng native; 16 workflow.
+- **1060** file Dart; **436.704** dòng trong `lib/`; **517** file `*_test.dart`.
+- **103** file ADR; **59** mục trong PLAN; **26** bộ ARB; **649** key.
+- **30** module nghiệp vụ; **630 file** trong features; **7.697** dòng native; 16 workflow.
 - Lộ trình: **112** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
@@ -438,7 +438,7 @@ flowchart TB
 | Đường dẫn | Chứa gì |
 |---|---|
 | `lib/screens/` | Vỏ app, năm tab, các chế độ Studio, tools, cài đặt — **190 file** |
-| `lib/features/` | **29** module nghiệp vụ độc lập — **594 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **30** module nghiệp vụ độc lập — **594 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Model tri thức MVA + sáu trục, kho ôn tập, điểm chú ý, grounding — **35 file** |
 | `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **35 file** |
 | `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **16 file** |

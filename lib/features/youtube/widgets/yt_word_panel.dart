@@ -10,6 +10,7 @@
 // (`AiServiceFacade`). Không gọi mạng.
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
@@ -37,7 +38,7 @@ Future<void> showYtWordPanel(
   return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),

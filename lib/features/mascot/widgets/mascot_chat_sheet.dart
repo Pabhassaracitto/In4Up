@@ -28,6 +28,7 @@ import '../../../providers/vocabulary_provider.dart';
 
 import '../../../core/language/localized_material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/tab_accent.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -75,7 +76,7 @@ Future<void> showMascotChatSheet(
 }) {
   return showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
@@ -492,7 +493,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     final tours = kMascotTours;
     final picked = await showAppGlassModalSheet<String>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (sheetContext) {
         return SafeArea(

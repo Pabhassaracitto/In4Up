@@ -18,6 +18,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../models/widget_quick_action.dart';
@@ -453,8 +454,8 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: <Color>[AppColors.surfaceModal, AppColors.surfaceElevated],
+        gradient: LinearGradient(
+          colors: <Color>[AppSurfaceTone.modal, AppSurfaceTone.elevated],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -499,7 +500,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
-              color: AppColors.bgBase,
+              color: AppSurfaceTone.base,
               borderRadius: BorderRadius.circular(28),
               border: Border.all(color: _borderColor),
             ),
@@ -629,7 +630,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
                   decoration: BoxDecoration(
                     color: selected
                         ? accent.withValues(alpha: 0.2)
-                        : AppColors.bgBase,
+                        : AppSurfaceTone.base,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: selected ? accent : _borderColor,
@@ -951,7 +952,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
             runSpacing: 8,
             children: preview.map((w) {
               return ActionChip(
-                backgroundColor: AppColors.surfaceModal,
+                backgroundColor: AppSurfaceTone.modal,
                 side: const BorderSide(color: AppColors.borderSubtle),
                 avatar: Icon(
                   Icons.restore_rounded,
@@ -978,7 +979,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),

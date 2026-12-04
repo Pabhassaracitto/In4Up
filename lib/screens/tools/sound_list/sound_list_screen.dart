@@ -11,6 +11,7 @@
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, use_build_context_synchronously, avoid_unnecessary_containers, sized_box_for_whitespace, avoid_print
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -139,7 +140,7 @@ class _SoundListScreenState extends State<SoundListScreen> {
               hintText: context.uiText('Tìm tên file, nhãn, ghi chú, tag…'),
               hintStyle: const TextStyle(color: Colors.white30, fontSize: 13),
               filled: true,
-              fillColor: AppColors.surfaceElevated,
+              fillColor: AppSurfaceTone.elevated,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -173,7 +174,7 @@ class _SoundListScreenState extends State<SoundListScreen> {
                 selected: selected,
                 label: Text(f.label, style: const TextStyle(fontSize: 12)),
                 selectedColor: TabPalette.listen.color,
-                backgroundColor: AppColors.surfaceElevated,
+                backgroundColor: AppSurfaceTone.elevated,
                 labelStyle: TextStyle(
                   color: selected ? Colors.white : Colors.white54,
                   fontSize: 12,
@@ -211,15 +212,15 @@ class _SoundListScreenState extends State<SoundListScreen> {
     if (widget.embedded) {
       return ColoredBox(
         key: const Key('remember-embedded-sound-list'),
-        color: AppColors.bgBase,
+        color: AppSurfaceTone.base,
         child: bodyContent,
       );
     }
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: const Text(
           'Âm mục — Thư viện âm thanh',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
@@ -299,7 +300,7 @@ class _StatChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -354,7 +355,7 @@ class _FileCardState extends State<_FileCard> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isCurrent ? TabPalette.listen.color.withValues(alpha: 0.6) : AppColors.borderSubtle,
@@ -592,7 +593,7 @@ class _FileContents extends StatelessWidget {
     final title = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: const Text('Thêm mục cho file', style: TextStyle(color: Colors.white, fontSize: 15)),
         content: TextField(
           controller: controller,
@@ -847,7 +848,7 @@ class _LibrarySegmentTile extends StatelessWidget {
         final confirm = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.surfaceModal,
+            backgroundColor: AppSurfaceTone.modal,
             title: const Text('Xóa đoạn?', style: TextStyle(color: Colors.white, fontSize: 15)),
             content: Text(
               context.uiText('"${segment.title}"'),

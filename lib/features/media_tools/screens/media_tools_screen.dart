@@ -13,6 +13,7 @@
 import 'dart:io';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import '../../../core/theme/app_glass.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
@@ -103,13 +104,13 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
     // GLASS-SYNC-001: trang Công cụ media cũng theo công tắc gương.
     final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
+      backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: glassOn ? Colors.transparent : AppColors.surfaceModal,
+        backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.modal,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )

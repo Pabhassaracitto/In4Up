@@ -39,6 +39,7 @@ import 'asr_unsupported_layout_text.dart';
 
 import '../../core/language/app_language.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/surface_tone.dart';
 import '../../core/theme/app_glass.dart';
 import '../../core/theme/app_radius.dart';
 
@@ -52,11 +53,11 @@ class SttModelSettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor:
-            glassOn ? Colors.transparent : AppColors.surfaceElevated,
+            glassOn ? Colors.transparent : AppSurfaceTone.elevated,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )
@@ -105,7 +106,7 @@ class SttModelSettingsScreen extends StatelessWidget {
             // WP0 (API-001): entry tới màn Server & API (cloud / LAN) — tầng
             // API tuỳ chọn BYOK, tắt mặc định, offline-first giữ nguyên.
             Card(
-              color: AppColors.surfaceElevated,
+              color: AppSurfaceTone.elevated,
               margin: const EdgeInsets.symmetric(vertical: 4),
               shape: RoundedRectangleBorder(
                 borderRadius: AppRadius.cardBorder,
@@ -281,7 +282,7 @@ Future<void> showModelInfoSheet(BuildContext context) {
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     builder: (_) => const SafeArea(
       top: false,
       child: _ModelInfoSheet(),
@@ -1514,7 +1515,7 @@ class _PiperModelCardState extends State<_PiperModelCard> {
     final voice = await showAppGlassModalSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       builder: (_) => const SafeArea(
         top: false,
         child: _PiperVoiceDownloadSheet(),
@@ -3115,7 +3116,7 @@ class _TranslationModelSettingsCard extends StatelessWidget {
                 onPressed: () {
                   showAppGlassModalSheet(
                     context: context,
-                    backgroundColor: AppColors.surfaceModal,
+                    backgroundColor: AppSurfaceTone.modal,
                     isScrollControlled: true,
                     useSafeArea: true,
                     shape: const RoundedRectangleBorder(

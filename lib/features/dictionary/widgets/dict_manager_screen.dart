@@ -1,6 +1,7 @@
 import 'package:in4up/core/background/background_task_center.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../models/dict_info.dart';
 import '../services/dict_device_channel.dart';
@@ -51,7 +52,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           title: Text(
             ctx.uiText('Chọn cách dùng từ điển'),
             style: const TextStyle(color: Colors.white, fontSize: 16),
@@ -214,7 +215,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: Text(ctx.uiText('Xóa từ điển?'),
             style: const TextStyle(color: Colors.white)),
         content: Text(
@@ -246,9 +247,9 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: Text(context.uiText('Quản lý từ điển'),
             style: const TextStyle(fontWeight: FontWeight.bold)),
         leading: IconButton(
@@ -453,7 +454,7 @@ class _ModeOption extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.surfaceElevated,
+          color: AppSurfaceTone.elevated,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
@@ -514,7 +515,7 @@ class _DictCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),

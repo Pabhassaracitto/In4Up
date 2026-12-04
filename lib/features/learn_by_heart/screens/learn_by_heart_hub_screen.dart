@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
@@ -158,7 +159,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
   void _openSyncSheet(LearnByHeartProvider provider, LearnByHeartL10n l10n) {
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -372,7 +373,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         return RefreshIndicator(
           onRefresh: provider.loadData,
           color: TabPalette.remember.color,
-          backgroundColor: AppColors.glassCard,
+          backgroundColor: AppSurfaceTone.glassCard,
           child: CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
@@ -434,13 +435,13 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     if (widget.embedded) {
       return ColoredBox(
         key: const Key('remember-embedded-learn-by-heart'),
-        color: AppColors.bgBase,
+        color: AppSurfaceTone.base,
         child: Column(
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
               decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
+                color: AppSurfaceTone.elevated,
                 border: Border(
                   bottom: BorderSide(color: AppColors.borderSubtle),
                 ),
@@ -476,9 +477,9 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         elevation: 0,
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -659,7 +660,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
             label: Text(l10n.allCategories),
             selected: selectedCat == null,
             selectedColor: TabPalette.remember.color.withValues(alpha: 0.25),
-            backgroundColor: AppColors.glassCard,
+            backgroundColor: AppSurfaceTone.glassCard,
             labelStyle: TextStyle(
               color: selectedCat == null ? const Color(0xFF81C784) : Colors.white70,
               fontSize: 11,
@@ -675,7 +676,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                 label: Text(cat.displayName),
                 selected: isSel,
                 selectedColor: cat.color.withValues(alpha: 0.25),
-                backgroundColor: AppColors.glassCard,
+                backgroundColor: AppSurfaceTone.glassCard,
                 labelStyle: TextStyle(
                   color: isSel ? cat.color : Colors.white70,
                   fontSize: 11,
@@ -739,7 +740,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDue ? TabPalette.remember.color.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.06),
@@ -978,7 +979,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         title: const Text('Xác nhận xóa', style: TextStyle(color: Colors.white)),
         content: const Text('Bạn có chắc muốn xóa bài học này không? Tiến trình ôn tập sẽ bị mất.',
             style: TextStyle(color: Colors.white70)),
@@ -1004,7 +1005,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         title: const Text('Khôi phục dữ liệu mẫu', style: TextStyle(color: Colors.white)),
         content: const Text(
           'Hành động này sẽ nạp lại toàn bộ 10 Kệ Pháp Cú và các bài kinh tụng chuẩn mẫu ban đầu. Bạn có muốn tiếp tục không?',

@@ -24,6 +24,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -188,7 +189,7 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
       // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
           // khi bật gương; tắt gương ⇒ nền đặc y như trước.
           layer: AppGlassLayer.sheet,
-          solidColor: AppColors.surfaceModal,
+          solidColor: AppSurfaceTone.modal,
           borderRadius: const BorderRadius.vertical(
               top: Radius.circular(20)),
           child: Column(
@@ -299,7 +300,7 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
                     language: _lang,
                     accent: _isEnglish ? _accent : null,
                         radius: 12,
-                        webBackgroundColor: AppColors.surfaceElevated,
+                        webBackgroundColor: AppSurfaceTone.elevated,
                         indicatorColor: const Color(0xFF00BCD4),
                     loadingMessage: 'Đang tải YouGlish...',
                     claimGestures: true,

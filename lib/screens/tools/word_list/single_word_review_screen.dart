@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -37,9 +38,9 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
         final word = provider.findByWord(widget.word.word) ?? widget.word;
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.close, color: Colors.white70, size: 20),
@@ -98,7 +99,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
       children: [
           // ── Skill tabs ──
           Container(
-            color: AppColors.surfaceElevated,
+            color: AppSurfaceTone.elevated,
             child: Row(
             children: Skill.values.map((s) {
               final rated = _ratings[s];
@@ -395,7 +396,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),

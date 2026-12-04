@@ -11,6 +11,7 @@
 // localized_material = flutter/material (hide Text) + `context.uiText`.
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'youglish_config.dart';
 import 'youglish_view.dart';
@@ -38,7 +39,7 @@ class YouGlishWidget extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: TabPalette.read.color.withValues(alpha: 0.3),

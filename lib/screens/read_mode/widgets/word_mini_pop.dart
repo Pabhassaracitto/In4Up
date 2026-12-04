@@ -24,6 +24,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
@@ -536,7 +537,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
     showDialog<void>(
       context: dialogCtx,
       builder: (ctx) => Dialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -591,7 +592,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.surfaceModal,
+              color: AppSurfaceTone.modal,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
               boxShadow: const [

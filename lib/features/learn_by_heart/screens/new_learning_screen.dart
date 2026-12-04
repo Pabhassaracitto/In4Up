@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
 import '../models/chunk.dart';
@@ -91,9 +92,9 @@ class _NewLearningScreenState extends State<NewLearningScreen> {
     final item = widget.item;
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         elevation: 0,
         title: Text(
           item.title,

@@ -17,6 +17,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/app_radius.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
@@ -85,7 +86,7 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
   void _showPrivacySheet(BuildContext context, AppLocalizations l10n) {
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
       builder: (sheetCtx) => SafeArea(
         top: false,
@@ -156,14 +157,14 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
     // GLASS-SYNC-001: AppBar kính jade + nền thủy triều khi bật gương.
     final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
         backgroundColor:
-            glassOn ? Colors.transparent : AppColors.surfaceElevated,
+            glassOn ? Colors.transparent : AppSurfaceTone.elevated,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )
@@ -343,7 +344,7 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
       builder: (_) => _ProviderFormDialog(existing: existing),
     );
@@ -357,7 +358,7 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: Text(l10n.aiProviderDelete),
         content: Text(l10n.aiProviderDeleteConfirm),
         actions: [
@@ -925,7 +926,7 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceElevated,
+                          color: AppSurfaceTone.elevated,
                           borderRadius: AppRadius.cardBorder,
                           border: Border.all(color: AppColors.borderSubtle),
                         ),
@@ -1138,7 +1139,7 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                       Container(
                         padding: const EdgeInsets.fromLTRB(14, 14, 14, 2),
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceElevated,
+                          color: AppSurfaceTone.elevated,
                           borderRadius: AppRadius.cardBorder,
                           border: Border.all(color: AppColors.borderSubtle),
                         ),
@@ -1452,7 +1453,7 @@ class _SearchPickerDialog extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
       builder: (_) => _SearchPickerDialog(
         title: title,
@@ -1602,7 +1603,7 @@ class _SearchPickerDialogState extends State<_SearchPickerDialog> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                   child: Card(
-                    color: AppColors.surfaceElevated,
+                    color: AppSurfaceTone.elevated,
                     margin: EdgeInsets.zero,
                     child: ListTile(
                       dense: true,

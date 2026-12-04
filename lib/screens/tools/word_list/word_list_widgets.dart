@@ -12,6 +12,7 @@ import 'package:flutter/services.dart'; // HapticFeedback
 import 'package:provider/provider.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
@@ -708,7 +709,7 @@ Future<void> _showRepeatCountMenu(
   final selected = await showMenu<int>(
     context: context,
     position: rect,
-    color: AppColors.surfaceModal,
+    color: AppSurfaceTone.modal,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     items: [
       if (allowInfinite)

@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 
 import '../engines/tts_engine.dart';
@@ -233,7 +234,7 @@ class ReaderVoiceTile extends StatelessWidget {
     final selectedId = currentEngineId ?? '';
     return showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(

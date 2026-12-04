@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -507,7 +508,7 @@ class UnifiedReadImportService {
       builder: (dialogCtx) => PopScope(
         canPop: false,
         child: AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           content: ValueListenableBuilder<(int, int)>(

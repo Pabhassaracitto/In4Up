@@ -16,6 +16,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../engines/tts_engine.dart' show TtsVoice;
 import '../reader_voice_preference.dart';
@@ -36,7 +37,7 @@ Future<ReaderVoicePreference?> showVoicePickerSheet(
 }) {
   return showAppGlassModalSheet<ReaderVoicePreference>(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(

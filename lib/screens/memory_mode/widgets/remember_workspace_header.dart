@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../../../widgets/collapsible_action_bar.dart';
 import '../../../core/theme/tab_palette.dart';
@@ -102,7 +103,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
         ),

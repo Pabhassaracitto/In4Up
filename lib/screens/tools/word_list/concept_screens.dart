@@ -10,6 +10,7 @@
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -227,7 +228,7 @@ class ConceptsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: Text(context.uiText('Khái niệm mới')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -503,7 +504,7 @@ class ConceptDetailScreen extends StatelessWidget {
       BuildContext context, VocabularyProvider p, ConceptNode node) async {
     final picked = await showAppGlassModalSheet<WordEntry>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -525,7 +526,7 @@ class ConceptDetailScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: Text(context.uiText('Sửa định nghĩa')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -576,7 +577,7 @@ class ConceptDetailScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: Text(context.uiText('Xoá khái niệm?')),
         content: Text(
           context.uiText(

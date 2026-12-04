@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 import '../../memory_mode/controllers/memory_controller.dart';
@@ -21,7 +22,7 @@ class MemoryGardenCard extends StatelessWidget {
           layer: AppGlassLayer.card,
           solidColor: Color.alphaBlend(
             AppColors.success.withValues(alpha: 0.10),
-            AppColors.glassCard,
+            AppSurfaceTone.glassCard,
           ),
           accentTint: AppColors.success,
           glassAlpha: 0.86,

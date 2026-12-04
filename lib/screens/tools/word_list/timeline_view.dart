@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/vocabulary_type.dart';
@@ -20,9 +21,9 @@ class TimelineView extends StatelessWidget {
         }
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: const Text('Timeline',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
             leading: IconButton(
@@ -60,9 +61,9 @@ class TimelineView extends StatelessWidget {
 
   Widget _buildEmpty() {
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: const Text('Timeline'),
       ),
       body: Center(

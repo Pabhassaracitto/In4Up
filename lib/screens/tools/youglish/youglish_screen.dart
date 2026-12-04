@@ -6,6 +6,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import 'youglish_config.dart';
@@ -66,9 +67,9 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
@@ -124,7 +125,7 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
   // ── Toolbar 1 hàng: [Search...] [🌐 Lang ▾] [🎤 Accent ▾] ──
   Widget _buildToolbar() {
     return Container(
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Row(
         children: [
@@ -148,7 +149,7 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
                     padding: EdgeInsets.zero,
                   ),
                   filled: true,
-                  fillColor: AppColors.bgBase,
+                  fillColor: AppSurfaceTone.base,
                   contentPadding: const EdgeInsets.symmetric(vertical: 0),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -237,7 +238,7 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
       child: DropdownButtonHideUnderline(
       child: DropdownButton<T>(
         value: value,
-        dropdownColor: AppColors.surfaceModal,
+        dropdownColor: AppSurfaceTone.modal,
         isDense: true,
           icon: Icon(Icons.arrow_drop_down, color: color, size: 18),
           onChanged: onChanged,
@@ -298,7 +299,7 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
                   decoration: BoxDecoration(
                 color: isActive
                     ? TabPalette.read.color.withValues(alpha: 0.25)
-                    : AppColors.surfaceElevated,
+                    : AppSurfaceTone.elevated,
                 borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isActive

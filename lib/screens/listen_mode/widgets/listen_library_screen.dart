@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -205,7 +206,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     showAppGlassDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           context.uiText('File không còn tồn tại'),
@@ -256,7 +257,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   void _showAudioOptions(RecentAudio audio) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -425,7 +426,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   Widget build(BuildContext context) {
     final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: Column(
         children: [
           _buildHeader(),
@@ -592,7 +593,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   Widget _buildSourceChipsBar() {
     return Container(
       width: double.infinity,
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -633,7 +634,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   void _openDriveSheet() {
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -686,9 +687,9 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (pageCtx) => Scaffold(
-          backgroundColor: AppColors.bgBase,
+          backgroundColor: AppSurfaceTone.base,
           appBar: AppBar(
-            backgroundColor: AppColors.surfaceElevated,
+            backgroundColor: AppSurfaceTone.elevated,
             title: Text(pageCtx.uiText('Pháp thoại')),
           ),
           body: const DharmaLibraryScreen(),
@@ -705,7 +706,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   // ── Tab bar (Gần đây / Thư viện) ─────────────────────────────
   Widget _buildTabBar() {
     return Container(
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: TabBar(
         controller: _tabController,
@@ -730,7 +731,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(
             color: Colors.white.withValues(alpha: 0.07),
@@ -806,7 +807,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     return RefreshIndicator(
       onRefresh: _load,
       color: TabPalette.listen.color,
-      backgroundColor: AppColors.glassCard,
+      backgroundColor: AppSurfaceTone.glassCard,
       child: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 120),
         children: [

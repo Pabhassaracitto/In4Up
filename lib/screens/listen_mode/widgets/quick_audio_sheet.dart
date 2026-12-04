@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -88,7 +89,7 @@ class _QuickAudioSheetState extends State<QuickAudioSheet> {
       // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
       // khi bật gương; tắt gương ⇒ nền đặc y như trước.
       layer: AppGlassLayer.sheet,
-      solidColor: AppColors.surfaceModal,
+      solidColor: AppSurfaceTone.modal,
       borderRadius: const BorderRadius.vertical(
           top: Radius.circular(22)),
       child: Column(

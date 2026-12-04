@@ -6,6 +6,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -129,7 +130,7 @@ class _WordListScreenState extends State<WordListScreen> {
       builder: (_, provider, __) {
     final items = _getDisplayList(provider);
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: SafeArea(
             child: Column(
               children: [
@@ -159,7 +160,7 @@ class _WordListScreenState extends State<WordListScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
             bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
       ),
@@ -739,7 +740,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         title: const Text('Thêm ngôn ngữ mới', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
         content: TextField(
           controller: textC,
@@ -778,7 +779,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         title: const Text('Thêm chủ đề mới', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
         content: TextField(
           controller: textC,
@@ -954,7 +955,7 @@ class _WordListScreenState extends State<WordListScreen> {
   Widget _buildSelectionBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       child: Row(
         children: [
           Text(context.uiText('${_selectedIds.length} đã chọn'),
@@ -1184,7 +1185,7 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showAddMenu(VocabularyProvider provider) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
@@ -1289,7 +1290,7 @@ class _WordListScreenState extends State<WordListScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
             top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
       ),
@@ -1420,7 +1421,7 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showSmartGroupsSheet(VocabularyProvider p) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -1434,7 +1435,7 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showSortSheet() {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
@@ -1453,7 +1454,7 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showSettingsSheet() {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -1478,7 +1479,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetCtx) => SafeArea(
@@ -1639,7 +1640,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
@@ -1775,7 +1776,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {

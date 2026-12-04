@@ -2,6 +2,7 @@
 // Thay toàn bộ nội dung cũ bằng redirect sang ReadLibraryScreen
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'package:in4up/core/language/localized_material.dart';
 
 import 'library_screen.dart';
@@ -223,7 +224,7 @@ class ReadEmptyState extends StatelessWidget {
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

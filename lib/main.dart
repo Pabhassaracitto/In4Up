@@ -24,6 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/files/incoming_file_router.dart';
 import 'core/responsive/app_responsive.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/surface_tone.dart';
 import 'features/learn_by_heart/controllers/learn_by_heart_provider.dart';
 import 'features/mascot/mascot_controller.dart';
 import 'features/mascot/mascot_proactive_service.dart';
@@ -552,33 +553,46 @@ class _MyAppState extends State<MyApp> {
       ],
       child: Consumer<LocaleProvider>(
         builder: (context, localeProvider, child) {
-          return MaterialApp(
-            title: 'In4Up',
-            debugShowCheckedModeBanner: false,
-            // ADR-0018 P1: mở màn Từ điển từ ngoài widget tree (deep link).
-            navigatorKey: DictDeepLinkRouter.instance.navigatorKey,
-            locale: localeProvider.locale,
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            localeResolutionCallback: (deviceLocale, supportedLocales) {
-              if (deviceLocale != null) {
-                for (var locale in supportedLocales) {
-                  if (locale.languageCode == deviceLocale.languageCode) {
-                    return deviceLocale;
+          // GLASS-TAB-003 — nền đọc theo MỨC ĐẬM người dùng chọn, nên theme
+          // phải dựng lại khi mức đổi. Đặt ValueListenableBuilder ở đây (gốc)
+          // thay vì InheritedWidget: nền được đọc ở hàng trăm getter không có
+          // BuildContext (custom painter, service), nên nguồn sự thật phải là
+          // một notifier toàn cục đọc được ở mọi nơi.
+          return ValueListenableBuilder<BackgroundDarkness>(
+            valueListenable: AppSurfaceTone.level,
+            builder: (context, tone, _) => MaterialApp(
+              title: 'In4Up',
+              debugShowCheckedModeBanner: false,
+              // ADR-0018 P1: mở màn Từ điển từ ngoài widget tree (deep link).
+              navigatorKey: DictDeepLinkRouter.instance.navigatorKey,
+              locale: localeProvider.locale,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              localeResolutionCallback: (deviceLocale, supportedLocales) {
+                if (deviceLocale != null) {
+                  for (var locale in supportedLocales) {
+                    if (locale.languageCode == deviceLocale.languageCode) {
+                      return deviceLocale;
+                    }
                   }
                 }
-              }
-              // Fallback to English if device locale is not supported
-              return const Locale('en', '');
-            },
-            supportedLocales: AppLocalizations.supportedLocales,
-            theme: _buildTheme(_glassFlag.glassOn),
-            builder: (context, child) => _appBuilder(context, child),
-            home: const MainShell(),
+                // Fallback to English if device locale is not supported
+                return const Locale('en', '');
+              },
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: _buildTheme(_glassFlag.glassOn),
+              builder: (context, child) => _appBuilder(context, child),
+              // KHÔNG key lại shell: MainShell sở hữu LazyIndexedStack (state
+              // từng tab, vị trí phát, bản nháp). Đổi key = mất hết. Vì shell
+              // là `const`, cây bên dưới không dựng lại khi mức nền đổi — nên
+              // những bề mặt đọc AppSurfaceTone phải TỰ nghe (xem
+              // `_ShellToneReload` bọc ngoài MainShell).
+              home: const _ShellToneReload(),
+            ),
           );
         },
       ),
@@ -590,12 +604,63 @@ class _MyAppState extends State<MyApp> {
   }
 }
 
+/// GLASS-TAB-003 — làm mới cây shell khi mức đậm nền đổi, KHÔNG đổi `key`.
+///
+/// `MainShell` là `const` nên `MaterialApp` dựng lại không chạm tới cây con:
+/// Flutter so sánh widget và bỏ qua vì cùng instance. Đổi `key` thì có tác
+/// dụng nhưng xoá state của `LazyIndexedStack` (tab đang mở, vị trí phát).
+///
+/// Cách đúng là giống hệt thứ repo đã dùng cho hiệu ứng gương: cắm một
+/// `ValueListenableBuilder` ở nơi cần vẽ lại, và để nó gọi lại builder. Ở đây
+/// `builder` KHÔNG trả `child` mà trả một widget MỚI mỗi lần — `_ShellFrame`
+/// giữ `const MainShell` bên trong, nên `MainShell` không dựng lại (state
+/// sống), chỉ gradient/nền đọc `AppSurfaceTone` được vẽ lại.
+class _ShellToneReload extends StatelessWidget {
+  const _ShellToneReload();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<BackgroundDarkness>(
+      valueListenable: AppSurfaceTone.level,
+      // `ValueKey(tone)` trên khung ngoài: khung này không sở hữu state nào,
+      // nên tạo mới nó mỗi mức là vô hại — còn `MainShell` bên trong là hằng.
+      builder: (context, tone, _) => _ShellFrame(key: ValueKey(tone)),
+    );
+  }
+}
+
+class _ShellFrame extends StatelessWidget {
+  const _ShellFrame({super.key});
+
+  @override
+  Widget build(BuildContext context) => const MainShell();
+}
+
 /// Cầu nối `AppGlassSettings.enabled` → `Provider`, để `MaterialApp` dựng lại
 /// `ThemeData` (Sara Jade) ngay khi bật/tắt hiệu ứng gương.
 class _GlassFlagNotifier extends ChangeNotifier {
   _GlassFlagNotifier() {
     AppGlassSettings.load();
     AppGlassSettings.enabled.addListener(_onGlassChanged);
+    // GLASS-TAB-003 — khôi phục mức đậm nền đã lưu. Đặt cùng chỗ với gương vì
+    // cả hai đều cần StorageService đã init, và cả hai đều dựng lại ThemeData.
+    _restoreBackgroundDarkness();
+  }
+
+  /// Đọc tên enum đã lưu; tên lạ (bản cũ/đổi tên) thì rơi về `standard` thay vì
+  /// ném — lựa chọn giao diện không được làm app không khởi động được.
+  void _restoreBackgroundDarkness() {
+    try {
+      final name = StorageService().getBackgroundDarknessName();
+      for (final tone in BackgroundDarkness.values) {
+        if (tone.name == name) {
+          AppSurfaceTone.set(tone);
+          return;
+        }
+      }
+    } catch (_) {
+      AppSurfaceTone.set(BackgroundDarkness.standard);
+    }
   }
 
   bool get glassOn => AppGlassSettings.enabled.value;
@@ -643,7 +708,7 @@ class _AppLoadingScreen extends StatelessWidget {
       theme: AppTheme.dark(),
       builder: (context, child) => _appBuilder(context, child),
       home: Scaffold(
-        backgroundColor: AppColors.bgBase,
+        backgroundColor: AppSurfaceTone.base,
         body: SafeArea(
           child: Builder(
             builder: (innerContext) => Center(
@@ -719,7 +784,7 @@ class _AppErrorScreen extends StatelessWidget {
       theme: AppTheme.dark(),
       builder: (context, child) => _appBuilder(context, child),
       home: Scaffold(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         body: SafeArea(
           child: Builder(
             builder: (innerContext) => Center(

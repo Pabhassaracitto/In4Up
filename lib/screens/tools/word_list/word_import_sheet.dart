@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -393,7 +394,7 @@ class _WordImportSheetState extends State<WordImportSheet>
     final selected = await showMenu<int>(
       context: context,
       position: const RelativeRect.fromLTRB(20, 150, 20, 0),
-      color: AppColors.surfaceModal,
+      color: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       items: [
         for (final value in [1, 2, 3, 4, 5, 6, 8])

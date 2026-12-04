@@ -13,6 +13,7 @@ import '../../mascot/widgets/mascot_chat_sheet.dart';
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
@@ -266,7 +267,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         languageOptions.contains(language) ? language : 'pi';
     showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
@@ -676,7 +677,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   Future<void> _openSettings() async {
     await showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -1153,7 +1154,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       final isWord = !selectedText.trim().contains(RegExp(r'\s'));
       final action = await showAppGlassModalSheet<String>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
         context: context,
         showDragHandle: true,
         builder: (context) => SafeArea(
@@ -1857,7 +1858,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     if (!mounted) return;
     final selected = await showAppGlassModalSheet<TipitakaSegment>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -1953,7 +1954,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     final index = _worklistBook.catalogIndex;
     showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -2721,7 +2722,7 @@ class _SectionBlock extends StatelessWidget {
                     label: Text(context.uiText('Chú thích dị bản')),
                     onPressed: () => showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
                       context: context,
                       showDragHandle: true,
                       builder: (context) => SafeArea(

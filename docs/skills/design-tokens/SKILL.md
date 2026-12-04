@@ -132,6 +132,35 @@ lib/core/theme/design_tokens.dart
    thương hiệu từ trước và chỉ dùng cho biểu tượng trang trí — không làm nền,
    không làm chữ cạnh tab Hiểu.
 
+7b. **Độ đậm NỀN được đổi — màu TAB thì KHÔNG.** (GLASS-TAB-003)
+
+   Hai thứ khác nhau về bản chất và phải đối xử khác nhau:
+
+   | | Màu tab | Độ đậm nền |
+   |---|---|---|
+   | Là gì | **Tín hiệu điều hướng** — thấy tím là ở tab Nghe | **Sở thích thị giác** |
+   | Đổi được? | **KHÔNG** | Có (3 mức) |
+   | Vì sao | Đổi là mất ngôn ngữ đã xây | Đổi chỉ là nền tối bao nhiêu |
+
+   Ba mức (`BackgroundDarkness`): **Đậm** `#020B17/#051424/#0B2134` ·
+   **Vừa** `#06121E/#0B1B2B/#12283C` (mặc định) · **Nhẹ** `#0C1925/#122233/#193044`.
+
+   Cách dẫn xuất: hạ/nâng **L** của cả ba tầng ±0.030 trong OKLCH, **giữ
+   nguyên C và H** (249°/250°/248°). Không chọn tay bằng mắt.
+
+   **Vì sao chỉ ±0.030:** đo được — nâng thêm 0.010 thì tab Hiểu `#C38D17`
+   (màu tối nhất bảng) rơi xuống **4.47:1**, dưới AA. Mức "Nhẹ" là mức sáng
+   NHẤT còn an toàn, không phải "mức đẹp nhất".
+
+   Đọc nền qua `AppSurfaceTone.base/elevated/modal/glass*`. Token tĩnh
+   `AppColors.bgBase` vẫn còn — dùng khi màu phải là **hằng** (trong `const`).
+   Quy tắc: cần màu phản ứng theo lựa chọn người dùng → `AppSurfaceTone`;
+   cần hằng số → `AppColors`.
+
+   Cổng: `test/theme/background_darkness_test.dart` — 5 tab ≥4.5:1 trên
+   **cả ba mức** (cả modal lẫn canvas), màu phụ ≥4.5, danger ≥3.0, ivory ≥7,
+   các mức cùng hue (≤3°), không mức nào có L nền > .03.
+
 8. **Jade "có chừng mực"** — jade không biến mất, nhưng không tràn:
    - Bề mặt **của Sara** (chat sheet, cài đặt, About, hộp thoại hệ thống) →
      jade **độc quyền**: `TabAccentScope(accent: null)`.

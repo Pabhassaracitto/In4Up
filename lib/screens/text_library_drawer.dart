@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -65,7 +66,7 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
   @override
   Widget build(BuildContext context) {
     // GLASS-SYNC-001: drawer dùng chung khung kính Sara (jade + đại dương);
-    // tắt gương ⇒ nền `AppColors.surfaceModal` đặc như cũ.
+    // tắt gương ⇒ nền `AppSurfaceTone.modal` đặc như cũ.
     return Drawer(
       backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(),
@@ -107,7 +108,7 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
           // GLASS-SYNC-001: cùng quầng ngọc bích với drawer âm thanh.
           colors: [
             AppColors.jade.withValues(alpha: 0.16),
-            AppColors.glassDeep.withValues(alpha: 0.10),
+            AppSurfaceTone.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
           stops: const [0.0, 0.55, 1.0],
@@ -633,7 +634,7 @@ class _LocalTab extends StatelessWidget {
 
     final selected = await showAppGlassModalSheet<TextLibraryEntry>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (sheetCtx) => SafeArea(
         top: false,
@@ -871,7 +872,7 @@ class _CloudTabState extends State<_CloudTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Xoá văn bản?',
             style: TextStyle(color: Colors.white, fontSize: 16)),

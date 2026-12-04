@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -532,7 +533,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   void _showFileOptions(RecentFile file) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -662,7 +663,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -861,7 +862,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   Widget build(BuildContext context) {
     final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1001,7 +1002,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(
             color: Colors.white.withValues(alpha: 0.07),
@@ -1704,7 +1705,7 @@ class _DeviceTabState extends State<_DeviceTab> {
   void _showFolderOptions() {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

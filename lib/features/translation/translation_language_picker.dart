@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/language/app_language.dart';
@@ -347,7 +348,7 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
       expand: false,
       builder: (context, scrollController) => Container(
         decoration: BoxDecoration(
-          color: AppColors.surfaceModal,
+          color: AppSurfaceTone.modal,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(color: Colors.white10),
           boxShadow: const [

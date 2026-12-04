@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
@@ -150,7 +151,7 @@ class _WordlistBubbleState extends State<WordlistBubble>
           radius: BorderRadius.circular(_isExpanded ? 16 : 29),
           accent: AppColors.jade,
           height: 58,
-          solidColor: AppColors.surfaceModal,
+          solidColor: AppSurfaceTone.modal,
           child: _isExpanded
               ? _buildExpanded(current, progressText, repeatText, listRepeat)
               : _buildCollapsed(),
@@ -188,7 +189,7 @@ class _WordlistBubbleState extends State<WordlistBubble>
             decoration: BoxDecoration(
               color: AppColors.accentRemember,
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.surfaceModal, width: 1.5),
+              border: Border.all(color: AppSurfaceTone.modal, width: 1.5),
             ),
           ),
         ),

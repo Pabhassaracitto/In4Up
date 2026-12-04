@@ -295,7 +295,9 @@ def check_const_token() -> list[str]:
     xem câu lệnh đó có chứa token hay không. Cố tình KHÔNG phân tích ngoặc —
     cách đó đã bỏ sót lỗi generic và khai báo có dấu `=`.
     """
-    token = re.compile(r"TabPalette\.\w+\.(?:color|glow)")
+    token = re.compile(
+        r"(?:TabPalette\.\w+\.(?:color|glow)"
+        r"|AppSurfaceTone\.(?:base|elevated|modal|glass\w*))")
     problems: list[str] = []
 
     def _expr_span(src: str, const_end: int) -> tuple[int, int] | None:
@@ -344,7 +346,11 @@ def check_const_token() -> list[str]:
 
     for f in sorted((ROOT / "lib").rglob("*.dart")):
         src = f.read_text(errors="ignore")
-        if "TabPalette." not in src:
+        # Cả hai họ token đều phải xét: `TabPalette.x.color` (trường instance
+        # của `static const`) và `AppSurfaceTone.x` (getter). Thiếu vế thứ hai
+        # thì file chỉ dùng AppSurfaceTone bị bỏ qua hoàn toàn — đã thử bằng
+        # lỗi giả và cổng không bắt được.
+        if "TabPalette." not in src and "AppSurfaceTone." not in src:
             continue
         rel = f.relative_to(ROOT).as_posix()
         if rel == "lib/core/theme/tab_palette.dart":
@@ -422,14 +428,18 @@ def check_const_token() -> list[str]:
         for c in re.finditer(r"\bconst\b", src):
             span = _expr_span(src, c.end())
             if span is None:
-                continue
+                # Dạng `const Color _x = AppSurfaceTone.modal;` — KHÔNG có ngoặc,
+                # `_expr_span` dừng ở `;` và trả None. Lấy tới hết câu lệnh.
+                eol = src.find(";", c.end())
+                span = (c.end(), eol if eol > 0 else min(len(src), c.end() + 200))
             block = src[span[0]:span[1] + 1]
             if token.search(block):
                 line = src[:c.start()].count("\n") + 1
                 problems.append(
-                    f"{rel}:{line}: `const` bọc TabPalette.x.color|glow — "
-                    f"truy cập trường instance, không phải biểu thức hằng; "
-                    f"bỏ `const` ở đây hoặc đổi khai báo sang `final`")
+                    f"{rel}:{line}: `const` bọc TabPalette.x.color|glow "
+                    f"hoặc AppSurfaceTone.* — trường instance / getter, "
+                    f"không phải biểu thức hằng; bỏ `const` ở đây hoặc đổi "
+                    f"khai báo sang `final`")
     return problems
 
 
@@ -546,7 +556,7 @@ def main() -> int:
         "symbol màu có tồn tại": check_symbols_exist(),
         "màu gào thét (chroma > bảng tab)": check_screaming(),
         "import token màu": check_token_imports(),
-        "const bọc token tab (lỗi biên dịch)": check_const_token(),
+        "const bọc token động (lỗi biên dịch)": check_const_token(),
         "vùng chết 188–206° (xanh lạc quẻ)": check_dead_zone(),
     }
 
@@ -583,7 +593,7 @@ def main() -> int:
     # — đã kiểm chứng bằng lỗi giả `0xFF66CCCC`: in "✗ 1 lỗi" nhưng exit 0.
     # Một cổng in đỏ mà không chặn thì không phải cổng.
     for strict in (
-        "const bọc token tab (lỗi biên dịch)",
+        "const bọc token động (lỗi biên dịch)",
         "vùng chết 188–206° (xanh lạc quẻ)",
         "import token màu",
         "symbol màu có tồn tại",

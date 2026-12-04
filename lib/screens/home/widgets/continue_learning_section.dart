@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 /// HOME-CONTINUE-001 — phần trình bày thuần của khu vực "Tiếp tục học".
@@ -112,7 +113,7 @@ class ContinueLearningSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppleGlassSurface(
       key: continueLearningSectionKey,
-      solidColor: AppColors.glassCard,
+      solidColor: AppSurfaceTone.glassCard,
       accentTint: const Color(0xFF7DD3FC),
       sigma: 22,
       glassAlpha: 0.86,

@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 import 'package:provider/provider.dart';
@@ -590,7 +591,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       // Sheet tự bọc SafeArea (xem pdf_reader_theme_sheet.dart) ⇒ không bật
       // useSafeArea ở đây, kẻo cộng dồn padding hai lần.
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -613,7 +614,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           title: Text(
             dialogContext.uiText('Phím tắt'),
             style: const TextStyle(color: Colors.white, fontSize: 16),
@@ -689,7 +690,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: Focus(
         // Phím tắt desktop (Wave 1.9). Đặt TRÊN viewer: TextField/Sheet
         // nhận key trước (chúng là nút focus sâu hơn) nên gõ chữ không bị
@@ -1247,7 +1248,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           title: const Text('Ghi chú cho đoạn chọn'),
           titleTextStyle: const TextStyle(
             color: Colors.white,
@@ -1383,7 +1384,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       builder: (context) => SafeArea(
         top: false,
         child: _PdfAnnotationManager(
@@ -1772,7 +1773,7 @@ class _SelectionBar extends StatelessWidget {
                       tooltip: context.uiText('Xem ghi chú đã lưu trước đó'),
                       onTap: () => showAppGlassModalSheet<void>(
                             context: context,
-                            backgroundColor: AppColors.surfaceModal,
+                            backgroundColor: AppSurfaceTone.modal,
                             // isScrollControlled = TẮT: sheet tự co theo nội dung,
                             // không trôi lấp toàn màn hình và không che nội dung sách.
                             isScrollControlled: false,

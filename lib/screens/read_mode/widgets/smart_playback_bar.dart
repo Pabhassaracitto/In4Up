@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -155,7 +156,7 @@ void showPlaybackPresetSheet(BuildContext context) {
   final tp = context.read<TextProvider>();
   showAppGlassModalSheet<void>(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -298,7 +299,7 @@ class _SmartPlaybackBarContentState extends State<_SmartPlaybackBarContent> {
 
         // ── Main bar / panel nhúng trong dock ─────────────────
         Container(
-          color: AppColors.surfaceElevated,
+          color: AppSurfaceTone.elevated,
           padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -987,7 +988,7 @@ class _LiveStatusBar extends StatelessWidget {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
-        color: AppColors.bgBase,
+        color: AppSurfaceTone.base,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
@@ -883,7 +884,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
         return false;
       },
       child: Container(
-        color: AppColors.bgBase,
+        color: AppSurfaceTone.base,
         child: ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.all(16),
@@ -948,7 +949,7 @@ class _GrammarLegendStrip extends StatelessWidget {
       }
       return PopupMenuButton<String>(
         tooltip: context.uiText('Cài đặt từ loại chuyên sâu'),
-        color: AppColors.surfaceModal,
+        color: AppSurfaceTone.modal,
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         child: const SizedBox(
@@ -1080,7 +1081,7 @@ class _StoryWordlistPanel extends StatelessWidget {
 
         return Container(
           decoration: BoxDecoration(
-            color: AppColors.bgBase,
+            color: AppSurfaceTone.base,
             border: Border(
               left: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
             ),
@@ -1089,7 +1090,7 @@ class _StoryWordlistPanel extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                color: AppColors.surfaceElevated,
+                color: AppSurfaceTone.elevated,
                 child: Row(
                   children: [
                     Icon(Icons.library_books,

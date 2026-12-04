@@ -6,6 +6,7 @@
 // danh sách subscription không phải dán từng cái.
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -27,7 +28,7 @@ Future<void> showYtMyChannelsSheet(BuildContext context) {
   return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
@@ -203,7 +204,7 @@ class _YtMyChannelsSheetState extends State<_YtMyChannelsSheet> {
     await showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),

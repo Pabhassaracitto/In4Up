@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_radius.dart';
 import 'package:in4up/features/ocr/ocr_service.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -26,7 +27,7 @@ Future<void> showAiModelOptionsSheet(
   await showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
     builder: (_) => SafeArea(
       top: false,

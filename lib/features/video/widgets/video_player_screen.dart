@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -332,7 +333,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     while (mounted) {
       final action = await showAppGlassModalSheet<Object>(
         // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         context: context,
         isScrollControlled: true,
         builder: (sheetContext) {
@@ -409,7 +410,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         try {
           await showAppGlassModalSheet<void>(
             context: context,
-            backgroundColor: AppColors.surfaceModal,
+            backgroundColor: AppSurfaceTone.modal,
             isScrollControlled: true,
             builder: (sheetContext) => VideoCueStudySheet(
               text: text,
@@ -877,7 +878,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     final dur = c.value.duration;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       child: Column(
         children: [
           Row(

@@ -7,6 +7,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 
 import '../widgets/collapsible_action_bar.dart';
@@ -190,9 +191,9 @@ class ToolPage extends StatelessWidget {
     return Theme(
       data: Theme.of(context).copyWith(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: AppColors.bgBase,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.surfaceElevated,
+        scaffoldBackgroundColor: AppSurfaceTone.base,
+        appBarTheme: AppBarTheme(
+          backgroundColor: AppSurfaceTone.elevated,
           elevation: 0,
         ),
       ),

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -192,7 +193,7 @@ class _CabinSessionReviewScreenState extends State<CabinSessionReviewScreen> {
     final session = widget.session;
     await showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,context: context, isScrollControlled: true,
+      backgroundColor: AppSurfaceTone.modal,context: context, isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(top: false, child: SingleChildScrollView(
         child: Padding(padding: const EdgeInsets.all(16), child: Column(

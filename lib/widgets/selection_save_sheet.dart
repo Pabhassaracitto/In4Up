@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 
@@ -46,7 +47,7 @@ class SelectionSaveSheet {
   }) {
     return showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(

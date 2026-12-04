@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 
@@ -29,7 +30,7 @@ class ReadSettingsSheet {
     context.read<TextProvider>().refreshGrammarPresetLibrary();
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -2434,7 +2435,7 @@ class _PdfDefaultIntentRowState extends State<_PdfDefaultIntentRow> {
   Future<void> _cycleOrPick() async {
     final chosen = await showAppGlassModalSheet<PdfDefaultOpenIntent>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),

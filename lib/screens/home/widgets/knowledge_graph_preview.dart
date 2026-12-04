@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 
@@ -25,7 +26,7 @@ class KnowledgeGraphPreview extends StatelessWidget {
         onTap: () => _openKnowledgeGraph(context),
         borderRadius: BorderRadius.circular(24),
         child: AppleGlassSurface(
-          solidColor: AppColors.glassCard,
+          solidColor: AppSurfaceTone.glassCard,
           accentTint: const Color(0xFF60A5FA),
           sigma: 20,
           glassAlpha: 0.86,

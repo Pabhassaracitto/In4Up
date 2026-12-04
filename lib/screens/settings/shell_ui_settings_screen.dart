@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
@@ -14,6 +15,7 @@ import '../../models/read_content_source.dart';
 import '../../models/shell_content_order.dart';
 import '../../services/read_chrome_layout_store.dart';
 import '../../services/storage_service.dart';
+import 'widgets/background_darkness_card.dart';
 
 class ShellUiSettingsScreen extends StatefulWidget {
   const ShellUiSettingsScreen({super.key});
@@ -164,15 +166,15 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
         backgroundColor: _liquidGlassEnabled
             ? Colors.transparent
-            : AppColors.surfaceElevated,
+            : AppSurfaceTone.elevated,
         flexibleSpace: _liquidGlassEnabled
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 glassAlpha: 0.88,
                 child: SizedBox.expand(),
@@ -191,6 +193,16 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // GLASS-TAB-003 — mức đậm nền đặt ĐẦU TIÊN: đây là lựa chọn
+              // thị giác ảnh hưởng toàn app, nên phải thấy trước những công
+              // tắc chi tiết của shell.
+              AppleBentoCard(
+                padding: const EdgeInsets.all(16),
+                accentTint: AppColors.jade,
+                borderRadius: BorderRadius.circular(18),
+                child: const BackgroundDarknessCard(),
+              ),
+              const SizedBox(height: 12),
               AppleBentoCard(
                 padding: EdgeInsets.zero,
                 accentTint: AppColors.accentPrimary,
@@ -949,15 +961,15 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
                             // GLASS-SYNC-001: nền xem trước là đại dương Sara
                             // + quầng ngọc bích (thay 3 quầng indigo/sky/
                             // emerald rời rạc trước đây).
-                            const DecoratedBox(
+                            DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    AppColors.glassDeep,
+                                    AppSurfaceTone.glassDeep,
                                     AppColors.glassOceanMid,
-                                    AppColors.glassDeep,
+                                    AppSurfaceTone.glassDeep,
                                   ],
                                 ),
                               ),
@@ -1003,7 +1015,7 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
                                 child: AppleGlassSurface(
                                   forceGlass: true,
                                   layer: AppGlassLayer.bar,
-                                  solidColor: AppColors.surfaceElevated,
+                                  solidColor: AppSurfaceTone.elevated,
                                   accentTint: AppColors.jade,
                                   glassAlpha: 0.88,
                                   borderRadius: BorderRadius.circular(12),

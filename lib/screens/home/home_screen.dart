@@ -8,6 +8,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 
 import '../../core/responsive/app_responsive.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/surface_tone.dart';
 import '../../core/theme/app_glass.dart';
 import '../../core/theme/design_tokens.dart';
 import '../settings/stt_model_settings_screen.dart';
@@ -62,14 +63,14 @@ class _HomeScreenState extends State<HomeScreen> {
         : MediaQuery.paddingOf(context).bottom;
 
     return Material(
-      color: AppColors.bgBase,
+      color: AppSurfaceTone.base,
       child: Stack(
         children: [
           const _AnimatedBackground(),
           SafeArea(
             child: RefreshIndicator(
               onRefresh: () async {},
-              backgroundColor: AppColors.surfaceElevated,
+              backgroundColor: AppSurfaceTone.elevated,
               color: AppColors.accentPrimary,
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -536,7 +537,7 @@ class _StudioPillTile extends StatelessWidget {
       child: glass
           ? AppleGlassSurface(
               layer: AppGlassLayer.pill,
-              solidColor: AppColors.surfaceModal,
+              solidColor: AppSurfaceTone.modal,
               accentTint: color,
               borderRadius: BorderRadius.circular(14),
               showSpecularSheen: false,

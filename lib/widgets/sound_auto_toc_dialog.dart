@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_ai/in4up_ai.dart' show AiProviderStore, AiRouteCapability;
 import 'package:in4up_stt/in4up_stt.dart';
 import 'package:provider/provider.dart';
@@ -124,7 +125,7 @@ Future<_AutoTocSelection?> _showModeDialog(
             settings: vad,
           );
           return AlertDialog(
-            backgroundColor: AppColors.surfaceModal,
+            backgroundColor: AppSurfaceTone.modal,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: const Text(
               '⚡ Tự tạo mục lục',
@@ -233,7 +234,7 @@ Future<_AutoTocSelection?> _showModeDialog(
                   Container(
                     height: 56,
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
+                      color: AppSurfaceTone.elevated,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     clipBehavior: Clip.antiAlias,

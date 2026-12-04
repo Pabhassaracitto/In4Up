@@ -5,6 +5,7 @@
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, use_build_context_synchronously, avoid_unnecessary_containers, sized_box_for_whitespace, avoid_print
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../models/sound_mark.dart';
 import '../providers/soundlist_provider.dart';
@@ -144,8 +145,8 @@ class _SoundMarkEditSheetState extends State<_SoundMarkEditSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surfaceModal,
+        decoration: BoxDecoration(
+          color: AppSurfaceTone.modal,
           borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),

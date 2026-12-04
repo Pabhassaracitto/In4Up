@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/utils/safe_set_state.dart';
 import 'package:in4up_stt/models/stt_result.dart';
 import 'package:in4up_stt/sherpa_model_manager.dart';
@@ -139,7 +140,7 @@ class _ListenLiveOfflineMicState extends material.State<ListenLiveOfflineMic>
   Future<String?> _pickLanguage() {
     return showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       builder: (sheetContext) => material.SafeArea(
         top: false,
         child: material.ListView(

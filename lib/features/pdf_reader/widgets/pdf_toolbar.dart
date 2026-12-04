@@ -2,6 +2,7 @@ import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/language/app_language.dart';
@@ -74,7 +75,7 @@ class PdfToolbar extends StatelessWidget {
         bottom: 8,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(color: AppColors.borderSubtle),
         ),
@@ -626,7 +627,7 @@ class _MoreButton extends StatelessWidget {
   void _showOptionsSheet(BuildContext context) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -971,7 +972,7 @@ class _TtsLanguageSelector extends StatelessWidget {
   Future<void> _openLanguageSheet(BuildContext context) async {
     final picked = await showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(

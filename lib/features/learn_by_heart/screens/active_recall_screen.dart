@@ -3,6 +3,7 @@ import '../../tipitaka/widgets/tipitaka_source_link.dart';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -177,15 +178,15 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
     final glassOn = AppGlassSettings.activeIn(context);
 
     return Scaffold(
-      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
+      backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.base,
       appBar: AppBar(
         backgroundColor: glassOn
             ? Colors.transparent
-            : AppColors.surfaceElevated,
+            : AppSurfaceTone.elevated,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )
@@ -480,7 +481,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: TabPalette.remember.color.withValues(alpha: 0.4)),
       ),

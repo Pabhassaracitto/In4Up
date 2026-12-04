@@ -31,6 +31,7 @@ import 'package:flutter/gestures.dart';
 // KHÔNG import thẳng flutter/material: `Text` sẽ xung đột giữa 2 nguồn.
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 // Mobile: webview_flutter. Windows: webview_win_floating (cùng API, khác tên class).
 import 'package:webview_flutter/webview_flutter.dart';
 // PRON-002: `WKWebViewPlatform` + `WKWebViewParams` (inline playback iOS).
@@ -256,7 +257,7 @@ class YouGlishViewState extends State<YouGlishView> {
   Widget _buildLoading(BuildContext context) {
     final message = widget.loadingMessage;
     return Container(
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       child: Center(
         child: message == null
             ? CircularProgressIndicator(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'package:in4up/features/tipitaka/models/book.dart';
 import 'package:in4up/features/tipitaka/models/cscd_catalog.dart';
@@ -1021,7 +1022,7 @@ class _BookTreeNodeState extends State<_BookTreeNode> {
     final index = widget.book.catalogIndex;
     showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(

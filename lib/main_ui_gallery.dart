@@ -32,6 +32,7 @@ import 'package:in4up/core/language/localized_material.dart';
 
 import 'core/language/app_ui_translations.dart';
 import 'core/theme/app_colors.dart';
+import 'core/theme/surface_tone.dart';
 import 'core/theme/app_glass.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/design_tokens.dart';
@@ -177,7 +178,7 @@ class _GalleryHomeState extends State<GalleryHome> {
             child: DropdownButtonHideUnderline(
               child: DropdownButton<Locale>(
                 value: widget.locale,
-                dropdownColor: AppColors.surfaceModal,
+                dropdownColor: AppSurfaceTone.modal,
                 borderRadius: BorderRadius.circular(12),
                 icon: const Icon(Icons.language),
                 items: [
@@ -542,7 +543,7 @@ class _BeforeAfter extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.bgBase,
+              color: AppSurfaceTone.base,
               borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
               border: Border.all(color: AppColors.borderSubtle),
             ),
@@ -588,8 +589,8 @@ class _BeforeAfter extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   'tương phản trên #06121E: '
-                  '${TokenColor(bad).contrastWith(AppColors.bgBase).toStringAsFixed(2)}:1 '
-                  '→ ${TokenColor(good).contrastWith(AppColors.bgBase).toStringAsFixed(2)}:1',
+                  '${TokenColor(bad).contrastWith(AppSurfaceTone.base).toStringAsFixed(2)}:1 '
+                  '→ ${TokenColor(good).contrastWith(AppSurfaceTone.base).toStringAsFixed(2)}:1',
                   style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
                 ),
               ],
@@ -738,7 +739,7 @@ class _SectionTabs extends StatelessWidget {
               selected: selected,
               showCheckmark: false,
               onSelected: (_) => onChanged(i),
-              backgroundColor: AppColors.surfaceElevated,
+              backgroundColor: AppSurfaceTone.elevated,
               selectedColor: AppColors.accentPrimary.withValues(alpha: 0.22),
               side: BorderSide(
                 color: selected
@@ -1143,7 +1144,7 @@ class _SheetsSectionState extends State<_SheetsSection> {
   void _openPdfSheet(BuildContext context) {
     showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

@@ -27,6 +27,7 @@ import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
@@ -109,8 +110,8 @@ class ReadBottomDock extends StatelessWidget {
 
     return Container(
       key: const Key('read-bottom-dock'),
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceElevated,
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.elevated,
         border: Border(top: BorderSide(color: AppColors.borderSubtle)),
       ),
       child: SafeArea(
@@ -1276,7 +1277,7 @@ class _DockBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.surfaceElevated, width: 1.5),
+          border: Border.all(color: AppSurfaceTone.elevated, width: 1.5),
         ),
       );
     }

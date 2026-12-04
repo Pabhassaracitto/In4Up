@@ -11,6 +11,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -27,7 +28,7 @@ Future<String?> _promptName(BuildContext context, {String initial = ''}) {
   return showDialog<String>(
     context: context,
     builder: (dialogCtx) => AlertDialog(
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(dialogCtx.uiText('Tên playlist'),
           style: const TextStyle(color: Colors.white, fontSize: 16)),
@@ -301,9 +302,9 @@ class PlaylistDetailScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: material.Text(playlist?.name ?? context.uiText('Playlist'),
             style: const TextStyle(color: Colors.white)),
         iconTheme: const IconThemeData(color: Colors.white),

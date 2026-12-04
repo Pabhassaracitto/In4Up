@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import '../i18n/learn_by_heart_l10n.dart';
@@ -84,7 +85,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
           // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
           // khi bật gương; tắt gương ⇒ nền đặc y như trước.
           layer: AppGlassLayer.sheet,
-          solidColor: AppColors.surfaceModal,
+          solidColor: AppSurfaceTone.modal,
           borderRadius: const BorderRadius.vertical(
               top: Radius.circular(24)),
           constraints: BoxConstraints(
@@ -255,7 +256,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isGood ? TabPalette.remember.color.withValues(alpha: 0.4) : AppColors.warning.withValues(alpha: 0.4),

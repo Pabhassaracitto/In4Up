@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../../knowledge/integration/vocabulary_mastery_projection.dart';
 import '../../knowledge/visual/collection_scatter_painter.dart';
@@ -93,7 +94,7 @@ class _VocabularySixSkillViewState extends State<VocabularySixSkillView> {
     final id = await showAppGlassModalSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       builder: (_) => FractionallySizedBox(
         heightFactor: 0.8,
         child: _MasteryWordPicker(words: List.of(widget.words)),

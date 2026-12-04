@@ -16,6 +16,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -94,7 +95,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
   ) async {
     final chosen = await showAppGlassModalSheet<String?>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -141,7 +142,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
   Future<void> _addToPlaylist(AudioLibraryEntry entry) async {
     await showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -208,7 +209,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
                 tooltip: context.uiText('Playlist'),
                 onTap: () => showAppGlassModalSheet(
                   context: context,
-                  backgroundColor: AppColors.surfaceModal,
+                  backgroundColor: AppSurfaceTone.modal,
                   isScrollControlled: true,
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),

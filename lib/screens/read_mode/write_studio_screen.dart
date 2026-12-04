@@ -6,6 +6,7 @@ import 'package:flutter/material.dart' as material;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'write_studio_widgets.dart';
 import '../../features/tts/language_detector.dart';
 import 'package:provider/provider.dart';
@@ -1234,7 +1235,7 @@ Hãy trả về JSON hợp lệ với:
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.bgBase,
+      color: AppSurfaceTone.base,
       child: Consumer<TextProvider>(
         builder: (context, textProvider, _) {
           final hasText = textProvider.hasLyrics;

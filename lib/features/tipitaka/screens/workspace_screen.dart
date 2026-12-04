@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'package:in4up/features/tipitaka/models/book.dart';
 import 'package:in4up/features/tipitaka/models/collection.dart';
@@ -272,7 +273,7 @@ class _TipitakaWorkspaceScreenState extends State<TipitakaWorkspaceScreen> {
       if (!mounted) return;
       final selected = await showAppGlassModalSheet<TipitakaBook>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
@@ -336,7 +337,7 @@ class _TipitakaWorkspaceScreenState extends State<TipitakaWorkspaceScreen> {
 
     final selectedId = await showAppGlassModalSheet<int>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

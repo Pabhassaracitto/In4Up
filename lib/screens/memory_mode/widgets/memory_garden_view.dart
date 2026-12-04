@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:provider/provider.dart';
@@ -199,7 +200,7 @@ class _MemoryGardenViewState extends State<MemoryGardenView> {
     final controller = context.read<MemoryController>();
     final rating = await showAppGlassModalSheet<GardenRating>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       builder: (sheetContext) => SafeArea(
         top: false,
         child: Padding(

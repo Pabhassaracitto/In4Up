@@ -23,6 +23,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/tab_accent.dart';
 import '../../../core/theme/tab_palette.dart';
@@ -151,7 +152,7 @@ class _LibraryAddSheetState extends State<LibraryAddSheet> {
 
     return AppleGlassSurface(
       layer: AppGlassLayer.sheet,
-      solidColor: AppColors.surfaceModal,
+      solidColor: AppSurfaceTone.modal,
       accentTint: TabAccentScope.surfaceTintOf(context),
       borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       child: SafeArea(

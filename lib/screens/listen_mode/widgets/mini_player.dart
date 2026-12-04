@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
@@ -1491,7 +1492,7 @@ class _QuickActionsWidget extends StatelessWidget {
 
     showAppGlassModalSheet(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (context) => _SleepTimerSheet(player: player));
   }
@@ -1501,7 +1502,7 @@ class _QuickActionsWidget extends StatelessWidget {
 
     showAppGlassModalSheet(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (context) => _ModeSelectionSheet(player: player));
   }
@@ -1583,8 +1584,8 @@ class _SleepTimerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceModal,
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.modal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
@@ -1729,8 +1730,8 @@ class _ModeSelectionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceModal,
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.modal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(

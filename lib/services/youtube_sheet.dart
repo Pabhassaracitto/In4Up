@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/surface_tone.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +21,7 @@ class YoutubeSheet extends StatefulWidget {
       {bool captionsFirst = false}) {
     return showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

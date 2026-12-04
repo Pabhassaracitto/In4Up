@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 
@@ -25,7 +26,7 @@ class FocusStreakCard extends StatelessWidget {
     final snapshot = focus.snapshot();
 
     return AppleGlassSurface(
-      solidColor: AppColors.glassCard,
+      solidColor: AppSurfaceTone.glassCard,
       accentTint: const Color(0xFFFF6B35),
       sigma: 20,
       glassAlpha: 0.86,

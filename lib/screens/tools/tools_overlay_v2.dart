@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 
@@ -135,7 +136,7 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
               AnimatedBuilder(
                 animation: curved,
                 builder: (_, __) => Container(
-                color: AppColors.bgBase
+                color: AppSurfaceTone.base
                     .withValues(alpha: curved.value * 0.90),
                 ),
               ),
@@ -334,7 +335,7 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
     HapticFeedback.mediumImpact();
     final shouldPin = await showAppGlassModalSheet<bool>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (sheetCtx) => SafeArea(
         top: false,

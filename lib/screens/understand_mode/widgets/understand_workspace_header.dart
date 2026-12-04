@@ -11,6 +11,7 @@
 // uiText). Import thêm material trực tiếp sẽ làm tên `Text` ambiguous.
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 class UnderstandWorkspaceHeader extends StatelessWidget {
   final VoidCallback onOpenSpeakMode;
@@ -40,7 +41,7 @@ class UnderstandWorkspaceHeader extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
         ),

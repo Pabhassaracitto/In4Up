@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/files/export_destination.dart';
@@ -68,7 +69,7 @@ Future<void> handleFinishedCabinSession(
   }
   await showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
     context: context,
     isScrollControlled: true,
     isDismissible: false,
@@ -377,7 +378,7 @@ Future<void> showCabinSaveSettingsSheet(BuildContext context) async {
   if (!context.mounted) return;
   await showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
     context: context,
     builder: (ctx) => SafeArea(
       top: false,
@@ -734,7 +735,7 @@ Future<void> _offerCabinExportFollowUp(
   final choice = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [

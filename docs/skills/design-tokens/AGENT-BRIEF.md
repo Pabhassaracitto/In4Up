@@ -27,6 +27,32 @@ Không được "tạm thời hard-code hex rồi sửa sau". Người sửa sau
 | `ColorScheme.fromSeed(seedColor: <không phải jade>)` | Seed quyết định màu mọi nút không style riêng: «Tạo tự động», FAB mic… là cơ chế trỗi dễ bỏ sót |
 | Màu phụ có chroma > **0.16** hoặc tương phản > **1.15×** trung vị tab | Trỗi về sắc **hoặc** về sáng. Màu quá sáng cũng "gào" dù hue đúng |
 
+## 2b. Nền đổi được, màu tab thì không
+
+| | Đổi được? |
+|---|---|
+| **Độ đậm nền** (3 mức: Đậm/Vừa/Nhẹ) | ✅ — là sở thích thị giác |
+| **Màu 5 tab** | ❌ — là tín hiệu điều hướng |
+
+Khi cần một màu NỀN:
+
+```dart
+// Phản ứng theo mức người dùng chọn:
+color: AppSurfaceTone.base,      // canvas
+color: AppSurfaceTone.elevated,  // card / dock
+color: AppSurfaceTone.modal,     // sheet / dialog
+
+// Phải là HẰNG (trong const constructor):
+color: AppColors.bgBase,         // vẫn hợp lệ và đúng
+```
+
+Dùng `AppColors.bgBase` trong chỗ cần const là ĐÚNG, không phải nợ kỹ thuật.
+Nhưng nếu bề mặt đó phải đổi theo lựa chọn người dùng thì phải dùng
+`AppSurfaceTone` — nếu không, người chọn "Đậm" vẫn thấy mảng nền cũ.
+
+Đừng thêm mức nền thứ tư mà không đo: mức sáng hơn "Nhẹ" làm tab Hiểu rơi
+dưới AA (đã đo: 4.47:1). Test `background_darkness_test.dart` sẽ đỏ.
+
 ## 3. Sáu dạng `const` giết build (đã sập CI thật, cả 6)
 
 `TabPalette.<tab>.color` / `.glow` là **trường instance** trên `static const`.

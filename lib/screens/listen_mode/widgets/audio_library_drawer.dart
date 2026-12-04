@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -90,7 +91,7 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
         gradient: LinearGradient(
           colors: [
             AppColors.jade.withValues(alpha: 0.16),
-            AppColors.glassDeep.withValues(alpha: 0.10),
+            AppSurfaceTone.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
           stops: const [0.0, 0.55, 1.0],

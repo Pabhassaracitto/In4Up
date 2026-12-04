@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'surface_tone.dart';
 import 'app_glass.dart';
 import 'app_radius.dart';
 import 'app_typography.dart';
@@ -46,11 +47,11 @@ abstract final class AppTheme {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.jade,
       brightness: Brightness.dark,
-      surface: AppColors.bgBase,
-      surfaceContainerLow: AppColors.bgBase,
-      surfaceContainer: AppColors.surfaceElevated,
-      surfaceContainerHigh: AppColors.surfaceModal,
-      surfaceContainerHighest: AppColors.glassCard,
+      surface: AppSurfaceTone.base,
+      surfaceContainerLow: AppSurfaceTone.base,
+      surfaceContainer: AppSurfaceTone.elevated,
+      surfaceContainerHigh: AppSurfaceTone.modal,
+      surfaceContainerHighest: AppSurfaceTone.glassCard,
       onSurface: AppColors.ivory,
       onSurfaceVariant: AppColors.textMuted,
       outlineVariant: glass ? AppColors.borderJade : AppColors.borderSubtle,
@@ -67,8 +68,8 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.bgBase,
-      canvasColor: AppColors.bgBase,
+      scaffoldBackgroundColor: AppSurfaceTone.base,
+      canvasColor: AppSurfaceTone.base,
       colorScheme: scheme,
       textTheme: DesignTokens.textTheme(),
       materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -76,7 +77,7 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         foregroundColor: AppColors.ivory,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: const TextStyle(
@@ -91,7 +92,7 @@ abstract final class AppTheme {
         ),
       ),
       drawerTheme: DrawerThemeData(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: glass
@@ -101,7 +102,7 @@ abstract final class AppTheme {
             : null,
       ),
       cardTheme: CardThemeData(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -112,9 +113,9 @@ abstract final class AppTheme {
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: glass ? Colors.transparent : AppColors.surfaceModal,
+        backgroundColor: glass ? Colors.transparent : AppSurfaceTone.modal,
         modalBackgroundColor:
-            glass ? Colors.transparent : AppColors.surfaceModal,
+            glass ? Colors.transparent : AppSurfaceTone.modal,
         surfaceTintColor: Colors.transparent,
         // Tay nắm ngọc bích khi bật gương, ẩn khi tắt (giữ hành vi cũ).
         showDragHandle: glass,
@@ -128,7 +129,7 @@ abstract final class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardBorder,
@@ -153,7 +154,7 @@ abstract final class AppTheme {
       // cách duy nhất phủ hết.
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: AppColors.glassCard,
+          color: AppSurfaceTone.glassCard,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: glass ? AppColors.borderJade : AppColors.borderStrong,
@@ -170,7 +171,7 @@ abstract final class AppTheme {
       // theme ⇒ dùng nền mặc định của Material, lệch hẳn bảng Sara. Nay theo
       // cùng bề mặt nổi; bật gương ⇒ viền ngọc bích.
       popupMenuTheme: PopupMenuThemeData(
-        color: AppColors.glassCard,
+        color: AppSurfaceTone.glassCard,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -185,7 +186,7 @@ abstract final class AppTheme {
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         contentTextStyle: const TextStyle(
           color: AppColors.ivory,
           fontSize: AppTypography.subheadSize,
@@ -200,7 +201,7 @@ abstract final class AppTheme {
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         selectedColor: AppColors.jade.withValues(alpha: 0.22),
         side: BorderSide(
           color: glass ? AppColors.borderJade : AppColors.borderSubtle,

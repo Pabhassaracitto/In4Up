@@ -113,7 +113,8 @@ jobs:
           set -e
           for f in test/theme/tab_harmony_no_shout_test.dart \
                    test/theme/glass_tab_harmony_test.dart \
-                   test/theme/design_tokens_test.dart; do
+                   test/theme/design_tokens_test.dart \
+                   test/theme/background_darkness_test.dart; do
             if [ ! -f "$f" ]; then
               echo "::error title=Thiếu test bảo vệ màu::$f đã bị xoá — bảng màu mất phòng vệ"
               exit 1
@@ -156,6 +157,7 @@ jobs:
             test/theme/tab_harmony_no_shout_test.dart \
             test/theme/glass_tab_harmony_test.dart \
             test/theme/design_tokens_test.dart \
+            test/theme/background_darkness_test.dart \
             --reporter expanded > theme_test.log 2>&1
           code=$?
           tail -80 theme_test.log

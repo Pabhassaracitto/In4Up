@@ -27,6 +27,7 @@ import '../../ocr/ocr_study_document.dart';
 import '../services/pdf_file_identity.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 
 import '../../ocr/ocr_cancel_token.dart';
@@ -70,7 +71,7 @@ class PdfOcrSheet extends StatefulWidget {
   }) {
     return showAppGlassModalSheet<PdfOcrRequest>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -626,7 +627,7 @@ class _BatchProgressDialogState extends State<_BatchProgressDialog> {
       // được đóng, nếu không route và trạng thái UI lệch nhau.
       canPop: false,
       child: Dialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 26),

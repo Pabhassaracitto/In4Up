@@ -15,6 +15,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'ocr_service.dart';
 import '../../core/theme/tab_palette.dart';
@@ -25,7 +26,7 @@ class OcrSourceSheet extends StatelessWidget {
   static Future<OcrImageSource?> show(BuildContext context) {
     return showAppGlassModalSheet<OcrImageSource>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

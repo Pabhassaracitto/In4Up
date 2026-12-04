@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/vocabulary_type.dart';
@@ -12,9 +13,9 @@ class StatsDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<VocabularyProvider>(
       builder: (_, p, __) => Scaffold(
-        backgroundColor: AppColors.bgBase,
+        backgroundColor: AppSurfaceTone.base,
         appBar: AppBar(
-          backgroundColor: AppColors.surfaceElevated,
+          backgroundColor: AppSurfaceTone.elevated,
           title: const Text('📊 Wordlist Stats',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           leading: IconButton(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -271,7 +272,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         (_service.isListening || _service.isStartingSystemAudio)) return;
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -423,9 +424,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             ? Colors.transparent
             : const Color(0xFF141A32),
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )
@@ -801,7 +802,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         HapticFeedback.selectionClick();
         showAppGlassModalSheet(
           context: context,
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           isScrollControlled: true,
           useSafeArea: true,
           shape: const RoundedRectangleBorder(

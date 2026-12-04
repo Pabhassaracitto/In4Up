@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import '../../models/word_entry.dart';
 
 /// A plotted word keeps its true position. Only overlapping markers are grouped;
@@ -137,7 +138,7 @@ Future<WordEntry?> showVocabularyClusterSheet(
   return showAppGlassModalSheet<WordEntry>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),

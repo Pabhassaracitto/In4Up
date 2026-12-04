@@ -16,6 +16,7 @@ import '../core/files/incoming_file_classifier.dart';
 import '../core/files/incoming_file_router.dart';
 import '../core/background/background_task_tray.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/surface_tone.dart';
 import '../core/theme/app_glass.dart';
 import '../core/theme/tab_accent.dart';
 import '../core/theme/app_spacing.dart';
@@ -2643,7 +2644,7 @@ class _MainShellState extends State<MainShell> {
         accent: _currentAccent,
         child: Scaffold(
         key: _scaffoldKey,
-        backgroundColor: AppColors.bgBase,
+        backgroundColor: AppSurfaceTone.base,
         extendBody: glassOn,
       // Keep the physical drawer side paired with the content-tab side. The
       // same preference also controls the bottom navigation order.
@@ -2827,7 +2828,7 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       layer: AppGlassLayer.bar,
-      solidColor: AppColors.surfaceElevated,
+      solidColor: AppSurfaceTone.elevated,
       accentTint: _currentAccent,
       glassAlpha: 0.88,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
@@ -3419,7 +3420,7 @@ class _MainShellState extends State<MainShell> {
     return AppleGlassSurface(
       key: ValueKey('mode-switch-${_currentTab.name}-$selectedIndex'),
       layer: AppGlassLayer.bar,
-      solidColor: AppColors.surfaceElevated,
+      solidColor: AppSurfaceTone.elevated,
       accentTint: accent,
       glassAlpha: 0.88,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
@@ -3688,7 +3689,7 @@ class _MainShellState extends State<MainShell> {
       width: 96,
       child: AppleGlassSurface(
         layer: AppGlassLayer.bar,
-        solidColor: AppColors.surfaceElevated,
+        solidColor: AppSurfaceTone.elevated,
         accentTint: _currentAccent,
         glassAlpha: 0.88,
         glassBorder: const Border(
@@ -3729,7 +3730,7 @@ class _MainShellState extends State<MainShell> {
 
     return AppleGlassSurface(
       layer: AppGlassLayer.bar,
-      solidColor: AppColors.surfaceElevated,
+      solidColor: AppSurfaceTone.elevated,
       accentTint: _currentAccent,
       glassAlpha: 0.88,
       border: Border(

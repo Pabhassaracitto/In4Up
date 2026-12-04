@@ -470,7 +470,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
         ),
@@ -503,7 +503,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               height: waveformHeight,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
+                color: AppSurfaceTone.elevated,
                 border: Border(
                   bottom:
                       BorderSide(color: Colors.white.withValues(alpha: 0.05)),
@@ -828,7 +828,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
           decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
+            color: AppSurfaceTone.elevated,
             border: Border(
               bottom: BorderSide(color: AppColors.borderSubtle),
             ),
@@ -1280,7 +1280,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     required VoidCallback onTap,
   }) {
     return Material(
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         key: chipKey,
@@ -1337,7 +1337,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
           key: isAudioOnly ? const Key('understand-audio-only-cta') : null,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
+            color: AppSurfaceTone.elevated,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.borderSubtle),
           ),
@@ -1500,7 +1500,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           top: BorderSide(color: AppColors.borderSubtle),
         ),
@@ -1754,7 +1754,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
+                color: AppSurfaceTone.elevated,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.borderSubtle),
               ),
@@ -1822,7 +1822,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: AppColors.accentUnderstand.withValues(alpha: 0.30),
@@ -1936,7 +1936,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -2182,7 +2182,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -2294,7 +2294,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
   void _showSetLoopGuide(BuildContext context) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

@@ -17,6 +17,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
@@ -308,7 +309,7 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
         constraints: BoxConstraints(maxHeight: maxInspectorHeight),
         child: Material(
           key: const Key('understand-inline-inspector'),
-          color: AppColors.surfaceElevated,
+          color: AppSurfaceTone.elevated,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),

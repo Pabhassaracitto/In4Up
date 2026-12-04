@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import '../models/review_session.dart';
 import '../models/memory_stage.dart';
@@ -88,7 +89,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceModal,
+        color: AppSurfaceTone.modal,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
           top: BorderSide(color: AppColors.borderSubtle),

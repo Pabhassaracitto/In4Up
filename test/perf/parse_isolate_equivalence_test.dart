@@ -212,7 +212,11 @@ void main() {
     test('text_provider dùng parseLrcContentOffThread (không parse trên UI)',
         () {
       final source = _read('lib/providers/text_provider.dart');
-      expect(source.contains('await parseLrcContentOffThread(content)'), isTrue);
+      // Biến thể tên biến không quan trọng — điều cần ghim là ĐƯỜNG GỌI.
+      expect(
+        RegExp(r'await parseLrcContentOffThread\(').hasMatch(source),
+        isTrue,
+      );
       expect(source.contains('splitTextOffThreadIfLarge'), isTrue);
       expect(source.contains('preSplitLines'), isTrue);
     });

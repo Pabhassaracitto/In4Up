@@ -217,19 +217,31 @@ void main() {
       expect(source.contains('watchdog.touch('), isTrue);
     });
 
-    test('VieNeu-TTS: đăng ký + retain/release + nạp lại được sau khi nhả', () {
+    test('VieNeu-TTS: đăng ký + chặn-khi-đang-đọc + nạp lại được sau khi nhả',
+        () {
       final source = _read('lib/features/tts/engines/vieneu_tts_engine.dart');
       expect(source.contains('ModelIdleWatchdog'), isTrue);
-      expect(source.contains("'vieneu_tts'"), isTrue);
-      expect(source.contains("watchdog.touch('vieneu_tts')"), isTrue);
-      expect(source.contains("watchdog.retain('vieneu_tts')"), isTrue);
-      expect(source.contains("watchdog.release('vieneu_tts')"), isTrue);
-      // Nạp lại: isAvailable phải còn báo "có model" sau khi nhả vì rảnh,
-      // nếu không TtsService rơi sang engine khác vĩnh viễn.
+      expect(source.contains("_watchdogId = 'vieneu_tts'"), isTrue);
+      // Đăng ký hàm nhả có sẵn (không thêm đường nhả thứ hai) …
+      expect(source.contains('ModelIdleWatchdog.instance.register('), isTrue);
+      expect(source.contains('_unloadForIdle'), isTrue);
+      expect(source.contains('await _core.dispose();'), isTrue);
+      // … chặn nhả khi đang đọc / đang init (kill worker giữa lượt = lỗi) …
+      expect(source.contains('_activeSynth'), isTrue);
+      expect(source.contains('isBusy:'), isTrue);
+      // … và dời đồng hồ rảnh ở CẢ đường vào lẫn `finally` của synthesize.
       expect(
-        source.contains('_modelResolved && (_initialized || _unloadedForIdle)'),
+        RegExp(r'ModelIdleWatchdog\.instance\.touch\(').allMatches(source).length,
+        greaterThanOrEqualTo(2),
+      );
+      // Bỏ đăng ký khi engine teardown ⇒ không giữ callback của instance chết.
+      expect(
+        source.contains('ModelIdleWatchdog.instance.unregister(_watchdogId)'),
         isTrue,
       );
+      // Nạp lại: `isAvailable()` đọc file trên đĩa (không cache cờ "đã nhả")
+      // và `synthesize()` gọi `init()` ⇒ người dùng không mất giọng.
+      expect(source.contains('await init(voiceId:'), isTrue);
     });
 
     test('Gemma/AI: hook do app tiêm (không import ngược package:in4up)', () {

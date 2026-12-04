@@ -65,6 +65,9 @@ void main() {
     expect(plain, startsWith('before\uFFFCmiddleafter'));
     expect(plain, isNot(contains('script')));
     expect(dictionaryTextSpans('before<img src="p.png">after').toPlainText(), 'beforeafter');
+    final encoded = dictionaryTextSpans('a<img src="my%20pic.png">b',
+      images: const {'my pic.png': provider});
+    expect(encoded.toPlainText(), 'a\uFFFCb');
   });
 
   test('removes MDX terminator from already imported text', () {

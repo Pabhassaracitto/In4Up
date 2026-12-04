@@ -6,6 +6,8 @@ import 'package:flutter/painting.dart' show ResizeImage;
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../services/dict_image_policy.dart';
+import '../services/dict_media_issue.dart';
+import 'dict_media_issue_text.dart';
 import '../services/dict_mdd_worker.dart';
 import '../services/dictionary_service.dart';
 
@@ -52,7 +54,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
   int _generation = 0;
   bool _loading = false;
   bool _loaded = false;
-  bool _missing = false;
+  DictMediaIssue? _issue;
   Map<String, _ImageItem> _images = const {};
 
   @override
@@ -90,7 +92,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
     if (read != null) unawaited(read.cancel());
     _loading = false;
     _loaded = false;
-    _missing = false;
+    _issue = null;
     _evictImages();
   }
 
@@ -102,7 +104,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
   Future<void> _load() async {
     if (_loading || _keys.isEmpty) return;
     final generation = ++_generation;
-    setState(() { _loading = true; _loaded = false; _missing = false; _evictImages(); });
+    setState(() { _loading = true; _loaded = false; _issue = null; _evictImages(); });
     try {
       final starter = widget.startRead ?? (String id, List<String> keys) async => _WorkerRead(
         await DictionaryService.instance.startMddResourceBatch(id, keys,
@@ -119,20 +121,20 @@ class _DictSourceImagesState extends State<DictSourceImages> {
       final data = await result;
       if (!mounted || generation != _generation) return;
       final images = <String, _ImageItem>{};
-      var missing = data.length != _keys.length;
+      DictMediaIssue? issue = data.length != _keys.length ? DictMediaIssue.missing : null;
       for (var i = 0; i < data.length && i < _keys.length; i++) {
         final bytes = data[i];
         final size = bytes == null ? null : DictImagePolicy.inspect(bytes);
         if (bytes == null || size == null) {
-          missing = true;
+          issue ??= bytes == null ? DictMediaIssue.missing : DictMediaIssue.invalidMedia;
         } else {
           images[_keys[i]] = _ImageItem(bytes, size.width);
         }
       }
-      setState(() { _images = images; _missing = missing; _loaded = true; _loading = false; _read = null; });
-    } catch (_) {
+      setState(() { _images = images; _issue = issue; _loaded = true; _loading = false; _read = null; });
+    } catch (error) {
       if (!mounted || generation != _generation) return;
-      setState(() { _loading = false; _loaded = true; _missing = true; _read = null; });
+      setState(() { _loading = false; _loaded = true; _issue = dictionaryMediaIssue(error); _read = null; });
     }
   }
 
@@ -159,8 +161,8 @@ class _DictSourceImagesState extends State<DictSourceImages> {
         icon: const Icon(Icons.image_outlined, size: 18),
         label: Text(context.uiText(_loading ? 'Đang tải ảnh…' : 'Hiện ảnh MDD')),
       ),
-      if (_loaded && _missing)
-        Text(context.uiText('Không thể hiển thị một số ảnh từ điển.'),
+      if (_loaded && _issue != null)
+        Text(dictMediaIssueText(context, _issue!),
           style: TextStyle(color: Colors.grey[400], fontSize: 12)),
       if (widget.contentBuilder == null) for (final image in _images.values)
         Padding(

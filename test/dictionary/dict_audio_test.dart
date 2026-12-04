@@ -9,6 +9,8 @@ import 'package:in4up/features/dictionary/models/dict_info.dart';
 import 'package:in4up/features/dictionary/services/dict_audio_playback.dart';
 import 'package:in4up/features/dictionary/services/dict_audio_policy.dart';
 import 'package:in4up/features/dictionary/services/dict_mdd_worker.dart';
+import 'package:in4up/features/dictionary/services/dict_media_issue.dart';
+import 'package:in4up/features/dictionary/services/random_access_source.dart';
 import 'package:in4up/features/dictionary/widgets/dict_source_audio.dart';
 
 import 'mdx_test_builder.dart';
@@ -88,6 +90,11 @@ void main() {
     expect(DictAudioPolicy.extract('', audioPath: 'https://evil/x.mp3'), isEmpty);
     expect(DictAudioPolicy.key('file:///a.wav'), isNull);
     expect(DictAudioPolicy.key('%2e%2e/a.mp3'), isNull);
+    expect(DictAudioPolicy.key('sound://voice%20one.mp3'), 'voice one.mp3');
+    expect(DictAudioPolicy.key('sound://%2e%2e%2fsecret.mp3'), isNull);
+    expect(DictAudioPolicy.key('sound://%252e%252e/a.mp3'), isNull);
+    expect(DictAudioPolicy.key('sound://https%3a%2f%2fevil/a.mp3'), isNull);
+    expect(DictAudioPolicy.key('sound://broken%xx.mp3'), isNull);
   });
 
   test('bounded PCM WAV and MP3 headers are checked before playback', () {
@@ -98,6 +105,25 @@ void main() {
     expect(DictAudioPolicy.validBytes('x.mp3', Uint8List.fromList([255, 251, 144, 0])), isTrue);
     expect(DictAudioPolicy.validBytes('x.mp3', Uint8List.fromList([255, 251, 0, 0])), isFalse);
     expect(DictAudioPolicy.validBytes('x.mp3', Uint8List.fromList([73, 68, 51, 4, 0, 0, 0, 0, 0, 127])), isFalse);
+  });
+
+  test('reports missing media, invalid bytes, source and MDD format separately', () async {
+    expect(dictionaryMediaIssue(const RandomAccessSourceException('PERMISSION_LOST', 'private path')),
+        DictMediaIssue.source);
+    expect(dictionaryMediaIssue(const FormatException('private path')), DictMediaIssue.format);
+    expect(dictionaryMediaIssue(StateError('codec')), DictMediaIssue.playback);
+    for (final entry in <MapEntry<Uint8List?, DictMediaIssue>>[
+      const MapEntry(null, DictMediaIssue.missing),
+      MapEntry(Uint8List.fromList([1, 2, 3]), DictMediaIssue.invalidMedia),
+    ]) {
+      final read = FakeRead();
+      final session = DictAudioPlayback('d', 'a.wav', startRead: (_, __) async => read,
+          transportFactory: () => FakeTransport());
+      final result = expectLater(session.done, throwsA(isA<DictMediaException>()
+          .having((e) => e.issue, 'issue', entry.value)));
+      read.completer.complete(entry.key);
+      await result;
+    }
   });
 
   test('real synthetic MDD worker reads bounded WAV and transport stops on cancel', () async {

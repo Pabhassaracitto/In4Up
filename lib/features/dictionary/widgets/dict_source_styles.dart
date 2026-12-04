@@ -28,6 +28,7 @@ class _DictSourceStylesState extends State<DictSourceStyles> {
   DictCssPolicy _css = DictCssPolicy.empty;
   bool _loading = false;
   bool _failed = false;
+  bool _noSupportedRules = false;
   int _generation = 0;
 
   @override
@@ -42,6 +43,7 @@ class _DictSourceStylesState extends State<DictSourceStyles> {
     _css = DictCssPolicy.empty;
     _loading = false;
     _failed = false;
+    _noSupportedRules = false;
   }
 
   void _onSourceChanged() {
@@ -65,11 +67,11 @@ class _DictSourceStylesState extends State<DictSourceStyles> {
   Future<void> _load(DictInfo info) async {
     if (_loading) return;
     final generation = ++_generation;
-    setState(() { _loading = true; _failed = false; });
+    setState(() { _loading = true; _failed = false; _noSupportedRules = false; });
     try {
       final css = await (widget.load ?? DictCssPolicy.load)(info);
       if (!mounted || generation != _generation) return;
-      setState(() { _css = css; _loading = false; });
+      setState(() { _css = css; _loading = false; _noSupportedRules = !css.hasRules; });
     } catch (_) {
       if (!mounted || generation != _generation) return;
       setState(() { _css = DictCssPolicy.empty; _loading = false; _failed = true; });
@@ -95,6 +97,8 @@ class _DictSourceStylesState extends State<DictSourceStyles> {
         icon: const Icon(Icons.format_paint_outlined, size: 18),
         label: Text(context.uiText(_loading ? 'Đang đọc kiểu chữ CSS…' : 'Áp dụng kiểu chữ CSS')),
       ),
+      if (_noSupportedRules) Text(context.uiText('CSS không có kiểu chữ được hỗ trợ; bố cục gốc có thể khác.'),
+        style: TextStyle(color: Colors.grey[400], fontSize: 12)),
       if (_failed) Text(context.uiText('Không thể đọc kiểu chữ CSS của từ điển.'),
         style: TextStyle(color: Colors.grey[400], fontSize: 12)),
     ]);

@@ -110,7 +110,6 @@ jobs:
             }
           }
           KOTLIN
-          KOTLIN
           cat > "$RUNNER_TEMP/FlutterChannels.kt" <<'KOTLIN'
           package io.flutter.plugin.common
           interface BinaryMessenger

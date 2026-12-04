@@ -11301,3 +11301,36 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | P2a helper + shell/registry/policy + regression seams; chưa QA thiết bị.
 
   - 2026-12-04 | 03:36 UTC | doing→doing | agent `arena/2e233497-in4up` | SARA-DOC-001: `19a2758`, app CI 47258674697 success 6/6 (gồm test Sara/PDF mới + web build), Docs 47258674582 success; chưa review/QA thiết bị.
+
+### REL-1.35.0 — (2026-12-04) Release **1.35.0 stable** — Sara receipts · CABIN P1-lite · OCR/MLKit · PLAN-064 · design tokens
+- **Trạng thái:** ✅ done (5/5 job 🟢, đủ 5 asset) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-12-04 — *"Tạo bản release với version phù hợp"*.
+- **Version: `1.35.0+39` (MINOR)** — **43 commit** kể từ tag `1.34.0` có **8 `feat`** ⇒ tăng minor.
+- **`versionCode 38 → 39`** — tag `1.34.0` đã dùng `+38`.
+- **Commit bump = commit được tag: `0ca7738c`** (tag annotated `1.35.0` object `f4781cf6` trỏ đúng `0ca7738c`).
+- **Tuyến tính:** **0 merge commit** từ tag `1.33.0` ✅
+- **Nội dung chính:**
+  * **Sara** (`f427705e`, `1942658a`) — action receipts tin cậy, lệnh PDF **huỷ được**, phát lại; mở lại **đúng PDF mới nhất** với contextual receipts có guard.
+  * **CABIN-NATIVE-FGS P1-lite** (`0b5fd9d1`) — **STT headless native chạy ngầm thật** trong service, như bong bóng dịch. Kèm 3 fix test (`bde1570c`, `7c69d85f`) + `27a6ac10` (`LineSplitter.convert` — `split` là static, analyzer fatal).
+  * **MLKit** (`daad9c1a`) — tinh chỉnh **phát hiện ngôn ngữ Auto** trên mobile theo hướng thận trọng; **OCR** (`72eb9161`) — script theo từng request + nguồn học theo trang **immutable page-aware**, kèm 4 fix bound batch/guard disposed reader/confirmation persistence.
+  * **Design tokens** (`e64e30db`, PR #273) — bộ token Flutter + `ui-ux-pro-max` & `frontend-design` + preview.
+  * **PLAN-064** offline web bundle (CHM→web) reader P0+P1 — vào bản này qua 6 vòng sửa lỗi compile (`d4c4a7f4`, `f245bca9`, `2be00cb4`, `6edcd6ec`, `e61ed51d`, `6e61fd0c`) + i18n 15 key cho **31 locale** (`fee5cc04`, `01b5f85f`).
+  * **TPI-LEARN-002 F6/F7** (`53d56b8a`, `154794b1`) — TTS đọc trọn chunk, karaoke từng từ **mặc định tắt**; đánh giá từ **mọi ngôn ngữ** trong reader.
+  * **PSRC-VIENEU-LANG** (`e5689d20`) — pass `"Auto"` cho audio.cpp talker thay vì `vi-VN`.
+- **Cổng HIG trước khi bump:** `fontSize < 11` = **0** · màu nền tím-đen cũ = **0** · Rule #5 = **0 vi phạm** · `generate_priority_native_pack --check` **OK — 4442 entry** · `refresh_readme_stats --check` **OK**.
+- **CI trên `0ca7738c`:** **29 success + 1 skipped, 0 đỏ** 🟢 · `Read translation` + `Listen queue` 🟢 trên `796fb733`.
+- **Build `build_final_complete.yml` run `47266344475` — 5/5 job success** ✅ (iOS **xanh ngay**, không gặp lại lỗi capacity như 1.34.0).
+- **Release `1.35.0`** — `isDraft:false`, `isPrerelease:false`, published `2026-12-04T04:34:16Z`:
+
+| asset | size |
+|---|---|
+| `in4up-Android-arm64-v8a-1.35.0-0ca77.apk` | 209.198.519 B |
+| `in4up-iOS-1.35.0.ipa` | 102.044.299 B |
+| `in4up-Linux-1.35.0.tar.gz` | 52.929.602 B |
+| `in4up-Windows-1.35.0.zip` | 55.537.591 B |
+| `SHA256SUMS.txt` | 828 B |
+
+- **Dung lượng so với 1.34.0:** APK 206,03 → **209,20 MB** (+3,17) · IPA 96,69 → **102,04 MB** (+5,35) · Linux 52,84 → **52,93 MB** (+0,09) · Windows 55,43 → **55,54 MB** (+0,11). IPA tăng mạnh nhất — do design tokens + OCR/MLKit + SEA-G2P trong bundle.
+- **Chưa kiểm (máy thật):** Sara receipts + huỷ lệnh PDF + mở lại PDF mới nhất · CABIN STT headless chạy ngầm khi app bị giết · MLKit Auto language + OCR per-request script · design tokens + preview · offline web bundle · TPI-LEARN F6/F7 · VieNeu `Auto` · cài đè 1.34.0 (38) → 1.35.0 (39).
+- **Lịch sử:**
+  - 2026-12-04 | created→done | agent `arena/01a0251e-in4up` | tip `b1527369` (43 commit từ 1.34.0, 8 feat, **0 merge**) → bump `1.35.0+39` (`0ca7738c`) → CI 29/29 🟢 → tag `1.35.0` → build **47266344475** 5/5 🟢

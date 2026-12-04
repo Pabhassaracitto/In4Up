@@ -1,19 +1,21 @@
 // lib/features/mascot/lipsync/services/tts_lip_sync_coordinator.dart
 //
-// LS-P0-5 — Bộ điều phối khẩu hình Sara cho mọi luồng TTS (PLAN-062 D2/D8):
+// LS-P0-5 / PLAN-065 — Bộ điều phối khẩu hình Sara cho mọi luồng TTS:
 //   * Chọn mapper theo ngôn ngữ (`vi*` → `ViSyllablePhonemeMapper`, còn lại
 //     → `TextPhonemeMapper` EN).
-//   * Chọn tầng thời gian tốt nhất qua `TieredTimingEngine`:
-//       - Có WAV PCM trên đĩa (Piper / VieNeu / cache WAV) + `positionStream`
-//         → Tầng A1 (`pcm_anchored`).
+//   * Chọn tầng thời gian chuẩn xác nhất:
+//       - WAV PCM trên đĩa (Piper / VieNeu / cache WAV) + `positionStream`
+//         → Tầng A1 (`pcm_anchored`) + nội suy con 33 ms (~30 FPS) + bù trễ
+//         thị giác `+42 ms` (`LipSyncClock.kNaturalVisualLeadMs`).
 //       - File nén (MP3 Edge/Google/OpenAI) hoặc URL stream + `positionStream`
-//         → Tầng C chạy theo `positionStream` thật của `AudioPlayer` (clock thật,
-//         không trôi theo Timer giả định).
-//       - `System TTS` (`flutter_tts`, không PCM/stream) → Tầng C + Timer 33 ms.
+//         → `buildNaturalProsody` (ngắt hơi dấu câu tự nhiên, time-warp khớp
+//         từng mili-giây theo `mediaDurationMs` hoặc `durationStream`) + nội suy
+//         33 ms khóa pha `positionStream` (chấm dứt hoàn toàn lỗi nhảy cóc 200 ms).
+//       - `System TTS` (`flutter_tts`) → `buildNaturalProsody` (~76 ms/âm vị) +
+//         khóa mốc từ thời gian thực Tầng B qua `onRealtimeWordBoundary` từ
+//         `FlutterTts.setProgressHandler` (0 ms trôi tích lũy suốt đoạn dài).
 //   * Đồng bộ epoch với `TtsService`: stop / barge-in gọi `onStopped()` đồng bộ
 //     → trả rig về `sil` tức thì (0 ms ≤ 60 ms DoD).
-//   * Tách hẳn khỏi đường âm thanh: lỗi mapper/decoder không bao giờ ném ra
-//     `TtsService`, tắt hình không chạm vào `AudioPlayer`/`OfflineTtsEngine`.
 
 import 'dart:async';
 
@@ -41,17 +43,32 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   );
 
   LipSyncClock? _clock;
+  StreamSubscription<Duration?>? _durationSub;
   VisemeTimeline? _timeline;
   List<PhonemeViseme> _phonemes = const [];
+  List<ProsodicWordAnchor> _wordAnchors = const [];
   VisemeEvent _currentEvent = _kSilEvent;
+  String _currentSpokenText = '';
+  String _currentWord = '';
   bool _isActive = false;
   bool _isPaused = false;
   int _sessionGen = 0;
+  int _activeEpoch = -1;
 
   VisemeTimeline? get timeline => _timeline;
   List<PhonemeViseme> get phonemes => _phonemes;
-  VisemeEvent get currentEvent => _currentEvent;
-  ArticulatoryRig7 get targetRig => rigForViseme(_currentEvent.viseme);
+  List<ProsodicWordAnchor> get wordAnchors => _wordAnchors;
+  VisemeEvent get currentEvent {
+    if (_isActive && !_isPaused && _clock != null && _clock!.isRunning) {
+      return _clock!.currentEvent ?? _currentEvent;
+    }
+    return _currentEvent;
+  }
+
+  ArticulatoryRig7 get targetRig => rigForViseme(currentEvent.viseme);
+  String get currentSpokenText => _currentSpokenText;
+  String get currentWord => _currentWord;
+  int get currentPositionMs => _clock?.positionMs ?? 0;
   bool get isActive => _isActive;
   bool get isPaused => _isPaused;
 
@@ -62,6 +79,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     required int epoch,
     required bool Function() isEpochValid,
     required Stream<Duration> positionStream,
+    Stream<Duration?>? durationStream,
     String? filePath,
     int? mediaDurationMs,
     double speed = 1.0,
@@ -69,53 +87,117 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     String? audioId,
   }) async {
     final gen = ++_sessionGen;
+    await _durationSub?.cancel();
+    _durationSub = null;
     try {
-      final mapped = _mapPhonemes(text, language);
-      if (mapped.isEmpty || !isEpochValid() || gen != _sessionGen) return;
+      if (text.trim().isEmpty || !isEpochValid() || gen != _sessionGen) return;
 
       DecodedWavPcm? wav;
-      if (filePath != null && filePath.isNotEmpty) {
+      if (filePath != null &&
+          filePath.isNotEmpty &&
+          filePath.toLowerCase().endsWith('.wav')) {
         wav = await decodeWavPcmFile(filePath);
         if (!isEpochValid() || gen != _sessionGen) return;
       }
 
       final resolvedAudioId = audioId ?? filePath ?? 'tts-epoch-$epoch';
-      final capability = TtsLipSyncCapability(
-        hasSidecar: sidecarJson != null && sidecarJson.isNotEmpty,
-        hasPcm: wav != null,
-        audioId: resolvedAudioId,
-        speed: speed,
-      );
+      final hasSidecar = sidecarJson != null && sidecarJson.isNotEmpty;
 
-      final timeline = TieredTimingEngine.build(
-        locale: language,
-        phonemes: mapped,
-        capability: capability,
-        sidecarJson: sidecarJson,
-        pcmSamples: wav?.samples,
-        sampleRate: wav?.sampleRate,
-        estimatedDurationMs: wav?.durationMs ?? mediaDurationMs,
-      );
+      VisemeTimeline timeline;
+      List<PhonemeViseme> mapped;
+      List<ProsodicWordAnchor> anchors = const [];
 
+      if (hasSidecar || wav != null) {
+        mapped = _mapPhonemes(text, language);
+        if (mapped.isEmpty) return;
+        final capability = TtsLipSyncCapability(
+          hasSidecar: hasSidecar,
+          hasPcm: wav != null,
+          audioId: resolvedAudioId,
+          speed: speed,
+        );
+        timeline = TieredTimingEngine.build(
+          locale: language,
+          phonemes: mapped,
+          capability: capability,
+          sidecarJson: sidecarJson,
+          pcmSamples: wav?.samples,
+          sampleRate: wav?.sampleRate,
+          estimatedDurationMs: wav?.durationMs ?? mediaDurationMs,
+        );
+      } else {
+        // File nén MP3 (Edge TTS, Google, OpenAI) hoặc URL stream:
+        // dựng timeline ngữ điệu tự nhiên có nghỉ hơi dấu câu + co giãn đúng
+        // theo độ dài thực của file âm thanh.
+        final prosodic = TieredTimingEngine.buildNaturalProsody(
+          text: text,
+          locale: language,
+          mapWord: (w) => _mapPhonemes(w, language),
+          audioId: resolvedAudioId,
+          targetDurationMs: mediaDurationMs,
+          speed: 1.0, // positionStream của just_audio chạy theo thời gian nội dung
+          includeMediaPadding: true,
+        );
+        if (prosodic.phonemes.isEmpty) return;
+        timeline = prosodic.timeline;
+        mapped = prosodic.phonemes;
+        anchors = prosodic.wordAnchors;
+      }
+
+      _currentSpokenText = text.trim();
       _activateClock(
         timeline: timeline,
         mapped: mapped,
+        anchors: anchors,
         epoch: epoch,
+        visualLeadMs: LipSyncClock.kNaturalVisualLeadMs,
+        playbackSpeed: speed,
         configure: (clock) {
           clock.attachPositionStream(
             positionStream,
             expectedEpoch: epoch,
             isEpochStillValid: isEpochValid,
+            enableSubFrameInterpolation: true,
           );
           clock.start();
         },
       );
+
+      // Nếu lúc bắt đầu phát chưa giải mã xong độ dài thực của MP3/URL, lắng
+      // nghe `durationStream` để co giãn lại timeline khớp khít ngay khi có!
+      if (wav == null &&
+          !hasSidecar &&
+          (mediaDurationMs == null || mediaDurationMs <= 50) &&
+          durationStream != null) {
+        _durationSub = durationStream.listen((d) {
+          if (gen != _sessionGen || !isEpochValid() || d == null) return;
+          final actualMs = d.inMilliseconds;
+          if (actualMs <= 50) return;
+          _durationSub?.cancel();
+          _durationSub = null;
+          final updated = TieredTimingEngine.buildNaturalProsody(
+            text: text,
+            locale: language,
+            mapWord: (w) => _mapPhonemes(w, language),
+            audioId: resolvedAudioId,
+            targetDurationMs: actualMs,
+            speed: 1.0,
+            includeMediaPadding: true,
+          );
+          if (updated.phonemes.isNotEmpty) {
+            _timeline = updated.timeline;
+            _wordAnchors = updated.wordAnchors;
+            _clock?.updateTimeline(updated.timeline);
+            _syncFromClock();
+          }
+        });
+      }
     } catch (e) {
       debugPrint('🍃 LS-P0-5: lỗi dựng timeline media ($e)');
     }
   }
 
-  /// Bắt đầu khẩu hình cho `OfflineTtsEngine` (`flutter_tts` — Tầng C + Timer).
+  /// Bắt đầu khẩu hình cho `OfflineTtsEngine` (`flutter_tts` — Tầng B/C).
   void startTimerUtterance({
     required String text,
     required String language,
@@ -124,25 +206,27 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     double speed = 1.0,
   }) {
     ++_sessionGen;
+    _durationSub?.cancel();
+    _durationSub = null;
     try {
-      final mapped = _mapPhonemes(text, language);
-      if (mapped.isEmpty || !isEpochValid()) return;
-
-      final msPerPhoneme = (TieredTimingEngine.kClauseMsPerPhoneme /
-              speed.clamp(0.4, 2.5))
-          .round()
-          .clamp(55, 280);
-      final timeline = TieredTimingEngine.buildClauseIllustrative(
+      final prosodic = TieredTimingEngine.buildNaturalProsody(
+        text: text,
         locale: language,
-        phonemes: mapped,
-        durationMs: mapped.length * msPerPhoneme,
+        mapWord: (w) => _mapPhonemes(w, language),
         audioId: 'tts-offline-$epoch',
+        speed: speed,
+        includeMediaPadding: false,
       );
+      if (prosodic.phonemes.isEmpty || !isEpochValid()) return;
 
+      _currentSpokenText = text.trim();
       _activateClock(
-        timeline: timeline,
-        mapped: mapped,
+        timeline: prosodic.timeline,
+        mapped: prosodic.phonemes,
+        anchors: prosodic.wordAnchors,
         epoch: epoch,
+        visualLeadMs: 0,
+        playbackSpeed: 1.0, // duration đã chia theo `speed` ở buildNaturalProsody
         configure: (clock) {
           clock.startTimerClock(isEpochStillValid: isEpochValid);
         },
@@ -150,6 +234,39 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     } catch (e) {
       debugPrint('🍃 LS-P0-5: lỗi dựng timeline timer ($e)');
     }
+  }
+
+  /// Khóa pha khẩu hình vào đúng từ mà OS TTS (`FlutterTts.setProgressHandler`)
+  /// vừa bắt đầu phát âm ngoài đời thực (Tầng B thời gian thực — 0 ms trôi).
+  void onRealtimeWordBoundary({
+    int? epoch,
+    required int startOffset,
+    required int endOffset,
+    required String word,
+  }) {
+    if (!_isActive || _isPaused) return;
+    if (epoch != null && _activeEpoch != epoch) return;
+    final clock = _clock;
+    if (clock == null || _wordAnchors.isEmpty) return;
+
+    ProsodicWordAnchor? best;
+    var bestDist = 1 << 30;
+    for (final anchor in _wordAnchors) {
+      final dist = (anchor.charStart - startOffset).abs();
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = anchor;
+        if (dist == 0) break;
+      }
+    }
+    if (best == null) return;
+    // Chỉ chấp nhận nếu mốc ký tự hợp lý (tránh chuỗi khác nhau).
+    if (bestDist > 24 &&
+        best.word.toLowerCase() != word.trim().toLowerCase()) {
+      return;
+    }
+    _currentWord = best.word;
+    clock.jumpToPositionMs(best.timelineStartMs);
   }
 
   /// Dựng danh sách âm vị tĩnh cho `PhonemeScrubber` (không phát clock).
@@ -175,12 +292,15 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   /// Dừng đồng bộ ngay lập tức (stop / barge-in / hết câu).
   void onStopped() {
     ++_sessionGen;
+    _durationSub?.cancel();
+    _durationSub = null;
     final old = _clock;
     _clock = null;
     old?.dispose();
     if (!_isActive && _currentEvent.viseme == VisemeId.sil) return;
     _isActive = false;
     _isPaused = false;
+    _currentWord = '';
     _currentEvent = _kSilEvent;
     notifyListeners();
   }
@@ -198,14 +318,20 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   void _activateClock({
     required VisemeTimeline timeline,
     required List<PhonemeViseme> mapped,
+    required List<ProsodicWordAnchor> anchors,
     required int epoch,
+    required int visualLeadMs,
+    required double playbackSpeed,
     required void Function(LipSyncClock clock) configure,
   }) {
     _clock?.dispose();
     _timeline = timeline;
     _phonemes = List.unmodifiable(mapped);
+    _wordAnchors = List.unmodifiable(anchors);
+    _activeEpoch = epoch;
     _isActive = true;
     _isPaused = false;
+    _currentWord = anchors.isNotEmpty ? anchors.first.word : '';
     _currentEvent =
         timeline.events.isNotEmpty ? timeline.events.first : _kSilEvent;
 
@@ -213,6 +339,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     clock = LipSyncClock(
       timeline: timeline,
       epoch: epoch,
+      visualLeadMs: visualLeadMs,
+      playbackSpeed: playbackSpeed,
       onChanged: () {
         if (!identical(_clock, clock)) return;
         _syncFromClock();
@@ -228,9 +356,19 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     if (clock == null) return;
     if (!clock.isRunning && !_isPaused) {
       _isActive = false;
+      _currentWord = '';
       _currentEvent = _kSilEvent;
       notifyListeners();
       return;
+    }
+    final pos = clock.positionMs;
+    if (_wordAnchors.isNotEmpty) {
+      for (final a in _wordAnchors) {
+        if (pos >= a.timelineStartMs && pos < a.timelineEndMs) {
+          _currentWord = a.word;
+          break;
+        }
+      }
     }
     final next = clock.currentEvent ?? _kSilEvent;
     if (_currentEvent == next) return;
@@ -243,10 +381,13 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     VisemeTimeline timeline, {
     List<PhonemeViseme> phonemes = const [],
   }) {
+    _durationSub?.cancel();
+    _durationSub = null;
     _clock?.dispose();
     _clock = null;
     _timeline = timeline;
     _phonemes = List.unmodifiable(phonemes);
+    _wordAnchors = const [];
     _isActive = true;
     _isPaused = false;
     _currentEvent =
@@ -256,6 +397,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
 
   @override
   void dispose() {
+    _durationSub?.cancel();
+    _durationSub = null;
     _clock?.dispose();
     _clock = null;
     super.dispose();

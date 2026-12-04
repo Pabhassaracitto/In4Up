@@ -46,6 +46,7 @@ import '../features/great_library/ui/great_library_screen.dart';
 import '../core/navigation/shell_navigation_request.dart';
 import '../features/mascot/mascot_bubble_visibility.dart';
 import '../features/mascot/mascot_skin_preference.dart';
+import '../features/mascot/mascot_stage_preference.dart';
 import '../features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
 import '../features/mascot/mascot_context_builder.dart';
 import '../features/mascot/mascot_controller.dart';
@@ -290,6 +291,7 @@ class _MainShellState extends State<MainShell> {
     // ẩn từ sheet; prefs key `mascot_bubble_visible_v1` giữ nguyên).
     MascotBubbleVisibility.instance.load();
     MascotSkinPreference.instance.load();
+    MascotStagePreference.instance.load();
     _mascotBubbleVisible = MascotBubbleVisibility.instance.visible;
     MascotBubbleVisibility.instance.addListener(_onMascotVisibilityChanged);
     MascotLipSyncSettings.instance.load();
@@ -2712,29 +2714,22 @@ class _MainShellState extends State<MainShell> {
                     const WordlistBubble(),
                     // ★ Live Cabin floating bubble – persistent STS across tabs
                     const LiveCaptionBubble(),
-                    // ★ MASCOT-004 — linh vật Sara: bong bóng nổi mọi tab (ẩn theo
-                    // prefs; autohide bên trong widget), luôn nổi trên thanh điều
-                    // hướng & thanh công cụ đáy từng tab.
+                    // ★ MASCOT-004 / PLAN-065 — linh vật Sara: bong bóng nổi &
+                    // Khung Streamer Cam kéo hút 4 góc mọi tab (ẩn theo prefs;
+                    // autohide & tự phóng khi nói bên trong widget), luôn nổi
+                    // trên thanh điều hướng & thanh công cụ đáy từng tab.
                     if (_mascotBubbleVisible)
-                      Positioned(
-                        right: 14,
+                      MascotStreamerDock(
                         bottom: mascotBottom,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            // MASCOT-006: chip gợi ý chủ động — 1 dòng, tự biến mất.
-                            MascotProactiveChip(
-                              onHintTap: _onMascotHintTap,
-                              onSummaryTap: () {
-                                unawaited(_onMascotSummaryTap());
-                              },
-                            ),
-                            KeyedSubtree(
-                              key: _tourKeyMascotBubble,
-                              child: MascotBubble(onTap: _openMascotChatSheet),
-                            ),
-                          ],
+                        headerChip: MascotProactiveChip(
+                          onHintTap: _onMascotHintTap,
+                          onSummaryTap: () {
+                            unawaited(_onMascotSummaryTap());
+                          },
+                        ),
+                        child: KeyedSubtree(
+                          key: _tourKeyMascotBubble,
+                          child: MascotBubble(onTap: _openMascotChatSheet),
                         ),
                       ),
                   ],

@@ -157,6 +157,63 @@ enum MascotSkin {
         MascotSkin.kalyanaLotusKid => const Color(0xFFFDA4AF),
       };
 
+  /// Màu nền tối chuẩn đo từ góc ảnh 512×512 để nghiêng/nhún đầu 2.5D liền mạch.
+  Color get portraitBgColor => switch (this) {
+        MascotSkin.originLotusBoy => const Color(0xFF06121B),
+        MascotSkin.waterLotusBoy => const Color(0xFF09101B),
+        MascotSkin.saraBodhiGirl => const Color(0xFF040A1D),
+        MascotSkin.sunnyBodhiSprout => const Color(0xFF050E1D),
+        MascotSkin.kalyanaLotusKid => const Color(0xFF080C1D),
+      };
+
+  /// Tọa độ X tâm mắt trái chuẩn hóa (đo pixel trực tiếp trên ảnh 512×512).
+  double get eyeLeftCx => switch (this) {
+        MascotSkin.originLotusBoy => 0.365,
+        MascotSkin.waterLotusBoy => 0.367,
+        MascotSkin.saraBodhiGirl => 0.367,
+        MascotSkin.sunnyBodhiSprout => 0.350,
+        MascotSkin.kalyanaLotusKid => 0.368,
+      };
+
+  /// Tọa độ X tâm mắt phải chuẩn hóa.
+  double get eyeRightCx => 1.0 - eyeLeftCx;
+
+  /// Tọa độ Y tâm mắt chuẩn hóa.
+  double get eyeCenterY => switch (this) {
+        MascotSkin.originLotusBoy => 0.528,
+        MascotSkin.waterLotusBoy => 0.498,
+        MascotSkin.saraBodhiGirl => 0.533,
+        MascotSkin.sunnyBodhiSprout => 0.563,
+        MascotSkin.kalyanaLotusKid => 0.589,
+      };
+
+  /// Bề rộng chuẩn hóa của mỗi mắt (dùng cho mí mắt chớp tự nhiên).
+  double get eyeWidthRatio => switch (this) {
+        MascotSkin.originLotusBoy => 0.172,
+        MascotSkin.waterLotusBoy => 0.176,
+        MascotSkin.saraBodhiGirl => 0.176,
+        MascotSkin.sunnyBodhiSprout => 0.146,
+        MascotSkin.kalyanaLotusKid => 0.178,
+      };
+
+  /// Chiều cao chuẩn hóa của mỗi mắt.
+  double get eyeHeightRatio => switch (this) {
+        MascotSkin.originLotusBoy => 0.139,
+        MascotSkin.waterLotusBoy => 0.137,
+        MascotSkin.saraBodhiGirl => 0.129,
+        MascotSkin.sunnyBodhiSprout => 0.127,
+        MascotSkin.kalyanaLotusKid => 0.119,
+      };
+
+  /// Màu mí mắt / da trán chuẩn (dùng khi chớp mắt & bàn tay đồng hành 2.5D).
+  Color get eyelidColor => switch (this) {
+        MascotSkin.originLotusBoy => const Color(0xFFA8BEC7),
+        MascotSkin.waterLotusBoy => const Color(0xFFB0BFC6),
+        MascotSkin.saraBodhiGirl => const Color(0xFFF0AC81),
+        MascotSkin.sunnyBodhiSprout => const Color(0xFFFFE0A1),
+        MascotSkin.kalyanaLotusKid => const Color(0xFFE5AF91),
+      };
+
   /// Giải mã từ chuỗi lưu trữ; mọi giá trị lạ/rỗng/null đều về mặc định `originLotusBoy`.
   static MascotSkin fromId(String? raw) {
     if (raw == null || raw.isEmpty) return MascotSkin.originLotusBoy;

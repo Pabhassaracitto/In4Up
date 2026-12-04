@@ -53,6 +53,7 @@ import '../features/mascot/mascot_search_index.dart';
 import '../features/mascot/mascot_tour_registry.dart';
 import '../features/mascot/shell_action_hub.dart';
 import '../features/mascot/mascot_pdf_action.dart';
+import '../features/mascot/mascot_recent_pdf_action.dart';
 import '../features/mascot/mascot_playback_action.dart';
 import '../features/mascot/widgets/mascot_bubble.dart';
 import '../features/mascot/widgets/mascot_chat_sheet.dart';
@@ -1824,6 +1825,23 @@ class _MainShellState extends State<MainShell> {
   Future<MascotActionStatus> _executeSaraTool(String id, bool Function() isCurrent) async {
     bool current() => mounted && isCurrent();
     if (!current()) return MascotActionStatus.cancelled;
+    if (id == 'pdf_reopen_recent') {
+      final writing = _currentTab == _PrimaryTab.read && _readModeIndex == 1;
+      return executeMascotRecentPdf(
+        loadRecentFiles: RecentFilesService().getAll,
+        isCurrent: current,
+        openViewer: (file) async {
+          if (!current()) return;
+          await RecentFilesService().addOrUpdate(file, requirePersistence: true);
+          if (!current()) return;
+          // Reuse the real path and let the viewer restore its own bookmark.
+          // RecentFile.lastReadLine is not a PDF page index.
+          unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => PdfReaderScreen(pdfPath: file.localPath!, writingMode: writing),
+          )));
+        },
+      );
+    }
     if (id == 'pdf_reader') {
       final writing = _currentTab == _PrimaryTab.read && _readModeIndex == 1;
       return executeMascotPdf(

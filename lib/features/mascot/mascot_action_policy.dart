@@ -4,6 +4,10 @@ import 'mascot_intent_registry.dart';
 /// Exact phrases only: unknown, quoted and compound commands require UI choice.
 class MascotActionPolicy {
   static const commands = <String, String>{
+    'mo lai pdf gan nhat': 'pdf_reopen_recent',
+    'mo lai tep pdf gan nhat': 'pdf_reopen_recent',
+    'reopen last pdf': 'pdf_reopen_recent',
+    'reopen latest pdf': 'pdf_reopen_recent',
     'mo pdf': 'pdf_reader',
     'open pdf': 'pdf_reader',
     'mo trinh doc pdf': 'pdf_reader',

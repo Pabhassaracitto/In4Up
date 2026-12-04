@@ -1823,3 +1823,6 @@ Package: `video_player: ^2.8.0` (Flutter official)
   nháp OCR; preview backend vẫn optional, không thêm dependency bắt buộc.
 - Lịch sử:
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | bắt đầu P2c trên tree đã tích hợp #284; tests mới chưa có kết quả CI, chưa QA native/thiết bị.
+
+
+- 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | Sara P2c / SARA-DOC-001: #285 rebase-merge 251e `b887940` sau app 47356719807 + 47356736814 success 6/6, docs 47356719595 + 47356736938 xanh và toàn bộ PR checks xanh. #284/#285 đã tích hợp tuyến tính; vẫn mở review/QA Android/iOS, nguồn chọn text mode, promotion OCR nháp và backend preview optional; không release/bump version.

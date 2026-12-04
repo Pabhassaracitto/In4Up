@@ -9992,19 +9992,19 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '詞彙難度',
     'si': 'වචන අපහසු බව',
   },
-  'Hiện màu độ khó từ Pāli': {
-    'en': 'Show Pāli word difficulty colours',
-    'hi': 'Pāli शब्द कठिनाई रंग दिखाएँ',
-    'zh': '显示巴利词语难度颜色',
-    'zh_TW': '顯示巴利詞語難度顏色',
-    'si': 'Pāli වචන අපහසු බව පෙන්වන්න',
+  'Hiện màu độ khó mọi ngôn ngữ': {
+    'en': 'Show word difficulty colours for every language',
+    'hi': 'हर भाषा के शब्द कठिनाई रंग दिखाएँ',
+    'zh': '显示所有语言的词语难度颜色',
+    'zh_TW': '顯示所有語言的詞語難度顏色',
+    'si': 'සියලු භාෂා වචන අපහසු පාට පෙන්වන්න',
   },
-  'Nhấn vào một từ Pāli để đánh giá dễ/khó.': {
-    'en': 'Tap a Pāli word to rate it easy/hard.',
-    'hi': 'आसान/कठिन मूल्यांकन के लिए Pāli शब्द पर टैप करें।',
-    'zh': '点按巴利词语评定难易。',
-    'zh_TW': '點按巴利詞語評定難易。',
-    'si': 'පහසු/අපහසු ලෙස ඇගයීමට Pāli වචනයක් තට්ටු කරන්න.',
+  'Nhấn vào một từ (Pāli/bản dịch/English) để đánh giá — đồng bộ tab Đọc và wordlist.': {
+    'en': 'Tap a word (Pāli/translation/English) to rate it — synced with the Read tab and wordlist.',
+    'hi': 'आसान/कठिन मूल्यांकन के लिए शब्द (Pāli/अनुवाद/English) पर टैप करें — पढ़ें टैब और शब्दसूची के साथ समन्वित।',
+    'zh': '点按词语（巴利语/译文/英语）评定难易 — 与阅读标签和词表同步。',
+    'zh_TW': '點按詞語（巴利語/譯文/英語）評定難易 — 與閱讀分頁和詞表同步。',
+    'si': 'පහසු/අපහසු ලෙස ඇගයීමට වචනයක් (Pāli/පරිවර්තන/English) තට්ටු කරන්න — කියවීමේ ටැබ් සහ වචන ලැයිස්තුව සමඟ සමමිශ්රිතයි.',
   },
   'Làm mờ từ dễ đã biết': {
     'en': 'Dim known-easy words',

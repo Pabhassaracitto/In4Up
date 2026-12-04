@@ -823,11 +823,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(context.uiText('Hiện màu độ khó từ Pāli')),
+                      title: Text(context.uiText('Hiện màu độ khó mọi ngôn ngữ')),
                       subtitle: Text(
-                        context.uiText(
-                          'Nhấn vào một từ Pāli để đánh giá dễ/khó.',
-                        ),
+                        context.uiText('Nhấn vào một từ (Pāli/bản dịch/English) để đánh giá — đồng bộ tab Đọc và wordlist.'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       value: _appearance.wordDifficultyEnabled,
@@ -1535,6 +1533,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               _clearKaraoke();
               return;
             }
+            // TPI-LEARN-002 F8 — barrier: chờ cụm này phát XONG rồi mới
+            // speak cụm kế; nếu không, lệnh sau cắt âm lệnh trước (lướt cụm).
+            await _tts.awaitLineFinished();
           }
         } else {
           // TPI-LEARN-002 F6 (mặc định) — đọc TRỌN chunk một lượt, TTS trơn
@@ -1552,6 +1553,11 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             _clearKaraoke();
             return;
           }
+          // TPI-LEARN-002 F8 — barrier: `speak()` trả về khi âm mới BẮT ĐẦU
+          // phát (play() bất đồng bộ). Phải chờ chunk này hết hẳn rồi mới
+          // speak chunk kế (Pāli → bản dịch → EN) — nếu không bị cắt giữa
+          // chừng, "chưa đọc hết đoạn đã nhảy sang câu khác".
+          await _tts.awaitLineFinished();
         }
       }
       if (generation != _globalTtsGeneration) return;
@@ -1701,6 +1707,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             matchVoiceLanguage: true,
           );
           if (_tts.playbackUnavailable) return;
+          // TPI-LEARN-002 F8 — barrier: chờ từ này đọc xong rồi mới lặp/từ
+          // kế (không thì các lần speak cắt nhau).
+          await _tts.awaitLineFinished();
           if (i < level.repeatCount - 1) {
             await Future.delayed(const Duration(milliseconds: 500));
           }
@@ -2543,6 +2552,9 @@ class _SectionBlock extends StatelessWidget {
                   : (selection) => onPaliSelection!(segment, selection),
             ),
           ],
+          // TPI-LEARN-002 F8 — wordStore cho MỌI khối (bản dịch/EN như Pāli):
+          // màu độ khó đã chấm ở tab Đọc/wordlist hiện ra khi bật cài đặt,
+          // và chạm từ trong khối này chấm được tại chỗ (F7 đã nối onRateWord).
           if (visibleTranslation) ...[
             const SizedBox(height: 12),
             _TextBlock(
@@ -2553,6 +2565,8 @@ class _SectionBlock extends StatelessWidget {
               fontSize: 16 * fontScale,
               color: scheme.onSurface,
               tinted: true,
+              wordStore: wordStore,
+              fadeKnownWords: fadeKnownWords,
               karaoke: karaokeOnTranslation ? activeKaraoke : null,
               language: translation.language ?? primaryLanguage,
               onRateWord: onRateWord,
@@ -2566,6 +2580,8 @@ class _SectionBlock extends StatelessWidget {
               fontSize: 16 * fontScale,
               color: scheme.onSurface,
               tinted: true,
+              wordStore: wordStore,
+              fadeKnownWords: fadeKnownWords,
               karaoke: karaokeOnEnglish ? activeKaraoke : null,
               language: 'en',
               onRateWord: onRateWord,

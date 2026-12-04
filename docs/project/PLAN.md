@@ -1796,3 +1796,5 @@ Package: `video_player: ^2.8.0` (Flutter official)
   tác học theo nguồn. Không thêm ML Kit preview dependency ở P2a.
 - Lịch sử:
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | bắt đầu P2a bằng command exact VI/EN và executor có cancellation/receipt; không tuyên bố đã xong toàn bộ P2.
+
+  - 2026-12-04 | 03:36 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara P2a / SARA-DOC-001: `19a2758`, app run 47258674697 xanh 6/6, Docs 47258674582 xanh; named-book/page/selected-text và native/device gates vẫn mở.

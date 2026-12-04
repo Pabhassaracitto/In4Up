@@ -2670,55 +2670,70 @@ class _MainShellState extends State<MainShell> {
           ),
           SafeArea(
             bottom: false,
-            child: Stack(
-              children: [
-                Column(
+            child: Builder(
+              builder: (bodyContext) {
+                final usesSideRail = DesignTokens.deviceClassOf(
+                      MediaQuery.sizeOf(bodyContext).width,
+                    ) ==
+                    DeviceClass.large;
+                // Khi `extendBody: glassOn == true` (mặc định), `Scaffold` kéo
+                // `body` xuống dưới `bottomNavigationBar` và ghi chiều cao thực
+                // của cụm đáy (gồm cả `ShellMiniPlayer` + `_buildBottomNav` +
+                // gesture bar) vào `MediaQuery.paddingOf(bodyContext).bottom`.
+                final navClearance = usesSideRail
+                    ? MediaQuery.viewPaddingOf(bodyContext).bottom
+                    : MediaQuery.paddingOf(bodyContext).bottom;
+                final mascotBottom =
+                    navClearance + (_isHome ? 84.0 : 68.0);
+
+                return Stack(
                   children: [
-                    _buildAppBar(context),
-                    _buildWorkspaceHeader(context),
-                    Expanded(
-                      child: ClipRect(
-                        child: _buildCurrentScreen(),
+                    Column(
+                      children: [
+                        _buildAppBar(context),
+                        _buildWorkspaceHeader(context),
+                        Expanded(
+                          child: ClipRect(
+                            child: _buildCurrentScreen(),
+                          ),
+                        ),
+                      ],
+                    ),
+                    // ★ BG-TASK-001 — chip nhiệm vụ chạy nền (import từ điển…):
+                    // không chặn điều hướng, bấm vào xem danh sách nhiệm vụ.
+                    const BackgroundTaskTray(),
+                    // ★ Wordlist floating bubble – persistent TTS across tabs
+                    const WordlistBubble(),
+                    // ★ Live Cabin floating bubble – persistent STS across tabs
+                    const LiveCaptionBubble(),
+                    // ★ MASCOT-004 — linh vật Sara: bong bóng nổi mọi tab (ẩn theo
+                    // prefs; autohide bên trong widget), luôn nổi trên thanh điều
+                    // hướng & thanh công cụ đáy từng tab.
+                    if (_mascotBubbleVisible)
+                      Positioned(
+                        right: 14,
+                        bottom: mascotBottom,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            // MASCOT-006: chip gợi ý chủ động — 1 dòng, tự biến mất.
+                            MascotProactiveChip(
+                              onHintTap: _onMascotHintTap,
+                              onSummaryTap: () {
+                                unawaited(_onMascotSummaryTap());
+                              },
+                            ),
+                            KeyedSubtree(
+                              key: _tourKeyMascotBubble,
+                              child: MascotBubble(onTap: _openMascotChatSheet),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
-                ),
-            // ★ BG-TASK-001 — chip nhiệm vụ chạy nền (import từ điển…):
-            // không chặn điều hướng, bấm vào xem danh sách nhiệm vụ.
-            const BackgroundTaskTray(),
-            // ★ Wordlist floating bubble – persistent TTS across tabs
-            const WordlistBubble(),
-            // ★ Live Cabin floating bubble – persistent STS across tabs
-            const LiveCaptionBubble(),
-            // ★ MASCOT-004 — linh vật Sara: bong bóng nổi mọi tab (ẩn theo
-            // prefs; autohide bên trong widget).
-            if (_mascotBubbleVisible)
-              Positioned(
-                right: 14,
-                // SHELL-MINI-002: mini player nay là một hàng trong
-                // `bottomNavigationBar`, nên bong bóng chỉ cần cách nav một
-                // khoảng nhỏ — không cộng chiều cao mini player nữa (nav đã
-                // nằm ngoài `body`).
-                bottom: 12,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    // MASCOT-006: chip gợi ý chủ động — 1 dòng, tự biến mất.
-                    MascotProactiveChip(
-                      onHintTap: _onMascotHintTap,
-                      onSummaryTap: () {
-                        unawaited(_onMascotSummaryTap());
-                      },
-                    ),
-                    KeyedSubtree(
-                      key: _tourKeyMascotBubble,
-                      child: MascotBubble(onTap: _openMascotChatSheet),
-                    ),
-                  ],
-                ),
-              ),
-              ],
+                );
+              },
             ),
           ),
         ],

@@ -25,30 +25,41 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../lipsync/domain/articulatory_rig.dart';
+import '../lipsync/domain/sara_expressive_rig.dart';
 import '../lipsync/domain/viseme_event.dart';
 import '../lipsync/services/tts_lip_sync_coordinator.dart';
 import '../lipsync/widgets/sara_articulatory_painter.dart';
 import '../mascot_skin_preference.dart';
 
-/// Avatar tròn của linh vật chatbot I4U / Sara.
+/// Avatar tròn (hoặc khung Streamer) của linh vật chatbot I4U / Sara.
 class MascotAvatar extends StatefulWidget {
   const MascotAvatar({
     super.key,
     this.size = 44,
     this.skinOverride,
     this.speaking = false,
+    this.listening = false,
+    this.voiceAmplitude = 0.0,
     this.busy = false,
     this.dimmed = false,
     this.showBorder = true,
+    this.circularClip = true,
+    this.borderRadius = const BorderRadius.all(Radius.circular(18)),
+    this.showCompanionGestures,
     this.coordinator,
   });
 
   final double size;
   final MascotSkin? skinOverride;
   final bool speaking;
+  final bool listening;
+  final double voiceAmplitude;
   final bool busy;
   final bool dimmed;
   final bool showBorder;
+  final bool circularClip;
+  final BorderRadius borderRadius;
+  final bool? showCompanionGestures;
   final TtsLipSyncCoordinator? coordinator;
 
   @override
@@ -70,6 +81,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   ];
 
   ArticulatoryRig7 _displayRig = ArticulatoryRig7.sil;
+  SaraExpressivePose _displayPose = SaraExpressivePose.rest;
   Ticker? _ticker;
   Duration? _lastTick;
 
@@ -77,6 +89,8 @@ class _MascotAvatarState extends State<MascotAvatar>
       widget.coordinator ?? TtsLipSyncCoordinator.instance;
 
   bool get _ttsSpeaking => _coord.isActive && !_coord.isPaused;
+  bool get _liveAnimated =>
+      _ttsSpeaking || widget.speaking || widget.listening;
 
   @override
   void initState() {
@@ -94,6 +108,7 @@ class _MascotAvatarState extends State<MascotAvatar>
       _coord.addListener(_onCoordinatorChanged);
     }
     if (oldWidget.speaking != widget.speaking ||
+        oldWidget.listening != widget.listening ||
         oldWidget.coordinator != widget.coordinator) {
       _syncTicker();
     }
@@ -114,7 +129,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   }
 
   void _syncTicker() {
-    if (_ttsSpeaking || widget.speaking) {
+    if (_liveAnimated) {
       _ticker ??= createTicker(_onTick);
       if (!_ticker!.isActive) {
         _lastTick = null;
@@ -123,12 +138,13 @@ class _MascotAvatarState extends State<MascotAvatar>
       return;
     }
 
-    // Khi cả TTS lẫn cờ `speaking` đều tắt → dừng Ticker ngay và trả miệng về sil
-    // để không chặn `pumpAndSettle()` và giữ 0% CPU khi đứng yên.
+    // Khi cả TTS lẫn cờ `speaking`/`listening` đều tắt → dừng Ticker ngay và trả
+    // miệng/tư thế về nghỉ để không chặn `pumpAndSettle()` và giữ 0% CPU.
     if (_ticker != null && _ticker!.isActive) {
       _ticker!.stop();
     }
     _displayRig = ArticulatoryRig7.sil;
+    _displayPose = SaraExpressivePose.rest;
   }
 
   void _onTick(Duration elapsed) {
@@ -138,7 +154,7 @@ class _MascotAvatarState extends State<MascotAvatar>
     _lastTick = elapsed;
 
     if (_ttsSpeaking) {
-      _displayRig = _displayRig.lerpTo(_coord.targetRig, 0.42);
+      _displayRig = smoothArticulatoryRig(_displayRig, _coord.targetRig);
     } else if (widget.speaking) {
       final phase =
           (elapsed.inMilliseconds % _kPreviewCycleMs) / _kPreviewCycleMs;
@@ -150,16 +166,35 @@ class _MascotAvatarState extends State<MascotAvatar>
       final smoothT = localT * localT * (3.0 - 2.0 * localT);
       _displayRig =
           _kPreviewKeyframes[index].lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
+    } else if (widget.listening) {
+      _displayRig = smoothArticulatoryRig(_displayRig, ArticulatoryRig7.sil);
     } else {
       _displayRig = ArticulatoryRig7.sil;
+      _displayPose = SaraExpressivePose.rest;
       _ticker?.stop();
+      if (mounted) setState(() {});
+      return;
     }
+
+    final mood = (_ttsSpeaking || widget.speaking)
+        ? SaraCompanionMood.speaking
+        : (widget.listening
+            ? SaraCompanionMood.listening
+            : SaraCompanionMood.idle);
+
+    _displayPose = SaraExpressivePose.sample(
+      mood: mood,
+      rig: _displayRig,
+      elapsedMs: elapsed.inMilliseconds,
+      voiceAmplitude: widget.voiceAmplitude,
+    );
 
     if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
+    final showGestures = widget.showCompanionGestures ?? (widget.size >= 76.0);
     return SaraArticulatoryView(
       rig: (_ttsSpeaking || widget.speaking) ? _displayRig : ArticulatoryRig7.sil,
       mode: SaraArticulatoryMode.front,
@@ -168,6 +203,10 @@ class _MascotAvatarState extends State<MascotAvatar>
       busy: widget.busy || _ttsSpeaking || widget.speaking,
       dimmed: widget.dimmed,
       showBorder: widget.showBorder,
+      circularClip: widget.circularClip,
+      borderRadius: widget.borderRadius,
+      pose: _liveAnimated ? _displayPose : SaraExpressivePose.rest,
+      showCompanionGestures: showGestures,
     );
   }
 }

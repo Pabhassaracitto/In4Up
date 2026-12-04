@@ -1,0 +1,662 @@
+// lib/features/mascot/widgets/sara_live_stage_sheet.dart
+//
+// PLAN-065 / ADR-0080 — Sân khấu Cận cảnh Sara (`SaraLiveStageSheet`):
+//   * Cho phép người dùng phóng lớn nhân vật lên khung cận cảnh 200 dp kèm
+//     mặt cắt lưỡi–răng X-Ray trực quan, cử chỉ đồng hành 2.5D kiểu Grok,
+//     tua từng âm vị bằng `PhonemeScrubber`, phát chuẩn 1.0× hoặc phát chậm
+//     0.65× để soi thật kỹ từng nhịp khép môi / đặt lưỡi ngoài đời thực.
+//   * Hoạt động 100% offline (dùng ngay System TTS / Piper / VieNeu hoặc chế
+//     độ tua âm vị tĩnh không cần mạng, 0 byte tải video).
+//   * Mở bằng `showAppGlassModalSheet<void>` chuẩn bảng màu Sara Jade Glass.
+
+import 'dart:async';
+
+import '../../../core/language/localized_material.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_glass.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../tts/tts_service.dart';
+import '../lipsync/domain/articulatory_rig.dart';
+import '../lipsync/domain/viseme_event.dart';
+import '../lipsync/services/phoneme_viseme.dart';
+import '../lipsync/services/tts_lip_sync_coordinator.dart';
+import '../lipsync/widgets/phoneme_scrubber.dart';
+import '../lipsync/widgets/sara_articulatory_painter.dart';
+import '../mascot_skin_preference.dart';
+import '../mascot_stage_preference.dart';
+import 'mascot_avatar.dart';
+
+/// Mở bảng Sân khấu Cận cảnh Sara (HD 200 dp + X-Ray lưỡi–răng + Đọc chậm).
+Future<void> showSaraLiveStageSheet(
+  BuildContext context, {
+  String? initialText,
+}) {
+  return showAppGlassModalSheet<void>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheetContext) => _SaraLiveStageBody(initialText: initialText),
+  );
+}
+
+class _SaraLiveStageBody extends StatefulWidget {
+  final String? initialText;
+
+  const _SaraLiveStageBody({this.initialText});
+
+  @override
+  State<_SaraLiveStageBody> createState() => _SaraLiveStageBodyState();
+}
+
+class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
+  static const List<String> _kSamplePhrases = <String>[
+    'Xin chào bạn, hôm nay chúng ta luyện phát âm thật rõ nhé.',
+    'Think about these three smooth breathing steps.',
+    'Uống nước nhớ nguồn, giữ tâm bình an mỗi ngày.',
+    'Five fresh fish swim softly under the bridge.',
+  ];
+
+  late final TextEditingController _textController;
+  final TtsLipSyncCoordinator _coord = TtsLipSyncCoordinator.instance;
+
+  bool _showXRay = true;
+  bool _previewLooping = false;
+  int? _manualScrubIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    MascotSkinPreference.instance.load();
+    MascotStagePreference.instance.load();
+    final seed = (widget.initialText?.trim().isNotEmpty ?? false)
+        ? widget.initialText!.trim()
+        : (_coord.currentSpokenText.trim().isNotEmpty
+            ? _coord.currentSpokenText.trim()
+            : _kSamplePhrases.first);
+    _textController = TextEditingController(text: seed);
+    _coord.addListener(_onCoordChanged);
+  }
+
+  @override
+  void dispose() {
+    _coord.removeListener(_onCoordChanged);
+    _textController.dispose();
+    super.dispose();
+  }
+
+  void _onCoordChanged() {
+    if (!mounted) return;
+    if (_coord.isActive && !_coord.isPaused) {
+      _manualScrubIndex = null;
+      _previewLooping = false;
+    }
+    setState(() {});
+  }
+
+  String _detectLang(String text) {
+    final hasViDiacritics = RegExp(
+      r'[ăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]',
+      caseSensitive: false,
+    ).hasMatch(text);
+    return hasViDiacritics ? 'vi-VN' : 'en-US';
+  }
+
+  List<PhonemeViseme> _currentPhonemes() {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return _coord.phonemes;
+    return _coord.previewPhonemes(text, language: _detectLang(text));
+  }
+
+  Future<void> _speakSample({required double speed}) async {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _manualScrubIndex = null;
+      _previewLooping = false;
+    });
+    final tts = TtsService();
+    final prevSpeed = tts.speed;
+    try {
+      tts.configure(speed: speed);
+      await tts.speak(text);
+    } catch (_) {
+      // Môi trường không có audio thiết bị: bật xem thử cử chỉ + khẩu hình offline.
+      if (mounted) {
+        setState(() => _previewLooping = true);
+      }
+    } finally {
+      if ((prevSpeed - speed).abs() > 0.01) {
+        tts.configure(speed: prevSpeed);
+      }
+    }
+  }
+
+  void _stopAll() {
+    setState(() {
+      _previewLooping = false;
+      _manualScrubIndex = null;
+    });
+    unawaited(TtsService().stop());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phonemes = _currentPhonemes();
+    final isSpeakingLive = _coord.isActive && !_coord.isPaused;
+    final activeIdx = _manualScrubIndex ??
+        (phonemes.isEmpty
+            ? 0
+            : _activeIndexFromEvent(_coord.currentEvent, phonemes));
+    final activeRig = (_manualScrubIndex != null && phonemes.isNotEmpty)
+        ? rigForViseme(
+            phonemes[_manualScrubIndex!.clamp(0, phonemes.length - 1)].viseme,
+          )
+        : (isSpeakingLive ? _coord.targetRig : ArticulatoryRig7.sil);
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          6,
+          16,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          key: const Key('sara-live-stage-sheet'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Thanh tiêu đề ───────────────────────────────────────────
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.uiText('Sân khấu Sara cận cảnh'),
+                          style: const TextStyle(
+                            color: AppColors.ivory,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          context.uiText(
+                            'Khẩu hình 3D & cử chỉ trực tiếp · hoạt động 100% ngoại tuyến',
+                          ),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('sara-stage-skin-picker-btn'),
+                    constraints: const BoxConstraints(
+                      minWidth: AppSpacing.minTouchTarget,
+                      minHeight: AppSpacing.minTouchTarget,
+                    ),
+                    tooltip: context.uiText('Đổi diện mạo linh vật'),
+                    onPressed: () => showMascotSkinPickerSheet(context),
+                    icon: const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: AppColors.jade,
+                    ),
+                  ),
+                  IconButton(
+                    constraints: const BoxConstraints(
+                      minWidth: AppSpacing.minTouchTarget,
+                      minHeight: AppSpacing.minTouchTarget,
+                    ),
+                    tooltip: context.uiText('Đóng'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // ── Sân khấu đôi: Chân dung 2.5D lớn + Mặt cắt lưỡi–răng X-Ray ──
+              AppleBentoCard(
+                padding: const EdgeInsets.all(14),
+                accentTint: AppColors.jade,
+                borderRadius: BorderRadius.circular(20),
+                child: Column(
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final wide = constraints.maxWidth >= 316 && _showXRay;
+                        final mainSize = wide ? 176.0 : 204.0;
+                        final portraitWidget = _manualScrubIndex != null
+                            ? SaraArticulatoryView(
+                                rig: activeRig,
+                                mode: SaraArticulatoryMode.front,
+                                size: mainSize,
+                                circularClip: false,
+                                borderRadius: BorderRadius.circular(22),
+                                showCompanionGestures: true,
+                              )
+                            : MascotAvatar(
+                                key: const Key('sara-live-stage-avatar'),
+                                size: mainSize,
+                                speaking: _previewLooping,
+                                circularClip: false,
+                                borderRadius: BorderRadius.circular(22),
+                                showCompanionGestures: true,
+                              );
+
+                        final xrayCard = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SaraArticulatoryView(
+                              key: const Key('sara-live-stage-xray'),
+                              rig: activeRig,
+                              mode: SaraArticulatoryMode.sagittal,
+                              size: 108,
+                              circularClip: false,
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              context.uiText('Lưỡi – răng'),
+                              style: const TextStyle(
+                                color: AppColors.jade,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        );
+
+                        if (wide) {
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              portraitWidget,
+                              const SizedBox(width: 12),
+                              Flexible(child: xrayCard),
+                            ],
+                          );
+                        }
+                        return Column(
+                          children: [
+                            Center(child: portraitWidget),
+                            if (_showXRay) ...[
+                              const SizedBox(height: 10),
+                              xrayCard,
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    // Nhãn từ / âm vị đang phát trực tiếp + nút bật/tắt X-Ray
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.glassSheet,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppColors.jade.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            _livePhonemeBadgeText(
+                              context,
+                              phonemes: phonemes,
+                              activeIdx: activeIdx,
+                              isSpeakingLive: isSpeakingLive,
+                            ),
+                            style: const TextStyle(
+                              color: AppColors.ivory,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        ActionChip(
+                          key: const Key('sara-stage-toggle-xray'),
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: _showXRay
+                              ? AppColors.jade.withValues(alpha: 0.20)
+                              : AppColors.glassSheet,
+                          side: BorderSide(
+                            color: _showXRay
+                                ? AppColors.jade
+                                : Colors.white.withValues(alpha: 0.18),
+                          ),
+                          avatar: Icon(
+                            Icons.visibility_outlined,
+                            size: 15,
+                            color: _showXRay ? AppColors.jade : Colors.white70,
+                          ),
+                          label: Text(
+                            context.uiText('Mặt cắt lưỡi – răng'),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color:
+                                  _showXRay ? AppColors.ivory : Colors.white70,
+                            ),
+                          ),
+                          onPressed: () =>
+                              setState(() => _showXRay = !_showXRay),
+                        ),
+                      ],
+                    ),
+                    if (phonemes.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      PhonemeScrubber(
+                        phonemes: phonemes,
+                        index: activeIdx.clamp(0, phonemes.length - 1),
+                        onChanged: (idx) {
+                          setState(() {
+                            _previewLooping = false;
+                            _manualScrubIndex = idx;
+                          });
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // ── Ô câu thử & nút Đọc chuẩn / Đọc chậm soi miệng ─────────
+              TextField(
+                controller: _textController,
+                minLines: 1,
+                maxLines: 2,
+                onChanged: (_) => setState(() => _manualScrubIndex = null),
+                style: const TextStyle(color: AppColors.ivory, fontSize: 13.5),
+                decoration: InputDecoration(
+                  labelText: context.uiText('Câu luyện khẩu hình'),
+                  filled: true,
+                  fillColor: AppColors.glassSheet,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final sample in _kSamplePhrases)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: AppColors.glassSheet,
+                          label: Text(
+                            sample.length > 28
+                                ? '${sample.substring(0, 28)}…'
+                                : sample,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.white70,
+                            ),
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _textController.text = sample;
+                              _manualScrubIndex = null;
+                            });
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    key: const Key('sara-stage-speak-normal'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.jade,
+                      foregroundColor: AppColors.glassDeep,
+                      minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                    ),
+                    onPressed: () => _speakSample(speed: 1.0),
+                    icon: const Icon(Icons.volume_up_rounded, size: 18),
+                    label: Text(
+                      context.uiText('Đọc chuẩn 1.0×'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('sara-stage-speak-slow'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.gold,
+                      side: BorderSide(
+                        color: AppColors.gold.withValues(alpha: 0.65),
+                      ),
+                      minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                    ),
+                    onPressed: () => _speakSample(speed: 0.65),
+                    icon: const Icon(Icons.slow_motion_video_rounded, size: 18),
+                    label: Text(context.uiText('Chậm 0.65× soi miệng')),
+                  ),
+                  if (isSpeakingLive || _previewLooping)
+                    IconButton(
+                      key: const Key('sara-stage-stop-btn'),
+                      constraints: const BoxConstraints(
+                        minWidth: AppSpacing.minTouchTarget,
+                        minHeight: AppSpacing.minTouchTarget,
+                      ),
+                      tooltip: context.uiText('Dừng'),
+                      onPressed: _stopAll,
+                      icon: const Icon(
+                        Icons.stop_circle_outlined,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // ── Cài đặt nhanh Khung Streamer Cam ngoài màn hình chính ──
+              const MascotStreamerCamConfigCard(compact: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  int _activeIndexFromEvent(VisemeEvent ev, List<PhonemeViseme> list) {
+    if (list.isEmpty || ev.viseme == VisemeId.sil) return 0;
+    final found = list.indexWhere((p) => p.viseme == ev.viseme);
+    return found >= 0 ? found : 0;
+  }
+
+  String _livePhonemeBadgeText(
+    BuildContext context, {
+    required List<PhonemeViseme> phonemes,
+    required int activeIdx,
+    required bool isSpeakingLive,
+  }) {
+    if (_manualScrubIndex != null && phonemes.isNotEmpty) {
+      final p = phonemes[activeIdx.clamp(0, phonemes.length - 1)];
+      return '/${p.source}/ · ${p.viseme.jsonValue.toUpperCase()}';
+    }
+    if (isSpeakingLive) {
+      final word = _coord.currentWord.trim();
+      final vis = _coord.currentEvent.viseme.jsonValue.toUpperCase();
+      return word.isNotEmpty ? '$word · [$vis]' : '[$vis]';
+    }
+    return context.uiText('Chạm thanh âm vị hoặc bấm Đọc để xem khẩu hình');
+  }
+}
+
+/// Thẻ cấu hình kích thước Khung Streamer Cam (dùng chung trong Live Stage & Cài đặt Shell).
+class MascotStreamerCamConfigCard extends StatelessWidget {
+  final bool compact;
+
+  const MascotStreamerCamConfigCard({
+    super.key,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: MascotStagePreference.instance,
+      builder: (context, _) {
+        final pref = MascotStagePreference.instance;
+        return AppleBentoCard(
+          padding: EdgeInsets.all(compact ? 12 : 14),
+          accentTint: AppColors.jade,
+          borderRadius: BorderRadius.circular(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.picture_in_picture_alt_rounded,
+                    color: AppColors.jade,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      context.uiText('Khung nhân vật kiểu Streamer'),
+                      style: const TextStyle(
+                        color: AppColors.ivory,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.uiText(
+                  'Phóng lớn Sara như cửa sổ bình luận viên góc màn hình; kéo thả sang 4 góc để không che bài học.',
+                ),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final mode in MascotCamMode.values)
+                    ChoiceChip(
+                      key: Key('mascot-cam-mode-${mode.id}'),
+                      selected: pref.mode == mode,
+                      selectedColor: AppColors.jade.withValues(alpha: 0.24),
+                      backgroundColor: AppColors.glassSheet,
+                      side: BorderSide(
+                        color: pref.mode == mode
+                            ? AppColors.jade
+                            : Colors.white.withValues(alpha: 0.16),
+                      ),
+                      label: Text(
+                        context.uiText(mode.titleVi),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: pref.mode == mode
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: pref.mode == mode
+                              ? AppColors.ivory
+                              : Colors.white70,
+                        ),
+                      ),
+                      onSelected: (_) => unawaited(pref.setMode(mode)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Material(
+                color: Colors.transparent,
+                child: SwitchListTile.adaptive(
+                  key: const Key('mascot-cam-auto-expand-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  activeTrackColor: AppColors.jade,
+                  title: Text(
+                    context.uiText('Tự bung khung Streamer khi Sara nói'),
+                    style: const TextStyle(
+                      color: AppColors.ivory,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    context.uiText(
+                      'Bình thường thu gọn thành bong bóng nhỏ; tự mở rộng khi phát giọng đọc rồi thu lại khi dứt câu.',
+                    ),
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  value: pref.autoExpandWhenSpeaking,
+                  onChanged: (v) =>
+                      unawaited(pref.setAutoExpandWhenSpeaking(v)),
+                ),
+              ),
+              if (!compact) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const Key('open-sara-live-stage-btn'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.jade,
+                      side: BorderSide(
+                        color: AppColors.jade.withValues(alpha: 0.5),
+                      ),
+                      minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                    ),
+                    onPressed: () => showSaraLiveStageSheet(context),
+                    icon: const Icon(Icons.face_rounded, size: 17),
+                    label: Text(context.uiText('Sân khấu Sara cận cảnh')),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

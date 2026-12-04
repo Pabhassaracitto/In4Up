@@ -5,6 +5,7 @@
 export '../mascot_skin_preference.dart';
 export 'domain/articulatory_rig.dart';
 export 'domain/coarticulator.dart';
+export 'domain/sara_expressive_rig.dart';
 export 'domain/viseme_event.dart';
 export 'services/lip_sync_clock.dart';
 export 'services/mascot_lip_sync_settings.dart';

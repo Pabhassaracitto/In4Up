@@ -30,7 +30,10 @@ import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/tab_accent.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../services/storage_service.dart';
+import '../../tts/tts_service.dart';
+import '../lipsync/domain/viseme_event.dart';
 import '../lipsync/services/mascot_lip_sync_settings.dart';
+import '../lipsync/services/tts_lip_sync_coordinator.dart';
 import '../lipsync/widgets/sara_lip_sync_stage.dart';
 import '../lipsync/widgets/sara_mic_vad_cue.dart';
 import '../mascot_help_index.dart';
@@ -44,6 +47,7 @@ import '../mascot_voice_loop.dart';
 import '../mascot_voice_wiring.dart';
 import '../shell_action_hub.dart';
 import 'mascot_avatar.dart';
+import 'sara_live_stage_sheet.dart';
 
 // GLASS-SYNC-001 (owner 2026-11-24): bảng màu của khung chat Sara nay là
 // NGUỒN CHUẨN cho toàn bộ hiệu ứng gương — các hằng ở đây là alias của
@@ -130,6 +134,9 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   bool _quizOpen = false;
   List<MascotTutorWord> _quizWords = const [];
 
+  /// PLAN-065: Khung Sân khấu Streamer cỡ lớn ngay đầu sheet hội thoại Sara.
+  bool _heroStageExpanded = false;
+
   @override
   void initState() {
     super.initState();
@@ -214,6 +221,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
           child: Column(
             children: [
               _buildHeader(),
+              if (_heroStageExpanded) _buildHeroStageBanner(),
               Divider(
                   height: 1,
                   thickness: 1,
@@ -289,6 +297,26 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                   ),
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            key: const Key('mascot-sheet-stage-button'),
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            tooltip: context.uiText('Khung cận cảnh khẩu hình Sara'),
+            onPressed: () {
+              setState(() => _heroStageExpanded = !_heroStageExpanded);
+            },
+            icon: Icon(
+              _heroStageExpanded
+                  ? Icons.close_fullscreen_rounded
+                  : Icons.open_in_full_rounded,
+              color: _heroStageExpanded
+                  ? _kJade
+                  : Colors.white.withValues(alpha: 0.78),
+              size: 19,
             ),
           ),
           IconButton(
@@ -371,6 +399,122 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildHeroStageBanner() {
+    return ListenableBuilder(
+      listenable: TtsLipSyncCoordinator.instance,
+      builder: (context, _) {
+        final coord = TtsLipSyncCoordinator.instance;
+        final speaking = coord.isActive && !coord.isPaused;
+        final word = coord.currentWord.trim();
+        final viseme = coord.currentEvent.viseme.jsonValue.toUpperCase();
+        return Container(
+          key: const Key('mascot-sheet-hero-stage'),
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: _kCardBg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: speaking
+                  ? _kJade.withValues(alpha: 0.85)
+                  : _kJade.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Row(
+            children: [
+              SaraLipSyncStage(
+                surface: MascotLipSyncSurface.chat,
+                size: 122,
+                allowModeToggle: true,
+                circularClip: false,
+                borderRadius: BorderRadius.circular(16),
+                onLongPress: () => showSaraLiveStageSheet(context),
+                fallbackWhenHidden: MascotAvatar(
+                  size: 122,
+                  circularClip: false,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      speaking
+                          ? (word.isNotEmpty
+                              ? '$word · [$viseme]'
+                              : '[$viseme]')
+                          : context.uiText('Khung Streamer & Khẩu hình 3D'),
+                      style: TextStyle(
+                        color: speaking ? _kJade : _kIvory,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      context.uiText(
+                        'Chạm hình Sara để đổi Trực diện ↔ Mặt cắt lưỡi. Bấm loa ở tin nhắn bất kỳ để quan sát khẩu hình thật.',
+                      ),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        fontSize: 11.5,
+                        height: 1.32,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _kJade,
+                            side: BorderSide(
+                              color: _kJade.withValues(alpha: 0.45),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                          ),
+                          onPressed: () {
+                            final msgs = AiServiceFacade().chatMessages;
+                            String? lastSay;
+                            for (var i = msgs.length - 1; i >= 0; i--) {
+                              if (msgs[i].role != ChatRole.user &&
+                                  !msgs[i].isError) {
+                                lastSay =
+                                    parseMascotReply(msgs[i].text).say;
+                                break;
+                              }
+                            }
+                            showSaraLiveStageSheet(
+                              context,
+                              initialText: lastSay,
+                            );
+                          },
+                          icon: const Icon(Icons.slow_motion_video_rounded,
+                              size: 15),
+                          label: Text(
+                            context.uiText('Luyện chậm 0.65×'),
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -647,7 +791,16 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
       itemCount: messages.length,
       itemBuilder: (context, index) {
         final message = messages[index];
-        return _MessageBubble(message: message);
+        return _MessageBubble(
+          message: message,
+          onSpeakText: (text) {
+            setState(() => _heroStageExpanded = true);
+            unawaited(TtsService().speak(text));
+          },
+          onInspectMouth: (text) {
+            showSaraLiveStageSheet(context, initialText: text);
+          },
+        );
       },
     );
   }
@@ -853,7 +1006,14 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
 
 class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
-  const _MessageBubble({required this.message});
+  final ValueChanged<String>? onSpeakText;
+  final ValueChanged<String>? onInspectMouth;
+
+  const _MessageBubble({
+    required this.message,
+    this.onSpeakText,
+    this.onInspectMouth,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -864,6 +1024,8 @@ class _MessageBubble extends StatelessWidget {
     final displayText = parsed?.actionId != null
         ? context.uiText('Xác nhận thao tác trước khi Sara thực hiện.')
         : parsed?.say ?? message.text;
+    final canSpeak =
+        !isUser && !message.isError && displayText.trim().isNotEmpty;
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -887,15 +1049,91 @@ class _MessageBubble extends StatelessWidget {
               ? null
               : Border.all(color: _kJade.withValues(alpha: 0.18)),
         ),
-        child: Text(
-          displayText,
-          style: TextStyle(
-            color: message.isError
-                ? const Color(0xFFEF9A9A)
-                : _kIvory.withValues(alpha: 0.95),
-            fontSize: 14,
-            height: 1.35,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              displayText,
+              style: TextStyle(
+                color: message.isError
+                    ? const Color(0xFFEF9A9A)
+                    : _kIvory.withValues(alpha: 0.95),
+                fontSize: 14,
+                height: 1.35,
+              ),
+            ),
+            if (canSpeak &&
+                (onSpeakText != null || onInspectMouth != null)) ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onSpeakText != null)
+                    InkWell(
+                      onTap: () => onSpeakText!(displayText),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.volume_up_rounded,
+                              size: 13.5,
+                              color: _kJade,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              context.uiText('Đọc'),
+                              style: const TextStyle(
+                                color: _kJade,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (onInspectMouth != null) ...[
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () => onInspectMouth!(displayText),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.face_rounded,
+                              size: 13.5,
+                              color: Colors.white.withValues(alpha: 0.65),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              context.uiText('Khẩu hình'),
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.68),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );

@@ -1,31 +1,32 @@
 // lib/features/mascot/lipsync/widgets/sara_articulatory_painter.dart
 //
-// LS-P0-4 — Renderer R0-Vector + Chân dung 2 mẫu Cậu bé tóc sen (`PLAN-062` D3):
+// LS-P0-4 / PLAN-065 — Renderer R0-Vector + Chân dung 5 diện mạo linh vật +
+// Khẩu hình 3D Pixar/Sứ 7 kênh + Cử chỉ đồng hành 2.5D kiểu Grok Companion:
 //   * front (chính diện):
-//       - Trong `SaraArticulatoryView`: hiển thị chân dung sứ 3D của 1 trong 2
-//         diện mạo chính thức (`MascotSkin.originLotusBoy` mặc định / `waterLotusBoy`)
-//         và vẽ lớp miệng 7 kênh `ArticulatoryRig7` khớp tọa độ `skin.mouthCenterY`.
-//         Khi `rig` ở trạng thái nghỉ (`sil`) → không phủ đè, giữ nguyên nụ cười
-//         gốc sắc nét trên chân dung.
-//       - Khi gọi `SaraArticulatoryPainter` độc lập (`overlayOnPortrait == false`):
-//         vẽ đầu vector tối giản + miệng 7 kênh.
-//   * sagittal (mặt cắt dọc): lưỡi chạm răng/lợi/ngạc mềm — dạy phát âm chuẩn
-//     xác (phân biệt TH lưỡi giữa răng vs DD lưỡi chạm lợi, kk gốc lưỡi nâng).
+//       - Hiển thị chân dung Retina của 1 trong 5 diện mạo chính thức
+//         (`MascotSkin`) trên nền tối liền mạch `skin.portraitBgColor`, kết hợp
+//         biến đổi đầu 2.5D (nghiêng, gật nhịp âm tiết, rướn người), chớp mắt
+//         sinh học tự nhiên, má ửng ấm, đôi bàn tay đồng hành 2.5D và khoang
+//         miệng 3D (môi trên Cupid, đệm môi dưới bắt sáng, răng cửa, lưỡi 3D).
+//       - Khi `rig` ở trạng thái nghỉ (`sil`) và `pose.isRest` → giữ nguyên
+//         100% nụ cười gốc sắc nét trên chân dung WebP.
+//   * sagittal (mặt cắt dọc): lưỡi chạm răng/lợi/ngạc mềm — dạy phát âm trực
+//     quan (phân biệt TH lưỡi giữa răng vs DD lưỡi chạm lợi, kk gốc lưỡi nâng).
 //
 // Painter chỉ vẽ hình (không vẽ chữ — nhãn IPA/viseme do widget cha vẽ,
 // tránh i18n trong painter). Kích thước khóa theo dp, không phình theo
-// fontScale (V6 Q11). Không có Ticker — animation do `SaraLipSyncStage` /
-// `MascotAvatar` lái khi đang nói, 0 Ticker khi idle.
+// fontScale. 0 Ticker trong Painter — animation do Stage/Avatar lái khi nói.
 
 import 'dart:math' as math;
 
 import '../../../../core/language/localized_material.dart';
 import '../../mascot_skin_preference.dart';
 import '../domain/articulatory_rig.dart';
+import '../domain/sara_expressive_rig.dart';
 
 /// Góc nhìn của renderer R0.
 enum SaraArticulatoryMode {
-  /// Chính diện — chân dung Cậu bé tóc sen (hoặc đầu vector độc lập).
+  /// Chính diện — chân dung linh vật + khẩu hình 3D + cử chỉ biểu cảm.
   front,
 
   /// Mặt cắt dọc khoang miệng — thấy vị trí đầu lưỡi / gốc lưỡi / răng.
@@ -38,11 +39,13 @@ const Color _kJade = Color(0xFF53D6BD);
 const Color _kGold = Color(0xFFF4C95D);
 const Color _kIvory = Color(0xFFF8F4EA);
 
-// Màu chức năng khoang miệng & môi sứ 3D.
-const Color _kMouthDark = Color(0xFF2A1215);
-const Color _kPorcelainCavity = Color(0xFF1C3342);
-const Color _kTongue = Color(0xFFE8A0A0);
-const Color _kPorcelainTongue = Color(0xFFCF8780);
+// Màu chức năng khoang miệng & môi sứ / Pixar 3D.
+const Color _kMouthDark = Color(0xFF280E12);
+const Color _kPorcelainCavity = Color(0xFF172C3A);
+const Color _kTongue = Color(0xFFE99597);
+const Color _kTongueDeep = Color(0xFFC2646A);
+const Color _kPorcelainTongue = Color(0xFFD08680);
+const Color _kPorcelainTongueDeep = Color(0xFFA55E5A);
 
 bool isSilentArticulatoryRig(ArticulatoryRig7 r) =>
     r.jawOpen < 0.025 &&
@@ -53,18 +56,20 @@ bool isSilentArticulatoryRig(ArticulatoryRig7 r) =>
     r.tongueTip < 0.04 &&
     r.tongueBack < 0.04;
 
-/// Painter khẩu hình Sara theo [ArticulatoryRig7].
+/// Painter khẩu hình & nét mặt biểu cảm của Sara theo [ArticulatoryRig7] + [SaraExpressivePose].
 class SaraArticulatoryPainter extends CustomPainter {
   final ArticulatoryRig7 rig;
   final SaraArticulatoryMode mode;
   final MascotSkin skin;
   final bool overlayOnPortrait;
+  final SaraExpressivePose pose;
 
   const SaraArticulatoryPainter({
     required this.rig,
     this.mode = SaraArticulatoryMode.front,
     this.skin = MascotSkin.originLotusBoy,
     this.overlayOnPortrait = false,
+    this.pose = SaraExpressivePose.rest,
   });
 
   @override
@@ -73,6 +78,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     switch (mode) {
       case SaraArticulatoryMode.front:
         if (overlayOnPortrait) {
+          _paintExpressiveEyesAndCheeks(canvas, size);
           _paintPortraitMouth(canvas, size);
         } else {
           _paintVectorFront(canvas, size);
@@ -87,13 +93,107 @@ class SaraArticulatoryPainter extends CustomPainter {
       oldDelegate.rig != rig ||
       oldDelegate.mode != mode ||
       oldDelegate.skin != skin ||
-      oldDelegate.overlayOnPortrait != overlayOnPortrait;
+      oldDelegate.overlayOnPortrait != overlayOnPortrait ||
+      oldDelegate.pose != pose;
 
-  // ── Chính diện trên chân dung Cậu bé tóc sen (7 kênh ArticulatoryRig7) ──
+  // ── Chớp mắt tự nhiên & má ửng ấm trên chân dung 5 diện mạo ─────────────
+
+  void _paintExpressiveEyesAndCheeks(Canvas canvas, Size size) {
+    if (size.width < 32) return;
+
+    // 1. Đôi má ửng hồng ấm áp khi nói / cười / chào.
+    if (pose.cheekGlow > 0.04) {
+      final blushY = size.height * (skin.mouthCenterY - 0.042);
+      final blushOffsetX = size.width * 0.165;
+      final blushR = size.width * 0.072;
+      final blushColor = skin.isWarmPalette
+          ? const Color(0xFFFF7A8A)
+          : const Color(0xFFF29B94);
+      for (final sign in const [-1.0, 1.0]) {
+        final center = Offset(size.width * 0.5 + sign * blushOffsetX, blushY);
+        final rect = Rect.fromCircle(center: center, radius: blushR);
+        canvas.drawCircle(
+          center,
+          blushR,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [
+                blushColor.withValues(alpha: 0.24 * pose.cheekGlow),
+                blushColor.withValues(alpha: 0.0),
+              ],
+            ).createShader(rect),
+        );
+      }
+    }
+
+    // 2. Mí mắt chớp tự nhiên theo đường cong sinh học (0..1).
+    if (pose.blinkAmount > 0.03) {
+      final blink = pose.blinkAmount.clamp(0.0, 1.0);
+      final eyeW = size.width * skin.eyeWidthRatio * 1.06;
+      final eyeH = size.height * skin.eyeHeightRatio * 1.06;
+      final cy = size.height * skin.eyeCenterY;
+      final lidTop = cy - eyeH * 0.54;
+      final currentLidBottom = lidTop + eyeH * 1.06 * blink;
+      final lashColor = skin.isWarmPalette
+          ? const Color(0xFF3E2218)
+          : const Color(0xFF1F3B47);
+
+      for (final eyeCxNorm in [skin.eyeLeftCx, skin.eyeRightCx]) {
+        final ex = size.width * eyeCxNorm;
+        final eyeOval = Rect.fromCenter(
+          center: Offset(ex, cy),
+          width: eyeW,
+          height: eyeH,
+        );
+        canvas.save();
+        canvas.clipPath(Path()..addOval(eyeOval));
+
+        final lidRect = Rect.fromLTRB(
+          ex - eyeW * 0.56,
+          lidTop,
+          ex + eyeW * 0.56,
+          currentLidBottom,
+        );
+        canvas.drawRect(
+          lidRect,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                skin.eyelidColor,
+                Color.lerp(skin.eyelidColor, skin.skinBridgeBottom, 0.38)!,
+              ],
+            ).createShader(lidRect),
+        );
+
+        // Đường lông mi cong mềm theo độ khép mí mắt.
+        final lashPath = Path()
+          ..moveTo(ex - eyeW * 0.48, currentLidBottom - eyeH * 0.06)
+          ..quadraticBezierTo(
+            ex,
+            currentLidBottom + eyeH * 0.12 * blink,
+            ex + eyeW * 0.48,
+            currentLidBottom - eyeH * 0.06,
+          );
+        canvas.drawPath(
+          lashPath,
+          Paint()
+            ..color = lashColor.withValues(alpha: 0.85)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(1.2, size.width * 0.011)
+            ..strokeCap = StrokeCap.round,
+        );
+        canvas.restore();
+      }
+    }
+  }
+
+  // ── Chính diện 3D trên chân dung (7 kênh ArticulatoryRig7) ──────────────
 
   void _paintPortraitMouth(Canvas canvas, Size size) {
-    if (size.width < 24 || isSilentArticulatoryRig(rig)) {
-      // Trạng thái nghỉ (sil): giữ nguyên nụ cười sứ gốc trên chân dung WebP.
+    if (size.width < 22 || isSilentArticulatoryRig(rig)) {
+      // Trạng thái nghỉ (sil): giữ nguyên nụ cười sứ/Pixar gốc sắc nét.
       return;
     }
 
@@ -102,181 +202,360 @@ class SaraArticulatoryPainter extends CustomPainter {
     final warm = skin.isWarmPalette;
     final cavityColor = warm ? _kMouthDark : _kPorcelainCavity;
     final tongueColor = warm ? _kTongue : _kPorcelainTongue;
+    final tongueDeep = warm ? _kTongueDeep : _kPorcelainTongueDeep;
+    final upperLipColor = warm
+        ? const Color(0xFFD67867)
+        : const Color(0xFF5D7E90);
+    final lowerLipColor = warm
+        ? const Color(0xFFE78E7B)
+        : const Color(0xFF7798AA);
     final seamColor =
-        warm ? const Color(0xFF943B28) : const Color(0xFF355264);
-    final rimColor =
-        warm ? const Color(0xFFFAD0C0) : const Color(0xFFE8F5FC);
+        warm ? const Color(0xFF8A3424) : const Color(0xFF2D495A);
+    final rimHighlight =
+        warm ? const Color(0xFFFFDDD2) : const Color(0xFFEAF7FF);
 
-    // 1. Miếng vá mờ (RadialGradient) hòa tan rãnh cười tĩnh trên ảnh gốc.
-    final patchW = size.width * skin.patchWidthRatio;
+    final effectiveOpen =
+        (rig.jawOpen * (1.0 - 0.86 * rig.lipPress)).clamp(0.0, 1.0);
+
+    // 1. Miếng vá da 3D hòa tan hoàn toàn rãnh cười tĩnh trên ảnh gốc.
+    final patchW = size.width * (skin.patchWidthRatio * 1.14);
+    final patchH = patchW * (0.36 + 0.24 * effectiveOpen);
+    final patchCenter = Offset(cx, cy + size.height * 0.008 * effectiveOpen);
     final patchRect = Rect.fromCenter(
-      center: Offset(cx, cy),
+      center: patchCenter,
       width: patchW,
-      height: patchW * 0.325,
+      height: patchH,
     );
     final patchPaint = Paint()
       ..shader = RadialGradient(
         colors: [
-          Color.lerp(skin.skinBridgeTop, skin.skinBridgeBottom, 0.42)!
-              .withValues(alpha: 0.94),
+          Color.lerp(skin.skinBridgeTop, skin.skinBridgeBottom, 0.38)!
+              .withValues(alpha: 0.97),
+          Color.lerp(skin.skinBridgeTop, skin.skinBridgeBottom, 0.65)!
+              .withValues(alpha: 0.82),
           skin.skinBridgeBottom.withValues(alpha: 0.0),
         ],
-        stops: const [0.48, 1.0],
+        stops: const [0.0, 0.58, 1.0],
       ).createShader(patchRect);
     canvas.save();
-    canvas.translate(cx, cy);
-    canvas.scale(1.0, 0.36);
-    canvas.translate(-cx, -cy);
-    canvas.drawCircle(Offset(cx, cy), patchW * 0.5, patchPaint);
+    canvas.translate(patchCenter.dx, patchCenter.dy);
+    canvas.scale(1.0, patchH / patchW);
+    canvas.drawCircle(Offset.zero, patchW * 0.5, patchPaint);
     canvas.restore();
 
-    // Tỷ lệ ngang/dọc từ 7 kênh cơ mặt:
+    // Tỷ lệ ngang/dọc giải phẫu người thật:
     //   * lipSpread (E, ih, SS) kéo rộng khóe miệng
-    //   * lipRound (oh, ou, CH, RR) thu tròn môi
-    //   * jawOpen * (1 - 0.85 * lipPress) quyết định độ mở dọc
-    final spreadFactor = 1.0 + 0.34 * rig.lipSpread - 0.34 * rig.lipRound;
+    //   * lipRound (oh, ou, CH, RR) chu tròn môi rõ nét
+    final spreadFactor = 1.0 + 0.36 * rig.lipSpread - 0.38 * rig.lipRound;
     final wScale = skin.mouthWidthScale;
-    final rx = (size.width * 0.038 * wScale * spreadFactor).clamp(
-      size.width * 0.020 * wScale,
-      size.width * 0.056 * wScale,
+    final rx = (size.width * 0.050 * wScale * spreadFactor).clamp(
+      size.width * 0.025 * wScale,
+      size.width * 0.072 * wScale,
     );
-    final effectiveOpen =
-        (rig.jawOpen * (1.0 - 0.85 * rig.lipPress)).clamp(0.0, 1.0);
 
-    // 2A. Mím môi (PP: /p, b, m/) hoặc khe khép hẹp.
-    if (effectiveOpen < 0.09 && rig.lipBite < 0.35) {
-      final pressWidth = rx * (1.0 - 0.12 * rig.lipPress);
+    // 2A. Mím môi sắc nét (PP: /p, b, m/) — khép dứt khoát hai vành môi.
+    if (effectiveOpen < 0.085 && rig.lipBite < 0.35) {
+      final pressWidth = rx * (1.02 - 0.14 * rig.lipPress);
+      // Đệm môi dưới ép nhẹ tạo khối 3D.
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, cy + size.height * 0.009),
+          width: pressWidth * 1.45,
+          height: size.height * 0.014,
+        ),
+        Paint()..color = lowerLipColor.withValues(alpha: 0.42),
+      );
       final seamPaint = Paint()
         ..color = seamColor
         ..style = PaintingStyle.stroke
         ..strokeWidth =
-            math.max(1.1, size.width * (0.011 + 0.004 * rig.lipPress))
+            math.max(1.3, size.width * (0.012 + 0.005 * rig.lipPress))
         ..strokeCap = StrokeCap.round;
       final path = Path()
         ..moveTo(cx - pressWidth, cy)
         ..quadraticBezierTo(
           cx,
-          cy + size.height * (rig.lipPress > 0.4 ? 0.002 : 0.007),
+          cy + size.height * (rig.lipPress > 0.45 ? 0.001 : 0.008),
           cx + pressWidth,
           cy,
         );
       canvas.drawPath(path, seamPaint);
-      if (rig.lipPress > 0.4) {
-        canvas.drawLine(
-          Offset(cx - pressWidth * 0.72, cy + size.height * 0.008),
-          Offset(cx + pressWidth * 0.72, cy + size.height * 0.008),
-          Paint()
-            ..color = rimColor.withValues(alpha: 0.38)
-            ..strokeWidth = math.max(0.8, size.width * 0.006)
-            ..strokeCap = StrokeCap.round,
-        );
-      }
+      // Phản quang đệm môi dưới khi mím /p, b, m/.
+      canvas.drawLine(
+        Offset(cx - pressWidth * 0.58, cy + size.height * 0.010),
+        Offset(cx + pressWidth * 0.58, cy + size.height * 0.010),
+        Paint()
+          ..color = rimHighlight.withValues(alpha: 0.48)
+          ..strokeWidth = math.max(0.9, size.width * 0.007)
+          ..strokeCap = StrokeCap.round,
+      );
       return;
     }
 
-    // 2B. Răng cửa trên chạm môi dưới (FF: /f, v/).
-    if (rig.lipBite >= 0.35 && effectiveOpen < 0.22) {
-      final biteRy = size.height * 0.011;
+    // 2B. Răng cửa trên chạm đệm môi dưới (FF: /f, v/).
+    if (rig.lipBite >= 0.35 && effectiveOpen < 0.24) {
+      final biteRy = math.max(1.8, size.height * 0.017);
       final cavity = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, cy), width: rx * 1.85, height: biteRy * 2),
+        Rect.fromCenter(
+          center: Offset(cx, cy + biteRy * 0.12),
+          width: rx * 1.92,
+          height: biteRy * 2.0,
+        ),
         Radius.circular(biteRy),
       );
       canvas.drawRRect(cavity, Paint()..color = cavityColor);
       canvas.save();
       canvas.clipRRect(cavity);
+      // Hàng răng cửa trên trắng ngà đặt lên môi dưới.
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(cx - rx * 0.68, cy - biteRy, rx * 1.36, biteRy * 1.25),
-          const Radius.circular(1.6),
+          Rect.fromLTWH(
+            cx - rx * 0.76,
+            cavity.top - biteRy * 0.10,
+            rx * 1.52,
+            biteRy * 1.28,
+          ),
+          Radius.circular(biteRy * 0.35),
         ),
-        Paint()..color = _kIvory.withValues(alpha: 0.92),
+        Paint()..color = _kIvory.withValues(alpha: 0.95),
       );
       canvas.restore();
-      canvas.drawRRect(
-        cavity,
+      // Đệm môi dưới bị răng chạm nhẹ.
+      final lowerArc = Path()
+        ..moveTo(cx - rx * 0.88, cy + biteRy * 0.82)
+        ..quadraticBezierTo(
+          cx,
+          cy + biteRy * 1.32,
+          cx + rx * 0.88,
+          cy + biteRy * 0.82,
+        );
+      canvas.drawPath(
+        lowerArc,
         Paint()
-          ..color = rimColor.withValues(alpha: 0.44)
+          ..color = lowerLipColor.withValues(alpha: 0.85)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(0.8, size.width * 0.007),
+          ..strokeWidth = math.max(1.2, size.width * 0.011)
+          ..strokeCap = StrokeCap.round,
       );
       return;
     }
 
-    // 2C. Khoang miệng mở hữu cơ (aa, E, ih, oh, ou, TH, DD, kk, CH, SS, nn, RR).
+    // 2C. Khoang miệng 3D mở tự nhiên (aa, E, ih, oh, ou, TH, DD, kk, CH, SS, nn, RR).
+    // Biên độ dọc rõ nét như người thật (lên tới ~5.4% chiều cao khuôn mặt).
     final ry = math.max(
-      size.height * 0.008,
-      size.height * (0.007 + 0.028 * effectiveOpen),
+      1.6,
+      size.height * (0.011 + 0.044 * effectiveOpen),
     );
+    final mouthCenterY = cy + ry * 0.24;
     final mouthRect = Rect.fromCenter(
-      center: Offset(cx, cy + ry * 0.16),
-      width: rx * 2,
-      height: ry * 2,
+      center: Offset(cx, mouthCenterY),
+      width: rx * 2.0,
+      height: ry * 2.0,
     );
-    final cornerRadius = Radius.elliptical(
-      rx * (0.62 + 0.38 * rig.lipRound),
-      ry * (0.78 + 0.22 * rig.lipRound),
-    );
-    final mouthRRect = RRect.fromRectAndRadius(mouthRect, cornerRadius);
 
-    canvas.drawRRect(mouthRRect, Paint()..color = cavityColor);
-
-    canvas.save();
-    canvas.clipRRect(mouthRRect);
-
-    // Răng cửa trên sáng nhẹ khi hé hàm hoặc bè môi.
-    if (effectiveOpen > 0.14 || rig.lipSpread > 0.25 || rig.tongueTip > 0.35) {
-      final teethH = ry * (0.34 + 0.18 * rig.lipBite);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            cx - rx * 0.72,
-            mouthRect.top - ry * 0.06,
-            rx * 1.44,
-            teethH,
-          ),
-          const Radius.circular(1.5),
+    // Bóng đổ mềm dưới môi dưới tạo cảm giác cằm hạ xuống thật theo jawOpen.
+    if (effectiveOpen > 0.18) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, mouthRect.bottom + ry * 0.28),
+          width: rx * 1.55,
+          height: ry * 0.58,
         ),
-        Paint()..color = _kIvory.withValues(alpha: 0.88),
+        Paint()..color = Colors.black.withValues(alpha: 0.16 * effectiveOpen),
       );
     }
 
-    // Lưỡi: phân biệt TH (giữa răng), DD/nn (đầu lưỡi nâng), kk (gốc lưỡi), nguyên âm mở.
+    // Đường bao khoang miệng hữu cơ (Cupid's bow nhẹ ở môi trên, tròn đầy ở môi dưới).
+    final roundness = rig.lipRound.clamp(0.0, 1.0);
+    final mouthPath = _buildOrganicMouthPath(mouthRect, roundness);
+
+    // Vẽ vành đệm môi ngoài 3D trước khoang tối bên trong.
+    canvas.drawPath(
+      mouthPath,
+      Paint()
+        ..color = lowerLipColor.withValues(alpha: 0.72)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.4, size.width * 0.014)
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    // Vẽ khoang miệng sâu có gradient chiều sâu vòm họng.
+    canvas.drawPath(
+      mouthPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.black.withValues(alpha: 0.90),
+            cavityColor,
+          ],
+        ).createShader(mouthRect),
+    );
+
+    canvas.save();
+    canvas.clipPath(mouthPath);
+
+    // Hàng răng cửa trên sắc nét.
+    if (effectiveOpen > 0.10 || rig.lipSpread > 0.22 || rig.tongueTip > 0.30) {
+      final teethH = ry * (0.36 + 0.18 * rig.lipBite);
+      final teethW = rx * (1.56 - 0.32 * roundness);
+      final teethRect = RRect.fromRectAndCorners(
+        Rect.fromLTWH(
+          cx - teethW * 0.5,
+          mouthRect.top - ry * 0.04,
+          teethW,
+          teethH,
+        ),
+        bottomLeft: Radius.circular(ry * 0.24),
+        bottomRight: Radius.circular(ry * 0.24),
+      );
+      canvas.drawRRect(
+        teethRect,
+        Paint()..color = _kIvory.withValues(alpha: 0.94),
+      );
+    }
+
+    // Lưỡi 3D có gradient chiều sâu theo từng nhóm âm vị:
     if (rig.tongueTip > 0.68) {
-      // TH (/θ, ð/): đầu lưỡi hé ngay dưới mép răng cửa trên.
+      // TH (/θ, ð/): đầu lưỡi hé rõ ngay dưới mép răng cửa trên.
       final tipRect = Rect.fromCenter(
-        center: Offset(cx, mouthRect.top + ry * 0.56),
-        width: rx * 1.15,
-        height: ry * 0.78,
+        center: Offset(cx, mouthRect.top + ry * 0.58),
+        width: rx * 1.24,
+        height: ry * 0.86,
       );
-      canvas.drawOval(tipRect, Paint()..color = tongueColor);
+      canvas.drawOval(
+        tipRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [tongueColor, tongueDeep],
+          ).createShader(tipRect),
+      );
     } else if (rig.tongueTip > 0.35) {
-      // DD / nn (/t, d, n, l/): đầu lưỡi vươn cao chạm lợi trên.
+      // DD / nn / RR (/t, d, n, l, r/): đầu lưỡi vươn cao chạm lợi trên.
       final tipRect = Rect.fromCenter(
-        center: Offset(cx, mouthRect.center.dy + ry * 0.18),
-        width: rx * 1.22,
-        height: ry * 1.15,
+        center: Offset(cx, mouthRect.center.dy + ry * 0.14),
+        width: rx * 1.32,
+        height: ry * 1.22,
       );
-      canvas.drawOval(tipRect, Paint()..color = tongueColor);
-    } else if (effectiveOpen > 0.22 || rig.tongueBack > 0.45) {
-      final lift = rig.tongueBack * ry * 0.28;
+      canvas.drawOval(
+        tipRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [tongueColor, tongueDeep],
+          ).createShader(tipRect),
+      );
+    } else if (effectiveOpen > 0.18 || rig.tongueBack > 0.42) {
+      // Nguyên âm mở / âm gốc lưỡi kk (/k, g, ng/).
+      final lift = rig.tongueBack * ry * 0.34;
       final tongueRect = Rect.fromCenter(
-        center: Offset(cx, mouthRect.bottom - ry * 0.22 - lift),
-        width: rx * 1.38,
-        height: ry * 1.18,
+        center: Offset(cx, mouthRect.bottom - ry * 0.16 - lift),
+        width: rx * 1.48,
+        height: ry * 1.24,
       );
-      canvas.drawOval(tongueRect, Paint()..color = tongueColor);
+      canvas.drawOval(
+        tongueRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [tongueDeep, tongueColor],
+          ).createShader(tongueRect),
+      );
+    }
+
+    // Hé nhẹ răng dưới khi bè miệng phát âm /s, z, i, e/.
+    if (rig.lipSpread > 0.42 && effectiveOpen < 0.42) {
+      final lowTeethW = rx * 1.24;
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(
+            cx - lowTeethW * 0.5,
+            mouthRect.bottom - ry * 0.26,
+            lowTeethW,
+            ry * 0.30,
+          ),
+          topLeft: Radius.circular(ry * 0.18),
+          topRight: Radius.circular(ry * 0.18),
+        ),
+        Paint()..color = _kIvory.withValues(alpha: 0.78),
+      );
     }
 
     canvas.restore();
 
-    // Viền môi bắt sáng nhẹ chuẩn Apple 3D.
-    canvas.drawRRect(
-      mouthRRect,
+    // Vành môi trên sẫm ấm (Cupid's bow) + vệt sáng bóng (specular) trên môi dưới.
+    final upperLipArc = Path()
+      ..moveTo(mouthRect.left, mouthRect.center.dy - ry * 0.12)
+      ..quadraticBezierTo(
+        cx,
+        mouthRect.top - ry * 0.10,
+        mouthRect.right,
+        mouthRect.center.dy - ry * 0.12,
+      );
+    canvas.drawPath(
+      upperLipArc,
       Paint()
-        ..color = rimColor.withValues(alpha: 0.44)
+        ..color = upperLipColor.withValues(alpha: 0.86)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(0.8, size.width * 0.007),
+        ..strokeWidth = math.max(1.1, size.width * 0.009)
+        ..strokeCap = StrokeCap.round,
     );
+
+    final glossArc = Path()
+      ..moveTo(cx - rx * 0.46, mouthRect.bottom - ry * 0.04)
+      ..quadraticBezierTo(
+        cx,
+        mouthRect.bottom + ry * 0.14,
+        cx + rx * 0.46,
+        mouthRect.bottom - ry * 0.04,
+      );
+    canvas.drawPath(
+      glossArc,
+      Paint()
+        ..color = rimHighlight.withValues(alpha: 0.52)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.9, size.width * 0.007)
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  Path _buildOrganicMouthPath(Rect rect, double roundness) {
+    if (roundness > 0.55) {
+      // Âm chu môi (oh, ou, CH, RR): elip tròn đều chúm chím.
+      return Path()..addOval(rect.deflate(rect.width * 0.04 * roundness));
+    }
+    final cx = rect.center.dx;
+    final cy = rect.center.dy;
+    final left = rect.left;
+    final right = rect.right;
+    final top = rect.top;
+    final bottom = rect.bottom;
+    final cornerY = cy - rect.height * 0.08;
+
+    return Path()
+      ..moveTo(left, cornerY)
+      ..cubicTo(
+        left + rect.width * 0.22,
+        top - rect.height * 0.04,
+        right - rect.width * 0.22,
+        top - rect.height * 0.04,
+        right,
+        cornerY,
+      )
+      ..cubicTo(
+        right - rect.width * 0.12,
+        bottom + rect.height * 0.08,
+        left + rect.width * 0.12,
+        bottom + rect.height * 0.08,
+        left,
+        cornerY,
+      )
+      ..close();
   }
 
   // ── Chính diện vector độc lập (fallback khi không phủ lên chân dung) ────
@@ -419,7 +698,140 @@ class SaraArticulatoryPainter extends CustomPainter {
   }
 }
 
-/// View khẩu hình Sara (kích thước khóa theo dp, tự đồng bộ 2 diện mạo Lotus Boy).
+/// Painter đôi bàn tay đồng hành 2.5D & hào quang hạt sáng kiểu Grok Companion
+/// (chỉ kích hoạt trên khung Streamer Cam / Live Stage khi `showCompanionGestures == true`).
+class SaraCompanionGesturePainter extends CustomPainter {
+  final SaraExpressivePose pose;
+  final MascotSkin skin;
+
+  const SaraCompanionGesturePainter({
+    required this.pose,
+    required this.skin,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || pose.handGesture == SaraHandGesture.none) return;
+
+    final w = size.width;
+    final h = size.height;
+
+    // 1. Hào quang & hạt sáng tuệ giác (khi đang nghĩ, nghe hoặc nhấn giọng).
+    if (pose.auraIntensity > 0.08) {
+      final accent = skin.idleBorderColor;
+      final glowPaint = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            _kJade.withValues(alpha: 0.16 * pose.auraIntensity),
+            accent.withValues(alpha: 0.08 * pose.auraIntensity),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.55, 1.0],
+        ).createShader(Rect.fromLTWH(0, 0, w, h));
+      canvas.drawCircle(Offset(w * 0.5, h * 0.52), w * 0.48, glowPaint);
+
+      // Các hạt sáng nhỏ lơ lửng phía trên vầng trán khi đang suy nghĩ / chào.
+      if (pose.handGesture == SaraHandGesture.chinThink ||
+          pose.handGesture == SaraHandGesture.waveGreeting) {
+        final dotPaint = Paint()
+          ..color = _kGold.withValues(alpha: 0.78 * pose.auraIntensity);
+        canvas.drawCircle(Offset(w * 0.20, h * 0.20), w * 0.018, dotPaint);
+        canvas.drawCircle(Offset(w * 0.80, h * 0.18), w * 0.022, dotPaint);
+        canvas.drawCircle(
+          Offset(w * 0.86, h * 0.28),
+          w * 0.013,
+          Paint()..color = _kJade.withValues(alpha: 0.72 * pose.auraIntensity),
+        );
+      }
+    }
+
+    // 2. Đôi bàn tay chibi 2.5D nổi mềm mại kiểu Pixar / Eve / Astro Bot.
+    _paintFloatingHand(
+      canvas: canvas,
+      center: Offset(w * pose.leftHandX, h * pose.leftHandY),
+      radius: w * 0.072,
+      rotation: pose.leftHandRot,
+      isLeft: true,
+    );
+    _paintFloatingHand(
+      canvas: canvas,
+      center: Offset(w * pose.rightHandX, h * pose.rightHandY),
+      radius: w * 0.074,
+      rotation: pose.rightHandRot,
+      isLeft: false,
+    );
+  }
+
+  void _paintFloatingHand({
+    required Canvas canvas,
+    required Offset center,
+    required double radius,
+    required double rotation,
+    required bool isLeft,
+  }) {
+    final baseColor = skin.eyelidColor;
+    final shadowColor = Color.lerp(skin.skinBridgeBottom, Colors.black, 0.28)!;
+    final highlight = Color.lerp(baseColor, Colors.white, 0.45)!;
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(rotation);
+
+    // Bóng đổ mềm tạo độ nổi 3D tách khỏi thân.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(0, radius * 0.26),
+        width: radius * 2.05,
+        height: radius * 1.65,
+      ),
+      Paint()..color = Colors.black.withValues(alpha: 0.34),
+    );
+
+    final palmRect = Rect.fromCenter(
+      center: Offset.zero,
+      width: radius * 1.95,
+      height: radius * 1.56,
+    );
+
+    // Ngón cái nhỏ nhắn hướng vào trong tạo dáng bàn tay biểu cảm rõ nét.
+    final thumbSign = isLeft ? 1.0 : -1.0;
+    final thumbRect = Rect.fromCenter(
+      center: Offset(thumbSign * radius * 0.62, -radius * 0.32),
+      width: radius * 0.72,
+      height: radius * 0.62,
+    );
+
+    final handShader = RadialGradient(
+      center: const Alignment(-0.28, -0.35),
+      radius: 0.95,
+      colors: [highlight, baseColor, shadowColor],
+      stops: const [0.0, 0.58, 1.0],
+    ).createShader(palmRect);
+
+    canvas.drawOval(thumbRect, Paint()..shader = handShader);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(palmRect, Radius.circular(radius * 0.78)),
+      Paint()..shader = handShader,
+    );
+
+    // Viền sáng mảnh ngọc/vàng quanh bàn tay đồng hành.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(palmRect, Radius.circular(radius * 0.78)),
+      Paint()
+        ..color = skin.idleBorderColor.withValues(alpha: 0.42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.9, radius * 0.10),
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant SaraCompanionGesturePainter oldDelegate) =>
+      oldDelegate.pose != pose || oldDelegate.skin != skin;
+}
+
+/// View khẩu hình & cử chỉ Sara (kích thước khóa theo dp, đồng bộ cả 5 diện mạo).
 class SaraArticulatoryView extends StatelessWidget {
   final ArticulatoryRig7 rig;
   final SaraArticulatoryMode mode;
@@ -427,17 +839,29 @@ class SaraArticulatoryView extends StatelessWidget {
   /// Kích thước cạnh (dp). Mặc định 44 (slot neo nội tuyến khi đọc).
   final double size;
 
-  /// Ghi đè diện mạo (dùng trong bảng chọn hiển thị song song 2 mẫu).
+  /// Ghi đè diện mạo (dùng trong bảng chọn hiển thị song song 5 mẫu).
   final MascotSkin? skinOverride;
 
-  /// Bật vành sáng ngọc Jade khi AI đang suy nghĩ / xử lý (ngay cả khi im lặng).
+  /// Bật vành sáng ngọc Jade & dáng suy tư khi AI đang xử lý.
   final bool busy;
 
   /// Làm dịu độ sáng khi bong bóng nổi thu nhỏ (autohide).
   final bool dimmed;
 
-  /// Hiện viền tròn quanh chân dung.
+  /// Hiện viền quanh chân dung.
   final bool showBorder;
+
+  /// Cắt tròn (mặc định cho bong bóng/avatar) hay bo góc khung Streamer Cam.
+  final bool circularClip;
+
+  /// Bo góc khi `circularClip == false`.
+  final BorderRadius borderRadius;
+
+  /// Tư thế biểu cảm 2.5D kiểu Grok Companion.
+  final SaraExpressivePose pose;
+
+  /// Vẽ thêm đôi bàn tay 2.5D & hào quang biểu cảm (bật trên Streamer Cam / Stage).
+  final bool showCompanionGestures;
 
   const SaraArticulatoryView({
     super.key,
@@ -448,6 +872,10 @@ class SaraArticulatoryView extends StatelessWidget {
     this.busy = false,
     this.dimmed = false,
     this.showBorder = true,
+    this.circularClip = true,
+    this.borderRadius = const BorderRadius.all(Radius.circular(18)),
+    this.pose = SaraExpressivePose.rest,
+    this.showCompanionGestures = false,
   });
 
   @override
@@ -463,7 +891,15 @@ class SaraArticulatoryView extends StatelessWidget {
 
   Widget _buildForSkin(MascotSkin skin) {
     final speaking = !isSilentArticulatoryRig(rig);
-    final activeGlow = busy || speaking || mode == SaraArticulatoryMode.sagittal;
+    final effectivePose = (pose.isRest && busy && !speaking)
+        ? SaraExpressivePose.sample(
+            mood: SaraCompanionMood.thinking,
+            rig: rig,
+            elapsedMs: 0,
+          )
+        : pose;
+    final activeGlow =
+        busy || speaking || mode == SaraArticulatoryMode.sagittal;
     final borderColor = activeGlow
         ? _kJade
         : skin.idleBorderColor.withValues(alpha: dimmed ? 0.38 : 0.78);
@@ -478,11 +914,12 @@ class SaraArticulatoryView extends StatelessWidget {
             rig: rig,
             mode: SaraArticulatoryMode.sagittal,
             skin: skin,
+            pose: effectivePose,
           ),
         ),
       );
     } else {
-      inner = Stack(
+      Widget headStack = Stack(
         fit: StackFit.expand,
         children: [
           AnimatedSwitcher(
@@ -496,11 +933,11 @@ class SaraArticulatoryView extends StatelessWidget {
               gaplessPlayback: true,
               filterQuality: FilterQuality.medium,
               errorBuilder: (_, __, ___) => DecoratedBox(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF163148), _kMidnight],
+                    colors: [const Color(0xFF163148), skin.portraitBgColor],
                   ),
                 ),
                 child: Icon(
@@ -517,11 +954,49 @@ class SaraArticulatoryView extends StatelessWidget {
               mode: SaraArticulatoryMode.front,
               skin: skin,
               overlayOnPortrait: true,
+              pose: effectivePose,
             ),
           ),
         ],
       );
+
+      if (!effectivePose.isRest) {
+        headStack = Transform.translate(
+          offset: Offset(0.0, effectivePose.headNodDy * size),
+          child: Transform.rotate(
+            angle: effectivePose.headTiltRad,
+            child: Transform.scale(
+              scale: effectivePose.headScale,
+              child: headStack,
+            ),
+          ),
+        );
+      }
+
+      if (showCompanionGestures &&
+          effectivePose.handGesture != SaraHandGesture.none) {
+        inner = Stack(
+          fit: StackFit.expand,
+          children: [
+            headStack,
+            IgnorePointer(
+              child: CustomPaint(
+                painter: SaraCompanionGesturePainter(
+                  pose: effectivePose,
+                  skin: skin,
+                ),
+              ),
+            ),
+          ],
+        );
+      } else {
+        inner = headStack;
+      }
     }
+
+    final bgColor = mode == SaraArticulatoryMode.front
+        ? skin.portraitBgColor
+        : const Color(0xFF07101E);
 
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 220),
@@ -530,8 +1005,9 @@ class SaraArticulatoryView extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0xFF07101E),
+          shape: circularClip ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: circularClip ? null : borderRadius,
+          color: bgColor,
           border: showBorder
               ? Border.all(color: borderColor, width: borderWidth)
               : null,
@@ -545,7 +1021,9 @@ class SaraArticulatoryView extends StatelessWidget {
             ),
           ],
         ),
-        child: ClipOval(child: inner),
+        child: circularClip
+            ? ClipOval(child: inner)
+            : ClipRRect(borderRadius: borderRadius, child: inner),
       ),
     );
   }

@@ -1826,3 +1826,15 @@ Package: `video_player: ^2.8.0` (Flutter official)
 
 
 - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | Sara P2c / SARA-DOC-001: #285 rebase-merge 251e `b887940` sau app 47356719807 + 47356736814 success 6/6, docs 47356719595 + 47356736938 xanh và toàn bộ PR checks xanh. #284/#285 đã tích hợp tuyến tính; vẫn mở review/QA Android/iOS, nguồn chọn text mode, promotion OCR nháp và backend preview optional; không release/bump version.
+
+
+### PLAN-065 — Sara Streamer Cam PiP, Khẩu Hình Thực Tế & Cử Chỉ Đồng Hành Ngoại Tuyến (owner 2026-11-30)
+- Nguồn: owner phản hồi sau tích hợp 5 skin (`10b5e17`): (1) nhân vật hiện quá nhỏ, cần phóng lớn thông minh kiểu cửa sổ bình luận viên/streamer mà không che nội dung; (2) khẩu hình cần khớp lời nói thực tế kèm cử chỉ biểu cảm kiểu Grok chạy 100% offline nhẹ nhàng để người học không phải tải video nặng chỉ để xem miệng.
+- Trạng thái: doing — `ADR-0080`, code + unit/widget tests + i18n 8 locale hoàn tất trên nhánh `arena/b88f963c-in4up` (đã rebase lên `10b5e17`); chờ CI/review/QA thiết bị thật.
+- Phạm vi đã triển khai (0 KB asset mới):
+  - **Module 1 (Real-Life Lip-Sync Sync)**: `TieredTimingEngine.buildNaturalProsody` (độ dài sinh cơ học từng nhóm âm vị + nhịp nghỉ dấu câu + `ProsodicWordAnchor`), đồng hồ nội suy sub-frame `33 ms` + bù trễ thị giác tự nhiên `+42 ms` (`LipSyncClock`), tự co giãn tổng thời lượng theo `AudioPlayer.durationStream` và bám ranh giới từ phần cứng `FlutterTts.setProgressHandler` (`onRealtimeWordBoundary`).
+  - **Module 2 (3D Mouth & Offline Grok-Style Companion Rig)**: `SaraExpressivePose` & `smoothArticulatoryRig` thuần Dart, vẽ môi 3D Cupid's bow + răng trên/dưới + lưỡi có chiều sâu + bặm môi `PP` / cắn môi `FF`, chớp mắt tự nhiên trên tọa độ mắt đo thực tế của cả 5 skin `.webp`, nghiêng/gật đầu 2.5D và đôi tay nổi `SaraCompanionGesturePainter` (0 `Ticker` khi nghỉ).
+  - **Module 3 (Streamer Cam PiP & Live Stage)**: `MascotStagePreference` (`orb` / `streamerM` `136 dp` / `streamerL` `188 dp`, tự phóng khi nói `autoExpandWhenSpeaking`, nhìn xuyên `ghostPeek`), `MascotStreamerDock` kéo thả hút nam châm 4 góc, `showSaraLiveStageSheet` (cận cảnh HD + Mặt cắt lưỡi X-Ray + tua âm vị `PhonemeScrubber` + đọc chậm `0.65×`), cùng Hero Stage & nút `🔊 Đọc` / `Khẩu hình` trong `MascotChatSheet` và `AiChatScreen`.
+- Lịch sử:
+  - 2026-11-30 | created→doing | agent `arena/b88f963c-in4up` | rebase nhánh lên `origin/arena/01a0251e-in4up` (`10b5e17`), triển khai Module 1–3 + `ADR-0080` + i18n 8 locale + bộ test hồi quy; chưa đóng QA thiết bị thật / không tự ý bump release.
+

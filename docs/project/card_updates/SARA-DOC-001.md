@@ -104,3 +104,29 @@ both release/governance history and Sara history. Resolved README measurement
 conflicts by recomputing against the combined tree; no release/version rollback.
 Implementation/tests remain one focused commit; verification/English review
 records remain the second. Fresh CI is required before rebase-merging to 251e.
+
+
+## Linear integration completed; P2c source-bound implementation
+
+PR [#284](https://github.com/Pabhassaracitto/In4Up/pull/284) was **rebase-merged**
+into 251e at `0ad0e7b` (feature `bc7d9d7` + verification `0ad0e7b`, zero merge
+commits above `e437665`). Fresh pre-merge app run **47351328846** passed **6/6**;
+all PR checks passed, including docs runs **47351328975/47351318517**. Local
+working branch aligned to the integrated tree before starting P2c.
+
+P2c now implements ADR-0079: explicit reader/selection Sara entry, sheet-scoped
+live document capability, one-based page commands with awaited viewer-page
+verification, captured-selection translation, source-bound vocabulary editor
+receipts, current-page OCR draft and bounded tutor explanation. Stop/clear/new
+turn/close/replacement/disposal invalidate pending results. OCR draft is never
+silently saved or installed into the PDF text layer. Existing configured
+translation engines may use the network. New draft chrome has eight priority
+translations; source title/text/evidence is not translated as chrome.
+
+Added host grammar/lifecycle/source/receipt/OCR tests, public save-editor widget
+regressions and controller session-expiration tests. CI for **this new P2c code**
+is pending; P2b's green CI above does not validate it. Native/device QA, review,
+text-mode global-offset selection mapping, reviewed OCR-draft promotion and the
+optional preview function-calling backend remain open. Vocabulary receipts mean
+provider acceptance, not a new durable/cloud-write guarantee. No release bump,
+DSP/FFI/SRS/schema change or preview dependency.

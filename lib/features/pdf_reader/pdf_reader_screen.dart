@@ -19,6 +19,15 @@ import '../../features/dictionary/widgets/dictionary_selection_action.dart';
 import '../../features/grammar/grammar.dart';
 import '../../features/ocr/ocr_service.dart';
 import '../../features/writing/models/writing_source_request.dart';
+import '../mascot/mascot_controller.dart';
+import '../mascot/mascot_bubble_visibility.dart';
+import '../mascot/mascot_context_builder.dart';
+import '../mascot/mascot_live_document.dart';
+import '../mascot/widgets/mascot_chat_sheet.dart';
+import '../translation/translation_service.dart';
+import '../ocr/ocr_cancel_token.dart';
+import '../../screens/ai_chat/ai_chat_screen.dart';
+import 'services/pdf_page_ocr.dart';
 import '../../models/color_mode.dart';
 import '../../models/vocab_context.dart';
 import '../../models/word_entry.dart';
@@ -98,6 +107,7 @@ class PdfReaderScreen extends StatefulWidget {
 class _PdfReaderScreenState extends State<PdfReaderScreen> {
   late final PdfReaderController _controller;
   final PdfViewerController _pdfViewerController = PdfViewerController();
+  MascotLiveDocument? _saraHost;
   bool _showWordlistPanel = false;
   bool _chromeVisible = true;
 
@@ -135,6 +145,85 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
     // Đọc trước khi trang kịp render: màu sai trong 1 khung hình là nhấp nháy.
     unawaited(_loadReaderThemeState());
+  }
+
+  Future<void> _openSara() async {
+    final document = _controller.document;
+    if (document == null || _saraHost != null) return;
+    final sara = context.read<MascotController>();
+    final selected = _controller.selectedText?.trim() ?? '';
+    final snapshot = selected.isNotEmpty &&
+            _controller.selectionSource == PdfSelectionSource.viewer &&
+            _controller.selectionFragments.isNotEmpty
+        ? MascotDocumentSelection(selected, _controller.buildSelectionContext(selected))
+        : null;
+    OcrCancelToken? ocrToken;
+    bool sourceAlive() => mounted && !_controller.isDisposed &&
+        identical(_controller.document, document);
+    final host = MascotLiveDocument(
+      path: widget.pdfPath,
+      title: _title,
+      selection: snapshot,
+      isSourceAlive: sourceAlive,
+      pageCount: () => _controller.totalPages,
+      currentPage: () => _controller.currentPage,
+      onCancel: () => ocrToken?.cancel(),
+      canOcr: () => OcrService.instance.isAvailable &&
+          _controller.viewMode == PdfViewMode.pdfView,
+      goToPage: (index, current) async {
+        if (!current() || !_pdfViewerController.isReady ||
+            _controller.viewMode != PdfViewMode.pdfView) return false;
+        await _pdfViewerController.goToPage(
+          pageNumber: index + 1, duration: const Duration(milliseconds: 220));
+        return current() && _pdfViewerController.isReady &&
+            _pdfViewerController.pageNumber == index + 1;
+      },
+      translate: (selection, current) async {
+        if (!current()) return null;
+        final service = TranslationService();
+        final target = service.targetLang;
+        final result = await service.translateText(selection.text,
+          targetLang: target, recordActivity: false);
+        return current() && result.isSuccess ? result.translatedText : null;
+      },
+      ocr: (page, current) async {
+        if (!current()) return null;
+        final token = OcrCancelToken();
+        ocrToken = token;
+        final raster = await rasterizePdfPage(document, page);
+        if (!current() || token.isCancelled || raster == null ||
+            !raster.isConsistent || raster.isVisuallyBlank) return null;
+        final result = await OcrService.instance.recognizeBitmap(
+          pixels: raster.pixels, width: raster.width, height: raster.height,
+          cancelToken: token);
+        return current() && result.isSuccess ? result.text : null;
+      },
+      save: (selection, current) async {
+        if (!current()) return null;
+        return captureMascotSaveReceipt((accepted) => SelectionSaveSheet.show(context,
+          text: selection.text, sourceLabel: _title,
+          sourceDetail: '${selection.context.pageIndexHint! + 1}',
+          contextBuilder: (_) => selection.context,
+          canCommit: current, onSaved: accepted));
+      },
+    );
+    _saraHost = host;
+    sara.beginDocumentSession(MascotContextData(
+      surface: 'PDF Reader', documentTitle: _title,
+      documentExcerpt: snapshot?.text), host);
+    try {
+      await showMascotChatSheet(context,
+        onOpenPalette: () {},
+        onOpenFullChat: () {
+          if (mounted) Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AiChatScreen()));
+        },
+        onHideBubble: () { unawaited(MascotBubbleVisibility.instance.setVisible(false)); });
+    } finally {
+      sara.endDocumentSession(host);
+      host.dispose();
+      _saraHost = null;
+    }
   }
 
   void _goToPage(int pageIndex) {
@@ -234,6 +323,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   void dispose() {
+    _saraHost?.dispose();
     _searcher?.dispose();
     _searcher = null;
     _controller.removeListener(_onControllerUpdate);
@@ -648,6 +738,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                           onShowToc: _openTocNavigator,
                           onJumpToPage: _showJumpToPageDialog,
                           onShowShortcuts: _showShortcutHelp,
+                          onAskSara: _openSara,
                           readerThemeState: _readerTheme,
                           onShowReaderTheme: _showReaderThemeSheet,
                         ),
@@ -727,6 +818,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   onSaveNote: _saveSelectionAsAnnotation,
                   onHighlight: _highlightSelection,
                   onOpenTextStudio: _openSelectedInTextStudio,
+                  onAskSara: _openSara,
                   writingMode: widget.writingMode,
                 ),
               ),
@@ -1605,6 +1697,7 @@ class _SelectionBar extends StatelessWidget {
   final VoidCallback onSaveNote;
   final VoidCallback onHighlight;
   final VoidCallback onOpenTextStudio;
+  final VoidCallback onAskSara;
   final bool writingMode;
 
   const _SelectionBar({
@@ -1612,6 +1705,7 @@ class _SelectionBar extends StatelessWidget {
     required this.onSaveNote,
     required this.onHighlight,
     required this.onOpenTextStudio,
+    required this.onAskSara,
     required this.writingMode,
   });
 
@@ -1642,6 +1736,12 @@ class _SelectionBar extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  _SelectionIconButton(
+                    icon: Icons.chat_bubble_outline,
+                    color: AppColors.textSecondary,
+                    tooltip: 'Sara',
+                    onTap: onAskSara,
+                  ),
                   _SelectionIconButton(
                     icon: Icons.menu_book,
                     color: Colors.lightBlueAccent,

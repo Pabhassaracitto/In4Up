@@ -36,6 +36,7 @@ import '../lipsync/widgets/sara_mic_vad_cue.dart';
 import '../mascot_help_index.dart';
 import '../mascot_intent_registry.dart';
 import '../mascot_controller.dart';
+import '../mascot_context_builder.dart';
 import '../mascot_reply_parser.dart';
 import '../mascot_tour_registry.dart';
 import '../mascot_tutor.dart';
@@ -374,6 +375,47 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   }
 
   Widget _buildQuickChips() {
+    final document = context.watch<MascotController>().liveDocument;
+    if (document != null) {
+      final selection = document.selection;
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          if (selection != null) ...[
+            TextButton.icon(
+              icon: const Icon(Icons.translate),
+              label: Text(context.uiText('Dịch đoạn đang chọn')),
+              onPressed: () => context.read<MascotController>().send('translate selection')),
+            TextButton.icon(
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: Text(context.uiText('Lưu từ')),
+              onPressed: () => context.read<MascotController>().send('save selection to vocabulary')),
+            TextButton.icon(
+              icon: const Icon(Icons.school_outlined),
+              label: Text(context.uiText('Giải thích theo ngữ cảnh')),
+              onPressed: () {
+                final controller = context.read<MascotController>();
+                controller.queueTutorBlock(buildMascotTutorExplainBlock(
+                  word: truncateAtSentenceBoundary(selection.text, 200),
+                  sourceTitle: '${truncateAtSentenceBoundary(document.title, 120)} · ${(selection.context.pageIndexHint ?? 0) + 1}'));
+                controller.send('Explain this passage in its source context.');
+              }),
+          ],
+          if (document.canOcr?.call() ?? false)
+            TextButton.icon(
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: Text(context.uiText('Quét OCR')),
+              onPressed: () => context.read<MascotController>().send('ocr current page')),
+          TextButton.icon(
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: Text(context.uiText('Mở AI Chat')),
+            onPressed: () {
+              Navigator.of(context).pop();
+              widget.onOpenFullChat();
+            }),
+        ]),
+      );
+    }
     // MASCOT-007: chip Quiz chỉ khi có từ đến hạn (dữ liệu thật).
     final dueCount = context.watch<VocabularyProvider>().dueCount;
     return Padding(
@@ -542,6 +584,20 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                     : mascot.actionBusy ? TextButton(
                         onPressed: mascot.stop,
                         child: Text(context.uiText('Hủy'))) : null,
+              ),
+            if (mascot.documentResult?.text != null)
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    RichText(text: TextSpan(
+                      text: '${mascot.liveDocument?.title ?? ''} · ${(mascot.documentResult!.pageIndex ?? 0) + 1}',
+                      style: Theme.of(context).textTheme.bodySmall)),
+                    if (mascot.documentResult!.isDraft)
+                      Text(context.uiText('Bản nháp OCR — kiểm tra với trang gốc.')),
+                    SelectableText(mascot.documentResult!.text!),
+                  ]),
+                ),
               ),
             // MASCOT-008 — card FAQ offline: trả lời «cách làm X» KHÔNG qua
             // LLM; có tour liên quan thì mở thẳng.

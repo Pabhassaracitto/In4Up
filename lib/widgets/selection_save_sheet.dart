@@ -41,6 +41,8 @@ class SelectionSaveSheet {
     String? sourceDetail,
     VocabContext Function(String sampleText)? contextBuilder,
     bool batchMode = false,
+    bool Function()? canCommit,
+    ValueChanged<int>? onSaved,
   }) {
     return showAppGlassModalSheet<void>(
       context: context,
@@ -58,6 +60,8 @@ class SelectionSaveSheet {
           sourceDetail: sourceDetail,
           contextBuilder: contextBuilder,
           batchMode: batchMode,
+          canCommit: canCommit,
+          onSaved: onSaved,
         ),
       ),
     );
@@ -70,6 +74,8 @@ class SelectionSaveSheetView extends StatefulWidget {
   final String? sourceDetail;
   final VocabContext Function(String sampleText)? contextBuilder;
   final bool batchMode;
+  final bool Function()? canCommit;
+  final ValueChanged<int>? onSaved;
 
   const SelectionSaveSheetView({
     super.key,
@@ -78,6 +84,8 @@ class SelectionSaveSheetView extends StatefulWidget {
     this.sourceDetail,
     this.contextBuilder,
     this.batchMode = false,
+    this.canCommit,
+    this.onSaved,
   });
 
   @override
@@ -86,6 +94,8 @@ class SelectionSaveSheetView extends StatefulWidget {
 
 class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   bool _batchMode = false;
+  bool _didCommit = false;
+  bool get _canCommit => !_didCommit && (widget.canCommit?.call() ?? true);
   bool _isEnriching = false;
   double _enrichProgress = 0;
   List<WebExtractionCandidate> _candidates = const [];
@@ -232,6 +242,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   }
 
   void _saveWholeSelection() {
+    if (!_canCommit) return;
     final text = widget.text.trim();
     if (text.isEmpty) return;
     final wordCount = text.split(RegExp(r'\s+')).length;
@@ -245,7 +256,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     // IMG-WEB-001: KHÔNG gắn action "Thêm hình" ở đây — sheet bị pop ngay
     // sau khi lưu nên BuildContext đã chết; người dùng gán hình từ chính
     // trạng thái "đã lưu" của sheet tap PDF / Wordlist (context còn sống).
-    VocabularyBridge.addContextual(
+    final saved = VocabularyBridge.addContextual(
       text: text,
       meaning: '',
       example: text,
@@ -254,6 +265,9 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       language: _selectedLanguage,
       context: widget.contextBuilder?.call(text),
     );
+    if (saved == null) return;
+    _didCommit = true;
+    widget.onSaved?.call(1);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(
@@ -285,7 +299,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
           : text,
       sourceContext: text,
     );
-    if (details == null || !mounted) return;
+    if (details == null || !mounted || !_canCommit) return;
 
     final wordCount = text.split(RegExp(r'\s+')).length;
     final type = wordCount == 1
@@ -312,6 +326,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
           );
     }
 
+    _didCommit = true;
+    widget.onSaved?.call(1);
     final message = context.uiText(isNew
         ? 'Đã lưu mục kèm IPA / ví dụ'
         : 'Đã bổ sung thông tin và ngữ cảnh');
@@ -328,6 +344,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   }
 
   void _importSelected() {
+    if (!_canCommit) return;
     // Áp topic + language đã chọn cho toàn bộ mục đã tick
     for (final c in _candidates) {
       if (!c.selected) continue;
@@ -344,6 +361,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
             surroundingText: sample,
           ),
     );
+    _didCommit = true;
+    widget.onSaved?.call(result.addedCount + result.updatedCount);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(
@@ -426,11 +445,12 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
                 ),
               ],
             ),
-            Text(
-              context.uiText('${widget.sourceLabel}${widget.sourceDetail != null ? ' · ${widget.sourceDetail!}' : ''}'),
+            RichText(
+              text: TextSpan(
+                text: '${widget.sourceLabel}${widget.sourceDetail != null ? ' · ${widget.sourceDetail!}' : ''}',
+                style: const TextStyle(color: Colors.white38, fontSize: 12)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white38, fontSize: 12),
             ),
             const SizedBox(height: 8),
             Container(
@@ -440,15 +460,11 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
                 color: Colors.white.withValues(alpha: 0.04),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(
-                widget.text,
+              child: RichText(
+                text: TextSpan(text: widget.text, style: const TextStyle(
+                  color: Colors.white70, fontSize: 13, height: 1.4)),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  height: 1.4,
-                ),
               ),
             ),
             if (!_batchMode) ...[

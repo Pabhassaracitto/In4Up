@@ -6,6 +6,10 @@ import java.io.FileWriter
 import java.io.BufferedWriter
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
@@ -31,12 +35,17 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
  * - Offline (zipformer VI 30M int8): Silero VAD + [OfflineRecognizer] ⇒
  *   caption theo ĐOẠN nói (giống đường "simulated streaming" của Dart).
  *
+ * P2 — dịch NATIVE: mỗi câu chốt qua [translator] (ML Kit on-device) rồi đẩy
+ * cặp «nguồn\bản dịch» lên [onPair] + ghi `tgt` vào journal.
+ * P3 — TTS NATIVE: bản dịch được đọc bằng [tts] (service tự mute luồng thu
+ * trong lúc đọc để chống feedback).
+ *
  * CHỦ ĐÍCH KHÔNG nạp Parakeet (~670 MB) trong service — RAM đá OEM kill
  * (roadmap CABIN-NATIVE-FGS). Family parakeet ⇒ trả null ⇒ thu audio-only.
  *
  * Journal JSONL khớp `CabinTranscriptEntry.toJson()` của Dart
- * ({ms,endMs,src,sourceLang,targetLang}) để `reviveBackgroundSession()`
- * nhập thẳng thành phiên Cabin có transcript.
+ * ({ms,endMs,src,tgt,sourceLang,targetLang}) để `reviveBackgroundSession()`
+ * nhập thẳng thành phiên Cabin có transcript + bản dịch.
  *
  * Mọi lỗi (thiếu model, file hỏng, JNI không nạp được) ⇒ fromConfigFile trả
  * null ⇒ service thu audio-only như Pha A — không bao giờ làm chết capture.
@@ -45,7 +54,10 @@ class CabinHeadlessAsr private constructor(
     private val journal: File,
     private val language: String,
     private val targetLang: String,
-    private val onText: (String) -> Unit,
+    private val onPartial: (String) -> Unit,
+    private val onPair: (String, String) -> Unit,
+    private val translator: CabinNativeTranslate?,
+    private val tts: CabinNativeTts?,
 ) {
     // Streaming (true live): recognizer + stream.
     private var recognizer: OnlineRecognizer? = null
@@ -58,13 +70,24 @@ class CabinHeadlessAsr private constructor(
     private val journalWriter: BufferedWriter = BufferedWriter(FileWriter(journal, true))
     private var totalSamples = 0L
     private var segmentStartMs = 0L
+
+    /** Chỉ đường streaming có partial đang dang dở (offline là câu chốt sẵn). */
     private var lastPartial = ""
+    private val closed = AtomicBoolean(false)
+
+    /**
+     * Tuần tự hoá translate → caption pair → journal → TTS: một thread duy
+     * nhất giữ đúng thứ tự câu trong journal và không dồn ML Kit requests.
+     */
+    private val post = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "cabin-headless-post")
+    }
 
     private val endMs: Long get() = totalSamples * 1000L / SAMPLE_RATE
 
     /** PCM 16-bit LE mono 16 kHz — cùng luồng với Dart khi còn sống. */
     fun feed(data: ByteArray, count: Int) {
-        if (count <= 0) return
+        if (count <= 0 || closed.get()) return
         val shorts = ShortArray(count / 2)
         ByteBuffer.wrap(data, 0, shorts.size * 2).order(ByteOrder.LITTLE_ENDIAN)
             .asShortBuffer().get(shorts)
@@ -85,13 +108,18 @@ class CabinHeadlessAsr private constructor(
         val text = rec.getResult(st).text.trim()
         if (text.isNotEmpty() && text != lastPartial) {
             lastPartial = text
-            onText(text)
+            onPartial(text)
         }
         if (rec.isEndpoint(st)) {
-            if (text.isNotEmpty()) journalLine(text)
+            if (text.isNotEmpty()) {
+                val startMs = segmentStartMs
+                val end = endMs
+                segmentStartMs = end
+                enqueueFinal(text, startMs, end)
+            }
             rec.reset(st)
             lastPartial = ""
-            onText("")
+            onPartial("")
         }
     }
 
@@ -106,9 +134,24 @@ class CabinHeadlessAsr private constructor(
             if (text.isEmpty()) continue
             val startMs = segment.start * 1000L / SAMPLE_RATE
             val end = startMs + segment.samples.size * 1000L / SAMPLE_RATE
-            journalLineAt(startMs, end, text)
-            lastPartial = text
-            onText(text)
+            // Offset tuyệt đối trong file — segmentStartMs chỉ dùng cho streaming.
+            enqueueFinal(text, startMs, end)
+        }
+    }
+
+    /** Câu chốt: dịch (P2) → pair caption → journal `tgt` → TTS đọc (P3). */
+    private fun enqueueFinal(text: String, startMs: Long, end: Long) {
+        if (closed.get()) return
+        try {
+            post.execute {
+                if (closed.get()) return@execute
+                val tgt = translator?.translate(text) ?: ""
+                try { onPair(text, tgt) } catch (_: Throwable) {}
+                journalLineAt(startMs, end, text, tgt)
+                if (tgt.isNotBlank()) tts?.speak(tgt)
+            }
+        } catch (_: RejectedExecutionException) {
+            // close() đã chạy — bỏ câu này, capture không chết.
         }
     }
 
@@ -123,38 +166,54 @@ class CabinHeadlessAsr private constructor(
         }
     }
 
-    /** Kết thúc thu ngầm: chốt câu đang dang dở rồi thả JNI resources. */
+    /**
+     * Kết thúc thu ngầm: chốt câu dang dở (đúng thứ tự qua executor), chờ
+     * hàng đợi translate/journal chạy xong rồi mới đóng file — Dart revive
+     * mở journal sẽ thấy ĐỦ câu, không mất câu cuối.
+     */
     fun close() {
+        if (!closed.compareAndSet(false, true)) return
         try {
-            if (lastPartial.isNotBlank()) journalLine(lastPartial)
-        } catch (_: Exception) {}
+            val pending = lastPartial
+            if (pending.isNotBlank()) {
+                val startMs = segmentStartMs
+                val end = endMs
+                post.execute { journalLineAt(startMs, end, pending, translator?.translate(pending) ?: "") }
+                lastPartial = ""
+            }
+        } catch (_: RejectedExecutionException) {}
+        post.shutdown()
+        try { post.awaitTermination(30, TimeUnit.SECONDS) } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        try { tts?.stop() } catch (_: Throwable) {}
         try { journalWriter.flush() } catch (_: Exception) {}
         try { journalWriter.close() } catch (_: Exception) {}
         try { stream?.release() } catch (_: Exception) {}
         try { recognizer?.release() } catch (_: Exception) {}
         try { vad?.release() } catch (_: Exception) {}
         try { offline?.release() } catch (_: Exception) {}
+        try { translator?.close() } catch (_: Throwable) {}
         stream = null
         recognizer = null
         vad = null
         offline = null
     }
 
-    private fun journalLine(text: String) = journalLineAt(segmentStartMs, endMs, text)
-
-    @Synchronized
-    private fun journalLineAt(startMs: Long, end: Long, text: String) {
+    private fun journalLineAt(startMs: Long, end: Long, text: String, tgt: String) {
         try {
             val entry = JSONObject()
             entry.put("ms", startMs)
             if (end > startMs) entry.put("endMs", end)
             entry.put("src", text)
+            entry.put("tgt", tgt)
             entry.put("sourceLang", language)
             entry.put("targetLang", targetLang)
-            journalWriter.write(entry.toString())
-            journalWriter.newLine()
-            journalWriter.flush()
-            segmentStartMs = endMs
+            synchronized(journalWriter) {
+                journalWriter.write(entry.toString())
+                journalWriter.newLine()
+                journalWriter.flush()
+            }
         } catch (_: Exception) {}
     }
 
@@ -164,18 +223,30 @@ class CabinHeadlessAsr private constructor(
         /**
          * Đọc asr_config.json do Dart ghi lúc bắt đầu phiên thu hệ thống.
          * Đường dẫn nằm trong `cabin_sessions` (AppDocuments = filesDir/app_flutter).
+         * Dùng chung cho service (P2/P3 cờ) và [fromConfigFile].
+         */
+        fun readHeadlessConfig(filesDir: File): JSONObject? = listOf(
+            File(filesDir, "app_flutter/cabin_sessions/asr_config.json"),
+            File(filesDir, "cabin_sessions/asr_config.json"),
+        ).firstOrNull { it.isFile }?.let { file ->
+            try { JSONObject(file.readText()) } catch (_: Throwable) { null }
+        }
+
+        /**
          * Trả null khi thiếu config/model/file — caller thu audio-only.
+         * [translator]/[tts] do service tạo (P2/P3) và giữ quyền sở hữu;
+         * [close] chỉ stop TTS, shutdown do service quyết.
          */
         fun fromConfigFile(
             filesDir: File,
             journal: File,
-            onText: (String) -> Unit,
+            onPartial: (String) -> Unit,
+            onPair: (String, String) -> Unit,
+            translator: CabinNativeTranslate?,
+            tts: CabinNativeTts?,
         ): CabinHeadlessAsr? {
             return try {
-                val config = listOf(
-                    File(filesDir, "app_flutter/cabin_sessions/asr_config.json"),
-                    File(filesDir, "cabin_sessions/asr_config.json"),
-                ).firstOrNull { it.isFile }?.let { JSONObject(it.readText()) } ?: return null
+                val config = readHeadlessConfig(filesDir) ?: return null
 
                 val language = config.optString("language", "vi")
                 val targetLang = config.optString("targetLang", "en")
@@ -192,7 +263,9 @@ class CabinHeadlessAsr private constructor(
 
                 val numThreads = config.optInt("numThreads", 2).coerceIn(1, 2)
                 journal.parentFile?.mkdirs()
-                val asr = CabinHeadlessAsr(journal, language, targetLang, onText)
+                val asr = CabinHeadlessAsr(
+                    journal, language, targetLang, onPartial, onPair, translator, tts,
+                )
 
                 if (config.optBoolean("isStreaming")) {
                     if (!File(decoder).isFile || !File(joiner).isFile) return null

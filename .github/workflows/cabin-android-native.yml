@@ -51,6 +51,67 @@ jobs:
             const val cabin_audio_open_app = 9
           } }
           KOTLIN
+          # CABIN-BG-RESUME-001 P2 — stub ML Kit translate + GMS tasks (API
+          # thật đến từ dependency com.google.mlkit:translate trong app build;
+          # CI chỉ cần đủ chữ ký để compile CabinNativeTranslate.kt). Mỗi file
+          # Kotlin đúng MỘT package.
+          cat > "$RUNNER_TEMP/GmsTasksStub.kt" <<'KOTLIN'
+          package com.google.android.gms.tasks
+
+          fun interface OnSuccessListener<T> { fun onSuccess(result: T) }
+          fun interface OnFailureListener { fun onFailure(e: Exception) }
+          interface Task<T> {
+            fun addOnSuccessListener(l: OnSuccessListener<T>): Task<T>
+            fun addOnFailureListener(l: OnFailureListener): Task<T>
+          }
+          KOTLIN
+          cat > "$RUNNER_TEMP/MlKitConditionsStub.kt" <<'KOTLIN'
+          package com.google.mlkit.common.model
+
+          class DownloadConditions private constructor() {
+            class Builder { fun build(): DownloadConditions = DownloadConditions() }
+          }
+          KOTLIN
+          cat > "$RUNNER_TEMP/MlKitTranslateStub.kt" <<'KOTLIN'
+          package com.google.mlkit.nl.translate
+
+          import com.google.android.gms.tasks.OnFailureListener
+          import com.google.android.gms.tasks.OnSuccessListener
+          import com.google.android.gms.tasks.Task
+          import com.google.mlkit.common.model.DownloadConditions
+
+          class TranslatorOptions private constructor(val source: String, val target: String) {
+            class Builder {
+              private var src = ""
+              private var tgt = ""
+              fun setSourceLanguage(v: String): Builder { src = v; return this }
+              fun setTargetLanguage(v: String): Builder { tgt = v; return this }
+              fun build(): TranslatorOptions = TranslatorOptions(src, tgt)
+            }
+          }
+
+          interface Translator {
+            fun translate(text: String): Task<String>
+            fun downloadModelIfNeeded(conditions: DownloadConditions): Task<Void?>
+            fun close()
+          }
+
+          object Translation {
+            fun getClient(options: TranslatorOptions): Translator = object : Translator {
+              @Suppress("UNCHECKED_CAST")
+              override fun translate(text: String): Task<String> = object : Task<String> {
+                override fun addOnSuccessListener(l: OnSuccessListener<String>): Task<String> = this as Task<String>
+                override fun addOnFailureListener(l: OnFailureListener): Task<String> = this as Task<String>
+              }
+              @Suppress("UNCHECKED_CAST")
+              override fun downloadModelIfNeeded(conditions: DownloadConditions): Task<Void?> = object : Task<Void?> {
+                override fun addOnSuccessListener(l: OnSuccessListener<Void?>): Task<Void?> = this as Task<Void?>
+                override fun addOnFailureListener(l: OnFailureListener): Task<Void?> = this as Task<Void?>
+              }
+              override fun close() {}
+            }
+          }
+          KOTLIN
           cat > "$RUNNER_TEMP/FlutterChannels.kt" <<'KOTLIN'
           package io.flutter.plugin.common
           interface BinaryMessenger
@@ -68,8 +129,11 @@ jobs:
           set +e
           kotlinc -classpath "$ANDROID_HOME/platforms/android-36/android.jar" \
             "$RUNNER_TEMP/CabinR.kt" "$RUNNER_TEMP/FlutterChannels.kt" \
+            "$RUNNER_TEMP/GmsTasksStub.kt" "$RUNNER_TEMP/MlKitConditionsStub.kt" "$RUNNER_TEMP/MlKitTranslateStub.kt" \
             android/app/src/main/kotlin/com/k2fsa/sherpa/onnx/*.kt \
             android/app/src/main/kotlin/com/in4up/cabin/CabinHeadlessAsr.kt \
+            android/app/src/main/kotlin/com/in4up/cabin/CabinNativeTranslate.kt \
+            android/app/src/main/kotlin/com/in4up/cabin/CabinNativeTts.kt \
             android/app/src/main/kotlin/com/in4up/cabin/CabinSystemAudioPlugin.kt \
             android/app/src/main/kotlin/com/in4up/cabin/CabinCaptureRequestActivity.kt \
             android/app/src/main/kotlin/com/in4up/cabin/CabinSystemAudioService.kt \

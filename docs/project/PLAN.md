@@ -1773,3 +1773,16 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-12-03 | 19:38 UTC | doing→doing | agent `arena/2e233497-in4up` | `96231be`, [CI 47185237985](https://github.com/Pabhassaracitto/In4Up/actions/runs/47185237985) xanh 6/6; cập nhật README theo bộ đo để Docs stats guard khớp. Chưa QA thiết bị, native build, dung lượng/pin.
   - 2026-12-03 | 20:42 UTC | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu thực hiện hai prompt; `3008187`, `a34c3d5`: P2/P3 scripts + study snapshot/page provenance, ADR-0075, tests và reports. CI sau sửa test I/O đang chạy; chưa native build/binary delta/device QA, không release.
   - 2026-12-03 | 20:57 UTC | doing→doing | agent `arena/2e233497-in4up` | P2/P3 `d3b2f72`: [CI 47199882887](https://github.com/Pabhassaracitto/In4Up/actions/runs/47199882887) **success 6/6**, Docs 47199882977 xanh; báo cáo MLKIT-SCRIPT/STUDY có schema/ma trận/test/native gates. Chưa native build/size/device/ADR review, không release.
+
+
+### Sara Action Reliability — bổ sung PLAN-053 (owner 2026-12-03)
+- Trạng thái: doing — SARA-ACTION-001, ADR-0076; chờ CI/review/QA thiết bị.
+- P1: executor trả kết quả thật, không báo mở PDF khi đã hủy; receipt theo
+  lượt chat, epoch stop/clear/close; command exact offline; nối playback sẵn có.
+- P2: lệnh có ngữ cảnh tài liệu (tên sách/trang/đoạn chọn) chỉ sau P1.
+- P3: khảo sát ML Kit Function Calling/Agent như backend optional, cần gate
+  thiết bị/AICore/ngôn ngữ/toolchain; không thêm dependency preview ở P1.
+- Lịch sử:
+  - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | owner chấp thuận khuyến nghị audit, bắt đầu P1; chưa release.
+
+- 2026-12-04 | 00:12 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara Action Reliability / SARA-ACTION-001: host CI 47232858650 xanh 6/6 tại `c716e731`; chưa đóng gate review/QA thiết bị, P2/P3 chưa triển khai.

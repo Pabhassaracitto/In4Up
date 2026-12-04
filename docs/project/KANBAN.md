@@ -8,6 +8,7 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| SARA-ACTION-001 | Sara: action receipts, PDF thật, hủy và playback | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0076 |
 | MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code + CI 6/6 xanh, chờ review/QA thiết bị | ADR-0074, PLAN-064, `96231be`, run 47185237985 |
 | MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 🔨 doing — CI 6/6 xanh; chờ review/QA native | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
 | MLKIT-SCRIPT-001 | OCR Chinese + Devanagari optional, Latin mặc định | 🔨 doing — CI 6/6 xanh; chờ native build/size/device | PLAN-064 §4, `PROMPT_AGENT_MLKIT_OCR_SCRIPTS.md` |
@@ -11267,3 +11268,20 @@ rename class công khai vì private identifier là library-scoped:
   preview sẵn sàng production, không cloud fallback ngầm hoặc thay STT/TTS cũ.
 - **Lịch sử:**
   - 2026-12-03 | 19:18 UTC | created→proposed | agent `arena/2e233497-in4up` | lưu kết luận có nguồn tài liệu; chưa có implementation.
+
+### SARA-ACTION-001 — Sara thực thi thật và phản hồi theo kết quả
+- **Trạng thái:** doing — host CI 6/6 xanh; chờ review và QA thiết bị.
+- **Nguồn:** owner 2026-12-03 chấp thuận khuyến nghị sau audit Sara/PDF.
+- **ADR:** 0076; kế thừa registry/hub của PLAN-053.
+- **Phạm vi:** kết quả typed, PDF chọn/copy/preflight/mở route, hủy/epoch,
+  reply receipt theo queue item, lệnh VI/EN chính xác không cần LLM,
+  xác nhận đề xuất model, playback qua PlayerProvider; không thêm AICore.
+- **Còn lại:** CI, review, thử picker/PDF/audio thật; tra sách/trang theo tên
+  và ML Kit Function Calling optional là bước sau, chưa tuyên bố hỗ trợ.
+- **Lịch sử:**
+  - 2026-12-03 | created→proposed | agent `arena/2e233497-in4up` | owner chấp thuận thực hiện theo audit.
+  - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | ADR-0076 + implementation/tests, chờ CI.
+
+- 2026-12-04 | 00:12 UTC | doing→doing | agent `arena/2e233497-in4up` | SARA-ACTION-001: code `c716e731`, app run 47232858650 success 6/6 (gồm Sara regression + web build); review/native QA vẫn mở. Báo cáo: `card_updates/SARA-ACTION-001.md`.
+
+- 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu gom commit và giải quyết xung đột PR #280; dựng lại riêng delta Sara trên `6a60582`, giữ nguyên cập nhật nhánh đích. CI của head viết lại chờ chạy; không thay gate review/QA thiết bị.

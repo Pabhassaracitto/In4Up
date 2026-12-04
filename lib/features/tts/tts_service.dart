@@ -2306,6 +2306,15 @@ class TtsService extends ChangeNotifier {
 
   Future<void> waitForCompletion() => _waitForCompletion();
 
+  /// Chờ lượt phát HIỆN TẠI chạy hết trước khi lệnh `speak()` kế tiếp được
+  /// phép bắt đầu. `speak()` trả về khi âm MỚI BẮT ĐẦU phát (`play()` bất
+  /// đồng bộ — xem `_playFile`/`_playUrl`) nên nhiều lệnh `speak()` nối tiếp
+  /// sẽ cắt nhau qua `_silenceCurrentAudio` — chính là kiểu "tự lướt câu" đã
+  /// báo ở trình đọc Tipiṭaka. Tab Đọc đã đi barrier này qua `speakLines`;
+  /// reader Tipiṭaka dùng wrapper công khai này. Offline đã await bên trong
+  /// `speak()` (`_usingOfflineEngine`) ⇒ trả ngay; stop/pause cũng thoát ngay.
+  Future<void> awaitLineFinished() => _awaitLineFinished(_playbackEpoch);
+
   Future<void> _waitForCompletion() async {
     if (_usingOfflineEngine) return; // ★ Offline đã await trực tiếp rồi
     try {

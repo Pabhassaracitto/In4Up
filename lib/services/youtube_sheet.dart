@@ -308,6 +308,9 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
                 borderRadius: BorderRadius.circular(8),
                 child: Image.network(
                   info.thumbnailUrl ?? '',
+                  // PERF-001-A: ô 80×60 ⇒ decode 240 px (×3 dpr) thay vì giải
+                  // nén thumbnail YouTube 1280×720 cho một ô 80 px.
+                  cacheWidth: 240,
                   width: 80,
                   height: 60,
                   fit: BoxFit.cover,

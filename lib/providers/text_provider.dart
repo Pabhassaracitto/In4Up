@@ -706,11 +706,15 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         _parsePlainText(extracted, title: docTitle);
       } else if (lower.endsWith('.lrc') || lowerTitle.endsWith('.lrc')) {
         final rawLrc = TextSourceLoader.decodePlainTextBytes(bytes);
-        // PERF-001-D: LRC dài (video >= 60 phút) được đọc mốc thời gian NGOÀI
-        // luồng UI khi vượt ngưỡng 64 KB; dưới ngưỡng đi đường đồng bộ y như
-        // trước (cùng hàm, cùng kết quả — xem test/perf/).
-        final parsedLrc = await parseLrcContentOffThread(rawLrc);
-        _parseLrc(rawLrc, title: docTitle, parsed: parsedLrc);
+        // PERF-001-D: LRC dài (video >= 60 phút) đọc mốc thời gian NGOÀI luồng
+        // UI khi vượt ngưỡng 64 KB; dưới ngưỡng đi đường đồng bộ y như trước
+        // (cùng hàm, cùng kết quả — xem test/perf/).
+        _preParsedLrc = await parseLrcContentOffThread(rawLrc);
+        try {
+          _parseLrc(rawLrc, title: docTitle);
+        } finally {
+          _preParsedLrc = null;
+        }
       } else if (lower.endsWith('.srt') || lowerTitle.endsWith('.srt')) {
         _parseSrt(
           TextSourceLoader.decodePlainTextBytes(bytes),
@@ -1122,7 +1126,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     notifyListeners();
   }
 
-  void _parseLrc(String content, {String? title, List<LrcLine>? parsed}) {
+  /// PERF-001-D — kết quả parse LRC do isolate trả về cho lần nạp KẾ TIẾP.
+  ///
+  /// Vì sao dùng field thay vì tham số: `_parseLrc(content, {title})` là chữ
+  /// ký được test `psrc_237_role_swap_test.dart` ghim (mọi nơi thay toàn bộ
+  /// dòng phải bỏ trạng thái «đổi vai») — đổi chữ ký là làm đỏ guard đó.
+  List<LrcLine>? _preParsedLrc;
+
+  void _parseLrc(String content, {String? title}) {
     _dropRoleSwapForNewLines();
     _fullText = content;
     _lines = [];
@@ -1132,9 +1143,11 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     //   2. mọi nơi đọc LRC dùng CÙNG một luật.
     // Luật nới: phút 1–3 chữ số (`[125:03.45]` — video ≥ 60 phút), phần lẻ
     // 1–3 số, dấu `.` hoặc `,`, và cả dạng `hh:mm:ss.xx`.
-    // PERF-001-D: `parsed` có thể do isolate trả về (file lớn) — cùng hàm
-    // `parseLrcContent`, cùng kết quả; null ⇒ parse tại chỗ.
-    for (final line in parsed ?? parseLrcContent(content)) {
+    // PERF-001-D: dùng kết quả isolate nếu có — cùng hàm `parseLrcContent`,
+    // cùng kết quả; null ⇒ parse tại chỗ như trước.
+    final preParsed = _preParsedLrc;
+    _preParsedLrc = null;
+    for (final line in preParsed ?? parseLrcContent(content)) {
       _lines.add(
         TextItem(
           id: 'line_${_lines.length}',

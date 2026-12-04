@@ -127,7 +127,7 @@
 | CI-ANDROID-01 | Fix job Android build.yml: `--flavor stable` + rename đúng tên | 🔄 doing (patch workflow ĐÃ ÁP trong nhánh 01a0d013 cùng CI-ANDROID-03 — chờ oracle) | build.yml + build_final_complete.yml: `--flavor stable` cả 2 bước build, rename `app-<abi>-stable-release.apk`, bỏ `\|\| true`; in4up_ci_fixes.gradle giữ lại (no-op) |
 | CI-ANDROID-02 | Build llama.cpp cho Android trong CI | ✅ done | run 32592622383: Android ✅ (GGML_LLAMAFILE OFF c6cc97e + pin CMake 5995183) |
 | CI-ANDROID-03 | APK release KHÔNG CÀI ĐƯỢC (local + Actions): release không có `signingConfig` ⇒ APK unsigned | 🔄 doing (fix xong, chờ oracle tag `v*` + cài máy) | build.gradle.kts: ký key.properties → fallback debug; workflow: prepare-signing + verify-signed + `--flavor stable` + rename đúng tên + fix YAML indent build.yml + setup-android v4 |
-| MAIN-RESTORE-001 | main = snapshot cũ 2026-09-23 (733 file, mất CI mới + 26k dòng) — cần content-sync từ 0251e | 📋 proposed (chờ owner quyết, GOVERNANCE 4b) | KHÔNG merge chéo (2 lineage không tổ tiên chung); content-sync bằng 1 commit thường trên main; giữ LICENSE nếu muốn; chi tiết thủ thuật trong card |
+| MAIN-RESTORE-001 | main = snapshot cũ 2026-09-23 (733 file, mất CI mới + 26k dòng) — cần content-sync từ 0251e | ✅ done — main = **tag 1.35.0** (PR #292, merge `--rebase`, main `3eb36b8b`) | tree == `0ca7738c` byte-for-byte · `pubspec 1.35.0+39` · 1441 file (+299.414/−18.063) · 15 workflow · CI PR 66/66 🟢 · chờ owner nghiệm thu máy |
 | CI-DEPS-001 | `pub get` đỏ trên máy Dart 3.11.5: mlkit_subject_segmentation 0.2.x cần Dart ≥3.12 + lock thiếu entry | 📋 proposed (cần máy có Flutter ≥3.47.6) | owner upgrade Flutter (pub gợi ý 3.47.6) + `pub get` + **commit pubspec.lock mới**; mọi dev: upgrade Flutter trước khi build |
 | CI-ANDROID-04 | APK release = Universal "chip phổ thông" (mọi chip) thay vì 3 bản tách theo chip | ✅ script done + patch workflow chờ owner áp | `android_rename_apks.sh` giờ CHỈ ship `in4up-Android-Universal-All-CPU-<tag>.apk` (xóa bản tách nếu còn); patch bỏ bước "Build Split APKs" ở cả 2 workflow (tiết kiệm llama.cpp × 3 ABI) — owner: `git apply scripts/ci/android_universal_only_workflow.patch` |
 | CI-ANDROID-05 | (IN4-73) Chỉ build APK **arm64-v8a** thay vì Universal 3-ABI — giảm dung lượng tải về | ✅ done (build thật XANH + owner đã cài bản arm64 lên máy) | build `37994985198` (commit `60bff6b`) Android job xanh, artifact arm64-only `in4up-Android-arm64-v8a-1.11.0-60bff.apk` — owner đã cài + dùng bản này (IN4-78/79). `build_final_complete.yml`: `--target-platform android-arm64` (ĐẢM BẢO 1 ABI) + rename "Build APK (arm64-v8a only)"; `android_rename_apks.sh`: chỉ XÓA ABI không-arm64, nhận mọi tên output arm64. `abiFilters arm64-v8a` GIỮ LẠI (kép, an toàn) |
@@ -6792,6 +6792,32 @@ Giữ nguyên văn, không coi việc di chuyển là hủy công việc hoặc 
     bị reject (main đã có e524214). Local owner có 1 commit rác trên 0251e.
     Đã gửi owner 2 bước: (1) fix 0251e (apply CI-ANDROID-04 + reset rác),
     (2) content-sync 0251e→main ĐÚNG nhánh.
+  - 2026-12-04 (session 2) | **✅ DONE — lần 2, main lên 1.35.0** | agent
+    arena/fa1db3b4-in4up | Trạng thái trước đó: main = 1.25.0 (`d16ca29f`,
+    2026-11-10) do content-sync đợt đầu, còn 251e đã tới 1.35.0
+    (`fb695a5c`) — lệch 2182 commit. PR
+    [#292](https://github.com/Pabhassaracitto/In4Up/pull/292) merged
+    `--rebase` → main `3eb36b8b` (cha duy nhất `d16ca29f`, 0 merge commit,
+    không force-push). **Chỉ lấy mốc đã chứng minh chạy**: cây commit ==
+    tree của tag `1.35.0` (`0ca7738c`) byte-for-byte — build **5/5 job 🟢**
+    [run 47266344475](https://github.com/Pabhassaracitto/In4Up/actions/runs/47266344475)
+    (Android APK · iOS IPA · Windows · Linux · SHA256SUMS), release đủ 5
+    asset; CI commit đó Analyze 🟢 / Listen queue 🟢 / Read translation 🟢 /
+    Docs stats 🟢 / Deploy web 🟢. CI của PR: **66/66 xanh**.
+    Quy mô: 1441 file (+299.414/−18.063), 2727 file, 15 workflow (trước 4),
+    `pubspec 1.25.0+25 → 1.35.0+39`, thêm gitlink thật
+    `third_party/audio.cpp` `f7ac446f` + `third_party/sea-g2p` `dae5ca83`.
+    Bỏ 2 file chỉ-main đã bị loại bỏ có chủ đích: `swipe_card_controller.dart`
+    + `swipeable_flashcard.dart` (thay bằng flow chấm điểm trước khi lật thẻ,
+    `7048751a` — PSRC-197; 0 tham chiếu còn lại).
+    **KHÔNG lấy** 13 commit sau tag: Sara named-PDF/live-PDF/receipts +
+    trích dẫn nguồn (`bc7d9d79`, `b887940e`, `bd5ff4b6` + 4 commit docs —
+    KANBAN ghi "chờ review và QA thiết bị"), WEB-AUTH-HANDOFF-001
+    (`ab29514c`), CURATED-001 (`fb695a5c`), Design OKLCH 5 tab
+    (`8fd6f2e3`) + cổng bảng màu CI (`25c0a4c6`), dictionary media
+    (`4330c914`), README stats (`81404e84`) — chưa có release/build 4
+    nền tảng. Cũng không lấy PR đang mở #291 (TPI-LEARN TTS đọc hết đoạn)
+    và #281 (Cabin dịch native ML Kit + TTS P2+P3).
 
 ### TTS-EDGE-001 — Microsoft Edge Read Aloud TTS (edge-tts) vào chuỗi engine TtsService
 - **Trạng thái:** ✅ done (code + 30 test thuần; chờ nghiệm thu thiết bị thật)

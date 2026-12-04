@@ -25,12 +25,60 @@ import 'mascot_reply_parser.dart';
 import 'mascot_tutor.dart';
 import 'mascot_voice_loop.dart';
 import 'shell_action_hub.dart';
+import 'mascot_action_policy.dart';
 
 /// Controller phiên chat Sara — ChangeNotifier cho sheet lắng nghe.
 class MascotController extends ChangeNotifier {
   MascotController({required AiServiceFacade facade}) : _facade = facade;
 
   final AiServiceFacade _facade;
+  int _actionEpoch = 0;
+  bool _disposed = false;
+  MascotActionExecution? _lastExecution;
+  MascotActionExecution? get lastExecution => _lastExecution;
+  MascotActionDef? _pendingAction;
+  MascotActionDef? get pendingAction => _pendingAction;
+  bool _actionBusy = false;
+  bool get actionBusy => _actionBusy;
+  String? get actionFeedbackSource => _pendingAction != null
+      ? 'Xác nhận thao tác trước khi Sara thực hiện.'
+      : _lastExecution?.feedbackSource ?? (_lastExecutionError == null ? null :
+          'Không thực hiện được thao tác. Hãy kiểm tra rồi thử lại.');
+
+  void cancelActions() {
+    _actionEpoch++;
+    _pendingAction = null;
+    _actionBusy = false;
+    _lastParsedReply = null;
+  }
+
+  Future<void> confirmAction() async {
+    final action = _pendingAction;
+    if (action == null || _actionBusy || _disposed) return;
+    _pendingAction = null;
+    await _executeAction(action, _actionEpoch);
+  }
+
+  Future<void> _executeAction(MascotActionDef action, int epoch) async {
+    bool current() => !_disposed && epoch == _actionEpoch;
+    if (!current()) return;
+    _actionBusy = true;
+    _lastExecution = MascotActionExecution.outcome(action, MascotActionStatus.waiting);
+    notifyListeners();
+    try {
+      final result = await ShellActionHub.instance.execute(action, isCurrent: current);
+      if (!current()) return;
+      _lastExecution = result;
+      _lastExecutedAction = result.executed ? action : null;
+      _lastExecutionError = result.executed || result.status == MascotActionStatus.cancelled
+          ? null : result.reason ?? action.id;
+      if (result.executed && action.group == MascotActionGroup.tool) {
+        try { await StorageService().recordQuickActionUsage(action.id); } catch (_) {}
+      }
+    } finally {
+      if (current()) { _actionBusy = false; notifyListeners(); }
+    }
+  }
 
   AiServiceFacade get facade => _facade;
 
@@ -95,6 +143,11 @@ class MascotController extends ChangeNotifier {
   /// Bắt đầu/mở lại phiên với ngữ cảnh tab hiện tại — main_shell gọi trước
   /// khi mở sheet (thu thập từ provider THẬT, không hardcode).
   void beginSession(MascotContextData data) {
+    cancelActions();
+    _lastExecution = null;
+    _lastExecutedAction = null;
+    _lastExecutionError = null;
+    _lastHelpAnswer = null;
     _sessionContext = data;
     notifyListeners();
   }
@@ -103,12 +156,25 @@ class MascotController extends ChangeNotifier {
   /// parse lượt trả lời cuối và tự thực thi hành động nếu hợp lệ.
   Future<void> send(String message) async {
     final text = message.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _disposed) return;
+    final epoch = ++_actionEpoch;
+    _pendingAction = null;
+    _lastExecution = null;
+    _actionBusy = false;
+    _lastParsedReply = null;
 
     _lastExecutedAction = null;
     _lastExecutionError = null;
     _lastHelpAnswer = null; // MASCOT-008: reset mỗi lượt — không stale
     notifyListeners();
+
+    // Explicit, exact commands use the same host without waiting for a model.
+    // Tutor source blocks must be consumed only by the tutor, not as commands.
+    final direct = _pendingTutorBlock == null ? MascotActionPolicy.direct(text) : null;
+    if (direct != null) {
+      await _executeAction(direct, epoch);
+      return;
+    }
 
     // MASCOT-008 — FAQ «cách làm X» khớp OFFLINE TRƯỚC (PLAN-053 §6.3):
     // khớp index nội bộ ⇒ trả lời liền, KHÔNG tốn lượt LLM. Không khớp mới
@@ -124,7 +190,7 @@ class MascotController extends ChangeNotifier {
     final context = _sessionContext;
     final tutorBlock = takePendingTutorBlock();
     final oneShot = context == null
-        ? null
+        ? buildMascotDefaultSystemPrompt()
         : tutorBlock == null
             ? buildMascotOneShotContext(
                 context,
@@ -138,43 +204,26 @@ class MascotController extends ChangeNotifier {
                 tutorBlock: tutorBlock,
               );
 
-    // await = đợi LƯỢT NÀY xử lý xong (facade `sendMessage` hoàn tất cùng
-    // `item.done.future` — hàng đợi tuần tự, không cần listener dò streaming).
-    await _facade.sendMessage(text, oneShotContext: oneShot);
-
-    // Bóc hành động từ lượt trả lời TRỰC THUỘC lượt này: tin assistant cuối
-    // trong lịch sử facade (lỗi thì bỏ qua — không thực thi trên câu lỗi).
-    ChatMessage? lastAssistant;
-    for (final message in _facade.chatMessages) {
-      if (message.role == ChatRole.assistant) lastAssistant = message;
-    }
-    if (lastAssistant == null || lastAssistant.isError) {
+    ChatMessage? reply;
+    await _facade.sendMessage(text, oneShotContext: oneShot,
+      onReply: (message) => reply = message);
+    if (_disposed || epoch != _actionEpoch) return;
+    if (reply == null || reply!.isError) {
       _lastParsedReply = null;
       notifyListeners();
       return;
     }
-
-    final parsed = parseMascotReply(lastAssistant.text);
+    final parsed = parseMascotReply(reply!.text);
     _lastParsedReply = parsed;
-
-    final actionId = parsed.actionId;
-    if (actionId != null && actionId.isNotEmpty) {
-      final def = MascotIntentRegistry.byId(actionId);
-      if (def == null) {
-        _lastExecutionError = actionId;
-      } else if (def.group == MascotActionGroup.playback) {
-        // P1 chưa nối executor playback — không thực thi, không báo lỗi giả.
-        _lastExecutionError = null;
+    final id = parsed.actionId;
+    if (id != null) {
+      final action = MascotIntentRegistry.byId(id);
+      if (action == null) {
+        _lastExecutionError = id;
       } else {
-        final result = await ShellActionHub.instance.execute(def);
-        if (result.executed) {
-          _lastExecutedAction = def;
-          if (def.group == MascotActionGroup.tool) {
-            await StorageService().recordQuickActionUsage(def.id);
-          }
-        } else {
-          _lastExecutionError = result.reason ?? def.id;
-        }
+        // AI output is a proposal, not authority. Current non-exact requests
+        // require a visible user confirmation (also blocks excerpt injection).
+        _pendingAction = action;
       }
     }
     notifyListeners();
@@ -182,18 +231,32 @@ class MascotController extends ChangeNotifier {
 
   /// Dừng lượt đang streaming (nút Dừng trong sheet — facade guard sẵn).
   void stop() {
+    // Cancellation cannot undo or relabel an already committed action.
+    final action = _actionBusy ? _lastExecution?.action : _pendingAction;
+    cancelActions();
+    if (action != null) _lastExecution = MascotActionExecution.outcome(action, MascotActionStatus.cancelled);
     _facade.stopGenerating();
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   /// Xoá hội thoại (cùng epoch của facade — màn AI Chat cũng thấy xoá, đúng
   /// hợp đồng "một bộ não").
   Future<void> clear() async {
+    cancelActions();
+    _lastExecution = null;
     await _facade.clearChat();
+    if (_disposed) return;
     _lastParsedReply = null;
     _lastExecutedAction = null;
     _lastExecutionError = null;
     _lastHelpAnswer = null;
     notifyListeners();
   }
+  @override
+  void dispose() {
+    cancelActions();
+    _disposed = true;
+    super.dispose();
+  }
+
 }

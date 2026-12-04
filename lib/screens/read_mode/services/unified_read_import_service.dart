@@ -164,10 +164,14 @@ class UnifiedReadImportService {
     String sourcePath, {
     String? preferredName,
     bool? forcePdfDir,
+    bool requireDurableCopy = false,
   }) async {
     try {
       final src = File(sourcePath);
-      if (!await src.exists()) return sourcePath;
+      if (!await src.exists()) {
+        if (requireDurableCopy) throw FileSystemException('Import source missing', sourcePath);
+        return sourcePath;
+      }
 
       final isPdf =
           forcePdfDir ?? isPdfFile(sourcePath, preferredName: preferredName);
@@ -227,6 +231,7 @@ class UnifiedReadImportService {
       return dest.path;
     } catch (e) {
       debugPrint('[UnifiedReadImport] persistImportedFile failed: $e');
+      if (requireDurableCopy) rethrow;
       return sourcePath;
     }
   }

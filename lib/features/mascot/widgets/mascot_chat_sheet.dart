@@ -36,6 +36,7 @@ import '../lipsync/widgets/sara_mic_vad_cue.dart';
 import '../mascot_help_index.dart';
 import '../mascot_intent_registry.dart';
 import '../mascot_controller.dart';
+import '../mascot_reply_parser.dart';
 import '../mascot_tour_registry.dart';
 import '../mascot_tutor.dart';
 import '../mascot_voice_loop.dart';
@@ -152,6 +153,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
 
   @override
   void dispose() {
+    _voiceWiring?.controller.cancelActions();
     unawaited(_voiceWiring?.dispose());
     _voiceWiring = null;
     _input.dispose();
@@ -185,27 +187,11 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   /// Chip "Đã mở" khi Sara vừa tự thực thi một hành động.
   void _maybeAnnounceAction() {
     final controller = context.read<MascotController>();
-    final executed = controller.lastExecutedAction;
-    if (executed != null) {
+    final feedback = controller.actionFeedbackSource;
+    if (feedback != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-          '${context.uiText('Đã mở')}: ${executed.label}',
-          style: const TextStyle(color: _kIvory),
-        ),
+        content: Text(context.uiText(feedback)),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: _kCardBg,
-      ));
-      return;
-    }
-    final error = controller.lastExecutionError;
-    if (error != null && error.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-          context.uiText('Không chạy được hành động'),
-          style: const TextStyle(color: _kIvory),
-        ),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: _kCardBg,
       ));
     }
   }
@@ -328,8 +314,8 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
               // «chết» — không mở được gì).
               final def = MascotIntentRegistry.byId('mascot_palette');
               if (def != null && ShellActionHub.instance.isAttached) {
-                ShellActionHub.instance.execute(def).then((_) {
-                  StorageService().recordQuickActionUsage(def.id);
+                ShellActionHub.instance.execute(def).then((result) {
+                  if (result.executed) StorageService().recordQuickActionUsage(def.id);
                 });
               } else {
                 widget.onOpenPalette();
@@ -403,8 +389,8 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                 Navigator.of(context).pop();
                 final def = MascotIntentRegistry.byId('review');
                 if (def != null) {
-                  ShellActionHub.instance.execute(def).then((_) {
-                    StorageService().recordQuickActionUsage(def.id);
+                  ShellActionHub.instance.execute(def).then((result) {
+                    if (result.executed) StorageService().recordQuickActionUsage(def.id);
                   });
                 }
               },
@@ -542,6 +528,21 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
         final quizWords = _quizOpen ? _quizWords : const <MascotTutorWord>[];
         return Column(
           children: [
+            if (mascot.actionFeedbackSource != null)
+              ListTile(
+                key: const ValueKey('sara-action-receipt'),
+                title: Text(context.uiText(mascot.actionFeedbackSource!)),
+                subtitle: mascot.pendingAction == null ? null :
+                    Text(context.uiText(mascot.pendingAction!.label)),
+                trailing: mascot.pendingAction != null
+                    ? TextButton(
+                        key: const ValueKey('sara-confirm-action'),
+                        onPressed: () => mascot.confirmAction(),
+                        child: Text(context.uiText('Xác nhận')))
+                    : mascot.actionBusy ? TextButton(
+                        onPressed: mascot.stop,
+                        child: Text(context.uiText('Hủy'))) : null,
+              ),
             // MASCOT-008 — card FAQ offline: trả lời «cách làm X» KHÔNG qua
             // LLM; có tour liên quan thì mở thẳng.
             if (help != null)
@@ -801,6 +802,12 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == ChatRole.user;
+    final parsed = isUser ? null : parseMascotReply(message.text);
+    // A model's tool proposal is not evidence of execution. Keep the raw
+    // shared history intact, but never render its claimed success as a receipt.
+    final displayText = parsed?.actionId != null
+        ? context.uiText('Xác nhận thao tác trước khi Sara thực hiện.')
+        : parsed?.say ?? message.text;
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -825,7 +832,7 @@ class _MessageBubble extends StatelessWidget {
               : Border.all(color: _kJade.withValues(alpha: 0.18)),
         ),
         child: Text(
-          message.text,
+          displayText,
           style: TextStyle(
             color: message.isError
                 ? const Color(0xFFEF9A9A)

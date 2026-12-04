@@ -185,7 +185,28 @@ tra từ điển**. Ba luật rút từ `frontend-design`:
    trạng thái thì được animate (nói rõ cái gì vừa đổi). Không animate
    entrance của từng section.
 
-## Cổng kiểm tra (bắt buộc trước commit)
+## Cổng kiểm tra
+
+### Cổng TỰ ĐỘNG trong CI — `.github/workflows/design_guard.yml`
+
+Từ GLASS-TAB-003, mọi PR đụng `lib/**`, `test/theme/**`, `tool/*.py` sinh
+hoặc README sẽ chạy **Design guard**. Hai job:
+
+| Job | Bắt được gì | Cần Flutter? |
+|---|---|---|
+| `guard` | design_lint, bảng tab lệch, preview lệch, README stats lệch, test bảo vệ bị xoá | Không (~2 s) |
+| `flutter-theme-tests` | chạy THẬT 3 bộ test hoà sắc | Có |
+
+Job tách riêng khỏi matrix `listen_queue_tests.yml` là **có chủ đích**: ở đó
+một test theme đỏ trông giống "test nghe nhạc flaky" và người ta rerun cho
+qua, thay vì đọc vì sao bảng màu hỏng.
+
+> Vì sao có workflow này: trước nó, `grep -r design_lint
+> .github/workflows/` ra **rỗng**. Cổng đã tồn tại nhưng chỉ chạy khi ai đó
+> tự nhớ chạy tay. Ba tầng phòng vệ (CI / test / tài liệu) phải cùng tồn tại
+> thì một nhánh cũ rebase vào mới không làm bảng màu trôi ngược.
+
+### Chạy tay trước khi commit
 
 ```bash
 python3 tool/design_lint.py               # 0 = xanh; exit 1 = tái phát
@@ -197,7 +218,13 @@ flutter test test/theme/design_tokens_test.dart
 flutter test test/theme/glass_tab_harmony_test.dart
 flutter test test/theme/tab_harmony_no_shout_test.dart
 flutter test test/glass_sync_sara_jade_test.dart
+
+python3 scripts/check_commit_ready.py    # gộp TẤT CẢ cổng trên
 ```
+
+**Nếu bạn là agent: đọc `AGENT-BRIEF.md` cùng thư mục trước khi sửa màu.**
+Đó là bản ngắn 2 phút của file này, gồm sáu dạng `const` giết build và bảng
+"cấm tuyệt đối".
 
 `design_lint.py` kiểm ba thứ **bằng số**, không bằng mắt:
 

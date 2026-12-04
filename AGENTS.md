@@ -8,10 +8,22 @@
 - **`docs/skills/ci-red-debugging/SKILL.md`** — bắt buộc đọc khi CI GitHub Actions đỏ
   mà không tải được log (`gh run view --log` EOF) hoặc không có Flutter SDK local.
   Kèm script 1-lệnh `scripts/ci_check.sh` trong cùng folder.
+- **`docs/skills/design-tokens/AGENT-BRIEF.md`** — **đọc TRƯỚC** nếu bạn sắp
+  sửa một mã màu, `Color`, `TextStyle` hay theme. 2 phút, gồm 3 câu hỏi phải trả
+  lời được, bảng "cấm tuyệt đối", và **sáu dạng `const` giết build**.
 - **`docs/skills/design-tokens/SKILL.md`** — bắt buộc đọc trước khi đổi MÀU,
   CHỮ, KHOẢNG CÁCH hoặc BỐ CỤC. Nối hai skill nền (`ui-ux-pro-max` —
   `docs/skills/ui-ux-pro-max/`, và `frontend-design` — `docs/skills/frontend-design/`)
-  với bộ token thật `lib/core/theme/design_tokens.dart`. Cổng CI: `tool/design_lint.py`.
+  với bộ token thật `lib/core/theme/design_tokens.dart`.
+
+  **Phòng vệ ba tầng cho bảng màu** (GLASS-TAB-003):
+  1. `.github/workflows/design_guard.yml` — chạy tự động mọi PR đụng `lib/**`.
+     Job `guard`: design_lint + bảng tab + preview + README stats (2 giây, không
+     cần Flutter). Job `flutter-theme-tests`: chạy thật 3 bộ test hoà sắc.
+  2. `test/theme/tab_harmony_no_shout_test.dart` — khoá bốn cơ chế trỗi **bằng số**.
+  3. Tài liệu: `AGENT-BRIEF.md` (ngắn) + `SKILL.md` quy tắc #7/#8 (đầy đủ).
+
+  Chạy tay: `python3 scripts/check_commit_ready.py` gộp cả bốn cổng.
   Luật quan trọng nhất: **skill là kho tra cứu, không phải mệnh lệnh** —
   `design_system.py` sinh palette landing-page khác nhau mỗi lần chạy, không dùng
   làm màu app.

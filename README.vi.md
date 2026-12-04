@@ -12,7 +12,7 @@ nhánh đích trong phần giới thiệu bên dưới. Không coi đây là ngh
 - Kanban: **277** dòng; **140** xong, **112** đang làm, **21** đề xuất, **4** nghẽn.
 - **1049** file Dart; **432.619** dòng trong `lib/`; **513** file `*_test.dart`.
 - **100** file ADR; **59** mục trong PLAN; **26** bộ ARB; **649** key.
-- **29** module nghiệp vụ; **619 file** trong features; **7.697** dòng native; 15 workflow.
+- **29** module nghiệp vụ; **619 file** trong features; **7.697** dòng native; 16 workflow.
 - Lộ trình: **112** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
@@ -92,7 +92,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Quy mô mã nguồn | **1049** file Dart · **432.619** dòng trong `lib/` · **513** file `*_test.dart` |
 | Mã native tự viết | **429.302** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **649** key thông điệp trong `app_en.arb` |
-| Oracle CI (15 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `size_guard.yml` (ngân sách kích thước release) |
+| Oracle CI (16 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release) |
 | Đang nghẽn | Không còn nghẽn ở khâu **build**; một số thẻ chỉ chờ **nghiệm thu trên máy thật** của chủ dự án (thẻ Kanban tự ghi rõ) |
 
 **Quy ước ký hiệu trong tài liệu này:** ✅ đã xong, CI xanh · 🔄 đang làm · 📋 đã lên kế hoạch · 🚫 nghẽn.

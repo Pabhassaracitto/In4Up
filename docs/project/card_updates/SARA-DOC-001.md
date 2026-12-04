@@ -191,3 +191,40 @@ are included. Fresh Flutter CI pending for this implementation; no local SDK.
 Native source rect/focus/keyboard/voice/stacked-sheet QA/review, durable citations,
 text-mode selection and AI-generated semantic questions remain outside this slice.
 No release/version/schema/dependency/DSP/SRS changes or mandatory preview backend.
+
+
+### Source/study validation and target refresh
+
+Feature `088ee08` passed app runs **47414126533** and **47414163285**, both
+**success 6/6**, including new host/controller/widget tests in the complete Sara
+suite, full-app analysis, Rule 5 locale tests, PDF OCR/TTS/page-translation
+regressions and web build. Docs **47414126580/47414163421** also passed.
+
+251e advanced with the automatic Design guard in PR #287. Rebased onto
+`caa7e8b`, preserving that workflow and all prior palette changes; feature commit
+is now `7346a42`. README conflict resolution retains measured source/test/ADR
+counts and **16 workflows**. Verified that `lib/` and `test/` are byte-identical
+to the pre-rebase green tree. Fresh checks for this integrated head remain required.
+Local design lint, tab-palette/preview generators, glass lint, priority pack
+4450×8, README statistics, Dart WASM syntax and whitespace checks passed.
+
+The full legacy fallback generator still fails on the same **1064 stale reviewed
+overrides** previously reproduced on the base; no reviewed override was deleted
+and no check weakened. New chrome is supplied by the reviewed generated priority
+pack, including canonical English fallback. Native source rect/focus/keyboard/
+stacked-sheet/voice QA and review remain open; not a release acceptance claim.
+
+
+### Dictionary integration refresh
+
+Integrated-head `b71d175` subsequently passed app **47416595846/47416604189**,
+both success **6/6**; docs **47416595888/47416604200** and both new Design guard
+checks passed. Before landing, 251e advanced again with dictionary media work
+`c4456ab` and measured-stat follow-up `54a5d2e`. Rebased onto `54a5d2e` without
+changing Sara application/tests; retained the dictionary implementation and all
+six dictionary translation additions alongside the six new Sara entries.
+
+Renumbered the not-yet-integrated Sara ADR to **0081** because target now owns
+0080-dictionary-media-compatibility. Final generated pack is **4456 × 8**;
+README is recomputed against the combined tree. Source/study feature is now
+`5a56ace`; fresh combined checks are required. Native/review gates remain open.

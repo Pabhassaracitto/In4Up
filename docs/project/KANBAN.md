@@ -11376,3 +11376,7 @@ rename class công khai vì private identifier là library-scoped:
   không tự lưu, không AI chấm SRS. Câu hỏi không thêm schema lưu trữ.
 - Lịch sử:
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | tiếp nhận owner, triển khai ADR-0081 + source/review guards, UI native chrome 8 locale và host/widget/controller tests; CI mới pending, chưa QA thiết bị.
+
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | ADR-0081 source/study `088ee08`: app 47414126533/47414163285 success 6/6, docs 47414126580/47414163421 xanh. Rebase lên 251e `caa7e8b` → feature `7346a42`, giữ Design guard mới/16 workflow; app/test tree không đổi. Fresh integrated CI/review/device QA vẫn mở; PR #289.
+
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | source/study `b71d175`: app 47416595846/47416604189 success 6/6 + docs/design guards xanh. Target thêm dictionary media → rebase `54a5d2e`, giữ cả hai pack (4456×8), đổi ADR Sara 0080→0081 để không trùng ADR từ điển; chờ combined checks/native QA/review.

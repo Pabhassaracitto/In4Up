@@ -1,4 +1,7 @@
-import 'package:flutter/material.dart';
+// Rule 5 của repo: nhãn UI đi qua shim `Text` của `localized_material.dart`
+// (dịch lúc build theo locale), nên Material phải ẩn `Text` của nó —
+// để cả hai thì `Text` mơ hồ (ambiguous_import) và analyzer chặn build.
+import 'package:flutter/material.dart' hide Text;
 
 import '../../../core/language/localized_material.dart';
 import '../../../core/theme/app_colors.dart';

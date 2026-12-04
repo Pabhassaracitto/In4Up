@@ -2,6 +2,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
 import '../../../widgets/collapsible_action_bar.dart';
+import '../../../core/theme/tab_palette.dart';
 
 /// NHỚ-WORKSPACE-002 — header của workspace Nhớ, tách rõ hai tầng:
 ///
@@ -136,7 +137,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
         key: rememberPrimaryCtaKey,
         onPressed: widget.onOpenReview,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF4CAF50),
+          backgroundColor: AppColors.success,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           minimumSize: const Size(0, 36),
@@ -203,7 +204,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
                 minimumSize: const Size(0, 36),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 side: BorderSide(
-                  color: const Color(0xFF4CAF50).withValues(alpha: 0.4),
+                  color: AppColors.success.withValues(alpha: 0.4),
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -286,7 +287,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
           label: 'Word List',
           icon: Icons.format_list_bulleted,
           active: true,
-          activeColor: const Color(0xFF6C63FF),
+          activeColor: AppColors.jade,
           onPressed: widget.onOpenWordList,
         ),
         CollapsibleAction(
@@ -294,7 +295,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
           label: 'Timeline',
           icon: Icons.timeline,
           active: true,
-          activeColor: const Color(0xFF9C27B0),
+          activeColor: TabPalette.remember.color,
           onPressed: widget.onOpenTimeline,
         ),
         CollapsibleAction(
@@ -310,7 +311,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
           label: 'Word Map',
           icon: Icons.map_outlined,
           active: true,
-          activeColor: const Color(0xFF26C6DA),
+          activeColor: AppColors.jade,
           onPressed: widget.onOpenMap,
         ),
         // ── NHỚ-WORKSPACE-010 — tool liên quan tab Nhớ từng nằm sâu trong
@@ -322,7 +323,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
             label: context.uiText('Âm mục'),
             icon: Icons.menu_book_outlined,
             active: true,
-            activeColor: const Color(0xFF26C6DA),
+            activeColor: AppColors.jade,
             onPressed: widget.onOpenSoundList,
           ),
         if (widget.onOpenWordListStats != null)
@@ -340,7 +341,7 @@ class _RememberWorkspaceHeaderState extends State<RememberWorkspaceHeader> {
             label: context.uiText('Tam giác'),
             icon: Icons.change_history_rounded,
             active: true,
-            activeColor: const Color(0xFFFFA726),
+            activeColor: AppColors.warning,
             onPressed: widget.onOpenTriangle,
           ),
         if (widget.onOpenVenn != null)

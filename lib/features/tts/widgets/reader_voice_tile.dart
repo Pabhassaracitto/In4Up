@@ -431,7 +431,7 @@ class _EngineChoiceTile extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   if (selected)
-                    const Icon(
+                    Icon(
                       Icons.check_circle_rounded,
                       size: 19,
                       color: AppColors.accentRead,

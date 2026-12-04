@@ -14,7 +14,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 
 import 'youglish_config.dart';
 import 'youglish_view.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class YouGlishWidget extends StatelessWidget {
   const YouGlishWidget({
     super.key,
@@ -41,12 +41,12 @@ class YouGlishWidget extends StatelessWidget {
         color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFF6C63FF).withValues(alpha: 0.3),
+          color: TabPalette.read.color.withValues(alpha: 0.3),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6C63FF).withValues(alpha: 0.1),
+            color: TabPalette.read.color.withValues(alpha: 0.1),
             blurRadius: 20,
             offset: const Offset(0, 4),
           ),
@@ -58,7 +58,7 @@ class YouGlishWidget extends StatelessWidget {
         accent: accent,
         autoplay: autoPlay,
         radius: 16,
-        indicatorColor: const Color(0xFF6C63FF),
+        indicatorColor: TabPalette.read.color,
       ),
     );
   }

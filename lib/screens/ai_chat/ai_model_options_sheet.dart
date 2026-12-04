@@ -241,7 +241,7 @@ class _ProfileTile extends StatelessWidget {
       leading: Icon(
         selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
         size: 18,
-        color: selected ? const Color(0xFF4CAF50) : null,
+        color: selected ? AppColors.success : null,
       ),
       title: Text(
         context.uiText(

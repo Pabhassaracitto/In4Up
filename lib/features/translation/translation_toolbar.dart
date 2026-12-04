@@ -43,7 +43,7 @@ class TranslationToolbar extends StatelessWidget {
 
   const TranslationToolbar({
     super.key,
-    this.primaryColor = const Color(0xFF6C63FF),
+    this.primaryColor = AppColors.jade,
   });
 
   @override

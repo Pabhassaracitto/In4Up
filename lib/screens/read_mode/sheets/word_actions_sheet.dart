@@ -28,7 +28,7 @@ import '../../../services/ipa_resolver.dart';
 import '../../../widgets/ipa_source_chip.dart';
 import '../../../widgets/selection_save_sheet.dart';
 import '../../../widgets/unified_knowledge_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 void _openFullSave(
   BuildContext context, {
   required String text,
@@ -331,10 +331,10 @@ class _WordActionsContentState extends State<_WordActionsContent> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFF2196F3).withValues(alpha: 0.08),
+                color: TabPalette.read.color.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFF2196F3).withValues(alpha: 0.2),
+                  color: TabPalette.read.color.withValues(alpha: 0.2),
                 ),
               ),
               child: Column(
@@ -342,14 +342,14 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.menu_book,
-                          size: 14, color: Color(0xFF2196F3)),
+                      Icon(Icons.menu_book,
+                          size: 14, color: TabPalette.read.color),
                       const SizedBox(width: 6),
                       Text(
                         context.uiText(
                             'Từ điển MDX (${_dictEntries.length} kết quả)'),
-                        style: const TextStyle(
-                          color: Color(0xFF2196F3),
+                        style: TextStyle(
+                          color: TabPalette.read.color,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
@@ -493,9 +493,9 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                 icon: const Icon(Icons.hub_outlined, size: 18),
                 label: const Text('M\u1EDF h\u1ED3 s\u01A1 tri th\u1EE9c h\u1EE3p nh\u1EA5t'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF4CAF50),
+                  foregroundColor: AppColors.success,
                   side: BorderSide(
-                    color: const Color(0xFF4CAF50).withValues(alpha: 0.35),
+                    color: AppColors.success.withValues(alpha: 0.35),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
@@ -739,9 +739,9 @@ class _WordActionsContentState extends State<_WordActionsContent> {
               icon: const Icon(Icons.library_add_check, size: 18),
               label: const Text('L\u01B0u \u0111\u1EA7y \u0111\u1EE7 (ch\u1EE7 \u0111\u1EC1 \u00B7 ng\u00F4n ng\u1EEF)'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF9C27B0),
+                foregroundColor: TabPalette.read.color,
                 side: BorderSide(
-                  color: const Color(0xFF9C27B0).withValues(alpha: 0.45),
+                  color: TabPalette.read.color.withValues(alpha: 0.45),
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -767,9 +767,9 @@ class _WordActionsContentState extends State<_WordActionsContent> {
               icon: const Icon(Icons.playlist_add, size: 18),
               label: const Text('L\u01B0u c\u1EA3 d\u00F2ng (nh\u01B0 ch\u1EBF \u0111\u1ED9 kh\u00F4ng m\u00E0u)'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF26C6DA),
+                foregroundColor: TabPalette.read.color,
                 side: BorderSide(
-                  color: const Color(0xFF26C6DA).withValues(alpha: 0.45),
+                  color: TabPalette.read.color.withValues(alpha: 0.45),
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -958,9 +958,9 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
             icon: const Icon(Icons.bolt, size: 16),
             label: const Text('L\u01B0u nhanh'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF4CAF50),
+              foregroundColor: AppColors.success,
               side: const BorderSide(
-                  color: Color(0xFF4CAF50), width: 0.8),
+                  color: AppColors.success, width: 0.8),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
@@ -975,9 +975,9 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
             icon: const Icon(Icons.edit_note, size: 16),
             label: const Text('+ Ngh\u0129a'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF2196F3),
-              side: const BorderSide(
-                  color: Color(0xFF2196F3), width: 0.8),
+              foregroundColor: TabPalette.read.color,
+              side: BorderSide(
+                  color: TabPalette.read.color, width: 0.8),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
@@ -998,7 +998,7 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF2196F3),
+                color: TabPalette.read.color,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.check,
@@ -1046,8 +1046,8 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(
-                        color: Color(0xFF2196F3), width: 1.5),
+                    borderSide: BorderSide(
+                        color: TabPalette.read.color, width: 1.5),
                   ),
                 ),
                 onSubmitted: (_) =>
@@ -1093,8 +1093,8 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius:
                               BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                              color: Color(0xFF2196F3),
+                          borderSide: BorderSide(
+                              color: TabPalette.read.color,
                               width: 1.5),
                         ),
                       ),
@@ -1120,9 +1120,9 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
       icon: const Icon(Icons.add_location_alt, size: 16),
       label: const Text('+ Th\u00EAm ng\u1EEF c\u1EA3nh'),
       style: OutlinedButton.styleFrom(
-        foregroundColor: const Color(0xFFFFB300),
+        foregroundColor: AppColors.warning,
         side: const BorderSide(
-            color: Color(0xFFFFB300), width: 0.8),
+            color: AppColors.warning, width: 0.8),
         padding: const EdgeInsets.symmetric(vertical: 12),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12)),
@@ -1239,8 +1239,8 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.bookmark_added,
-                color: Color(0xFF4CAF50), size: 18),
+            Icon(Icons.bookmark_added,
+                color: AppColors.success, size: 18),
             const SizedBox(width: 8),
             Text(context.uiText(
                 '"$word" \u0111\u00E3 l\u01B0u v\u00E0o Wordlist')),

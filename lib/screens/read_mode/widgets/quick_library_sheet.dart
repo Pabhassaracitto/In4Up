@@ -20,7 +20,7 @@ import '../models/recent_file.dart';
 import '../services/recent_files_service.dart';
 import 'cloud_picker_sheet.dart';
 import 'library_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class QuickLibrarySheet extends StatefulWidget {
   const QuickLibrarySheet({super.key});
 
@@ -280,11 +280,11 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
   // ── Body ─────────────────────────────────────────────────────
   Widget _buildBody() {
     if (_isLoading) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 32),
         child: Center(
           child: CircularProgressIndicator(
-            color: Color(0xFF2196F3),
+            color: TabPalette.read.color,
             strokeWidth: 2,
           ),
         ),
@@ -351,19 +351,19 @@ class _QuickLibrarySheetState extends State<QuickLibrarySheet> {
                       color: Color(0xFF1565C0).withValues(alpha: 0.4),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         Icons.grid_view_rounded,
-                        color: Color(0xFF2196F3),
+                        color: TabPalette.read.color,
                         size: 16,
                       ),
                       SizedBox(width: 6),
                       Text(
                         'Xem tất cả',
                         style: TextStyle(
-                          color: Color(0xFF2196F3),
+                          color: TabPalette.read.color,
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
                         ),
@@ -506,11 +506,11 @@ class _QuickFileRow extends StatelessWidget {
   Color get _typeColor {
     switch (file.type) {
       case RecentFileType.localPdf:
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
       case RecentFileType.cloud:
-        return const Color(0xFF2196F3);
+        return TabPalette.read.color;
       case RecentFileType.localText:
-        return const Color(0xFF4CAF50);
+        return AppColors.success;
     }
   }
 }
@@ -555,8 +555,8 @@ class _CircularProgress extends StatelessWidget {
 
   Color get _progressColor {
     if (value >= 1.0) return Colors.green;
-    if (value > 0.5) return const Color(0xFF2196F3);
-    if (value > 0) return const Color(0xFFFF9800);
+    if (value > 0.5) return TabPalette.read.color;
+    if (value > 0) return AppColors.warning;
     return Colors.white38;
   }
 }

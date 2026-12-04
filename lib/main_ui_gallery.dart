@@ -31,7 +31,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:in4up/core/language/localized_material.dart';
 
 import 'core/language/app_ui_translations.dart';
+import 'core/theme/app_colors.dart';
+import 'core/theme/app_glass.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/design_tokens.dart';
+import 'core/theme/tab_palette.dart';
 import 'screens/read_mode/widgets/read_settings_group.dart';
 
 import 'features/grammar/models/grammar_category.dart';
@@ -240,8 +244,12 @@ class DesignTokenSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _H('Bảng màu — 3 bậc nền, 3 mức chữ, 1 điểm nhấn'),
+        _H('Bảng màu — 3 bậc nền, 3 mức chữ, 5 màu tab + jade'),
         _SurfaceLadder(),
+        const SizedBox(height: 20),
+
+        _H('Phân màu 5 tab — một họ OKLCH, không phải năm thương hiệu'),
+        const _TabPaletteSwatches(),
         const SizedBox(height: 20),
 
         _H('Chữ trên nền — đo thật, không ước lượng'),
@@ -319,6 +327,86 @@ class _H extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
           ),
+        ),
+      );
+}
+
+/// Năm tab — nhìn là thấy ngay chúng cùng một họ: cùng chroma, cùng độ
+/// tương phản, chỉ khác hue. Cột thứ ba là màu tab pha 45% jade — màu dùng
+/// cho vân gương/quầng sáng, tức "chất Sara" trên bề mặt của tab.
+class _TabPaletteSwatches extends StatelessWidget {
+  const _TabPaletteSwatches();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final t in TabPalette.all)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: DesignTokens.surfaceRaised.color,
+              borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                _TabDot(t.color),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 78,
+                  child: Text(
+                    t.name,
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary),
+                  ),
+                ),
+                _TabDot(t.glow),
+                const SizedBox(width: 10),
+                _TabDot(AppGlassTokens.saraBlend(t.color)),
+                const Spacer(),
+                Text(
+                  '${t.contrastWith(DesignTokens.surfaceOverlay.color).toStringAsFixed(2)}:1',
+                  style: const TextStyle(
+                      fontSize: 11, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            _TabDot(AppColors.jade),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text(
+                'jade — của Sara, không của tab nào. Pha 45% vào cột giữa.',
+                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _TabDot extends StatelessWidget {
+  const _TabDot(this.color);
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: AppColors.borderSubtle),
         ),
       );
 }

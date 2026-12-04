@@ -9,7 +9,7 @@ import '../services/dict_list_order.dart';
 import '../services/dict_storage_size.dart';
 import '../services/dictionary_service.dart';
 import 'dict_pack_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Màn hình quản lý từ điển đã import (I4U18-DICT-001):
 /// - Import THƯ MỤC hoặc NHIỀU FILE (set .mdx + .mdd + .css/asset).
 /// - Hai chế độ rõ: **Liên kết** (index, không copy dữ liệu lớn) và
@@ -159,7 +159,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
             '${context.uiText('Đã import:')} $names [$modeText]$missing$stray',
           ),
           backgroundColor: outcome.missingParts.isEmpty
-              ? const Color(0xFF4CAF50)
+              ? AppColors.success
               : const Color(0xFFF9A825),
           duration: const Duration(seconds: 5),
           action: outcome.needsReselect
@@ -178,7 +178,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
             '${context.uiText('Import thất bại')}: '
             '${context.uiText(outcome.error ?? '')}',
           ),
-          backgroundColor: const Color(0xFFEF5350),
+          backgroundColor: AppColors.danger,
           duration: const Duration(seconds: 5),
           action: outcome.needsReselect
               ? SnackBarAction(
@@ -204,7 +204,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
               : 'Không tìm thấy bộ từ điển này trong nguồn đã chọn.',
         )),
         backgroundColor: restored
-            ? const Color(0xFF4CAF50)
+            ? AppColors.success
             : const Color(0xFFF9A825),
       ),
     );
@@ -230,7 +230,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF5350)),
+                backgroundColor: AppColors.danger),
             child: Text(ctx.uiText('Xoá')),
           ),
         ],
@@ -252,7 +252,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
         title: Text(context.uiText('Quản lý từ điển'),
             style: const TextStyle(fontWeight: FontWeight.bold)),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF2196F3)),
+          icon: Icon(Icons.arrow_back, color: TabPalette.read.color),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -260,8 +260,8 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
           // người dùng tự tìm file .mdx/.mdd trên mạng.
           IconButton(
             tooltip: context.uiText('Tải bộ từ điển'),
-            icon: const Icon(Icons.cloud_download_outlined,
-                color: Color(0xFF2196F3)),
+            icon: Icon(Icons.cloud_download_outlined,
+                color: TabPalette.read.color),
             onPressed: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const DictPackScreen()),
@@ -284,7 +284,7 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF2196F3),
+                    backgroundColor: TabPalette.read.color,
                   ),
                   onPressed: () => _import(folder: true),
                   icon: const Icon(Icons.folder_open, color: Colors.white),
@@ -295,14 +295,14 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF2196F3)),
+                    side: BorderSide(color: TabPalette.read.color),
                   ),
                   onPressed: () => _import(folder: false),
-                  icon: const Icon(Icons.insert_drive_file,
-                      color: Color(0xFF2196F3)),
+                  icon: Icon(Icons.insert_drive_file,
+                      color: TabPalette.read.color),
                   label: Text(
                     context.uiText('Import file'),
-                    style: const TextStyle(color: Color(0xFF2196F3)),
+                    style: TextStyle(color: TabPalette.read.color),
                   ),
                 ),
               ),
@@ -460,7 +460,7 @@ class _ModeOption extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: const Color(0xFF2196F3), size: 22),
+            Icon(icon, color: TabPalette.read.color, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -540,12 +540,12 @@ class _DictCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2196F3).withValues(alpha: 0.15),
+                  color: TabPalette.read.color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   dict.isLinked ? Icons.link : Icons.menu_book,
-                  color: const Color(0xFF2196F3),
+                  color: TabPalette.read.color,
                   size: 24,
                 ),
               ),
@@ -574,11 +574,11 @@ class _DictCard extends StatelessWidget {
               Switch(
                 value: dict.enabled,
                 onChanged: onToggle,
-                activeThumbColor: const Color(0xFF2196F3),
+                activeThumbColor: TabPalette.read.color,
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline,
-                    color: Color(0xFFEF5350), size: 20),
+                icon: Icon(Icons.delete_outline,
+                    color: AppColors.danger, size: 20),
                 onPressed: onDelete,
               ),
             ],

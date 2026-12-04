@@ -125,7 +125,7 @@ class SttModelSettingsScreen extends StatelessWidget {
                     color: AppColors.accentPrimary.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.dns_rounded,
                     color: AppColors.accentPrimary,
                   ),
@@ -149,7 +149,7 @@ class SttModelSettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right_rounded,
                   color: AppColors.textSecondary,
                 ),

@@ -18,7 +18,7 @@ import 'package:in4up/core/theme/app_glass.dart';
 import '../../../features/ocr/ocr_service.dart';
 import '../../../features/pdf_reader/services/pdf_text_layer_probe.dart';
 import '../services/unified_read_import_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Hành động người dùng chọn trên [PdfImportIntentSheet].
 enum PdfChosenAction {
   /// Mở trình xem trang PDF cố định (`PdfReaderScreen`).
@@ -146,12 +146,12 @@ class _PdfImportIntentSheetState extends State<PdfImportIntentSheet> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEF5350).withValues(alpha: 0.16),
+                      color: AppColors.danger.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.picture_as_pdf_rounded,
-                      color: Color(0xFFEF5350),
+                      color: AppColors.danger,
                       size: 22,
                     ),
                   ),
@@ -207,7 +207,7 @@ class _PdfImportIntentSheetState extends State<PdfImportIntentSheet> {
                     _StatusBadge(
                       icon: Icons.document_scanner_outlined,
                       label: context.uiText('Bản chụp scan (chưa có lớp chữ)'),
-                      color: const Color(0xFFFFB300),
+                      color: AppColors.warning,
                     ),
                 ],
               ),
@@ -217,7 +217,7 @@ class _PdfImportIntentSheetState extends State<PdfImportIntentSheet> {
               _IntentOptionCard(
                 tapKey: const Key('pdf-intent-open-viewer'),
                 icon: Icons.menu_book_rounded,
-                color: const Color(0xFFEF5350),
+                color: AppColors.danger,
                 title: context.uiText('Mở nguyên bản trang PDF'),
                 subtitle: context.uiText(
                   'Giữ nguyên bố cục dàn trang, mục lục, phóng to và ghi chú trực tiếp',
@@ -231,7 +231,7 @@ class _PdfImportIntentSheetState extends State<PdfImportIntentSheet> {
                 _IntentOptionCard(
                   tapKey: const Key('pdf-intent-extract-read'),
                   icon: Icons.auto_awesome_rounded,
-                  color: const Color(0xFF2196F3),
+                  color: TabPalette.read.color,
                   title: context.uiText('Trích xuất sang Văn bản học sâu'),
                   subtitle: context.uiText(
                     'Tách dòng thông minh, tô màu từ vựng, hiện IPA và dịch song ngữ',
@@ -242,7 +242,7 @@ class _PdfImportIntentSheetState extends State<PdfImportIntentSheet> {
                 _IntentOptionCard(
                   tapKey: const Key('pdf-intent-ocr-read'),
                   icon: Icons.document_scanner_rounded,
-                  color: const Color(0xFF26C6DA),
+                  color: TabPalette.read.color,
                   title: context.uiText('Quét OCR sang Văn bản học sâu'),
                   subtitle: context.uiText(
                     'Nhận dạng chữ từ trang ảnh scan để dịch song ngữ và tra từ',
@@ -278,7 +278,7 @@ class _PdfImportIntentSheetState extends State<PdfImportIntentSheet> {
                         children: [
                           Checkbox(
                             value: _rememberChoice,
-                            activeColor: const Color(0xFF2196F3),
+                            activeColor: TabPalette.read.color,
                             onChanged: (val) {
                               setState(() => _rememberChoice = val ?? false);
                             },

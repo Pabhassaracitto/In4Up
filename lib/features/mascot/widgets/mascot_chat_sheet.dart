@@ -741,9 +741,9 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
       builder: (context, _) {
         final phase = loop.phase;
         final accent = switch (phase) {
-          MascotVoicePhase.thinking => const Color(0xFFFFB74D),
+          MascotVoicePhase.thinking => AppColors.warning,
           MascotVoicePhase.speaking => const Color(0xFF64B5F6),
-          MascotVoicePhase.unavailable => const Color(0xFFEF5350),
+          MascotVoicePhase.unavailable => AppColors.danger,
           _ => Colors.white.withValues(alpha: 0.7),
         };
         final tooltip = switch (phase) {
@@ -829,8 +829,8 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                     minHeight: AppSpacing.minTouchTarget,
                   ),
                   onPressed: () => context.read<MascotController>().stop(),
-                  icon: const Icon(Icons.stop_circle_outlined,
-                      color: Color(0xFFEF5350), size: 26),
+                  icon: Icon(Icons.stop_circle_outlined,
+                      color: AppColors.danger, size: 26),
                 )
               else
                 IconButton(
@@ -1100,10 +1100,10 @@ class _MascotQuizCardState extends State<MascotQuizCard> {
       margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFB74D).withValues(alpha: 0.07),
+        color: AppColors.warning.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFFFB74D).withValues(alpha: 0.35),
+          color: AppColors.warning.withValues(alpha: 0.35),
         ),
       ),
       child: _finished ? _buildSummary(context) : _buildQuestion(context),
@@ -1150,12 +1150,12 @@ class _MascotQuizCardState extends State<MascotQuizCard> {
       children: [
         Row(
           children: [
-            const Icon(Icons.quiz_outlined, size: 16, color: Color(0xFFFFB74D)),
+            Icon(Icons.quiz_outlined, size: 16, color: AppColors.warning),
             const SizedBox(width: 6),
             Text(
               context.uiText('Từ này nghĩa là gì?'),
               style: const TextStyle(
-                color: Color(0xFFFFB74D),
+                color: AppColors.warning,
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
               ),
@@ -1228,8 +1228,8 @@ class _MascotQuizCardState extends State<MascotQuizCard> {
                 grade.correct ? Icons.check_circle_outline : Icons.cancel_outlined,
                 size: 16,
                 color: grade.correct
-                    ? const Color(0xFF4CAF50)
-                    : const Color(0xFFEF5350),
+                    ? AppColors.success
+                    : AppColors.danger,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1241,8 +1241,8 @@ class _MascotQuizCardState extends State<MascotQuizCard> {
                           .replaceAll('{m}', _current.meaning),
                   style: TextStyle(
                     color: grade.correct
-                        ? const Color(0xFF4CAF50)
-                        : const Color(0xFFEF5350),
+                        ? AppColors.success
+                        : AppColors.danger,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1378,9 +1378,9 @@ class _VoiceBannerState extends State<_VoiceBanner> {
         if (!visible) return const SizedBox.shrink();
         final accent = switch (phase) {
           MascotVoicePhase.listening => _kJade,
-          MascotVoicePhase.thinking => const Color(0xFFFFB74D),
+          MascotVoicePhase.thinking => AppColors.warning,
           MascotVoicePhase.speaking => const Color(0xFF64B5F6),
-          MascotVoicePhase.unavailable => const Color(0xFFEF5350),
+          MascotVoicePhase.unavailable => AppColors.danger,
           // Idle: banner không bao giờ hiện (guard !visible phía trên) —
           // màu placeholder để switch đầy đủ, analyzer bắt buộc exhaustive.
           MascotVoicePhase.idle => _kJade,

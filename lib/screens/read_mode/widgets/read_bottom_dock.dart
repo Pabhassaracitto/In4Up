@@ -46,7 +46,7 @@ import 'read_display_controls.dart';
 import 'read_text_action_hooks.dart';
 import 'read_top_bar.dart';
 import 'smart_playback_bar.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ReadBottomDock extends StatelessWidget {
   const ReadBottomDock({
     super.key,
@@ -125,8 +125,8 @@ class ReadBottomDock extends StatelessWidget {
               backgroundColor: Colors.white.withValues(alpha: 0.05),
               valueColor: AlwaysStoppedAnimation<Color>(
                 Color.lerp(
-                  const Color(0xFF2196F3),
-                  const Color(0xFF4CAF50),
+                  TabPalette.read.color,
+                  AppColors.success,
                   controller.readingProgress,
                 )!,
               ),
@@ -312,12 +312,12 @@ class _PlaySplitPill extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
       decoration: BoxDecoration(
         color: playing
-            ? const Color(0xFF6C63FF).withValues(alpha: 0.24)
-            : const Color(0xFF6C63FF).withValues(alpha: 0.13),
+            ? TabPalette.read.color.withValues(alpha: 0.24)
+            : TabPalette.read.color.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: (playing || audioPanelOpen)
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.55)
+              ? TabPalette.read.color.withValues(alpha: 0.55)
               : Colors.white.withValues(alpha: 0.08),
         ),
       ),
@@ -598,12 +598,12 @@ class _PanelTab extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
+              ? TabPalette.read.color.withValues(alpha: 0.18)
               : Colors.white.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: selected
-                ? const Color(0xFF6C63FF)
+                ? TabPalette.read.color
                 : Colors.white.withValues(alpha: 0.06),
           ),
         ),
@@ -1185,12 +1185,12 @@ class _DockIcon extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.20)
+                ? TabPalette.read.color.withValues(alpha: 0.20)
                 : Colors.white.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: active
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                  ? TabPalette.read.color.withValues(alpha: 0.45)
                   : Colors.white.withValues(alpha: 0.05),
             ),
           ),

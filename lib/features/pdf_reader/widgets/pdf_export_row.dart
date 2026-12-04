@@ -122,7 +122,7 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
               Text(
                 dialogContext.uiText(matchKey),
                 style: TextStyle(
-                  color: const Color(0xFFFFB74D),
+                  color: AppColors.warning,
                   fontSize: 12.5,
                   height: 1.35,
                 ),

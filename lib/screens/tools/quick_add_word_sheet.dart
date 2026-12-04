@@ -133,7 +133,7 @@ class _QuickAddWordSheetState extends State<QuickAddWordSheet> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(context.uiText('Chưa lưu được từ này')),
-          backgroundColor: const Color(0xFF7F1D1D),
+          backgroundColor: AppColors.danger,
           behavior: SnackBarBehavior.floating,
         ),
       );

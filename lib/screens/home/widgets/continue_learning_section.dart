@@ -67,7 +67,7 @@ List<ContinueLearningEntry> buildContinueLearningEntries({
     entries.add(ContinueLearningEntry(
       key: continueListeningTileKey,
       icon: Icons.headphones,
-      color: const Color(0xFF6C63FF),
+      color: AppColors.jade,
       title: 'Bài nghe đang dở',
       subtitle: listening,
       onTap: onResumeListening,
@@ -79,7 +79,7 @@ List<ContinueLearningEntry> buildContinueLearningEntries({
     entries.add(ContinueLearningEntry(
       key: continueReadingTileKey,
       icon: Icons.menu_book,
-      color: const Color(0xFF2196F3),
+      color: AppColors.jade,
       title: 'Văn bản đang đọc',
       subtitle: reading,
       onTap: onResumeReading,
@@ -90,7 +90,7 @@ List<ContinueLearningEntry> buildContinueLearningEntries({
     entries.add(ContinueLearningEntry(
       key: continueDueWordsTileKey,
       icon: Icons.psychology,
-      color: const Color(0xFF4CAF50),
+      color: AppColors.success,
       title: 'Từ đến hạn ôn',
       subtitle: 'Ôn ngay để giữ nhịp ghi nhớ',
       badge: '$dueWordCount',

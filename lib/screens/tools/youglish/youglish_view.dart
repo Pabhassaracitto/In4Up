@@ -39,9 +39,9 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 import 'package:webview_win_floating/webview_win_floating.dart';
 
 import 'youglish_config.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class YouGlishView extends StatefulWidget {
-  const YouGlishView({
+  YouGlishView({
     super.key,
     required this.word,
     this.language = YouGlishLanguage.english,
@@ -50,13 +50,13 @@ class YouGlishView extends StatefulWidget {
     this.height,
     this.radius = 16,
     this.webBackgroundColor = Colors.transparent,
-    this.indicatorColor = const Color(0xFF6C63FF),
+    Color? indicatorColor,
     this.loadingMessage,
     this.claimGestures = false,
     this.reloadToken = 0,
     this.onLoadError,
     this.onLoaded,
-  });
+  }) : indicatorColor = indicatorColor ?? TabPalette.read.color;
 
   final String word;
   final YouGlishLanguage language;

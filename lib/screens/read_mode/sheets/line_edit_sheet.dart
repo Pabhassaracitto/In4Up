@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../../providers/text_provider.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class LineEditSheet {
   LineEditSheet._();
 
@@ -176,14 +176,14 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Color(0xFF2196F3).withValues(alpha: 0.15),
+                      color: TabPalette.read.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       context.uiText('Dòng ${widget.lineIndex + 1}'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF2196F3),
+                        color: TabPalette.read.color,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -223,7 +223,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                 focusNode: _contentFocus,
                 nextFocus: _translationFocus,
                 hintText: context.uiText('Nhập nội dung dòng...'),
-                accentColor: const Color(0xFF2196F3),
+                accentColor: TabPalette.read.color,
               ),
 
               const SizedBox(height: 12),
@@ -233,14 +233,14 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                 icon: Icons.translate,
                 label: 'Bản dịch',
                 hint: 'Tuỳ chọn · Enter để tách theo dòng gốc',
-                color: Color(0xFF4CAF50),
+                color: AppColors.success,
               ),
               const SizedBox(height: 6),
               _EditField(
                 controller: _translationCtrl,
                 focusNode: _translationFocus,
                 hintText: context.uiText('Nhập bản dịch... (bỏ trống nếu không cần)'),
-                accentColor: const Color(0xFF4CAF50),
+                accentColor: AppColors.success,
               ),
 
               const SizedBox(height: 6),
@@ -311,7 +311,7 @@ class _LineEditSheetState extends State<_LineEditSheet> {
                       icon: const Icon(Icons.check, size: 16),
                       label: const Text('Lưu'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2196F3),
+                        backgroundColor: TabPalette.read.color,
                         disabledBackgroundColor: AppColors.textMuted,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),

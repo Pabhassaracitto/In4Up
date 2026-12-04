@@ -1,7 +1,7 @@
 // lib/screens/memory_mode/models/memory_stage.dart
 
 import 'package:flutter/material.dart';
-
+import '../../../core/theme/app_colors.dart';
 enum MemoryStage {
   seed,
   sprout,
@@ -104,7 +104,7 @@ extension MemoryStageExtension on MemoryStage {
       case MemoryStage.seed:
         return const Color(0xFFFF6B6B);
       case MemoryStage.sprout:
-        return const Color(0xFFFFB74D);
+        return AppColors.warning;
       case MemoryStage.tree:
         return const Color(0xFFFFEE58);
       case MemoryStage.branch:
@@ -119,17 +119,20 @@ extension MemoryStageExtension on MemoryStage {
   Color get backgroundColor {
     switch (this) {
       case MemoryStage.seed:
-        return const Color(0xFFFF5252).withValues(alpha: 0.20);
+        return AppColors.danger.withValues(alpha: 0.20);
       case MemoryStage.sprout:
-        return const Color(0xFFFF9800).withValues(alpha: 0.15);
+        return AppColors.warning.withValues(alpha: 0.15);
+      // Bốn bậc NỞ: hạt → mầm → nụ → hoa. Một dãy ấm dần, không phải bốn
+      // màu rời (GLASS-TAB-001). `#FFEB3B` cũ chroma 0.18 và quá chói cho
+      // một nền 10%.
       case MemoryStage.tree:
-        return const Color(0xFFFFEB3B).withValues(alpha: 0.10);
+        return AppColors.categoryPhoneme.withValues(alpha: 0.12);
       case MemoryStage.branch:
-        return const Color(0xFF4CAF50).withValues(alpha: 0.10);
+        return AppColors.categoryVideo.withValues(alpha: 0.12);
       case MemoryStage.bud:
-        return const Color(0xFF2196F3).withValues(alpha: 0.08);
+        return AppColors.warning.withValues(alpha: 0.10);
       case MemoryStage.bloom:
-        return const Color(0xFF9C27B0).withValues(alpha: 0.08);
+        return AppColors.categoryGrammar.withValues(alpha: 0.10);
     }
   }
 

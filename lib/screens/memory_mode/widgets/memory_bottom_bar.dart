@@ -49,7 +49,7 @@ class MemoryBottomBar extends StatelessWidget {
               _ReviewModeButton(
                 icon: Icons.water_drop,
                 label: 'SRS',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 count: stats.dueToday,
                 onTap: () {
                   HapticFeedback.mediumImpact();
@@ -60,7 +60,7 @@ class MemoryBottomBar extends StatelessWidget {
               _ReviewModeButton(
                 icon: Icons.local_fire_department,
                 label: 'Nhồi',
-                color: const Color(0xFFFF9800),
+                color: AppColors.warning,
                 onTap: () {
                   HapticFeedback.mediumImpact();
                   controller.startReview(mode: ReviewMode.cram, maxCards: 20);
@@ -70,7 +70,7 @@ class MemoryBottomBar extends StatelessWidget {
               _ReviewModeButton(
                 icon: Icons.warning_amber,
                 label: 'Khó',
-                color: const Color(0xFFF44336),
+                color: AppColors.danger,
                 onTap: () {
                   HapticFeedback.mediumImpact();
                   controller.startReview(mode: ReviewMode.difficult);

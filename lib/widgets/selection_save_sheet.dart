@@ -508,11 +508,11 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
                             ),
                           ),
                           selected: _selectedTopic == t,
-                          selectedColor: const Color(0xFFFF9800),
+                          selectedColor: AppColors.warning,
                           backgroundColor: Colors.white.withValues(alpha: 0.04),
                           side: BorderSide(
                             color: _selectedTopic == t
-                                ? const Color(0xFFFF9800)
+                                ? AppColors.warning
                                 : Colors.white.withValues(alpha: 0.1),
                           ),
                           onSelected: (value) => setState(() {
@@ -545,7 +545,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(9),
-                  borderSide: const BorderSide(color: Color(0xFFFF9800)),
+                  borderSide: const BorderSide(color: AppColors.warning),
                 ),
               ),
               onSubmitted: (value) {

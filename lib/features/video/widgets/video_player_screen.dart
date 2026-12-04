@@ -81,7 +81,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   bool _resumed = false;
   Timer? _saveTimer;
 
-  static const _accent = Color(0xFF9C27B0);
+  static const _accent = AppColors.categoryVideo;
 
   @override
   void initState() {

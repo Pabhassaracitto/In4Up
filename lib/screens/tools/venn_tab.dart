@@ -10,7 +10,7 @@ import '../../providers/vocabulary_provider.dart';
 import '../../services/storage_service.dart';
 import 'vocabulary_six_skill_view.dart';
 import '../../widgets/word_detail_sheet.dart';
-
+import '../../core/theme/app_colors.dart';
 class VennTab extends StatefulWidget {
   /// Optional seams for testing the persisted view preference.
   final bool Function()? readSixSkillMode;
@@ -470,7 +470,7 @@ class _VennTabState extends State<VennTab> {
                 child: CircleAvatar(
                   key: const Key('venn_drag_badge'),
                   radius: 12,
-                  backgroundColor: const Color(0xFF6C63FF),
+                  backgroundColor: AppColors.jade,
                   child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ),
@@ -624,7 +624,7 @@ class _VennPainter extends CustomPainter {
     final circles = [
       (center + Offset(0, -size * 0.20), const Color(0xFF42A5F5)),
       (center + Offset(-size * 0.18, size * 0.12), const Color(0xFF66BB6A)),
-      (center + Offset(size * 0.18, size * 0.12), const Color(0xFFEF5350)),
+      (center + Offset(size * 0.18, size * 0.12), AppColors.danger),
     ];
     for (final circle in circles) {
       canvas.drawCircle(circle.$1, radius, Paint()..color = circle.$2.withValues(alpha: 0.14));

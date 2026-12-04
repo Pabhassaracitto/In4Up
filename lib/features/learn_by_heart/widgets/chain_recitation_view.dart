@@ -4,7 +4,8 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import '../controllers/chain_recitation_controller.dart';
 import '../models/learn_by_heart_item.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class ChainRecitationView extends StatefulWidget {
   final LearnByHeartItem item;
   final VoidCallback? onCompleted;
@@ -74,7 +75,7 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.link_rounded, color: Color(0xFFFFD54F), size: 18),
+                  Icon(Icons.link_rounded, color: AppColors.warning, size: 18),
                   const SizedBox(width: 8),
                   Text(
                     context.uiText('Mối nối liên hoàn (Xích kệ ngôn ${stepIdx + 1}/$total)'),
@@ -88,7 +89,7 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
                   Text(
                     context.uiText('${((stepIdx + 1) / total * 100).round()}%'),
                     style: const TextStyle(
-                      color: Color(0xFFFFD54F),
+                      color: AppColors.warning,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -105,7 +106,7 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
               decoration: BoxDecoration(
                 color: const Color(0xFF1E1B4B).withValues(alpha: 0.6),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF6C63FF).withValues(alpha: 0.3)),
+                border: Border.all(color: TabPalette.remember.color.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,13 +116,13 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6C63FF).withValues(alpha: 0.3),
+                          color: TabPalette.remember.color.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           context.uiText('CÂU MỒI DẪN DẮT (DÒNG ${stepIdx + 1})'),
-                          style: const TextStyle(
-                            color: Color(0xFFB388FF),
+                          style: TextStyle(
+                            color: TabPalette.remember.color,
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.8,
@@ -135,7 +136,7 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
                     Text(
                       step.primePaliPrompt!,
                       style: const TextStyle(
-                        color: Color(0xFFFFD54F),
+                        color: AppColors.warning,
                         fontSize: 13.5,
                         fontStyle: FontStyle.italic,
                       ),
@@ -163,7 +164,7 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
                 color: const Color(0xFF0F172A),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isRevealed ? const Color(0xFF4CAF50).withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.08),
+                  color: isRevealed ? TabPalette.remember.color.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.08),
                 ),
               ),
               child: Column(
@@ -174,13 +175,13 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: (isRevealed ? const Color(0xFF4CAF50) : const Color(0xFFFF9800)).withValues(alpha: 0.2),
+                          color: (isRevealed ? TabPalette.remember.color : AppColors.warning).withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           context.uiText('CÂU CẦN ĐỌC TIẾP (DÒNG ${stepIdx + 2})'),
                           style: TextStyle(
-                            color: isRevealed ? const Color(0xFF81C784) : const Color(0xFFFFB74D),
+                            color: isRevealed ? const Color(0xFF81C784) : AppColors.warning,
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.8,
@@ -195,7 +196,7 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
                       Text(
                         step.targetPaliLine!,
                         style: const TextStyle(
-                          color: Color(0xFFFFD54F),
+                          color: AppColors.warning,
                           fontSize: 13.5,
                           fontStyle: FontStyle.italic,
                         ),
@@ -240,8 +241,8 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
                       icon: const Icon(Icons.visibility_rounded, size: 18),
                       label: const Text('Xem câu tiếp theo'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFB388FF),
-                        side: const BorderSide(color: Color(0xFF6C63FF)),
+                        foregroundColor: TabPalette.remember.color,
+                        side: BorderSide(color: TabPalette.remember.color),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -254,7 +255,7 @@ class _ChainRecitationViewState extends State<ChainRecitationView> {
                       icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
                       label: Text(stepIdx < total - 1 ? 'Thuộc câu nối → Sang mối tiếp' : 'Hoàn tất xích kệ ngôn! 🎉'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4CAF50),
+                        backgroundColor: TabPalette.remember.color,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

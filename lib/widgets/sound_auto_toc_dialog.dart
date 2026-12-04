@@ -62,7 +62,7 @@ Future<void> runSoundAutoToc(
           'bạn có thể dùng app bình thường (xem bong bóng ở đầu màn hình).'),
       behavior: SnackBarBehavior.floating,
       duration: const Duration(milliseconds: 2600),
-      backgroundColor: const Color(0xFF26C6DA),
+      backgroundColor: AppColors.jade,
     ));
 }
 
@@ -148,9 +148,9 @@ Future<_AutoTocSelection?> _showModeDialog(
                     contentPadding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(color: Color(0xFF26C6DA), width: 1),
+                      side: const BorderSide(color: AppColors.jade, width: 1),
                     ),
-                    leading: const Icon(Icons.auto_awesome, color: Color(0xFF26C6DA)),
+                    leading: Icon(Icons.auto_awesome, color: AppColors.jade),
                     title: const Text(
                       'VAD + Whisper (khuyên dùng)',
                       style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
@@ -194,7 +194,7 @@ Future<_AutoTocSelection?> _showModeDialog(
                       borderRadius: BorderRadius.circular(12),
                       side: const BorderSide(color: Colors.white12),
                     ),
-                    leading: const Icon(Icons.bolt, color: Color(0xFFFFB300)),
+                    leading: Icon(Icons.bolt, color: AppColors.warning),
                     title: const Text(
                       'Chỉ VAD (nhanh, không cần tải)',
                       style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
@@ -212,7 +212,7 @@ Future<_AutoTocSelection?> _showModeDialog(
                   // ── Preview mini-waveform + ranh giới cắt ──
                   Row(
                     children: [
-                      const Icon(Icons.graphic_eq, color: Color(0xFF26C6DA), size: 16),
+                      Icon(Icons.graphic_eq, color: AppColors.jade, size: 16),
                       const SizedBox(width: 6),
                       const Text(
                         'Xem trước các đoạn sẽ cắt',
@@ -286,7 +286,7 @@ Future<_AutoTocSelection?> _showModeDialog(
                     min: 0.4,
                     max: 2.5,
                     divisions: 21,
-                    activeColor: const Color(0xFF26C6DA),
+                    activeColor: AppColors.jade,
                     inactiveColor: const Color(0xFF2A3050),
                     onChanged: (v) =>
                         setDialogState(() => vad = vad.copyWith(minSilenceSec: v)),
@@ -302,7 +302,7 @@ Future<_AutoTocSelection?> _showModeDialog(
                     min: 2,
                     max: 20,
                     divisions: 18,
-                    activeColor: const Color(0xFF26C6DA),
+                    activeColor: AppColors.jade,
                     inactiveColor: const Color(0xFF2A3050),
                     onChanged: (v) =>
                         setDialogState(() => vad = vad.copyWith(minSegmentSec: v)),
@@ -385,9 +385,9 @@ class _VadPreviewPainter extends CustomPainter {
     if (peaks.isEmpty || durationMs <= 0) return;
 
     final barPaint = Paint()
-      ..color = const Color(0xFF26C6DA).withValues(alpha: 0.55);
+      ..color = AppColors.jade.withValues(alpha: 0.55);
     final boundPaint = Paint()
-      ..color = const Color(0xFFFFB300)
+      ..color = AppColors.warning
       ..strokeWidth = 1.6;
 
     final slot = size.width / peaks.length;
@@ -433,7 +433,7 @@ Widget _langChip(String label, bool selected, VoidCallback onTap) {
   return ChoiceChip(
     selected: selected,
     label: Text(label, style: const TextStyle(fontSize: 12)),
-    selectedColor: const Color(0xFF26C6DA),
+    selectedColor: AppColors.jade,
     backgroundColor: const Color(0xFF2A3050),
     labelStyle: TextStyle(
       color: selected ? Colors.black : Colors.white70,
@@ -449,7 +449,7 @@ Widget _vadPresetChip(String label, bool selected, VoidCallback onTap) {
   return ChoiceChip(
     selected: selected,
     label: Text(label, style: const TextStyle(fontSize: 12)),
-    selectedColor: const Color(0xFF26C6DA),
+    selectedColor: AppColors.jade,
     backgroundColor: const Color(0xFF2A3050),
     labelStyle: TextStyle(
       color: selected ? Colors.black : Colors.white70,

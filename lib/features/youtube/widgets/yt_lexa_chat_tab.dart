@@ -16,6 +16,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/tab_palette.dart';
 
 class YtLexaChatTab extends StatefulWidget {
   final String videoTitle;
@@ -158,7 +159,7 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
                             _bubble(
                               turn.question,
                               alignRight: true,
-                              color: const Color(0xFF9C27B0),
+                              color: TabPalette.forMode(TabPalette.listen, 2),
                             ),
                             _bubble(
                               answerText,
@@ -201,8 +202,8 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
         children: [
           Text(
             context.uiText('Gợi ý'),
-            style: const TextStyle(
-              color: Color(0xFF9C27B0),
+            style: TextStyle(
+              color: TabPalette.forMode(TabPalette.listen, 2),
               fontSize: 11,
               fontWeight: FontWeight.bold,
             ),
@@ -248,7 +249,7 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
         const SizedBox(height: 12),
         FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF9C27B0),
+            backgroundColor: TabPalette.forMode(TabPalette.listen, 2),
           ),
           onPressed: () async {
             await facade.importModelFromUser();
@@ -338,7 +339,7 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.send, size: 18, color: Color(0xFF9C27B0)),
+                  : Icon(Icons.send, size: 18, color: TabPalette.forMode(TabPalette.listen, 2)),
               onPressed: _busy ? null : () => _send(facade, _ctrl.text),
             ),
           ],

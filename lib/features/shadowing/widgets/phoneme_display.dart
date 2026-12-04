@@ -5,7 +5,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 
 import '../models/phoneme_models.dart';
 import '../services/cmu_dictionary_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class PhonemeDisplay extends StatelessWidget {
   final List<PhonemeScore> phonemeScores;
   final String word;
@@ -33,7 +33,7 @@ class PhonemeDisplay extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Color(0xFF9C27B0).withValues(alpha: 0.3),
+          color: AppColors.categoryPhoneme.withValues(alpha: 0.3),
         ),
       ),
       child: Column(
@@ -46,8 +46,8 @@ class PhonemeDisplay extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF9C27B0), Color(0xFF6C63FF)],
+                  gradient: LinearGradient(
+                    colors: [AppColors.categoryPhoneme, TabPalette.listen.color],
                   ),
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -114,11 +114,11 @@ class PhonemeDisplay extends StatelessWidget {
 
     Color color;
     if (avgScore >= 0.85) {
-      color = const Color(0xFF4CAF50);
+      color = AppColors.success;
     } else if (avgScore >= 0.70) {
-      color = const Color(0xFFFFB300);
+      color = AppColors.warning;
     } else {
-      color = const Color(0xFFF44336);
+      color = AppColors.danger;
     }
 
     return Container(
@@ -140,21 +140,21 @@ class PhonemeDisplay extends StatelessWidget {
   }
 
   Widget _buildLegend() {
-    return const Row(
+    return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _LegendItem(
-          color: Color(0xFFFF5722),
+          color: AppColors.danger,
           label: 'Vowel',
         ),
         SizedBox(width: 16),
         _LegendItem(
-          color: Color(0xFF2196F3),
+          color: TabPalette.listen.color,
           label: 'Consonant',
         ),
         SizedBox(width: 16),
         _LegendItem(
-          color: Color(0xFF9C27B0),
+          color: AppColors.categoryPhoneme,
           label: 'Diphthong',
         ),
       ],
@@ -206,10 +206,10 @@ class PhonemeDisplay extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           color: ps.type == PhonemeType.vowel
-                              ? const Color(0xFFFF5722)
+                              ? AppColors.danger
                               : ps.type == PhonemeType.diphthong
-                                  ? const Color(0xFF9C27B0)
-                                  : const Color(0xFF2196F3),
+                                  ? AppColors.categoryPhoneme
+                                  : TabPalette.listen.color,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -279,10 +279,10 @@ class _PhonemeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = phonemeScore.scoreColor;
     final typeColor = phonemeScore.type == PhonemeType.vowel
-        ? const Color(0xFFFF5722)
+        ? AppColors.danger
         : phonemeScore.type == PhonemeType.diphthong
-            ? const Color(0xFF9C27B0)
-            : const Color(0xFF2196F3);
+            ? AppColors.categoryPhoneme
+            : TabPalette.listen.color;
 
     return GestureDetector(
       onTap: onTap,

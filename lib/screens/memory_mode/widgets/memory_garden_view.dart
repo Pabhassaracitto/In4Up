@@ -218,8 +218,8 @@ class _MemoryGardenViewState extends State<MemoryGardenView> {
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: switch (rating) {
-                          GardenRating.again => const Color(0xFFF44336),
-                          GardenRating.forgot => const Color(0xFFFF9800),
+                          GardenRating.again => AppColors.danger,
+                          GardenRating.forgot => AppColors.warning,
                           GardenRating.good => const Color(0xFF81C784),
                           GardenRating.easy => const Color(0xFF2E7D32),
                         },

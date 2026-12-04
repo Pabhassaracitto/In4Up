@@ -41,7 +41,7 @@ import 'widgets/web_reader_home_view.dart';
 import '../../utils/system_insets.dart';
 import 'widgets/web_reader_toolbar.dart';
 import 'widgets/web_word_tap_sheet.dart';
-
+import '../../core/theme/tab_palette.dart';
 class WebReaderScreen extends StatelessWidget {
   final String? initialUrl;
   final String? initialFocusTerm;
@@ -1410,10 +1410,10 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
                                 : const SizedBox()),
                       ),
                       if (_controller.state == WebReaderState.loading)
-                        const Center(
+                        Center(
                           child: CircularProgressIndicator(
                             valueColor:
-                                AlwaysStoppedAnimation(Color(0xFF6C63FF)),
+                                AlwaysStoppedAnimation(TabPalette.read.color),
                           ),
                         ),
                       if (_controller.state == WebReaderState.error)
@@ -1454,7 +1454,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
                 if (url.isNotEmpty) _navigate(url);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2196F3),
+                backgroundColor: TabPalette.read.color,
               ),
             ),
           ],
@@ -1503,9 +1503,9 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _RecallLegendDot(color: Color(0xFF4CAF50), label: 'đã lưu'),
-            _RecallLegendDot(color: Color(0xFFFFC107), label: 'ghi chú'),
-            _RecallLegendDot(color: Color(0xFFF44336), label: 'đến kỳ ôn'),
+            _RecallLegendDot(color: AppColors.success, label: 'đã lưu'),
+            _RecallLegendDot(color: AppColors.warning, label: 'ghi chú'),
+            _RecallLegendDot(color: AppColors.danger, label: 'đến kỳ ôn'),
           ],
         ),
       ),
@@ -1530,7 +1530,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
             onPressed: _controller.toggleFollow,
           ),
           const SaraInlineDockedSlot(),
-          const Icon(Icons.headphones, color: Color(0xFFFFB74D), size: 20),
+          Icon(Icons.headphones, color: AppColors.warning, size: 20),
           const SizedBox(width: 9),
           Expanded(
             child: InkWell(
@@ -1656,10 +1656,10 @@ class _WritingSourceBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
       decoration: BoxDecoration(
-        color: const Color(0xFF26C6DA).withValues(alpha: 0.1),
+        color: TabPalette.read.color.withValues(alpha: 0.1),
         border: Border(
           bottom: BorderSide(
-            color: const Color(0xFF26C6DA).withValues(alpha: 0.24),
+            color: TabPalette.read.color.withValues(alpha: 0.24),
           ),
         ),
       ),

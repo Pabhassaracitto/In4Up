@@ -4,6 +4,7 @@
 
 import 'phoneme_models.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Kết quả một phiên shadowing
 class ShadowingResult {
@@ -81,8 +82,8 @@ class ShadowingResult {
   /// Màu theo điểm
   int get scoreColorValue {
     final score = overallScorePercent;
-    if (score >= 85) return 0xFF4CAF50;
-    if (score >= 70) return 0xFFFFB300;
+    if (score >= 85) return AppColors.success.toARGB32();
+    if (score >= 70) return AppColors.warning.toARGB32();
     if (score >= 50) return 0xFFFF9800;
     return 0xFFF44336;
   }
@@ -239,10 +240,10 @@ class ShadowingHistoryEntry {
 
   Color get scoreColor {
     final score = overallScorePercent;
-    if (score >= 85) return const Color(0xFF4CAF50);
-    if (score >= 70) return const Color(0xFFFFB300);
-    if (score >= 50) return const Color(0xFFFF9800);
-    return const Color(0xFFF44336);
+    if (score >= 85) return AppColors.success;
+    if (score >= 70) return AppColors.warning;
+    if (score >= 50) return AppColors.warning;
+    return AppColors.danger;
   }
 }
 

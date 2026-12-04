@@ -16,7 +16,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
 import '../services/read_line_hint_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ReadLineHint {
   ReadLineHint._();
 
@@ -171,7 +171,7 @@ class ReadLineHint {
                     child: FilledButton(
                       onPressed: () => Navigator.of(sheetContext).pop(),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2196F3),
+                        backgroundColor: TabPalette.read.color,
                       ),
                       child: Text(sheetContext.uiText('Hiểu rồi')),
                     ),

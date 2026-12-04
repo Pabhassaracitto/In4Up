@@ -7,7 +7,7 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 import '../../../models/text_segment.dart';
 import '../../../providers/text_provider.dart';
 import 'create_segment_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class SegmentsListSheet {
   SegmentsListSheet._();
 
@@ -65,12 +65,12 @@ class _SegmentsListContent extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Color(0xFF2196F3).withValues(alpha: 0.15),
+                      color: TabPalette.read.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.bookmarks,
-                      color: Color(0xFF2196F3),
+                      color: TabPalette.read.color,
                       size: 20,
                     ),
                   ),
@@ -103,7 +103,7 @@ class _SegmentsListContent extends StatelessWidget {
                       CreateSegmentSheet.show(context, tp.currentLineIndex);
                     },
                     icon: const Icon(Icons.add_circle_outline),
-                    color: const Color(0xFF4CAF50),
+                    color: AppColors.success,
                     tooltip: context.uiText('Tạo segment mới'),
                   ),
                 ],

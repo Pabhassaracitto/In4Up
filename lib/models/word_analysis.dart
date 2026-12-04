@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 
 import 'color_mode.dart';
-
+import '../core/theme/app_colors.dart';
 // ===== WORD TYPE ENUM =====
 enum WordType {
   noun,
@@ -53,15 +53,15 @@ enum WordType {
       case WordType.noun:
         return const Color(0xFF42A5F5);
       case WordType.verb:
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
       case WordType.adjective:
         return const Color(0xFF66BB6A);
       case WordType.adverb:
-        return const Color(0xFFFFCA28);
+        return AppColors.warning;
       case WordType.preposition:
         return const Color(0xFFAB47BC);
       case WordType.conjunction:
-        return const Color(0xFF26C6DA);
+        return AppColors.jade;
       case WordType.pronoun:
         return const Color(0xFFFF7043);
       case WordType.determiner:
@@ -135,11 +135,11 @@ enum CEFRLevel {
       case CEFRLevel.b1:
         return const Color(0xFF66BB6A); // Green
       case CEFRLevel.b2:
-        return const Color(0xFFFFCA28); // Yellow
+        return AppColors.warning; // Yellow
       case CEFRLevel.c1:
         return const Color(0xFFFF7043); // Orange
       case CEFRLevel.c2:
-        return const Color(0xFFEF5350); // Red
+        return AppColors.danger; // Red
       case CEFRLevel.unknown:
         return Colors.grey;
     }

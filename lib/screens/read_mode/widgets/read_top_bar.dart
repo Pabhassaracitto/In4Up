@@ -17,7 +17,7 @@ import '../sheets/read_settings_sheet.dart';
 import 'read_display_controls.dart';
 import 'read_line_hint.dart';
 import 'quick_library_sheet.dart'; // ← THÊM
-
+import '../../../core/theme/tab_palette.dart';
 class ReadTopBar extends StatelessWidget {
   const ReadTopBar({super.key});
 
@@ -47,7 +47,7 @@ class ReadTopBar extends StatelessWidget {
             label: context.uiText(tp.colorMode.label),
             icon: tp.colorMode.icon,
             active: tp.colorMode != ColorMode.none,
-            activeColor: const Color(0xFF2196F3),
+            activeColor: TabPalette.read.color,
             badge: showGrammarBadge
                 ? Container(
                     padding: const EdgeInsets.symmetric(
@@ -55,7 +55,7 @@ class ReadTopBar extends StatelessWidget {
                         vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                      color: TabPalette.read.color.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -97,7 +97,7 @@ class ReadTopBar extends StatelessWidget {
                 ? Icons.grid_view_rounded
                 : Icons.grid_view_outlined,
             active: tp.wordTapBoxes,
-            activeColor: const Color(0xFFFF9800),
+            activeColor: AppColors.warning,
             onPressed: () {
               SafeHaptics.selectionClick();
               tp.setWordTapBoxes(!tp.wordTapBoxes);
@@ -119,7 +119,7 @@ class ReadTopBar extends StatelessWidget {
                 ? Icons.sync
                 : Icons.sync_disabled,
             active: controller.autoSyncEnabled,
-            activeColor: const Color(0xFF4CAF50),
+            activeColor: AppColors.success,
             onPressed: () => controller.toggleAutoSync(),
           ),
           // 5) Hướng dẫn đọc theo dòng
@@ -382,19 +382,19 @@ class _TitleButton extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2196F3).withValues(alpha: 0.1),
+                    color: TabPalette.read.color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: const Color(0xFF2196F3).withValues(alpha: 0.25),
+                      color: TabPalette.read.color.withValues(alpha: 0.25),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.menu_book_rounded,
                         size: 13,
-                        color: Color(0xFF2196F3),
+                        color: TabPalette.read.color,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -410,10 +410,10 @@ class _TitleButton extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 15,
-                        color: Color(0xFF2196F3),
+                        color: TabPalette.read.color,
                       ),
                     ],
                   ),

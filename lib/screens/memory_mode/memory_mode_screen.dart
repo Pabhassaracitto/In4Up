@@ -13,6 +13,7 @@ import 'widgets/memory_top_bar.dart';
 import 'widgets/flashcard_presenter.dart';
 import 'widgets/memory_list_view.dart';
 import 'services/memory_vocab_audio.dart';
+import '../../core/theme/app_colors.dart';
 
 class MemoryModeScreen extends StatefulWidget {
   const MemoryModeScreen({super.key});
@@ -67,7 +68,7 @@ class _MemoryModeScreenState extends State<MemoryModeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircularProgressIndicator(color: Color(0xFF4CAF50)),
+                  CircularProgressIndicator(color: AppColors.success),
                   SizedBox(height: 16),
                   Text(
                     'Đang tải vườn nhớ...',
@@ -132,10 +133,10 @@ class _MemoryModeScreenState extends State<MemoryModeScreen> {
               child: Container(
                 padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
-                  color: Color(0xFF4CAF50).withValues(alpha: 0.1),
+                  color: AppColors.success.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Color(0xFF4CAF50).withValues(alpha: 0.2),
+                    color: AppColors.success.withValues(alpha: 0.2),
                     width: 2,
                   ),
                 ),
@@ -192,7 +193,7 @@ class _MemoryModeScreenState extends State<MemoryModeScreen> {
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4CAF50),
+                        backgroundColor: AppColors.success,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 24,
@@ -244,7 +245,7 @@ class _MemoryModeScreenState extends State<MemoryModeScreen> {
               emoji: '🌱',
               title: 'Cây non → 🌺 Hoa',
               desc: 'Ôn tập đều để từ trưởng thành',
-              color: Color(0xFF4CAF50),
+              color: AppColors.success,
             ),
             const SizedBox(height: 8),
             const _GuideCard(

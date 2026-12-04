@@ -25,7 +25,7 @@ import '../../ocr/ocr_service.dart';
 import '../pdf_reader_controller.dart';
 import '../services/reader_speed.dart';
 import 'pdf_ocr_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class PdfTtsBar extends StatelessWidget {
   final PdfReaderController controller;
   final VoidCallback? onUserInteraction;
@@ -101,7 +101,7 @@ class PdfTtsBar extends StatelessWidget {
                     minHeight: 3,
                     backgroundColor: Colors.white12,
                     valueColor:
-                        const AlwaysStoppedAnimation(Color(0xFF2196F3)),
+                        AlwaysStoppedAnimation(TabPalette.read.color),
                   ),
                 ),
               ],
@@ -167,11 +167,11 @@ class PdfTtsBar extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: playing
-                    ? const Color(0xFF2196F3)
-                    : (paused ? const Color(0xFFFFB300) : const Color(0xFF2196F3)),
+                    ? TabPalette.read.color
+                    : (paused ? AppColors.warning : TabPalette.read.color),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF2196F3)
+                    color: TabPalette.read.color
                         .withValues(alpha: playing ? 0.35 : 0.2),
                     blurRadius: 12,
                     spreadRadius: 1,
@@ -387,12 +387,12 @@ class _BarBtn extends StatelessWidget {
           height: 34,
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF2196F3).withValues(alpha: 0.18)
+                ? TabPalette.read.color.withValues(alpha: 0.18)
                 : Colors.white.withValues(alpha: onTap != null ? 0.07 : 0.03),
             borderRadius: BorderRadius.circular(9),
             border: active
                 ? Border.all(
-                    color: const Color(0xFF2196F3).withValues(alpha: 0.4))
+                    color: TabPalette.read.color.withValues(alpha: 0.4))
                 : null,
           ),
           child: Icon(
@@ -455,7 +455,7 @@ class TtsSpeedPickerSheet {
                           horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
                         color: selected
-                            ? const Color(0xFF2196F3)
+                            ? TabPalette.read.color
                             : Colors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
                       ),

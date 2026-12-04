@@ -186,7 +186,7 @@ class _SoundMarkEditSheetState extends State<_SoundMarkEditSheet> {
                   const Spacer(),
                   if (_isEditing)
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Color(0xFFEF5350)),
+                      icon: Icon(Icons.delete_outline, color: AppColors.danger),
                       onPressed: () async {
                         await widget.soundlist.deleteMark(widget.existing!.id);
                         if (mounted) Navigator.pop(context);
@@ -252,7 +252,7 @@ class _SoundMarkEditSheetState extends State<_SoundMarkEditSheet> {
                       return Chip(
                         label: Text(context.uiText('#$t'), style: const TextStyle(fontSize: 12)),
                         labelStyle: const TextStyle(color: Colors.white),
-                        backgroundColor: const Color(0xFF6C63FF),
+                        backgroundColor: AppColors.jade,
                         deleteIconColor: Colors.white70,
                         onDeleted: () => setState(() => _tags.remove(t)),
                         visualDensity: VisualDensity.compact,
@@ -285,7 +285,7 @@ class _SoundMarkEditSheetState extends State<_SoundMarkEditSheet> {
                 height: 44,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF6C63FF),
+                    backgroundColor: AppColors.jade,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

@@ -174,9 +174,9 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.psychology_outlined,
-                    color: Color(0xFFB388FF),
+                    color: AppColors.jade,
                     size: 20,
                   ),
                   const SizedBox(width: 8),
@@ -209,7 +209,7 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
               _QuickActionTile(
                 icon: Icons.lightbulb_outline,
                 label: context.uiText('Giải thích câu này'),
-                color: const Color(0xFFB388FF),
+                color: AppColors.jade,
                 enabled: enabledFor(UnderstandAiQuickAction.explainSentence),
                 onTap: () => _handleAsk(
                   UnderstandAiQuickAction.explainSentence,
@@ -239,7 +239,7 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
               _QuickActionTile(
                 icon: Icons.tips_and_updates_outlined,
                 label: context.uiText('Cho tôi một gợi ý'),
-                color: const Color(0xFFFFB300),
+                color: AppColors.warning,
                 enabled: enabledFor(UnderstandAiQuickAction.giveHint),
                 onTap: () => _handleAsk(UnderstandAiQuickAction.giveHint),
               ),
@@ -287,7 +287,7 @@ class _ContextPreviewCard extends StatelessWidget {
         color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFB388FF).withValues(alpha: 0.22),
+          color: AppColors.jade.withValues(alpha: 0.22),
         ),
       ),
       child: Column(

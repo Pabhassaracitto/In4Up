@@ -39,7 +39,7 @@ import 'ocr_study_document.dart';
 import 'ocr_study_store.dart';
 import '../../screens/read_mode/models/recent_file.dart';
 import '../../screens/read_mode/services/recent_files_service.dart';
-
+import '../../core/theme/tab_palette.dart';
 class OcrFlow {
   OcrFlow._();
 
@@ -645,12 +645,12 @@ class _OcrProgressState extends State<_OcrProgress> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(
+              SizedBox(
                 width: 28,
                 height: 28,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF26C6DA)),
+                  valueColor: AlwaysStoppedAnimation<Color>(TabPalette.read.color),
                 ),
               ),
               const SizedBox(height: 16),

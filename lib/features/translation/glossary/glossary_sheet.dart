@@ -17,7 +17,7 @@ import 'translation_glossary.dart';
 /// Mở bottom sheet quản lý glossary.
 Future<void> showGlossarySheet(
   BuildContext context, {
-  Color accentColor = const Color(0xFF6C63FF),
+  Color accentColor = AppColors.jade,
 }) {
   return showAppGlassModalSheet<void>(
     context: context,

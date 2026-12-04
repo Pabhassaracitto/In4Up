@@ -42,7 +42,7 @@ import 'dict_source_entries.dart';
 import 'dict_manager_screen.dart';
 import 'dict_pack_screen.dart';
 import 'dict_bubble_settings.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class DictionaryScreen extends StatefulWidget {
   /// Từ cần tra ngay khi mở (từ link, từ bong bóng, từ "Open with In4Up").
   final String? initialQuery;
@@ -89,7 +89,7 @@ class DictionaryScreen extends StatefulWidget {
 class _DictionaryScreenState extends State<DictionaryScreen> {
   static const Color _bg = AppColors.bgBase;
   static const Color _surface = AppColors.surfaceElevated;
-  static const Color _accent = Color(0xFF2196F3);
+  static final Color _accent = TabPalette.read.color;
   static const Color _accentLight = Color(0xFF64B5F6);
 
   final TextEditingController _searchController = TextEditingController();
@@ -418,7 +418,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: _accent),
+          icon: Icon(Icons.arrow_back, color: _accent),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -429,18 +429,18 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
             IconButton(
               tooltip: context.uiText('Bong bóng tra từ'),
-              icon: const Icon(Icons.chat_bubble_outline, color: _accent),
+              icon: Icon(Icons.chat_bubble_outline, color: _accent),
               onPressed: () => showDialog<void>(context: context,
                 builder: (_) => const DictBubbleSettings()),
             ),
           IconButton(
             tooltip: context.uiText('Tải bộ từ điển'),
-            icon: const Icon(Icons.cloud_download_outlined, color: _accent),
+            icon: Icon(Icons.cloud_download_outlined, color: _accent),
             onPressed: _openPacks,
           ),
           IconButton(
             tooltip: context.uiText('Quản lý từ điển'),
-            icon: const Icon(Icons.tune, color: _accent),
+            icon: Icon(Icons.tune, color: _accent),
             onPressed: _openManager,
           ),
           const SizedBox(width: 4),
@@ -453,7 +453,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             _buildSearchBar(),
             if (_dicts.length > 1) _buildDictFilter(),
             if (_searching)
-              const LinearProgressIndicator(minHeight: 2, color: _accent),
+              LinearProgressIndicator(minHeight: 2, color: _accent),
             Expanded(child: _buildBody()),
           ],
         ),
@@ -563,7 +563,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   Widget _buildBody() {
     if (_loadingDicts) {
-      return const Center(child: CircularProgressIndicator(color: _accent));
+      return Center(child: CircularProgressIndicator(color: _accent));
     }
     if (_dicts.isEmpty) return _buildNoDictionary();
 
@@ -577,7 +577,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
     if (!_submitted) return _buildHistory();
     if (_searching && _merged == null) {
-      return const Center(child: CircularProgressIndicator(color: _accent));
+      return Center(child: CircularProgressIndicator(color: _accent));
     }
     final notice = _lookupReport;
     final result = _merged == null || _entries.isEmpty
@@ -910,7 +910,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             IconButton(
               tooltip: context.uiText('Phát âm'),
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.volume_up_rounded,
+              icon: Icon(Icons.volume_up_rounded,
                   color: _accent, size: 22),
               onPressed: () => _speak(headword),
             ),
@@ -933,7 +933,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF9C27B0).withValues(alpha: 0.16),
+                    color: AppColors.categoryGrammar.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(

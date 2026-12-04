@@ -17,14 +17,14 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../export_destination.dart';
 import '../export_destination_service.dart';
-
+import 'package:in4up/core/theme/app_colors.dart';
 class ExportDestinationPickerCard extends StatelessWidget {
   const ExportDestinationPickerCard({
     super.key,
     required this.session,
     required this.onChanged,
     this.service,
-    this.accentColor = const Color(0xFF26C6DA),
+    this.accentColor = AppColors.jade,
   });
 
   final ExportDestinationSession? session;
@@ -124,10 +124,10 @@ class ExportDestinationPickerCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline_rounded,
                   size: 14,
-                  color: Color(0xFFFFB74D),
+                  color: AppColors.warning,
                 ),
                 const SizedBox(width: 6),
                 Expanded(

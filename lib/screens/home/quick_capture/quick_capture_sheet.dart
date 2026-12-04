@@ -44,8 +44,8 @@ class QuickCaptureSheet extends StatefulWidget {
 }
 
 class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
-  static const Color _accent = Color(0xFF6C63FF);
-  static const Color _micRed = Color(0xFFFF4848);
+  static const Color _accent = AppColors.jade;
+  static const Color _micRed = AppColors.danger;
 
   late final QuickCaptureController _controller;
   late final QuickCaptureSaver _saver;
@@ -109,7 +109,7 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(context.uiText('Chưa lưu được vào WordList')),
-          backgroundColor: const Color(0xFF7F1D1D),
+          backgroundColor: AppColors.danger,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -160,7 +160,7 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
               : context.uiText('Đã lưu ghi chú'),
         ),
         backgroundColor:
-            note == null ? const Color(0xFF7F1D1D) : const Color(0xFF1E5F3A),
+            note == null ? AppColors.danger : const Color(0xFF1E5F3A),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -294,9 +294,9 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFF4848).withValues(alpha: 0.12),
+        color: AppColors.danger.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFF4848).withValues(alpha: 0.35)),
+        border: Border.all(color: AppColors.danger.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,7 +419,7 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
       case QuickCaptureStatus.starting:
         icon = Icons.hourglass_top;
         label = context.uiText('Đang bật micro…');
-        color = const Color(0xFFFFB74D);
+        color = AppColors.warning;
       case QuickCaptureStatus.listening:
         icon = Icons.fiber_manual_record;
         label = context.uiText('Đang nghe — nói ngay…');
@@ -427,7 +427,7 @@ class _QuickCaptureSheetState extends State<QuickCaptureSheet> {
       case QuickCaptureStatus.stopping:
         icon = Icons.hourglass_bottom;
         label = context.uiText('Đang dừng…');
-        color = const Color(0xFFFFB74D);
+        color = AppColors.warning;
       case QuickCaptureStatus.error:
         icon = Icons.warning_amber_rounded;
         label = context.uiText('Đã dừng — cần xử lý lỗi ở trên');

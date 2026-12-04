@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 import 'youglish_config.dart';
 import 'youglish_prefs.dart';
 import 'youglish_widget.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class YouGlishScreen extends StatefulWidget {
   const YouGlishScreen({Key? key, this.initialWord}) : super(key: key);
 
@@ -79,8 +79,8 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
             Container(
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF00BCD4), Color(0xFF26C6DA)],
+                gradient: LinearGradient(
+                  colors: [Color(0xFF00BCD4), TabPalette.read.color],
                 ),
                 borderRadius: BorderRadius.circular(9),
               ),
@@ -139,11 +139,11 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
                 decoration: InputDecoration(
                   hintText: context.uiText('Nhập từ...'),
                   hintStyle: TextStyle(color: Colors.grey[600], fontSize: 13),
-                  prefixIcon: const Icon(Icons.search,
-                      color: Color(0xFF6C63FF), size: 18),
+                  prefixIcon: Icon(Icons.search,
+                      color: TabPalette.read.color, size: 18),
                   suffixIcon: IconButton(
-                    icon: const Icon(Icons.arrow_forward,
-                        color: Color(0xFF6C63FF), size: 18),
+                    icon: Icon(Icons.arrow_forward,
+                        color: TabPalette.read.color, size: 18),
                     onPressed: _search,
                     padding: EdgeInsets.zero,
                   ),
@@ -153,17 +153,17 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                        color: Color(0xFF6C63FF).withValues(alpha: 0.3)),
+                        color: TabPalette.read.color.withValues(alpha: 0.3)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                        color: Color(0xFF6C63FF).withValues(alpha: 0.25)),
+                        color: TabPalette.read.color.withValues(alpha: 0.25)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide:
-                        const BorderSide(color: Color(0xFF6C63FF), width: 1.5),
+                        BorderSide(color: TabPalette.read.color, width: 1.5),
                   ),
                 ),
                 onSubmitted: (_) => _search(),
@@ -198,7 +198,7 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
                     key: const ValueKey('accent'),
                     value: _selectedAccent,
                     icon: Icons.mic,
-                    color: const Color(0xFF4CAF50),
+                    color: AppColors.success,
                     items: YouGlishAccent.values,
                     label: (a) => a.displayName.split(' ')[0],
                     onChanged: (v) {
@@ -297,12 +297,12 @@ class _YouGlishScreenState extends State<YouGlishScreen> {
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
                 color: isActive
-                    ? Color(0xFF6C63FF).withValues(alpha: 0.25)
+                    ? TabPalette.read.color.withValues(alpha: 0.25)
                     : AppColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isActive
-                          ? const Color(0xFF6C63FF)
+                          ? TabPalette.read.color
                           : Colors.white.withValues(alpha: 0.12),
                     ),
                   ),

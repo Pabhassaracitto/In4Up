@@ -6,7 +6,7 @@ import 'package:in4up/providers/player_provider.dart';
 import 'package:in4up/providers/text_provider.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
 import 'package:in4up_stt/stt_lrc_converter.dart';
-
+import '../core/theme/app_colors.dart';
 class LrcEditorPanel extends StatefulWidget {
   final bool initiallyExpanded;
   final String title;
@@ -277,7 +277,7 @@ class _LrcEditorPanelState extends State<LrcEditorPanel> {
                       icon: const Icon(Icons.check_circle_outline, size: 16),
                       label: const Text('Nạp vào Đọc & Hiểu'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6C63FF),
+                        backgroundColor: AppColors.jade,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 8),

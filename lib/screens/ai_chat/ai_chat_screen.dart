@@ -930,10 +930,10 @@ class _UnderstandCoachBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.psychology_outlined,
                 size: 14,
-                color: Color(0xFFB388FF),
+                color: AppColors.jade,
               ),
               const SizedBox(width: 8),
               Expanded(

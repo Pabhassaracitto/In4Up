@@ -2,6 +2,7 @@
 // ảnh khi bị thải khỏi viewport, nên ListView/GridView dựng lười là đủ rẻ cho
 // sách 500 trang — không cần hàng đợi thumbnail riêng.
 import 'package:in4up/core/language/localized_material.dart';
+import '../../../core/theme/tab_palette.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 
 class PdfThumbnailGrid extends StatelessWidget {
@@ -55,7 +56,7 @@ class PdfThumbnailGrid extends StatelessWidget {
                   decoration: BoxDecoration(
                     border: Border.all(
                       color: isCurrent
-                          ? const Color(0xFF2196F3)
+                          ? TabPalette.read.color
                           : Colors.white.withValues(alpha: 0.12),
                       width: isCurrent ? 2 : 1,
                     ),

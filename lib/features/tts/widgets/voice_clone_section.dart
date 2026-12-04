@@ -35,7 +35,7 @@ import 'package:record/record.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
 import '../tts_service.dart';
-
+import '../../../core/theme/app_colors.dart';
 /// Thời lượng tối đa thu âm mỗi mẫu (giây).
 const int _maxSampleSeconds = 60;
 
@@ -63,7 +63,7 @@ enum _CloneNotice {
 class VoiceCloneSection extends StatefulWidget {
   final Color primaryColor;
 
-  const VoiceCloneSection({super.key, this.primaryColor = const Color(0xFF6C63FF)});
+  const VoiceCloneSection({super.key, this.primaryColor = AppColors.jade});
 
   @override
   State<VoiceCloneSection> createState() => _VoiceCloneSectionState();

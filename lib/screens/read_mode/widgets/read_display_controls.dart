@@ -38,7 +38,7 @@ import '../../../models/ipa_display_mode.dart';
 import '../../../providers/text_provider.dart';
 import '../controllers/read_mode_controller.dart';
 import 'read_line_hint.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ReadDisplayControls extends StatelessWidget {
   const ReadDisplayControls({super.key, this.controller});
 
@@ -309,7 +309,7 @@ class _Choice extends StatelessWidget {
     this.tooltip,
   });
 
-  static const Color _accent = Color(0xFF2196F3);
+  static final Color _accent = TabPalette.read.color;
 
   /// Chuỗi nguồn (tiếng Việt) — dịch ở đây.
   final String label;

@@ -14,7 +14,7 @@ import '../../../providers/vocabulary_provider.dart';
 import '../../../widgets/vocab_entry_meta.dart';
 import '../controllers/read_mode_controller.dart';
 import '../sheets/create_segment_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class FloatingTextActions {
   FloatingTextActions._();
 
@@ -85,7 +85,7 @@ class _FloatingBar extends StatelessWidget {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.bolt, color: Color(0xFF4CAF50), size: 18),
+            Icon(Icons.bolt, color: AppColors.success, size: 18),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -173,7 +173,7 @@ class _FloatingBar extends StatelessWidget {
               // TTS
               _ActionBtn(
                 icon: Icons.volume_up,
-                color: const Color(0xFF2196F3),
+                color: TabPalette.read.color,
                 tooltip: context.uiText('Phát âm'),
                 onTap: () {
                   SafeHaptics.lightImpact();
@@ -199,7 +199,7 @@ class _FloatingBar extends StatelessWidget {
               // Quick save (bolt) - luu nhanh
               _ActionBtn(
                 icon: Icons.bolt,
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 tooltip: context.uiText('Lưu nhanh'),
                 onTap: () {
                   SafeHaptics.lightImpact();
@@ -212,7 +212,7 @@ class _FloatingBar extends StatelessWidget {
                       // Full save (+ nghĩa + gợi ý) - luu day du
                       _ActionBtn(
                         icon: Icons.edit_note,
-                        color: const Color(0xFF9C27B0),
+                        color: TabPalette.read.color,
                         tooltip: isPhrase ? 'Lưu đủ (cụm/câu + gợi ý)' : 'Lưu đủ + nghĩa',
                         onTap: () {
                           SafeHaptics.mediumImpact();
@@ -412,7 +412,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.library_add_check, color: Color(0xFF9C27B0), size: 18),
+            Icon(Icons.library_add_check, color: TabPalette.read.color, size: 18),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -472,10 +472,10 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF9C27B0).withValues(alpha: 0.15),
+                    color: TabPalette.read.color.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.edit_note, color: Color(0xFF9C27B0)),
+                  child: Icon(Icons.edit_note, color: TabPalette.read.color),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -519,7 +519,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF9C27B0)),
+                  borderSide: BorderSide(color: TabPalette.read.color),
                 ),
               ),
               minLines: 1,
@@ -559,15 +559,15 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFF9800).withValues(alpha: 0.08),
+                  color: AppColors.warning.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                      color: const Color(0xFFFF9800).withValues(alpha: 0.25)),
+                      color: AppColors.warning.withValues(alpha: 0.25)),
                 ),
                 child: const Row(
                   children: [
                     Icon(Icons.info_outline,
-                        size: 16, color: Color(0xFFFF9800)),
+                        size: 16, color: AppColors.warning),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -575,7 +575,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
                         'Lưu sẽ bổ sung ngữ cảnh + tag (không ghi đè nghĩa '
                         'đang có). Sửa IPA / chủ đề / ngôn ngữ bằng nút Sửa.',
                         style: TextStyle(
-                            color: Color(0xFFFFB74D), fontSize: 11.5, height: 1.35),
+                            color: AppColors.warning, fontSize: 11.5, height: 1.35),
                       ),
                     ),
                   ],
@@ -604,11 +604,11 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
                           fontSize: 11),
                     ),
                     selected: _selectedTopic == t,
-                    selectedColor: const Color(0xFFFF9800),
+                    selectedColor: AppColors.warning,
                     backgroundColor: Colors.white.withValues(alpha: 0.04),
                     side: BorderSide(
                         color: _selectedTopic == t
-                            ? const Color(0xFFFF9800)
+                            ? AppColors.warning
                             : Colors.white.withValues(alpha: 0.1)),
                     onSelected: (value) => setState(() {
                       _selectedTopic =
@@ -635,7 +635,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(9),
-                  borderSide: const BorderSide(color: Color(0xFFFF9800)),
+                  borderSide: const BorderSide(color: AppColors.warning),
                 ),
               ),
               onSubmitted: (value) {
@@ -756,7 +756,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
             if (_related.isNotEmpty) ...[
               Row(
                 children: [
-                  const Icon(Icons.hub_outlined, size: 16, color: Color(0xFF4CAF50)),
+                  Icon(Icons.hub_outlined, size: 16, color: AppColors.success),
                   const SizedBox(width: 6),
                   Text(
                     context.uiText('Cụm/từ liên đới (${_related.length})'),
@@ -854,7 +854,7 @@ class _FullSaveSheetState extends State<_FullSaveSheet> {
                     icon: const Icon(Icons.save_alt, size: 18),
                     label: const Text('Lưu đầy đủ'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF9C27B0),
+                      backgroundColor: TabPalette.read.color,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

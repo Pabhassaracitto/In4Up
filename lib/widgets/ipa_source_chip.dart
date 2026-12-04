@@ -1,5 +1,6 @@
 // lib/widgets/ipa_source_chip.dart
 import 'package:in4up/core/language/localized_material.dart';
+import '../core/theme/app_colors.dart';
 
 /// Chip nhỏ chứng minh nguồn IPA của từ đã lưu — READ-IPA-002.
 ///
@@ -23,10 +24,10 @@ class IpaSourceChip extends StatelessWidget {
       color = const Color(0xFF9E9E9E);
       label = 'CMU';
     } else if (source == 'g2p') {
-      color = const Color(0xFFFFB74D);
+      color = AppColors.warning;
       label = 'G2P';
     } else if (source == 'online') {
-      color = const Color(0xFF4CAF50);
+      color = AppColors.success;
       label = 'WEB';
     } else if (source == 'user') {
       color = const Color(0xFFCE93D8);

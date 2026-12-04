@@ -3,7 +3,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../../../services/text_splitter_service.dart';
-
+import '../../../core/theme/app_colors.dart';
 /// Widget tách dòng tự động - nhúng vào Settings
 class AutoSplitSection extends StatefulWidget {
   final String currentText;
@@ -14,7 +14,7 @@ class AutoSplitSection extends StatefulWidget {
     super.key,
     required this.currentText,
     required this.onApply,
-    this.primaryColor = const Color(0xFF6C63FF),
+    this.primaryColor = AppColors.jade,
   });
 
   @override

@@ -6,7 +6,8 @@
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../services/pdf_reader_theme.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class PdfReaderThemeSheet extends StatelessWidget {
   const PdfReaderThemeSheet({
     super.key,
@@ -72,7 +73,7 @@ class PdfReaderThemeSheet extends StatelessWidget {
               Text(
                 context.uiText(note),
                 style: TextStyle(
-                  color: const Color(0xFFFFB74D),
+                  color: AppColors.warning,
                   fontSize: 11.5,
                   height: 1.35,
                 ),
@@ -105,7 +106,7 @@ class PdfReaderThemeSheet extends StatelessWidget {
               min: kPdfPageBrightnessMin,
               max: kPdfPageBrightnessMax,
               divisions: 20,
-              activeColor: const Color(0xFF2196F3),
+              activeColor: TabPalette.read.color,
               inactiveColor: Colors.white.withValues(alpha: 0.18),
               label: '$percent%',
               value: clampPdfPageBrightness(state.brightness),
@@ -166,7 +167,7 @@ class _ThemeCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: selected
-                  ? const Color(0xFF2196F3)
+                  ? TabPalette.read.color
                   : Colors.white.withValues(alpha: 0.12),
               width: selected ? 1.6 : 1,
             ),

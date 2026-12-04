@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import '../controllers/rolling_waveform_controller.dart';
 import 'rolling_waveform_painter.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class RollingWaveformView extends StatefulWidget {
   final RollingWaveformController controller;
   final double height;
@@ -165,7 +165,7 @@ class _RollingWaveformViewState extends State<RollingWaveformView> {
               min: 0.5,
               max: 10.0,
               divisions: 19,
-              activeColor: const Color(0xFF6C63FF),
+              activeColor: TabPalette.listen.color,
               onChanged: widget.controller.setZoom,
             ),
           ),
@@ -180,13 +180,13 @@ class _RollingWaveformViewState extends State<RollingWaveformView> {
             builder: (_, __) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withOpacity(0.2),
+                color: TabPalette.listen.color.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 context.uiText('${widget.controller.zoom.toStringAsFixed(1)}x'),
-                style: const TextStyle(
-                  color: Color(0xFF6C63FF),
+                style: TextStyle(
+                  color: TabPalette.listen.color,
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                 ),

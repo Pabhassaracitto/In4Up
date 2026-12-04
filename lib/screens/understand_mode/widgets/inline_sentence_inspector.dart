@@ -318,7 +318,7 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
             padding: const EdgeInsets.fromLTRB(12, 4, 4, 2),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.biotech_rounded,
                   size: 16,
                   color: AppColors.accentUnderstand,

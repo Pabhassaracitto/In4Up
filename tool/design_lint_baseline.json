@@ -1,8 +1,9 @@
 {
   "amber": 60,
-  "black": 71,
+  "black": 70,
   "blue": 48,
   "green": 79,
   "grey_dark": 238,
-  "red": 141
+  "red": 141,
+  "screaming": 130
 }

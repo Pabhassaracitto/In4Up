@@ -1,8 +1,6 @@
 import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
-
 import 'vocabulary_type.dart';
 import 'vocab_context.dart';
 import 'tipitaka_source_anchor.dart';
@@ -10,6 +8,7 @@ import 'tipitaka_source_anchor.dart';
 // Task 2 / ADR-0001: SkillReviewData tách file riêng, chỉ phụ thuộc
 // hàm SM-2 DUY NHẤT. Re-export để mọi nơi import word_entry vẫn dùng được.
 import 'skill_review_data.dart';
+import '../core/theme/app_colors.dart';
 export 'skill_review_data.dart';
 
 const double kThreshold = 0.6;
@@ -58,15 +57,15 @@ extension MasteryZoneInfo on MasteryZone {
       case MasteryZone.listenOnly:
         return const Color(0xFF66BB6A);
       case MasteryZone.readOnly:
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
       case MasteryZone.understandListen:
-        return const Color(0xFF26C6DA);
+        return AppColors.jade;
       case MasteryZone.understandRead:
         return const Color(0xFFAB47BC);
       case MasteryZone.listenRead:
-        return const Color(0xFFFFA726);
+        return AppColors.warning;
       case MasteryZone.mastered:
-        return const Color(0xFFFFD54F);
+        return AppColors.warning;
     }
   }
 

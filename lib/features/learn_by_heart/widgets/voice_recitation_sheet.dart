@@ -9,7 +9,7 @@ import '../models/fsrs_models.dart';
 import '../models/learn_by_heart_item.dart';
 import '../models/recitation_language.dart';
 import '../services/voice_recitation_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class VoiceRecitationSheet extends StatefulWidget {
   final LearnByHeartItem item;
   final void Function(FSRSRating rating) onRated;
@@ -107,7 +107,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
               // Title
               Row(
                 children: [
-                  const Icon(Icons.mic_rounded, color: Color(0xFF6C63FF), size: 22),
+                  Icon(Icons.mic_rounded, color: TabPalette.remember.color, size: 22),
                   const SizedBox(width: 8),
                   Text(
                     'Đọc bằng giọng nói (Voice Recall)',
@@ -171,11 +171,11 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
                         _buildResultSection(result, l10n),
                         const SizedBox(height: 20),
                       ] else if (isTranscribing) ...[
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 24),
                           child: Column(
                             children: [
-                              CircularProgressIndicator(color: Color(0xFF6C63FF)),
+                              CircularProgressIndicator(color: TabPalette.remember.color),
                               SizedBox(height: 12),
                               Text(
                                 'Đang phân tích & đối chiếu giọng đọc...',
@@ -193,7 +193,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
                                : 'Nhấn nút Mic bên dưới và đọc câu kinh vào điện thoại để chấm điểm thuộc lòng',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: isRecording ? const Color(0xFF4CAF50) : Colors.grey[400],
+                              color: isRecording ? TabPalette.remember.color : Colors.grey[400],
                               fontSize: 13,
                               fontWeight: isRecording ? FontWeight.bold : FontWeight.normal,
                             ),
@@ -216,11 +216,11 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
                     width: isRecording ? 68 : 60,
                     height: isRecording ? 68 : 60,
                     decoration: BoxDecoration(
-                      color: isRecording ? const Color(0xFFE53935) : const Color(0xFF6C63FF),
+                      color: isRecording ? AppColors.danger : TabPalette.remember.color,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: (isRecording ? const Color(0xFFE53935) : const Color(0xFF6C63FF))
+                          color: (isRecording ? AppColors.danger : TabPalette.remember.color)
                               .withValues(alpha: 0.45),
                           blurRadius: isRecording ? 20 : 10,
                           spreadRadius: isRecording ? 4 : 1,
@@ -258,7 +258,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
         color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isGood ? const Color(0xFF4CAF50).withValues(alpha: 0.4) : const Color(0xFFFFB300).withValues(alpha: 0.4),
+          color: isGood ? TabPalette.remember.color.withValues(alpha: 0.4) : AppColors.warning.withValues(alpha: 0.4),
         ),
       ),
       child: Column(
@@ -270,13 +270,13 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: (isGood ? const Color(0xFF4CAF50) : const Color(0xFFFFB300)).withValues(alpha: 0.2),
+                  color: (isGood ? TabPalette.remember.color : AppColors.warning).withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   context.uiText('${accuracy.toStringAsFixed(0)}% CHUẨN XÁC'),
                   style: TextStyle(
-                    color: isGood ? const Color(0xFF81C784) : const Color(0xFFFFD54F),
+                    color: isGood ? const Color(0xFF81C784) : AppColors.warning,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -305,15 +305,15 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
               switch (m.status) {
                 case WordMatchStatus.exact:
                   color = const Color(0xFF81C784);
-                  bg = const Color(0xFF4CAF50).withValues(alpha: 0.2);
+                  bg = TabPalette.remember.color.withValues(alpha: 0.2);
                   break;
                 case WordMatchStatus.partial:
-                  color = const Color(0xFFFFD54F);
-                  bg = const Color(0xFFFFB300).withValues(alpha: 0.2);
+                  color = AppColors.warning;
+                  bg = AppColors.warning.withValues(alpha: 0.2);
                   break;
                 case WordMatchStatus.missed:
-                  color = const Color(0xFFEF5350);
-                  bg = const Color(0xFFE53935).withValues(alpha: 0.2);
+                  color = AppColors.danger;
+                  bg = AppColors.danger.withValues(alpha: 0.2);
                   break;
               }
 
@@ -348,7 +348,7 @@ class _VoiceRecitationSheetState extends State<VoiceRecitationSheet> {
               icon: const Icon(Icons.check_circle_rounded, size: 18),
               label: Text(context.uiText('Ghi nhận kết quả (${result.suggestedRating.label}) vào FSRS')),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isGood ? const Color(0xFF4CAF50) : const Color(0xFF6C63FF),
+                backgroundColor: isGood ? TabPalette.remember.color : TabPalette.remember.color,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

@@ -68,7 +68,7 @@ import 'widgets/pdf_open_messages.dart';
 import 'widgets/pdf_wordlist_panel.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import '../../widgets/ipa_source_chip.dart';
-
+import '../../core/theme/tab_palette.dart';
 typedef _PdfWordTapTarget = ({
   int pageIndex,
   PdfPage page,
@@ -840,9 +840,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _RecallLegendSwatch(color: Color(0xFF4CAF50), label: 'đã lưu'),
-                      _RecallLegendSwatch(color: Color(0xFFFFC107), label: 'ghi chú'),
-                      _RecallLegendSwatch(color: Color(0xFFF44336), label: 'đến kỳ ôn'),
+                      _RecallLegendSwatch(color: AppColors.success, label: 'đã lưu'),
+                      _RecallLegendSwatch(color: AppColors.warning, label: 'ghi chú'),
+                      _RecallLegendSwatch(color: AppColors.danger, label: 'đến kỳ ôn'),
                     ],
                   ),
                 ),
@@ -901,15 +901,15 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         // pdfrx tự tô sáng kết quả khớp qua paint callback: không cần overlay
         // riêng, và vùng khớp nằm ĐÚNG theo charRects của structured text.
         pagePaintCallbacks: _pagePaintCallbacks(),
-        matchTextColor: const Color(0xFFFFEB3B).withValues(alpha: 0.35),
-        activeMatchTextColor: const Color(0xFFFF9800).withValues(alpha: 0.60),
+        matchTextColor: AppColors.warning.withValues(alpha: 0.35),
+        activeMatchTextColor: AppColors.warning.withValues(alpha: 0.60),
         loadingBannerBuilder: (context, bytesDownloaded, totalBytes) {
-          return const Center(
+          return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation(Color(0xFF2196F3)),
+                  valueColor: AlwaysStoppedAnimation(TabPalette.read.color),
                 ),
                 SizedBox(height: 16),
                 Text('Đang mở PDF...', style: TextStyle(color: Colors.white70)),
@@ -1043,12 +1043,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   Widget _buildTextMode() {
     if (_controller.isExtractingText) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation(Color(0xFF2196F3)),
+              valueColor: AlwaysStoppedAnimation(TabPalette.read.color),
             ),
             SizedBox(height: 16),
             Text('Đang trích xuất văn bản...',
@@ -1078,7 +1078,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 onPressed: () =>
                     _openOcrSheet(initialScope: PdfOcrScope.all),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF26C6DA),
+                  backgroundColor: TabPalette.read.color,
                   foregroundColor: const Color(0xFF06222A),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -1450,7 +1450,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(context.uiText('✅ Đã load "$_title" vào Text Studio')),
-        backgroundColor: const Color(0xFF2196F3),
+        backgroundColor: TabPalette.read.color,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -1677,7 +1677,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2196F3),
+                backgroundColor: TabPalette.read.color,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
               ),
@@ -1772,7 +1772,7 @@ class _SelectionBar extends StatelessWidget {
                   if (existing != null) const SizedBox(width: 2),
                   _SelectionIconButton(
                     icon: Icons.format_paint,
-                    color: const Color(0xFFFFD54F),
+                    color: AppColors.warning,
                     tooltip: context.uiText('Tô sáng đoạn chọn'),
                     onTap: onHighlight,
                   ),
@@ -1792,7 +1792,7 @@ class _SelectionBar extends StatelessWidget {
                   ),
                   _SelectionIconButton(
                     icon: Icons.bookmark_add,
-                    color: const Color(0xFF4CAF50),
+                    color: AppColors.success,
                     tooltip: context.uiText('Lưu vào WordList (chủ đề + ngôn ngữ)'),
                     onTap: () {
                       final text = controller.selectedText?.trim() ?? '';

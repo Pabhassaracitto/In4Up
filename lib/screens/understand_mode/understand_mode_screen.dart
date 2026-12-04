@@ -357,21 +357,21 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                   icon: Icons.headphones,
                   label: 'Audio',
                   isReady: hasAudio,
-                  color: const Color(0xFF6C63FF),
+                  color: AppColors.jade,
                 ),
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 16),
                   width: 40,
                   height: 2,
                   color: hasAudio && hasText
-                      ? const Color(0xFFFFB300)
+                      ? AppColors.warning
                       : AppColors.textMuted,
                 ),
                 StatusCircle(
                   icon: Icons.menu_book,
                   label: 'Text',
                   isReady: hasText,
-                  color: const Color(0xFF2196F3),
+                  color: AppColors.jade,
                 ),
               ],
             ),
@@ -401,7 +401,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               QuickButton(
                 icon: Icons.headphones,
                 label: 'Thêm âm thanh',
-                color: const Color(0xFF6C63FF),
+                color: AppColors.jade,
                 onTap: () {
                   HapticFeedback.mediumImpact();
                   _pickAudio(context);
@@ -412,7 +412,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               QuickButton(
                 icon: Icons.menu_book,
                 label: 'Thêm văn bản',
-                color: const Color(0xFF2196F3),
+                color: AppColors.jade,
                 onTap: () {
                   HapticFeedback.mediumImpact();
                   _pickText(context);
@@ -457,9 +457,9 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
       ),
       child: TabBar(
         controller: _tabController,
-        indicatorColor: const Color(0xFFFFB300),
+        indicatorColor: AppColors.warning,
         indicatorWeight: 3,
-        labelColor: const Color(0xFFFFB300),
+        labelColor: AppColors.warning,
         unselectedLabelColor: Colors.grey,
         labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         tabs: [
@@ -511,7 +511,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                         min: 0.0,
                         max: 1.0,
                         onChanged: (value) => player.seekToPercent(value),
-                        activeColor: const Color(0xFFFFB300),
+                        activeColor: AppColors.warning,
                         inactiveColor: Colors.white12,
                       ),
                     ),
@@ -777,7 +777,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.menu_book_rounded,
                     size: 16,
                     color: AppColors.accentUnderstand,
@@ -1504,7 +1504,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                           ),
                           decoration: BoxDecoration(
                             color: player.isLooping
-                                ? const Color(0xFF4CAF50).withValues(alpha: 0.18)
+                                ? AppColors.success.withValues(alpha: 0.18)
                                 : hasPendingA
                                     ? AppColors.accentUnderstand
                                         .withValues(alpha: 0.18)
@@ -1512,7 +1512,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                               color: player.isLooping
-                                  ? const Color(0xFF4CAF50)
+                                  ? AppColors.success
                                       .withValues(alpha: 0.45)
                                   : hasPendingA
                                       ? AppColors.accentUnderstand
@@ -1739,7 +1739,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.repeat_rounded,
                 color: AppColors.accentUnderstand,
                 size: 20,
@@ -2043,7 +2043,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 color: AppColors.accentUnderstand.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.repeat_rounded,
                 size: 48,
                 color: AppColors.accentUnderstand,
@@ -2214,7 +2214,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
             children: [
               const Row(
                 children: [
-                  Icon(Icons.loop, color: Color(0xFF4CAF50)),
+                  Icon(Icons.loop, color: AppColors.success),
                   SizedBox(width: 8),
                   Text(
                     'Cách đặt lặp A–B',
@@ -2248,7 +2248,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               ElevatedButton(
                 onPressed: () => Navigator.pop(context),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
+                  backgroundColor: AppColors.success,
                   minimumSize: const Size(double.infinity, 44),
                 ),
                 child: const Text('Đã hiểu'),

@@ -32,6 +32,40 @@ def read_colors() -> dict[str, str]:
     return out
 
 
+TAB_SRC = ROOT / "lib" / "core" / "theme" / "tab_palette.dart"
+
+
+def blend_hex(fg: str, bg: str, alpha: float) -> str:
+    """Pha màu như Flutter Color.alphaBlend — để preview khớp app."""
+    f = [int(fg.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    b = [int(bg.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#" + "".join(
+        f"{round(x * alpha + y * (1 - alpha)):02X}" for x, y in zip(f, b)
+    )
+
+
+def read_tab_palette() -> list[tuple[str, str, str, str]]:
+    """[(tên, color, glow, hue)] đọc thẳng từ Dart — preview không gõ tay."""
+    src = TAB_SRC.read_text()
+    out = []
+    for m in re.finditer(
+        r"static const TabAccent (\w+) = TabAccent\((.*?)\n  \);", src, re.S
+    ):
+        name, body = m.group(1), m.group(2)
+        color = re.search(r"color: Color\(0xFF([0-9A-Fa-f]{6})\)", body)
+        glow = re.search(r"glow: Color\(0xFF([0-9A-Fa-f]{6})\)", body)
+        hue = re.search(r"hue: ([\d.]+)", body)
+        if not (color and glow):
+            continue
+        out.append((
+            name,
+            "#" + color.group(1),
+            "#" + glow.group(1),
+            hue.group(1) if hue else "—",
+        ))
+    return out
+
+
 def read_type_scale() -> dict[str, int]:
     src = (ROOT / "lib/core/theme/design_tokens.dart").read_text()
     block = src.split("typeScale = {")[1].split("};")[0]
@@ -78,16 +112,18 @@ def main() -> int:
         ("textSecondary", C["textSecondary"]),
         ("textTertiary", C["textMuted"]),
     ]
+    # GLASS-TAB-001 — accent cũ (accentListen/Read/Write/Understand/Remember)
+    # KHÔNG còn dùng cho giao diện: chúng là bảng màu tab đời cũ. Bảng tab mới
+    # đọc riêng bên dưới từ tab_palette.dart. Ở đây chỉ in những màu CÒN vai.
     accents = [
         ("jade (điểm nhấn)", C["jade"]),
         ("gold", C["gold"]),
-        ("accentListen", C["accentListen"]),
-        ("accentRead", C["accentRead"]),
-        ("accentWrite", C["accentWrite"]),
-        ("accentUnderstand", C["accentUnderstand"]),
-        ("accentRemember", C["accentRemember"]),
-        ("danger", C["danger"]),
         ("success", C["success"]),
+        ("warning", C["warning"]),
+        ("danger", C["danger"]),
+        ("categoryGrammar", C["categoryGrammar"]),
+        ("categoryPhoneme", C["categoryPhoneme"]),
+        ("categoryVideo", C["categoryVideo"]),
     ]
 
     # ── Bảng tương phản ────────────────────────────────────────────────────
@@ -153,6 +189,32 @@ def main() -> int:
             f'<span class="meta">{size}pt · lh {LH[role]}</span></div>'
         )
 
+    # ── Năm tab: một họ màu, không phải năm thương hiệu ─────────────────────
+    TABS = read_tab_palette()
+    modal = C["surfaceModal"]
+    tab_cards = ""
+    for tname, tcolor, tglow, thue in TABS:
+        r = contrast(tcolor, modal)
+        r_glow = contrast(tglow, modal)
+        blend = blend_hex(C["jade"], tcolor, 0.45)
+        tab_cards += f"""
+      <div class="tab">
+        <div class="tab-top" style="background:{tcolor}"></div>
+        <div class="tab-body">
+          <div class="tab-name">{tname}</div>
+          <code>{tcolor}</code>
+          <div class="tab-row"><span class="sw" style="background:{tglow}"></span>
+            <code>{tglow}</code><span class="meta">chế độ con</span></div>
+          <div class="tab-row"><span class="sw" style="background:{blend}"></span>
+            <code>{blend}</code><span class="meta">pha 45% jade</span></div>
+          <div class="tab-ratios">
+            <span class="ratio {'ok' if r >= 4.5 else 'bad'}">{r:.2f}:1 trên sheet</span>
+            <span class="ratio {'ok' if r_glow >= 4.5 else 'warn'}">glow {r_glow:.2f}:1</span>
+          </div>
+          <div class="meta">hue {thue}°</div>
+        </div>
+      </div>"""
+
     html = f"""<!doctype html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -201,6 +263,16 @@ def main() -> int:
   .dev span {{ color:var(--muted); }}
   footer {{ margin-top:40px; padding-top:16px; border-top:1px solid rgba(255,255,255,.07);
             color:var(--muted); font-size:11px; }}
+  .tabs {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }}
+  .tab {{ background:var(--raised); border-radius:12px; overflow:hidden;
+          border:1px solid rgba(255,255,255,.06); }}
+  .tab-top {{ height:6px; }}
+  .tab-body {{ padding:10px 12px 12px; font-size:12px; }}
+  .tab-name {{ font-weight:600; color:{C['textPrimary']}; text-transform:capitalize;
+               margin-bottom:6px; }}
+  .tab-row {{ display:flex; align-items:center; gap:6px; margin-top:5px; }}
+  .tab-ratios {{ display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }}
+  .tab-ratios .ratio {{ font-size:10.5px; }}
   .note {{ background:var(--raised); border-left:2px solid var(--gold); padding:11px 13px;
            border-radius:0 8px 8px 0; font-size:12.5px; color:{C['textSecondary']}; margin:14px 0; }}
 </style></head><body><div class="wrap">
@@ -232,6 +304,48 @@ boldness in one place” — mỗi màn chỉ một phần tử mang màu nhấn
 ngà/xám đã kiểm tương phản. Màn càng nhiều nút (AB loop, đọc + tra từ điển) thì
 càng ít quyền dùng accent.</div>
 
+<h2>Phân màu 5 tab — một họ, không phải năm thương hiệu</h2>
+<div class="tabs">{tab_cards}
+</div>
+<div class="note"><b>jade “có chừng mực”.</b> Bề mặt của Sara (chat, cài đặt, About) giữ
+jade <b>độc quyền</b>; bề mặt của tab mang màu tab. Vân gương, quầng sáng và tay nắm
+dùng màu tab <b>pha 45% jade</b> — cột thứ ba ở mỗi thẻ. Dưới 45% thì cả năm tab đọc
+thành ngọc; trên 60% thì mất chất Sara. Con số 45% được khoá bằng test
+<code>test/theme/glass_tab_harmony_test.dart</code>, không phải bằng cảm giác.
+<br><br>Bảng cũ có hai lỗi đo được: <code>#6C63FF</code> của tab Nghe chỉ đạt
+<b>3.49:1</b> trên <code>surfaceModal</code> (dưới AA — chữ trên sheet không đọc được),
+và Home dùng <code>Colors.white</code>, tức là “không có màu”. Năm màu mới giữ nguyên
+<b>hue</b> (trung tính · 300° · 245° · 80° · 150°) nhưng được dẫn lại trong OKLCH để
+cùng chroma và cùng tương phản 5.1:1.</div>
+
+<h2>Chống “trỗi”: màu phụ không được gào to hơn tab</h2>
+<table>
+  <tr><th>Vai</th><th>Token</th><th>Hex</th><th>Chroma</th><th>Cách tab gần nhất</th></tr>
+  <tr><th><span class="sw" style="background:{C['success']}"></span>Thành công</th>
+      <td><code>AppColors.success</code></td><td>{C['success']}</td><td>0.120</td><td>26° (Đọc) · 41° jade</td></tr>
+  <tr><th><span class="sw" style="background:{C['warning']}"></span>Cảnh báo</th>
+      <td><code>AppColors.warning</code></td><td>{C['warning']}</td><td>0.141</td><td>25° (Hiểu)</td></tr>
+  <tr><th><span class="sw" style="background:{C['danger']}"></span>Nguy hiểm</th>
+      <td><code>AppColors.danger</code></td><td>{C['danger']}</td><td>0.193</td><td>55° — chỉ icon (4.32:1)</td></tr>
+  <tr><th><span class="sw" style="background:{C['categoryGrammar']}"></span>Nhãn ngữ pháp</th>
+      <td><code>categoryGrammar</code></td><td>{C['categoryGrammar']}</td><td>0.099</td><td>70°</td></tr>
+  <tr><th><span class="sw" style="background:{C['categoryPhoneme']}"></span>Nhãn âm vị</th>
+      <td><code>categoryPhoneme</code></td><td>{C['categoryPhoneme']}</td><td>0.023</td><td>24°</td></tr>
+  <tr><th><span class="sw" style="background:{C['categoryVideo']}"></span>Nhãn video</th>
+      <td><code>categoryVideo</code></td><td>{C['categoryVideo']}</td><td>0.090</td><td>33°</td></tr>
+</table>
+<div class="note"><b>Ba lỗi trỗi đã sửa, mỗi lỗi đo được.</b><br>
+<b>1. Gào.</b> Chroma OKLCH quyết định “to hay nhỏ” trong mắt. Bảng tab là
+<b>0.135</b>; <code>#6C63FF</code> là <b>0.224</b> — gấp 1.7 lần. Nút «Tạo tự động»
+và FAB micro lấy màu này qua <code>ColorScheme.fromSeed(accentPrimary)</code>.<br>
+<b>2. Trùng huệ.</b> <code>success</code> cũ <code>#66BB6A</code> chỉ cách tab Nhớ
+<b>5°</b>; <code>warning</code> cũ <code>#FFB300</code> cách tab Hiểu <b>2°</b>;
+<code>#00E676</code> cách tab Nhớ <b>2°</b>. Dấu “trả lời đúng” trùng màu tab — mất
+tín hiệu, không phải chỉ xấu.<br>
+<b>3. Seed theme.</b> Code gắn <i>màu với gương</i> (<code>glass ? jade : #6C63FF</code>)
+nhưng design rule gắn <i>màu với chủ sở hữu bề mặt</i>. Tắt gương (mặc định) ⇒ toàn
+bộ nút thành tím lam.</div>
+
 <h2>Lỗi đã sửa: xám Material trên nền tối</h2>
 {before_after}
 
@@ -248,7 +362,8 @@ là đổi thói quen, chỉ đáng làm khi có chỗ thật để đổi lấy
 
 <footer>
   Cổng CI: <code>python3 tool/design_lint.py</code> ·
-  test: <code>test/theme/design_tokens_test.dart</code><br>
+  test: <code>test/theme/design_tokens_test.dart</code> ·
+  <code>test/theme/glass_tab_harmony_test.dart</code><br>
   Quy tắc: <code>docs/skills/design-tokens/SKILL.md</code> ·
   tra cứu: <code>docs/skills/ui-ux-pro-max</code> ·
   tư duy: <code>docs/skills/frontend-design/SKILL.md</code>

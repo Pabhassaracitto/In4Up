@@ -13,7 +13,7 @@ import '../../../services/vocab_batch/vocab_batch_models.dart';
 import '../services/web_bundle.dart';
 import '../web_reader_controller.dart';
 import 'web_extraction_batch_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 enum _ReadingFeedFilter { all, inProgress, completed, recent, pinned, notes }
 
 class WebReaderHomeView extends StatefulWidget {
@@ -512,7 +512,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF2196F3).withValues(alpha: 0.15),
+              color: TabPalette.read.color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(999),
             ),
             child: const Text(
@@ -2486,7 +2486,7 @@ class _FeedChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF2196F3).withValues(alpha: 0.18)
+              ? TabPalette.read.color.withValues(alpha: 0.18)
               : Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(

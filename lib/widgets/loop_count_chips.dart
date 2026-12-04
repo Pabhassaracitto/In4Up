@@ -8,6 +8,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../models/loop_presets.dart';
+import '../core/theme/app_colors.dart';
 
 class LoopCountChips extends StatelessWidget {
   const LoopCountChips({
@@ -60,11 +61,11 @@ class LoopCountChips extends StatelessWidget {
                   ),
                 ),
                 selected: selected == count,
-                selectedColor: const Color(0xFF4CAF50).withValues(alpha: 0.22),
+                selectedColor: AppColors.success.withValues(alpha: 0.22),
                 backgroundColor: Colors.white.withValues(alpha: 0.05),
                 side: BorderSide(
                   color: selected == count
-                      ? const Color(0xFF4CAF50).withValues(alpha: 0.7)
+                      ? AppColors.success.withValues(alpha: 0.7)
                       : Colors.white.withValues(alpha: 0.12),
                 ),
                 onSelected: (_) => onChanged(count),

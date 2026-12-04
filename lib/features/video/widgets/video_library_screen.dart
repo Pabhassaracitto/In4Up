@@ -37,7 +37,7 @@ class VideoLibraryScreen extends StatefulWidget {
 }
 
 class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
-  static const _accent = Color(0xFF9C27B0);
+  static const _accent = AppColors.categoryVideo;
 
   bool _isLoading = true;
   bool _loadError = false;
@@ -522,17 +522,17 @@ class _VideoLibraryScreenState extends State<VideoLibraryScreen> {
       margin: const EdgeInsets.fromLTRB(14, 6, 14, 0),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEF5350).withValues(alpha: 0.12),
+        color: AppColors.danger.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFEF5350).withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.warning_amber, color: Color(0xFFEF5350), size: 18),
+          Icon(Icons.warning_amber, color: AppColors.danger, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(_scanError!,
-                style: const TextStyle(color: Color(0xFFEF5350), fontSize: 12)),
+                style: const TextStyle(color: AppColors.danger, fontSize: 12)),
           ),
           TextButton(
             onPressed: _pickFolder,
@@ -724,7 +724,7 @@ class _VideoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF9C27B0);
+    const accent = AppColors.categoryVideo;
     return GestureDetector(
       onTap: onTap,
       child: Container(

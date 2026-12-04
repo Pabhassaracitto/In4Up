@@ -195,7 +195,7 @@ class _KaraokeSettingsSheetState extends State<KaraokeSettingsSheet> {
               icon: const Icon(Icons.check),
               label: const Text('Áp dụng'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C63FF),
+                backgroundColor: AppColors.jade,
                 foregroundColor: Colors.white,
               ),
             ),

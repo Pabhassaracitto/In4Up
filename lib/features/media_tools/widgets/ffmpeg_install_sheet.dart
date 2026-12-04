@@ -20,7 +20,7 @@ import 'package:in4up_stt/utils/src/ffmpeg_runner.dart';
 
 import '../services/ffmpeg_runtime_bootstrap.dart';
 import '../services/ffmpeg_runtime_installer.dart';
-
+import '../../../core/theme/app_colors.dart';
 Future<void> showFfmpegInstallSheet(BuildContext context) {
   return showAppGlassModalSheet<void>(
     context: context,
@@ -68,7 +68,7 @@ class _FfmpegInstallSheetState extends State<_FfmpegInstallSheet> {
       messenger?.showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: const Color(0xFF00E676),
+          backgroundColor: AppColors.success,
         ),
       );
       return;
@@ -97,8 +97,8 @@ class _FfmpegInstallSheetState extends State<_FfmpegInstallSheet> {
           children: [
             Row(
               children: [
-                const Icon(Icons.download_rounded,
-                    color: Color(0xFF26C6DA), size: 22),
+                Icon(Icons.download_rounded,
+                    color: AppColors.jade, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -129,7 +129,7 @@ class _FfmpegInstallSheetState extends State<_FfmpegInstallSheet> {
                 context.uiText(
                   'Trên Linux, hãy cài bằng trình quản lý gói: sudo apt install ffmpeg',
                 ),
-                style: const TextStyle(color: Color(0xFFFFB300), fontSize: 12),
+                style: const TextStyle(color: AppColors.warning, fontSize: 12),
               ),
             ],
             if (_progress != null) ...[
@@ -138,7 +138,7 @@ class _FfmpegInstallSheetState extends State<_FfmpegInstallSheet> {
                 value: _progress!.fraction <= 0 ? null : _progress!.fraction,
                 minHeight: 6,
                 backgroundColor: Colors.white12,
-                color: const Color(0xFF26C6DA),
+                color: AppColors.jade,
               ),
               const SizedBox(height: 6),
               Text(
@@ -150,7 +150,7 @@ class _FfmpegInstallSheetState extends State<_FfmpegInstallSheet> {
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(color: Color(0xFFEF5350), fontSize: 11),
+                style: const TextStyle(color: AppColors.danger, fontSize: 11),
               ),
             ],
             const SizedBox(height: 16),
@@ -165,7 +165,7 @@ class _FfmpegInstallSheetState extends State<_FfmpegInstallSheet> {
                   child: FilledButton(
                     onPressed: (_installing || !supported) ? null : _install,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF6C63FF),
+                      backgroundColor: AppColors.jade,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     child: Text(
@@ -241,7 +241,7 @@ Future<bool> ensureFfmpegReady(BuildContext context) async {
         ),
         FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6C63FF)),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.jade),
           child: Text(dialogContext.uiText('Tải FFmpeg')),
         ),
       ],

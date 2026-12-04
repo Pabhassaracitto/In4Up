@@ -2,7 +2,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 /// Vẽ 2 sóng âm chồng lên nhau để so sánh
 class WaveformComparisonPainter extends CustomPainter {
   final List<double> originalWaveform;
@@ -19,11 +20,11 @@ class WaveformComparisonPainter extends CustomPainter {
     required this.recordedWaveform,
     required this.originalLabel,
     required this.recordedLabel,
-    this.originalColor = const Color(0xFF6C63FF),
-    this.recordedColor = const Color(0xFF4CAF50),
+    Color? originalColor,
+    this.recordedColor = AppColors.success,
     this.showDifference = true,
     this.animationProgress = 1.0,
-  });
+  }) : originalColor = originalColor ?? TabPalette.listen.color;
 
   @override
   void paint(Canvas canvas, Size size) {

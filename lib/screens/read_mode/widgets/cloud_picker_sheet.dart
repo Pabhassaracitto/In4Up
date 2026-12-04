@@ -15,7 +15,7 @@ import '../../../services/storage_service.dart';
 import '../../../services/text_library_service.dart';
 import '../models/recent_file.dart';
 import '../services/recent_files_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class CloudPickerSheet extends StatefulWidget {
   const CloudPickerSheet({super.key});
 
@@ -167,12 +167,12 @@ class _CloudPickerSheetState extends State<CloudPickerSheet> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Color(0xFF2196F3).withValues(alpha: 0.15),
+              color: TabPalette.read.color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.cloud_rounded,
-              color: Color(0xFF2196F3),
+              color: TabPalette.read.color,
               size: 18,
             ),
           ),
@@ -283,9 +283,9 @@ class _CloudPickerSheetState extends State<CloudPickerSheet> {
       stream: _svc.watchAll(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(
+          return Center(
             child: CircularProgressIndicator(
-              color: Color(0xFF2196F3),
+              color: TabPalette.read.color,
               strokeWidth: 2,
             ),
           );
@@ -387,7 +387,7 @@ class _CloudEntryTile extends StatelessWidget {
           color: Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(13),
           border: Border.all(
-            color: Color(0xFF2196F3).withValues(alpha: 0.2),
+            color: TabPalette.read.color.withValues(alpha: 0.2),
             width: 1,
           ),
         ),
@@ -438,7 +438,7 @@ class _CloudEntryTile extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color:
-                                const Color(0xFF6C63FF).withValues(alpha: 0.15),
+                                TabPalette.read.color.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(

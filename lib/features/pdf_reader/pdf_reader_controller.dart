@@ -38,6 +38,7 @@ import 'services/pdf_tts_machine.dart';
 import 'services/pdf_reading_pages.dart';
 import 'services/reader_follow_policy.dart';
 import 'services/reader_speed.dart';
+import '../../core/theme/app_colors.dart';
 
 // `PdfTtsState` nay sống trong `services/pdf_tts_machine.dart` cùng máy trạng
 // thái đọc to (I4U18-PDF-OCR-TTS-001 F3). Re-export để mọi widget đang
@@ -1416,7 +1417,7 @@ class PdfReaderController extends ChangeNotifier {
     required int pageIndex,
     required Rect bounds,
     required String text,
-    Color color = const Color(0xFFFFD54F),
+    Color color = AppColors.warning,
     String? note,
     AnnotationType type = AnnotationType.highlight,
     List<Rect> lineRects = const [],
@@ -1673,7 +1674,7 @@ class PdfReaderController extends ChangeNotifier {
   ///  • text-mode selection → rect suy lại từ charRects của trang chứa nó.
   Future<PdfAnnotation?> addAnnotationFromSelection({
     required String note,
-    Color color = const Color(0xFFFFD54F),
+    Color color = AppColors.warning,
     AnnotationType type = AnnotationType.highlight,
   }) async {
     final text = _selectedText?.trim() ?? '';

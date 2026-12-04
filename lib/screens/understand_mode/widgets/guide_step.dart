@@ -1,6 +1,7 @@
 // lib/screens/understand_mode/widgets/guide_step.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import '../../../core/theme/app_colors.dart';
 
 class GuideStep extends StatelessWidget {
   final String number;
@@ -22,14 +23,14 @@ class GuideStep extends StatelessWidget {
           width: 28,
           height: 28,
           decoration: BoxDecoration(
-            color: Color(0xFF4CAF50).withValues(alpha: 0.2),
+            color: AppColors.success.withValues(alpha: 0.2),
             shape: BoxShape.circle,
           ),
           child: Center(
             child: Text(
               number,
               style: const TextStyle(
-                color: Color(0xFF4CAF50),
+                color: AppColors.success,
                 fontWeight: FontWeight.bold,
               ),
             ),

@@ -12,7 +12,7 @@ import '../../../models/vocabulary_type.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
 import 'knowledge_graph_layout.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class KnowledgeGraphScreen extends StatefulWidget {
   const KnowledgeGraphScreen({super.key});
 
@@ -91,7 +91,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
             icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
             onPressed: () => Navigator.pop(context),
           ),
-          const Icon(Icons.hub_outlined, color: Color(0xFF6C63FF), size: 20),
+          Icon(Icons.hub_outlined, color: TabPalette.read.color, size: 20),
           const SizedBox(width: 8),
           const Expanded(
             child: Text('Knowledge Graph',
@@ -741,7 +741,7 @@ class _WordDetailSheet extends StatelessWidget {
                 child: _ActionButton(
                   icon: Icons.school,
                   label: 'Ôn tập',
-                  color: const Color(0xFF4CAF50),
+                  color: AppColors.success,
                   onTap: () {
                     Navigator.pop(context);
                     // Navigate to ReviewTab

@@ -16,7 +16,7 @@ import 'assessment_screen.dart';
 import 'chunking_flow_screen.dart';
 import 'item_editor_dialog.dart';
 import 'new_learning_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class LearnByHeartHubScreen extends StatefulWidget {
   final bool embedded;
 
@@ -121,9 +121,9 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
       case LhbSyncStatus.syncing:
         return const Color(0xFF42A5F5);
       case LhbSyncStatus.success:
-        return const Color(0xFF4CAF50);
+        return TabPalette.remember.color;
       case LhbSyncStatus.error:
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
       case LhbSyncStatus.idle:
         return Colors.white70;
     }
@@ -174,8 +174,8 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.cloud_sync_rounded,
-                          color: Color(0xFF4CAF50), size: 20),
+                      Icon(Icons.cloud_sync_rounded,
+                          color: TabPalette.remember.color, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -267,7 +267,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF4CAF50),
+                          backgroundColor: TabPalette.remember.color,
                         ),
                         onPressed: () => prov.syncNow(),
                         icon: const Icon(Icons.sync_rounded, size: 18),
@@ -326,7 +326,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     return [
       _buildSyncButton(l10n),
       IconButton(
-        icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF4CAF50)),
+        icon: Icon(Icons.add_circle_outline_rounded, color: TabPalette.remember.color),
         tooltip: context.uiText('Thêm bài kinh mới'),
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         onPressed: () => _openItemEditor(),
@@ -362,8 +362,8 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
     final content = Consumer<LearnByHeartProvider>(
       builder: (context, provider, _) {
         if (provider.isLoading) {
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFF4CAF50)),
+          return Center(
+            child: CircularProgressIndicator(color: TabPalette.remember.color),
           );
         }
 
@@ -371,7 +371,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
 
         return RefreshIndicator(
           onRefresh: provider.loadData,
-          color: const Color(0xFF4CAF50),
+          color: TabPalette.remember.color,
           backgroundColor: AppColors.glassCard,
           child: CustomScrollView(
             physics: const BouncingScrollPhysics(),
@@ -447,9 +447,9 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.auto_stories_rounded,
-                    color: Color(0xFF4CAF50),
+                    color: TabPalette.remember.color,
                     size: 18,
                   ),
                   const SizedBox(width: 6),
@@ -483,7 +483,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.auto_stories_rounded, color: Color(0xFF4CAF50), size: 22),
+            Icon(Icons.auto_stories_rounded, color: TabPalette.remember.color, size: 22),
             const SizedBox(width: 8),
             Text(
               l10n.moduleTitle,
@@ -496,7 +496,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
       body: content,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openItemEditor(),
-        backgroundColor: const Color(0xFF4CAF50),
+        backgroundColor: TabPalette.remember.color,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
         label: const Text('Thêm bài mới', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -531,14 +531,14 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFF9800).withValues(alpha: 0.2),
+                  color: AppColors.warning.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFFF9800).withValues(alpha: 0.4)),
+                  border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.local_fire_department_rounded, color: Color(0xFFFFB74D), size: 16),
+                    Icon(Icons.local_fire_department_rounded, color: AppColors.warning, size: 16),
                     const SizedBox(width: 4),
                     Text(
                       l10n.streakText(streak),
@@ -597,7 +597,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                 icon: const Icon(Icons.play_arrow_rounded, size: 20),
                 label: Text(dueCount > 0 ? l10n.reviewNow : l10n.practice),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
+                  backgroundColor: TabPalette.remember.color,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -642,7 +642,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF4CAF50)),
+          borderSide: BorderSide(color: TabPalette.remember.color),
         ),
       ),
     );
@@ -658,7 +658,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
           ChoiceChip(
             label: Text(l10n.allCategories),
             selected: selectedCat == null,
-            selectedColor: const Color(0xFF4CAF50).withValues(alpha: 0.25),
+            selectedColor: TabPalette.remember.color.withValues(alpha: 0.25),
             backgroundColor: AppColors.glassCard,
             labelStyle: TextStyle(
               color: selectedCat == null ? const Color(0xFF81C784) : Colors.white70,
@@ -742,7 +742,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
         color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDue ? const Color(0xFF4CAF50).withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.06),
+          color: isDue ? TabPalette.remember.color.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.06),
         ),
       ),
       child: InkWell(
@@ -800,17 +800,17 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFD54F).withValues(alpha: 0.2),
+                        color: AppColors.warning.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.workspace_premium_rounded, size: 12, color: Color(0xFFFFD54F)),
+                          Icon(Icons.workspace_premium_rounded, size: 12, color: AppColors.warning),
                           SizedBox(width: 3),
                           Text(
                             'Sẵn sàng test',
-                            style: TextStyle(color: Color(0xFFFFD54F), fontSize: 11, fontWeight: FontWeight.bold),
+                            style: TextStyle(color: AppColors.warning, fontSize: 11, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -851,7 +851,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
                       if (item.isReadyForAssessment)
                         const PopupMenuItem(
                           value: 'assessment',
-                          child: Text('Kiểm tra thực chất', style: TextStyle(color: Color(0xFFFFD54F))),
+                          child: Text('Kiểm tra thực chất', style: TextStyle(color: AppColors.warning)),
                         ),
                       const PopupMenuItem(
                         value: 'edit',
@@ -1020,7 +1020,7 @@ class _LearnByHeartHubScreenState extends State<LearnByHeartHubScreen> {
               Navigator.pop(ctx);
               context.read<LearnByHeartProvider>().resetToDefaults();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4CAF50)),
+            style: ElevatedButton.styleFrom(backgroundColor: TabPalette.remember.color),
             child: const Text('Khôi phục'),
           ),
         ],

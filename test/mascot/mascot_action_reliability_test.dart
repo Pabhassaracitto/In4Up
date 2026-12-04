@@ -309,6 +309,16 @@ void main() {
     },
   );
 
+  test('reopen latest PDF is offline and does not invoke the model', () async {
+    facade.debugAttachEngine(
+      ReplyEngine((_) async => throw StateError('must not call model')),
+      modelLoaded: true,
+    );
+    await controller.send('mở lại PDF gần nhất');
+    expect(calls, ['pdf_reopen_recent']);
+    expect(controller.lastExecution!.status, MascotActionStatus.dispatched);
+  });
+
   group('PDF orchestration used by MainShell', () {
     late Directory root;
     late String path;

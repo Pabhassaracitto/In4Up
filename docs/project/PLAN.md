@@ -1786,3 +1786,13 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | owner chấp thuận khuyến nghị audit, bắt đầu P1; chưa release.
 
 - 2026-12-04 | 00:12 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara Action Reliability / SARA-ACTION-001: host CI 47232858650 xanh 6/6 tại `c716e731`; chưa đóng gate review/QA thiết bị, P2/P3 chưa triển khai.
+
+### Sara P2a — Mở lại PDF gần nhất (tiếp PLAN-053 / SARA-DOC-001)
+- Nguồn: owner 2026-12-03 yêu cầu tiếp tục sau PR #280.
+- Trạng thái: doing — code/test; chờ CI, review và QA thiết bị. ADR-0077.
+- P2a chỉ dùng PDF local có lần mở gần nhất trong RecentFilesService;
+  thiếu/hỏng/mơ hồ không tự chọn sách khác; viewer giữ identity/bookmark.
+- Phạm vi tiếp theo vẫn mở: phân giải tên sách, trang, trích đoạn và các thao
+  tác học theo nguồn. Không thêm ML Kit preview dependency ở P2a.
+- Lịch sử:
+  - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | bắt đầu P2a bằng command exact VI/EN và executor có cancellation/receipt; không tuyên bố đã xong toàn bộ P2.

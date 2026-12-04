@@ -144,6 +144,8 @@ class MascotIntentRegistry {
         ['youtube', 'tai youtube', 'kho media youtube']),
     MascotActionDef('web_reader', MascotActionGroup.tool, 'Web Reader',
         ['web', 'doc web', 'web reader', 'doc trang web']),
+    MascotActionDef('pdf_reopen_recent', MascotActionGroup.tool,
+        'Mở lại PDF gần nhất', ['mo lai pdf gan nhat', 'reopen last pdf']),
     MascotActionDef('pdf_reader', MascotActionGroup.tool, 'PDF Reader',
         ['pdf', 'mo pdf', 'open pdf', 'doc pdf']),
     MascotActionDef('read_library', MascotActionGroup.tool, 'Thư viện đọc',

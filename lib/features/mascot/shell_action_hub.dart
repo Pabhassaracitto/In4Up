@@ -100,7 +100,7 @@ class ShellActionHub {
     }
     // Lock only the owned picker pipeline. Palette intentionally dispatches
     // a second hub action after selection, so locking all tools deadlocks it.
-    final tool = action.id == 'pdf_reader';
+    final tool = action.id == 'pdf_reader' || action.id == 'pdf_reopen_recent';
     if (tool && _toolBusy) return MascotActionExecution.outcome(action, MascotActionStatus.unsupported, reason: 'Another tool is waiting');
     if (tool) _toolBusy = true;
     try {

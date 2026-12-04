@@ -19716,6 +19716,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'เปิดอีกครั้ง',
     'ja': '再度開く',
   },
+  'Mở lại PDF gần nhất': {
+    'en': 'Reopen last PDF',
+    'zh': '重新打开最近的 PDF',
+    'zh_TW': '重新開啟最近的 PDF',
+    'hi': 'पिछली PDF फिर से खोलें',
+    'si': 'අවසන් PDF ගොනුව නැවත විවෘත කරන්න',
+    'my': 'နောက်ဆုံး PDF ကို ပြန်ဖွင့်ရန်',
+    'th': 'เปิด PDF ล่าสุดอีกครั้ง',
+    'ja': '最近の PDF を再度開く',
+  },
   'Mở lại bài': {
     'en': 'Reopen item',
     'zh': '重新打开文章',

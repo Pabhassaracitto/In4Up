@@ -165,3 +165,29 @@ review and physical Android/iOS QA; exact text-mode selection offset mapping;
 reviewed OCR-draft promotion; and optional preview function-calling experimentation.
 The full SARA-DOC-001 card remains doing, with no release/version/schema/DSP/SRS
 change. This follow-up verification record changes documentation only.
+
+
+## Source citations and reviewed micro-study — owner accepted recommendation
+
+Owner approved the two recommended priorities: source-attributed explanations
+with a verifiable navigation capability, then a short selected-passage learning
+loop. Implemented ADR-0081 on integration base `8fd6f2e`, retaining its tab-palette
+changes. Explicit PDF explanation now attaches bounded app-owned source metadata
+by actual reply ID; only an included excerpt on a successful current turn can
+receive provenance. The citation label does not claim the answer is fully fact
+checked. Source navigation awaits the live viewer, checks its page and sets the
+existing selection focus cue; expired sources are read-only, not guessed/reopened.
+
+The new primary study action builds up to three local cloze drafts from exact
+source words. All start unchecked. Review → attempt → reveal → optional vocabulary
+editor; no automatic save, model grading or SRS update. Questions are ephemeral;
+only explicitly approved source words can be saved via the existing editable
+editor/receipt boundary. Source context is preserved; source-member/host/turn/
+sheet guards block stale or forged saves. Secondary document actions now live
+in an overflow menu. New chrome has all eight priority translations.
+
+New host/controller/widget regressions and local syntax/theme/translation checks
+are included. Fresh Flutter CI pending for this implementation; no local SDK.
+Native source rect/focus/keyboard/voice/stacked-sheet QA/review, durable citations,
+text-mode selection and AI-generated semantic questions remain outside this slice.
+No release/version/schema/dependency/DSP/SRS changes or mandatory preview backend.

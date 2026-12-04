@@ -11365,3 +11365,14 @@ rename class công khai vì private identifier là library-scoped:
 
 
 - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | SARA-DOC-001 P2c: feature `ad9be23`, app 47356719807 và 47356736814 **success 6/6**, docs 47356719595/47356736938 xanh; #285 **REBASE-MERGED** vào 251e `b887940`, 0 merge commit trên `e437665`. Tất cả PR checks xanh trước merge. P2b #284 cũng đã MERGED; bản ghi này thay pending-CI, không đóng review/native QA/text-mode selection/OCR draft promotion/preview optional. Chi tiết: card_updates/SARA-DOC-001.md.
+
+
+#### SARA-DOC-001 — Dẫn nguồn có thể kiểm tra + học ngắn từ đoạn chọn
+- **Trạng thái:** doing — ADR-0081 code/test; chờ CI/review/native QA.
+- Nguồn: owner chấp thuận khuyến nghị làm dẫn nguồn trước, phiên học ngắn sau.
+- Giải thích explicit gắn quote/locator đúng reply; mở nguồn bằng live PDF host,
+  không biến dẫn nguồn thành tuyên bố AI đã xác minh toàn bộ câu trả lời.
+- Review bản nháp cloze local → tự thử → hiện đáp án → tùy chọn editor lưu từ;
+  không tự lưu, không AI chấm SRS. Câu hỏi không thêm schema lưu trữ.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | tiếp nhận owner, triển khai ADR-0081 + source/review guards, UI native chrome 8 locale và host/widget/controller tests; CI mới pending, chưa QA thiết bị.

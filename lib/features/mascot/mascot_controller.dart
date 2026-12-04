@@ -28,6 +28,7 @@ import 'shell_action_hub.dart';
 import 'mascot_action_policy.dart';
 import 'mascot_pdf_request.dart';
 import 'mascot_live_document.dart';
+import 'mascot_source_study.dart';
 
 /// Controller phiên chat Sara — ChangeNotifier cho sheet lắng nghe.
 class MascotController extends ChangeNotifier {
@@ -47,6 +48,7 @@ class MascotController extends ChangeNotifier {
   void endDocumentSession(MascotLiveDocument document) {
     if (!identical(_liveDocument, document)) return;
     cancelActions();
+    _citationHosts.removeWhere((_, host) => identical(host, document));
     _liveDocument?.dispose();
     _liveDocument = null;
   }
@@ -66,6 +68,42 @@ class MascotController extends ChangeNotifier {
     _documentResult = result;
     _lastExecution = MascotActionExecution.outcome(action, result.status);
     notifyListeners();
+  }
+
+  final Map<String, MascotSourceCitation> _replyCitations = {};
+  final Map<String, MascotLiveDocument> _citationHosts = {};
+  MascotSourceCitation? citationFor(String replyId) => _replyCitations[replyId];
+  MascotSourceCitation? _pendingCitation;
+
+  Future<void> explainDocumentSelection() async {
+    final host = _liveDocument;
+    final selection = host?.selection;
+    if (host == null || !host.hasStudySelection || selection == null) return;
+    final citation = MascotSourceCitation.fromSelection(host.title, selection);
+    queueTutorBlock(buildMascotTutorExplainBlock(word: citation.excerpt,
+      sourceTitle: '${truncateAtSentenceBoundary(citation.title, 120)} · ${citation.context.pageIndexHint! + 1}'));
+    _pendingCitation = citation;
+    await send('Explain only the attached excerpt in its source context. Distinguish interpretation from quotation.');
+  }
+
+  bool canRevealReplySource(String replyId) =>
+      identical(_citationHosts[replyId], _liveDocument) &&
+      (_liveDocument?.hasStudySelection ?? false) && _liveDocument?.revealSource != null;
+
+  Future<bool> revealReplySource(String replyId) async {
+    final host = _citationHosts[replyId];
+    final selection = host?.selection;
+    if (host == null || selection == null || !identical(host, _liveDocument)) return false;
+    final epoch = _actionEpoch;
+    return host.reveal(selection, isCurrent: () => !_disposed &&
+      epoch == _actionEpoch && identical(host, _liveDocument));
+  }
+
+  Future<MascotActionStatus> saveStudyWord(MascotLiveDocument host, String word,
+      bool Function() isCurrent) {
+    final epoch = _actionEpoch;
+    return host.saveReviewedWord(word, isCurrent: () => !_disposed &&
+      epoch == _actionEpoch && identical(host, _liveDocument) && isCurrent());
   }
 
   int _actionEpoch = 0;
@@ -169,6 +207,7 @@ class MascotController extends ChangeNotifier {
   String? _pendingTutorBlock;
 
   void queueTutorBlock(String block) {
+    _pendingCitation = null;
     _pendingTutorBlock = block.trim().isEmpty ? null : block.trim();
   }
 
@@ -185,6 +224,9 @@ class MascotController extends ChangeNotifier {
     cancelActions();
     _liveDocument?.dispose();
     _liveDocument = null;
+    _pendingCitation = null;
+    _pendingTutorBlock = null;
+    _citationHosts.clear();
     _lastExecution = null;
     _lastExecutedAction = null;
     _lastExecutionError = null;
@@ -242,6 +284,9 @@ class MascotController extends ChangeNotifier {
 
     final context = _sessionContext;
     final tutorBlock = takePendingTutorBlock();
+    final citation = _pendingCitation;
+    final citationHost = _liveDocument;
+    _pendingCitation = null;
     final oneShot = context == null
         ? buildMascotDefaultSystemPrompt()
         : tutorBlock == null
@@ -265,6 +310,16 @@ class MascotController extends ChangeNotifier {
       _lastParsedReply = null;
       notifyListeners();
       return;
+    }
+    if (citation != null && oneShot.contains(citation.excerpt) && citationHost != null && identical(citationHost, _liveDocument) && citationHost.isAlive) {
+      _replyCitations[reply!.id] = citation;
+      _citationHosts[reply!.id] = citationHost;
+      // Bounded ephemeral provenance; never infer citations for restored history.
+      if (_replyCitations.length > 40) {
+        final oldest = _replyCitations.keys.first;
+        _replyCitations.remove(oldest);
+        _citationHosts.remove(oldest);
+      }
     }
     final parsed = parseMascotReply(reply!.text);
     _lastParsedReply = parsed;
@@ -296,6 +351,9 @@ class MascotController extends ChangeNotifier {
   /// hợp đồng "một bộ não").
   Future<void> clear() async {
     cancelActions();
+    _pendingCitation = null;
+    _replyCitations.clear();
+    _citationHosts.clear();
     _lastExecution = null;
     await _facade.clearChat();
     if (_disposed) return;

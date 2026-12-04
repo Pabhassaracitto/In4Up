@@ -178,6 +178,22 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         return current() && _pdfViewerController.isReady &&
             _pdfViewerController.pageNumber == index + 1;
       },
+      revealSource: (selection, current) async {
+        if (!current() || !_pdfViewerController.isReady ||
+            _controller.viewMode != PdfViewMode.pdfView) return false;
+        final source = selection.context;
+        final page = source.pageIndexHint!;
+        final rect = source.rectHint;
+        if (rect == null || !isPaintablePdfRect(rect)) return false;
+        await _pdfViewerController.goToRectInsidePage(
+          pageNumber: page + 1,
+          rect: PdfRect(rect.left, rect.top > rect.bottom ? rect.top : rect.bottom,
+            rect.right, rect.top < rect.bottom ? rect.top : rect.bottom));
+        if (!current() || !_pdfViewerController.isReady ||
+            _pdfViewerController.pageNumber != page + 1) return false;
+        _controller.showFocusCueForContext(source, fallbackWord: selection.text);
+        return true;
+      },
       translate: (selection, current) async {
         if (!current()) return null;
         final service = TranslationService();

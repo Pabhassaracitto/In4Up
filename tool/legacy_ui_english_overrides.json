@@ -4461,5 +4461,11 @@
   "Mở bản quét đã lưu": "Open saved scan",
   "Mỗi lượt chỉ lưu tối đa 1000 trang. Hãy chọn ít trang hơn.": "Each scan can save up to 1000 pages. Select fewer pages.",
   "Chọn PDF để mở": "Choose a PDF to open",
-  "Bản nháp OCR — kiểm tra với trang gốc.": "OCR draft — check against the original page."
+  "Bản nháp OCR — kiểm tra với trang gốc.": "OCR draft — check against the original page.",
+  "Nguồn đính kèm — không phải xác minh toàn bộ câu trả lời.": "Attached source — not verification of the entire answer.",
+  "Mở đúng đoạn nguồn": "Open source passage",
+  "Học đoạn này": "Study this passage",
+  "Bản nháp từ đoạn chọn. Tự đối chiếu; không chấm điểm SRS.": "Drafts from the selection. Check for yourself; no SRS grading.",
+  "Chưa tạo được bản nháp từ đoạn này.": "No drafts could be made from this passage.",
+  "Kiểm tra tôi": "Test me"
 }

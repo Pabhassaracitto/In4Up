@@ -26,7 +26,7 @@ ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — A
 **UltraTimeStretch V2** native audio engine — playback from **0.05× to 10×** with a voice that still sounds human.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![App version](https://img.shields.io/badge/pubspec-1.34.0%2B38-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![App version](https://img.shields.io/badge/pubspec-1.35.0%2B39-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#platform-support)
 [![Languages](https://img.shields.io/badge/UI%20locales-26-F4C95D?style=flat-square&labelColor=06121E)](#status-at-a-glance)
@@ -85,8 +85,8 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Signal | Value |
 |---|---|
 | Work cards on the board | **271** rows — ✅ **140** done · 🔨 **106** in flight · 📋 **21** proposed · 🚫 **4** blocked |
-| Latest release | **[1.34.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.34.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
-| App version in `pubspec.yaml` | `1.34.0+38` (`versionCode 38` ⇒ in-place update over 1.34.0-Beta / 1.33.0 / 1.32.0) |
+| Latest release | **[1.35.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.35.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
+| App version in `pubspec.yaml` | `1.35.0+39` (`versionCode 39` ⇒ in-place update over 1.34.0 / 1.34.0-Beta / 1.33.0) |
 | Architecture decisions | **93** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
 | Accepted plans | **58** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Code size | **1043** Dart files · **431,374** lines in `lib/` · **507** `*_test.dart` files |

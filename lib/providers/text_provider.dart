@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 import 'package:in4up_stt/models/stt_result.dart';
@@ -704,10 +705,12 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
         }
         _parsePlainText(extracted, title: docTitle);
       } else if (lower.endsWith('.lrc') || lowerTitle.endsWith('.lrc')) {
-        _parseLrc(
-          TextSourceLoader.decodePlainTextBytes(bytes),
-          title: docTitle,
-        );
+        final rawLrc = TextSourceLoader.decodePlainTextBytes(bytes);
+        // PERF-001-D: LRC dài (video >= 60 phút) được đọc mốc thời gian NGOÀI
+        // luồng UI khi vượt ngưỡng 64 KB; dưới ngưỡng đi đường đồng bộ y như
+        // trước (cùng hàm, cùng kết quả — xem test/perf/).
+        final parsedLrc = await parseLrcContentOffThread(rawLrc);
+        _parseLrc(rawLrc, title: docTitle, parsed: parsedLrc);
       } else if (lower.endsWith('.srt') || lowerTitle.endsWith('.srt')) {
         _parseSrt(
           TextSourceLoader.decodePlainTextBytes(bytes),
@@ -740,7 +743,13 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
           _lastLoadError = TextSourceLoader.openFailedHint;
           return false;
         }
-        _parsePlainText(plain, title: docTitle);
+        // PERF-001-D: file văn bản lớn (> 64 KB) chia dòng trong isolate — UI
+        // không khựng lúc mở. File nhỏ trả `null` ⇒ chia tại chỗ như cũ.
+        final preSplit = await splitTextOffThreadIfLarge(
+          plain,
+          autoSplit: _useAutoSplit,
+        );
+        _parsePlainText(plain, title: docTitle, preSplitLines: preSplit);
       }
 
       _setSourceMeta(sourceType: TextSourceType.localFile, localPath: path);
@@ -858,6 +867,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     String content, {
     String? title,
     List<String>? ocrPages,
+    List<String>? preSplitLines,
   }) {
     try {
       // Issue1 fix: reset translation state để tránh black screen khi AI doc -> Cloud doc
@@ -883,6 +893,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
           lineStrings.addAll(parts);
           _ocrPageByLine.addAll(List.filled(parts.length, page));
         }
+      } else if (preSplitLines != null) {
+        // PERF-001-D: caller đã chia sẵn trong isolate (file lớn).
+        lineStrings = preSplitLines;
       } else if (_useAutoSplit) {
         lineStrings = TextSplitterService.split(content, mode: SplitMode.smart);
       } else {
@@ -1109,7 +1122,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     notifyListeners();
   }
 
-  void _parseLrc(String content, {String? title}) {
+  void _parseLrc(String content, {String? title, List<LrcLine>? parsed}) {
     _dropRoleSwapForNewLines();
     _fullText = content;
     _lines = [];
@@ -1119,12 +1132,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     //   2. mọi nơi đọc LRC dùng CÙNG một luật.
     // Luật nới: phút 1–3 chữ số (`[125:03.45]` — video ≥ 60 phút), phần lẻ
     // 1–3 số, dấu `.` hoặc `,`, và cả dạng `hh:mm:ss.xx`.
-    for (final parsed in parseLrcContent(content)) {
+    // PERF-001-D: `parsed` có thể do isolate trả về (file lớn) — cùng hàm
+    // `parseLrcContent`, cùng kết quả; null ⇒ parse tại chỗ.
+    for (final line in parsed ?? parseLrcContent(content)) {
       _lines.add(
         TextItem(
           id: 'line_${_lines.length}',
-          content: parsed.text,
-          startTime: parsed.start,
+          content: line.text,
+          startTime: line.start,
         ),
       );
     }
@@ -2296,4 +2311,46 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     debugPrint('✂️ Auto-split: ${_lines.length} lines');
   }
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// PERF-001-D — chia dòng văn bản NGOÀI luồng UI cho file lớn.
+//
+// Vì sao ngưỡng 64 KB: spawn isolate ~1–3 ms + copy chuỗi; dưới ngưỡng đó
+// chia tại chỗ nhanh hơn hẳn. Trên ngưỡng, `Isolate.run` trả về CÙNG danh
+// sách dòng như đường đồng bộ (cùng hàm, không đổi thuật toán).
+//
+// `splitTextLinesSync` phải là hàm TOP-LEVEL: closure bắt biến không gửi
+// được qua isolate.
+// ══════════════════════════════════════════════════════════════════════════
+
+/// Ngưỡng (số KÝ TỰ) để đẩy việc chia dòng sang isolate.
+const int plainTextIsolateThresholdChars = 64 * 1024;
+
+/// Số lần chia dòng NGOÀI luồng UI (test/đo dùng).
+int plainTextOffThreadSplitCount = 0;
+
+/// Test dùng — đưa bộ đếm về 0.
+void resetPlainTextOffThreadSplitCount() =>
+    plainTextOffThreadSplitCount = 0;
+
+/// Chia văn bản thành dòng. THUẦN: không plugin, không state, không I/O —
+/// cùng một đầu vào luôn cho cùng đầu ra ở cả isolate chính và isolate phụ.
+List<String> splitTextLinesSync(String content, {required bool autoSplit}) {
+  if (autoSplit) {
+    return TextSplitterService.split(content, mode: SplitMode.smart);
+  }
+  return content.split('\n').where((l) => l.trim().isNotEmpty).toList();
+}
+
+/// Trả danh sách dòng đã chia trong isolate khi văn bản >= [thresholdChars];
+/// trả `null` khi dưới ngưỡng (caller chia tại chỗ như trước).
+Future<List<String>?> splitTextOffThreadIfLarge(
+  String content, {
+  bool autoSplit = true,
+  int thresholdChars = plainTextIsolateThresholdChars,
+}) async {
+  if (content.length < thresholdChars) return null;
+  plainTextOffThreadSplitCount++;
+  return Isolate.run(() => splitTextLinesSync(content, autoSplit: autoSplit));
 }

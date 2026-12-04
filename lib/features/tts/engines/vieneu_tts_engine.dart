@@ -20,6 +20,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import './tts_engine.dart';
+import '../../../services/model_idle_watchdog.dart';
 import 'package:in4up_stt/tts/vieneu_model_files.dart';
 import 'package:in4up_stt/tts/vieneu_voice_import.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
@@ -140,6 +141,9 @@ class VieneuTtsEngine implements TtsEngine {
   /// 1.29 thiếu `sea_g2p.bin` cũng là một lý do chặn.
   String? _blockingReason;
   Future<void>? _initFuture;
+  /// PERF-001-B — số lượt `synthesize()` đang chạy. Watchdog rảnh KHÔNG được
+  /// nhả model khi đang đọc (native worker đang giữ buffer audio).
+  int _activeSynth = 0;
   final Map<String, _VoiceFiles> _voiceIndex = <String, _VoiceFiles>{};
 
   @override
@@ -625,6 +629,9 @@ class VieneuTtsEngine implements TtsEngine {
         // Worker có thể đã init từ trước với giọng khác ⇒ áp lại giọng đang
         // chọn, tránh "UI chọn giọng A nhưng native đọc giọng B".
         await selectVoice(voiceId);
+        // PERF-001-B: từ nay model 170 MB đã nằm trong RAM ⇒ cho watchdog
+        // canh thời gian rảnh. `register` gọi lại nhiều lần là vô hại.
+        _registerIdleWatchdog();
       } else {
         // Native trả "ok" nhưng worker vẫn chưa sẵn sàng — hiếm, nhưng im
         // lặng ở đây là đúng kiểu "khởi tạo không được mà không nói vì sao".
@@ -763,6 +770,8 @@ class VieneuTtsEngine implements TtsEngine {
       );
     }
 
+    // PERF-001-B: có lượt dùng ⇒ dời đồng hồ rảnh + chặn nhả giữa lượt đọc.
+    ModelIdleWatchdog.instance.touch(_watchdogId);
     await init(voiceId: voiceId ?? _selectedVoiceId, modelVariant: _modelVariant);
     if (!_initialized) {
       return TtsResult.failure(
@@ -772,6 +781,7 @@ class VieneuTtsEngine implements TtsEngine {
       );
     }
 
+    _activeSynth++;
     try {
       final desiredVoice =
           _selectedVoiceId ?? VieneuTtsCore.defaultVoiceId;
@@ -795,7 +805,33 @@ class VieneuTtsEngine implements TtsEngine {
     } catch (e) {
       debugPrint('⚠️ VieNeu-TTS synthesize error: $e');
       return TtsResult.failure(error: 'VieNeu-TTS lỗi: $e', engine: name);
+    } finally {
+      _activeSynth--;
+      ModelIdleWatchdog.instance.touch(_watchdogId);
     }
+  }
+
+  /// PERF-001-B — id của engine trong [ModelIdleWatchdog].
+  static const String _watchdogId = 'vieneu_tts';
+
+  /// Đăng ký hàm nhả model với watchdog rảnh (5 phút, xem
+  /// `ModelIdleWatchdog.defaultIdleTimeout`). Nhả xong `isAvailable()` vẫn
+  /// trả true (file model + lib native còn trên máy) và `synthesize()` sẽ
+  /// `init()` lại ⇒ người dùng không mất giọng, chỉ chậm hơn lần đầu.
+  void _registerIdleWatchdog() {
+    ModelIdleWatchdog.instance.register(
+      _watchdogId,
+      _unloadForIdle,
+      isBusy: () => _activeSynth > 0 || _initFuture != null,
+    );
+  }
+
+  /// Gọi bởi watchdog khi rảnh đủ lâu — dùng lại đúng `_core.dispose()` mà
+  /// `invalidate()`/`dispose()` đang dùng (không thêm đường nhả thứ hai).
+  Future<void> _unloadForIdle() async {
+    await _core.dispose();
+    _initialized = false;
+    _workerVoiceId = null;
   }
 
   /// Sau khi import/đổi model: dọn worker cũ để lần phát tới nạp ĐÚNG file
@@ -814,6 +850,7 @@ class VieneuTtsEngine implements TtsEngine {
   }
 
   void dispose() {
+    ModelIdleWatchdog.instance.unregister(_watchdogId);
     _core.dispose();
     _initialized = false;
     _workerVoiceId = null;

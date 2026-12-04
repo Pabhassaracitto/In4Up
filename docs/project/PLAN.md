@@ -1809,3 +1809,5 @@ Package: `video_player: ^2.8.0` (Flutter official)
   không trở thành dependency bắt buộc; không thay DSP/FFI/SRS/identity PDF.
 - Lịch sử:
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | triển khai P2b + test page-zero/bookmark precedence; chưa tuyên bố native rendering đã QA.
+
+  - 2026-12-04 | 03:58 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara P2b `70f6854`: app CI 47261715721 xanh 6/6, Docs 47261715720 xanh; không đóng native/thiết bị hoặc thao tác nguồn đang chọn.

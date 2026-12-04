@@ -70,3 +70,37 @@ not validation of the new code. Physical Android/iOS PDF count/password/render,
 bookmark restore, selection UI and interruption QA plus review remain open.
 Bare page commands and selected-text OCR/translation/vocabulary operations are
 still separate follow-ups requiring an unambiguous live source binding.
+
+## P2b validation update
+
+Application/test commit `70f68549f55675034248f55c9df49f3534206691` passed
+[app run 47261715721](https://github.com/Pabhassaracitto/In4Up/actions/runs/47261715721)
+**6/6 jobs**, including the complete mascot regression directory (named-book,
+page validation, controller guards and candidate-sheet widget tests), analysis,
+locale suites and web build.
+[Docs guard 47261715720](https://github.com/Pabhassaracitto/In4Up/actions/runs/47261715720)
+also passed. The follow-up only records verification and adds the new label's
+reviewed English override; application code/priority runtime translations are
+unchanged from the tested commit.
+
+Priority locale pack generation, syntax parsing, README statistics and whitespace
+checks passed locally. The full legacy fallback generator remains blocked by
+**1064 stale reviewed overrides**, reproduced identically on base `796fb73` in
+an isolated archive. No old override/exclusion was removed and no generator
+check was weakened. The new choice label is covered by both the reviewed English
+source and the generated priority runtime pack (including English fallback).
+Full design-lint also contains inherited repository-wide violations; the new
+sheet uses existing spacing/theme/glass tokens rather than adding hardcoded
+palette/font tokens. No claim of a clean global design-lint baseline.
+
+These host results supersede the P2b pending-CI note, not the remaining review,
+Android/iOS native count/password/render/bookmark and interruption QA gates.
+Bare-page live-context commands and selected-source workflows remain open.
+
+## Owner-requested rebase / linear integration
+
+Rebased the two P2b commits onto 251e `e437665` (release 1.35.0+39), preserving
+both release/governance history and Sara history. Resolved README measurement
+conflicts by recomputing against the combined tree; no release/version rollback.
+Implementation/tests remain one focused commit; verification/English review
+records remain the second. Fresh CI is required before rebase-merging to 251e.

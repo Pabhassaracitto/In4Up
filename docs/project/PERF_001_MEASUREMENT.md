@@ -119,6 +119,50 @@ Ghi chú của owner:
 
 ---
 
+## 5b. Cách NHANH NHẤT để có số: `tool/perf_001_measure.sh` (~15 phút)
+
+Không cần nhớ lệnh, không cần DevTools: script gom đúng M1–M5 của §3 thành 5
+lần bấm Enter, tự ghi CSV + log watchdog, và in ra **một bảng Markdown** để
+dán lại cho agent.
+
+```bash
+# 1) Cài bản CẦN ĐO (profile, flavor stable — debug làm số RAM sai)
+flutter build apk --profile --flavor stable
+adb install -r build/app/outputs/flutter-apk/app-profile-stable.apk
+
+# 2) Mở app, để yên ở tab Đọc, rồi chạy
+bash tool/perf_001_measure.sh
+#    (máy khác package: PKG=com.in4up.dev bash tool/perf_001_measure.sh)
+
+# 3) Muốn biết % giảm: chạy lại trên bản build từ commit NỀN rồi đặt tên khác
+#    git checkout b4a64258 && flutter build apk --profile --flavor stable
+#    CASE=truoc bash tool/perf_001_measure.sh
+```
+
+Kết quả nằm trong `perf-out/`: `<sau|truoc>-<thời điểm>-table.md` (bảng để dán),
+`-raw.txt` (dumpsys nguyên văn), `-perf.log` (log `[in4up-perf]`).
+
+**Không cần bản TRƯỚC vẫn kết luận được** — chỉ cần bản SAU:
+`M4 < M2/M3` ⇒ watchdog nhả model thật; `Graphics` ở M3 không leo dốc ⇒ trần
+48 MB đúng; `Dalvik Heap` không vọt khi mở file lớn ⇒ parse đã ra khỏi luồng UI.
+
+### Không có PC / không cài được adb?
+
+Dùng màn **chẩn đoán trong app** (chỉ build **debug**):
+`Cài đặt → Quản lý Model AI → mục 9 "Hiệu năng & bộ nhớ" → "Chẩn đoán bộ nhớ"`.
+Màn này hiện `ImageCache` (MB đang giữ / trần), số ảnh, **RAM tiến trình (RSS)**,
+số lần cache bị trim. Chụp màn hình ở **M1, M3, M4** là đủ để agent nhận định
+(thiếu `Native Heap` riêng — chỉ có RSS, nhưng RSS tụt sau M4 vẫn là bằng chứng).
+
+### Dán lại cho agent cái gì
+
+1. Khối bảng Markdown (`*-table.md`) — bắt buộc.
+2. Ảnh chụp màn hình chẩn đoán (nếu đo bằng đường không adb).
+3. Các dòng `[in4up-perf]` trong `*-perf.log` (có `unload ... sau 300s rảnh`?).
+4. Mô tả khựng: màn nào, bao lâu, có lặp lại, mở file LRC dài có thấy giật không.
+
+---
+
 ## 6. Kỳ vọng của code đã sửa (**kỳ vọng**, không phải số đo)
 
 | Việc | Kỳ vọng | Căn cứ |

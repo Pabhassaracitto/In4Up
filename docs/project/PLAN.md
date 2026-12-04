@@ -1798,3 +1798,14 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | bắt đầu P2a bằng command exact VI/EN và executor có cancellation/receipt; không tuyên bố đã xong toàn bộ P2.
 
   - 2026-12-04 | 03:36 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara P2a / SARA-DOC-001: `19a2758`, app run 47258674697 xanh 6/6, Docs 47258674582 xanh; named-book/page/selected-text và native/device gates vẫn mở.
+
+### Sara P2b — Tên sách và trang PDF có xác thực (SARA-DOC-001)
+- Nguồn: owner 2026-12-03 yêu cầu tiếp tục các phần còn lại sau PR #283.
+- Trạng thái: doing — code/test; chờ CI, review và native/device QA.
+- ADR-0078: tên exact duy nhất hoặc chọn trong danh sách khớp, không đoán path;
+  page N one-based được kiểm tra với page count thật rồi đổi N-1 ở viewer.
+- Model/tutor text không có quyền tạo args/path; lệnh chỉ nhận trực tiếp từ user.
+- P2c thao tác đoạn chọn và lệnh trang trần có live binding vẫn mở; preview ML Kit
+  không trở thành dependency bắt buộc; không thay DSP/FFI/SRS/identity PDF.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | triển khai P2b + test page-zero/bookmark precedence; chưa tuyên bố native rendering đã QA.

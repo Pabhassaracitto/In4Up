@@ -29,6 +29,7 @@ import '../../widgets/unified_knowledge_sheet.dart';
 import 'models/pdf_annotation.dart';
 import 'models/pdf_word_info.dart';
 import 'pdf_reader_controller.dart';
+import 'services/pdf_initial_page.dart';
 import 'services/pdf_batch_ocr.dart';
 import 'services/pdf_file_identity.dart';
 import 'services/pdf_geometry.dart';
@@ -833,18 +834,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           await _controller.onDocumentLoaded(document);
           if (!mounted) return;
           final pageCount = document.pages.length;
-          int? targetPage;
-          for (final candidate in <int?>[
+          final targetPage = resolvePdfInitialPage([
             widget.initialPageIndex,
             widget.initialFocusContext?.pageIndexHint,
             _controller.initialPageToRestore,
-          ]) {
-            if (candidate != null && candidate > 0 && candidate < pageCount) {
-              targetPage = candidate;
-              break;
-            }
-          }
+          ], pageCount);
           WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
             if (targetPage != null && targetPage != _controller.currentPage) {
                 _pdfViewerController.goToPage(
                   pageNumber: targetPage + 1,

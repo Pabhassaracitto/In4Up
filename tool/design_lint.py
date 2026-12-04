@@ -260,6 +260,12 @@ def check_token_imports() -> list[str]:
     pairs = (
         ("TabPalette.", "lib/core/theme/tab_palette.dart"),
         ("AppColors.", "lib/core/theme/app_colors.dart"),
+        # GLASS-TAB-003 — thêm sau khi một lần rebase làm MẤT import này ở
+        # understand_mode_screen.dart (10 chỗ dùng, 0 import). Cổng cũ không
+        # bắt được vì nó chỉ biết hai token trên, và đây đúng là lớp lỗi mà
+        # nó sinh ra để chặn. `check_token_imports` cũng không phát hiện khi
+        # import bị XOÁ (chỉ phát hiện khi import chưa từng có).
+        ("AppSurfaceTone.", "lib/core/theme/surface_tone.dart"),
     )
     for f in sorted((ROOT / "lib").rglob("*.dart")):
         rel = f.relative_to(ROOT).as_posix()

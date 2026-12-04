@@ -9,11 +9,19 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
+<<<<<<< HEAD
 - Kanban: **355** rows; **155** done, **124** in flight, **69** proposed, **5** blocked (**100** cards await on-device acceptance).
 - **1175** Dart files; **489,905** lines in `lib/`; **638** `*_test.dart` files.
 - **127** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
 - **32** self-contained domain modules; **700 files** in features; **7,822** lines native; 30 workflows.
 - Roadmap: **124** cards in flight; CI/review/device gates remain per card.
+=======
+- Kanban: **278** rows; **140** done, **113** in flight, **21** proposed, **4** blocked.
+- **1056** Dart files; **434,342** lines in `lib/`; **519** `*_test.dart` files.
+- **102** ADR files; **59** PLAN entries; **26** ARB catalogues; **649** message keys.
+- **29** self-contained domain modules; **624 files** in features; **7,697** lines native; 16 workflows.
+- Roadmap: **113** cards in flight; CI/review/device gates remain per card.
+>>>>>>> d75caa90 (docs(KANBAN+README): card PERF-001 sau rebase 251e + cập nhật số liệu README)
 
 
 ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto language-ID code/CI ready; device QA and OCR follow-ups remain open.
@@ -84,6 +92,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 
 | Signal | Value |
 |---|---|
+<<<<<<< HEAD
 | Work cards on the board | **355** rows — ✅ **155** done · 🔨 **124** in flight · 📋 **69** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
 | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | App version in `pubspec.yaml` | `1.41.0+53` (`versionCode 53` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |
@@ -93,6 +102,17 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Hand-written native code | **7,822** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **656** message keys in `app_en.arb` |
 | CI oracles (20 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget), `pr_identity.yml` (per-PR work-code + branch identity), `nam_cham.yml` (magnet files: agents may not edit README/KANBAN/workflows/the gates themselves) |
+=======
+| Work cards on the board | **278** rows — ✅ **140** done · 🔨 **113** in flight · 📋 **21** proposed · 🚫 **4** blocked |
+| Latest release | **[1.35.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.35.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
+| App version in `pubspec.yaml` | `1.35.0+39` (`versionCode 39` ⇒ in-place update over 1.34.0 / 1.34.0-Beta / 1.33.0) |
+| Architecture decisions | **93** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0055 |
+| Accepted plans | **58** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
+| Code size | **1056** Dart files · **434,342** lines in `lib/` · **519** `*_test.dart` files |
+| Hand-written native code | **7,697** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
+| UI locales | **26** ARB catalogues · **649** message keys in `app_en.arb` |
+| CI oracles (16 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget) |
+>>>>>>> d75caa90 (docs(KANBAN+README): card PERF-001 sau rebase 251e + cập nhật số liệu README)
 | Known blockers | None for **building**; several cards wait on the owner's **on-device acceptance** (each Kanban card lists its own) |
 
 **Legend used throughout this document:** ✅ shipped & CI green · 🔄 in progress · 📋 planned · 🚫 blocked.
@@ -455,8 +475,13 @@ flowchart TB
 | `third_party/` | Submodules `llama.cpp` and `audio.cpp` (checked out by CI before native builds) |
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
+<<<<<<< HEAD
 | `docs/` | Governance, Kanban (+ self-generated status index), **61** plans, **127** ADR files, agent skills, handovers, user guide |
 | `test/`, `tool/`, `scripts/` | **638** `*_test.dart` files, i18n tooling, CI helpers, importers |
+=======
+| `docs/` | Governance, Kanban, **58** plans, **93** ADR files, agent skills, handovers, user guide |
+| `test/`, `tool/`, `scripts/` | **519** `*_test.dart` files, i18n tooling, CI helpers, importers |
+>>>>>>> d75caa90 (docs(KANBAN+README): card PERF-001 sau rebase 251e + cập nhật số liệu README)
 
 ---
 
@@ -613,7 +638,11 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
+<<<<<<< HEAD
 Tracked live on the Kanban board (**124** cards in flight, **69** proposed, **105** waiting on device acceptance). The shape of the queue today:
+=======
+Tracked live on the Kanban board (**113** cards in flight, **21** proposed). The shape of the queue today:
+>>>>>>> d75caa90 (docs(KANBAN+README): card PERF-001 sau rebase 251e + cập nhật số liệu README)
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 

@@ -76,3 +76,13 @@ The save adapter resolves its receipt at provider acceptance, before the modal's
 exit animation completes. Waiting only for route dismissal would leave a window
 where Stop incorrectly labels an accepted write as cancelled. A receipt-vs-close
 helper and regression tests cover this ordering; no receipt means cancellation.
+
+
+## Verification update
+
+Feature `ad9be23`: app runs **47356719807/47356736814** success **6/6**; docs
+**47356719595/47356736938** success. All PR #285 checks passed before rebase merge
+into 251e `b887940`. This supersedes the host-CI-pending portion of the initial
+status, not review/native-device QA or the deliberately unsupported cases above.
+Local priority pack 4444×8, README measurements, WASM Dart syntax and whitespace
+checks pass. Full card/evidence: `docs/project/card_updates/SARA-DOC-001.md`.

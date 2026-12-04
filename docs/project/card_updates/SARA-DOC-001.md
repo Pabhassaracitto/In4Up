@@ -130,3 +130,38 @@ text-mode global-offset selection mapping, reviewed OCR-draft promotion and the
 optional preview function-calling backend remain open. Vocabulary receipts mean
 provider acceptance, not a new durable/cloud-write guarantee. No release bump,
 DSP/FFI/SRS/schema change or preview dependency.
+
+
+## P2c verification and integration completed
+
+Feature/test commit `ad9be23412c096cbf7e515a9843ae8710ccc9e43` passed
+[app run 47356719807](https://github.com/Pabhassaracitto/In4Up/actions/runs/47356719807)
+**6/6 jobs**; duplicate PR app run **47356736814** also passed. This includes full
+app analysis, the complete mascot directory (new live-PDF and save-editor widget
+regressions), locale checks, PDF OCR/TTS/page-translation regressions and web build.
+[Docs 47356719595](https://github.com/Pabhassaracitto/In4Up/actions/runs/47356719595)
+and duplicate docs **47356736938** passed. All PR checks were green before merge.
+
+PR [#285](https://github.com/Pabhassaracitto/In4Up/pull/285) was **rebase-merged**
+into 251e as `b887940`. The target tree is identical to the tested feature tree;
+there are zero merge commits above the original integration base `e437665`.
+P2b and P2c are now both in 251e, not merely in open pull requests.
+
+Local WASM Dart syntax, priority pack **4444 × 8**, README measurements and
+whitespace checks passed. Design lint exits **0** under the repository's existing
+ratchet; its 2 contrast/637 legacy Material findings remain, not claimed clean.
+The first P2c analyzer run caught repeated `_` callback parameters under the repo's
+language version; these were renamed and the final runs above passed. No check
+was disabled. Obsolete intermediate app runs were cancelled after replacement.
+
+The save adapter also delivers acceptance before the editor's exit animation:
+Stop cannot turn that accepted write into a cancellation during route dismissal.
+This ordering has receipt-vs-close regression tests. Whole/detail/batch editor
+paths retain the source context and pre-commit guard; no new persistence guarantee.
+Tutor source excerpts/title are bounded before assembly to retain source metadata.
+
+This supersedes the P2c pending-CI notes at creation, **not** the remaining gates:
+review and physical Android/iOS QA; exact text-mode selection offset mapping;
+reviewed OCR-draft promotion; and optional preview function-calling experimentation.
+The full SARA-DOC-001 card remains doing, with no release/version/schema/DSP/SRS
+change. This follow-up verification record changes documentation only.

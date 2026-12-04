@@ -8,7 +8,7 @@
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a/P2b đã tích hợp; P2c code/test, chờ CI/review/native QA | ADR-0077/0078 |
+| SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a/P2b/P2c đã tích hợp, CI xanh; chờ review/native QA | ADR-0077/0078 |
 | SARA-ACTION-001 | Sara: action receipts, PDF thật, hủy và playback | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0076 |
 | MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code + CI 6/6 xanh, chờ review/QA thiết bị | ADR-0074, PLAN-064, `96231be`, run 47185237985 |
 | MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 🔨 doing — CI 6/6 xanh; chờ review/QA native | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
@@ -11361,3 +11361,6 @@ rename class công khai vì private identifier là library-scoped:
   promotion OCR nháp, preview function-calling optional. Không release mới.
 - Lịch sử:
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu tích hợp tuyến tính rồi hoàn thiện phần còn lại; #284 MERGED, ADR-0079 + live PDF capability/UI/editor receipts + host/widget tests; CI mới pending.
+
+
+- 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | SARA-DOC-001 P2c: feature `ad9be23`, app 47356719807 và 47356736814 **success 6/6**, docs 47356719595/47356736938 xanh; #285 **REBASE-MERGED** vào 251e `b887940`, 0 merge commit trên `e437665`. Tất cả PR checks xanh trước merge. P2b #284 cũng đã MERGED; bản ghi này thay pending-CI, không đóng review/native QA/text-mode selection/OCR draft promotion/preview optional. Chi tiết: card_updates/SARA-DOC-001.md.

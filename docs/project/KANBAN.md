@@ -10051,6 +10051,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-11-09 | 18:30 UTC | doing→doing | agent arena/9af26b9b-in4up | CSS thử nghiệm đọc file đã gắn với bộ sau thao tác, chỉ kiểu chữ và selector đơn có giới hạn, ADR-0042; test synthetic chờ CI; chưa hỗ trợ âm thanh, bong bóng và QA thực.
   - 2026-11-09 | 19:18 UTC | doing→doing | agent arena/9af26b9b-in4up | thử phát WAV PCM/MP3 MDD do user chọn, chặn key không an toàn, giới hạn bytes/thời gian và hủy/cleanup; test worker + mock, ADR-0043; chờ CI và QA thật, bong bóng chưa hoàn tất.
   - 2026-11-09 | 19:30 UTC | doing→doing | agent arena/9af26b9b-in4up | tránh phát chồng giữa entry trong cùng isolate, chấp nhận audioPath chỉ như key MDD an toàn; test hủy khi chuẩn bị, ADR-0044; chờ CI và thiết bị.
+  - 2026-11-09 | doing→doing | agent arena/acb0a601-in4up | sửa scanner bỏ MDD đổi tên khi đã có phần trùng stem; hỗ trợ key mã hoá an toàn, CSS selector tổ hợp/descendant và chẩn đoán media; ADR-0080, test synthetic; chờ CI, LAAD3 và máy thật.
   - 2026-11-09 | 20:00 UTC | doing→doing | agent arena/104c70e4-in4up | đồng bộ 251e fe2f41a; xây tra cứu chỉ đọc có giới hạn cho isolate bong bóng, test SQLite synthetic; ADR-0045. UI/native, CI và QA máy thật còn tiếp tục.
   - 2026-11-09 | 20:20 UTC | doing→doing | agent arena/104c70e4-in4up | nối service Android bong bóng theo opt-in, ô nhập, tra read-only, mở đầy đủ, i18n, test contract/widget; ADR-0046, checklist thiết bị. Chờ CI/APK/review/QA thật.
 

@@ -36,7 +36,6 @@ import '../lipsync/widgets/sara_mic_vad_cue.dart';
 import '../mascot_help_index.dart';
 import '../mascot_intent_registry.dart';
 import '../mascot_controller.dart';
-import '../mascot_context_builder.dart';
 import '../mascot_reply_parser.dart';
 import '../mascot_tour_registry.dart';
 import '../mascot_tutor.dart';
@@ -44,6 +43,8 @@ import '../mascot_voice_loop.dart';
 import '../mascot_voice_wiring.dart';
 import '../shell_action_hub.dart';
 import 'mascot_avatar.dart';
+import 'mascot_source_citation.dart';
+import 'mascot_study_sheet.dart';
 
 // GLASS-SYNC-001 (owner 2026-11-24): bảng màu của khung chat Sara nay là
 // NGUỒN CHUẨN cho toàn bộ hiệu ứng gương — các hằng ở đây là alias của
@@ -378,41 +379,41 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     final document = context.watch<MascotController>().liveDocument;
     if (document != null) {
       final selection = document.selection;
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         child: Row(children: [
-          if (selection != null) ...[
-            TextButton.icon(
-              icon: const Icon(Icons.translate),
-              label: Text(context.uiText('Dịch đoạn đang chọn')),
-              onPressed: () => context.read<MascotController>().send('translate selection')),
-            TextButton.icon(
-              icon: const Icon(Icons.bookmark_add_outlined),
-              label: Text(context.uiText('Lưu từ')),
-              onPressed: () => context.read<MascotController>().send('save selection to vocabulary')),
-            TextButton.icon(
-              icon: const Icon(Icons.school_outlined),
-              label: Text(context.uiText('Giải thích theo ngữ cảnh')),
-              onPressed: () {
-                final controller = context.read<MascotController>();
-                controller.queueTutorBlock(buildMascotTutorExplainBlock(
-                  word: truncateAtSentenceBoundary(selection.text, 200),
-                  sourceTitle: '${truncateAtSentenceBoundary(document.title, 120)} · ${(selection.context.pageIndexHint ?? 0) + 1}'));
-                controller.send('Explain this passage in its source context.');
-              }),
-          ],
-          if (document.canOcr?.call() ?? false)
-            TextButton.icon(
-              icon: const Icon(Icons.document_scanner_outlined),
-              label: Text(context.uiText('Quét OCR')),
-              onPressed: () => context.read<MascotController>().send('ocr current page')),
-          TextButton.icon(
-            icon: const Icon(Icons.chat_bubble_outline),
-            label: Text(context.uiText('Mở AI Chat')),
-            onPressed: () {
-              Navigator.of(context).pop();
-              widget.onOpenFullChat();
-            }),
+          Expanded(child: FilledButton.icon(
+            icon: const Icon(Icons.psychology_outlined),
+            label: Text(context.uiText('Học đoạn này')),
+            onPressed: !document.hasStudySelection || selection == null ? null : () {
+              final controller = context.read<MascotController>();
+              showMascotStudySheet(context, title: document.title, selection: selection,
+                onSave: (word, current) => controller.saveStudyWord(document, word, current));
+            })),
+          PopupMenuButton<String>(
+            tooltip: context.uiText('Thêm'),
+            icon: const Icon(Icons.more_horiz),
+            itemBuilder: (_) => [
+              if (selection != null) ...[
+                PopupMenuItem(value: 'explain', child: Text(context.uiText('Giải thích theo ngữ cảnh'))),
+                PopupMenuItem(value: 'translate', child: Text(context.uiText('Dịch đoạn đang chọn'))),
+                PopupMenuItem(value: 'save', child: Text(context.uiText('Lưu từ'))),
+              ],
+              if (document.canOcr?.call() ?? false)
+                PopupMenuItem(value: 'ocr', child: Text(context.uiText('Quét OCR'))),
+              PopupMenuItem(value: 'chat', child: Text(context.uiText('Mở AI Chat'))),
+            ],
+            onSelected: (value) {
+              final controller = context.read<MascotController>();
+              switch (value) {
+                case 'explain': controller.explainDocumentSelection(); break;
+                case 'translate': controller.send('translate selection'); break;
+                case 'save': controller.send('save selection to vocabulary'); break;
+                case 'ocr': controller.send('ocr current page'); break;
+                case 'chat': Navigator.of(context).pop(); widget.onOpenFullChat(); break;
+              }
+            },
+          ),
         ]),
       );
     }
@@ -647,7 +648,18 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
       itemCount: messages.length,
       itemBuilder: (context, index) {
         final message = messages[index];
-        return _MessageBubble(message: message);
+        final controller = context.read<MascotController>();
+        final citation = controller.citationFor(message.id);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _MessageBubble(message: message),
+          if (citation != null)
+            MascotSourceCitationView(citation: citation,
+              onReveal: !controller.canRevealReplySource(message.id) ? null : () async {
+                final revealed = await controller.revealReplySource(message.id);
+                if (revealed && context.mounted) Navigator.of(context).pop();
+                return revealed;
+              }),
+        ]);
       },
     );
   }

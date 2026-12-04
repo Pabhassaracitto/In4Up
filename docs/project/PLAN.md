@@ -1826,3 +1826,14 @@ Package: `video_player: ^2.8.0` (Flutter official)
 
 
 - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | Sara P2c / SARA-DOC-001: #285 rebase-merge 251e `b887940` sau app 47356719807 + 47356736814 success 6/6, docs 47356719595 + 47356736938 xanh và toàn bộ PR checks xanh. #284/#285 đã tích hợp tuyến tính; vẫn mở review/QA Android/iOS, nguồn chọn text mode, promotion OCR nháp và backend preview optional; không release/bump version.
+
+
+### Sara — Dẫn nguồn và phiên học ngắn có duyệt (tiếp SARA-DOC-001)
+- Nguồn: owner 2026-12-03 chấp thuận khuyến nghị ưu tiên 1 rồi 2.
+- Trạng thái: doing — ADR-0081 code/test; chờ CI/review/native QA.
+- App-owned per-reply provenance + live PDF reveal; review local cloze drafts,
+  attempt/reveal và editor từ vựng explicit. Không tự lưu/chấm SRS/đổi schema.
+- Chưa bao gồm durable citations, text-mode source mapping hoặc semantic question
+  generation bằng AI. Không thêm preview dependency hoặc release mới.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | triển khai trên 251e `8fd6f2e`, giữ tab palette mới; tests mới và bằng chứng CI sẽ cập nhật sau khi chạy.

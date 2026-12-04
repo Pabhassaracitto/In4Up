@@ -104,6 +104,7 @@ class MascotLiveDocument {
     this.selection,
     this.onCancel,
     this.canOcr,
+    this.revealSource,
   });
   final String path, title;
   final bool Function() isSourceAlive;
@@ -123,6 +124,45 @@ class MascotLiveDocument {
   final MascotDocumentSelection? selection;
   final void Function()? onCancel;
   final bool Function()? canOcr;
+  final Future<bool> Function(MascotDocumentSelection selection, bool Function() current)? revealSource;
+
+  bool get isAlive => !_disposed && isSourceAlive();
+  bool get hasStudySelection => isAlive && selection != null && _validSelection(selection!);
+
+  bool _validSelection(MascotDocumentSelection snapshot) =>
+      snapshot.text.trim().isNotEmpty && snapshot.text.length <= 20000 &&
+      snapshot.context.sourceType == 'pdf' && snapshot.context.sourceRef == path &&
+      snapshot.context.pageIndexHint != null && snapshot.context.pageIndexHint! >= 0 &&
+      snapshot.context.pageIndexHint! < pageCount();
+
+  Future<bool> reveal(MascotDocumentSelection snapshot,
+      {required bool Function() isCurrent}) async {
+    bool current() => isAlive && isCurrent();
+    try {
+      if (!current() || !identical(selection, snapshot) || !_validSelection(snapshot)) return false;
+      final callback = revealSource;
+      if (callback == null) return false;
+      final revealed = await callback(snapshot, current);
+      return current() && revealed;
+    } catch (_) { return false; }
+  }
+
+  Future<MascotActionStatus> saveReviewedWord(String word,
+      {required bool Function() isCurrent}) async {
+    final turn = ++_turn;
+    bool current() => isAlive && turn == _turn && isCurrent();
+    try {
+      final snapshot = selection;
+      if (!current()) return MascotActionStatus.cancelled;
+      if (snapshot == null || !_validSelection(snapshot) || word.trim().length < 2 ||
+          !snapshot.text.contains(word)) return MascotActionStatus.unsupported;
+      final count = await save(MascotDocumentSelection(word, snapshot.context), current);
+      if (!current()) return MascotActionStatus.cancelled;
+      return count == null ? MascotActionStatus.cancelled :
+          count > 0 ? MascotActionStatus.completed : MascotActionStatus.failed;
+    } catch (_) { return current() ? MascotActionStatus.failed : MascotActionStatus.cancelled; }
+  }
+
   int _turn = 0;
   bool _disposed = false;
 

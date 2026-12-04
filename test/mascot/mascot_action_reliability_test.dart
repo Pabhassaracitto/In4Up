@@ -7,6 +7,7 @@ import 'package:in4up/features/mascot/mascot_action_policy.dart';
 import 'package:in4up/features/mascot/mascot_controller.dart';
 import 'package:in4up/features/mascot/mascot_context_builder.dart';
 import 'package:in4up/features/mascot/mascot_live_document.dart';
+import 'package:in4up/models/vocab_context.dart';
 import 'package:in4up/features/mascot/mascot_intent_registry.dart';
 import 'package:in4up/features/mascot/mascot_pdf_action.dart';
 import 'package:in4up/features/mascot/mascot_pdf_request.dart';
@@ -571,6 +572,53 @@ void main() {
     await controller.send('page 2');
     expect(controller.lastExecution!.status, MascotActionStatus.unsupported);
     expect(calls, ['page:1']);
+  });
+
+  test('only explicitly sourced reply gets app provenance; expired source cannot navigate', () async {
+    final selection = MascotDocumentSelection('Mindfulness supports concentration.',
+      VocabContext.fromPdf(fileName: 'Book', page: 1, pdfPath: '/book.pdf',
+        surroundingText: 'Mindfulness supports concentration.', pageIndexHint: 0));
+    var reveals = 0;
+    final host = MascotLiveDocument(path: '/book.pdf', title: 'Book', selection: selection,
+      isSourceAlive: () => true, pageCount: () => 3, currentPage: () => 0,
+      goToPage: (_, current) async => true, translate: (_, current) async => null,
+      ocr: (_, current) async => null, save: (_, current) async => null,
+      revealSource: (_, current) async { reveals++; return true; });
+    controller.beginDocumentSession(const MascotContextData(surface: 'PDF Reader',
+      documentTitle: 'Book', documentExcerpt: 'Mindfulness supports concentration.'), host);
+    await controller.explainDocumentSelection();
+    final reply = facade.chatMessages.lastWhere((m) => m.role == ChatRole.assistant);
+    expect(controller.citationFor(reply.id)?.excerpt, selection.text);
+    expect(controller.canRevealReplySource(reply.id), isTrue);
+    expect(await controller.revealReplySource(reply.id), isTrue);
+    expect(reveals, 1);
+    await controller.send('Compare paragraph A with paragraph B');
+    final next = facade.chatMessages.lastWhere((m) => m.role == ChatRole.assistant);
+    expect(controller.citationFor(next.id), isNull);
+    expect(controller.citationFor(reply.id), isNotNull);
+    controller.endDocumentSession(host);
+    expect(controller.canRevealReplySource(reply.id), isFalse);
+    expect(await controller.revealReplySource(reply.id), isFalse);
+    await controller.clear();
+    expect(controller.citationFor(reply.id), isNull);
+  });
+
+  test('stopped tutor reply cannot attach a late source citation', () async {
+    final pending = Completer<String>();
+    facade.debugAttachEngine(ReplyEngine((_) => pending.future), modelLoaded: true);
+    final selection = MascotDocumentSelection('Mindfulness supports concentration.',
+      VocabContext.fromPdf(fileName: 'Book', page: 1, pdfPath: '/book.pdf',
+        surroundingText: 'Mindfulness supports concentration.', pageIndexHint: 0));
+    final host = MascotLiveDocument(path: '/book.pdf', title: 'Book', selection: selection,
+      isSourceAlive: () => true, pageCount: () => 3, currentPage: () => 0,
+      goToPage: (_, current) async => true, translate: (_, current) async => null,
+      ocr: (_, current) async => null, save: (_, current) async => null);
+    controller.beginDocumentSession(const MascotContextData(surface: 'PDF Reader'), host);
+    final work = controller.explainDocumentSelection();
+    controller.stop(); pending.complete('Late explanation'); await work;
+    for (final message in facade.chatMessages) {
+      expect(controller.citationFor(message.id), isNull);
+    }
   });
 
   test('every action receipt has priority-locale feedback', () {

@@ -261,6 +261,16 @@ class _WebReaderToolbarState extends State<WebReaderToolbar> {
         _menuItem(context, '__forward__', Icons.arrow_forward_rounded, 'Trang sau'),
       if (!widget.showingDashboard)
         _menuItem(context, '__refresh__', Icons.refresh_rounded, 'Tải lại trang'),
+      // WEB-AUTH-HANDOFF-001: thoát hiểm 1 chạm cho trang cần đăng nhập
+      // Google/Firebase (vd. class.vicasa.org, spage.vn) — chuyển qua
+      // `onPageAction` của màn hình.
+      if (!widget.showingDashboard)
+        _menuItem(
+          context,
+          'openInBrowser',
+          Icons.open_in_browser_rounded,
+          'Mở bằng trình duyệt',
+        ),
       const PopupMenuDivider(),
       _menuItem(
         context,

@@ -393,5 +393,17 @@
              Kit nằm trong Play services — thiếu là lỗi ném ở luồng native).
              KHÔNG xin quyền CAMERA: máy quét dùng camera của Play services. -->
         <package android:name="com.google.android.gms" />
+        <!-- WEB-AUTH-HANDOFF-001: Tab Web mở trang cần đăng nhập Google/Firebase
+             bằng Chrome Custom Tabs (url_launcher LaunchMode.inAppBrowserView).
+             Android 11+ cần khai báo để thấy dịch vụ Custom Tabs; thiếu thì
+             url_launcher lùi về WebView riêng — tái hiện lỗi "missing initial
+             state". Intent VIEW https để lùi về trình duyệt ngoài. -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 </manifest>

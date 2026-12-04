@@ -4467,5 +4467,15 @@
   "Học đoạn này": "Study this passage",
   "Bản nháp từ đoạn chọn. Tự đối chiếu; không chấm điểm SRS.": "Drafts from the selection. Check for yourself; no SRS grading.",
   "Chưa tạo được bản nháp từ đoạn này.": "No drafts could be made from this passage.",
-  "Kiểm tra tôi": "Test me"
+  "Kiểm tra tôi": "Test me",
+  "Mở bằng trình duyệt": "Open in browser",
+  "Trang này cần đăng nhập": "This page needs sign-in",
+  "Google không cho đăng nhập bên trong khung đọc nhúng của ứng dụng. Hãy mở trang bằng trình duyệt trong app để đăng nhập — phiên đăng nhập được giữ cho lần sau.": "Google does not allow signing in inside the app's embedded reader. Open the page in the in-app browser to sign in — your session is kept for next time.",
+  "Mở trong trình duyệt": "Open in browser",
+  "Luôn mở {value0} bằng trình duyệt": "Always open {value0} in browser",
+  "Ở lại khung đọc": "Stay in reader",
+  "Đã mở {value0} bằng trình duyệt (trang cần đăng nhập)": "Opened {value0} in browser (page needs sign-in)",
+  "Bỏ ghi nhớ": "Forget",
+  "Không mở được trình duyệt": "Couldn't open the browser",
+  "Đã bỏ ghi nhớ — {value0} sẽ mở lại trong khung đọc": "Forgotten — {value0} will open in the reader again"
 }

@@ -194,7 +194,7 @@ class _QuickSuggestionSheetState extends State<QuickSuggestionSheet> {
                     ? context.uiText('Đến kỳ ôn')
                     : context.uiText('Từ WordList'),
                 suggestion.dueForReview
-                    ? const Color(0xFFFFB74D)
+                    ? AppColors.warning
                     : const Color(0xFF81C784),
               ),
               for (final lang in languages) _chip(lang.toUpperCase(), _accent),
@@ -324,13 +324,13 @@ class _QuickSuggestionSheetState extends State<QuickSuggestionSheet> {
           FilledButton.icon(
             onPressed: () => QuickCaptureSheet.show(context),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFF4848).withValues(alpha: 0.16),
-              foregroundColor: const Color(0xFFFF4848),
+              backgroundColor: AppColors.danger.withValues(alpha: 0.16),
+              foregroundColor: AppColors.danger,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(
-                  color: const Color(0xFFFF4848).withValues(alpha: 0.3),
+                  color: AppColors.danger.withValues(alpha: 0.3),
                 ),
               ),
             ),
@@ -352,8 +352,8 @@ class _QuickSuggestionSheetState extends State<QuickSuggestionSheet> {
                 ? () => setState(() => _repick(provider.allWords))
                 : null,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF6C63FF).withValues(alpha: 0.18),
-              foregroundColor: const Color(0xFF6C63FF),
+              backgroundColor: AppColors.jade.withValues(alpha: 0.18),
+              foregroundColor: AppColors.jade,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

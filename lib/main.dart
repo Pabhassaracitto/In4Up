@@ -78,7 +78,7 @@ import 'features/dictionary/services/dict_bubble_entrypoint.dart';
 import 'features/dictionary/services/dict_deep_link_router.dart';
 import 'features/dictionary/services/process_text_router.dart';
 import 'features/dharma/services/dharma_provider.dart';
-
+import 'core/theme/app_colors.dart';
 bool isFirebaseAvailable = false;
 
 /// Handover SECTION 1 — Fix HttpException: Connection closed
@@ -728,7 +728,7 @@ class _AppErrorScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.error, color: AppColors.danger, size: 64),
+                    Icon(Icons.error, color: AppColors.danger, size: 64),
                     const SizedBox(height: 20),
                     Text(
                       '${innerContext.uiText('Lỗi khởi tạo ứng dụng')}:\n$error',

@@ -46,7 +46,7 @@ class TtsSettingsSection extends StatefulWidget {
 
   const TtsSettingsSection({
     super.key,
-    this.primaryColor = const Color(0xFF6C63FF),
+    this.primaryColor = AppColors.jade,
   });
 
   @override
@@ -1532,7 +1532,7 @@ class _PiperVoicePickerState extends State<_PiperVoicePicker> {
                       _langLabel(entry.key),
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF80CBC4),
+                        color: AppColors.success,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1543,7 +1543,7 @@ class _PiperVoicePickerState extends State<_PiperVoicePicker> {
                         value: v.name,
                         groupValue: _selected[entry.key] ??
                             (entry.value.length == 1 ? v.name : null),
-                        activeColor: const Color(0xFF80CBC4),
+                        activeColor: AppColors.success,
                         title: Text(
                           v.name,
                           style: const TextStyle(

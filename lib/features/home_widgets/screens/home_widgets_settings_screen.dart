@@ -85,7 +85,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
       subtitle:
           'Biển từ vựng tự đổi mỗi 30 phút kèm nghĩa hiện sẵn · ưu tiên từ hay quên & mới lưu',
       icon: Icons.auto_awesome_rounded,
-      accent: Color(0xFFFFB300),
+      accent: AppColors.warning,
     ),
     _WidgetCatalogEntry(
       kind: HomeWidgetKind.flashcardSrs,
@@ -102,7 +102,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
       title: 'Thanh Lệnh Nhanh',
       subtitle: '1 chạm tra từ điển + gợi từ luân phiên + 3 nút công cụ tuỳ chọn',
       icon: Icons.bolt_rounded,
-      accent: Color(0xFF6C63FF),
+      accent: AppColors.jade,
     ),
     _WidgetCatalogEntry(
       kind: HomeWidgetKind.continueLearning,
@@ -110,7 +110,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
       title: 'Tiếp Tục Học',
       subtitle: 'Mở lại đúng trang PDF, văn bản hoặc bài nghe đang dở với 1 chạm',
       icon: Icons.play_circle_fill_rounded,
-      accent: Color(0xFF26C6DA),
+      accent: AppColors.jade,
     ),
     _WidgetCatalogEntry(
       kind: HomeWidgetKind.streakPulse,
@@ -181,21 +181,21 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
   Color _colorForAction(WidgetQuickActionId action) {
     switch (action) {
       case WidgetQuickActionId.voiceCapture:
-        return const Color(0xFFFF5252);
+        return AppColors.danger;
       case WidgetQuickActionId.ocrScan:
         return const Color(0xFF42A5F5);
       case WidgetQuickActionId.screenTranslate:
-        return const Color(0xFF26C6DA);
+        return AppColors.jade;
       case WidgetQuickActionId.aiChat:
         return const Color(0xFFAB47BC);
       case WidgetQuickActionId.liveCabin:
-        return const Color(0xFFFFA726);
+        return AppColors.warning;
       case WidgetQuickActionId.reviewDue:
-        return const Color(0xFF00E676);
+        return AppColors.success;
       case WidgetQuickActionId.tipitaka:
-        return const Color(0xFFFFD54F);
+        return AppColors.warning;
       case WidgetQuickActionId.youtube:
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
       case WidgetQuickActionId.addWord:
         return const Color(0xFF53D6BD);
     }
@@ -290,7 +290,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
         deepLink: 'in4up://action/dict_search?src=shortcut',
         iconKey: 'search',
         icon: Icons.search_rounded,
-        color: Color(0xFF6C63FF),
+        color: AppColors.jade,
       ),
       const _PinnableShortcutSpec(
         id: 'pin_voice_capture',
@@ -298,7 +298,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
         deepLink: 'in4up://action/voice_capture?autostart=1&src=shortcut',
         iconKey: 'mic',
         icon: Icons.mic_rounded,
-        color: Color(0xFFFF5252),
+        color: AppColors.danger,
       ),
       const _PinnableShortcutSpec(
         id: 'pin_ocr_scan',
@@ -315,7 +315,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
           deepLink: 'in4up://action/screen_translate?src=shortcut',
           iconKey: 'translate',
           icon: Icons.translate_rounded,
-          color: Color(0xFF26C6DA),
+          color: AppColors.jade,
         ),
       const _PinnableShortcutSpec(
         id: 'pin_review_due',
@@ -323,7 +323,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
         deepLink: 'in4up://action/review_due?mode=srs&src=shortcut',
         iconKey: 'leaf',
         icon: Icons.eco_rounded,
-        color: Color(0xFF00E676),
+        color: AppColors.success,
       ),
       const _PinnableShortcutSpec(
         id: 'pin_tipitaka',
@@ -331,7 +331,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
         deepLink: 'in4up://nav/studio?target=tipitaka&src=shortcut',
         iconKey: 'book',
         icon: Icons.menu_book_rounded,
-        color: Color(0xFFFFD54F),
+        color: AppColors.warning,
       ),
       const _PinnableShortcutSpec(
         id: 'pin_listen',
@@ -347,7 +347,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
         deepLink: 'in4up://nav/studio?target=speak&src=shortcut',
         iconKey: 'mic',
         icon: Icons.record_voice_over_rounded,
-        color: Color(0xFFFFA726),
+        color: AppColors.warning,
       ),
     ];
   }
@@ -806,22 +806,22 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF00E676).withValues(alpha: 0.14),
+                          color: AppColors.success.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            const Icon(
+                            Icon(
                               Icons.check_circle_rounded,
                               size: 13,
-                              color: Color(0xFF00E676),
+                              color: AppColors.success,
                             ),
                             const SizedBox(width: 4),
                             const Text(
                               'Đã ghim',
                               style: TextStyle(
-                                color: Color(0xFF00E676),
+                                color: AppColors.success,
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -953,7 +953,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
               return ActionChip(
                 backgroundColor: AppColors.surfaceModal,
                 side: const BorderSide(color: AppColors.borderSubtle),
-                avatar: const Icon(
+                avatar: Icon(
                   Icons.restore_rounded,
                   size: 16,
                   color: AppColors.success,
@@ -990,7 +990,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
               Icon(
                 Icons.tips_and_updates_rounded,
                 size: 18,
-                color: Color(0xFFFFD54F),
+                color: AppColors.warning,
               ),
               SizedBox(width: 8),
               Expanded(

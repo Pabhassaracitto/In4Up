@@ -92,7 +92,7 @@ class VocabularyClusterMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     final multiple = cluster.words.length > 1;
     final selected = cluster.words.any((word) => word.id == selectedWordId);
-    final color = multiple ? const Color(0xFF6C63FF) : cluster.words.first.visualColor;
+    final color = multiple ? AppColors.jade : cluster.words.first.visualColor;
     final foreground = color.computeLuminance() > 0.4 ? Colors.black87 : Colors.white;
     return Semantics(
       button: true,

@@ -205,7 +205,7 @@ class _ReadSelectionTranslateSheetState
           _grabber(),
           Row(
             children: [
-              const Icon(Icons.translate, color: Color(0xFF4CAF50), size: 18),
+              Icon(Icons.translate, color: AppColors.success, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -270,10 +270,10 @@ class _ReadSelectionTranslateSheetState
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF4CAF50).withValues(alpha: 0.10),
+                color: AppColors.success.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFF4CAF50).withValues(alpha: 0.25),
+                  color: AppColors.success.withValues(alpha: 0.25),
                 ),
               ),
               child: SelectableText(

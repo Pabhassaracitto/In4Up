@@ -10,7 +10,7 @@ import 'package:provider/provider.dart';
 import '../../models/word_entry.dart';
 import '../../providers/vocabulary_provider.dart';
 import '../../widgets/skill_triangle.dart';
-
+import '../../core/theme/app_colors.dart';
 class StatsTab extends StatelessWidget {
   const StatsTab({super.key});
 
@@ -80,11 +80,11 @@ class _ProgressCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6C63FF).withAlpha(25),
+                    color: AppColors.jade.withAlpha(25),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.auto_graph,
-                      size: 24, color: Color(0xFF6C63FF)),
+                  child: Icon(Icons.auto_graph,
+                      size: 24, color: AppColors.jade),
                 ),
                 const SizedBox(width: 12),
                 Text(
@@ -96,7 +96,7 @@ class _ProgressCard extends StatelessWidget {
                   context.uiText('${(prov.progress * 100).toInt()}%'),
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF6C63FF),
+                        color: AppColors.jade,
                       ),
                 ),
               ],
@@ -108,7 +108,7 @@ class _ProgressCard extends StatelessWidget {
                 value: prov.progress,
                 minHeight: 12,
                 backgroundColor: Colors.grey.shade200,
-                valueColor: const AlwaysStoppedAnimation(Color(0xFF6C63FF)),
+                valueColor: const AlwaysStoppedAnimation(AppColors.jade),
               ),
             ),
             const SizedBox(height: 16),
@@ -168,8 +168,8 @@ class _SkillBarsCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.account_tree_outlined,
-                    size: 20, color: Color(0xFF26C6DA)),
+                Icon(Icons.account_tree_outlined,
+                    size: 20, color: AppColors.jade),
                 const SizedBox(width: 8),
                 Text('Liên kết 3 chiều',
                     style: Theme.of(context).textTheme.titleMedium),
@@ -180,7 +180,7 @@ class _SkillBarsCard extends StatelessWidget {
             const SizedBox(height: 10),
             _bar(context.uiText('🟢 NGHE'), prov.avgListen, const Color(0xFF66BB6A)),
             const SizedBox(height: 10),
-            _bar(context.uiText('🔴 ĐỌC'), prov.avgRead, const Color(0xFFEF5350)),
+            _bar(context.uiText('🔴 ĐỌC'), prov.avgRead, AppColors.danger),
           ],
         ),
       ),
@@ -228,8 +228,8 @@ class _ReviewStatsCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.school_outlined,
-                    size: 20, color: Color(0xFFEF5350)),
+                Icon(Icons.school_outlined,
+                    size: 20, color: AppColors.danger),
                 const SizedBox(width: 8),
                 Text('Thống kê ôn tập',
                     style: Theme.of(context).textTheme.titleMedium),
@@ -244,7 +244,7 @@ class _ReviewStatsCard extends StatelessWidget {
                     label: 'Tổng lượt',
                     value: '${prov.totalReviewsAllTime}',
                     icon: Icons.repeat_rounded,
-                    color: const Color(0xFF6C63FF),
+                    color: AppColors.jade,
                   ),
                 ),
                 Expanded(
@@ -262,7 +262,7 @@ class _ReviewStatsCard extends StatelessWidget {
                     label: 'Đang học',
                     value: '${prov.learningWords.length}',
                     icon: Icons.trending_up,
-                    color: const Color(0xFFFFA726),
+                    color: AppColors.warning,
                   ),
                 ),
               ],
@@ -316,8 +316,8 @@ class _ZoneDistribution extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.hub_outlined,
-                    size: 20, color: Color(0xFF26C6DA)),
+                Icon(Icons.hub_outlined,
+                    size: 20, color: AppColors.jade),
                 const SizedBox(width: 8),
                 Text('Phân bổ 8 vùng',
                     style: Theme.of(context).textTheme.titleMedium),

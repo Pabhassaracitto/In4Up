@@ -42,7 +42,7 @@ import 'widgets/read_top_bar.dart';
 import 'widgets/smart_playback_bar.dart';
 import 'widgets/text_line_widget.dart';
 import 'widgets/word_mini_pop.dart';
-
+import '../../core/theme/tab_palette.dart';
 class ReadModeScreen extends StatefulWidget {
   final RecentFile? currentFile;
 
@@ -648,7 +648,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                         color: const Color(0xFF1A2235),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                            color: const Color(0xFF6C63FF).withValues(alpha: 0.4)),
+                            color: TabPalette.read.color.withValues(alpha: 0.4)),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.4),
@@ -660,13 +660,13 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.fullscreen_exit,
-                              size: 16, color: Color(0xFF6C63FF)),
+                          Icon(Icons.fullscreen_exit,
+                              size: 16, color: TabPalette.read.color),
                           const SizedBox(width: 6),
                           Text(
                             context.uiText('Thoát Focus'),
                             style: TextStyle(
-                                color: const Color(0xFF6C63FF)
+                                color: TabPalette.read.color
                                     .withValues(alpha: 0.9),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700),
@@ -755,21 +755,21 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6C63FF).withValues(alpha: 0.15),
+                        color: TabPalette.read.color.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                            color: const Color(0xFF6C63FF).withValues(alpha: 0.3)),
+                            color: TabPalette.read.color.withValues(alpha: 0.3)),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.fullscreen,
-                              size: 14, color: Color(0xFF6C63FF)),
+                              size: 14, color: TabPalette.read.color),
                           SizedBox(width: 4),
                           Text(
                             'Focus',
                             style: TextStyle(
-                                color: Color(0xFF6C63FF),
+                                color: TabPalette.read.color,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600),
                           ),
@@ -1092,8 +1092,8 @@ class _StoryWordlistPanel extends StatelessWidget {
                 color: AppColors.surfaceElevated,
                 child: Row(
                   children: [
-                    const Icon(Icons.library_books,
-                        size: 13, color: Color(0xFF6C63FF)),
+                    Icon(Icons.library_books,
+                        size: 13, color: TabPalette.read.color),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(

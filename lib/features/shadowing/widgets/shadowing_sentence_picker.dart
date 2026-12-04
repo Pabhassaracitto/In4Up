@@ -1,7 +1,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../services/lrc_ab_suggestions.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Existing lyric hints shared by Speaking Studio and Understand shadowing.
 /// This widget never generates text; it only displays timed source lines.
 class ShadowingSentencePicker extends StatelessWidget {
@@ -35,7 +35,7 @@ class ShadowingSentencePicker extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2196F3).withValues(alpha: 0.25)),
+        border: Border.all(color: TabPalette.listen.color.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,7 +81,7 @@ class ShadowingSentencePicker extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                       decoration: BoxDecoration(
                         color: selected
-                            ? const Color(0xFF2196F3).withValues(alpha: 0.16)
+                            ? TabPalette.listen.color.withValues(alpha: 0.16)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),

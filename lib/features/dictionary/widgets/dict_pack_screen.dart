@@ -22,7 +22,7 @@ import '../models/dict_pack.dart';
 import '../services/dict_pack_service.dart';
 import '../services/dict_list_order.dart';
 import '../services/dictionary_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class DictPackScreen extends StatefulWidget {
   const DictPackScreen({super.key});
 
@@ -123,13 +123,13 @@ class _DictPackScreenState extends State<DictPackScreen> {
       final names = result.imported.map((d) => d.name).join(', ');
       _snack(
         '${context.uiText('Đã cài:')} $names',
-        color: const Color(0xFF4CAF50),
+        color: AppColors.success,
       );
     } else {
       _snack(
         '${context.uiText('Cài thất bại')}: '
         '${context.uiText(result.error ?? '')}',
-        color: const Color(0xFFEF5350),
+        color: AppColors.danger,
       );
     }
   }
@@ -156,13 +156,13 @@ class _DictPackScreenState extends State<DictPackScreen> {
       _snack(
         '${context.uiText('Đã cài:')} '
         '${result.imported.map((d) => d.name).join(', ')}',
-        color: const Color(0xFF4CAF50),
+        color: AppColors.success,
       );
     } else {
       _snack(
         '${context.uiText('Cài thất bại')}: '
         '${context.uiText(result.error ?? '')}',
-        color: const Color(0xFFEF5350),
+        color: AppColors.danger,
       );
     }
   }
@@ -190,13 +190,13 @@ class _DictPackScreenState extends State<DictPackScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF2196F3)),
+          icon: Icon(Icons.arrow_back, color: TabPalette.read.color),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
           IconButton(
             tooltip: context.uiText('Tải lại danh mục'),
-            icon: const Icon(Icons.refresh, color: Color(0xFF2196F3)),
+            icon: Icon(Icons.refresh, color: TabPalette.read.color),
             onPressed: _refreshingCatalog
                 ? null
                 : () => _reloadCatalogFrom(_catalogUrlController.text.trim()),
@@ -214,7 +214,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
                   Text(
                     _error!,
                     style: const TextStyle(
-                      color: Color(0xFFEF5350),
+                      color: AppColors.danger,
                       fontSize: 12,
                     ),
                   ),
@@ -234,10 +234,10 @@ class _DictPackScreenState extends State<DictPackScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF2196F3).withValues(alpha: 0.08),
+        color: TabPalette.read.color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFF2196F3).withValues(alpha: 0.25),
+          color: TabPalette.read.color.withValues(alpha: 0.25),
         ),
       ),
       child: Row(
@@ -364,7 +364,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2196F3).withValues(alpha: 0.15),
+                  color: TabPalette.read.color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: const Icon(Icons.auto_stories,
@@ -396,7 +396,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
                         if (pack.sizeLabel.isNotEmpty)
                           _MetaChip(
                             label: pack.sizeLabel,
-                            color: const Color(0xFF80CBC4),
+                            color: AppColors.success,
                           ),
                         if (pack.version != null)
                           _MetaChip(
@@ -472,7 +472,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
                   child: installed
                       ? OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF4CAF50)),
+                            side: const BorderSide(color: AppColors.success),
                           ),
                           onPressed: () => _install(pack),
                           icon: const Icon(Icons.refresh,
@@ -487,7 +487,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
                         )
                       : FilledButton.icon(
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF2196F3),
+                            backgroundColor: TabPalette.read.color,
                           ),
                           onPressed: () => _install(pack),
                           icon: const Icon(Icons.download,
@@ -593,7 +593,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
+                  backgroundColor: AppColors.success,
                 ),
                 onPressed: _installDirect,
                 icon: const Icon(Icons.download, size: 17, color: Colors.white),
@@ -681,7 +681,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
               const SizedBox(width: 6),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2196F3),
+                  backgroundColor: TabPalette.read.color,
                 ),
                 onPressed: _refreshingCatalog
                     ? null

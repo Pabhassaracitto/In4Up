@@ -205,7 +205,7 @@ class VocabEntryMetaInfo extends StatelessWidget {
           icon: Icons.folder_outlined,
           label: 'Chủ đề',
           values: entry.topics,
-          color: const Color(0xFFFFB74D),
+          color: AppColors.warning,
         ),
         const SizedBox(height: 6),
         // Ngôn ngữ
@@ -538,7 +538,7 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
               selected: _topics,
               suggestions: _suggestedTopics,
               labelFor: (v) => v,
-              color: const Color(0xFFFFB74D),
+              color: AppColors.warning,
               inputCtrl: _newTopicCtrl,
               newHint: 'Tạo chủ đề mới…',
               onToggle: (value, add) {
@@ -597,7 +597,7 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2196F3),
+                  backgroundColor: AppColors.jade,
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -707,7 +707,7 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF2196F3)),
+        borderSide: const BorderSide(color: AppColors.jade),
       ),
     );
   }

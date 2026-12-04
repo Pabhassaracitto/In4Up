@@ -10,7 +10,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 
 import '../../features/writing/models/writing_source_request.dart';
-
+import '../../core/theme/tab_palette.dart';
 class HeroCard extends StatelessWidget {
   final bool hasText;
   final String? source;
@@ -31,15 +31,15 @@ class HeroCard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            const Color(0xFF26C6DA).withValues(alpha: 0.24),
-            const Color(0xFF2196F3).withValues(alpha: 0.12),
+            TabPalette.read.color.withValues(alpha: 0.24),
+            TabPalette.read.color.withValues(alpha: 0.12),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: const Color(0xFF26C6DA).withValues(alpha: 0.28),
+          color: TabPalette.read.color.withValues(alpha: 0.28),
         ),
       ),
       child: Column(
@@ -93,7 +93,7 @@ class HeroCard extends StatelessWidget {
                 Icon(
                   hasText ? Icons.description_outlined : Icons.warning_amber,
                   size: 18,
-                  color: hasText ? const Color(0xFF4CAF50) : Colors.orange,
+                  color: hasText ? AppColors.success : Colors.orange,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -137,10 +137,10 @@ class WritingSourceHandoffCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+        color: AppColors.success.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFF4CAF50).withValues(alpha: 0.3),
+          color: AppColors.success.withValues(alpha: 0.3),
         ),
       ),
       child: Row(
@@ -149,7 +149,7 @@ class WritingSourceHandoffCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFF4CAF50).withValues(alpha: 0.14),
+              color: AppColors.success.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(sourceIcon, color: const Color(0xFF81C784), size: 20),
@@ -335,7 +335,7 @@ class BlankInlineBadge extends StatelessWidget {
     this.userAnswer,
   });
 
-  static const Color _pending = Color(0xFFFFB300);
+  static const Color _pending = AppColors.warning;
   static const Color _right = Color(0xFF81C784);
   static const Color _wrong = Color(0xFFFF7043);
 
@@ -534,9 +534,9 @@ class DictationResult {
   }
 
   Color get feedbackColor {
-    if (score >= 0.9) return const Color(0xFF4CAF50);
+    if (score >= 0.9) return AppColors.success;
     if (score >= 0.75) return const Color(0xFF81C784);
-    if (score >= 0.55) return const Color(0xFFFFB300);
+    if (score >= 0.55) return AppColors.warning;
     return const Color(0xFFFF7043);
   }
 }
@@ -662,9 +662,9 @@ class RewriteResult {
   }
 
   Color get feedbackColor {
-    if (overallScore >= 0.85) return const Color(0xFF4CAF50);
+    if (overallScore >= 0.85) return AppColors.success;
     if (overallScore >= 0.68) return const Color(0xFF81C784);
-    if (overallScore >= 0.48) return const Color(0xFFFFB300);
+    if (overallScore >= 0.48) return AppColors.warning;
     return const Color(0xFFFF7043);
   }
 
@@ -762,9 +762,9 @@ class SummaryResult {
   }
 
   Color get feedbackColor {
-    if (overallScore >= 0.85) return const Color(0xFF4CAF50);
+    if (overallScore >= 0.85) return AppColors.success;
     if (overallScore >= 0.68) return const Color(0xFF81C784);
-    if (overallScore >= 0.48) return const Color(0xFFFFB300);
+    if (overallScore >= 0.48) return AppColors.warning;
     return const Color(0xFFFF7043);
   }
 
@@ -820,9 +820,9 @@ class ClozeResult {
   }
 
   Color get feedbackColor {
-    if (score >= 1.0) return const Color(0xFF4CAF50);
+    if (score >= 1.0) return AppColors.success;
     if (score >= 0.67) return const Color(0xFF81C784);
-    if (score > 0.0) return const Color(0xFFFFB300);
+    if (score > 0.0) return AppColors.warning;
     return const Color(0xFFFF7043);
   }
 
@@ -1240,8 +1240,8 @@ class TranslationExerciseResult {
 
   Color get color {
     if (overlap >= 0.90) return const Color(0xFF81C784);
-    if (overlap >= 0.70) return const Color(0xFF4CAF50);
-    if (overlap >= 0.40) return const Color(0xFFFFB300);
+    if (overlap >= 0.70) return AppColors.success;
+    if (overlap >= 0.40) return AppColors.warning;
     return const Color(0xFFFF7043);
   }
 }

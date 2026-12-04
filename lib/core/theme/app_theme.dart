@@ -29,9 +29,22 @@ export 'design_tokens.dart';
 /// sau lưng chữ trắng.
 abstract final class AppTheme {
   /// [glass] = true khi người dùng bật hiệu ứng gương (`AppGlassSettings`).
+  ///
+  /// GLASS-TAB-001 — vì sao seed KHÔNG còn `accentPrimary`:
+  ///
+  /// Code cũ gắn MÀU với GƯƠNG (`glass ? jade : #6C63FF`), nhưng design rule
+  /// #2 gắn màu với **chủ sở hữu bề mặt**. Hai chuyện khác nhau. Hệ quả đo
+  /// được: khi tắt gương (mặc định) mọi `ElevatedButton`/`FilledButton`
+  /// không style riêng — ví dụ nút «Tạo tự động» — nhận `#6C63FF`, một màu
+  /// KHÔNG thuộc bảng tab nào, chroma 0.224 gấp 1.7 lần màu tab. Nó đứng
+  /// cạnh tab Nghe (`#A886E1`, hue chỉ cách 20°) và hét to hơn.
+  ///
+  /// Nay seed là jade: bề mặt không thuộc tab nào thì thuộc Sara, đúng quy
+  /// tắc. Bề mặt của tab đã được `TabAccentScope` bơm màu qua `accentTint`,
+  /// nên không cần ColorScheme làm việc đó.
   static ThemeData dark({bool glass = false}) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: glass ? AppColors.jade : AppColors.accentPrimary,
+      seedColor: AppColors.jade,
       brightness: Brightness.dark,
       surface: AppColors.bgBase,
       surfaceContainerLow: AppColors.bgBase,
@@ -41,11 +54,12 @@ abstract final class AppTheme {
       onSurface: AppColors.ivory,
       onSurfaceVariant: AppColors.textMuted,
       outlineVariant: glass ? AppColors.borderJade : AppColors.borderSubtle,
-      primary: glass ? AppColors.jade : AppColors.accentPrimary,
+      // Một màu hành động duy nhất, cho cả hai chế độ: jade.
+      primary: AppColors.jade,
       // onPrimary TÍNH từ nền chứ không đoán: nền jade (#53D6BD) cần chữ tối
       // (11.7:1), chữ trắng chỉ 1.79:1 — trước đây để `Colors.white` nên nút
       // tô đặc gần như không đọc được.
-      onPrimary: glass ? AppColors.glassDeep : Colors.black,
+      onPrimary: AppColors.glassDeep,
       secondary: glass ? AppColors.jadeSoft : null,
       tertiary: glass ? AppColors.gold : null,
     );
@@ -187,8 +201,7 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surfaceElevated,
-        selectedColor: (glass ? AppColors.jade : AppColors.accentPrimary)
-            .withValues(alpha: 0.22),
+        selectedColor: AppColors.jade.withValues(alpha: 0.22),
         side: BorderSide(
           color: glass ? AppColors.borderJade : AppColors.borderSubtle,
         ),
@@ -210,13 +223,12 @@ abstract final class AppTheme {
         color: glass ? AppColors.jadeSoft : AppColors.ivory,
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: glass ? AppColors.jade : AppColors.accentPrimary,
-        selectionColor: (glass ? AppColors.jade : AppColors.accentPrimary)
-            .withValues(alpha: 0.30),
-        selectionHandleColor: glass ? AppColors.jade : AppColors.accentPrimary,
+        cursorColor: AppColors.jade,
+        selectionColor: AppColors.jade.withValues(alpha: 0.30),
+        selectionHandleColor: AppColors.jade,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: glass ? AppColors.jade : AppColors.accentPrimary,
+        color: AppColors.jade,
         linearTrackColor: AppColors.borderSubtle,
       ),
       switchTheme: SwitchThemeData(
@@ -232,9 +244,8 @@ abstract final class AppTheme {
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: glass ? AppColors.jade : AppColors.accentPrimary,
-        foregroundColor:
-            glass ? AppColors.glassDeep : AppColors.textPrimary,
+        backgroundColor: AppColors.jade,
+        foregroundColor: AppColors.glassDeep,
       ),
     );
   }

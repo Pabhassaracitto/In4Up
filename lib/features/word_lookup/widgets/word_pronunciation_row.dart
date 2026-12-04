@@ -35,7 +35,7 @@ import '../../../screens/tools/youglish/youglish_prefs.dart';
 import '../pronunciation_source.dart';
 import '../services/pronunciation_prefs.dart';
 import '../services/pronunciation_session.dart';
-
+import '../../../core/theme/app_colors.dart';
 enum WordPronunciationRowMode {
   /// Một icon 🎧 duy nhất, đặt cạnh nút ▶ đã tồn tại (pop không-modal).
   youglishIconOnly,
@@ -77,7 +77,7 @@ class WordPronunciationRow extends StatefulWidget {
   /// này LUÔN false ⇒ policy không bao giờ chọn nó (không "nút ma").
   final bool dictionaryHasAudio;
 
-  static const Color _kDefaultAccent = Color(0xFF2196F3);
+  static const Color _kDefaultAccent = AppColors.jade;
 
   @override
   State<WordPronunciationRow> createState() => _WordPronunciationRowState();
@@ -380,7 +380,7 @@ class _PronSourceChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF2196F3)
+              ? AppColors.jade
               : Colors.white.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(10),
         ),

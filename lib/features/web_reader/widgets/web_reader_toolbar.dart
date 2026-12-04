@@ -3,7 +3,8 @@ import 'package:in4up/core/language/localized_material.dart';
 
 import '../../../models/color_mode.dart';
 import '../web_reader_controller.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class WebReaderToolbar extends StatefulWidget {
   final WebReaderController controller;
   final VoidCallback onExit;
@@ -151,7 +152,7 @@ class _WebReaderToolbarState extends State<WebReaderToolbar> {
                       borderRadius: BorderRadius.circular(9),
                       border: Border.all(
                         color: _isEditing
-                            ? const Color(0xFF2196F3).withValues(alpha: 0.5)
+                            ? TabPalette.read.color.withValues(alpha: 0.5)
                             : Colors.white.withValues(alpha: 0.1),
                       ),
                     ),
@@ -163,7 +164,7 @@ class _WebReaderToolbarState extends State<WebReaderToolbar> {
                               : Icons.public,
                           size: 12,
                           color: ctrl.currentUrl.startsWith('https')
-                              ? const Color(0xFF4CAF50)
+                              ? AppColors.success
                               : Colors.grey,
                         ),
                         const SizedBox(width: 5),
@@ -240,7 +241,7 @@ class _WebReaderToolbarState extends State<WebReaderToolbar> {
               child: LinearProgressIndicator(
                 value: ctrl.loadingProgress < 1.0 ? ctrl.loadingProgress : null,
                 backgroundColor: Colors.white12,
-                valueColor: const AlwaysStoppedAnimation(Color(0xFF2196F3)),
+                valueColor: AlwaysStoppedAnimation(TabPalette.read.color),
                 minHeight: 2,
                 borderRadius: BorderRadius.circular(1),
               ),
@@ -454,12 +455,12 @@ class _ColorModeButton extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: isActive
-              ? const Color(0xFF2196F3).withValues(alpha: 0.2)
+              ? TabPalette.read.color.withValues(alpha: 0.2)
               : Colors.white.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(8),
           border: isActive
               ? Border.all(
-                  color: const Color(0xFF2196F3).withValues(alpha: 0.4))
+                  color: TabPalette.read.color.withValues(alpha: 0.4))
               : null,
         ),
         child: Row(
@@ -469,15 +470,15 @@ class _ColorModeButton extends StatelessWidget {
               controller.colorMode.icon,
               size: 13,
               color: enabled
-                  ? (isActive ? const Color(0xFF2196F3) : Colors.grey)
+                  ? (isActive ? TabPalette.read.color : Colors.grey)
                   : Colors.grey[700],
             ),
             if (showLabel) ...[
               const SizedBox(width: 3),
               Text(
                 context.uiText(controller.colorMode.label),
-                style: const TextStyle(
-                  color: Color(0xFF2196F3),
+                style: TextStyle(
+                  color: TabPalette.read.color,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
@@ -488,7 +489,7 @@ class _ColorModeButton extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                  color: TabPalette.read.color.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -530,7 +531,7 @@ class _ToolbarBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveActiveColor =
-        activeThumbColor ?? const Color(0xFF2196F3);
+        activeThumbColor ?? TabPalette.read.color;
     final color = !enabled
         ? Colors.grey[700]!
         : isActive

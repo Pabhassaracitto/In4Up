@@ -21,7 +21,7 @@ import '../services/playback_controller.dart';
 import '../services/unified_read_import_service.dart';
 import '../widgets/read_settings_group.dart';
 import 'read_voice_settings_page.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ReadSettingsSheet {
   ReadSettingsSheet._();
 
@@ -142,7 +142,7 @@ class _SettingsContentState extends State<_SettingsContent> {
                   // Header
                   Row(
                     children: [
-                      const Icon(Icons.tune, color: Color(0xFF2196F3)),
+                      Icon(Icons.tune, color: TabPalette.read.color),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
@@ -343,7 +343,7 @@ class _AlignmentSelector extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF2196F3) : Colors.transparent,
+            color: isSelected ? TabPalette.read.color : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
@@ -377,12 +377,12 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF2196F3)),
+        Icon(icon, size: 16, color: TabPalette.read.color),
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(
-            color: Color(0xFF2196F3),
+          style: TextStyle(
+            color: TabPalette.read.color,
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
@@ -440,7 +440,7 @@ class _LineHeightControl extends StatelessWidget {
                   min: 1.2,
                   max: 2.6,
                   divisions: 14,
-                  activeColor: const Color(0xFF2196F3),
+                  activeColor: TabPalette.read.color,
                   label: tp.readerLineHeight.toStringAsFixed(1),
                   onChanged: tp.setReaderLineHeight,
                 ),
@@ -504,7 +504,7 @@ class _FontSizeControl extends StatelessWidget {
                   min: 12,
                   max: 36,
                   divisions: 12,
-                  activeColor: const Color(0xFF2196F3),
+                  activeColor: TabPalette.read.color,
                   onChanged: (v) => tp.setFontSize(v),
                 ),
               ],
@@ -671,12 +671,12 @@ class _ColorModeSelector extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: isSelected
-                  ? const Color(0xFF2196F3)
+                  ? TabPalette.read.color
                   : Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected
-                    ? const Color(0xFF2196F3)
+                    ? TabPalette.read.color
                     : Colors.white.withValues(alpha: 0.1),
               ),
             ),
@@ -785,7 +785,7 @@ class _WordColorStyleChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = const Color(0xFF2196F3);
+    final accent = TabPalette.read.color;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -810,7 +810,7 @@ class _WordColorStyleChip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: style == WordColorStyle.fill
-                    ? const Color(0xFF4CAF50).withValues(alpha: 0.22)
+                    ? AppColors.success.withValues(alpha: 0.22)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(4),
               ),
@@ -911,7 +911,7 @@ class _IpaSaveSourceSection extends StatefulWidget {
 }
 
 class _IpaSaveSourceSectionState extends State<_IpaSaveSourceSection> {
-  static const Color _accent = Color(0xFF6C63FF);
+  static final Color _accent = TabPalette.read.color;
 
   late String _source;
 
@@ -1338,7 +1338,7 @@ class _GrammarHighlightSection extends StatelessWidget {
               ),
               Switch(
                 value: settings.enabled,
-                activeColor: const Color(0xFF6C63FF),
+                activeColor: TabPalette.read.color,
                 onChanged: (value) => tp.setGrammarHighlightEnabled(value),
               ),
             ],
@@ -1463,7 +1463,7 @@ class _GrammarHighlightSection extends StatelessWidget {
               style: TextStyle(color: Colors.grey[500], fontSize: 11.5),
             ),
             value: settings.showLegend,
-            activeThumbColor: const Color(0xFF6C63FF),
+            activeThumbColor: TabPalette.read.color,
             onChanged: (value) => tp.setGrammarLegendVisible(value),
           ),
           if (settings.showAdvancedControls) ...[
@@ -1541,10 +1541,10 @@ class _GrammarHighlightSection extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.10),
+                color: TabPalette.read.color.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.22),
+                  color: TabPalette.read.color.withValues(alpha: 0.22),
                 ),
               ),
               child: const Text(
@@ -1638,7 +1638,7 @@ class _GrammarControlSummary extends StatelessWidget {
                 selected: !settings.showAdvancedControls,
                 onSelected: (_) => onToggleAdvancedMode(false),
                 selectedColor:
-                    const Color(0xFF6C63FF).withValues(alpha: 0.20),
+                    TabPalette.read.color.withValues(alpha: 0.20),
                 backgroundColor: Colors.white.withValues(alpha: 0.04),
                 labelStyle: TextStyle(
                   color: !settings.showAdvancedControls
@@ -1648,7 +1648,7 @@ class _GrammarControlSummary extends StatelessWidget {
                 ),
                 side: BorderSide(
                   color: !settings.showAdvancedControls
-                      ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                      ? TabPalette.read.color.withValues(alpha: 0.45)
                       : Colors.white.withValues(alpha: 0.08),
                 ),
               ),
@@ -1657,7 +1657,7 @@ class _GrammarControlSummary extends StatelessWidget {
                 selected: settings.showAdvancedControls,
                 onSelected: (_) => onToggleAdvancedMode(true),
                 selectedColor:
-                    const Color(0xFF6C63FF).withValues(alpha: 0.20),
+                    TabPalette.read.color.withValues(alpha: 0.20),
                 backgroundColor: Colors.white.withValues(alpha: 0.04),
                 labelStyle: TextStyle(
                   color: settings.showAdvancedControls
@@ -1667,7 +1667,7 @@ class _GrammarControlSummary extends StatelessWidget {
                 ),
                 side: BorderSide(
                   color: settings.showAdvancedControls
-                      ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                      ? TabPalette.read.color.withValues(alpha: 0.45)
                       : Colors.white.withValues(alpha: 0.08),
                 ),
               ),
@@ -1678,7 +1678,7 @@ class _GrammarControlSummary extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFB8B5FF),
                   side: BorderSide(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                    color: TabPalette.read.color.withValues(alpha: 0.35),
                   ),
                 ),
               ),
@@ -1690,7 +1690,7 @@ class _GrammarControlSummary extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFB8B5FF),
                     side: BorderSide(
-                      color: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                      color: TabPalette.read.color.withValues(alpha: 0.35),
                     ),
                   ),
                 ),
@@ -1749,7 +1749,7 @@ class _ReadSettingsHiddenGrammarCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFB8B5FF),
                   side: BorderSide(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                    color: TabPalette.read.color.withValues(alpha: 0.35),
                   ),
                 ),
               ),
@@ -1892,12 +1892,12 @@ class _PresetChoiceCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.16)
+              ? TabPalette.read.color.withValues(alpha: 0.16)
               : Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                ? TabPalette.read.color.withValues(alpha: 0.45)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),
@@ -1995,12 +1995,12 @@ class _PaletteChoiceCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.16)
+              ? TabPalette.read.color.withValues(alpha: 0.16)
               : Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                ? TabPalette.read.color.withValues(alpha: 0.45)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),
@@ -2136,12 +2136,12 @@ class _ChoiceChipButton extends StatelessWidget {
         constraints: BoxConstraints(minWidth: compact ? 0 : 120),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
+              ? TabPalette.read.color.withValues(alpha: 0.18)
               : Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                ? TabPalette.read.color.withValues(alpha: 0.45)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),
@@ -2274,7 +2274,7 @@ InputDecoration _readDialogInputDecoration({
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFF6C63FF)),
+      borderSide: BorderSide(color: TabPalette.read.color),
     ),
   );
 }
@@ -2303,7 +2303,7 @@ class _LineOptions extends StatelessWidget {
             subtitle: Text('Hiện số thứ tự và timestamp',
                 style: TextStyle(color: Colors.grey[600], fontSize: 11)),
             value: tp.showLineNumbers,
-            activeThumbColor: const Color(0xFF2196F3),
+            activeThumbColor: TabPalette.read.color,
             onChanged: (_) => tp.toggleLineNumbers(),
           ),
           Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
@@ -2313,7 +2313,7 @@ class _LineOptions extends StatelessWidget {
             subtitle: Text('Tự động tối ưu độ dài câu để dễ đọc',
                 style: TextStyle(color: Colors.grey[600], fontSize: 11)),
             value: tp.useAutoSplit,
-            activeThumbColor: const Color(0xFF9C27B0),
+            activeThumbColor: TabPalette.read.color,
             onChanged: (v) => tp.toggleAutoSplit(v),
           ),
         ],
@@ -2375,7 +2375,7 @@ class _FocusTitlePositionSelectorState
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF6C63FF) : Colors.transparent,
+            color: selected ? TabPalette.read.color : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
@@ -2466,7 +2466,7 @@ class _PdfDefaultIntentRowState extends State<_PdfDefaultIntentRow> {
                         ? Icons.radio_button_checked_rounded
                         : Icons.radio_button_off_rounded,
                     color: _intent == option
-                        ? const Color(0xFF2196F3)
+                        ? TabPalette.read.color
                         : Colors.white54,
                   ),
                   title: Text(

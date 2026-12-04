@@ -20,10 +20,10 @@ class MemoryGardenCard extends StatelessWidget {
         return AppleGlassSurface(
           layer: AppGlassLayer.card,
           solidColor: Color.alphaBlend(
-            const Color(0xFF4CAF50).withValues(alpha: 0.10),
+            AppColors.success.withValues(alpha: 0.10),
             AppColors.glassCard,
           ),
-          accentTint: const Color(0xFF4CAF50),
+          accentTint: AppColors.success,
           glassAlpha: 0.86,
           padding: const EdgeInsets.all(20),
           borderRadius: BorderRadius.circular(24),
@@ -90,7 +90,7 @@ class MemoryGardenCard extends StatelessWidget {
                   icon: const Icon(Icons.auto_fix_high),
                   label: Text(context.uiText('TƯỚI NƯỚC (${stats.dueToday} TỪ)')),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4CAF50),
+                    backgroundColor: AppColors.success,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),

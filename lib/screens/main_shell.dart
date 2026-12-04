@@ -20,6 +20,7 @@ import '../core/theme/app_glass.dart';
 import '../core/theme/tab_accent.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/design_tokens.dart';
+import '../core/theme/tab_palette.dart';
 import 'main_shell_workspace_widgets.dart';
 import '../features/learn_by_heart/screens/learn_by_heart_hub_screen.dart';
 import '../features/home_widgets/models/widget_action_link.dart';
@@ -564,24 +565,42 @@ class _MainShellState extends State<MainShell> {
         .addPostFrameCallback((_) => _scheduleShellHintIfNeeded());
   }
 
-  Color get _currentAccent {
+  /// GLASS-TAB-001 — accent của tab đang mở, lấy từ bảng [TabPalette].
+  ///
+  /// Bảng màu cũ có ba lỗi: `#6C63FF` của tab Nghe chỉ đạt 3.49:1 trên
+  /// surfaceModal (dưới AA); Home dùng `Colors.white` (không phải màu, mà là
+  /// "không có màu"); và mỗi chế độ con lại sinh thêm một màu thứ sáu, thứ
+  /// bảy (`#B388FF`, `#26C6DA`). Nay năm tab = năm hue cùng chroma, cùng
+  /// tương phản; chế độ con chỉ đổi độ sáng trong cùng hue.
+  TabAccent get _currentTabAccent {
     switch (_currentTab) {
       case _PrimaryTab.home:
-        return Colors.white;
+        return TabPalette.home;
       case _PrimaryTab.listen:
-        if (_listenModeIndex == 0) return const Color(0xFF6C63FF);
-        if (_listenModeIndex == 1) return const Color(0xFFB388FF);
-        return const Color(0xFFFFB300); // Xem = amber
+        return TabPalette.listen;
       case _PrimaryTab.read:
-        return _readModeIndex == 0
-            ? const Color(0xFF2196F3)
-            : const Color(0xFF26C6DA);
+        return TabPalette.read;
       case _PrimaryTab.understand:
-        return const Color(0xFFFFB300);
+        return TabPalette.understand;
       case _PrimaryTab.remember:
-        return const Color(0xFF4CAF50);
+        return TabPalette.remember;
     }
   }
+
+  /// Chỉ số chế độ con của tab đang mở (0 nếu tab không có chế độ).
+  int get _currentModeIndex {
+    switch (_currentTab) {
+      case _PrimaryTab.listen:
+        return _listenModeIndex;
+      case _PrimaryTab.read:
+        return _readModeIndex;
+      default:
+        return 0;
+    }
+  }
+
+  Color get _currentAccent =>
+      TabPalette.forMode(_currentTabAccent, _currentModeIndex);
 
   String get _titleText {
     switch (_currentTab) {
@@ -640,10 +659,10 @@ class _MainShellState extends State<MainShell> {
   }
 
   Color get _leadingColor {
-    if (_currentTab == _PrimaryTab.remember) return const Color(0xFF66BB6A);
+    if (_currentTab == _PrimaryTab.remember) return TabPalette.remember.color;
     return _leftLibraryIsAudio
-        ? const Color(0xFF6C63FF)
-        : const Color(0xFF2196F3);
+        ? TabPalette.listen.color
+        : TabPalette.read.color;
   }
 
   String get _leadingTooltip {
@@ -1355,14 +1374,14 @@ class _MainShellState extends State<MainShell> {
         title: context.uiText('Dịch Live Cabin'),
         subtitle: context.uiText('Dịch cabin song song trực tiếp từ giọng nói'),
         icon: Icons.interpreter_mode_rounded,
-        color: const Color(0xFF00E676),
+        color: AppColors.success,
       ),
       'youtube_downloader': tools.ToolItem(
         id: 'youtube_downloader',
         title: l10n.youtube,
         subtitle: l10n.youtubeSubtitle,
         icon: Icons.play_circle_filled,
-        color: const Color(0xFFFF0000),
+        color: AppColors.danger,
       ),
       'web_reader': tools.ToolItem(
         id: 'web_reader',
@@ -1383,21 +1402,21 @@ class _MainShellState extends State<MainShell> {
         title: context.uiText('Thư viện nghe'),
         subtitle: context.uiText('Gần đây · Thiết bị · Drive · Pháp thoại'),
         icon: Icons.library_music_rounded,
-        color: const Color(0xFF6C63FF),
+        color: TabPalette.listen.color,
       ),
       'pdf_reader': tools.ToolItem(
         id: 'pdf_reader',
         title: l10n.pdfReader,
         subtitle: l10n.pdfReaderSubtitle,
         icon: Icons.picture_as_pdf,
-        color: const Color(0xFFEF5350),
+        color: AppColors.danger,
       ),
       'tipitaka': tools.ToolItem(
         id: 'tipitaka',
         title: context.uiText('Tipiṭaka'),
         subtitle: context.uiText('Đọc Tam Tạng, tra cứu kinh điển'),
         icon: Icons.menu_book_rounded,
-        color: const Color(0xFFFF9800),
+        color: AppColors.warning,
       ),
       'video_library': tools.ToolItem(
         id: 'video_library',
@@ -1411,7 +1430,7 @@ class _MainShellState extends State<MainShell> {
         title: context.uiText('Video'),
         subtitle: context.uiText('Xem video local + phụ đề'),
         icon: Icons.videocam,
-        color: const Color(0xFFFFB300),
+        color: TabPalette.understand.color,
       ),
       // AVTOOL-002 (PLAN-047 P1) — công cụ media: chuyển định dạng/cắt/tách,
       // kèm màn tự chẩn đoán FFmpeg (desktop tải khi cần — không đóng gói sẵn).
@@ -1420,7 +1439,7 @@ class _MainShellState extends State<MainShell> {
         title: context.uiText('Công cụ media'),
         subtitle: context.uiText('Chuyển đổi, cắt, tách âm thanh khỏi video'),
         icon: Icons.content_cut,
-        color: const Color(0xFF26C6DA),
+        color: TabPalette.read.color,
       ),
       'dict_manager': tools.ToolItem(
         id: 'dict_manager',
@@ -1437,7 +1456,7 @@ class _MainShellState extends State<MainShell> {
         title: context.uiText('Từ điển'),
         subtitle: context.uiText('Tra từ: ô tìm, gợi ý, lịch sử'),
         icon: Icons.auto_stories_rounded,
-        color: const Color(0xFF2196F3),
+        color: TabPalette.read.color,
       ),
       // DICT-PACK-001 (owner 2026-10-25): tải bộ từ điển có sẵn ngay từ
       // "setting home" — không bắt người dùng tự tìm file .mdx/.mdd.
@@ -1461,21 +1480,21 @@ class _MainShellState extends State<MainShell> {
         title: context.uiText('Nói'),
         subtitle: context.uiText('Luyện shadowing và phát âm'),
         icon: Icons.mic_rounded,
-        color: const Color(0xFFB388FF),
+        color: TabPalette.listen.color,
       ),
       'write_mode': tools.ToolItem(
         id: 'write_mode',
         title: context.uiText('Viết'),
         subtitle: context.uiText('Bài tập chép và recall theo nội dung'),
         icon: Icons.edit_square,
-        color: const Color(0xFF26C6DA),
+        color: TabPalette.read.color,
       ),
       'understand_tab': tools.ToolItem(
         id: 'understand_tab',
         title: context.uiText('Hiểu'),
         subtitle: context.uiText('Không gian đồng bộ audio và text'),
         icon: Icons.lightbulb,
-        color: const Color(0xFFFFB300),
+        color: TabPalette.understand.color,
       ),
       'understand_ai_coach': tools.ToolItem(
         id: 'understand_ai_coach',
@@ -1496,7 +1515,7 @@ class _MainShellState extends State<MainShell> {
         title: context.uiText('Thuộc lòng'),
         subtitle: context.uiText('Kinh Pháp Cú, kinh tụng & đoạn kinh ý nghĩa'),
         icon: Icons.auto_stories_rounded,
-        color: const Color(0xFF4CAF50),
+        color: TabPalette.remember.color,
       ),
       'review': tools.ToolItem(
         id: 'review',
@@ -1510,21 +1529,21 @@ class _MainShellState extends State<MainShell> {
         title: l10n.wordList,
         subtitle: l10n.wordListSubtitle,
         icon: Icons.format_list_bulleted,
-        color: const Color(0xFF6C63FF),
+        color: TabPalette.listen.color,
       ),
       'sound_list': tools.ToolItem(
         id: 'sound_list',
         title: context.uiText('Âm mục'),
         subtitle: context.uiText('Điểm, đoạn & mục lục âm thanh'),
         icon: Icons.menu_book_outlined,
-        color: const Color(0xFF26C6DA),
+        color: TabPalette.read.color,
       ),
       'timeline': tools.ToolItem(
         id: 'timeline',
         title: l10n.timeline,
         subtitle: l10n.timelineSubtitle,
         icon: Icons.timeline,
-        color: const Color(0xFF9C27B0),
+        color: TabPalette.understand.color,
       ),
       'wordlist_stats': tools.ToolItem(
         id: 'wordlist_stats',
@@ -1545,14 +1564,14 @@ class _MainShellState extends State<MainShell> {
         title: l10n.wordMap,
         subtitle: l10n.wordMapSubtitle,
         icon: Icons.map_outlined,
-        color: const Color(0xFF26C6DA),
+        color: TabPalette.read.color,
       ),
       'triangle': tools.ToolItem(
         id: 'triangle',
         title: l10n.triangle,
         subtitle: l10n.triangleSubtitle,
         icon: Icons.change_history_rounded,
-        color: const Color(0xFFFFA726),
+        color: AppColors.warning,
       ),
       'venn': tools.ToolItem(
         id: 'venn',
@@ -1566,7 +1585,7 @@ class _MainShellState extends State<MainShell> {
         title: context.uiText('Widget màn hình chính'),
         subtitle: context.uiText('Thanh lệnh nhanh · Thẻ từ · Ghim 1 chạm'),
         icon: Icons.widgets_rounded,
-        color: const Color(0xFF6C63FF),
+        color: TabPalette.listen.color,
       ),
     };
 
@@ -2067,12 +2086,12 @@ class _MainShellState extends State<MainShell> {
         pushVocab(l10n.overview, const Color(0xFF42A5F5), const StatsTab());
         return;
       case 'word_map':
-        pushVocab(l10n.wordMap, const Color(0xFF26C6DA), const MapTab());
+        pushVocab(l10n.wordMap, TabPalette.read.color, const MapTab());
         return;
       case 'triangle':
         pushVocab(
           l10n.triangle,
-          const Color(0xFFFFA726),
+          AppColors.warning,
           const TriangleTab(),
         );
         return;
@@ -2639,8 +2658,14 @@ class _MainShellState extends State<MainShell> {
       body: Stack(
         children: [
           Positioned.fill(
+            // GLASS-TAB-001 — quầng nền mang màu tab (đã pha 45% jade):
+            // mỗi tab có hướng sáng riêng, nhưng cả app vẫn trong "nước ngọc".
+            // Đây là nơi duy nhất màu tab thấm ra toàn màn mà không phải tô
+            // từng nút — nên màn nhiều nút (AB loop, đọc + tra từ điển) vẫn
+            // giữ được "một điểm nhấn".
             child: AppleGlassAmbientBackdrop(
-              accentColor: _isHome ? AppColors.accentPrimary : _currentAccent,
+              accentColor: _currentAccent,
+              tabTint: _currentAccent,
             ),
           ),
           SafeArea(
@@ -2788,15 +2813,15 @@ class _MainShellState extends State<MainShell> {
     return AppleGlassSurface(
       layer: AppGlassLayer.bar,
       solidColor: AppColors.surfaceElevated,
-      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+      accentTint: _currentAccent,
       glassAlpha: 0.88,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
       // Tắt gương: viền theo accent như cũ. Bật gương: mép ngọc bích Sara.
       border: Border(
         bottom: BorderSide(
-          color: _isHome
-              ? Colors.white.withValues(alpha: 0.16)
-              : _currentAccent.withValues(alpha: 0.28),
+          // Viền thanh: cùng một công thức cho cả 5 tab (Home trước đây
+          // đặc cách "trắng 0.16" ⇒ thanh Home không mang bản sắc nào).
+          color: _currentAccent.withValues(alpha: 0.28),
         ),
       ),
       glassBorder: Border(
@@ -2814,7 +2839,7 @@ class _MainShellState extends State<MainShell> {
                 ? Icons.menu_book_rounded
                 : _leadingIcon,
             color: (isReader || isWatch || showCabin)
-                ? const Color(0xFF2196F3)
+                ? TabPalette.read.color
                 : _leadingColor,
             tooltip: (isReader || isWatch || showCabin)
                 ? context.uiText('Thư viện văn bản')
@@ -2844,14 +2869,14 @@ class _MainShellState extends State<MainShell> {
           if (showCabin)
             ShellActionButton(
               icon: Icons.interpreter_mode_rounded,
-              color: const Color(0xFF00E676),
+              color: AppColors.success,
               tooltip: context.uiText('Dịch Live Cabin'),
               onTap: () => _handleTool('live_cabin'),
             ),
           if (isReader) ...[
             ShellActionButton(
               icon: Icons.public,
-              color: const Color(0xFF2196F3),
+              color: TabPalette.read.color,
               tooltip: context.uiText('Web'),
               onTap: () => _setReadSource(ReadContentSource.web, openSource: true),
             ),
@@ -2867,7 +2892,7 @@ class _MainShellState extends State<MainShell> {
           if (isWatch) ...[
             ShellActionButton(
               icon: Icons.play_circle_filled,
-              color: const Color(0xFFFF0000),
+              color: AppColors.danger,
               tooltip: context.uiText('YouTube'),
               onTap: () => _handleTool('youtube_downloader'),
             ),
@@ -2887,7 +2912,7 @@ class _MainShellState extends State<MainShell> {
             key: _tourKeyQuickActions,
             child: ShellActionButton(
               icon: Icons.bolt_rounded,
-              color: const Color(0xFFB388FF),
+              color: TabPalette.listen.color,
               tooltip: context.uiText('Công cụ nhanh'),
               onTap: _openQuickActions,
             ),
@@ -2906,7 +2931,7 @@ class _MainShellState extends State<MainShell> {
           if (isReader) ...[
             ShellActionButton(
               icon: Icons.settings_rounded,
-              color: const Color(0xFF26C6DA),
+              color: TabPalette.read.color,
               tooltip: context.uiText('Cài đặt'),
               onTap: () => ReadSettingsSheet.show(context),
             ),
@@ -2920,8 +2945,8 @@ class _MainShellState extends State<MainShell> {
                   ? _rightLibraryIcon
                   : Icons.library_music_rounded,
               color: (showCabin || rightLibraryIsAudio)
-                  ? const Color(0xFF6C63FF)
-                  : const Color(0xFF2196F3),
+                  ? TabPalette.listen.color
+                  : TabPalette.read.color,
               tooltip: context.uiText(
                 !showCabin && hasMappedLibraryPair
                     ? _rightLibraryTooltip
@@ -2962,7 +2987,10 @@ class _MainShellState extends State<MainShell> {
                   style: TextStyle(
                     fontSize: _isHome ? 18 : 15,
                     fontWeight: FontWeight.bold,
-                    color: _isHome ? Colors.white : _currentAccent,
+                    // Home cũng có màu (xám trầm). Trước đây `Colors.white`
+                    // khiến tiêu đề Home sáng hơn mọi thứ khác — mắt bị kéo
+                    // lên thanh tiêu đề thay vì nội dung.
+                    color: _currentAccent,
                     letterSpacing: -0.3,
                   ),
                 ),
@@ -3461,9 +3489,11 @@ class _MainShellState extends State<MainShell> {
         key: _tourKeyTabListen, // MASCOT-008 tour
         label: l10n.listen,
         selected: _currentTab == _PrimaryTab.listen,
+        // Màu CỦA CHÍNH TAB NÀY, không phải của tab đang mở: mỗi mục nav
+        // luôn giữ bản sắc của nó, chỉ đậm lên khi được chọn.
         color: _currentTab == _PrimaryTab.listen
             ? _currentAccent
-            : const Color(0xFF6C63FF),
+            : TabPalette.listen.color,
         icon: Icons.headphones_outlined,
         selectedIcon: Icons.headphones,
         showLongPressHint: _enableLongPressModeSwitch,
@@ -3487,7 +3517,7 @@ class _MainShellState extends State<MainShell> {
         selected: _currentTab == _PrimaryTab.read,
         color: _currentTab == _PrimaryTab.read
             ? _currentAccent
-            : const Color(0xFF2196F3),
+            : TabPalette.read.color,
         icon: Icons.menu_book_outlined,
         selectedIcon: Icons.menu_book,
         showLongPressHint: _enableLongPressModeSwitch,
@@ -3590,7 +3620,9 @@ class _MainShellState extends State<MainShell> {
           key: _tourKeyTabHome,
           label: l10n.home,
           selected: _currentTab == _PrimaryTab.home,
-          color: Colors.white,
+          // Home không còn "không có màu": xám trầm L=0.676 đạt 5.16:1 trên
+          // mọi bậc nền — đọc được như chữ, không chói như trắng tinh.
+          color: TabPalette.home.color,
           icon: Icons.home_outlined,
           selectedIcon: Icons.home,
           onTap: () {
@@ -3613,7 +3645,7 @@ class _MainShellState extends State<MainShell> {
           selected: _currentTab == _PrimaryTab.understand,
           color: _currentTab == _PrimaryTab.understand
               ? _currentAccent
-              : const Color(0xFFFFB300),
+              : TabPalette.understand.color,
           icon: Icons.lightbulb_outline,
           selectedIcon: Icons.lightbulb,
           onTap: () {
@@ -3628,7 +3660,7 @@ class _MainShellState extends State<MainShell> {
           selected: _currentTab == _PrimaryTab.remember,
           color: _currentTab == _PrimaryTab.remember
               ? _currentAccent
-              : const Color(0xFF4CAF50),
+              : TabPalette.remember.color,
           icon: Icons.psychology_outlined,
           selectedIcon: Icons.psychology,
           onTap: () {
@@ -3642,7 +3674,7 @@ class _MainShellState extends State<MainShell> {
       child: AppleGlassSurface(
         layer: AppGlassLayer.bar,
         solidColor: AppColors.surfaceElevated,
-        accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+        accentTint: _currentAccent,
         glassAlpha: 0.88,
         glassBorder: const Border(
           right: BorderSide(color: AppColors.borderJade),
@@ -3683,13 +3715,13 @@ class _MainShellState extends State<MainShell> {
     return AppleGlassSurface(
       layer: AppGlassLayer.bar,
       solidColor: AppColors.surfaceElevated,
-      accentTint: _isHome ? AppColors.accentPrimary : _currentAccent,
+      accentTint: _currentAccent,
       glassAlpha: 0.88,
       border: Border(
         top: BorderSide(
-          color: _isHome
-              ? Colors.white.withValues(alpha: 0.16)
-              : _currentAccent.withValues(alpha: 0.28),
+          // Viền thanh: cùng một công thức cho cả 5 tab (Home trước đây
+          // đặc cách "trắng 0.16" ⇒ thanh Home không mang bản sắc nào).
+          color: _currentAccent.withValues(alpha: 0.28),
         ),
       ),
       glassBorder: Border(
@@ -3706,7 +3738,7 @@ class _MainShellState extends State<MainShell> {
                   key: _tourKeyTabHome, // MASCOT-008 tour
                   label: l10n.home,
                   selected: _currentTab == _PrimaryTab.home,
-                  color: Colors.white,
+                  color: TabPalette.home.color,
                   icon: Icons.home_outlined,
                   selectedIcon: Icons.home,
                   onTap: () {
@@ -3723,7 +3755,7 @@ class _MainShellState extends State<MainShell> {
                   selected: _currentTab == _PrimaryTab.understand,
                   color: _currentTab == _PrimaryTab.understand
                       ? _currentAccent
-                      : const Color(0xFFFFB300),
+                      : TabPalette.understand.color,
                   icon: Icons.lightbulb_outline,
                   selectedIcon: Icons.lightbulb,
                   onTap: () {
@@ -3747,7 +3779,7 @@ class _MainShellState extends State<MainShell> {
                         selected: _currentTab == _PrimaryTab.remember,
                         color: _currentTab == _PrimaryTab.remember
                             ? _currentAccent
-                            : const Color(0xFF4CAF50),
+                            : TabPalette.remember.color,
                         icon: Icons.psychology_outlined,
                         selectedIcon: Icons.psychology,
                         badgeText: unifiedDue > 0

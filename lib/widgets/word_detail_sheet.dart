@@ -6,6 +6,7 @@ import '../models/sm2_algorithm.dart';
 import '../providers/vocabulary_provider.dart';
 import 'skill_triangle.dart';
 import 'skill_sliders.dart';
+import '../core/theme/app_colors.dart';
 
 /// ═══════════════════════════════════════════════════════════════
 ///  WORD DETAIL SHEET
@@ -102,7 +103,7 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
                     children: [
                       _skillBar(context.uiText('Hiểu'), word.understand, const Color(0xFF42A5F5)),
                       _skillBar(context.uiText('Nghe'), word.listen, const Color(0xFF66BB6A)),
-                      _skillBar(context.uiText('Đọc'), word.read, const Color(0xFFEF5350)),
+                      _skillBar(context.uiText('Đọc'), word.read, AppColors.danger),
                     ],
                   ),
                 ),

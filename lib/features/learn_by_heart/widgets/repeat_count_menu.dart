@@ -128,7 +128,7 @@ class _RepeatMenuItem extends StatelessWidget {
         if (selected)
           const Padding(
             padding: EdgeInsets.only(right: 8),
-            child: Icon(Icons.check, size: 14, color: Color(0xFFFFB300)),
+            child: Icon(Icons.check, size: 14, color: AppColors.warning),
           )
         else
           const SizedBox(width: 22),

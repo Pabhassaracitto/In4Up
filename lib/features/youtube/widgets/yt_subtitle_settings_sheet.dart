@@ -19,6 +19,7 @@ import 'package:in4up/features/translation/translation_service.dart';
 
 import '../models/yt_learning_settings.dart';
 import '../services/yt_explorer_cache.dart';
+import '../../../core/theme/tab_palette.dart';
 
 /// Hiện menu cài đặt phụ đề. Trả về cài đặt mới (hoặc null nếu đóng).
 ///
@@ -309,7 +310,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
                                 YtLearningSettings.kMinRank) /
                             YtLearningSettings.kRankStep)
                         .round(),
-                    activeColor: const Color(0xFF9C27B0),
+                    activeColor: TabPalette.forMode(TabPalette.listen, 2),
                     onChanged: (v) => setState(() => _threshold = v),
                   ),
                 ),
@@ -334,7 +335,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _autoFollow,
-              activeColor: const Color(0xFF9C27B0),
+              activeColor: TabPalette.forMode(TabPalette.listen, 2),
               title: Text(
                 context.uiText('Tự động theo dòng hiện tại'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -357,7 +358,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: !_hideMediaSize,
-              activeColor: const Color(0xFF9C27B0),
+              activeColor: TabPalette.forMode(TabPalette.listen, 2),
               title: Text(
                 context.uiText('Hiện dung lượng file đã tải'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -373,7 +374,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _showCacheSize,
-              activeColor: const Color(0xFF9C27B0),
+              activeColor: TabPalette.forMode(TabPalette.listen, 2),
               title: Text(
                 context.uiText('Hiện dung lượng bộ nhớ đệm'),
                 style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -391,7 +392,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF9C27B0),
+                  backgroundColor: TabPalette.forMode(TabPalette.listen, 2),
                 ),
                 onPressed: () => Navigator.pop(
                   context,
@@ -463,7 +464,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
           // ±3000 ms / bước 100 ms ⇒ 60 nấc.
           divisions: 60,
           value: YtLearningSettings.clampAudioLead(lead),
-          activeColor: const Color(0xFF9C27B0),
+          activeColor: TabPalette.forMode(TabPalette.listen, 2),
           // Chốt về bước 100 ms: Slider có thể trả 100.00000000000001.
           onChanged: (v) => setState(
               () => _audioLead = YtLearningSettings.snapAudioLead(v)),
@@ -593,8 +594,8 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         context.uiText(label),
-        style: const TextStyle(
-          color: Color(0xFF9C27B0),
+        style: TextStyle(
+          color: TabPalette.forMode(TabPalette.listen, 2),
           fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
@@ -645,11 +646,11 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF9C27B0).withValues(alpha: 0.16)
+              ? TabPalette.forMode(TabPalette.listen, 2).withValues(alpha: 0.16)
               : Colors.white.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? const Color(0xFF9C27B0) : Colors.white12,
+            color: selected ? TabPalette.forMode(TabPalette.listen, 2) : Colors.white12,
           ),
         ),
         child: Row(
@@ -657,7 +658,7 @@ class _YtSubtitleSettingsSheetState extends State<_YtSubtitleSettingsSheet> {
             Icon(
               selected ? Icons.radio_button_checked : Icons.radio_button_off,
               size: 18,
-              color: selected ? const Color(0xFF9C27B0) : Colors.grey,
+              color: selected ? TabPalette.forMode(TabPalette.listen, 2) : Colors.grey,
             ),
             const SizedBox(width: 10),
             Expanded(

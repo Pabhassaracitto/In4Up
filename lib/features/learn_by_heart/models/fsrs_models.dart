@@ -1,6 +1,7 @@
 // lib/features/learn_by_heart/models/fsrs_models.dart
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// 4 mức đánh giá ôn tập theo FSRS
 enum FSRSRating {
@@ -34,7 +35,7 @@ extension FSRSRatingExtension on FSRSRating {
   Color get color {
     switch (this) {
       case FSRSRating.again:
-        return const Color(0xFFE53935); // Đỏ
+        return AppColors.danger; // Đỏ
       case FSRSRating.hard:
         return const Color(0xFFFB8C00); // Cam
       case FSRSRating.good:
@@ -85,7 +86,7 @@ extension AssessmentRatingExtension on AssessmentRating {
   Color get color {
     switch (this) {
       case AssessmentRating.heavyMistake:
-        return const Color(0xFFE53935);
+        return AppColors.danger;
       case AssessmentRating.nearCorrect:
         return const Color(0xFFFB8C00);
       case AssessmentRating.perfect:

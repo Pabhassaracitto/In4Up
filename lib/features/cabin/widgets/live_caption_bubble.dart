@@ -179,7 +179,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
                     ),
                     if (_service.isDubbingEnabled) ...[
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         Icons.volume_up_rounded,
                         color: AppColors.jade,
                         size: 12,
@@ -217,7 +217,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
             padding: EdgeInsets.zero,
             tooltip: context.uiText('Xem toàn bộ phụ đề'),
             onPressed: () => _showFullCaption(source, target),
-            icon: const Icon(Icons.open_in_full, size: 18, color: AppColors.jade),
+            icon: Icon(Icons.open_in_full, size: 18, color: AppColors.jade),
           ),
           Tooltip(
             message: context.uiText('Đóng cabin'),

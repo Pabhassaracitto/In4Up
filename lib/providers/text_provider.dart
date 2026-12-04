@@ -43,7 +43,7 @@ import '../services/text_source_loader.dart';
 import '../services/text_splitter_service.dart';
 import 'vocabulary_bridge.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
-
+import '../core/theme/app_colors.dart';
 enum TtsPlaybackOwner {
   none,
   allLines, // Play toàn bộ / song ngữ tuần tự
@@ -2141,7 +2141,7 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
     required String content,
     required int startLine,
     required int endLine,
-    Color color = const Color(0xFF2196F3),
+    Color color = AppColors.jade,
     String? note,
     String? ipa,
     String? translation,

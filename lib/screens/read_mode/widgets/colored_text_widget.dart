@@ -21,7 +21,8 @@ import '../sheets/word_actions_sheet.dart';
 import 'read_text_action_hooks.dart';
 import 'read_word_ipa.dart';
 import 'word_mini_pop.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 /// Chế độ ô chữ (tô màu / IPA) của tab Đọc — mỗi từ một ô chạm được.
 ///
 /// READ-SELECT-002 (audit 1.e — "chọn nhiều từ thường thất bại"): trước đây
@@ -577,7 +578,7 @@ class _ColoredWord extends StatelessWidget {
     // Nền vùng chọn phải rõ hơn hẳn nền tô màu từ loại (người dùng đang
     // "giữ" để chọn, không phải đang đọc màu ngữ pháp).
     final bgColor = selected
-        ? const Color(0xFF2196F3).withValues(alpha: isAnchor ? 0.45 : 0.30)
+        ? TabPalette.read.color.withValues(alpha: isAnchor ? 0.45 : 0.30)
         : (filled ? baseBackground : Colors.transparent);
     final textColor =
         selected && grammarResolved == null ? Colors.white : baseForeground;
@@ -595,7 +596,7 @@ class _ColoredWord extends StatelessWidget {
             : word.hasSavedNotes
                 ? Colors.amber.withValues(alpha: 0.38)
                 : word.isSaved
-                    ? const Color(0xFF4CAF50).withValues(alpha: 0.28)
+                    ? AppColors.success.withValues(alpha: 0.28)
                     : grammarResolved?.outline ?? Colors.transparent;
 
     final Border? border = isAnchor
@@ -672,7 +673,7 @@ class _ColoredWord extends StatelessWidget {
                   if (hasDifficulty)
                     _MiniMark(color: word.userDifficulty!.color),
                   if (word.isSaved)
-                    const _MiniMark(color: Color(0xFF4CAF50), width: 6),
+                    const _MiniMark(color: AppColors.success, width: 6),
                   if (word.hasSavedNotes)
                     const _MiniMark(color: Colors.amber, width: 6),
                   if (word.hasDueReview)

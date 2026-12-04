@@ -358,7 +358,7 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
             word,
             Skill.read,
             'Đọc',
-            const Color(0xFFEF5350),
+            AppColors.danger,
             word.read,
           ),
           if (word.hasAnyDue) ...[
@@ -917,15 +917,15 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
   Color _sourceTypeColor(String sourceType) {
     switch (sourceType) {
       case 'pdf':
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
       case 'web':
         return const Color(0xFF42A5F5);
       case 'story':
         return const Color(0xFF66BB6A);
       case 'clipboard':
-        return const Color(0xFF26C6DA);
+        return AppColors.jade;
       case 'youtube':
-        return const Color(0xFFFF0000);
+        return AppColors.danger;
       case 'ocr':
         return const Color(0xFFAB47BC);
       default:

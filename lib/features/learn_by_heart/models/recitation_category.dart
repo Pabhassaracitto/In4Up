@@ -1,7 +1,8 @@
 // lib/features/learn_by_heart/models/recitation_category.dart
 
 import 'package:flutter/material.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 /// Thể loại nội dung học thuộc lòng
 enum RecitationCategory {
   /// Kinh Pháp Cú (Dhammapada)
@@ -54,9 +55,9 @@ extension RecitationCategoryExtension on RecitationCategory {
   Color get color {
     switch (this) {
       case RecitationCategory.dhammapada:
-        return const Color(0xFFFFB300); // Amber / Vàng nghệ
+        return AppColors.warning; // Amber / Vàng nghệ
       case RecitationCategory.chanting:
-        return const Color(0xFF6C63FF); // Tím thanh tịnh
+        return TabPalette.remember.color; // Tím thanh tịnh
       case RecitationCategory.sutta:
         return const Color(0xFF26A69A); // Xanh lam ngọc
       case RecitationCategory.gatha:

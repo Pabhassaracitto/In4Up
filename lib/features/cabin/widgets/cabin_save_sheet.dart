@@ -13,7 +13,7 @@ import '../services/cabin_listen_bridge.dart';
 import '../services/cabin_session_settings.dart';
 import '../services/cabin_session_store.dart';
 
-const _accent = Color(0xFF00E676);
+const _accent = AppColors.success;
 
 String cabinFmtDuration(Duration d) {
   final h = d.inHours;

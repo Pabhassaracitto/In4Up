@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Sheet chọn số lần phát mỗi từ
 /// [allowInfinite]: false = chỉ 1-N (per-word), true = có ∞ (list-level)
@@ -71,7 +72,7 @@ class _LoopCountPickerSheetState extends State<LoopCountPickerSheet> {
                   sublabel: 'mãi',
                   value: 0,
                   current: widget.current,
-                  color: const Color(0xFFEF5350),
+                  color: AppColors.danger,
                   onTap: _select,
                 ),
                 const SizedBox(width: 8),
@@ -85,7 +86,7 @@ class _LoopCountPickerSheetState extends State<LoopCountPickerSheet> {
                     sublabel: 'lần',
                     value: v,
                     current: widget.current,
-                    color: const Color(0xFFFFB300),
+                    color: AppColors.warning,
                     onTap: _select,
                   ),
                 );
@@ -140,7 +141,7 @@ class _LoopCountPickerSheetState extends State<LoopCountPickerSheet> {
                     focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
-                            color: Color(0xFFFFB300), width: 1.5)),
+                            color: AppColors.warning, width: 1.5)),
                   ),
                   onSubmitted: (_) => _applyCustom(),
                 ),
@@ -149,7 +150,7 @@ class _LoopCountPickerSheetState extends State<LoopCountPickerSheet> {
               ElevatedButton(
                 onPressed: _applyCustom,
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFB300),
+                    backgroundColor: AppColors.warning,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 14),

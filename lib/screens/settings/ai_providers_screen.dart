@@ -108,7 +108,7 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.verified_user_outlined,
                     color: AppColors.accentPrimary,
                   ),
@@ -179,7 +179,7 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
               minWidth: AppSpacing.minTouchTarget,
               minHeight: AppSpacing.minTouchTarget,
             ),
-            icon: const Icon(
+            icon: Icon(
               Icons.shield_outlined,
               color: AppColors.textSecondary,
               size: 20,
@@ -258,7 +258,7 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
                           color: Colors.white.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.cloud_off_outlined,
                           color: AppColors.textMuted,
                         ),
@@ -1011,7 +1011,7 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.info_outline_rounded,
                                       size: 16,
                                       color: AppColors.warning,
@@ -1606,7 +1606,7 @@ class _SearchPickerDialogState extends State<_SearchPickerDialog> {
                     margin: EdgeInsets.zero,
                     child: ListTile(
                       dense: true,
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.keyboard_outlined,
                         color: AppColors.accentPrimary,
                       ),
@@ -1812,7 +1812,7 @@ class _CloudSyncSection extends StatelessWidget {
                           color: AppColors.accentRead.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.cloud_sync_outlined,
                           color: AppColors.accentRead,
                           size: 19,
@@ -1961,7 +1961,7 @@ class _RuntimeReportSectionState extends State<_RuntimeReportSection> {
                   color: AppColors.accentPrimary.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.monitor_heart_outlined,
                   color: AppColors.accentPrimary,
                   size: 19,

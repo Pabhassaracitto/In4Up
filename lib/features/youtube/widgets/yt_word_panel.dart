@@ -15,13 +15,13 @@ import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
-
 import '../../dictionary/models/dict_entry.dart';
 import '../../dictionary/services/dictionary_service.dart';
 import '../../translation/data/offline_dictionary.dart';
 import '../services/cmu_phonetics_service.dart';
 import '../services/yt_word_analysis_fallback.dart';
 import '../models/yt_learning_settings.dart';
+import '../../../core/theme/tab_palette.dart';
 import '../models/yt_subtitle.dart' show LrWord, WordState;
 
 /// Hiện bảng tra cứu từ vựng. Dùng chung cho portrait (bottom sheet) và
@@ -409,7 +409,7 @@ class _YtWordPanelState extends State<YtWordPanel>
         TabBar(
           controller: _tabCtrl,
           onTap: (i) => setState(() => _aiTab = i),
-          indicatorColor: const Color(0xFF9C27B0),
+          indicatorColor: TabPalette.forMode(TabPalette.listen, 2),
           labelColor: Colors.white,
           unselectedLabelColor: Colors.grey,
           labelStyle:
@@ -466,7 +466,7 @@ class _YtWordPanelState extends State<YtWordPanel>
                     child: Text(
                       phonetic,
                       style: const TextStyle(
-                        color: Color(0xFFFFCA28),
+                        color: AppColors.warning,
                         fontSize: 13,
                       ),
                     ),
@@ -484,7 +484,7 @@ class _YtWordPanelState extends State<YtWordPanel>
           ),
           if (detail?.cefrLevel != null) ...[
             const SizedBox(width: 6),
-            _chip(detail!.cefrLevel!, const Color(0xFF4CAF50).withValues(alpha: 0.22)),
+            _chip(detail!.cefrLevel!, AppColors.success.withValues(alpha: 0.22)),
           ],
         ],
       ),
@@ -501,10 +501,12 @@ class _YtWordPanelState extends State<YtWordPanel>
   }
 
   static Color _stateColor(WordState st) => switch (st) {
-        WordState.known => const Color(0xFF4CAF50),
-        WordState.learning => const Color(0xFF9C27B0),
-        WordState.ignored => const Color(0xFF607D8B),
-        WordState.unknown => Colors.grey,
+        // GLASS-TAB-001 — "đã biết" là MÀU THÀNH CÔNG, không phải màu tab
+        // Nhớ (trước là #4CAF50, chỉ cách tab Nhớ 5° ⇒ mất tín hiệu).
+        WordState.known => AppColors.success,
+        WordState.learning => TabPalette.forMode(TabPalette.listen, 2),
+        WordState.ignored => AppColors.categoryPhoneme,
+        WordState.unknown => AppColors.textMuted,
       };
 
   /// Nhãn từ loại — literal nằm ngay tại `uiText()` call-site để gate i18n
@@ -561,7 +563,7 @@ class _YtWordPanelState extends State<YtWordPanel>
                           YtLearningSettings.kMinRank) /
                       YtLearningSettings.kRankStep)
                   .round(),
-              activeColor: const Color(0xFF9C27B0),
+              activeColor: TabPalette.forMode(TabPalette.listen, 2),
               onChanged: widget.onFrequencyChanged,
             ),
           ),
@@ -588,7 +590,7 @@ class _YtWordPanelState extends State<YtWordPanel>
             child: _stateButton(
               icon: Icons.check,
               label: 'Đã biết',
-              color: const Color(0xFF4CAF50),
+              color: AppColors.success,
               state: WordState.known,
             ),
           ),
@@ -597,7 +599,7 @@ class _YtWordPanelState extends State<YtWordPanel>
             child: _stateButton(
               icon: Icons.menu_book,
               label: 'Đang học',
-              color: const Color(0xFF9C27B0),
+              color: TabPalette.forMode(TabPalette.listen, 2),
               state: WordState.learning,
             ),
           ),
@@ -606,7 +608,7 @@ class _YtWordPanelState extends State<YtWordPanel>
             child: _stateButton(
               icon: Icons.block,
               label: 'Bỏ qua',
-              color: const Color(0xFF607D8B),
+              color: AppColors.categoryPhoneme,
               state: WordState.ignored,
             ),
           ),
@@ -676,8 +678,8 @@ class _YtWordPanelState extends State<YtWordPanel>
           const SizedBox(height: 14),
           Text(
             context.uiText('Câu đang phát'),
-            style: const TextStyle(
-                color: Color(0xFF9C27B0), fontSize: 11, fontWeight: FontWeight.bold),
+            style: TextStyle(
+                color: TabPalette.forMode(TabPalette.listen, 2), fontSize: 11, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           Text(
@@ -689,8 +691,8 @@ class _YtWordPanelState extends State<YtWordPanel>
           const SizedBox(height: 14),
           Text(
             context.uiText('Từ đồng nghĩa'),
-            style: const TextStyle(
-                color: Color(0xFF9C27B0), fontSize: 11, fontWeight: FontWeight.bold),
+            style: TextStyle(
+                color: TabPalette.forMode(TabPalette.listen, 2), fontSize: 11, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           Text(
@@ -701,8 +703,8 @@ class _YtWordPanelState extends State<YtWordPanel>
         const SizedBox(height: 16),
         Text(
           context.uiText('Từ điển (${_mdxEntries.length})'),
-          style: const TextStyle(
-              color: Color(0xFF2196F3), fontSize: 11, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              color: TabPalette.listen.color, fontSize: 11, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 6),
         if (_mdxLoading)
@@ -752,7 +754,7 @@ class _YtWordPanelState extends State<YtWordPanel>
         // 1) Đang chờ AI.
         if (_aiWaiting)
           _aiStatusCard(
-            color: const Color(0xFF9C27B0),
+            color: TabPalette.forMode(TabPalette.listen, 2),
             icon: Icons.auto_awesome,
             title: context.uiText('Đang nhờ AI phân tích…'),
             body: context.uiText(
@@ -783,7 +785,7 @@ class _YtWordPanelState extends State<YtWordPanel>
               padding: const EdgeInsets.only(top: 8),
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF9C27B0),
+                  backgroundColor: TabPalette.forMode(TabPalette.listen, 2),
                 ),
                 onPressed: () => _triggerAnalysis(userInitiated: true),
                 icon: const Icon(Icons.refresh, size: 16),
@@ -806,7 +808,7 @@ class _YtWordPanelState extends State<YtWordPanel>
               padding: const EdgeInsets.only(top: 8),
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF9C27B0),
+                  backgroundColor: TabPalette.forMode(TabPalette.listen, 2),
                 ),
                 onPressed: () => _triggerAnalysis(userInitiated: true),
                 icon: const Icon(Icons.refresh, size: 16),
@@ -820,8 +822,8 @@ class _YtWordPanelState extends State<YtWordPanel>
           if (!_aiDictOnly)
             Text(
               context.uiText('Giải thích theo ngữ cảnh'),
-              style: const TextStyle(
-                  color: Color(0xFF9C27B0),
+              style: TextStyle(
+                  color: TabPalette.forMode(TabPalette.listen, 2),
                   fontSize: 11,
                   fontWeight: FontWeight.bold),
             ),
@@ -863,7 +865,7 @@ class _YtWordPanelState extends State<YtWordPanel>
         if (!_aiWaiting && a == null && _aiError == null) ...[
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF9C27B0),
+              backgroundColor: TabPalette.forMode(TabPalette.listen, 2),
             ),
             onPressed: () => _triggerAnalysis(userInitiated: true),
             icon: const Icon(Icons.auto_awesome, size: 16),
@@ -901,8 +903,8 @@ class _YtWordPanelState extends State<YtWordPanel>
       children: [
         Text(
           context.uiText('Có sẵn trên máy'),
-          style: const TextStyle(
-            color: Color(0xFF2196F3),
+          style: TextStyle(
+            color: TabPalette.listen.color,
             fontSize: 11,
             fontWeight: FontWeight.bold,
           ),
@@ -934,7 +936,7 @@ class _YtWordPanelState extends State<YtWordPanel>
         padding: const EdgeInsets.only(top: 8),
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF9C27B0),
+            backgroundColor: TabPalette.forMode(TabPalette.listen, 2),
           ),
           onPressed: () => _triggerAnalysis(userInitiated: true),
           icon: const Icon(Icons.auto_awesome, size: 16),
@@ -1012,7 +1014,7 @@ class _YtWordPanelState extends State<YtWordPanel>
         const SizedBox(height: 12),
         FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF9C27B0),
+            backgroundColor: TabPalette.forMode(TabPalette.listen, 2),
           ),
           onPressed: () async {
             await context.read<AiServiceFacade>().importModelFromUser();
@@ -1038,8 +1040,8 @@ class _YtWordPanelState extends State<YtWordPanel>
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Color(0xFF9C27B0),
+            style: TextStyle(
+              color: TabPalette.forMode(TabPalette.listen, 2),
               fontSize: 11,
               fontWeight: FontWeight.bold,
             ),

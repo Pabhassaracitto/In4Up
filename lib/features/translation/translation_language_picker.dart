@@ -29,7 +29,7 @@ class TranslationLanguagePickerButton extends StatelessWidget {
     this.onSelected,
     this.onPressed,
     this.sourceIsAuto = true,
-    this.accentColor = const Color(0xFF6C63FF),
+    this.accentColor = AppColors.jade,
     this.compact = true,
   }) : assert(onSelected != null || onPressed != null);
 
@@ -154,7 +154,7 @@ Future<AppLanguage?> showTranslationLanguagePicker(
   BuildContext context, {
   required AppLanguage sourceLanguage,
   required AppLanguage currentTarget,
-  Color accentColor = const Color(0xFF6C63FF),
+  Color accentColor = AppColors.jade,
 }) async {
   final choice = await showAppGlassModalSheet<TranslationPairChoice>(
     context: context,
@@ -188,7 +188,7 @@ Future<TranslationPairChoice?> showTranslationPairPicker(
   required AppLanguage detectedSource,
   required String? pinnedSourceCode,
   required AppLanguage currentTarget,
-  Color accentColor = const Color(0xFF6C63FF),
+  Color accentColor = AppColors.jade,
 }) =>
     showAppGlassModalSheet<TranslationPairChoice>(
       context: context,
@@ -694,7 +694,7 @@ class _SamePairBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const amber = Color(0xFFFFC107);
+    const amber = AppColors.warning;
     return Container(
       key: const Key('translation-same-pair-banner'),
       width: double.infinity,

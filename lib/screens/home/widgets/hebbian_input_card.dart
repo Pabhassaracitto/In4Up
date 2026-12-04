@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Card "NẠP TRI THỨC NHANH" ở tab Home (HOME-QUICK-001).
 ///
@@ -48,7 +49,7 @@ class HebbianInputCard extends StatelessWidget {
                 child: _QuickInputButton(
                   icon: Icons.mic,
                   label: context.uiText('Ghi chú nói'),
-                  color: const Color(0xFFFF4848),
+                  color: AppColors.danger,
                   onTap: onStartVoiceCapture,
                 ),
               ),

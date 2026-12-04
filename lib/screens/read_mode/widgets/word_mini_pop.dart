@@ -46,7 +46,7 @@ import '../../../services/ipa_resolver.dart';
 import '../services/word_pop_layout.dart';
 import '../services/dictionary_phrase_candidates.dart';
 import '../sheets/word_actions_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Key của "rèm" (kéo lên để bung thông tin đầy đủ).
 const Key wordMiniPopCurtainKey = Key('word_mini_pop_curtain');
 
@@ -940,7 +940,7 @@ class _MiniIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color =
-        subtle ? Colors.white54 : const Color(0xFF2196F3);
+        subtle ? Colors.white54 : TabPalette.read.color;
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -990,12 +990,12 @@ class _MiniActionButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF4CAF50).withValues(alpha: 0.18)
+                ? AppColors.success.withValues(alpha: 0.18)
                 : Colors.white.withValues(alpha: 0.07),
             borderRadius: BorderRadius.circular(9),
             border: Border.all(
               color: active
-                  ? const Color(0xFF4CAF50).withValues(alpha: 0.4)
+                  ? AppColors.success.withValues(alpha: 0.4)
                   : Colors.white.withValues(alpha: 0.08),
             ),
           ),

@@ -229,8 +229,8 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
                     style: const TextStyle(color: Colors.white, fontSize: 14),
                   ),
                   trailing: selected.isEmpty
-                      ? const Icon(Icons.check_circle,
-                          size: 18, color: Color(0xFF2196F3))
+                      ? Icon(Icons.check_circle,
+                          size: 18, color: AppColors.jade)
                       : null,
                   onTap: () => Navigator.of(context)
                       .pop(ReaderVoicePreference(widget.engineId)),
@@ -304,7 +304,7 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
               ),
               if (hasSelection) ...[
                 const SizedBox(width: 6),
-                const Icon(Icons.check, size: 14, color: Color(0xFF2196F3)),
+                Icon(Icons.check, size: 14, color: AppColors.jade),
               ],
               const Spacer(),
               Text(
@@ -325,7 +325,7 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
             ),
             selected: voice.id == selected,
             selectedTileColor:
-                const Color(0xFF2196F3).withValues(alpha: 0.12),
+                AppColors.jade.withValues(alpha: 0.12),
             title: Text(
               voice.name,
               style: TextStyle(
@@ -344,8 +344,8 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
               style: const TextStyle(color: Colors.white30, fontSize: 11),
             ),
             trailing: voice.id == selected
-                ? const Icon(Icons.check_circle,
-                    size: 16, color: Color(0xFF2196F3))
+                ? Icon(Icons.check_circle,
+                    size: 16, color: AppColors.jade)
                 : null,
             onTap: () => Navigator.of(context).pop(
               ReaderVoicePreference(

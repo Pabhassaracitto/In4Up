@@ -7,6 +7,7 @@ import '../../../providers/text_provider.dart';
 import '../../shadowing/models/shadowing_result.dart';
 import 'package:provider/provider.dart';
 import 'word_feedback_view.dart';
+import '../../../core/theme/app_colors.dart';
 
 class PronunciationResultView extends StatelessWidget {
   final ShadowingResult result;
@@ -147,7 +148,7 @@ class PronunciationResultView extends StatelessWidget {
                 icon: Icons.check_circle,
                 label: 'Từ đúng',
                 value: '${result.correctWordCount}/${result.totalWordCount}',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
               ),
               _StatItem(
                 icon: Icons.speed,
@@ -217,7 +218,7 @@ class PronunciationResultView extends StatelessWidget {
               icon: const Icon(Icons.refresh),
               label: const Text('Thử lại'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF9C27B0),
+                backgroundColor: AppColors.categoryPhoneme,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),

@@ -1,7 +1,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../services/dict_text_cleaner.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Render nội dung từ điển đã cấu trúc (DICT-CLEAN-001, DICT-VIEW-002).
 ///
 /// Hai chế độ, phục vụ đúng hai mục đích khác nhau của người sở hữu:
@@ -27,16 +27,16 @@ class DictDefinitionView extends StatelessWidget {
   /// `true` khi widget nằm trên nền sáng (vd WordAnalysisSheet màu trắng).
   final bool light;
 
-  const DictDefinitionView({
+  DictDefinitionView({
     super.key,
     required this.groups,
     this.maxSenses = 3,
     this.compact = true,
-    this.accentColor = const Color(0xFF2196F3),
+    Color? accentColor,
     this.sourceLabel,
     this.onOpenFull,
     this.light = false,
-  });
+  }) : accentColor = accentColor ?? TabPalette.read.color;
 
   @override
   Widget build(BuildContext context) {

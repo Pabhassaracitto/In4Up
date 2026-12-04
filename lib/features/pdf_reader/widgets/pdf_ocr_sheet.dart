@@ -35,7 +35,7 @@ import '../../ocr/ocr_service.dart';
 import '../pdf_reader_controller.dart';
 import '../services/pdf_batch_ocr.dart';
 import '../services/pdf_page_ocr.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Kế hoạch quét user đã xác nhận trong sheet.
 class PdfOcrRequest {
   const PdfOcrRequest({
@@ -161,10 +161,10 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.document_scanner_outlined,
                 size: 18,
-                color: Color(0xFF26C6DA),
+                color: TabPalette.read.color,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -247,7 +247,7 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
                         setState(() => _skipTextLayer = value ?? true),
                     fillColor: WidgetStateProperty.resolveWith(
                       (states) => states.contains(WidgetState.selected)
-                          ? const Color(0xFF26C6DA)
+                          ? TabPalette.read.color
                           : Colors.transparent,
                     ),
                   ),
@@ -271,7 +271,7 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
             child: FilledButton.icon(
               onPressed: _plannedCount > 0 ? _start : null,
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF26C6DA),
+                backgroundColor: TabPalette.read.color,
                 foregroundColor: const Color(0xFF06222A),
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 shape: RoundedRectangleBorder(
@@ -320,10 +320,10 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
         const SizedBox(height: 5),
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.warning_amber_rounded,
               size: 13,
-              color: Color(0xFFFFB74D),
+              color: AppColors.warning,
             ),
             const SizedBox(width: 5),
             Expanded(
@@ -331,7 +331,7 @@ class _PdfOcrSheetState extends State<PdfOcrSheet> {
                 context.uiText(
                   'Tài liệu dài — nên quét thử một khoảng nhỏ trước khi quét toàn bộ.',
                 ),
-                style: const TextStyle(color: Color(0xFFFFB74D), fontSize: 11),
+                style: const TextStyle(color: AppColors.warning, fontSize: 11),
               ),
             ),
           ],
@@ -633,12 +633,12 @@ class _BatchProgressDialogState extends State<_BatchProgressDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(
+              SizedBox(
                 width: 28,
                 height: 28,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF26C6DA)),
+                  valueColor: AlwaysStoppedAnimation<Color>(TabPalette.read.color),
                 ),
               ),
               const SizedBox(height: 16),
@@ -657,7 +657,7 @@ class _BatchProgressDialogState extends State<_BatchProgressDialog> {
                   value: progress?.fraction,
                   minHeight: 4,
                   backgroundColor: Colors.white12,
-                  valueColor: const AlwaysStoppedAnimation(Color(0xFF26C6DA)),
+                  valueColor: AlwaysStoppedAnimation(TabPalette.read.color),
                 ),
               ),
               const SizedBox(height: 14),
@@ -714,12 +714,12 @@ class _ScopeOption extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: selected
-                ? const Color(0xFF26C6DA).withValues(alpha: 0.14)
+                ? TabPalette.read.color.withValues(alpha: 0.14)
                 : Colors.white.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: selected
-                  ? const Color(0xFF26C6DA).withValues(alpha: 0.5)
+                  ? TabPalette.read.color.withValues(alpha: 0.5)
                   : Colors.white.withValues(alpha: 0.06),
             ),
           ),
@@ -728,7 +728,7 @@ class _ScopeOption extends StatelessWidget {
               Icon(
                 icon,
                 size: 17,
-                color: selected ? const Color(0xFF26C6DA) : Colors.grey[500],
+                color: selected ? TabPalette.read.color : Colors.grey[500],
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -793,7 +793,7 @@ class _PageNumberField extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(9),
-            borderSide: const BorderSide(color: Color(0xFF26C6DA)),
+            borderSide: BorderSide(color: TabPalette.read.color),
           ),
         ),
         onChanged: onChanged,

@@ -12,7 +12,7 @@ import '../../../providers/text_provider.dart';
 import '../../../widgets/pulsing_icon.dart';
 import '../controllers/read_mode_controller.dart';
 import '../sheets/segments_list_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ReadBottomBar extends StatelessWidget {
   final VoidCallback? onToggleWordlist; // ← MỚI
   final bool showWordlistPanel; // ← MỚI
@@ -72,7 +72,7 @@ class ReadBottomBar extends StatelessWidget {
                   _BarAction(
                     icon: Icons.translate,
                     isActive: tp.showTranslation,
-                    activeThumbColor: const Color(0xFF4CAF50),
+                    activeThumbColor: AppColors.success,
                     compact: isSmall,
                     onTap: () {
                       if (tp.showTranslation) {
@@ -114,7 +114,7 @@ class ReadBottomBar extends StatelessWidget {
                         ? Icons.stop_circle_outlined
                         : Icons.record_voice_over,
                     isActive: tp.isTtsActive,
-                    activeThumbColor: const Color(0xFF6C63FF),
+                    activeThumbColor: TabPalette.read.color,
                     compact: isSmall,
                     animate: tp.isTtsActive,
                     // SỐ DÒNG đang đọc hiện thành badge ngay trên icon ⇒
@@ -152,7 +152,7 @@ class ReadBottomBar extends StatelessWidget {
                         ? Icons.view_sidebar
                         : Icons.view_sidebar_outlined,
                     isActive: showWordlistPanel,
-                    activeThumbColor: const Color(0xFF6C63FF),
+                    activeThumbColor: TabPalette.read.color,
                     compact: isSmall,
                     onTap: () => onToggleWordlist?.call(),
                   ),
@@ -200,8 +200,8 @@ class _ReadingProgressBar extends StatelessWidget {
         backgroundColor: Colors.white.withValues(alpha: 0.05),
         valueColor: AlwaysStoppedAnimation(
           Color.lerp(
-            const Color(0xFF2196F3),
-            const Color(0xFF4CAF50),
+            TabPalette.read.color,
+            AppColors.success,
             progress,
           )!,
         ),
@@ -241,7 +241,7 @@ class _BarAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color =
-        isActive ? (activeThumbColor ?? const Color(0xFF2196F3)) : Colors.grey;
+        isActive ? (activeThumbColor ?? TabPalette.read.color) : Colors.grey;
 
     final button = GestureDetector(
       onTap: () {

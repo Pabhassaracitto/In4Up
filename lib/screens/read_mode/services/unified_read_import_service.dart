@@ -34,7 +34,7 @@ import '../../../services/text_source_loader.dart';
 import '../models/recent_file.dart';
 import '../widgets/pdf_import_intent_sheet.dart';
 import 'recent_files_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Danh sách đuôi tệp chuẩn cho trình chọn tài liệu hợp nhất.
 const List<String> kUnifiedReadExtensions = <String>[
   'pdf',
@@ -544,8 +544,8 @@ class UnifiedReadImportService {
                       value: fraction,
                       minHeight: 4,
                       backgroundColor: Colors.white12,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        Color(0xFF2196F3),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        TabPalette.read.color,
                       ),
                     ),
                   ),

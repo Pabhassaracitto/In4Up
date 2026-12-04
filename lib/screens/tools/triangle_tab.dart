@@ -21,6 +21,7 @@ import 'vocabulary_map_clusters.dart';
 import '../../providers/vocabulary_provider.dart';
 import '../../widgets/skill_triangle.dart';
 import '../../widgets/word_detail_sheet.dart';
+import '../../core/theme/app_colors.dart';
 
 class TriangleTab extends StatefulWidget {
   /// Optional pronunciation seam for tests or an alternative speech service.
@@ -54,8 +55,8 @@ class _TriangleTabState extends State<TriangleTab>
       children: [
         TabBar(
           controller: _tabCtrl,
-          indicatorColor: const Color(0xFFFFA726),
-          labelColor: const Color(0xFFFFA726),
+          indicatorColor: AppColors.warning,
+          labelColor: AppColors.warning,
           unselectedLabelColor: Colors.grey,
           tabs: [
             Tab(
@@ -183,7 +184,7 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
     final labels = [
       ('HIỂU', Icons.lightbulb_outline, const Color(0xFF42A5F5), const Offset(0, -29)),
       ('NGHE', Icons.headphones_rounded, const Color(0xFF66BB6A), const Offset(-20, 15)),
-      ('ĐỌC', Icons.menu_book_rounded, const Color(0xFFEF5350), const Offset(20, 15)),
+      ('ĐỌC', Icons.menu_book_rounded, AppColors.danger, const Offset(20, 15)),
     ];
     return List.generate(3, (i) => Positioned(
       left: vertices[i].dx + labels[i].$4.dx - 32,
@@ -247,7 +248,7 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
             children: [
               _skillChip(context.uiText('Hiểu'), word.understand, const Color(0xFF42A5F5)),
               _skillChip(context.uiText('Nghe'), word.listen, const Color(0xFF66BB6A)),
-              _skillChip(context.uiText('Đọc'), word.read, const Color(0xFFEF5350)),
+              _skillChip(context.uiText('Đọc'), word.read, AppColors.danger),
               TextButton.icon(
                 onPressed: () => showAppGlassModalSheet(
                   context: context,
@@ -430,7 +431,7 @@ class _AssessmentViewState extends State<_AssessmentView>
       case Skill.listen:
         return const Color(0xFF66BB6A);
       case Skill.read:
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
     }
   }
 
@@ -703,7 +704,7 @@ class _TriangleFramePainter extends CustomPainter {
         colors: [
           const Color(0xFF42A5F5).withAlpha(20),
           const Color(0xFF66BB6A).withAlpha(20),
-          const Color(0xFFEF5350).withAlpha(20),
+          AppColors.danger.withAlpha(20),
         ],
       ).createShader(Rect.fromPoints(vertices[0], vertices[2]));
 

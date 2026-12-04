@@ -18,6 +18,7 @@ import 'vocab_image_picker_sheet.dart';
 import 'vocab_image_service.dart';
 import 'vocab_image_web_service.dart';
 import 'vocab_image_thumbnail.dart';
+import '../../core/theme/app_colors.dart';
 
 /// IMG-WEB-001 — "Tự gán ảnh đầu tiên" (toggle trong dialog Cài đặt ảnh).
 ///
@@ -163,7 +164,7 @@ class VocabImageQuickAddButton extends StatelessWidget {
           style: TextButton.styleFrom(
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10),
-            foregroundColor: const Color(0xFF4CAF50),
+            foregroundColor: AppColors.success,
           ),
         );
       },

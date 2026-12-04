@@ -458,15 +458,15 @@ class _MascotPaletteSheetState extends State<MascotPaletteSheet> {
       case MascotSearchKind.tab:
         return const Color(0xFF90CAF9);
       case MascotSearchKind.mode:
-        return const Color(0xFFFFB300);
+        return AppColors.warning;
       case MascotSearchKind.tool:
         return _kJade;
       case MascotSearchKind.file:
-        return const Color(0xFFB388FF);
+        return AppColors.jade;
       case MascotSearchKind.audio:
-        return const Color(0xFF26C6DA);
+        return AppColors.jade;
       case MascotSearchKind.note:
-        return const Color(0xFF6C63FF);
+        return AppColors.jade;
     }
   }
 }

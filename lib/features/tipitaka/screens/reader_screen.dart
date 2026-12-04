@@ -2850,7 +2850,7 @@ Color _highlightColor(String value) => switch (value) {
       'green' => const Color(0xFF81C784),
       'blue' => const Color(0xFF64B5F6),
       'pink' => const Color(0xFFF48FB1),
-      _ => const Color(0xFFFFD54F),
+      _ => AppColors.warning,
     };
 
 String _highlightColorLabel(String value) => switch (value) {

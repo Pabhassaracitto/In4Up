@@ -81,7 +81,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Color(0xFF6C63FF).withValues(alpha: 0.2),
+                color: AppColors.jade.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -94,7 +94,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6C63FF),
+                      color: AppColors.jade,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -130,7 +130,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF6C63FF)),
+                  borderSide: const BorderSide(color: AppColors.jade),
                 ),
               ),
             ),
@@ -297,7 +297,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
                     label:
                         const Text('Lưu đoạn', style: TextStyle(fontSize: 16)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6C63FF),
+                      backgroundColor: AppColors.jade,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(

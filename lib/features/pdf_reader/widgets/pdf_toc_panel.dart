@@ -6,7 +6,7 @@ import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 
 import '../services/pdf_outline_index.dart';
 import 'pdf_thumbnail_grid.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class PdfTocPanel extends StatefulWidget {
   const PdfTocPanel({
     super.key,
@@ -106,7 +106,7 @@ class _PdfTocPanelState extends State<PdfTocPanel> {
               : null,
           child: Container(
             color: isActive
-                ? const Color(0xFF2196F3).withValues(alpha: 0.16)
+                ? TabPalette.read.color.withValues(alpha: 0.16)
                 : null,
             padding: EdgeInsets.only(
               left: 12 + entry.level * 14.0,
@@ -197,7 +197,7 @@ Future<bool?> showPdfReadingNavigator({
                 TabBar(
                   labelColor: Colors.white,
                   unselectedLabelColor: Colors.white54,
-                  indicatorColor: const Color(0xFF2196F3),
+                  indicatorColor: TabPalette.read.color,
                   tabs: [
                     Tab(
                       child: Text(sheetContext.uiText('Mục lục'),

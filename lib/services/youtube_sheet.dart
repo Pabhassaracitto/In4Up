@@ -225,8 +225,8 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
           // Header
           Row(
             children: [
-              const Icon(Icons.download_for_offline,
-                  color: Color(0xFFFF0000), size: 28),
+              Icon(Icons.download_for_offline,
+                  color: AppColors.danger, size: 28),
               const SizedBox(width: 12),
               const Text('YouTube Downloader',
                   style: TextStyle(
@@ -280,7 +280,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
           child: ElevatedButton(
             onPressed: _fetchInfo,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF0000),
+              backgroundColor: AppColors.danger,
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
             child: const Text('Lấy thông tin',
@@ -342,7 +342,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
               child: _OptionBtn(
                 icon: Icons.headphones,
                 label: 'Tải Audio',
-                color: const Color(0xFF6C63FF),
+                color: AppColors.jade,
                 onTap: _downloadAudio,
               ),
             ),
@@ -351,7 +351,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
               child: _OptionBtn(
                 icon: Icons.subtitles,
                 label: 'Tải Lyrics',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 onTap: () {
                   if (_availableLangs.isEmpty) {
                     // Fetch langs first if not yet (when started from Audio side)
@@ -391,7 +391,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
     final p = _audioProgress;
     return Column(
       children: [
-        const CircularProgressIndicator(color: Color(0xFF6C63FF)),
+        const CircularProgressIndicator(color: AppColors.jade),
         const SizedBox(height: 16),
         Text(
             p?.status == DownloadStatus.downloading
@@ -408,7 +408,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
   Widget _buildCaptionProgress() {
     return const Column(
       children: [
-        CircularProgressIndicator(color: Color(0xFF4CAF50)),
+        CircularProgressIndicator(color: AppColors.success),
         SizedBox(height: 16),
         Text('Đang tải phụ đề...', style: TextStyle(color: Colors.white)),
       ],

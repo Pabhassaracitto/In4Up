@@ -27,7 +27,7 @@ import '../../../core/files/export_destination_service.dart';
 import '../../../services/external_open_service.dart';
 import '../models/media_export_models.dart';
 import '../services/media_estimates.dart';
-
+import '../../../core/theme/app_colors.dart';
 /// Lựa chọn của người dùng ở hộp thoại "Đã xuất xong".
 enum ExportFollowUpChoice {
   /// Mở file vừa xuất ngay trong tab Nghe.
@@ -85,8 +85,8 @@ Future<ExportFollowUpChoice> offerExportFollowUp(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
-          const Icon(Icons.check_circle_rounded,
-              color: Color(0xFF00E676), size: 20),
+          Icon(Icons.check_circle_rounded,
+              color: AppColors.success, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -115,8 +115,8 @@ Future<ExportFollowUpChoice> offerExportFollowUp(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline,
-                        color: Color(0xFFFFB300), size: 14),
+                    Icon(Icons.info_outline,
+                        color: AppColors.warning, size: 14),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -140,9 +140,9 @@ Future<ExportFollowUpChoice> offerExportFollowUp(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.folder_outlined,
-                  color: Color(0xFF26C6DA),
+                  color: AppColors.jade,
                   size: 15,
                 ),
                 const SizedBox(width: 6),
@@ -187,7 +187,7 @@ Future<ExportFollowUpChoice> offerExportFollowUp(
           onPressed: () =>
               Navigator.of(dialogContext).pop(ExportFollowUpChoice.close),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF6C63FF),
+            backgroundColor: AppColors.jade,
           ),
           child: Text(dialogContext.uiText('Xong')),
         ),
@@ -473,7 +473,7 @@ class MediaExportHintCard extends StatelessWidget {
       ),
       child: ListTile(
         dense: true,
-        leading: Icon(icon, color: const Color(0xFF26C6DA), size: 20),
+        leading: Icon(icon, color: AppColors.jade, size: 20),
         title: Text(
           context.uiText(titleKey),
           style: const TextStyle(color: Colors.white, fontSize: 13),

@@ -13,7 +13,7 @@ import '../../../models/sm2_algorithm.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../widgets/skill_triangle.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class SingleWordReviewScreen extends StatefulWidget {
   // ← FIX: bỏ dấu _
   final WordEntry word;
@@ -538,7 +538,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C63FF),
+                backgroundColor: TabPalette.read.color,
                 minimumSize: const Size(160, 48),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
@@ -563,7 +563,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
   Color _skillColor(Skill s) => switch (s) {
         Skill.understand => const Color(0xFF42A5F5),
         Skill.listen => const Color(0xFF66BB6A),
-        Skill.read => const Color(0xFFEF5350),
+        Skill.read => AppColors.danger,
       };
 
   IconData _skillIcon(Skill s) => switch (s) {

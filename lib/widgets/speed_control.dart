@@ -48,7 +48,7 @@ class _SpeedControlWidgetState extends State<SpeedControlWidget> {
                       const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.speed, color: Color(0xFF6C63FF)),
+                          Icon(Icons.speed, color: AppColors.jade),
                           SizedBox(width: 8),
                           Text(
                             'Playback Speed',

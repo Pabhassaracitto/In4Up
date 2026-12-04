@@ -34,7 +34,8 @@ import '../sheets/line_actions_sheet.dart';
 import 'colored_text_widget.dart';
 import 'floating_text_actions.dart';
 import 'word_tap_plain_text.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class TextLineWidget extends StatelessWidget {
   final int index;
   final ScrollController scrollController;
@@ -173,10 +174,10 @@ class TextLineWidget extends StatelessWidget {
         padding: const EdgeInsets.only(left: 20),
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: Color(0xFF2196F3).withValues(alpha: 0.15),
+          color: TabPalette.read.color.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Icon(Icons.volume_up, color: Color(0xFF2196F3), size: 20),
+        child: Icon(Icons.volume_up, color: TabPalette.read.color, size: 20),
       ),
       secondaryBackground: Container(
         alignment: Alignment.centerRight,
@@ -245,24 +246,24 @@ class TextLineWidget extends StatelessWidget {
           // phát audio (xanh lá) ⇒ user NHÌN THẤY ngay dòng nào đang đọc
           // (kể cả khi chỉ đọc 1 dòng).
           color: data.isFocusCue
-              ? const Color(0xFFFFD54F).withValues(alpha: 0.12)
+              ? AppColors.warning.withValues(alpha: 0.12)
               : data.isSpeaking
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.12)
+                  ? TabPalette.read.color.withValues(alpha: 0.12)
                   : data.isCurrentLine
-                      ? const Color(0xFF2196F3).withValues(alpha: 0.08)
+                      ? TabPalette.read.color.withValues(alpha: 0.08)
                       : data.isPlaying
-                          ? const Color(0xFF4CAF50).withValues(alpha: 0.08)
+                          ? AppColors.success.withValues(alpha: 0.08)
                           : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: data.isFocusCue
-                ? const Color(0xFFFFD54F).withValues(alpha: 0.7)
+                ? AppColors.warning.withValues(alpha: 0.7)
                 : data.isSpeaking
-                    ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                    ? TabPalette.read.color.withValues(alpha: 0.45)
                     : data.isCurrentLine
-                        ? const Color(0xFF2196F3).withValues(alpha: 0.25)
+                        ? TabPalette.read.color.withValues(alpha: 0.25)
                         : data.isPlaying
-                            ? const Color(0xFF4CAF50).withValues(alpha: 0.25)
+                            ? AppColors.success.withValues(alpha: 0.25)
                             : Colors.transparent,
             width: data.isFocusCue || data.isSpeaking || data.isCurrentLine
                 ? 1.5
@@ -271,7 +272,7 @@ class TextLineWidget extends StatelessWidget {
           boxShadow: data.isFocusCue
               ? [
                   BoxShadow(
-                    color: const Color(0xFFFFD54F).withValues(alpha: 0.22),
+                    color: AppColors.warning.withValues(alpha: 0.22),
                     blurRadius: 16,
                     spreadRadius: 1,
                   ),
@@ -612,7 +613,7 @@ class _LineHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
               color: data.isCurrentLine
-                  ? Color(0xFF2196F3).withValues(alpha: 0.2)
+                  ? TabPalette.read.color.withValues(alpha: 0.2)
                   : Colors.white.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(4),
             ),
@@ -620,7 +621,7 @@ class _LineHeader extends StatelessWidget {
               context.uiText('${index + 1}'),
               style: TextStyle(
                 color: data.isCurrentLine
-                    ? const Color(0xFF2196F3)
+                    ? TabPalette.read.color
                     : Colors.grey[600],
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -634,7 +635,7 @@ class _LineHeader extends StatelessWidget {
           Icon(
             Icons.access_time,
             size: 10,
-            color: data.isPlaying ? const Color(0xFF4CAF50) : Colors.grey[600],
+            color: data.isPlaying ? AppColors.success : Colors.grey[600],
           ),
           const SizedBox(width: 2),
           Text(
@@ -642,16 +643,16 @@ class _LineHeader extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               color:
-                  data.isPlaying ? const Color(0xFF4CAF50) : Colors.grey[600],
+                  data.isPlaying ? AppColors.success : Colors.grey[600],
               fontFamily: 'monospace',
             ),
           ),
         ],
         const Spacer(),
         if (data.isSpeaking)
-          const Icon(Icons.graphic_eq, color: Color(0xFF6C63FF), size: 14),
+          Icon(Icons.graphic_eq, color: TabPalette.read.color, size: 14),
         if (data.isPlaying)
-          const Icon(Icons.volume_up, color: Color(0xFF4CAF50), size: 14),
+          Icon(Icons.volume_up, color: AppColors.success, size: 14),
       ],
     );
   }

@@ -195,7 +195,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                     Text(
                       context.uiText('$_maxCards'),
                       style: const TextStyle(
-                        color: Color(0xFF4CAF50),
+                        color: AppColors.success,
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
@@ -207,7 +207,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                   min: 5,
                   max: 100,
                   divisions: 19,
-                  activeColor: const Color(0xFF4CAF50),
+                  activeColor: AppColors.success,
                   inactiveColor: Colors.white.withValues(alpha: 0.1),
                   onChanged: (v) => setState(() => _maxCards = v.round()),
                 ),
@@ -262,7 +262,7 @@ class _ReviewSettingsSheetState extends State<ReviewSettingsSheet> {
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4CAF50),
+                      backgroundColor: AppColors.success,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -332,12 +332,12 @@ class _ModeChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected
-              ? Color(0xFF4CAF50).withValues(alpha: 0.15)
+              ? AppColors.success.withValues(alpha: 0.15)
               : Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
-                ? Color(0xFF4CAF50).withValues(alpha: 0.5)
+                ? AppColors.success.withValues(alpha: 0.5)
                 : Colors.white.withValues(alpha: 0.08),
             width: isSelected ? 1.5 : 1,
           ),
@@ -354,7 +354,7 @@ class _ModeChip extends StatelessWidget {
                   context.uiText(label),
                   style: TextStyle(
                     color:
-                        isSelected ? const Color(0xFF4CAF50) : Colors.white70,
+                        isSelected ? AppColors.success : Colors.white70,
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
@@ -398,7 +398,7 @@ class _OptionSwitch extends StatelessWidget {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeThumbColor: const Color(0xFF4CAF50),
+            activeThumbColor: AppColors.success,
             inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
           ),
         ],

@@ -22,11 +22,11 @@ import '../../../models/concept_node.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
 import 'concept_link_suggestions.dart';
-
+import '../../../core/theme/tab_palette.dart';
 const Color _kBg = Color(0xFF0A0F1A);
 const Color _kPanel = Color(0xFF101A2C);
 const Color _kBorder = Color(0xFF1D2C49);
-const Color _kAccent = Color(0xFF6C63FF);
+final Color _kAccent = TabPalette.read.color;
 
 String _flagOf(String languageCode) =>
     AppLanguageCatalog.maybeFromCode(languageCode)?.flag ?? '🏳️';

@@ -210,8 +210,8 @@ class _TaskTile extends StatelessWidget {
     final progress = task.progress;
     final statusColor = switch (task.status) {
       BackgroundTaskStatus.running => const Color(0xFF6C9EFF),
-      BackgroundTaskStatus.done => const Color(0xFF4CAF50),
-      BackgroundTaskStatus.failed => const Color(0xFFEF5350),
+      BackgroundTaskStatus.done => AppColors.success,
+      BackgroundTaskStatus.failed => AppColors.danger,
       BackgroundTaskStatus.cancelled => const Color(0xFFF9A825),
     };
     final statusLabel = switch (task.status) {

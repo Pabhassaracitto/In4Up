@@ -25,7 +25,7 @@ import '../models/media_export_models.dart';
 import '../services/media_estimates.dart';
 import '../services/media_export_service.dart';
 import '../services/media_ffmpeg_engine.dart';
-
+import '../../../core/theme/app_colors.dart';
 /// Chạy xuất file trong hộp thoại có tiến trình. Trả kết quả hoặc null nếu
 /// huỷ/lỗi (lỗi đã hiển thị trong hộp thoại).
 Future<MediaExportResult?> showMediaExportProgressDialog(
@@ -195,7 +195,7 @@ class _MediaExportProgressDialogState
                 value: _progress.fraction <= 0 ? null : _progress.fraction,
                 minHeight: 6,
                 backgroundColor: Colors.white12,
-                color: const Color(0xFF26C6DA),
+                color: AppColors.jade,
               ),
               const SizedBox(height: 10),
               Text(
@@ -213,8 +213,8 @@ class _MediaExportProgressDialogState
             if (_phase == _Phase.failed && _error != null) ...[
               Row(
                 children: [
-                  const Icon(Icons.error_outline,
-                      color: Color(0xFFEF5350), size: 18),
+                  Icon(Icons.error_outline,
+                      color: AppColors.danger, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -262,7 +262,7 @@ class _MediaExportProgressDialogState
               onPressed: _cancel,
               child: Text(
                 context.uiText('Huỷ'),
-                style: const TextStyle(color: Color(0xFFEF5350)),
+                style: const TextStyle(color: AppColors.danger),
               ),
             ),
           if (_phase == _Phase.failed || _phase == _Phase.cancelRequested)

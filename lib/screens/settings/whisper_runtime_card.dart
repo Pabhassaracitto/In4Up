@@ -54,7 +54,7 @@ import 'package:in4up_stt/utils/src/whisper_cli_runtime.dart';
 
 import '../../features/media_tools/services/whisper_runtime_bootstrap.dart';
 import '../../features/media_tools/services/whisper_runtime_installer.dart';
-
+import '../../core/theme/app_colors.dart';
 /// Thẻ "Bộ chạy Whisper (whisper-cli.exe)" — chỉ hiện trên desktop.
 class WhisperRuntimeCard extends StatefulWidget {
   const WhisperRuntimeCard({super.key});
@@ -144,8 +144,8 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
     final Color tone = ok
         ? const Color(0xFF66BB6A)
         : found
-            ? const Color(0xFFFFB300)
-            : const Color(0xFFEF5350);
+            ? AppColors.warning
+            : AppColors.danger;
     final IconData icon = ok
         ? Icons.check_circle_rounded
         : found
@@ -212,7 +212,7 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
                   context.uiText(
                     'Thiếu: ${probe.missing.map((i) => i.name).join(', ')}',
                   ),
-                  style: const TextStyle(fontSize: 11, color: Color(0xFFEF5350)),
+                  style: const TextStyle(fontSize: 11, color: AppColors.danger),
                 ),
               if (probe.emptyDlls.isNotEmpty)
                 Text(
@@ -220,7 +220,7 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
                     'File rỗng 0 byte: '
                     '${probe.emptyDlls.map((e) => e.name).join(', ')}',
                   ),
-                  style: const TextStyle(fontSize: 11, color: Color(0xFFFFB300)),
+                  style: const TextStyle(fontSize: 11, color: AppColors.warning),
                 ),
               for (final note in probe.notes)
                 Text(
@@ -234,7 +234,7 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
                 value: _progress!.fraction <= 0 ? null : _progress!.fraction,
                 minHeight: 6,
                 backgroundColor: Colors.white12,
-                color: const Color(0xFF6C63FF),
+                color: AppColors.jade,
               ),
               const SizedBox(height: 4),
               Text(
@@ -246,7 +246,7 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
               const SizedBox(height: 8),
               Text(
                 _error!,
-                style: const TextStyle(fontSize: 11, color: Color(0xFFEF5350)),
+                style: const TextStyle(fontSize: 11, color: AppColors.danger),
               ),
             ],
             const SizedBox(height: 10),

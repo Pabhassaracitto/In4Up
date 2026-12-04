@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../../../providers/text_provider.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class CreateSegmentSheet {
   CreateSegmentSheet._();
 
@@ -61,17 +61,17 @@ class _CreateSegmentContentState extends State<_CreateSegmentContent> {
 
   late int _startLine;
   late int _endLine;
-  Color _selectedColor = const Color(0xFF2196F3);
+  Color _selectedColor = TabPalette.read.color;
   bool _isCreating = false;
 
-  static const List<Color> _colorOptions = [
-    Color(0xFF2196F3),
-    Color(0xFF4CAF50),
-    Color(0xFFFF9800),
-    Color(0xFFF44336),
-    Color(0xFF9C27B0),
+  static final List<Color> _colorOptions = [
+    TabPalette.read.color,
+    AppColors.success,
+    AppColors.warning,
+    AppColors.danger,
+    TabPalette.read.color,
     Color(0xFF00BCD4),
-    Color(0xFFFFEB3B),
+    AppColors.warning,
     Color(0xFFE91E63),
   ];
 
@@ -194,7 +194,7 @@ class _CreateSegmentContentState extends State<_CreateSegmentContent> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide:
-                      const BorderSide(color: Color(0xFF2196F3), width: 1.5),
+                      BorderSide(color: TabPalette.read.color, width: 1.5),
                 ),
               ),
             ),
@@ -214,7 +214,7 @@ class _CreateSegmentContentState extends State<_CreateSegmentContent> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide:
-                      const BorderSide(color: Color(0xFF4CAF50), width: 1.5),
+                      const BorderSide(color: AppColors.success, width: 1.5),
                 ),
               ),
               maxLines: 2,

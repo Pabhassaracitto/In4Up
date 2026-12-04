@@ -4,7 +4,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/screens/read_mode/models/playback_recipe.dart';
 import 'package:in4up/screens/read_mode/services/playback_controller.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class PresetRadialMenu extends StatelessWidget {
   final PlaybackController controller;
   final VoidCallback onDismiss;
@@ -108,12 +108,12 @@ class _PresetChip extends StatelessWidget {
               height: 52,
               decoration: BoxDecoration(
                 color: isActive
-                    ? const Color(0xFF6C63FF)
+                    ? TabPalette.read.color
                     : const Color(0xFF1A1F35),
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: isActive
-                      ? const Color(0xFF6C63FF)
+                      ? TabPalette.read.color
                       : Colors.white.withValues(alpha: 0.1),
                 ),
               ),

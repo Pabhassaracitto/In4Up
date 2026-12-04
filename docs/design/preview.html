@@ -46,6 +46,16 @@
   .dev span { color:var(--muted); }
   footer { margin-top:40px; padding-top:16px; border-top:1px solid rgba(255,255,255,.07);
             color:var(--muted); font-size:11px; }
+  .tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .tab { background:var(--raised); border-radius:12px; overflow:hidden;
+          border:1px solid rgba(255,255,255,.06); }
+  .tab-top { height:6px; }
+  .tab-body { padding:10px 12px 12px; font-size:12px; }
+  .tab-name { font-weight:600; color:#F8F4EA; text-transform:capitalize;
+               margin-bottom:6px; }
+  .tab-row { display:flex; align-items:center; gap:6px; margin-top:5px; }
+  .tab-ratios { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .tab-ratios .ratio { font-size:10.5px; }
   .note { background:var(--raised); border-left:2px solid var(--gold); padding:11px 13px;
            border-radius:0 8px 8px 0; font-size:12.5px; color:#CBD5E1; margin:14px 0; }
 </style></head><body><div class="wrap">
@@ -70,12 +80,134 @@ con số này đổi theo và <code>tool/design_lint.py</code> sẽ đỏ.</div>
 <h2>Điểm nhấn — trên nền sáng nhất (#12283C)</h2>
 <table>
   <tr><th>Màu</th><th>Hex</th><th>Tương phản</th><th>Kết luận</th><th>Chữ đi kèm</th></tr>
-  <tr><th><span class="sw" style="background:#53D6BD"></span>jade (điểm nhấn)</th><td>#53D6BD</td><td class="ok">8.41</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#53D6BD;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#F4C95D"></span>gold</th><td>#F4C95D</td><td class="ok">9.58</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#F4C95D;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#6C63FF"></span>accentListen</th><td>#6C63FF</td><td class="warn">3.49</td><td>Chỉ icon / viền</td><td><span class="btn" style="background:#6C63FF;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#2196F3"></span>accentRead</th><td>#2196F3</td><td class="ok">4.82</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#2196F3;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#26C6DA"></span>accentWrite</th><td>#26C6DA</td><td class="ok">7.29</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#26C6DA;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#FFB300"></span>accentUnderstand</th><td>#FFB300</td><td class="ok">8.39</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#FFB300;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#4CAF50"></span>accentRemember</th><td>#4CAF50</td><td class="ok">5.42</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#4CAF50;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#EF5350"></span>danger</th><td>#EF5350</td><td class="warn">4.32</td><td>Chỉ icon / viền</td><td><span class="btn" style="background:#EF5350;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#66BB6A"></span>success</th><td>#66BB6A</td><td class="ok">6.37</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#66BB6A;color:#000000">Aa</span></td></tr>
+  <tr><th><span class="sw" style="background:#53D6BD"></span>jade (điểm nhấn)</th><td>#53D6BD</td><td class="ok">8.41</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#53D6BD;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#F4C95D"></span>gold</th><td>#F4C95D</td><td class="ok">9.58</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#F4C95D;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#14A9CA"></span>success</th><td>#14A9CA</td><td class="ok">5.42</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#14A9CA;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#E0843E"></span>warning</th><td>#E0843E</td><td class="ok">5.41</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#E0843E;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#EF5350"></span>danger</th><td>#EF5350</td><td class="warn">4.32</td><td>Chỉ icon / viền</td><td><span class="btn" style="background:#EF5350;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#D48490"></span>categoryGrammar</th><td>#D48490</td><td class="ok">5.38</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#D48490;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#A99A90"></span>categoryPhoneme</th><td>#A99A90</td><td class="ok">5.53</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#A99A90;color:#000000">Aa</span></td></tr><tr><th><span class="sw" style="background:#CD8D6D"></span>categoryVideo</th><td>#CD8D6D</td><td class="ok">5.47</td><td>Dùng được cho cả chữ</td><td><span class="btn" style="background:#CD8D6D;color:#000000">Aa</span></td></tr>
 </table>
 <div class="note"><b>jade là điểm nhấn duy nhất.</b> frontend-design: “spend your
 boldness in one place” — mỗi màn chỉ một phần tử mang màu nhấn, còn lại là ba mức
 ngà/xám đã kiểm tương phản. Màn càng nhiều nút (AB loop, đọc + tra từ điển) thì
 càng ít quyền dùng accent.</div>
+
+<h2>Phân màu 5 tab — một họ, không phải năm thương hiệu</h2>
+<div class="tabs">
+      <div class="tab">
+        <div class="tab-top" style="background:#979797"></div>
+        <div class="tab-body">
+          <div class="tab-name">home</div>
+          <code>#979797</code>
+          <div class="tab-row"><span class="sw" style="background:#B7B7B7"></span>
+            <code>#B7B7B7</code><span class="meta">chế độ con</span></div>
+          <div class="tab-row"><span class="sw" style="background:#78B3A8"></span>
+            <code>#78B3A8</code><span class="meta">pha 45% jade</span></div>
+          <div class="tab-ratios">
+            <span class="ratio ok">5.16:1 trên sheet</span>
+            <span class="ratio ok">glow 7.51:1</span>
+          </div>
+          <div class="meta">hue 0°</div>
+        </div>
+      </div>
+      <div class="tab">
+        <div class="tab-top" style="background:#A886E1"></div>
+        <div class="tab-body">
+          <div class="tab-name">listen</div>
+          <code>#A886E1</code>
+          <div class="tab-row"><span class="sw" style="background:#BFACE6"></span>
+            <code>#BFACE6</code><span class="meta">chế độ con</span></div>
+          <div class="tab-row"><span class="sw" style="background:#82AAD1"></span>
+            <code>#82AAD1</code><span class="meta">pha 45% jade</span></div>
+          <div class="tab-ratios">
+            <span class="ratio ok">5.14:1 trên sheet</span>
+            <span class="ratio ok">glow 7.36:1</span>
+          </div>
+          <div class="meta">hue 300°</div>
+        </div>
+      </div>
+      <div class="tab">
+        <div class="tab-top" style="background:#419DE2"></div>
+        <div class="tab-body">
+          <div class="tab-name">read</div>
+          <code>#419DE2</code>
+          <div class="tab-row"><span class="sw" style="background:#8ABEEA"></span>
+            <code>#8ABEEA</code><span class="meta">chế độ con</span></div>
+          <div class="tab-row"><span class="sw" style="background:#49B7D1"></span>
+            <code>#49B7D1</code><span class="meta">pha 45% jade</span></div>
+          <div class="tab-ratios">
+            <span class="ratio ok">5.12:1 trên sheet</span>
+            <span class="ratio ok">glow 7.63:1</span>
+          </div>
+          <div class="meta">hue 245°</div>
+        </div>
+      </div>
+      <div class="tab">
+        <div class="tab-top" style="background:#C38D17"></div>
+        <div class="tab-body">
+          <div class="tab-name">understand</div>
+          <code>#C38D17</code>
+          <div class="tab-row"><span class="sw" style="background:#D4B279"></span>
+            <code>#D4B279</code><span class="meta">chế độ con</span></div>
+          <div class="tab-row"><span class="sw" style="background:#91AE62"></span>
+            <code>#91AE62</code><span class="meta">pha 45% jade</span></div>
+          <div class="tab-ratios">
+            <span class="ratio ok">5.12:1 trên sheet</span>
+            <span class="ratio ok">glow 7.49:1</span>
+          </div>
+          <div class="meta">hue 80°</div>
+        </div>
+      </div>
+      <div class="tab">
+        <div class="tab-top" style="background:#4BA964"></div>
+        <div class="tab-body">
+          <div class="tab-name">remember</div>
+          <code>#4BA964</code>
+          <div class="tab-row"><span class="sw" style="background:#91C79B"></span>
+            <code>#91C79B</code><span class="meta">chế độ con</span></div>
+          <div class="tab-row"><span class="sw" style="background:#4FBD8C"></span>
+            <code>#4FBD8C</code><span class="meta">pha 45% jade</span></div>
+          <div class="tab-ratios">
+            <span class="ratio ok">5.13:1 trên sheet</span>
+            <span class="ratio ok">glow 7.78:1</span>
+          </div>
+          <div class="meta">hue 150°</div>
+        </div>
+      </div>
+</div>
+<div class="note"><b>jade “có chừng mực”.</b> Bề mặt của Sara (chat, cài đặt, About) giữ
+jade <b>độc quyền</b>; bề mặt của tab mang màu tab. Vân gương, quầng sáng và tay nắm
+dùng màu tab <b>pha 45% jade</b> — cột thứ ba ở mỗi thẻ. Dưới 45% thì cả năm tab đọc
+thành ngọc; trên 60% thì mất chất Sara. Con số 45% được khoá bằng test
+<code>test/theme/glass_tab_harmony_test.dart</code>, không phải bằng cảm giác.
+<br><br>Bảng cũ có hai lỗi đo được: <code>#6C63FF</code> của tab Nghe chỉ đạt
+<b>3.49:1</b> trên <code>surfaceModal</code> (dưới AA — chữ trên sheet không đọc được),
+và Home dùng <code>Colors.white</code>, tức là “không có màu”. Năm màu mới giữ nguyên
+<b>hue</b> (trung tính · 300° · 245° · 80° · 150°) nhưng được dẫn lại trong OKLCH để
+cùng chroma và cùng tương phản 5.1:1.</div>
+
+<h2>Chống “trỗi”: màu phụ không được gào to hơn tab</h2>
+<table>
+  <tr><th>Vai</th><th>Token</th><th>Hex</th><th>Chroma</th><th>Cách tab gần nhất</th></tr>
+  <tr><th><span class="sw" style="background:#14A9CA"></span>Thành công</th>
+      <td><code>AppColors.success</code></td><td>#14A9CA</td><td>0.120</td><td>26° (Đọc) · 41° jade</td></tr>
+  <tr><th><span class="sw" style="background:#E0843E"></span>Cảnh báo</th>
+      <td><code>AppColors.warning</code></td><td>#E0843E</td><td>0.141</td><td>25° (Hiểu)</td></tr>
+  <tr><th><span class="sw" style="background:#EF5350"></span>Nguy hiểm</th>
+      <td><code>AppColors.danger</code></td><td>#EF5350</td><td>0.193</td><td>55° — chỉ icon (4.32:1)</td></tr>
+  <tr><th><span class="sw" style="background:#D48490"></span>Nhãn ngữ pháp</th>
+      <td><code>categoryGrammar</code></td><td>#D48490</td><td>0.099</td><td>70°</td></tr>
+  <tr><th><span class="sw" style="background:#A99A90"></span>Nhãn âm vị</th>
+      <td><code>categoryPhoneme</code></td><td>#A99A90</td><td>0.023</td><td>24°</td></tr>
+  <tr><th><span class="sw" style="background:#CD8D6D"></span>Nhãn video</th>
+      <td><code>categoryVideo</code></td><td>#CD8D6D</td><td>0.090</td><td>33°</td></tr>
+</table>
+<div class="note"><b>Ba lỗi trỗi đã sửa, mỗi lỗi đo được.</b><br>
+<b>1. Gào.</b> Chroma OKLCH quyết định “to hay nhỏ” trong mắt. Bảng tab là
+<b>0.135</b>; <code>#6C63FF</code> là <b>0.224</b> — gấp 1.7 lần. Nút «Tạo tự động»
+và FAB micro lấy màu này qua <code>ColorScheme.fromSeed(accentPrimary)</code>.<br>
+<b>2. Trùng huệ.</b> <code>success</code> cũ <code>#66BB6A</code> chỉ cách tab Nhớ
+<b>5°</b>; <code>warning</code> cũ <code>#FFB300</code> cách tab Hiểu <b>2°</b>;
+<code>#00E676</code> cách tab Nhớ <b>2°</b>. Dấu “trả lời đúng” trùng màu tab — mất
+tín hiệu, không phải chỉ xấu.<br>
+<b>3. Seed theme.</b> Code gắn <i>màu với gương</i> (<code>glass ? jade : #6C63FF</code>)
+nhưng design rule gắn <i>màu với chủ sở hữu bề mặt</i>. Tắt gương (mặc định) ⇒ toàn
+bộ nút thành tím lam.</div>
 
 <h2>Lỗi đã sửa: xám Material trên nền tối</h2>
 
@@ -123,7 +255,8 @@ là đổi thói quen, chỉ đáng làm khi có chỗ thật để đổi lấy
 
 <footer>
   Cổng CI: <code>python3 tool/design_lint.py</code> ·
-  test: <code>test/theme/design_tokens_test.dart</code><br>
+  test: <code>test/theme/design_tokens_test.dart</code> ·
+  <code>test/theme/glass_tab_harmony_test.dart</code><br>
   Quy tắc: <code>docs/skills/design-tokens/SKILL.md</code> ·
   tra cứu: <code>docs/skills/ui-ux-pro-max</code> ·
   tư duy: <code>docs/skills/frontend-design/SKILL.md</code>

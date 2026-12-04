@@ -4,7 +4,8 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import '../i18n/learn_by_heart_l10n.dart';
 import '../services/cloze_generator.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class ClozeInteractiveText extends StatefulWidget {
   final List<ClozeToken> tokens;
   final ClozeLevel initialLevel;
@@ -181,7 +182,7 @@ class _ClozeInteractiveTextState extends State<ClozeInteractiveText> {
                 color: isFullLevel
                     ? const Color(0xFF90CAF9)
                     : (_currentLevel == ClozeLevel.firstLetter
-                        ? const Color(0xFFFFD54F)
+                        ? AppColors.warning
                         : const Color(0xFF81C784)),
               ),
               const SizedBox(width: 8),
@@ -202,7 +203,7 @@ class _ClozeInteractiveTextState extends State<ClozeInteractiveText> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.bold,
                     color: _currentLevel == ClozeLevel.firstLetter
-                        ? const Color(0xFFFFD54F)
+                        ? AppColors.warning
                         : const Color(0xFF81C784),
                   ),
                 ),
@@ -234,9 +235,9 @@ class _ClozeInteractiveTextState extends State<ClozeInteractiveText> {
               backgroundColor: Colors.white12,
               valueColor: AlwaysStoppedAnimation<Color>(
                 progress == 1.0
-                    ? const Color(0xFF4CAF50)
+                    ? TabPalette.remember.color
                     : (_currentLevel == ClozeLevel.firstLetter
-                        ? const Color(0xFFFFD54F)
+                        ? AppColors.warning
                         : const Color(0xFF818CF8)),
               ),
               minHeight: 3,
@@ -254,7 +255,7 @@ class _ClozeInteractiveTextState extends State<ClozeInteractiveText> {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: _currentLevel == ClozeLevel.firstLetter
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.35)
+                  ? TabPalette.remember.color.withValues(alpha: 0.35)
                   : Colors.white.withValues(alpha: 0.08),
             ),
           ),
@@ -311,14 +312,14 @@ class _ClozeInteractiveTextState extends State<ClozeInteractiveText> {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                   decoration: BoxDecoration(
                     color: isRevealed
-                        ? const Color(0xFF4CAF50).withValues(alpha: 0.22)
+                        ? TabPalette.remember.color.withValues(alpha: 0.22)
                         : (_currentLevel == ClozeLevel.firstLetter
-                            ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
+                            ? TabPalette.remember.color.withValues(alpha: 0.18)
                             : const Color(0xFF334155)),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isRevealed
-                          ? const Color(0xFF4CAF50)
+                          ? TabPalette.remember.color
                           : (_currentLevel == ClozeLevel.firstLetter
                               ? const Color(0xFF818CF8).withValues(alpha: 0.6)
                               : const Color(0xFF64748B)),
@@ -334,7 +335,7 @@ class _ClozeInteractiveTextState extends State<ClozeInteractiveText> {
                       color: isRevealed
                           ? const Color(0xFFA5D6A7)
                           : (_currentLevel == ClozeLevel.firstLetter
-                              ? const Color(0xFFFFD54F)
+                              ? AppColors.warning
                               : const Color(0xFFCBD5E1)),
                     ),
                   ),
@@ -384,7 +385,7 @@ class _LevelTabButton extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF6C63FF) : Colors.transparent,
+            color: isSelected ? TabPalette.remember.color : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(

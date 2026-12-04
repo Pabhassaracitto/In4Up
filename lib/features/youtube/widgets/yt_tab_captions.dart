@@ -12,7 +12,8 @@ import '../services/yt_service.dart';
 import '../youtube_explorer_screen.dart';
 import '../yt_player_screen.dart';
 import 'yt_video_card.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class YtTabCaptions extends StatefulWidget {
   final YtVideo? video;
   final bool isLoadingVideo;
@@ -176,7 +177,7 @@ class _YtTabCaptionsState extends State<YtTabCaptions>
         child: Column(
           children: [
             CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation(Color(0xFFFF0000))),
+                valueColor: AlwaysStoppedAnimation(AppColors.danger)),
             SizedBox(height: 12),
             Text('Đang lấy thông tin...',
                 style: TextStyle(color: Colors.white70)),
@@ -213,7 +214,7 @@ class _YtTabCaptionsState extends State<YtTabCaptions>
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: sel
-                      ? const Color(0xFF2196F3)
+                      ? TabPalette.listen.color
                       : Colors.white.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -285,12 +286,12 @@ class _YtTabCaptionsState extends State<YtTabCaptions>
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
             child: Row(
               children: [
-                const Icon(Icons.subtitles_outlined,
-                    size: 14, color: Color(0xFF4CAF50)),
+                Icon(Icons.subtitles_outlined,
+                    size: 14, color: AppColors.success),
                 const SizedBox(width: 6),
                 Text(context.uiText('${_captions.length} dòng'),
                     style: const TextStyle(
-                        color: Color(0xFF4CAF50),
+                        color: AppColors.success,
                         fontSize: 12,
                         fontWeight: FontWeight.w600)),
               ],
@@ -311,7 +312,7 @@ class _YtTabCaptionsState extends State<YtTabCaptions>
                     width: 40,
                     child: Text(context.uiText('$mm:$ss'),
                         style: const TextStyle(
-                            color: Color(0xFFFF9800),
+                            color: AppColors.warning,
                             fontSize: 11,
                             fontFamily: 'monospace')),
                   ),
@@ -348,7 +349,7 @@ class _YtTabCaptionsState extends State<YtTabCaptions>
               child: YtActionBtn(
                 icon: Icons.menu_book,
                 label: 'Text Studio',
-                color: const Color(0xFF2196F3),
+                color: TabPalette.listen.color,
                 onTap: () {
                   final plain = _captions.map((c) => c.text).join('\n');
                   context
@@ -364,7 +365,7 @@ class _YtTabCaptionsState extends State<YtTabCaptions>
               child: YtActionBtn(
                 icon: Icons.menu_book_rounded,
                 label: 'Nạp vào tab Đọc',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 onTap: () async {
                   // YT-MEDIA-STORE-001: đi qua cầu nối chung thay vì tự gọi
                   // `loadTextFile` — nhờ vậy phụ đề VÀ âm thanh (nếu đã tải)
@@ -438,7 +439,7 @@ class _YtTabCaptionsState extends State<YtTabCaptions>
               child: YtActionBtn(
                 icon: Icons.folder_special_outlined,
                 label: 'Thư viện đã tải',
-                color: const Color(0xFF9C27B0),
+                color: TabPalette.forMode(TabPalette.listen, 2),
                 onTap: _openLibrary,
               ),
             ),
@@ -472,7 +473,7 @@ class _YtTabCaptionsState extends State<YtTabCaptions>
                     ? Icons.check_circle_outline
                     : Icons.link,
                 label: 'Link + Phát',
-                color: const Color(0xFFFF9800),
+                color: AppColors.warning,
                 onTap: () async {
                   if (widget.downloadedAudioPath == null) {
                     _snack('Hãy tải audio ở tab "Audio" trước');

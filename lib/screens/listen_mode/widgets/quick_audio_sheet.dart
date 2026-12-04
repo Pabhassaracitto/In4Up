@@ -10,7 +10,7 @@ import '../../../providers/player_provider.dart';
 import '../models/recent_audio.dart';
 import '../services/recent_audio_service.dart';
 import 'listen_library_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class QuickAudioSheet extends StatefulWidget {
   const QuickAudioSheet({super.key});
 
@@ -164,11 +164,11 @@ class _QuickAudioSheetState extends State<QuickAudioSheet> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: CircularProgressIndicator(
-            color: Color(0xFF6C63FF),
+            color: TabPalette.listen.color,
             strokeWidth: 2,
           ),
         ),
@@ -222,22 +222,22 @@ class _QuickAudioSheetState extends State<QuickAudioSheet> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 13),
             decoration: BoxDecoration(
-              color: Color(0xFF6C63FF).withValues(alpha: 0.12),
+              color: TabPalette.listen.color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: Color(0xFF6C63FF).withValues(alpha: 0.35),
+                color: TabPalette.listen.color.withValues(alpha: 0.35),
               ),
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.grid_view_rounded,
-                    color: Color(0xFF6C63FF), size: 16),
+                    color: TabPalette.listen.color, size: 16),
                 SizedBox(width: 6),
                 Text(
                   'Xem tất cả',
                   style: TextStyle(
-                    color: Color(0xFF6C63FF),
+                    color: TabPalette.listen.color,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -277,7 +277,7 @@ class _AudioRow extends StatelessWidget {
                 gradient: LinearGradient(
                   colors: audio.type == RecentAudioType.youtube
                       ? [const Color(0xFF8B0000), const Color(0xFFCC0000)]
-                      : [const Color(0xFF1A0D3F), const Color(0xFF6C63FF)],
+                      : [const Color(0xFF1A0D3F), TabPalette.listen.color],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -329,8 +329,8 @@ class _AudioRow extends StatelessWidget {
                   value: audio.listenProgress.clamp(0.0, 1.0),
                   strokeWidth: 2.5,
                   backgroundColor: Colors.white.withValues(alpha: 0.08),
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                    Color(0xFF6C63FF),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    TabPalette.listen.color,
                   ),
                 ),
               ),

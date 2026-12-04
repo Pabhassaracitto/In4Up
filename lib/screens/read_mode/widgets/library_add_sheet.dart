@@ -25,7 +25,7 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/tab_accent.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class LibraryAddSheet extends StatefulWidget {
   final VoidCallback onAddManualText;
   final VoidCallback onPickLocalText;
@@ -96,7 +96,7 @@ class _LibraryAddSheetState extends State<LibraryAddSheet> {
           icon: Icons.play_circle_fill_rounded,
           label: 'YouTube',
           description: context.uiText('Học nghe qua video có phụ đề'),
-          color: const Color(0xFFFF0000),
+          color: AppColors.danger,
           onTap: widget.onOpenYoutube!,
         ),
       if (widget.onSaveToCloud != null)
@@ -104,7 +104,7 @@ class _LibraryAddSheetState extends State<LibraryAddSheet> {
           icon: Icons.cloud_upload_outlined,
           label: context.uiText('Lưu mới lên Cloud'),
           description: context.uiText('Đưa văn bản đang mở lên Cloud'),
-          color: const Color(0xFF6C63FF),
+          color: TabPalette.read.color,
           onTap: widget.onSaveToCloud!,
         ),
       if (widget.onUpdateCloud != null)
@@ -122,7 +122,7 @@ class _LibraryAddSheetState extends State<LibraryAddSheet> {
         icon: Icons.upload_file_rounded,
         label: context.uiText('Chọn tệp'),
         description: 'PDF · DOCX · TXT · MD · SRT · LRC',
-        color: const Color(0xFF4CAF50),
+        color: AppColors.success,
         onTap: widget.onPickLocalText,
       ),
       if (widget.onScanOcr != null)
@@ -137,14 +137,14 @@ class _LibraryAddSheetState extends State<LibraryAddSheet> {
         icon: Icons.edit_note_rounded,
         label: context.uiText('Dán tay'),
         description: context.uiText('Dán hoặc gõ trực tiếp'),
-        color: const Color(0xFFFF9800),
+        color: AppColors.warning,
         onTap: widget.onAddManualText,
       ),
       _AddSource(
         icon: Icons.cloud_download_rounded,
         label: context.uiText('Cloud'),
         description: context.uiText('Văn bản đã lưu trên Cloud'),
-        color: const Color(0xFF2196F3),
+        color: TabPalette.read.color,
         onTap: widget.onOpenCloud,
       ),
     ];

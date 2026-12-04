@@ -546,5 +546,43 @@ void main() {
         '元の音声クリップを再生',
       );
     });
+
+    test('Real-device polish: _SpeedPanel không lồng scroll kép, Tab Hiểu bù đáy extendBody & MascotBubble nổi trên nav', () {
+      final listenScreen =
+          File('lib/screens/listen_mode/listen_mode_screen.dart')
+              .readAsStringSync();
+      final speedControl =
+          File('lib/widgets/speed_control.dart').readAsStringSync();
+      final understandScreen =
+          File('lib/screens/understand_mode/understand_mode_screen.dart')
+              .readAsStringSync();
+      final mascotVis =
+          File('lib/features/mascot/mascot_bubble_visibility.dart')
+              .readAsStringSync();
+
+      // 1. Tab Nghe: _SpeedPanel không tự bọc SingleChildScrollView lần 2 bên
+      // trong _buildInlinePanel, đảm bảo cuộn tới đủ 2 hàng Fast & Ultra Fast (1.5x -> 10.0x).
+      final speedPanelStart = listenScreen.indexOf('class _SpeedPanel');
+      final speedPanelEnd = listenScreen.indexOf('class _SleepPanel');
+      expect(speedPanelStart, greaterThan(-1));
+      expect(speedPanelEnd, greaterThan(speedPanelStart));
+      final speedPanelBlock =
+          listenScreen.substring(speedPanelStart, speedPanelEnd);
+      expect(speedPanelBlock, contains('return const SpeedControlWidget();'));
+      expect(speedPanelBlock, isNot(contains('SingleChildScrollView(')));
+      expect(speedControl, contains("'Fast'"));
+      expect(speedControl, contains("'Ultra Fast'"));
+      expect(speedControl, contains('[4.0, 5.0, 6.0, 8.0, 10.0]'));
+
+      // 2. Tab Hiểu: bù khoảng đáy _effectiveBottomSafeInset cho cả 4 nhánh
+      // (Guide, Sync 5-slot, Text-only, Shadowing) + giới hạn chiều cao Inspector.
+      expect(understandScreen, contains('double _effectiveBottomSafeInset('));
+      expect(understandScreen, contains('maxHeight: inspectorMaxH'));
+
+      // 3. Linh vật Sara mặc định bật (true) và neo trên vùng bottomNavigationBar.
+      expect(mascotVis, contains('bool _visible = true;'));
+      expect(shell, contains('MediaQuery.paddingOf(bodyContext).bottom'));
+      expect(shell, contains('bottom: mascotBottom'));
+    });
   });
 }

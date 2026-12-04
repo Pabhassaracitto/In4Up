@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/design_tokens.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
 
@@ -342,12 +343,32 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     }
   }
 
+  double _effectiveBottomSafeInset(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    if (DesignTokens.deviceClassOf(size.width) == DeviceClass.large) {
+      return MediaQuery.viewPaddingOf(context).bottom;
+    }
+    return MediaQuery.paddingOf(context).bottom;
+  }
+
+  double _inspectorMaxHeightFor(double availableHeight) {
+    if (!availableHeight.isFinite || availableHeight <= 0) {
+      return 220.0;
+    }
+    final ceiling = (availableHeight - 16.0).clamp(0.0, 244.0);
+    if (ceiling <= 112.0) return ceiling;
+    final desired = (availableHeight * 0.50).clamp(112.0, 244.0);
+    final leaveTranscript = (availableHeight - 96.0).clamp(112.0, 244.0);
+    final picked = desired < leaveTranscript ? desired : leaveTranscript;
+    return picked <= ceiling ? picked : ceiling;
+  }
+
   Widget _buildGuideState(BuildContext context, bool hasAudio, bool hasText) {
-    // ★ FIX: Bọc SingleChildScrollView để tránh sọc vàng đen khi mở MiniPlayer hoặc STT
+    final bottomInset = _effectiveBottomSafeInset(context);
+    // ★ FIX: Bọc SingleChildScrollView + bù khoảng đáy thanh điều hướng (extendBody)
     return SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
-        child: Column(
+      padding: EdgeInsets.fromLTRB(32, 32, 32, 32 + bottomInset),
+      child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Row(
@@ -441,7 +462,6 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               ],
             ],
           ],
-        ),
       ),
     );
   }
@@ -471,247 +491,288 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
   }
 
   Widget _buildSyncTab(PlayerProvider player, TextProvider textProvider) {
-    return Column(
-      children: [
-        Container(
-          height: 120,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
-            border: Border(
-              bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
-            ),
-          ),
-          child: Column(
-            children: [
-              Expanded(
-                child: RollingWaveformView(
-                  controller: _waveformController,
-                  onSeek: (position) => player.seek(position),
-                  onTap: () => player.togglePlayPause(),
-                  showControls: false,
+    return LayoutBuilder(
+      builder: (context, syncConstraints) {
+        final compactHeight = syncConstraints.maxHeight.isFinite &&
+            syncConstraints.maxHeight < 460;
+        final waveformHeight = compactHeight ? 88.0 : 120.0;
+
+        return Column(
+          children: [
+            Container(
+              height: waveformHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceElevated,
+                border: Border(
+                  bottom:
+                      BorderSide(color: Colors.white.withValues(alpha: 0.05)),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(
-                  children: [
-                    Text(
-                      _formatDuration(player.state.position),
-                      style:
-                          const TextStyle(fontSize: 11, color: Colors.white70),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: player.state.duration.inMilliseconds > 0
-                            ? (player.state.position.inMilliseconds /
-                                    player.state.duration.inMilliseconds)
-                                .clamp(0.0, 1.0) // ← THÊM
-                            : 0.0,
-                        min: 0.0,
-                        max: 1.0,
-                        onChanged: (value) => player.seekToPercent(value),
-                        activeColor: AppColors.warning,
-                        inactiveColor: Colors.white12,
-                      ),
-                    ),
-                    Text(
-                      _formatDuration(player.state.duration),
-                      style:
-                          const TextStyle(fontSize: 11, color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Column(
-            children: [
-              // Keep controls outside the scrolling viewport so they cannot
-              // cover the first/current lyric on a small screen.
-              Row(
+              child: Column(
                 children: [
-                  const SizedBox(width: 8),
                   Expanded(
-                    child: Consumer<KaraokeSettingsProvider>(
-                      builder: (context, karaoke, _) {
-                        final effectiveShowTranslation =
-                            _understandTranslationOverride ??
-                                karaoke.style.showTranslation;
-                        return Row(
-                          children: [
-                            Flexible(
-                              child: _buildInspectorToolbarToggle(
-                                toggleKey:
-                                    const Key('understand-toggle-inspector'),
+                    child: RollingWaveformView(
+                      controller: _waveformController,
+                      onSeek: (position) => player.seek(position),
+                      onTap: () => player.togglePlayPause(),
+                      showControls: false,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Text(
+                          _formatDuration(player.state.position),
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.white70),
+                        ),
+                        Expanded(
+                          child: SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 3,
+                              thumbShape: const RoundSliderThumbShape(
+                                enabledThumbRadius: 7,
+                              ),
+                              overlayShape: const RoundSliderOverlayShape(
+                                overlayRadius: 14,
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: _buildUnderstandTranslationToggle(
-                                active: effectiveShowTranslation,
-                                onToggle: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() {
-                                    _understandTranslationOverride =
-                                        !effectiveShowTranslation;
-                                  });
-                                },
-                              ),
+                            child: Slider(
+                              value: player.state.duration.inMilliseconds > 0
+                                  ? (player.state.position.inMilliseconds /
+                                          player.state.duration.inMilliseconds)
+                                      .clamp(0.0, 1.0)
+                                  : 0.0,
+                              min: 0.0,
+                              max: 1.0,
+                              onChanged: (value) => player.seekToPercent(value),
+                              activeColor: AppColors.warning,
+                              inactiveColor: Colors.white12,
                             ),
-                          ],
+                          ),
+                        ),
+                        Text(
+                          _formatDuration(player.state.duration),
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  // Keep controls outside the scrolling viewport so they cannot
+                  // cover the first/current lyric on a small screen.
+                  Row(
+                    children: [
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Consumer<KaraokeSettingsProvider>(
+                          builder: (context, karaoke, _) {
+                            final effectiveShowTranslation =
+                                _understandTranslationOverride ??
+                                    karaoke.style.showTranslation;
+                            return Row(
+                              children: [
+                                Flexible(
+                                  child: _buildInspectorToolbarToggle(
+                                    toggleKey: const Key('understand-toggle-inspector'),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: _buildUnderstandTranslationToggle(
+                                    active: effectiveShowTranslation,
+                                    onToggle: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() {
+                                        _understandTranslationOverride =
+                                            !effectiveShowTranslation;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.tune,
+                            color: Colors.grey, size: 20),
+                        tooltip: context.uiText('Tuỳ chỉnh karaoke'),
+                        onPressed: () => KaraokeSettingsSheet.show(context),
+                      ),
+                      AutoScrollButton(
+                        isActive: _autoScroll,
+                        onToggle: () =>
+                            setState(() => _autoScroll = !_autoScroll),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, transcriptArea) {
+                        final inspectorMaxH =
+                            _inspectorMaxHeightFor(transcriptArea.maxHeight);
+                        return Consumer2<UnderstandProvider,
+                            KaraokeSettingsProvider>(
+                          builder: (context, provider, karaoke, _) {
+                            if (provider.lrcLines.isEmpty) {
+                              return _buildMissingLrcState(
+                                  context, textProvider);
+                            }
+                            final activeIdx = resolveActiveInspectorIndex(
+                              lineCount: provider.lrcLines.length,
+                              explicitSelection: _inspectedSyncLineIndex,
+                              fallbackCurrentIndex: provider.currentLineIndex,
+                            );
+                            final timestamps = provider.lrcLines
+                                .map((l) => l.timestamp)
+                                .toList(growable: false);
+                            final trackDur =
+                                player.state.duration > Duration.zero
+                                    ? player.state.duration
+                                    : null;
+                            final clipRange = activeIdx >= 0
+                                ? computeSentenceClipRange(
+                                    timestamps: timestamps,
+                                    index: activeIdx,
+                                    trackDuration: trackDur,
+                                  )
+                                : null;
+                            final meta =
+                                _safeSourceMetadata(player, textProvider);
+
+                            return Column(
+                              children: [
+                                Expanded(
+                                  child: KaraokeTranscriptView(
+                                    key: const ValueKey(
+                                        'understand-karaoke-view'),
+                                    lines: provider.lrcLines,
+                                    currentLineIndex: provider.currentLineIndex,
+                                    currentWordIndex: provider.currentWordIndex,
+                                    wordsForLine: provider.wordsForLine,
+                                    style: resolveUnderstandKaraokeStyle(
+                                      karaoke.style,
+                                      translationOverride:
+                                          _understandTranslationOverride,
+                                    ),
+                                    autoFollow: _autoScroll,
+                                    translationForLine: (line) =>
+                                        resolveLrcTranslation(
+                                      textProvider.lines,
+                                      line.text,
+                                    ),
+                                    onLineTap: (line) {
+                                      final tappedIdx =
+                                          provider.lrcLines.indexOf(line);
+                                      setState(() {
+                                        if (tappedIdx >= 0) {
+                                          _inspectedSyncLineIndex = tappedIdx;
+                                        }
+                                        _inspectorExpanded = true;
+                                      });
+                                      if (tappedIdx !=
+                                          provider.currentLineIndex) {
+                                        context
+                                            .read<PlayerProvider>()
+                                            .seek(line.timestamp);
+                                      }
+                                    },
+                                    onLineLongPress: (line) =>
+                                        _loopSentenceFromLrcLine(
+                                      context,
+                                      player,
+                                      provider.lrcLines,
+                                      line,
+                                    ),
+                                  ),
+                                ),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutCubic,
+                                  child: (_inspectorExpanded &&
+                                          activeIdx >= 0 &&
+                                          clipRange != null)
+                                      ? InlineSentenceInspector(
+                                          maxHeight: inspectorMaxH,
+                                          sentence: UnderstandInspectedSentence(
+                                            index: activeIdx,
+                                            totalCount:
+                                                provider.lrcLines.length,
+                                            text: provider
+                                                .lrcLines[activeIdx].text,
+                                            translation: resolveLrcTranslation(
+                                              textProvider.lines,
+                                              provider.lrcLines[activeIdx].text,
+                                            ),
+                                            audioPath: player.currentSongPath,
+                                            audioStart: clipRange.start,
+                                            audioEnd: clipRange.end,
+                                            sourceTitle: meta.title,
+                                            sourceRef: player.currentSongPath ??
+                                                meta.sourceRef,
+                                            sourceRefType:
+                                                player.currentSongPath != null
+                                                    ? 'audioClip'
+                                                    : meta.sourceRefType,
+                                            sourceLineIndex: activeIdx,
+                                          ),
+                                          onClose: () => setState(
+                                            () => _inspectorExpanded = false,
+                                          ),
+                                          onPreviousSentence: activeIdx > 0
+                                              ? () => setState(
+                                                    () =>
+                                                        _inspectedSyncLineIndex =
+                                                            activeIdx - 1,
+                                                  )
+                                              : null,
+                                          onNextSentence: activeIdx <
+                                                  provider.lrcLines.length - 1
+                                              ? () => setState(
+                                                    () =>
+                                                        _inspectedSyncLineIndex =
+                                                            activeIdx + 1,
+                                                  )
+                                              : null,
+                                          onPlaySentence: () {
+                                            player.seek(clipRange.start);
+                                            if (!player.isPlaying) {
+                                              player.togglePlayPause();
+                                            }
+                                          },
+                                          onOpenFullAiCoach: () =>
+                                              openUnderstandAiCoach(
+                                            context,
+                                            focusLineIndex: activeIdx,
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            );
+                          },
                         );
                       },
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.tune, color: Colors.grey, size: 20),
-                    tooltip: context.uiText('Tuỳ chỉnh karaoke'),
-                    onPressed: () => KaraokeSettingsSheet.show(context),
-                  ),
-                  AutoScrollButton(
-                    isActive: _autoScroll,
-                    onToggle: () => setState(() => _autoScroll = !_autoScroll),
-                  ),
-                  const SizedBox(width: 8),
                 ],
               ),
-              Expanded(
-                child: Consumer2<UnderstandProvider, KaraokeSettingsProvider>(
-                  builder: (context, provider, karaoke, _) {
-                    if (provider.lrcLines.isEmpty) {
-                      return _buildMissingLrcState(context, textProvider);
-                    }
-                    final activeIdx = resolveActiveInspectorIndex(
-                      lineCount: provider.lrcLines.length,
-                      explicitSelection: _inspectedSyncLineIndex,
-                      fallbackCurrentIndex: provider.currentLineIndex,
-                    );
-                    final timestamps = provider.lrcLines
-                        .map((l) => l.timestamp)
-                        .toList(growable: false);
-                    final trackDur = player.state.duration > Duration.zero
-                        ? player.state.duration
-                        : null;
-                    final clipRange = activeIdx >= 0
-                        ? computeSentenceClipRange(
-                            timestamps: timestamps,
-                            index: activeIdx,
-                            trackDuration: trackDur,
-                          )
-                        : null;
-                    final meta = _safeSourceMetadata(player, textProvider);
-
-                    return Column(
-                      children: [
-                        Expanded(
-                          child: KaraokeTranscriptView(
-                            key: const ValueKey('understand-karaoke-view'),
-                            lines: provider.lrcLines,
-                            currentLineIndex: provider.currentLineIndex,
-                            currentWordIndex: provider.currentWordIndex,
-                            wordsForLine: provider.wordsForLine,
-                            style: resolveUnderstandKaraokeStyle(
-                              karaoke.style,
-                              translationOverride:
-                                  _understandTranslationOverride,
-                            ),
-                            autoFollow: _autoScroll,
-                            translationForLine: (line) => resolveLrcTranslation(
-                              textProvider.lines,
-                              line.text,
-                            ),
-                            onLineTap: (line) {
-                              final tappedIdx = provider.lrcLines.indexOf(line);
-                              setState(() {
-                                if (tappedIdx >= 0) {
-                                  _inspectedSyncLineIndex = tappedIdx;
-                                }
-                                _inspectorExpanded = true;
-                              });
-                              if (tappedIdx != provider.currentLineIndex) {
-                                context
-                                    .read<PlayerProvider>()
-                                    .seek(line.timestamp);
-                              }
-                            },
-                            onLineLongPress: (line) => _loopSentenceFromLrcLine(
-                              context,
-                              player,
-                              provider.lrcLines,
-                              line,
-                            ),
-                          ),
-                        ),
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
-                          child: (_inspectorExpanded &&
-                                  activeIdx >= 0 &&
-                                  clipRange != null)
-                              ? InlineSentenceInspector(
-                                  sentence: UnderstandInspectedSentence(
-                                    index: activeIdx,
-                                    totalCount: provider.lrcLines.length,
-                                    text: provider.lrcLines[activeIdx].text,
-                                    translation: resolveLrcTranslation(
-                                      textProvider.lines,
-                                      provider.lrcLines[activeIdx].text,
-                                    ),
-                                    audioPath: player.currentSongPath,
-                                    audioStart: clipRange.start,
-                                    audioEnd: clipRange.end,
-                                    sourceTitle: meta.title,
-                                    sourceRef:
-                                        player.currentSongPath ?? meta.sourceRef,
-                                    sourceRefType:
-                                        player.currentSongPath != null
-                                            ? 'audioClip'
-                                            : meta.sourceRefType,
-                                    sourceLineIndex: activeIdx,
-                                  ),
-                                  onClose: () => setState(
-                                    () => _inspectorExpanded = false,
-                                  ),
-                                  onPreviousSentence: activeIdx > 0
-                                      ? () => setState(
-                                            () => _inspectedSyncLineIndex =
-                                                activeIdx - 1,
-                                          )
-                                      : null,
-                                  onNextSentence: activeIdx <
-                                          provider.lrcLines.length - 1
-                                      ? () => setState(
-                                            () => _inspectedSyncLineIndex =
-                                                activeIdx + 1,
-                                          )
-                                      : null,
-                                  onPlaySentence: () {
-                                    player.seek(clipRange.start);
-                                    if (!player.isPlaying) {
-                                      player.togglePlayPause();
-                                    }
-                                  },
-                                  onOpenFullAiCoach: () =>
-                                      openUnderstandAiCoach(
-                                    context,
-                                    focusLineIndex: activeIdx,
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-        _buildQuickControls(player, textProvider),
-      ],
+            ),
+            _buildQuickControls(player, textProvider),
+          ],
+        );
+      },
     );
   }
 
@@ -879,178 +940,212 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-            itemCount: sentences.length,
-            itemBuilder: (context, index) {
-              final sentence = sentences[index];
-              final isSelected = index == activeIdx;
+          child: LayoutBuilder(
+            builder: (context, textArea) {
+              final bottomInset = _effectiveBottomSafeInset(context);
+              final showInspector =
+                  _inspectorExpanded && sentences.isNotEmpty;
+              final inspectorMaxH = _inspectorMaxHeightFor(
+                textArea.maxHeight - (showInspector ? bottomInset : 0),
+              );
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Material(
-                  color: isSelected
-                      ? AppColors.accentUnderstand.withValues(alpha: 0.10)
-                      : Colors.white.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    key: ValueKey('understand-text-sentence-$index'),
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _focusedTextLineIndex = index);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        14,
+                        12,
+                        14,
+                        24 + (showInspector ? 0 : bottomInset),
                       ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isSelected
-                              ? AppColors.accentUnderstand
-                                  .withValues(alpha: 0.45)
-                              : AppColors.borderSubtle,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            sentence.text,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              height: 1.5,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                          if (sentence.translation != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              sentence.translation!,
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 13,
-                                height: 1.4,
+                      itemCount: sentences.length,
+                      itemBuilder: (context, index) {
+                        final sentence = sentences[index];
+                        final isSelected = index == activeIdx;
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Material(
+                            color: isSelected
+                                ? AppColors.accentUnderstand
+                                    .withValues(alpha: 0.10)
+                                : Colors.white.withValues(alpha: 0.03),
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              key: ValueKey('understand-text-sentence-$index'),
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _focusedTextLineIndex = index);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.accentUnderstand
+                                            .withValues(alpha: 0.45)
+                                        : AppColors.borderSubtle,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      sentence.text,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        height: 1.5,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                      ),
+                                    ),
+                                    if (sentence.translation != null) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        sentence.translation!,
+                                        style: const TextStyle(
+                                          color: Colors.white60,
+                                          fontSize: 13,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                    if (isSelected) ...[
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        children: [
+                                          _buildSentenceActionChip(
+                                            chipKey: ValueKey(
+                                              'understand-text-tts-$index',
+                                            ),
+                                            icon: Icons.volume_up_rounded,
+                                            label: 'Nghe TTS',
+                                            onTap: () => textProvider.speak(
+                                              sentence.text,
+                                              lineIndex: sentence.sourceIndex,
+                                            ),
+                                          ),
+                                          _buildSentenceActionChip(
+                                            chipKey: ValueKey(
+                                              'understand-text-ai-$index',
+                                            ),
+                                            icon: Icons.psychology_alt_rounded,
+                                            label: 'Hỏi AI',
+                                            onTap: () => openUnderstandAiCoach(
+                                              context,
+                                              focusLineIndex: index,
+                                            ),
+                                          ),
+                                          _buildSentenceActionChip(
+                                            chipKey: ValueKey(
+                                              'understand-text-shadow-$index',
+                                            ),
+                                            icon: Icons.mic_rounded,
+                                            label: 'Shadowing',
+                                            onTap: () {
+                                              shadowing.setPracticeText(
+                                                sentence.text,
+                                              );
+                                              _tabController.animateTo(1);
+                                              _syncLearningModeToProvider();
+                                            },
+                                          ),
+                                          _buildSentenceActionChip(
+                                            chipKey: ValueKey(
+                                              'understand-text-inspect-$index',
+                                            ),
+                                            icon: Icons.biotech_rounded,
+                                            label: 'Giải phẫu câu',
+                                            onTap: () {
+                                              HapticFeedback.selectionClick();
+                                              setState(() {
+                                                _focusedTextLineIndex = index;
+                                                _inspectorExpanded = true;
+                                              });
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ),
                             ),
-                          ],
-                          if (isSelected) ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                _buildSentenceActionChip(
-                                  chipKey: ValueKey(
-                                    'understand-text-tts-$index',
-                                  ),
-                                  icon: Icons.volume_up_rounded,
-                                  label: 'Nghe TTS',
-                                  onTap: () => textProvider.speak(
-                                    sentence.text,
-                                    lineIndex: sentence.sourceIndex,
-                                  ),
-                                ),
-                                _buildSentenceActionChip(
-                                  chipKey: ValueKey(
-                                    'understand-text-ai-$index',
-                                  ),
-                                  icon: Icons.psychology_alt_rounded,
-                                  label: 'Hỏi AI',
-                                  onTap: () => openUnderstandAiCoach(
-                                    context,
-                                    focusLineIndex: index,
-                                  ),
-                                ),
-                                _buildSentenceActionChip(
-                                  chipKey: ValueKey(
-                                    'understand-text-shadow-$index',
-                                  ),
-                                  icon: Icons.mic_rounded,
-                                  label: 'Shadowing',
-                                  onTap: () {
-                                    shadowing.setPracticeText(sentence.text);
-                                    _tabController.animateTo(1);
-                                    _syncLearningModeToProvider();
-                                  },
-                                ),
-                                _buildSentenceActionChip(
-                                  chipKey: ValueKey(
-                                    'understand-text-inspect-$index',
-                                  ),
-                                  icon: Icons.biotech_rounded,
-                                  label: 'Giải phẫu câu',
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _focusedTextLineIndex = index;
-                                      _inspectorExpanded = true;
-                                    });
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: showInspector
+                        ? Padding(
+                            padding: EdgeInsets.only(bottom: bottomInset),
+                            child: Builder(
+                              builder: (context) {
+                                final target = sentences[activeIdx];
+                                final meta = _safeSourceMetadata(
+                                  context.read<PlayerProvider>(),
+                                  textProvider,
+                                );
+                                return InlineSentenceInspector(
+                                  maxHeight: inspectorMaxH,
+                                  sentence: UnderstandInspectedSentence(
+                                    index: activeIdx,
+                                    totalCount: sentences.length,
+                                    text: target.text,
+                                    translation: target.translation,
+                                    sourceTitle: meta.title,
+                                    sourceRef: meta.sourceRef,
+                                    sourceRefType: meta.sourceRefType,
+                                    sourceLineIndex: target.sourceIndex,
+                                  ),
+                                  onClose: () => setState(
+                                    () => _inspectorExpanded = false,
+                                  ),
+                                  onPreviousSentence: activeIdx > 0
+                                      ? () => setState(
+                                            () => _focusedTextLineIndex =
+                                                activeIdx - 1,
+                                          )
+                                      : null,
+                                  onNextSentence: activeIdx <
+                                          sentences.length - 1
+                                      ? () => setState(
+                                            () => _focusedTextLineIndex =
+                                                activeIdx + 1,
+                                          )
+                                      : null,
+                                  onPlaySentence: () => textProvider.speak(
+                                    target.text,
+                                    lineIndex: target.sourceIndex,
+                                  ),
+                                  onOpenFullAiCoach: () =>
+                                      openUnderstandAiCoach(
+                                    context,
+                                    focusLineIndex: activeIdx,
+                                  ),
+                                );
+                              },
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               );
             },
           ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          child: (_inspectorExpanded && sentences.isNotEmpty)
-              ? Builder(
-                  builder: (context) {
-                    final target = sentences[activeIdx];
-                    final meta = _safeSourceMetadata(
-                      context.read<PlayerProvider>(),
-                      textProvider,
-                    );
-                    return InlineSentenceInspector(
-                      sentence: UnderstandInspectedSentence(
-                        index: activeIdx,
-                        totalCount: sentences.length,
-                        text: target.text,
-                        translation: target.translation,
-                        sourceTitle: meta.title,
-                        sourceRef: meta.sourceRef,
-                        sourceRefType: meta.sourceRefType,
-                        sourceLineIndex: target.sourceIndex,
-                      ),
-                      onClose: () =>
-                          setState(() => _inspectorExpanded = false),
-                      onPreviousSentence: activeIdx > 0
-                          ? () => setState(
-                                () => _focusedTextLineIndex = activeIdx - 1,
-                              )
-                          : null,
-                      onNextSentence: activeIdx < sentences.length - 1
-                          ? () => setState(
-                                () => _focusedTextLineIndex = activeIdx + 1,
-                              )
-                          : null,
-                      onPlaySentence: () => textProvider.speak(
-                        target.text,
-                        lineIndex: target.sourceIndex,
-                      ),
-                      onOpenFullAiCoach: () => openUnderstandAiCoach(
-                        context,
-                        focusLineIndex: activeIdx,
-                      ),
-                    );
-                  },
-                )
-              : const SizedBox.shrink(),
         ),
       ],
     );
@@ -1401,6 +1496,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
   /// đồng nhất chuẩn Apple HIG với Tab Nghe (ADR-0055): mọi vùng chạm >= 44pt.
   Widget _buildQuickControls(PlayerProvider player, TextProvider textProvider) {
     final hasPendingA = !player.isLooping && player.pendingLoopA != null;
+    final bottomInset = _effectiveBottomSafeInset(context);
 
     return Container(
       decoration: BoxDecoration(
@@ -1409,12 +1505,10 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
           top: BorderSide(color: AppColors.borderSubtle),
         ),
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Row(
-            key: const Key('understand-studio-5slot-bar'),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(4, 6, 4, 6 + bottomInset),
+        child: Row(
+          key: const Key('understand-studio-5slot-bar'),
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               // Slot 1: Tua lùi 10 giây
@@ -1571,7 +1665,6 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -1595,9 +1688,10 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
     final isTextOnly = !hasAudio && loopText.isNotEmpty;
     final hasLoop =
         (player.loopStart != null && player.loopEnd != null) || isTextOnly;
+    final bottomInset = _effectiveBottomSafeInset(context);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + bottomInset),
       child: Column(
         children: [
           if (isTextOnly) ...[

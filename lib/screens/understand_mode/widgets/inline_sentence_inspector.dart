@@ -40,6 +40,7 @@ class InlineSentenceInspector extends StatefulWidget {
     this.onPreviousSentence,
     this.onNextSentence,
     this.onOpenFullAiCoach,
+    this.maxHeight,
     this.wordResolver,
     this.sentenceAnalyzer,
   });
@@ -54,6 +55,10 @@ class InlineSentenceInspector extends StatefulWidget {
   final VoidCallback? onPreviousSentence;
   final VoidCallback? onNextSentence;
   final VoidCallback? onOpenFullAiCoach;
+
+  /// Giới hạn chiều cao theo viewport thực tế của vùng lời thoại để không đẩy
+  /// hoặc che khuất thanh điều khiển đáy trên màn hình nhỏ.
+  final double? maxHeight;
 
   /// Seam cho kiểm thử widget định hướng tra từ / phân tích câu không chạm mạng.
   final Future<WordInsight> Function(String word)? wordResolver;
@@ -292,7 +297,8 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final maxInspectorHeight = math.min(256.0, math.max(180.0, screenHeight * 0.36));
+    final maxInspectorHeight = widget.maxHeight ??
+        math.min(256.0, math.max(180.0, screenHeight * 0.36));
     final s = widget.sentence;
     final clipLabel = formatAudioClipRange(s.audioStart, s.audioEnd);
 

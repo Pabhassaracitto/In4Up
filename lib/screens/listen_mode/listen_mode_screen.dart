@@ -2028,11 +2028,9 @@ class _SpeedPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.35),
-      child: const SingleChildScrollView(child: SpeedControlWidget()),
-    );
+    // Khung _buildInlinePanel bên ngoài đã có vùng cuộn riêng; không bọc thêm
+    // lớp cuộn thứ hai để không kẹt thao tác vuốt ở 2 nhóm tốc độ cuối (1.5x–10.0x).
+    return const SpeedControlWidget();
   }
 }
 

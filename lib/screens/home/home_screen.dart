@@ -7,6 +7,7 @@ import 'package:in4up/l10n/app_localizations.dart';
 import '../../core/responsive/app_responsive.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_glass.dart';
+import '../../core/theme/design_tokens.dart';
 import '../settings/stt_model_settings_screen.dart';
 import '../../services/auth_service.dart';
 import 'quick_capture/quick_capture_sheet.dart';
@@ -49,6 +50,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
+    final usesSideRail = DesignTokens.deviceClassOf(
+          MediaQuery.sizeOf(context).width,
+        ) ==
+        DeviceClass.large;
+    final navClearance = usesSideRail
+        ? MediaQuery.viewPaddingOf(context).bottom
+        : MediaQuery.paddingOf(context).bottom;
+
     return Material(
       color: AppColors.bgBase,
       child: Stack(
@@ -135,13 +144,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          ValueListenableBuilder<bool>(
-            valueListenable: AppGlassSettings.enabled,
-            builder: (context, glassOn, child) => Positioned(
-              right: 16,
-              bottom: glassOn ? 82 : 16,
-              child: child!,
-            ),
+          Positioned(
+            right: 16,
+            bottom: navClearance + 16,
             child: _buildOmniMicrophone(),
           ),
         ],

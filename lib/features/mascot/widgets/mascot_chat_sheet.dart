@@ -1,3 +1,5 @@
+import '../mascot_dharma_guard.dart';
+import '../../tipitaka/widgets/tipitaka_source_link.dart';
 // lib/features/mascot/widgets/mascot_chat_sheet.dart
 //
 // MASCOT-004 — Sheet hội thoại của linh vật Sara (PLAN-053 §8).
@@ -69,6 +71,7 @@ Future<void> showMascotChatSheet(
   void Function(String tourId)? onStartTour,
   String? initialQuestion,
   String? initialTutorBlock,
+  MascotDharmaSource? initialDharmaSource,
 }) {
   return showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
@@ -85,12 +88,14 @@ Future<void> showMascotChatSheet(
         child: SafeArea(
         top: false,
         child: _MascotChatSheet(
+          language: Localizations.localeOf(context).toLanguageTag(),
           onOpenPalette: onOpenPalette,
           onOpenFullChat: onOpenFullChat,
           onHideBubble: onHideBubble,
           onStartTour: onStartTour,
           initialQuestion: initialQuestion,
           initialTutorBlock: initialTutorBlock,
+          initialDharmaSource: initialDharmaSource,
         ),
       ),
       );
@@ -98,20 +103,24 @@ Future<void> showMascotChatSheet(
 }
 
 class _MascotChatSheet extends StatefulWidget {
+  final String language;
   final VoidCallback onOpenPalette;
   final VoidCallback onOpenFullChat;
   final VoidCallback onHideBubble;
   final void Function(String tourId)? onStartTour;
   final String? initialQuestion;
   final String? initialTutorBlock;
+  final MascotDharmaSource? initialDharmaSource;
 
   const _MascotChatSheet({
+    required this.language,
     required this.onOpenPalette,
     required this.onOpenFullChat,
     required this.onHideBubble,
     this.onStartTour,
     this.initialQuestion,
     this.initialTutorBlock,
+    this.initialDharmaSource,
   });
 
   @override
@@ -135,6 +144,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   void initState() {
     super.initState();
     _voiceWiring = MascotVoiceWiring(
+      language: widget.language,
       controller: context.read<MascotController>(),
       player: context.read<PlayerProvider>(),
     );
@@ -143,6 +153,13 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     // main_shell/word sheet xếp hàng trước khi mở).
     if (widget.initialTutorBlock != null) {
       _voiceWiring!.controller.queueTutorBlock(widget.initialTutorBlock!);
+    }
+    if (widget.initialDharmaSource != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _voiceWiring!.controller.consultDharma(widget.initialDharmaSource!);
+        }
+      });
     }
     if (widget.initialQuestion != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -156,6 +173,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   @override
   void dispose() {
     _voiceWiring?.controller.cancelActions();
+    _voiceWiring?.controller.endDharmaConsultation(notify: false);
     unawaited(_voiceWiring?.dispose());
     _voiceWiring = null;
     _input.dispose();
@@ -571,6 +589,35 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
         final quizWords = _quizOpen ? _quizWords : const <MascotTutorWord>[];
         return Column(
           children: [
+            if (mascot.dharmaReceipt case final receipt?)
+              Flexible(
+                child: SingleChildScrollView(
+                  key: const ValueKey('sara-dharma-receipt'),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(context.uiText(receipt.messageSource)),
+                      if (receipt.source case final source?) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(source.citationLabel,
+                            style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: AppSpacing.sm),
+                        // Literal source data: never Markdown/action protocol.
+                        SelectableText(source.anchor.selectedText,
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(height: 1.5)),
+                        TipitakaSourceLink(anchor: source.anchor),
+                        Text(context.uiText(receipt.reflectionSource)),
+                      ],
+                      TextButton(
+                        onPressed: () => mascot.endDharmaConsultation(),
+                        child: Text(context.uiText('Kết thúc cùng tra')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (mascot.actionFeedbackSource != null)
               ListTile(
                 key: const ValueKey('sara-action-receipt'),

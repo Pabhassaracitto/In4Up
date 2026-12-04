@@ -1,3 +1,4 @@
+import '../../tipitaka/widgets/tipitaka_source_link.dart';
 // lib/features/learn_by_heart/screens/active_recall_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
@@ -198,6 +199,9 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         actions: [
+          if (item.sourceAnchor != null)
+            TipitakaSourceLink(anchor: item.sourceAnchor!,
+                beforeOpen: () => _audioService.stop()),
           if (item.cabinSource != null)
             CabinSourceButton(source: item.cabinSource!,
                 beforeOpen: () async { await _audioService.stop(); }),

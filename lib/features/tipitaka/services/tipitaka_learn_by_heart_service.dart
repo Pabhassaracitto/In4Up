@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:in4up/features/learn_by_heart/controllers/learn_by_heart_provider.dart';
 import 'package:in4up/features/learn_by_heart/models/learn_by_heart_item.dart';
 import 'package:in4up/features/learn_by_heart/models/recitation_category.dart';
@@ -6,9 +9,7 @@ import 'package:in4up/features/tipitaka/models/book.dart';
 import 'package:in4up/features/tipitaka/models/segment.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_worklist_service.dart';
 
-/// Creates a normal LearnByHeartItem from a Tipiṭaka paragraph. This keeps
-/// FSRS, audio controls and chunking in the existing Learn by Heart module;
-/// Tipiṭaka only supplies content and provenance.
+/// Reader supplies provenance; existing Learn by Heart owns all FSRS/reviews.
 class TipitakaLearnByHeartService {
   const TipitakaLearnByHeartService();
 
@@ -17,93 +18,111 @@ class TipitakaLearnByHeartService {
     required TipitakaBook book,
     required TipitakaSegment segment,
     required String bookName,
+    String? studyLanguage,
     String contextBefore = '',
     String contextAfter = '',
   }) async {
-    final fallbackTranslation = segment.firstTranslation;
-    final translationLanguage = segment.translationVi?.trim().isNotEmpty == true
-        ? 'vi'
-        : fallbackTranslation?.key ?? 'en';
-    final selectedText = segment.canonicalPaliText.trim().isNotEmpty
+    final language = studyLanguage ??
+        (segment.canonicalPaliText.trim().isNotEmpty
+            ? 'pi'
+            : segment.firstTranslation?.key ?? 'en');
+    final selected = language == 'pi'
         ? segment.canonicalPaliText
-        : fallbackTranslation?.value ?? '';
+        : segment.translationFor(language);
+    if (selected.trim().isEmpty) {
+      throw ArgumentError('No passage in requested study language: $language');
+    }
+    final translationLanguage = language == 'pi'
+        ? segment.firstTranslation?.key ?? 'en'
+        : language;
     final capture = await const TipitakaWorklistService().capture(
       book: book,
       segment: segment,
-      selectedText: selectedText,
-      startOffset: 0,
-      endOffset: selectedText.length,
+      selectedText: selected.trim(),
+      startOffset: selected.indexOf(selected.trim()),
+      endOffset: selected.indexOf(selected.trim()) + selected.trim().length,
       translationLanguage: translationLanguage,
       contextBefore: contextBefore,
       contextAfter: contextAfter,
     );
-
-    final existing = provider.allItems.cast<LearnByHeartItem?>().firstWhere(
-          (item) => item?.sourceAnchor?.stableKey == capture.anchor.stableKey,
-          orElse: () => null,
-        );
-    final item = existing == null
-        ? _newItem(book, segment, bookName, capture)
-        : existing.copyWith(
-            title: _title(book, segment, translationLanguage),
-            subtitle: 'Tipiṭaka · $bookName',
-            paliText: segment.canonicalPaliText,
-            vietnameseText: segment.translationVi ??
-                segment.translationEn ??
-                fallbackTranslation?.value ??
-                '',
-            targetLang: translationLanguage,
-            sourceAnchor: capture.anchor,
-            contextSnapshot: capture.snapshot,
-          );
-
+    // Initial storage load must finish before deduplication.
+    await provider.loadData();
+    final item = preparePassage(
+      book: book,
+      segment: segment,
+      bookName: bookName,
+      studyLanguage: language,
+      capture: capture,
+      existingItems: provider.allItems,
+    );
     await provider.saveItem(item);
     return item;
   }
 
-  LearnByHeartItem _newItem(
-    TipitakaBook book,
-    TipitakaSegment segment,
-    String bookName,
-    TipitakaStudyCapture capture,
-  ) {
-    final now = DateTime.now();
+  /// Anchors retain a full fingerprint for reopen/change detection. A database
+  /// write (e.g. a highlight) changes size/mtime but not a recall's provenance.
+  /// Keep storage location + imported content hash; text is also in recall ID.
+  static String recallDatabaseKey(String fingerprint) {
+    final match = RegExp(r'^(tipitaka:.*):[0-9]+:[0-9]+:(.*)$')
+        .firstMatch(fingerprint);
+    return match == null ? fingerprint : '${match[1]}:${match[2]}';
+  }
+
+  /// Pure, testable identity boundary. Do not change stableKey globally: older
+  /// vocabulary evidence uses it. Adopt legacy items only with matching DB,
+  /// study side/language AND content; never overwrite reviewed material.
+  static LearnByHeartItem preparePassage({
+    required TipitakaBook book,
+    required TipitakaSegment segment,
+    required String bookName,
+    required String studyLanguage,
+    required TipitakaStudyCapture capture,
+    required Iterable<LearnByHeartItem> existingItems,
+  }) {
     final hasPali = segment.canonicalPaliText.trim().isNotEmpty;
-    final translation = segment.firstTranslation?.value ?? '';
+    final isPali = studyLanguage == 'pi';
+    final text = isPali
+        ? segment.canonicalPaliText
+        : segment.translationFor(studyLanguage);
+    if (text.trim().isEmpty) throw ArgumentError('Empty recall passage');
+    final anchor = capture.anchor;
+    for (final item in existingItems) {
+      final saved = item.sourceAnchor;
+      if (saved != null &&
+          recallDatabaseKey(saved.sourceDatabaseId) ==
+              recallDatabaseKey(anchor.sourceDatabaseId) &&
+          saved.stableKey == anchor.stableKey &&
+          saved.bookCode == anchor.bookCode &&
+          saved.sourceTable == anchor.sourceTable &&
+          saved.sourceRowKey == anchor.sourceRowKey &&
+          item.memorizeLang == studyLanguage &&
+          item.memorizeText == text) {
+        return item; // Preserve schedule, history, annotations and audio.
+      }
+    }
+    final identity = jsonEncode([
+      recallDatabaseKey(anchor.sourceDatabaseId),
+      anchor.bookCode, anchor.sourceTable, anchor.sourceRowKey,
+      anchor.bookId, anchor.segmentId,
+      anchor.startOffset, anchor.endOffset, studyLanguage, text,
+    ]);
+    final paragraph = segment.paragraphNo;
     return LearnByHeartItem(
-      id: 'tipitaka-${capture.anchor.bookId}-${capture.anchor.segmentId}',
-      title: _title(
-        book,
-        segment,
-        capture.snapshot.translationLanguage,
-      ),
+      id: 'tipitaka-recall-${sha256.convert(utf8.encode(identity))}',
+      title: paragraph == null
+          ? book.displayTitle(studyLanguage)
+          : '${book.displayTitle(studyLanguage)} · § $paragraph',
       subtitle: 'Tipiṭaka · $bookName',
       category: RecitationCategory.sutta,
       paliText: segment.canonicalPaliText,
-      vietnameseText: segment.translationVi ??
-          segment.translationEn ??
-          translation,
+      vietnameseText: isPali ? capture.snapshot.translationText : text,
       sourceLang: 'pi',
-      targetLang: capture.snapshot.translationLanguage,
-      // Keep the established Pāli memorization flow when Pāli exists. A
-      // translation-only pack remains usable instead of creating an empty
-      // source-side exercise.
-      memorizeSide: hasPali ? MemorizeSide.source : MemorizeSide.target,
-      ttsLanguage: hasPali ? 'pi' : capture.snapshot.translationLanguage,
-      sourceAnchor: capture.anchor,
+      targetLang: isPali ? capture.snapshot.translationLanguage : studyLanguage,
+      memorizeSide: isPali && hasPali ? MemorizeSide.source : MemorizeSide.target,
+      ttsLanguage: studyLanguage,
+      sourceAnchor: anchor,
       contextSnapshot: capture.snapshot,
-      createdAt: now,
+      createdAt: DateTime.now(),
     );
-  }
-
-  String _title(
-    TipitakaBook book,
-    TipitakaSegment segment,
-    String languageCode,
-  ) {
-    final paragraph = segment.paragraphNo;
-    return paragraph == null
-        ? book.displayTitle(languageCode)
-        : '${book.displayTitle(languageCode)} · § $paragraph';
   }
 }

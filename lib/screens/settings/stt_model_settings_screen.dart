@@ -1670,7 +1670,8 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
               const SizedBox(height: 8),
               Text(
                 context.uiText(
-                  'Nguồn model: HuggingFace rhasspy/piper-voices '
+                  'Nguồn model: HuggingFace rhasspy/piper-voices, '
+                  'laonama/viet-pipertts và các repo cộng đồng khác '
                   '(k2-fsa bundle trước, HuggingFace sau).',
                 ),
                 style: TextStyle(fontSize: 11, color: Colors.grey[600]),

@@ -5,7 +5,7 @@ import 'package:in4up_stt/tts/piper_voice_catalog.dart';
 /// sát 2026-11-19) để test offline: mọi id trong catalog phải có thật. Các id
 /// từng có trong catalog cũ nhưng KHÔNG còn: ja_JP-tsuida-medium,
 /// th_TH-thai_female-medium, vi_VN-25hours_single-medium.
-const Set<String> _verifiedVoiceIds = {
+const Set<String> _rhasspyVoiceIds = {
   'vi_VN-vais1000-medium',
   'vi_VN-25hours_single-low',
   'vi_VN-vivos-x_low',
@@ -42,6 +42,24 @@ const Set<String> _verifiedVoiceIds = {
   'fa_IR-gyro-medium',
 };
 
+/// Giọng Tiếng Việt cộng đồng từ `laonama/viet-pipertts` (khảo sát trên
+/// https://huggingface.co/laonama/viet-pipertts/tree/main/vn, 2026-12). Mọi
+/// id ở đây phải khớp một file `<tên>.onnx` có thật trong thư mục `vn/`.
+const Set<String> _laonamaVietVoiceIds = {
+  'vi_VN-adam1',
+  'vi_VN-calmwoman3688',
+  'vi_VN-kinhphat',
+  'vi_VN-maiphuong',
+  'vi_VN-manhdung',
+  'vi_VN-minhthu',
+  'vi_VN-mytam2',
+  'vi_VN-ngochuyen',
+  'vi_VN-ngochuyennew',
+  'vi_VN-ngocngan3701',
+  'vi_VN-vunga',
+  'vi_VN-yannew',
+};
+
 void main() {
   test('priority languages are featured first', () {
     final featured = PiperVoiceCatalog.featured();
@@ -57,17 +75,28 @@ void main() {
         isFalse);
   });
 
-  test('ids are unique and match the verified HuggingFace voices.json', () {
+  test('ids are unique and match the verified HuggingFace voices', () {
     final ids = PiperVoiceCatalog.all.map((v) => v.id).toSet();
     expect(ids.length, PiperVoiceCatalog.all.length);
-    expect(ids.difference(_verifiedVoiceIds), isEmpty,
-        reason: 'Model không có thật trên piper-voices: '
-            '${ids.difference(_verifiedVoiceIds)}');
+    // Mỗi giọng phải thuộc đúng repo gốc của nó (rhasspy hoặc laonama).
+    for (final v in PiperVoiceCatalog.all) {
+      if (v.hfRepo == 'rhasspy/piper-voices') {
+        expect(_rhasspyVoiceIds.contains(v.id), isTrue,
+            reason: 'Model rhasspy không có thật trên piper-voices: ${v.id}');
+      } else if (v.hfRepo == 'laonama/viet-pipertts') {
+        expect(_laonamaVietVoiceIds.contains(v.id), isTrue,
+            reason: 'Model laonama không có thật trong viet-pipertts/vn: ${v.id}');
+      } else {
+        fail('Repo không được phép trong catalog: ${v.hfRepo}');
+      }
+    }
     for (final v in PiperVoiceCatalog.all) {
       expect(v.hfOnnxRel.endsWith('.onnx'), isTrue);
-      expect(v.hfOnnxUrl.contains('rhasspy/piper-voices'), isTrue);
+      expect(v.hfOnnxUrl,
+          startsWith('https://huggingface.co/${v.hfRepo}/resolve/main/'));
+      expect(v.hfOnnxUrl, contains(v.hfOnnxRel));
       expect(v.hfJsonUrl.endsWith('.onnx.json'), isTrue);
-      expect(v.hfSampleUrl, startsWith('https://huggingface.co/rhasspy/piper-voices/resolve/main/'));
+      expect(v.hfSampleUrl, startsWith('https://huggingface.co/${v.hfRepo}/resolve/main/'));
       expect(v.hfSampleUrl, endsWith('/samples/speaker_0.mp3'));
       expect(PiperVoiceCatalog.byId(v.id), same(v));
     }

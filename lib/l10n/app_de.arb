@@ -678,5 +678,12 @@
   "webOfflineDeleteTitle": "Web-Bundle löschen",
   "webOfflineEmpty": "Noch keine Web-Bundles. Tippen Sie auf „Aus Datei hinzufügen\", um ein .i4ubnd/.zip-Bundle zu importieren.",
   "webOfflineNoMatch": "Kein Web-Bundle entspricht diesem Suchbegriff.",
-  "webOfflineOpenFailed": "Web-Bundle konnte nicht geöffnet werden: {value0}"
+  "webOfflineOpenFailed": "Web-Bundle konnte nicht geöffnet werden: {value0}",
+  "mixed8020BackgroundFromTranslation": "Background is the translation",
+  "mixed8020FlipDirection": "Flip background and inserted words",
+  "mixed8020Hide": "Tap to hide original and translation.",
+  "mixed8020Reveal": "Tap to show original and translation.",
+  "mixed8020RevealKeywords": "Tap to show inserted words.",
+  "translationMixed": "Mix",
+  "translationMixedTooltip": "80/20 mix: 80% background + 20% inserted words"
 }

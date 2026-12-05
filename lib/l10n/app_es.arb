@@ -678,5 +678,12 @@
   "webOfflineDeleteTitle": "Eliminar paquete web",
   "webOfflineEmpty": "Aún no hay paquetes web. Toca «Añadir desde archivo» para importar un paquete .i4ubnd/.zip.",
   "webOfflineNoMatch": "Ningún paquete web coincide con esta palabra clave.",
-  "webOfflineOpenFailed": "No se pudo abrir el paquete web: {value0}"
+  "webOfflineOpenFailed": "No se pudo abrir el paquete web: {value0}",
+  "mixed8020BackgroundFromTranslation": "Background is the translation",
+  "mixed8020FlipDirection": "Flip background and inserted words",
+  "mixed8020Hide": "Tap to hide original and translation.",
+  "mixed8020Reveal": "Tap to show original and translation.",
+  "mixed8020RevealKeywords": "Tap to show inserted words.",
+  "translationMixed": "Mix",
+  "translationMixedTooltip": "80/20 mix: 80% background + 20% inserted words"
 }

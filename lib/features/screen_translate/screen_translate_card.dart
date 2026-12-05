@@ -26,6 +26,7 @@
 // (quy tắc vàng #5).
 
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -452,6 +453,30 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
                   ),
               ],
             ),
+            // GLASS-TAB-003 #2 — "Chỉ có trên Android" một mình là ngõ cụt.
+            // Người dùng Desktop/Web thấy nhãn đó rồi hết đường: không biết
+            // có cách nào khác không. Thêm khối thay thế ngay dưới nhãn.
+            if (androidOnly) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppSurfaceTone.elevated,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  kIsWeb
+                      ? context.uiText(
+                          'Trên Web: chụp vùng màn hình rồi dán ảnh vào màn Dịch — cùng pipeline OCR + dịch, chỉ khác cách đưa ảnh vào.')
+                      : context.uiText(
+                          'Trên Desktop: mở cửa sổ In4Up và ghim luôn trên cùng (trên Windows dùng PowerToys Always on Top, Win+Ctrl+T), rồi dùng Dịch với ảnh chụp vùng màn hình. Bong bóng nổi hệ thống cần quyền overlay riêng của từng hệ điều hành — chưa có trong bản này.'),
+                  style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                      height: 1.4),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             // SETTINGS-UI-COMPACT-001: đoạn mô tả dài → 1 dòng có icon để
             // mắt bắt nhanh "cái này làm gì", phần chi tiết vẫn đọc được.

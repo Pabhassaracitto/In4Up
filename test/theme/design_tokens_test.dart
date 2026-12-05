@@ -49,13 +49,28 @@ void main() {
       expect(DesignTokens.accent.color, AppColors.jade);
     });
 
-    test('accent yếu (listen/danger) không được làm CHỮ ở bậc nền cao nhất', () {
-      // Đo được: accentListen 3.49:1, danger 4.32:1 — chỉ đủ cho icon/viền.
-      // Test ghi lại phát hiện này thay vì im lặng coi là đạt.
-      final worst = DesignTokens.surfaceOverlay.color;
-      expect(const TokenColor(AppColors.accentListen).contrastWith(worst),
-          lessThan(4.5));
-      expect(const TokenColor(AppColors.danger).contrastWith(worst), lessThan(4.5));
+    test('accent yếu không bị làm CHỮ khi chưa đủ AA', () {
+      // Lịch sử: test này từng KHẲNG ĐỊNH accentListen chỉ 3.49:1 và danger
+      // 4.32:1 trên bậc nền cao nhất — tức là biến một lỗi thành hợp đồng.
+      // Hệ quả: không ai nâng được accentListen lên AA mà không làm đỏ CI.
+      //
+      // GLASS-TAB-003 đã đưa accentListen về bảng tab (#A886E1): 5.14:1 trên
+      // surfaceOverlay — ĐẠT AA cho chữ. Giờ ràng buộc đúng là: accent nào
+      // CHƯA đủ 4.5 thì không được dùng làm chữ, KHÔNG phải "phải ở dưới 4.5".
+      expect(
+          const TokenColor(AppColors.accentListen)
+              .contrastWith(DesignTokens.surfaceOverlay.color),
+          greaterThanOrEqualTo(4.5),
+          reason: 'accentListen phải đạt AA — đợt GLASS-TAB-003 đã nâng nó');
+
+      // danger: CÒN dưới AA (4.32:1) và điều đó đã pin ở
+      // tab_harmony_no_shout_test.dart, nơi ghi rõ điều kiện gỡ pin: khi nào
+      // danger đạt 4.5 thì gỡ cả hai. Ở đây chỉ khẳng định nó không rơi
+      // xuống dưới 3:1 (mất khả năng làm icon).
+      expect(
+          const TokenColor(AppColors.danger)
+              .contrastWith(DesignTokens.surfaceOverlay.color),
+          greaterThanOrEqualTo(3.0));
     });
   });
 

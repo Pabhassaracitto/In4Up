@@ -860,7 +860,7 @@ window.getSelection()?.toString() || '';
     'width: 48px',
     'height: 48px',
     'border-radius: 50%',
-    'background: #6C63FF',
+    'background: #419DE2',
     'display: flex',
     'align-items: center',
     'justify-content: center',

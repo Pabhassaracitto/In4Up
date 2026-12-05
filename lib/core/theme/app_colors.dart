@@ -53,13 +53,36 @@ abstract final class AppColors {
   static const Color gold = Color(0xFFF4C95D);
 
   // ── Semantic Workspace Accents ─────────────────────────────────────────
-  static const Color accentPrimary = Color(0xFF6C63FF);
-  static const Color accentListen = Color(0xFF6C63FF);
-  static const Color accentSpeak = Color(0xFFB388FF);
-  static const Color accentRead = Color(0xFF2196F3);
-  static const Color accentWrite = Color(0xFF26C6DA);
-  static const Color accentUnderstand = Color(0xFFFFB300);
-  static const Color accentRemember = Color(0xFF4CAF50);
+  //
+  // GLASS-TAB-003 #32 — nhóm này TRƯỚC ĐÂY là bảng màu Material gốc
+  // (`#6C63FF` indigo, `#B388FF` purple-A, `#2196F3` blue, `#26C6DA` cyan,
+  // `#FFB300` amber, `#4CAF50` green) — đúng nhóm "xanh còn sót từ đợt đổi
+  // màu cũ". Ba vấn đề đo được:
+  //
+  // 1. **Trượt AA.** `accentPrimary #6C63FF` chỉ 3.49:1 trên `surfaceModal`
+  //    và 3.08:1 trên card của mức nền "Nhẹ" — dưới 4.5 cho chữ.
+  // 2. **Trỗi vào bảng tab.** `accentUnderstand #FFB300` có hue 77.9°, chỉ
+  //    cách tab Hiểu `#C38D17` (80.1°) **2.1°** với chroma tương đương: trong
+  //    tab Hiểu, màu accent KHÔNG phân biệt được với màu tab — đúng kiểu
+  //    trỗi tệ nhất (không xấu, mà MẤT TÍN HIỆU). `accentRemember #4CAF50`
+  //    cách tab Nhớ 5.7°, `accentRead #2196F3` cách tab Đọc 4.2°.
+  // 3. **Xanh lạc quẻ.** Hue 279.8° / 298.7° / 208.3° không có trong ngôn
+  //    ngữ màu của Sara.
+  //
+  // Nay cả sáu TRỎ VỀ MÀU TAB cùng tên. Không phải "màu mới": tab đã là hệ
+  // accent duy nhất đúng, nên accent thứ cấp trong tab đó phải CHÍNH LÀ màu
+  // tab. Đo lại trên cả ba mức nền: 4.52:1 – 7.00:1, không chỗ nào dưới AA.
+  //
+  // Giữ dạng `AppColors.accentX` (không xoá) vì 95 chỗ đang dùng; chỉ đổi
+  // giá trị. `accentListen`/`accentSpeak` gộp về tab Nghe: trước đây chúng
+  // là hai màu tím khác nhau cho cùng một khái niệm.
+  static const Color accentPrimary = Color(0xFF419DE2); // = tab Đọc
+  static const Color accentListen = Color(0xFFA886E1); // = tab Nghe
+  static const Color accentSpeak = Color(0xFFA886E1); // = tab Nghe
+  static const Color accentRead = Color(0xFF419DE2); // = tab Đọc
+  static const Color accentWrite = Color(0xFF14A9CA); // = success (lam ngọc)
+  static const Color accentUnderstand = Color(0xFFC38D17); // = tab Hiểu
+  static const Color accentRemember = Color(0xFF4BA964); // = tab Nhớ
 
   // ── Status & Feedback ──────────────────────────────────────────────────
   //

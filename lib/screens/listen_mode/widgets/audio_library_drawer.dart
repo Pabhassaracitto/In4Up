@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
@@ -55,7 +56,9 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
       elevation: 0,
       child: AppGlassDrawerSurface(
         isLeft: widget.isLeft,
-        width: MediaQuery.of(context).size.width * 0.82,
+        // GLASS-TAB-003 — 0.82 × màn hình thành 1574pt trên window 1920pt.
+        // Helper chặn trần 420pt để drawer không phủ kín màn rộng.
+        width: AppSpacing.drawerWidthFor(MediaQuery.sizeOf(context).width),
         child: SafeArea(
           child: Column(
             children: [
@@ -383,7 +386,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                         dense: true,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                         selected: isCurrent,
-                        selectedTileColor: const Color(0x266C63FF),
+                        selectedTileColor: Color(0x26A886E1),
                         leading: isCurrent
                             ? const Icon(Icons.graphic_eq, color: Color(0xFF9D96FF))
                             : isFailed

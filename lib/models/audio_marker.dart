@@ -70,7 +70,7 @@ class AudioMarker {
           ? Duration(milliseconds: json['endTime'])
           : null,
       label: json['label'] ?? '',
-      color: Color(json['color'] ?? 0xFF6C63FF),
+      color: Color(json['color'] ?? 0xFF419DE2),
       type: MarkerType.values.firstWhere(
             (e) => e.name == json['type'],
         orElse: () => MarkerType.point,

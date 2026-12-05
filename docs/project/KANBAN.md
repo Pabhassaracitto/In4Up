@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**280 card** — 🔨 **115** đang làm · 📋 **21** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **140** đã xong.
+**281 card** — 🔨 **115** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **140** đã xong.
 Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (96) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -226,8 +226,9 @@ Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **CABIN-BG-RESUME-001** — Cabin «Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT…
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 
-### 📋 Đề xuất (chưa nhận) (21)
+### 📋 Đề xuất (chưa nhận) (22)
 
+- **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
 - **DHRM-002** — Pháp thoại Drive (P2/P3): tải bền vững (audio_imports/dharma/) + sync chỉ mục + stream bằng header, dọn 13…
 - **DHRM-003** — Pháp thoại Drive (P4): "lời vàng" → SoundMark(quote) + MemoryItem (mở lại đúng timestamp)
@@ -271,6 +272,7 @@ TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| NARROW-OVERFLOW-001 | Khung hẹp 400 dp: shell **tràn ngang 108 px** (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học shell | 📋 proposed — đo được bằng `test/theme/shell_side_rail_layout_test.dart` (test compact); chưa xác định widget nào | Đo 2026-12-05 trong CI `App Analyze` run `47524937180` job `analyze-and-locale-test`; nghi `WorkspaceModeBar` (`menuBreakpoint: 360`) hoặc header Home |
 | WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | 🔨 doing — sửa `main_shell`, test pin `shell_side_rail_layout_test.dart`; chờ CI 4 nền tảng + **nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
 | ISSUE-TRACKER-001 | Bỏ Linear khỏi đường găng: **GitHub Issues là cửa vào, KANBAN.md là sổ cái** + mục lục trạng thái tự sinh có cổng CI | 🔨 doing — ADR-0087/0088 + nhãn + issue template + `tool/kanban_index.py` xong; CI 🟢 `47522591208` (bước `Check KANBAN status index` success); chờ owner nghiệm thu cách dùng | ADR-0087, ADR-0088; `tool/kanban_index.py`; `.github/ISSUE_TEMPLATE/`; Linear chặn 7 lần *usage limit exceeded* (250 issue free / 2 team) |
 | ISSUE-TRACKER-002 | Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối `GitHub #n` hai chiều | 🔨 doing — đóng + nối xong 2026-08-21; chờ owner xác nhận không còn issue mồ côi | `gh issue close` kèm link card; không tạo card trùng |
@@ -11731,3 +11733,16 @@ rename class công khai vì private identifier là library-scoped:
 - **Bài học:** thêm file test mà không sửa `app_analyze.yml` = thêm 0 cổng. Đây là lần thứ hai kiểu này suýt lọt (xem `Docs guard` của 1.32.0).
 - **Lịch sử:**
   - 2026-12-05 | created→doing | agent `arena/01a0251e-in4up` (owner báo) | `main_shell` rail → `Row` trong `body`; `bottomNavigationBar: null` ở `large`; + test hình học; bump `1.36.1+41`
+
+### NARROW-OVERFLOW-001 — (2026-12-05) Khung hẹp 400 dp tràn ngang 108 px (phát hiện nhờ test hình học shell)
+- **Trạng thái:** 📋 proposed — **đo được, chưa xác định widget nào gây tràn**
+- **Nguồn:** phát hiện trong lúc làm `WIN-SHELL-001`. Test đối chứng ở 400×800 dựng `MainShell` thật rồi gọi `tester.takeException()`; CI trả:
+  `A RenderFlex overflowed by 108 pixels on the right.` (run **47524937180**, job `analyze-and-locale-test`).
+- **Vì sao KHÔNG phải do bản sửa `WIN-SHELL-001`:** rail chỉ bật khi `width >= 1024 pt`. Ở 400 pt, đường code y hệt **1.34.0** (chưa có rail). Tức đây là nợ cũ, chỉ là **trước đây không có test nào dựng shell ở khung hẹp** nên không ai thấy.
+- **Vì sao vẫn ghi thành card (không bỏ qua):** tràn ngang ở 400 dp nghĩa là trên điện thoại thật (360–430 dp) có thể có dải vàng/đen hoặc nội dung bị đẩy ra ngoài. Chưa ai báo trên Android, nên **chưa kết luận** là lỗi người dùng thấy — nhưng phải xác định.
+- **Hướng nghi (chưa xác nhận):**
+  1. `WorkspaceModeBar` có `menuBreakpoint: 360` ⇒ ở 400 pt nó **hiện** thanh đầy đủ; nếu tổng bề rộng các chip > 400 pt thì tràn. Thử nâng ngưỡng hoặc cho thanh cuộn ngang.
+  2. Header Home (hàng chip mở nhanh) — cùng kiểu: `Row` không `Flexible`.
+- **Test đang pin nợ này:** `test/theme/shell_side_rail_layout_test.dart` (test `compact window`) — assert rằng exception **là** overflow. Khi sửa xong, assert đó đỏ ⇒ buộc đóng card và xoá pin (không để assert lỏng nằm lại).
+- **Lịch sử:**
+  - 2026-12-05 | created→proposed | agent `arena/01a0251e-in4up` | đo từ CI run `47524937180`; pin bằng test thay vì bỏ qua

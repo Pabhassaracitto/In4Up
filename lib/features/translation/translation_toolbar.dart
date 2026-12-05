@@ -17,6 +17,7 @@ import 'engines/deeplx_engine.dart';
 import 'engines/hymt_engine.dart';
 import 'engines/mlkit_engine.dart';
 import 'glossary/glossary_sheet.dart';
+import 'mixed_language_8020.dart';
 import 'mlkit_pack_catalog.dart';
 import 'mlkit_pack_downloads.dart';
 import 'role_swap_controls.dart';
@@ -159,6 +160,12 @@ class TranslationToolbar extends StatelessWidget {
                       primaryColor: primaryColor,
                       onChanged: textProvider.setTranslationDisplayMode,
                     );
+                    // I4U-20-80: chiều nền của Trộn 80/20 (chỉ hiện khi đang
+                    // ở chế độ này).
+                    final mixedDirectionButton = displayMode ==
+                            TranslationDisplayMode.mixed8020
+                        ? Mixed8020DirectionButton(primaryColor: primaryColor)
+                        : null;
 
                     if (constraints.maxWidth < 560) {
                       return Column(
@@ -180,6 +187,10 @@ class TranslationToolbar extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   layoutSelector,
+                                  if (mixedDirectionButton != null) ...[
+                                    const SizedBox(width: 4),
+                                    mixedDirectionButton!,
+                                  ],
                                   blurButton,
                                   roleSwapButton,
                                 ],
@@ -198,6 +209,10 @@ class TranslationToolbar extends StatelessWidget {
                         if (hasTranslations) ...[
                           const Spacer(),
                           layoutSelector,
+                          if (mixedDirectionButton != null) ...[
+                            const SizedBox(width: 4),
+                            mixedDirectionButton!,
+                          ],
                           blurButton,
                           roleSwapButton,
                         ] else
@@ -1690,7 +1705,42 @@ class _LayoutSelector extends StatelessWidget {
             isSelected: displayMode == TranslationDisplayMode.sideBySide,
             color: primaryColor,
             onTap: () => onChanged(TranslationDisplayMode.sideBySide)),
+        const SizedBox(width: 4),
+        Tooltip(
+          message: context.uiText(
+            'Trộn 80/20: nền 80% + từ chèn 20%',
+          ),
+          child: _ModeChip(
+            icon: Icons.mixture_light_outlined,
+            label: context.uiText('Trộn'),
+            isSelected: displayMode == TranslationDisplayMode.mixed8020,
+            color: primaryColor,
+            onTap: () => onChanged(TranslationDisplayMode.mixed8020),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+/// I4U-20-80 — nút đảo chiều Trộn 80/20: nền = bản dịch ↔ nền = văn bản gốc.
+/// Chỉ hiện khi đang ở chế độ Trộn 80/20 (xem [_LayoutSelector]).
+class Mixed8020DirectionButton extends StatelessWidget {
+  final Color primaryColor;
+
+  const Mixed8020DirectionButton({super.key, required this.primaryColor});
+
+  @override
+  Widget build(BuildContext context) {
+    final tp = context.watch<TextProvider>();
+    return IconButton(
+      key: const Key('translation-mixed-8020-direction-button'),
+      tooltip: context.uiText('Đổi chiều nền và từ chèn'),
+      isSelected: tp.mixed8020Inverse,
+      onPressed: () => tp.setMixed8020Inverse(!tp.mixed8020Inverse),
+      icon: const Icon(Icons.arrow_left_right),
+      color: tp.mixed8020Inverse ? primaryColor : Colors.grey,
+      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -1747,6 +1797,13 @@ class TranslationLineDisplay extends StatelessWidget {
   final bool blurTranslation;
   final AppLanguage? targetLanguage;
 
+  /// I4U-20-80 — chiều nền của chế độ Trộn 80/20 (false = nền là văn bản
+  /// gốc, chèn từ bản dịch; true = nền là bản dịch, chèn từ văn bản gốc).
+  final bool mixed8020Inverse;
+
+  /// Màu tô các từ khóa đã chèn trong chế độ Trộn 80/20 (mặc định jade).
+  final Color? mixedKeywordColor;
+
   const TranslationLineDisplay({
     super.key,
     required this.originalText,
@@ -1757,6 +1814,8 @@ class TranslationLineDisplay extends StatelessWidget {
     this.textAlign,
     this.blurTranslation = false,
     this.targetLanguage,
+    this.mixed8020Inverse = false,
+    this.mixedKeywordColor,
   });
 
   @override
@@ -1765,6 +1824,20 @@ class TranslationLineDisplay extends StatelessWidget {
     final targetLanguage = this.targetLanguage ?? TranslationService().targetLanguage;
 
     if (displayMode == TranslationDisplayMode.hidden) return originalWidget;
+
+    if (displayMode == TranslationDisplayMode.mixed8020) {
+      return _MixedTranslationText(
+        originalText: originalText,
+        translatedText: translatedText,
+        inverse: mixed8020Inverse,
+        blurTranslation: blurTranslation,
+        originalWidget: originalWidget,
+        keywordColor: mixedKeywordColor ?? AppColors.jade,
+        translationStyle: translationStyle,
+        textAlign: textAlign,
+        targetLanguage: targetLanguage,
+      );
+    }
 
     if (displayMode == TranslationDisplayMode.stackedBelow) {
       return Column(
@@ -1903,6 +1976,161 @@ class _TranslationTextState extends State<_TranslationText> {
   }
 }
 
+
+/// I4U-20-80 — hiển thị dòng trộn 80/20.
+///
+/// Trình bày: dòng trộn là nội dung chính, các từ khóa của ngôn ngữ mới được
+/// tô màu nổi bật; chạm dòng để hiện nguyên bản + bản dịch phía dưới (kiểu
+/// "bật – tắt" như làm mờ bản dịch) — theo phương pháp "quen thuộc lây cho
+/// xa lạ": ý nghĩa, âm thanh và chữ viết của từ mới xuất hiện cùng ngữ cảnh
+/// nhiều lần.
+class _MixedTranslationText extends StatefulWidget {
+  final String originalText;
+  final String? translatedText;
+  final bool inverse;
+  final bool blurTranslation;
+  final Widget originalWidget;
+  final Color keywordColor;
+  final TextStyle? translationStyle;
+  final TextAlign? textAlign;
+  final AppLanguage targetLanguage;
+
+  const _MixedTranslationText({
+    required this.originalText,
+    required this.translatedText,
+    required this.inverse,
+    required this.blurTranslation,
+    required this.originalWidget,
+    required this.keywordColor,
+    this.translationStyle,
+    this.textAlign,
+    required this.targetLanguage,
+  });
+
+  @override
+  State<_MixedTranslationText> createState() => _MixedTranslationTextState();
+}
+
+class _MixedTranslationTextState extends State<_MixedTranslationText> {
+  bool _revealed = false;
+
+  @override
+  void didUpdateWidget(covariant _MixedTranslationText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Thay đổi nguồn hoặc chiều ⇒ bỏ trạng thái bật đã cũ.
+    if (oldWidget.originalText != widget.originalText ||
+        oldWidget.translatedText != widget.translatedText ||
+        oldWidget.inverse != widget.inverse) {
+      _revealed = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final background = widget.inverse ? widget.translatedText : widget.originalText;
+    final inserted = widget.inverse ? widget.originalText : widget.translatedText;
+
+    final bg = background?.trim() ?? '';
+    final ins = inserted?.trim() ?? '';
+    if (bg.isEmpty || ins.isEmpty) return widget.originalWidget;
+
+    final result = buildMixed8020(bg, ins);
+    if (!result.hasKeywords) return widget.originalWidget;
+
+    final baseStyle = TextStyle(
+      fontSize: 15,
+      color: Colors.white,
+      height: 1.5,
+    );
+    final keywordStyle = baseStyle.copyWith(
+      color: widget.keywordColor,
+      fontWeight: FontWeight.w700,
+    );
+    // Làm mờ bản dịch ⇒ từ chèn cũng mờ theo (chế độ ôn: chỉ nền, không
+    // xem từ mới), chạm để hiện lại.
+    final blurredKeywordStyle = baseStyle.copyWith(
+      color: widget.keywordColor.withValues(alpha: 0.35),
+      fontWeight: FontWeight.w700,
+      shadows: const [
+        Shadow(color: Colors.white70, blurRadius: 7),
+        Shadow(color: Colors.white70, blurRadius: 7),
+      ],
+    );
+
+    final children = <InlineSpan>[];
+    var cursor = 0;
+    for (final span in result.keywords) {
+      if (span.start > cursor) {
+        children.add(TextSpan(
+          text: result.text.substring(cursor, span.start),
+          style: baseStyle,
+        ));
+      }
+      children.add(TextSpan(
+        text: result.text.substring(span.start, span.end),
+        style: widget.blurTranslation ? blurredKeywordStyle : keywordStyle,
+      ));
+      cursor = span.end;
+    }
+    if (cursor < result.text.length) {
+      children.add(TextSpan(
+        text: result.text.substring(cursor),
+        style: baseStyle,
+      ));
+    }
+
+    final mixedView = InkWell(
+      onTap: () => setState(() => _revealed = !_revealed),
+      child: Text.rich(
+        TextSpan(children: children, style: baseStyle),
+        textAlign: widget.textAlign,
+      ),
+    );
+
+    if (!_revealed) {
+      return Semantics(
+        button: true,
+        label: context.uiText(
+          widget.blurTranslation
+              ? 'Bấm để hiện từ chèn.'
+              : 'Bấm để hiện nguyên bản và bản dịch.',
+        ),
+        child: widget.blurTranslation
+            ? ExcludeSemantics(child: mixedView)
+            : mixedView,
+      );
+    }
+
+    // Đã bật: dòng trộn + nguyên bản + bản dịch cùng hiện (lặp lại nhiều
+    // lần theo phương pháp «quen thuộc lây cho xa lạ»); chạm dòng trộn để
+    // thu lại.
+    final revealedMixedView = Semantics(
+      button: true,
+      label: context.uiText('Bấm để ẩn nguyên bản và bản dịch.'),
+      child: mixedView,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        revealedMixedView,
+        const SizedBox(height: 6),
+        widget.originalWidget,
+        if (widget.translatedText != null &&
+            widget.translatedText!.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _TranslationText(
+            text: widget.translatedText!,
+            blurred: widget.blurTranslation,
+            language: widget.targetLanguage,
+            style: widget.translationStyle,
+            textAlign: widget.textAlign,
+          ),
+        ],
+      ],
+    );
+  }
+}
 
 /// Nhãn nhỏ trong khối "Engine đang hiện hành" (trạng thái thật, không phải
 /// nút bấm) — tách ra để ba dòng trạng thái không phải lặp code trang trí.

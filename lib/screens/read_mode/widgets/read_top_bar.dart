@@ -289,6 +289,7 @@ class ReadTopBar extends StatelessWidget {
                     TranslationDisplayMode.hidden: 'Ẩn',
                     TranslationDisplayMode.stackedBelow: 'Dưới',
                     TranslationDisplayMode.sideBySide: 'Cột',
+                    TranslationDisplayMode.mixed8020: 'Trộn',
                   }.entries)
                     ChoiceChip(
                       label: Text(context.uiText(entry.value)),
@@ -303,6 +304,16 @@ class ReadTopBar extends StatelessWidget {
                   onChanged: tp.translationDisplayMode == TranslationDisplayMode.hidden
                       ? null : tp.setBlurTranslations,
                 ),
+                if (tp.translationDisplayMode ==
+                    TranslationDisplayMode.mixed8020)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      context.uiText('Nền là bản dịch'),
+                    ),
+                    value: tp.mixed8020Inverse,
+                    onChanged: tp.setMixed8020Inverse,
+                  ),
                 const SizedBox(height: 8),
                 Text(context.uiText('Phiên âm / IPA')),
                 Wrap(spacing: 8, children: [

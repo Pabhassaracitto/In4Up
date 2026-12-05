@@ -31,6 +31,32 @@ mixin TranslationMixin on ChangeNotifier {
   bool _blurTranslations = false;
   bool get blurTranslations => _blurTranslations;
 
+  /// I4U-20-80 — chiều của chế độ Trộn 80/20.
+  /// false: nền = văn bản gốc, chèn từ bản dịch («nền 80 Việt, chính 20 Anh»).
+  /// true: nền = bản dịch, chèn từ văn bản gốc («nền 80 Anh, chính 20 Việt»).
+  bool _mixed8020Inverse = false;
+  bool get mixed8020Inverse => _mixed8020Inverse;
+
+  void setMixed8020Inverse(bool value) {
+    if (_mixed8020Inverse == value) return;
+    _mixed8020Inverse = value;
+    final storage = StorageService();
+    if (storage.isInitialized) {
+      unawaited(storage.saveSetting('read_mixed_8020_inverse', value));
+    }
+    notifyListeners();
+  }
+
+  void restoreMixed8020Inverse() {
+    final storage = StorageService();
+    if (storage.isInitialized) {
+      _mixed8020Inverse = storage.getSetting<bool>(
+              'read_mixed_8020_inverse',
+              defaultValue: false) ??
+          false;
+    }
+  }
+
   void setBlurTranslations(bool value) {
     if (_blurTranslations == value) return;
     _blurTranslations = value;
@@ -605,6 +631,9 @@ mixin TranslationMixin on ChangeNotifier {
         _translationDisplayMode = TranslationDisplayMode.sideBySide;
         break;
       case TranslationDisplayMode.sideBySide:
+        _translationDisplayMode = TranslationDisplayMode.mixed8020;
+        break;
+      case TranslationDisplayMode.mixed8020:
         _translationDisplayMode = TranslationDisplayMode.hidden;
         break;
     }

@@ -295,6 +295,10 @@ class TextLineWidget extends StatelessWidget {
               blurTranslation: context.watch<TextProvider>().blurTranslations,
               originalWidget: _buildTextContent(context, data, index),
               textAlign: data.textAlign,
+              // I4U-20-80: chiều nền của Trộn 80/20 + màu từ chèn.
+              mixed8020Inverse:
+                  context.watch<TextProvider>().mixed8020Inverse,
+              mixedKeywordColor: TabPalette.read.color,
               // Ghost VI: khi đang phát ngôn ngữ nguồn, dòng bản dịch mờ đi nhưng vẫn đọc được
               // Trước đây alpha 0.15 quá mờ khiến user tưởng bản dịch biến mất
               translationStyle: TextStyle(

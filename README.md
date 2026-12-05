@@ -9,11 +9,11 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **282** rows; **142** done, **114** in flight, **22** proposed, **4** blocked (**98** cards await on-device acceptance).
-- **1079** Dart files; **441,579** lines in `lib/`; **528** `*_test.dart` files.
-- **109** ADR files; **59** PLAN entries; **26** ARB catalogues; **649** message keys.
-- **30** self-contained domain modules; **637 files** in features; **7,697** lines native; 17 workflows.
-- Roadmap: **114** cards in flight; CI/review/device gates remain per card.
+- Kanban: **283** rows; **142** done, **115** in flight, **22** proposed, **4** blocked (**98** cards await on-device acceptance).
+- **1080** Dart files; **442,487** lines in `lib/`; **531** `*_test.dart` files.
+- **110** ADR files; **59** PLAN entries; **26** ARB catalogues; **656** message keys.
+- **30** self-contained domain modules; **638 files** in features; **7,697** lines native; 17 workflows.
+- Roadmap: **115** cards in flight; CI/review/device gates remain per card.
 
 
 ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto language-ID code/CI ready; device QA and OCR follow-ups remain open.
@@ -91,7 +91,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Accepted plans | **58** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Code size | **1079** Dart files · **441,612** lines in `lib/` · **529** `*_test.dart` files |
 | Hand-written native code | **7,697** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
-| UI locales | **26** ARB catalogues · **649** message keys in `app_en.arb` |
+| UI locales | **26** ARB catalogues · **656** message keys in `app_en.arb` |
 | CI oracles (17 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget) |
 | Known blockers | None for **building**; several cards wait on the owner's **on-device acceptance** (each Kanban card lists its own) |
 
@@ -449,7 +449,7 @@ flowchart TB
 | `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **39 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **16 files** |
 | `lib/core/` | Language catalogue (26 locales), responsive system, i18n runtime — **30 files** |
-| `lib/l10n/` | 26 ARB catalogues × **649** keys + generated localisations |
+| `lib/l10n/` | 26 ARB catalogues × **656** keys + generated localisations |
 | `lib/ffi/`, `lib/native/`, `native/` | UltraTimeStretch bindings and C++ sources (**protected**) · **429,302** lines hand-written C/C++ |
 | `packages/` | `in4up_core`, `in4up_stt`, `in4up_ai` — plus two legacy `vipsound_*` packages excluded from analysis |
 | `third_party/` | Submodules `llama.cpp` and `audio.cpp` (checked out by CI before native builds) |

@@ -29,21 +29,34 @@ import '../engines/tts_engine.dart';
 import '../piper_voice_prefs.dart';
 import '../tts_service.dart';
 import '../vieneu_render/vieneu_render_screen.dart';
+import 'vieneu_pack_card.dart';
 import 'vieneu_speed_panel.dart';
 import 'package:provider/provider.dart' show Provider;
 import '../../../providers/text_provider.dart';
 import '../../../services/saf_model_folder_service.dart';
 import '../tts_settings.dart';
 
-/// PSRC-187 (audit 1.27.0) — câu báo khi bản cài KHÔNG đóng gói thư viện
-/// native của VieNeu-TTS (`libvieneu_tts`): model đã import cũng chưa đọc được
-/// và `TtsService` sẽ chuyển sang engine kế tiếp. Trước đây màn này chỉ hiện
-/// "Đã có model" nên người dùng tưởng VieNeu đang được dùng.
+/// PSRC-187 (audit 1.27.0) — câu báo khi KHÔNG nạp được thư viện native của
+/// VieNeu-TTS: model đã import cũng chưa đọc được và `TtsService` sẽ chuyển
+/// sang engine kế tiếp. Trước đây màn này chỉ hiện "Đã có model" nên người
+/// dùng tưởng VieNeu đang được dùng.
+///
+/// PSRC-VIENEU-WIN · ADR-0091: tách hai trường hợp. Câu cũ "Bản cài này chưa
+/// kèm engine…" hiện cả trên Windows — nơi lẽ ra phải có engine — nên người
+/// dùng tưởng tải nhầm bản. Nay Android arm64 + Windows x64 ĐÓNG GÓI engine
+/// (CI chặn phát hành thiếu lib) ⇒ thiếu = bản cài hỏng; nền tảng khác ⇒ chưa
+/// hỗ trợ, chỉ đường sang Piper/Edge.
 ///
 /// Là hằng số để test khoá đúng chuỗi này vào bảng dịch (rule #5).
 const String kVieneuNativeMissingNotice =
-    'Bản cài này chưa kèm engine VieNeu-TTS nên model đã import chưa đọc '
-    'được. Khi VieNeu được ưu tiên, app sẽ đọc bằng nguồn phát kế tiếp.';
+    'Không nạp được engine VieNeu-TTS đi kèm bản cài — cài lại bản phát hành '
+    'chính thức. Trong lúc đó, khi VieNeu được ưu tiên, app đọc bằng nguồn '
+    'phát kế tiếp.';
+
+/// Câu báo trên nền tảng không đóng gói engine VieNeu (Linux, macOS, iOS).
+const String kVieneuUnsupportedPlatformNotice =
+    'VieNeu-TTS chỉ có trên Android (arm64) và Windows (x64). Trên nền tảng '
+    'này app đọc bằng Piper (ngoại tuyến) hoặc Edge (trực tuyến).';
 
 /// Widget cài đặt TTS - nhúng vào Settings sheet hiện có
 class TtsSettingsSection extends StatefulWidget {
@@ -76,8 +89,9 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
     AiProviderStore.instance.ensureLoaded();
   }
 
-  /// PSRC-VIENEU-RENDER: tạo bản đọc cho văn bản đang mở ở tab Đọc. Chưa mở
-  /// văn bản nào ⇒ hướng dẫn nhẹ nhàng thay vì mở màn rỗng.
+  /// PSRC-VIENEU-RENDER · ADR-0091: Cài đặt chỉ còn LIÊN KẾT tới «Tạo bản
+  /// đọc» (lối vào chính ở ngăn «Đọc» của tab Đọc và chip ở tab Nghe). Có văn
+  /// bản đang mở ⇒ dùng nó; chưa có ⇒ màn cho dán văn bản.
   void _openVieneuRender() {
     TextProvider? provider;
     try {
@@ -85,21 +99,11 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
     } catch (_) {
       provider = null; // màn cài đặt mở ngoài cây Provider (test/desktop)
     }
-    if (provider == null || provider.lines.isEmpty) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            context.uiText('Mở một văn bản ở tab Đọc trước, rồi bấm «Tạo bản đọc».'),
-          ),
-        ),
-      );
-      return;
-    }
+    final lines = provider?.lines ?? const [];
     openVieneuRenderScreen(
       context,
-      text: provider.lines.map((line) => line.content).join('\n'),
-      title: provider.currentDocument?.title,
+      text: lines.map((line) => line.content).join('\n'),
+      title: lines.isEmpty ? null : provider?.currentDocument?.title,
     );
   }
 
@@ -2652,7 +2656,10 @@ class _VieneuModelImportSectionState
           args: <String>[
             modelPath.isEmpty ? '$voices' : p.basename(modelPath),
           ],
-          blockerKey: vieneuEngineBlockerMessage(blocker),
+          blockerKey: vieneuEngineBlockerMessage(
+            blocker,
+            engineShipsOnPlatform: VieneuTtsCore.engineShipsOnThisPlatform,
+          ),
         );
       } else {
         _status = modelPath.isEmpty
@@ -2814,7 +2821,9 @@ class _VieneuModelImportSectionState
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    context.uiText(kVieneuNativeMissingNotice),
+                    context.uiText(VieneuTtsCore.engineShipsOnThisPlatform
+                        ? kVieneuNativeMissingNotice
+                        : kVieneuUnsupportedPlatformNotice),
                     style: TextStyle(fontSize: 11, color: Colors.orange[200]),
                   ),
                 ),
@@ -2841,6 +2850,14 @@ class _VieneuModelImportSectionState
             ],
           ),
         const SizedBox(height: 8),
+        // PSRC-VIENEU-PACK · ADR-0091 — cài TRỌN gói tiếng Việt (model +
+        // giọng mặc định + từ điển) một chạm, có xác nhận dung lượng. Thẻ tự
+        // ẩn khi nền tảng không có engine (đã có thông báo ở trên) hoặc đủ gói.
+        if (_nativeBundled == true)
+          VieneuPackCard(
+            key: const Key('settings-vieneu-pack'),
+            onInstalled: _checkAllModels,
+          ),
         // ── CHỌN BIẾN THỂ MÔ HÌNH (GIAI ĐOẠN 3) ──
         Text(
           context.uiText('Phiên bản mô hình'),

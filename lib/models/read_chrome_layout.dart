@@ -117,10 +117,10 @@ bool _boolFrom(Object? value, bool fallback) =>
 /// xin phép phân phối riêng. Sẽ thêm khi thật sự có asset, thay vì để một
 /// lựa chọn "chết" trong menu.
 enum ReadFontFamily {
-  /// Font hệ thống (Roboto/SF) — mặc định, hành vi cũ.
+  /// Font hệ thống (Roboto/SF) — người dùng chọn khi thích kiểu không chân.
   sans('sans', null),
 
-  /// Có chân — dễ đọc hơn với văn bản dài, cảm giác "sách giấy".
+  /// Có chân (mặc định #15) — dễ đọc hơn với văn bản dài, cảm giác "sách giấy".
   serif('serif', 'NotoSerifTipitaka');
 
   const ReadFontFamily(this.storageValue, this.fontFamily);
@@ -135,7 +135,7 @@ enum ReadFontFamily {
     for (final f in ReadFontFamily.values) {
       if (f.storageValue == raw) return f;
     }
-    return ReadFontFamily.sans;
+    return ReadFontFamily.serif;
   }
 }
 

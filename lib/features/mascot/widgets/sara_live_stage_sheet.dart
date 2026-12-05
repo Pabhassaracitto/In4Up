@@ -15,6 +15,7 @@ import '../../../core/language/localized_material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/surface_tone.dart';
 import '../../tts/tts_service.dart';
 import '../lipsync/domain/articulatory_rig.dart';
 import '../lipsync/domain/viseme_event.dart';
@@ -607,11 +608,19 @@ class MascotStreamerCamConfigCard extends StatelessWidget {
               const SizedBox(height: 8),
               Material(
                 color: Colors.transparent,
-                child: SwitchListTile.adaptive(
+                child: SwitchListTile(
                   key: const Key('mascot-cam-auto-expand-switch'),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   activeTrackColor: AppColors.jade,
+                  activeThumbColor: AppColors.glassDeep,
+                  inactiveThumbColor: AppColors.ivory.withValues(alpha: 0.85),
+                  inactiveTrackColor: AppSurfaceTone.base,
+                  trackOutlineColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? AppColors.jade
+                        : AppColors.borderStrong,
+                  ),
                   title: Text(
                     context.uiText('Tự bung khung Streamer khi Sara nói'),
                     style: const TextStyle(
@@ -625,7 +634,7 @@ class MascotStreamerCamConfigCard extends StatelessWidget {
                       'Bình thường thu gọn thành bong bóng nhỏ; tự mở rộng khi phát giọng đọc rồi thu lại khi dứt câu.',
                     ),
                     style: const TextStyle(
-                      color: Colors.white60,
+                      color: AppColors.textSecondary,
                       fontSize: 11.5,
                     ),
                   ),

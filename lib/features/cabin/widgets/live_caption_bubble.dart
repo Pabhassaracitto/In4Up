@@ -9,6 +9,7 @@ import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 
+import '../../../widgets/floating_bubble_dismiss_zone.dart';
 import '../screens/live_cabin_screen.dart';
 import '../services/cabin_caption_pair.dart';
 import '../services/stts_cabin_service.dart';
@@ -28,6 +29,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
   final SttsCabinService _service = SttsCabinService();
 
   Offset _position = const Offset(20, 190);
+  bool _isDragging = false;
 
   @override
   void initState() {
@@ -37,6 +39,9 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
 
   @override
   void dispose() {
+    if (_isDragging) {
+      FloatingBubbleDismissController.instance.cancelDrag();
+    }
     _service.removeListener(_onServiceChanged);
     super.dispose();
   }
@@ -101,22 +106,53 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
         '${(active?.targetLang ?? _service.targetLanguage).toUpperCase()}';
 
     final screenSize = MediaQuery.of(context).size;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final bubbleWidth = math.min(264.0, math.max(0.0, screenSize.width - 20));
     final maxX = math.max(10.0, screenSize.width - bubbleWidth - 10);
-    final maxY = math.max(80.0, screenSize.height - 180);
+    final restingMaxY = math.max(80.0, screenSize.height - 180);
+    final dragMaxY = math.max(80.0, screenSize.height - 78);
     final pos = Offset(
       _position.dx.clamp(10.0, maxX),
-      _position.dy.clamp(80.0, maxY),
+      _position.dy.clamp(80.0, _isDragging ? dragMaxY : restingMaxY),
     );
 
     return Positioned(
       left: pos.dx,
       top: pos.dy,
       child: GestureDetector(
+        onPanStart: (_) {
+          setState(() => _isDragging = true);
+          FloatingBubbleDismissController.instance.startDrag();
+        },
         onPanUpdate: (details) {
           setState(() {
             _position += details.delta;
           });
+          FloatingBubbleDismissController.instance.updateDrag(
+            globalPoint: details.globalPosition,
+            screenSize: screenSize,
+            bottomInset: bottomInset,
+          );
+        },
+        onPanEnd: (_) {
+          final dismissed = FloatingBubbleDismissController.instance.endDrag();
+          if (dismissed) {
+            setState(() => _isDragging = false);
+            HapticFeedback.mediumImpact();
+            _service.stopCabin();
+            return;
+          }
+          setState(() {
+            _isDragging = false;
+            _position = Offset(
+              _position.dx.clamp(10.0, maxX),
+              _position.dy.clamp(80.0, restingMaxY),
+            );
+          });
+        },
+        onPanCancel: () {
+          FloatingBubbleDismissController.instance.cancelDrag();
+          setState(() => _isDragging = false);
         },
         onTap: _handleTap,
         onLongPress: _handleLongPress,

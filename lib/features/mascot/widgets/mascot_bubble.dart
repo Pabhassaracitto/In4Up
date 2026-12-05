@@ -26,6 +26,7 @@ import 'package:in4up_ai/in4up_ai.dart';
 import '../../../core/language/localized_material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_glass.dart';
+import '../../../widgets/floating_bubble_dismiss_zone.dart';
 import '../lipsync/domain/articulatory_rig.dart';
 import '../lipsync/domain/viseme_event.dart';
 import '../lipsync/services/tts_lip_sync_coordinator.dart';
@@ -38,6 +39,8 @@ import 'sara_live_stage_sheet.dart';
 class MascotStreamerDock extends StatefulWidget {
   final double bottom;
   final double top;
+  final double dismissBottomInset;
+  final VoidCallback? onDismissByDrag;
   final Widget? headerChip;
   final Widget child;
 
@@ -45,6 +48,8 @@ class MascotStreamerDock extends StatefulWidget {
     super.key,
     this.bottom = 12.0,
     this.top = 58.0,
+    this.dismissBottomInset = 0.0,
+    this.onDismissByDrag,
     this.headerChip,
     required this.child,
   });
@@ -84,13 +89,32 @@ class _MascotStreamerDockState extends State<MascotStreamerDock> {
                   _dragging = true;
                   _dragDelta = Offset.zero;
                 });
+                if (widget.onDismissByDrag != null) {
+                  FloatingBubbleDismissController.instance.startDrag();
+                }
               },
               onPanUpdate: (details) {
                 setState(() {
                   _dragDelta += details.delta;
                 });
+                if (widget.onDismissByDrag != null) {
+                  FloatingBubbleDismissController.instance.updateDrag(
+                    globalPoint: details.globalPosition,
+                    screenSize: screenSize,
+                    bottomInset: widget.dismissBottomInset,
+                  );
+                }
               },
               onPanEnd: (details) {
+                if (widget.onDismissByDrag != null &&
+                    FloatingBubbleDismissController.instance.endDrag()) {
+                  setState(() {
+                    _dragging = false;
+                    _dragDelta = Offset.zero;
+                  });
+                  widget.onDismissByDrag!();
+                  return;
+                }
                 final box = context.findRenderObject();
                 if (box is RenderBox && box.hasSize && screenSize.width > 0) {
                   final w = box.size.width;
@@ -127,6 +151,9 @@ class _MascotStreamerDockState extends State<MascotStreamerDock> {
                 });
               },
               onPanCancel: () {
+                if (widget.onDismissByDrag != null) {
+                  FloatingBubbleDismissController.instance.cancelDrag();
+                }
                 setState(() {
                   _dragging = false;
                   _dragDelta = Offset.zero;

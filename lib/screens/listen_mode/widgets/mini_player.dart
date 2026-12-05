@@ -461,41 +461,101 @@ class _MicroBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: MiniPlayerDimensions.microHeight,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          children: [
-            Expanded(child: _MicroBtn(
-              icon: Icons.skip_previous,
-              label: context.uiText('Bài trước'),
-              onTap: player.canGoPreviousTrack ? () => player.previousTrack() : null,
-            )),
-            Expanded(child: _MicroBtn(
-              icon: Icons.replay_10,
-              label: context.uiText('Lùi 10 giây'),
-              onTap: () => player.replay10(),
-            )),
-            _MicroPlayBtn(
-              isPlaying: player.wantsPlayback,
-              theme: theme,
-              onTap: () => player.togglePlayPause(),
-            ),
-            Expanded(child: _MicroBtn(
-              icon: Icons.forward_10,
-              label: context.uiText('Tiến 10 giây'),
-              onTap: () => player.forward10(),
-            )),
-            Expanded(child: _MicroBtn(
-              icon: Icons.skip_next,
-              label: context.uiText('Bài sau'),
-              onTap: player.canGoNextTrack ? () => player.nextTrack() : null,
-            )),
-            Expanded(child: Center(child: _CycleButton(
-              state: MiniPlayerState.micro,
-              onTap: onCycle,
-            ))),
-          ],
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final row = Row(
+            mainAxisSize: constraints.maxWidth < 280
+                ? MainAxisSize.min
+                : MainAxisSize.max,
+            children: [
+              if (constraints.maxWidth < 280) ...[
+                _MicroBtn(
+                  icon: Icons.skip_previous,
+                  label: context.uiText('Bài trước'),
+                  onTap: player.canGoPreviousTrack
+                      ? () => player.previousTrack()
+                      : null,
+                ),
+                _MicroBtn(
+                  icon: Icons.replay_10,
+                  label: context.uiText('Lùi 10 giây'),
+                  onTap: () => player.replay10(),
+                ),
+                _MicroPlayBtn(
+                  isPlaying: player.wantsPlayback,
+                  theme: theme,
+                  onTap: () => player.togglePlayPause(),
+                ),
+                _MicroBtn(
+                  icon: Icons.forward_10,
+                  label: context.uiText('Tiến 10 giây'),
+                  onTap: () => player.forward10(),
+                ),
+                _MicroBtn(
+                  icon: Icons.skip_next,
+                  label: context.uiText('Bài sau'),
+                  onTap:
+                      player.canGoNextTrack ? () => player.nextTrack() : null,
+                ),
+                _CycleButton(
+                  state: MiniPlayerState.micro,
+                  onTap: onCycle,
+                ),
+              ] else ...[
+                Expanded(
+                  child: _MicroBtn(
+                    icon: Icons.skip_previous,
+                    label: context.uiText('Bài trước'),
+                    onTap: player.canGoPreviousTrack
+                        ? () => player.previousTrack()
+                        : null,
+                  ),
+                ),
+                Expanded(
+                  child: _MicroBtn(
+                    icon: Icons.replay_10,
+                    label: context.uiText('Lùi 10 giây'),
+                    onTap: () => player.replay10(),
+                  ),
+                ),
+                _MicroPlayBtn(
+                  isPlaying: player.wantsPlayback,
+                  theme: theme,
+                  onTap: () => player.togglePlayPause(),
+                ),
+                Expanded(
+                  child: _MicroBtn(
+                    icon: Icons.forward_10,
+                    label: context.uiText('Tiến 10 giây'),
+                    onTap: () => player.forward10(),
+                  ),
+                ),
+                Expanded(
+                  child: _MicroBtn(
+                    icon: Icons.skip_next,
+                    label: context.uiText('Bài sau'),
+                    onTap:
+                        player.canGoNextTrack ? () => player.nextTrack() : null,
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: _CycleButton(
+                      state: MiniPlayerState.micro,
+                      onTap: onCycle,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: constraints.maxWidth < 280
+                ? FittedBox(fit: BoxFit.scaleDown, child: row)
+                : row,
+          );
+        },
       ),
     );
   }

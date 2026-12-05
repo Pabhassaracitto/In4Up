@@ -170,8 +170,8 @@ class StorageService {
   }
 
   String getReadFontFamily() {
-    return getSetting<String>(readFontFamilyKey, defaultValue: 'sans') ??
-        'sans';
+    return getSetting<String>(readFontFamilyKey, defaultValue: 'serif') ??
+        'serif';
   }
 
   Future<void> saveTtsSpeed(double speed) async {

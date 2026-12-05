@@ -74,9 +74,15 @@ class DictSourceEntries extends StatelessWidget {
                     final spans = dictionaryTextSpans(entry.definition,
                       images: images, css: css,
                       imageError: context.uiText('Không thể hiển thị một số ảnh từ điển.'));
-                    const style = TextStyle(color: Colors.white, fontSize: 14, height: 1.55);
-                    return Align(
-                      alignment: Alignment.centerLeft,
+                    const style = TextStyle(color: Colors.white, fontSize: 14.5, height: 1.6);
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF141A22),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white12),
+                      ),
                       // SelectableText.rich accepts TextSpan only, not WidgetSpan.
                       // SelectionArea allows the validated inline image widgets.
                       child: images.isEmpty
@@ -86,6 +92,7 @@ class DictSourceEntries extends StatelessWidget {
                   },
                 ),
               ),
+              const SizedBox(height: 8),
               DictSourceAudio(dictId: entry.dictId, definition: entry.definition,
                 audioPath: entry.audioPath),
               if (onLookupWord != null &&
@@ -140,23 +147,29 @@ TextSpan dictionaryTextSpans(String definition, {
     'p', 'div', 'section', 'article', 'li', 'tr', 'blockquote', 'pre',
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'table', 'dt', 'dd',
   };
-  var lastEndsWithNewline = true;
+  var breakLevel = 2; // 0 = text, 1 = line, 2 = paragraph
   final listCounters = <int?>[];
   var inlineImages = 0;
-  void lineBreak() {
-    if (!lastEndsWithNewline) {
-      spans.add(const TextSpan(text: '\n'));
-      lastEndsWithNewline = true;
+  void lineBreak({bool paragraph = false}) {
+    final target = paragraph ? 2 : 1;
+    if (breakLevel < target) {
+      spans.add(TextSpan(text: '\n' * (target - breakLevel)));
+      breakLevel = target;
     }
+  }
+
+  void addText(String text, TextStyle style) {
+    if (text.isEmpty) return;
+    spans.add(TextSpan(text: text, style: style));
+    breakLevel = text.endsWith('\n\n') ? 2 : text.endsWith('\n') ? 1 : 0;
   }
 
   void visit(dom.Node node, TextStyle style, bool pre, int depth) {
     if (depth > 100) return;
     if (node is dom.Text) {
       final text = pre ? node.data : node.data.replaceAll(RegExp(r'\s+'), ' ');
-      if (text.isNotEmpty && !(lastEndsWithNewline && text.trim().isEmpty)) {
-        spans.add(TextSpan(text: text, style: style));
-        lastEndsWithNewline = text.endsWith('\n');
+      if (text.isNotEmpty && !(breakLevel > 0 && text.trim().isEmpty)) {
+        addText(text, style);
       }
       return;
     }
@@ -171,26 +184,32 @@ TextSpan dictionaryTextSpans(String definition, {
         spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 160, maxHeight: 120),
+            constraints: const BoxConstraints(maxWidth: 260, maxHeight: 220),
             child: Image(image: provider, fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => Text(imageError)),
           ),
         ));
-        lastEndsWithNewline = false;
+        breakLevel = 0;
       }
       return;
     }
-    if (tag == 'br' || tag == 'hr') {
+    if (tag == 'br') {
       lineBreak();
       return;
     }
-    if (blocks.contains(tag)) lineBreak();
+    if (tag == 'hr') {
+      lineBreak(paragraph: true);
+      return;
+    }
+    if (blocks.contains(tag) &&
+        !<String>{'li', 'tr', 'dt', 'dd'}.contains(tag)) {
+      lineBreak(paragraph: true);
+    }
     // Preserve cell boundaries without interpreting untrusted CSS or HTML attributes.
     if (tag == 'td' || tag == 'th') {
       final previous = node.previousElementSibling;
       if (previous != null && (previous.localName == 'td' || previous.localName == 'th')) {
-        spans.add(TextSpan(text: '  |  ', style: style));
-        lastEndsWithNewline = false;
+        addText('  |  ', style);
       }
     }
     if (tag == 'ol' || tag == 'ul') {
@@ -203,21 +222,30 @@ TextSpan dictionaryTextSpans(String definition, {
         listCounters[listCounters.length - 1] = next;
         marker = '$next. ';
       }
-      spans.add(TextSpan(text: marker, style: style));
-      lastEndsWithNewline = false;
+      addText('${'    ' * (listCounters.length - 1)}$marker', style);
     }
+    final headingSize = <String, double>{
+      'h1': 21, 'h2': 19, 'h3': 17, 'h4': 16, 'h5': 15, 'h6': 15,
+    }[tag];
     final tagStyle = TextStyle(
       fontWeight: <String>{'b', 'strong', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'th'}.contains(tag)
           ? FontWeight.bold : null,
       fontStyle: <String>{'i', 'em'}.contains(tag) ? FontStyle.italic : null,
-      decoration: tag == 'u' ? TextDecoration.underline : null,
+      decoration: <String>{'u', 'ins'}.contains(tag) ? TextDecoration.underline : null,
+      fontSize: headingSize,
+      fontFamily: <String>{'code', 'kbd', 'samp', 'tt'}.contains(tag) ? 'monospace' : null,
+      backgroundColor: tag == 'mark' ? const Color(0x38FFC107) : null,
     );
     final inline = safeDictionaryInlineStyle(node.attributes['style']);
     final nextStyle = style.merge(tagStyle).merge(css.styleFor(node)).merge(inline);
     for (final child in node.nodes) {
       visit(child, nextStyle, pre || tag == 'pre', depth + 1);
     }
-    if (blocks.contains(tag)) lineBreak();
+    if (tag == 'li' || tag == 'tr' || tag == 'dt' || tag == 'dd') {
+      lineBreak();
+    } else if (blocks.contains(tag)) {
+      lineBreak(paragraph: true);
+    }
     if (tag == 'ol' || tag == 'ul') listCounters.removeLast();
   }
 

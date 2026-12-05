@@ -33,6 +33,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
   int _generation = 0;
   bool _busy = false;
   DictMediaIssue? _issue;
+  String? _issueCode;
   Future<void> _cleanup = Future<void>.value();
 
   @override
@@ -51,6 +52,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
     if (task != null) _cleanup = task.cancel();
     _busy = false;
     _issue = null;
+    _issueCode = null;
   }
 
   void _sourceChanged() { if (mounted) setState(_clear); }
@@ -81,7 +83,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
   Future<void> _play(String key) async {
     if (_busy) return;
     final generation = ++_generation;
-    setState(() { _busy = true; _issue = null; });
+    setState(() { _busy = true; _issue = null; _issueCode = null; });
     try {
       await _cleanup;
       if (!mounted || generation != _generation) return;
@@ -93,7 +95,8 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
       setState(() { _busy = false; _task = null; });
     } catch (error) {
       if (!mounted || generation != _generation) return;
-      setState(() { _busy = false; _issue = dictionaryMediaIssue(error); _task = null; });
+      setState(() { _busy = false; _issue = dictionaryMediaIssue(error);
+      _issueCode = dictionaryMediaCode(error); _task = null; });
     }
   }
 
@@ -123,7 +126,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
           label: Text(context.uiText('Dừng âm thanh')),
         ),
       ]),
-      if (_issue != null) Text(dictMediaIssueText(context, _issue!),
+      if (_issue != null) Text('${dictMediaIssueText(context, _issue!)}${_issueCode == null ? '' : ' [$_issueCode]'}',
         style: TextStyle(color: Colors.grey[400], fontSize: 12)),
     ]);
   }

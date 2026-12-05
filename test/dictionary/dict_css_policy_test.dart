@@ -27,11 +27,44 @@ void main() {
     expect(style.fontWeight, material.FontWeight.normal);
     expect(style.fontStyle, material.FontStyle.italic);
     expect(style.decoration, material.TextDecoration.underline);
-    expect(style.color, isNull);
+    expect(style.color, isNotNull);
+    expect(style.color!.computeLuminance(), greaterThanOrEqualTo(0.35));
+    expect(style.backgroundColor, isNull);
     final text = dictionaryTextSpans('<span class="word">hello</span>', css: css);
     expect((text.children!.single as material.TextSpan).style!.fontWeight, material.FontWeight.bold);
     final inline = dictionaryTextSpans('<span class="word" style="font-weight:normal">hello</span>', css: css);
     expect((inline.children!.single as material.TextSpan).style!.fontWeight, material.FontWeight.normal);
+  });
+
+  test('bounded colour, size, font and block presentation are applied', () {
+    final css = DictCssPolicy.parse([
+      '.sense {color:#003366; font-size:18px; font-family:Georgia, serif; '
+      'text-align:center; margin-bottom:8px; padding-left:12px; '
+      'background-color:#223344} '
+      'span.bad {color:rgb(300,0,0); font-size:999px; '
+      'font-family:url(https://evil/x); margin-top:999px}',
+    ]);
+    final sense = html.parseFragment('<div class="sense">x</div>').children.single;
+    final style = css.styleFor(sense);
+    expect(style.color, isNotNull);
+    expect(style.fontSize, 18);
+    expect(style.fontFamily, 'serif');
+    expect(style.backgroundColor, isNotNull);
+    final block = css.blockStyleFor(sense);
+    expect(block.align, material.TextAlign.center);
+    expect(block.marginBottom, 8);
+    expect(block.paddingLeft, 12);
+    final bad = html.parseFragment('<span class="bad">x</span>').children.single;
+    final badStyle = css.styleFor(bad);
+    expect(badStyle.color, isNull);
+    expect(badStyle.fontSize, 30);
+    expect(badStyle.fontFamily, isNull);
+    expect(css.blockStyleFor(bad).marginTop, 24);
+    final inline = safeDictionaryInlineStyle(
+        'color:#ffcc00; font-size:20px; background-color:#000000');
+    expect(inline.color, isNotNull);
+    expect(inline.fontSize, 20);
+    expect(inline.backgroundColor, isNotNull);
   });
 
   test('compound and descendant typography cascades without executing nested rules', () {

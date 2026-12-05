@@ -42,10 +42,11 @@ void main() {
     expect(safe.fontWeight, material.FontWeight.bold);
     expect(safe.fontStyle, material.FontStyle.italic);
     expect(safe.decoration, material.TextDecoration.underline);
-    expect(safe.color, isNull);
+    expect(safe.color, isNotNull);
+    expect(safe.fontSize, isNull);
     final malicious = safeDictionaryInlineStyle('font-weight: url(file:///x); font-style: italic!important');
     expect(malicious.fontWeight, isNull);
-    expect(malicious.fontStyle, isNull);
+    expect(malicious.fontStyle, material.FontStyle.italic); // !important is stripped, not executed
     expect(safeDictionaryInlineStyle('font-weight:bold;${'x' * 1024}').fontWeight, isNull);
     final span = dictionaryTextSpans('<span style="font-weight:bold">styled</span>');
     expect((span.children!.first as material.TextSpan).style!.fontWeight, material.FontWeight.bold);

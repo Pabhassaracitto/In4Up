@@ -55,6 +55,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
   bool _loading = false;
   bool _loaded = false;
   DictMediaIssue? _issue;
+  String? _issueCode;
   Map<String, _ImageItem> _images = const {};
 
   @override
@@ -93,6 +94,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
     _loading = false;
     _loaded = false;
     _issue = null;
+    _issueCode = null;
     _evictImages();
   }
 
@@ -104,7 +106,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
   Future<void> _load() async {
     if (_loading || _keys.isEmpty) return;
     final generation = ++_generation;
-    setState(() { _loading = true; _loaded = false; _issue = null; _evictImages(); });
+    setState(() { _loading = true; _loaded = false; _issue = null; _issueCode = null; _evictImages(); });
     try {
       final starter = widget.startRead ?? (String id, List<String> keys) async => _WorkerRead(
         await DictionaryService.instance.startMddResourceBatch(id, keys,
@@ -134,7 +136,8 @@ class _DictSourceImagesState extends State<DictSourceImages> {
       setState(() { _images = images; _issue = issue; _loaded = true; _loading = false; _read = null; });
     } catch (error) {
       if (!mounted || generation != _generation) return;
-      setState(() { _loading = false; _loaded = true; _issue = dictionaryMediaIssue(error); _read = null; });
+      setState(() { _loading = false; _loaded = true; _issue = dictionaryMediaIssue(error);
+      _issueCode = dictionaryMediaCode(error); _read = null; });
     }
   }
 
@@ -162,7 +165,7 @@ class _DictSourceImagesState extends State<DictSourceImages> {
         label: Text(context.uiText(_loading ? 'Đang tải ảnh…' : 'Hiện ảnh MDD')),
       ),
       if (_loaded && _issue != null)
-        Text(dictMediaIssueText(context, _issue!),
+        Text('${dictMediaIssueText(context, _issue!)}${_issueCode == null ? '' : ' [$_issueCode]'}',
           style: TextStyle(color: Colors.grey[400], fontSize: 12)),
       if (widget.contentBuilder == null) for (final image in _images.values)
         Padding(

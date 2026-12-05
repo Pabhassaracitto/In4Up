@@ -9,7 +9,7 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **282** rows; **143** done, **114** in flight, **21** proposed, **4** blocked (**98** cards await on-device acceptance).
+- Kanban: **283** rows; **143** done, **114** in flight, **22** proposed, **4** blocked (**98** cards await on-device acceptance).
 - **1079** Dart files; **441,579** lines in `lib/`; **528** `*_test.dart` files.
 - **109** ADR files; **59** PLAN entries; **26** ARB catalogues; **649** message keys.
 - **30** self-contained domain modules; **637 files** in features; **7,697** lines native; 17 workflows.
@@ -84,7 +84,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 
 | Signal | Value |
 |---|---|
-| Work cards on the board | **282** rows — ✅ **142** done · 🔨 **114** in flight · 📋 **22** proposed · 🚫 **4** blocked · ⏳ **98** awaiting device |
+| Work cards on the board | **283** rows — ✅ **143** done · 🔨 **114** in flight · 📋 **22** proposed · 🚫 **4** blocked · ⏳ **98** awaiting device |
 | Latest release | **[1.36.1](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.1)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS). Fixes the side-rail layout bug of 1.35.0/1.36.0 (`WIN-SHELL-001`) |
 | App version in `pubspec.yaml` | `1.36.1+41` (`versionCode 41` ⇒ in-place update over 1.36.0 / 1.35.0 / 1.34.0) |
 | Architecture decisions | **109** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0088 |
@@ -613,7 +613,7 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
-Tracked live on the Kanban board (**114** cards in flight, **21** proposed, **98** waiting on device acceptance). The shape of the queue today:
+Tracked live on the Kanban board (**114** cards in flight, **22** proposed, **98** waiting on device acceptance). The shape of the queue today:
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 

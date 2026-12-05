@@ -263,9 +263,10 @@ void main() {
       // fadeKnownWords tới cả bản dịch/EN (3 khối + renderer _WordDifficulty).
       expect('fadeKnownWords: fadeKnownWords,'.allMatches(reader).length,
           greaterThanOrEqualTo(4));
-      // Barrier ở nhánh karaoke, nhánh đọc trọn chunk, và vòng ôn từ khó.
+      // Barrier ở vòng chunk (F9 (#21) gộp karaoke + đọc trọn chunk vào
+      // CÙNG một lệnh speak và một barrier) và ở vòng ôn từ khó.
       expect('await _tts.awaitLineFinished()'.allMatches(reader).length,
-          greaterThanOrEqualTo(3));
+          greaterThanOrEqualTo(2));
       // Barrier công khai trên TtsService (reader không gọi hàm private).
       final tts = File('lib/features/tts/tts_service.dart').readAsStringSync();
       expect(tts, contains('Future<void> awaitLineFinished()'));
@@ -290,6 +291,44 @@ void main() {
           "'Nhấn vào một từ (Pāli/bản dịch/English) để đánh giá — đồng bộ tab Đọc và wordlist.':",
         ),
       );
+    });
+
+    // TPI-LEARN-002 F9 (#23) — chọn NHIỀU từ để chấm (cụm danh từ, idioms,
+    // từ nhiều âm tiết): long-press đặt neo → chạm mở rộng dải → hàng xác
+    // nhận gộp token thành phrase-key (đồng bộ tab Đọc/wordlist); sheet chọn
+    // vùng (không study mode) cũng chấm được.
+    test('F9 (#23): chọn cụm nhiều từ — long-press → range → chấm phrase', () {
+      // State selection sống trong reader (sống qua rebuild từng khối).
+      expect(reader, contains('_PhraseSelection? _phraseSel;'));
+      expect(
+        reader,
+        contains(
+          'void _phraseLongPress(int segmentId, String language, int tokenIndex)',
+        ),
+      );
+      expect(
+        reader,
+        contains(
+          'phraseSelection: _appearance.wordDifficultyEnabled ? _phraseSel : null',
+        ),
+      );
+      // Chỉ khối khớp segment + language mới nhận range/tap/xác nhận.
+      expect(reader, contains('phraseRange: rangeFor('));
+      expect(reader, contains('onPhraseConfirm: confirmFor('));
+      expect(reader, contains('onPhraseLongPress: phraseLongPress == null'));
+      // Renderer: long-press bắt đầu, chạm mở rộng, ActionChip xác nhận.
+      expect(reader, contains('onLongPress: onPhraseLongPress == null'));
+      expect(reader, contains("uiText('Đánh giá độ khó từ')"));
+      expect(reader, contains("uiText('Huỷ')"));
+      // Sheet chọn vùng (không study mode) chấm được — đã cắt ký tự biên.
+      expect(reader, contains("Navigator.pop(context, 'rate')"));
+      expect(
+        reader,
+        contains("_rateWord(trimBoundaryPunct(selectedText), 'pi')"),
+      );
+      // Store ghi type 'phrase' cho input có khoảng trắng (như tab Đọc).
+      expect(store, contains('forceType: normalizedWord.contains'));
+      expect(store, contains('VocabularyType.phrase'));
     });
 
     test('store có ratingsForBook cho ôn từ khó', () {

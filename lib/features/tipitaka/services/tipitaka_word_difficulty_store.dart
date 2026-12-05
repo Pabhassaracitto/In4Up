@@ -6,6 +6,7 @@ import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../models/vocab_context.dart';
+import '../../../models/vocabulary_type.dart';
 import '../../../providers/vocabulary_bridge.dart';
 
 /// Facade đọc–ghi độ khó từ của reader Tipiṭaka.
@@ -241,6 +242,12 @@ class TipitakaWordDifficultyStore extends ChangeNotifier {
         difficulty: level,
         language: language,
         topic: 'Tipitaka',
+        // TPI-LEARN-002 F9 (#23) — cụm nhiều từ (đa âm tiết/idiom) phải
+        // phân loại 'phrase' như tab Đọc: input có khoảng trắng ⇒ phrase;
+        // key sau normalize đã bỏ khoảng trắng nên nhận diện từ INPUT.
+        forceType: normalizedWord.contains(RegExp(r'\s'))
+            ? VocabularyType.phrase
+            : null,
         context: bookKey == null || bookKey.isEmpty
             ? null
             : VocabContext.fromStory(

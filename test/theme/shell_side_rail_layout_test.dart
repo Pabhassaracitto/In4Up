@@ -72,14 +72,18 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  tearDown(() async {
-    await Hive.box('settings').clear();
+  tearDown(() {
     TranslationService.debugSetInstance(null);
   });
 
-  tearDownAll(() async {
-    await Hive.close();
-    await tempDir.delete(recursive: true);
+  tearDownAll(() {
+    // ⚠️ KHÔNG `await Hive.close()` ở đây. Trong widget suite dùng fake-async,
+    // `Hive.close()` chờ một box future không bao giờ hoàn tất ⇒ TREO tới khi
+    // `timeout` của CI giết cả step (đo 2026-12-05: step "Linux shell tests"
+    // chết đúng 3m, kéo 5 test khác đang xanh xuống theo). Đây đúng là cạm bẫy
+    // đã ghi trong `test/linux_shell_regression_test.dart` — dọn thư mục tạm
+    // đồng bộ rồi để process tự thoát.
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
   // Dùng ĐÚNG cách tìm của test/linux_shell_regression_test.dart: tab là

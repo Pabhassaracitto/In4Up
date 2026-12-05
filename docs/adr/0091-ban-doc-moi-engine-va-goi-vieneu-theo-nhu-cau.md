@@ -65,7 +65,20 @@ Owner nêu ba việc sau bản 1.36.x:
 | Engine native (wrapper + audio.cpp + SEA-G2P) | vài MB | **Đóng gói** — Android arm64, Windows x64 |
 | Model `vieneu-v3-turbo-q8_0.gguf` | ~188 MB | **Tải theo nhu cầu**, một chạm |
 | Từ điển `sea_g2p.bin` (sha256 ghim) | ~60 MB | **Tải theo nhu cầu**, cùng gói |
-| Giọng mặc định `minh_quan_pro` + `voices/manifest.json` | vài KB | **Tải theo nhu cầu**, cùng gói |
+| 25 giọng mẫu, mặc định «Hải Đăng» (= `voices/minh_quan_pro` của audio.cpp) | ~180 KB | **Đóng gói** sẵn (`assets/tts/vieneu/voices_v3_turbo.json`) — gói KHÔNG tải giọng |
+
+**Giọng mặc định — một id, một tên, một nguồn (PSRC-VIENEU-VOICE, bổ sung
+2026-12-05).** Upstream VieNeu đổi tên «Minh Quân Pro» → «Hải Đăng» (alias còn
+trong asset), audio.cpp vẫn gọi cặp dữ liệu đó là `voices/minh_quan_pro`. Bản
+đầu của ADR này cho gói tải lại cặp đó + `voices/manifest.json` từ HF ⇒ hai
+nguồn cho cùng id (bản tải về bị preset đóng gói che, phí dung lượng), manifest
+liệt kê ~25 id không có thư mục, và màn «Tạo bản đọc» không nói giọng nào được
+dùng. Quyết định: id lưu trữ GIỮ `minh_quan_pro` (đã nằm trong prefs, khoá
+cache, khoá job — đổi id là mất giọng đã chọn và cache), tên hiển thị luôn là
+«Hải Đăng» qua `vieneuVoiceDisplayName` (không bao giờ lộ id), gói chỉ tải model
++ từ điển, «Tạo bản đọc» ghi tên giọng theo đúng luật chọn giọng lúc tạo
+(`VieneuTtsEngine.resolveVoice`). `test/tts/vieneu_default_voice_test.dart`
+chặn lệch giữa hằng số và `default_voice` của asset.
 
 Vì sao **không** tải engine native lúc chạy: Google Play cấm tải mã thực thi
 ngoài Play; trên Android 10+ thư mục dữ liệu app không cho thực thi (W^X) nên

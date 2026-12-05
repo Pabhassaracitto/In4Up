@@ -242,13 +242,24 @@ const Set<String> kWindowsSystemDlls = <String>{
   'ucrtbase.dll', 'api-ms-win-crt-runtime-l1-1-0.dll',
 };
 
-/// DLL runtime C++ của MSVC. Bản release chính thức của whisper.cpp
-/// static-link nên bình thường KHÔNG xuất hiện; nếu có (bản tự build /shared)
-/// thì phải chép kèm — không tự tải.
+/// DLL runtime C++ của MSVC (`vcruntime140.dll`, `msvcp140.dll`…) — do MÁY
+/// cung cấp qua Visual C++ Redistributable, KHÔNG nằm trong zip whisper.cpp.
+/// Thiếu chúng ⇒ Windows trả 0xC0000135 dù đủ 6 file của bộ chạy.
 bool isMsvcRuntimeDll(String name) =>
     name.startsWith('vcruntime') ||
     name.startsWith('msvcp') ||
     name.startsWith('concrt');
+
+/// DLL API-set của Windows (`api-ms-win-*`) — Windows 10+ cung cấp trong
+/// System32 (UCRT inbox); KHÔNG nằm trong zip whisper.cpp và KHÔNG thể chép
+/// tay từ release. Bản build dynamic-CRT import cả nhóm này.
+bool isWindowsApiSetDll(String name) => name.startsWith('api-ms-win-');
+
+/// Link tải Visual C++ Redistributable x64 (chính thức, redirect `aka.ms`).
+/// Máy thiếu `vcruntime140.dll`/`msvcp140.dll` thì bộ 6 file có đủ cũng
+/// không chạy được — hướng dẫn người dùng cài bản này thay vì đoán.
+const String kVcRedistDownloadUrl =
+    'https://aka.ms/vs/17/release/vc_redist.x64.exe';
 
 /// Tên "họ" của DLL GGML: `ggml-cpu-haswell.dll` → `ggml-cpu`.
 ///
@@ -285,6 +296,7 @@ class WhisperBinaryProbe {
     required this.machineMismatch,
     required this.notes,
     required this.scanned,
+    required this.machineDeps,
   });
 
   final String path;
@@ -306,6 +318,12 @@ class WhisperBinaryProbe {
 
   /// `false` khi không đọc được PE ⇒ mọi kết luận "thiếu" là không đáng tin.
   final bool scanned;
+
+  /// DLL do MÁY phải cung cấp (UCRT `api-ms-win-*` / VC++ Redistributable
+  /// `vcruntime*`, `msvcp*`) — binary import chúng nhưng chúng KHÔNG nằm trong
+  /// zip whisper.cpp nên không thể "chép kèm". Thiếu ⇒ 0xC0000135 dù đủ 6
+  /// file; dùng để hướng dẫn cài Visual C++ Redistributable thay vì chép file.
+  final List<PeImport> machineDeps;
 
   /// `scanned == false` KHÔNG được coi là chạy được: file hỏng/rỗng thì Windows
   /// trả 0xC0000135, và installer sẽ lặng lẽ đăng ký một bộ chạy chết.
@@ -343,6 +361,7 @@ WhisperBinaryProbe probeWhisperBinary({
       machineMismatch: const [],
       notes: const ['không đọc được PE (file hỏng/rỗng?)'],
       scanned: false,
+      machineDeps: const [],
     );
   }
 
@@ -355,6 +374,7 @@ WhisperBinaryProbe probeWhisperBinary({
   final empty = <PeDirEntry>[];
   final mismatch = <String>[];
   final notes = <String>[];
+  final machineDeps = <PeImport>[];
 
   if (expectedMachine != 0 &&
       image.machine != 0 &&
@@ -378,7 +398,18 @@ WhisperBinaryProbe probeWhisperBinary({
 
   for (final import in image.imports) {
     final name = import.name.toLowerCase();
-    if (kWindowsSystemDlls.contains(name) || isMsvcRuntimeDll(name)) continue;
+    // DLL hệ thống đã biết (trong đó có `msvcp_win.dll`, `ucrtbase.dll`,
+    // `api-ms-win-crt-runtime-l1-1-0.dll`) ⇒ bỏ qua trước — kiểm tra sau sẽ
+    // khiến `msvcp_win.dll` (luôn có trong System32) lọt vào machineDeps.
+    if (kWindowsSystemDlls.contains(name)) continue;
+    // DLL do MÁY cung cấp (api-set UCRT / VC++ Redistributable): không phải
+    // file app phải chép ⇒ không bao giờ vào `missing`. Nếu binary import mà
+    // KHÔNG có bản sao cạnh exe thì ghi vào `machineDeps` để kiểm tra System32
+    // và hướng dẫn cài Visual C++ Redistributable khi thiếu.
+    if (isWindowsApiSetDll(name) || isMsvcRuntimeDll(name)) {
+      if (!present.containsKey(name)) machineDeps.add(import);
+      continue;
+    }
     imports.add(import);
     final entry = present[name];
     if (entry != null) {
@@ -394,7 +425,11 @@ WhisperBinaryProbe probeWhisperBinary({
   // DLL trì hoãn: loader không cần lúc mở ⇒ chỉ báo, không chặn.
   for (final delayed in image.delayImports) {
     final name = delayed.name.toLowerCase();
-    if (kWindowsSystemDlls.contains(name) || isMsvcRuntimeDll(name)) continue;
+    if (kWindowsSystemDlls.contains(name) ||
+        isMsvcRuntimeDll(name) ||
+        isWindowsApiSetDll(name)) {
+      continue;
+    }
     if (present.containsKey(name) || familyPresent(name)) continue;
     notes.add('import trì hoãn (chưa cần khi mở): ${delayed.name}');
   }
@@ -415,6 +450,7 @@ WhisperBinaryProbe probeWhisperBinary({
     machineMismatch: mismatch,
     notes: notes,
     scanned: true,
+    machineDeps: machineDeps,
   );
 }
 
@@ -436,16 +472,30 @@ const List<String> kWindowsWhisperFileSet = <String>[
 ///
 /// Đây là chỗ người dùng đọc để biết **thiếu đúng file nào** — thay cho
 /// "exit -1073741515" kèm STDOUT/STDERR rỗng.
+///
+/// [machineMissing]: tên DLL cấp-máy (UCRT api-set / VC++ Redistributable)
+/// mà binary import nhưng MÁY không có trong System32 — hướng dẫn cài
+/// Visual C++ Redistributable thay vì "chép file" (không thể chép từ zip).
 String describeDllLoadFailure({
   required WhisperBinaryProbe? probe,
   required String binaryDir,
   required int exitCode,
+  List<String> machineMissing = const <String>[],
 }) {
   final lines = <String>[
     'Windows KHÔNG chạy được binary Whisper: ${describeWindowsExitCode(exitCode)}.',
     'Loader của Windows chạy TRƯỚC chương trình nên STDOUT/STDERR luôn rỗng — '
         'file .exe cần các DLL phụ thuộc nằm CẠNH nó.',
   ];
+
+  if (machineMissing.isNotEmpty) {
+    lines.add(
+      'MÁY đang thiếu DLL cấp-máy: ${machineMissing.join(', ')} '
+      '(không nằm trong zip whisper.cpp — Windows/MSVC cung cấp). '
+      'Cài Visual C++ Redistributable x64: $kVcRedistDownloadUrl '
+      'rồi bấm "Kiểm tra lại".',
+    );
+  }
 
   if (probe == null) {
     lines.add('Bộ file đầy đủ cho Windows (6 file, không phải 4): '
@@ -459,8 +509,13 @@ String describeDllLoadFailure({
     lines.add('Bộ file đầy đủ cho Windows (6 file): '
         '${kWindowsWhisperFileSet.join(', ')} → chép TẤT CẢ vào $binaryDir');
   } else if (probe.isRunnable) {
-    lines.add('Đã soi import table: mọi DLL trực tiếp đều có trong $binaryDir. '
-        'Nếu vẫn lỗi, kiểm tra DLL phụ thuộc bậc 2 bằng Dependencies.exe.');
+    if (machineMissing.isEmpty) {
+      lines.add('Đã soi import table: mọi DLL trực tiếp đều có trong $binaryDir. '
+          'Nếu vẫn lỗi, kiểm tra DLL phụ thuộc bậc 2 bằng Dependencies.exe.');
+    } else {
+      lines.add('Bộ file whisper.cpp trong $binaryDir là ĐỦ — lỗi do máy thiếu '
+          'DLL cấp-máy (xem hướng dẫn cài Visual C++ Redistributable ở trên).');
+    }
     lines.add('Bộ file đầy đủ cho Windows (6 file): '
         '${kWindowsWhisperFileSet.join(', ')} → phải nằm CẠNH '
         'whisper-cli.exe trong $binaryDir');

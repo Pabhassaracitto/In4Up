@@ -28,9 +28,15 @@ const String _sutta =
     'ngự tham ưu ở đời. Sống quán thọ trên các thọ, nhiệt tâm, tỉnh giác, '
     'chánh niệm để chế ngự tham ưu ở đời. ';
 
+// PSRC-VIENEU-WIN · ADR-0089: câu cũ "Bản cài này chưa kèm engine…" hiện cả
+// trên Windows (nơi nay CÓ đóng gói engine) ⇒ tách hai câu theo nền tảng.
 const String _vieneuNotice =
-    'Bản cài này chưa kèm engine VieNeu-TTS nên model đã import chưa đọc '
-    'được. Khi VieNeu được ưu tiên, app sẽ đọc bằng nguồn phát kế tiếp.';
+    'Không nạp được engine VieNeu-TTS đi kèm bản cài — cài lại bản phát hành '
+    'chính thức. Trong lúc đó, khi VieNeu được ưu tiên, app đọc bằng nguồn '
+    'phát kế tiếp.';
+const String _vieneuUnsupportedNotice =
+    'VieNeu-TTS chỉ có trên Android (arm64) và Windows (x64). Trên nền tảng '
+    'này app đọc bằng Piper (ngoại tuyến) hoặc Edge (trực tuyến).';
 
 List<String> _words(String text) =>
     text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
@@ -354,14 +360,23 @@ void main() {
           _code('lib/features/tts/widgets/tts_settings_section.dart');
       expect(
         settings.contains(
-          "'Bản cài này chưa kèm engine VieNeu-TTS nên model đã import chưa "
-          "đọc '",
+          "'Không nạp được engine VieNeu-TTS đi kèm bản cài — cài lại bản phát hành '",
         ),
         isTrue,
       );
-      expect(settings.contains('context.uiText(kVieneuNativeMissingNotice)'),
-          isTrue);
+      expect(settings.contains('? kVieneuNativeMissingNotice'), isTrue);
+      expect(settings.contains(': kVieneuUnsupportedPlatformNotice'), isTrue);
+      expect(settings.contains('VieneuTtsCore.engineShipsOnThisPlatform'), isTrue);
       expect(settings.contains('if (_nativeBundled == false)'), isTrue);
+    });
+
+    test('câu "chưa hỗ trợ nền tảng" cũng có đủ 8 bản dịch', () {
+      final entry = generatedPriorityNativePack[_vieneuUnsupportedNotice];
+      expect(entry, isNotNull);
+      for (final locale in ['en', 'zh', 'zh_TW', 'hi', 'si', 'my', 'th', 'ja']) {
+        expect((entry![locale] ?? '').trim(), isNotEmpty, reason: locale);
+        expect(entry[locale], contains('VieNeu'), reason: locale);
+      }
     });
 
     test('có đủ en + 7 ngôn ngữ ưu tiên, không rơi về tiếng Việt/English', () {

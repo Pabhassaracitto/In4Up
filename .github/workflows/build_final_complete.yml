@@ -602,6 +602,21 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      # PSRC-VIENEU-WIN · ADR-0089: trước đây bản Windows KHÔNG có engine
+      # VieNeu ⇒ Cài đặt báo "Bản cài này chưa kèm engine VieNeu-TTS
+      # (libvieneu_tts)". Dựng 3 DLL (~vài MB) vào windows/libs — thư mục mà
+      # windows/CMakeLists.txt đã glob `*.dll` và install cạnh in4up.exe.
+      # Model .gguf/từ điển/giọng vẫn tải theo nhu cầu trong app.
+      - name: Init VieNeu submodules (audio.cpp + sea-g2p)
+        shell: pwsh
+        run: |
+          git submodule update --init --depth 1 -- third_party/audio.cpp third_party/sea-g2p
+          if ($LASTEXITCODE -ne 0) { git submodule update --init -- third_party/audio.cpp third_party/sea-g2p }
+
+      - name: Build VieNeu engine (Windows x64)
+        shell: pwsh
+        run: ./scripts/build_vieneu_windows.ps1 -OutDir windows/libs
+
       - name: Build Windows Release
         shell: bash
         run: |
@@ -626,6 +641,12 @@ jobs:
       - name: Verify real Windows Gemma backend
         shell: pwsh
         run: ./scripts/ci/verify_windows_ai_backend.ps1 -BuildDirectory "build/windows/x64/runner/Release"
+
+      # Chặn phát hành bản Windows thiếu/hỏng engine VieNeu (giống
+      # verify_vieneu_native_libs.sh cho APK).
+      - name: Verify VieNeu engine DLLs in Release
+        shell: pwsh
+        run: ./scripts/ci/verify_vieneu_windows_dlls.ps1 -Directory "build/windows/x64/runner/Release"
 
       # ⚠ FIX zip chỉ vài KB: KHÔNG quét "Get-ChildItem -Recurse -Filter Release | Select -First 1"
       # vì cây build có nhiều thư mục "Release" trung gian (CMakeFiles/flutter/plugins),

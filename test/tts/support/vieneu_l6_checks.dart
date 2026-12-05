@@ -37,7 +37,9 @@ const List<String> _l6NewUiStrings = <String>[
   'Tệp không phải model GGUF hợp lệ (thiếu chữ ký GGUF) — kiểm tra lại nguồn tải',
   'Chưa import model VieNeu-TTS (.gguf)',
   'File model .gguf không dùng được (hỏng hoặc không phải GGUF) — import lại',
-  'Bản cài này chưa kèm engine VieNeu-TTS (libvieneu_tts) nên model đã import chưa đọc được',
+  // PSRC-VIENEU-WIN · ADR-0089: thay câu "Bản cài này chưa kèm engine…".
+  'Bản cài thiếu hoặc hỏng engine VieNeu-TTS đi kèm (vieneu_tts) — cài lại bản phát hành chính thức',
+  'VieNeu-TTS chưa hỗ trợ trên nền tảng này (chỉ Android arm64 và Windows x64) — dùng Piper hoặc Edge',
   'Thiếu từ điển phát âm sea_g2p.bin — tải trong Cài đặt › Giọng đọc',
   'Thư mục không có dữ liệu giọng hợp lệ — cần ref_codes.txt hoặc speaker.emb.txt',
   'Không đọc được thư mục đã chọn — cấp quyền truy cập hoặc chọn tệp trực tiếp',

@@ -3,19 +3,22 @@
 // VieNeu-TTS v3 Turbo (audio.cpp C API) — on-device, offline Vietnamese TTS
 // cho module TTS của in4up (ticket TTS-VIENEU-001).
 //
-// Quy trình model (không bundle cứng vào APK, giống cơ chế import .gguf thủ
-// công đang có ở Hy-MT):
-//   1. Người dùng tải về `vieneu-v3-turbo-q8_0.gguf` (~170 MB, Apache-2.0) từ
-//      https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo-GGUF
-//   2. Import vào app → lưu vào documents/vieneu_tts/
-//   3. (Tùy chọn, khuyên dùng) voices/<id>/ (ref_codes.txt +
-//      speaker.emb.txt) và sea_g2p.bin + libsea_g2p_rs.so để engine nhận
-//      văn bản tiếng Việt thuần thay vì chuỗi phoneme.
+// Quy trình model (không bundle cứng vào bản cài — ~250 MB chỉ phục vụ
+// người đọc tiếng Việt):
+//   1. Cài đặt › VieNeu (hoặc màn «Tạo bản đọc») → "Cài gói tiếng Việt": app
+//      tải `gguf/vieneu-v3-turbo-q8_0.gguf` (~188 MB, Apache-2.0) + giọng
+//      `minh_quan_pro` từ https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
+//      và `sea_g2p.bin` (sha256 ghim) — có xác nhận, không tải ngầm
+//      (lib/features/tts/vieneu_pack_installer.dart, ADR-0089).
+//   2. Hoặc import tay file .gguf → lưu vào documents/vieneu_tts/.
+//   3. Thư viện native (libvieneu_tts + libaudiocpp + libsea_g2p_rs) ĐI KÈM
+//      bản cài trên Android arm64 / Windows x64.
 //
 // Native: `native/tts_vieneu/` (C wrapper trên audio.cpp C ABI), build qua
-// android/app/src/main/cpp/ai/CMakeLists.txt (chỉ Android arm64-v8a, CPU
-// backend — GPU out of scope theo ticket). Desktop: lib chưa bundle ⇒ engine
-// báo chưa sẵn sàng → fallback.
+// android/vieneu/CMakeLists.txt (Android arm64-v8a; CPU backend — GPU out of
+// scope theo ticket). PSRC-VIENEU-WIN (ADR-0089): cùng project dựng
+// vieneu_tts.dll cho Windows x64 (scripts/build_vieneu_windows.ps1). Linux /
+// macOS / iOS: chưa đóng gói ⇒ engine báo chưa hỗ trợ → fallback.
 //
 // Tất cả lệnh native (nạp model, synthesize) chạy trong **worker isolate**
 // riêng (`vieneuTtsWorkerEntry`) để native synthesize (có thể mất vài giây
@@ -210,6 +213,12 @@ class VieneuTtsCore {
       // sang worker đang ở trạng thái hỏng.
     }
   }
+
+  /// PSRC-VIENEU-WIN · ADR-0089 — nền tảng mà bản phát hành ĐÓNG GÓI engine
+  /// native (CI dựng + chặn thiếu lib): Android arm64-v8a và Windows x64.
+  /// Engine chỉ vài MB nên đi kèm app; model/từ điển/giọng tải theo nhu cầu.
+  static bool get engineShipsOnThisPlatform =>
+      Platform.isAndroid || Platform.isWindows;
 
   /// Kết quả dò thư viện native (không đổi trong suốt một lần chạy app).
   static bool? _nativeLibraryProbe;

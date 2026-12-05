@@ -9,9 +9,11 @@ import 'package:provider/provider.dart';
 import '../../../features/dharma/screens/dharma_library_screen.dart';
 import '../../../features/home_widgets/services/home_widget_bridge.dart';
 import '../../../features/media_tools/media_export_actions.dart';
+import '../../../features/tts/vieneu_render/vieneu_render_screen.dart';
 import '../../../features/youtube/youtube_explorer_screen.dart';
 import '../../../providers/audio_library_provider.dart';
 import '../../../providers/player_provider.dart';
+import '../../../providers/text_provider.dart';
 import '../models/recent_audio.dart';
 import '../services/recent_audio_service.dart';
 import '../services/unified_audio_import_service.dart';
@@ -625,10 +627,33 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
               color: const Color(0xFFDAAD67),
               onTap: _openDharmaSheet,
             ),
+            const SizedBox(width: 8),
+            // PSRC-RENDER-ANY · ADR-0089: biến văn bản thành audio nghe lại
+            // được — một NGUỒN audio của tab Nghe, cạnh Drive/YouTube.
+            _SourceShortcutChip(
+              key: const Key('listen-create-rendering'),
+              icon: Icons.library_music_outlined,
+              label: context.uiText('Tạo bản đọc'),
+              color: AppColors.jade,
+              onTap: _openRenderScreen,
+            ),
           ],
         ),
       ),
     );
+  }
+
+  /// Văn bản đang mở ở tab Đọc (nếu có) ⇒ tạo bản đọc cho nó; chưa có ⇒
+  /// màn tạo bản đọc cho dán văn bản. Xong thì nạp lại danh sách gần đây
+  /// (bản đọc mới được tự thêm vào đó).
+  Future<void> _openRenderScreen() async {
+    final tp = context.read<TextProvider>();
+    await openVieneuRenderScreen(
+      context,
+      text: tp.lines.map((line) => line.content).join('\n'),
+      title: tp.lines.isEmpty ? null : tp.currentDocument?.title,
+    );
+    if (mounted) await _load();
   }
 
   void _openDriveSheet() {
@@ -1008,6 +1033,7 @@ class _SectionHeader extends StatelessWidget {
 
 class _SourceShortcutChip extends StatelessWidget {
   const _SourceShortcutChip({
+    super.key,
     required this.icon,
     required this.label,
     required this.color,

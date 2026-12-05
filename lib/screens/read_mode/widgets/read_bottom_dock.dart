@@ -30,6 +30,7 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
+import 'package:in4up/features/tts/vieneu_render/vieneu_render_screen.dart';
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:provider/provider.dart';
 
@@ -695,7 +696,54 @@ class _AudioPanel extends StatelessWidget {
           forceExpanded: true,
           layout: layout,
         ),
+        // PSRC-RENDER-ANY · ADR-0089: «Tạo bản đọc» là việc của «Đọc» (cả
+        // bài → file nghe + phụ đề), không phải một mục Cài đặt. Bố cục dock
+        // ẩn thanh trên ⇒ trước đây lối vào duy nhất là Cài đặt › VieNeu.
+        const ReadRenderEntryTile(),
       ],
+    );
+  }
+}
+
+/// Lối vào «Tạo bản đọc» cho văn bản đang mở (dock ngăn «Đọc»).
+class ReadRenderEntryTile extends StatelessWidget {
+  const ReadRenderEntryTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final tp = context.watch<TextProvider>();
+    final hasText = tp.lines.isNotEmpty;
+    return ListTile(
+      key: const Key('read-dock-create-rendering'),
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      minTileHeight: 44,
+      enabled: hasText,
+      leading: Icon(
+        Icons.library_music_outlined,
+        color: hasText ? TabPalette.read.color : Colors.white24,
+        size: 22,
+      ),
+      title: Text(
+        context.uiText('Tạo bản đọc'),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        context.uiText('Cả bài thành file nghe + phụ đề (VieNeu hoặc Piper), tự thêm vào tab Nghe'),
+        style: const TextStyle(color: Colors.white54, fontSize: 11),
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white38),
+      onTap: hasText
+          ? () => openVieneuRenderScreen(
+                context,
+                text: tp.lines.map((line) => line.content).join('\n'),
+                title: tp.currentDocument?.title,
+              )
+          : null,
     );
   }
 }

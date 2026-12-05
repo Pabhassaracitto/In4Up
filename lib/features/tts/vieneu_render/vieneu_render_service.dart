@@ -1,8 +1,14 @@
 // lib/features/tts/vieneu_render/vieneu_render_service.dart
 //
-// PSRC-VIENEU-RENDER — "Tạo bản đọc": tổng hợp TRƯỚC cả văn bản bằng
-// VieNeu-TTS thành một file nghe (MP3, dự phòng M4A/WAV) kèm phụ đề theo câu
-// (`.lrc` cho tab Nghe, `.srt` để xuất).
+// PSRC-VIENEU-RENDER — "Tạo bản đọc": tổng hợp TRƯỚC cả văn bản thành một
+// file nghe (MP3, dự phòng M4A/WAV) kèm phụ đề theo câu (`.lrc` cho tab Nghe,
+// `.srt` để xuất).
+//
+// PSRC-RENDER-ANY (ADR-0089): KHÔNG còn chỉ VieNeu. Engine chọn qua
+// [RenderVoiceChoice]: VieNeu (chỉ tiếng Việt, giọng clone) hoặc Piper (mọi
+// ngôn ngữ có giọng đã cài — app quốc tế). Tên file/lớp `vieneu_render*` giữ
+// lại vì kênh Android `in4up/vieneu_render`, thư mục `Documents/vieneu_renders`
+// (bản đọc cũ của người dùng) và test hợp đồng đều ghim theo tên này.
 //
 // Vì sao: VieNeu sinh âm thanh tự hồi quy trên CPU; trên nhiều máy tạo chậm
 // hơn tốc độ phát ⇒ đọc trực tiếp bị ngắt giữa các câu (xem
@@ -32,6 +38,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../../screens/listen_mode/models/recent_audio.dart';
 import '../../../screens/listen_mode/services/recent_audio_service.dart';
 import '../cache/tts_cache.dart';
+import '../engines/piper_tts_engine.dart';
+import '../engines/tts_engine.dart';
 import '../engines/vieneu_tts_engine.dart';
 import '../tts_service.dart';
 import '../tts_text_chunker.dart';
@@ -40,6 +48,61 @@ import 'vieneu_render_timeline.dart';
 
 /// Định dạng file đầu ra.
 enum VieneuRenderFormat { mp3, m4a }
+
+/// Engine dùng để tạo bản đọc (PSRC-RENDER-ANY).
+enum RenderEngine {
+  /// VieNeu-TTS — chỉ tiếng Việt, giọng đẹp/giọng clone, tạo chậm trên CPU.
+  vieneu,
+
+  /// Piper (sherpa-onnx) — offline, mọi ngôn ngữ có giọng đã cài, tạo nhanh.
+  piper,
+}
+
+/// Engine + ngôn ngữ + giọng cho một lần tạo bản đọc.
+@immutable
+class RenderVoiceChoice {
+  const RenderVoiceChoice.vieneu()
+      : engine = RenderEngine.vieneu,
+        language = 'vi-VN',
+        voiceId = null;
+
+  /// [language] là ttsLocale (vd. `en-US`); [voiceId] = tên giọng Piper,
+  /// `null` ⇒ giọng đã lưu/khớp nhất cho ngôn ngữ đó.
+  const RenderVoiceChoice.piper({required this.language, this.voiceId})
+      : engine = RenderEngine.piper;
+
+  final RenderEngine engine;
+  final String language;
+  final String? voiceId;
+
+  /// Độ dài đoạn — CÙNG giá trị với đọc trực tiếp của engine đó để đoạn đã
+  /// nghe (còn trong TtsCache) được dùng lại.
+  int get chunkChars =>
+      engine == RenderEngine.piper ? kPiperTtsChunkChars : kVieneuTtsChunkChars;
+}
+
+/// Engine đã khởi động xong cho một lần tạo: danh tính cache + hàm tổng hợp.
+class _RenderSetup {
+  const _RenderSetup({
+    required this.engineId,
+    required this.voiceId,
+    required this.modelVariant,
+    required this.cacheLanguages,
+    required this.synthesize,
+    required this.failMessage,
+    required this.chunkChars,
+  });
+
+  final String engineId;
+  final String voiceId;
+
+  /// Biến thể model (VieNeu) — Piper không có, dùng '' trong khoá job.
+  final String? modelVariant;
+  final List<String> cacheLanguages;
+  final Future<TtsResult> Function(String chunk) synthesize;
+  final String failMessage;
+  final int chunkChars;
+}
 
 /// Giai đoạn của một lần tạo bản đọc.
 enum VieneuRenderPhase { preparing, synthesizing, assembling, encoding, done }
@@ -107,10 +170,12 @@ class VieneuRenderException implements Exception {
 class VieneuRenderService {
   VieneuRenderService({
     VieneuTtsEngine? engine,
+    PiperTtsEngine? piper,
     TtsService? ttsService,
     TtsCache? cache,
     Future<Directory> Function()? documentsDir,
   })  : _engine = engine ?? VieneuTtsEngine.instance,
+        _piper = piper ?? PiperTtsEngine.instance,
         _tts = ttsService ?? TtsService(),
         _cache = cache ?? TtsCache(),
         _documentsDir = documentsDir ?? getApplicationDocumentsDirectory;
@@ -121,6 +186,7 @@ class VieneuRenderService {
   static const String outputDirName = 'vieneu_renders';
 
   final VieneuTtsEngine _engine;
+  final PiperTtsEngine _piper;
   final TtsService _tts;
   final TtsCache _cache;
   final Future<Directory> Function() _documentsDir;
@@ -136,6 +202,7 @@ class VieneuRenderService {
     required String text,
     required String title,
     VieneuRenderFormat format = VieneuRenderFormat.mp3,
+    RenderVoiceChoice voice = const RenderVoiceChoice.vieneu(),
     void Function(VieneuRenderProgress progress)? onProgress,
     FfmpegCancelToken? cancel,
   }) async {
@@ -169,20 +236,13 @@ class VieneuRenderService {
       report(VieneuRenderPhase.preparing, 0, 0);
       // Engine native dùng chung với đọc trực tiếp ⇒ dừng đọc trước.
       await _tts.stop();
-      final variant = await _tts.getSelectedVieneuModelVariant();
-      final persistedVoice = await _tts.getSelectedVieneuVoiceId();
-      final voiceId = await _engine.resolveVoiceId(persistedVoice);
-      await _engine.init(modelVariant: variant, voiceId: voiceId);
-      if (!_engine.isInitialized) {
-        throw VieneuRenderException(
-          'VieNeu-TTS chưa sẵn sàng — kiểm tra model, từ điển và giọng trong Cài đặt.',
-          detail: _engine.lastInitError ?? _engine.blockingReason,
-        );
-      }
-
       final speed = _tts.speed;
       final pitch = _tts.pitch;
-      final chunks = chunkTextForTts(source, kVieneuTtsChunkChars);
+      final setup = voice.engine == RenderEngine.piper
+          ? await _preparePiper(voice, speed: speed, pitch: pitch)
+          : await _prepareVieneu(speed: speed, pitch: pitch);
+
+      final chunks = chunkTextForTts(source, setup.chunkChars);
       if (chunks.isEmpty) {
         throw const VieneuRenderException('Chưa có văn bản để tạo bản đọc.');
       }
@@ -193,11 +253,14 @@ class VieneuRenderService {
         'jobs',
         renderJobKey(
           text: source,
-          voiceId: voiceId,
-          modelVariant: variant.name,
+          // Piper: tiền tố engine để giọng trùng tên không đụng job VieNeu.
+          voiceId: voice.engine == RenderEngine.piper
+              ? '${setup.engineId}:${setup.voiceId}'
+              : setup.voiceId,
+          modelVariant: setup.modelVariant ?? '',
           speed: speed,
           pitch: pitch,
-          chunkChars: kVieneuTtsChunkChars,
+          chunkChars: setup.chunkChars,
         ),
       ));
       await jobDir.create(recursive: true);
@@ -221,8 +284,7 @@ class VieneuRenderService {
           final Uint8List bytes;
           final fromCache = await _readCachedWav(
             text: chunk,
-            voiceId: voiceId,
-            modelVariant: variant.name,
+            setup: setup,
             speed: speed,
             pitch: pitch,
           );
@@ -231,20 +293,11 @@ class VieneuRenderService {
             reused++;
           } else {
             synthWatch.start();
-            final result = await _engine.synthesize(
-              text: chunk,
-              language: 'vi-VN',
-              speed: speed,
-              pitch: pitch,
-              voiceId: voiceId,
-            );
+            final result = await setup.synthesize(chunk);
             synthWatch.stop();
             final audio = result.audioData;
             if (!result.isSuccess || audio == null || parseWavPcm(audio) == null) {
-              throw VieneuRenderException(
-                'VieNeu-TTS không tạo được một đoạn — thử lại hoặc kiểm tra giọng.',
-                detail: result.error,
-              );
+              throw VieneuRenderException(setup.failMessage, detail: result.error);
             }
             bytes = audio;
             synthesizedChars += chunk.length;
@@ -256,13 +309,13 @@ class VieneuRenderService {
         }
 
         // Còn lại: ưu tiên tốc độ THỰC của lần chạy này; chưa có thì dùng
-        // số đo của phiên (VieneuSpeedStats).
+        // số đo của phiên (VieneuSpeedStats — chỉ có cho VieNeu).
         Duration? remaining;
         final left = chunks.skip(i + 1).fold<int>(0, (a, c) => a + c.length);
         if (synthesizedChars > 0) {
           final msPerChar = synthWatch.elapsedMilliseconds / synthesizedChars;
           remaining = Duration(milliseconds: (left * msPerChar).round());
-        } else {
+        } else if (voice.engine == RenderEngine.vieneu) {
           remaining = VieneuSpeedStats.instance.estimateSynthesis(left);
         }
         report(VieneuRenderPhase.synthesizing, i + 1, chunks.length,
@@ -332,26 +385,94 @@ class VieneuRenderService {
     );
   }
 
-  /// Đoạn đã nghe trực tiếp trước đó (còn trong TtsCache, cùng danh tính)?
-  /// Đọc trực tiếp cache theo `lang` của dòng (thường 'vi-VN', có khi 'vi')
-  /// ⇒ thử cả hai.
-  Future<Uint8List?> _readCachedWav({
-    required String text,
-    required String voiceId,
-    required String modelVariant,
+  Future<_RenderSetup> _prepareVieneu({
     required double speed,
     required double pitch,
   }) async {
-    for (final language in const ['vi-VN', 'vi']) {
+    final variant = await _tts.getSelectedVieneuModelVariant();
+    final persistedVoice = await _tts.getSelectedVieneuVoiceId();
+    final voiceId = await _engine.resolveVoiceId(persistedVoice);
+    await _engine.init(modelVariant: variant, voiceId: voiceId);
+    if (!_engine.isInitialized) {
+      throw VieneuRenderException(
+        'VieNeu-TTS chưa sẵn sàng — kiểm tra model, từ điển và giọng trong Cài đặt.',
+        detail: _engine.lastInitError ?? _engine.blockingReason,
+      );
+    }
+    return _RenderSetup(
+      engineId: _engine.id,
+      voiceId: voiceId,
+      modelVariant: variant.name,
+      // Đọc trực tiếp cache theo `lang` của dòng (thường 'vi-VN', có khi 'vi').
+      cacheLanguages: const ['vi-VN', 'vi'],
+      chunkChars: kVieneuTtsChunkChars,
+      failMessage:
+          'VieNeu-TTS không tạo được một đoạn — thử lại hoặc kiểm tra giọng.',
+      synthesize: (chunk) => _engine.synthesize(
+        text: chunk,
+        language: 'vi-VN',
+        speed: speed,
+        pitch: pitch,
+        voiceId: voiceId,
+      ),
+    );
+  }
+
+  Future<_RenderSetup> _preparePiper(
+    RenderVoiceChoice voice, {
+    required double speed,
+    required double pitch,
+  }) async {
+    if (!await _piper.isAvailable()) {
+      throw const VieneuRenderException(
+        'Piper chưa sẵn sàng — tải một giọng Piper trong Cài đặt › Giọng đọc.',
+      );
+    }
+    final language = voice.language;
+    final voiceId =
+        await _piper.resolveVoiceName(language, voiceId: voice.voiceId);
+    if (voiceId == null) {
+      throw VieneuRenderException(
+        'Chưa có giọng Piper cho ngôn ngữ này — tải giọng trong Cài đặt › Giọng đọc.',
+        detail: language,
+      );
+    }
+    final short = language.split('-').first;
+    return _RenderSetup(
+      engineId: _piper.id,
+      voiceId: voiceId,
+      modelVariant: null,
+      cacheLanguages: <String>{language, short}.toList(growable: false),
+      chunkChars: kPiperTtsChunkChars,
+      failMessage:
+          'Piper không tạo được một đoạn — thử lại hoặc chọn giọng khác.',
+      synthesize: (chunk) => _piper.synthesize(
+        text: chunk,
+        language: language,
+        speed: speed,
+        pitch: pitch,
+        voiceId: voiceId,
+      ),
+    );
+  }
+
+  /// Đoạn đã nghe trực tiếp trước đó (còn trong TtsCache, cùng danh tính)?
+  Future<Uint8List?> _readCachedWav({
+    required String text,
+    required _RenderSetup setup,
+    required double speed,
+    required double pitch,
+  }) async {
+    for (final language in setup.cacheLanguages) {
       try {
         final cached = await _cache.get(
           text: text,
           language: language,
-          engineId: _engine.id,
-          voiceId: voiceId,
+          engineId: setup.engineId,
+          voiceId: setup.voiceId,
           speed: speed,
           pitch: pitch,
-          modelVariant: modelVariant,
+          modelVariant: setup.modelVariant,
         );
         if (cached == null) continue;
         final bytes = await File(cached).readAsBytes();
@@ -469,7 +590,7 @@ class VieneuRenderService {
     FfmpegCancelToken? cancel,
   ) async {
     if (!await FfmpegRunner.isAvailable()) {
-      debugPrint('ℹ️ VieNeu render: không có FFmpeg — giữ WAV');
+      debugPrint('ℹ️ Render: không có FFmpeg — giữ WAV');
       return wavPath;
     }
     final attempts = <(String, List<String>)>[
@@ -487,7 +608,7 @@ class VieneuRenderService {
       if (result.success && await File(out).exists() && await File(out).length() > 0) {
         return out;
       }
-      debugPrint('⚠️ VieNeu render: mã hoá $ext thất bại: ${result.output}');
+      debugPrint('⚠️ Render: mã hoá $ext thất bại: ${result.output}');
       try {
         await File(out).delete();
       } catch (_) {}

@@ -45958,5 +45958,345 @@
     "my": "အဓိပ္ပာယ်အညွှန်းအသစ်နှင့် အဓိပ္ပာယ်ကို ဖြည့်ပြီး ပြန်စမ်းပါ။",
     "th": "ป้อนป้ายความหมายใหม่และคำนิยาม แล้วลองอีกครั้ง",
     "ja": "新しい語義ラベルと定義を入力して再試行してください。"
+  },
+  "Đang khởi động engine đọc…": {
+    "en": "Starting the speech engine…",
+    "hi": "वाचन इंजन शुरू हो रहा है…",
+    "zh": "正在启动朗读引擎…",
+    "zh_TW": "正在啟動朗讀引擎…",
+    "si": "කියවීමේ එන්ජිම ආරම්භ වෙමින්…",
+    "my": "အသံဖတ် အင်ဂျင်ကို စတင်နေသည်…",
+    "th": "กำลังเริ่มเอนจินอ่านออกเสียง…",
+    "ja": "読み上げエンジンを起動中…"
+  },
+  "Giọng tạo bản đọc": {
+    "en": "Voice for the recording",
+    "hi": "रिकॉर्डिंग की आवाज़",
+    "zh": "生成录音所用的语音",
+    "zh_TW": "產生錄音所用的語音",
+    "si": "පටිගත කිරීම සඳහා හඬ",
+    "my": "အသံဖိုင်အတွက် အသံ",
+    "th": "เสียงสำหรับไฟล์เสียงอ่าน",
+    "ja": "録音に使う音声"
+  },
+  "VieNeu · Tiếng Việt": {
+    "en": "VieNeu · Vietnamese",
+    "hi": "VieNeu · वियतनामी",
+    "zh": "VieNeu · 越南语",
+    "zh_TW": "VieNeu · 越南語",
+    "si": "VieNeu · වියට්නාම",
+    "my": "VieNeu · ဗီယက်နမ်",
+    "th": "VieNeu · ภาษาเวียดนาม",
+    "ja": "VieNeu · ベトナム語"
+  },
+  "Piper · Đa ngôn ngữ": {
+    "en": "Piper · Multilingual",
+    "hi": "Piper · बहुभाषी",
+    "zh": "Piper · 多语言",
+    "zh_TW": "Piper · 多語言",
+    "si": "Piper · බහුභාෂා",
+    "my": "Piper · ဘာသာစကားစုံ",
+    "th": "Piper · หลายภาษา",
+    "ja": "Piper · 多言語"
+  },
+  "Giọng VieNeu đang chọn trong Cài đặt. Đẹp và tự nhiên nhất cho tiếng Việt, nhưng tạo chậm trên CPU.": {
+    "en": "Uses the VieNeu voice selected in Settings. The most natural voice for Vietnamese, but slow to generate on CPU.",
+    "hi": "सेटिंग्स में चुनी गई VieNeu आवाज़ का उपयोग होता है। वियतनामी के लिए सबसे स्वाभाविक, पर CPU पर बनाने में धीमी।",
+    "zh": "使用设置中选定的 VieNeu 语音。越南语最自然的语音，但在 CPU 上生成较慢。",
+    "zh_TW": "使用設定中選定的 VieNeu 語音。越南語最自然的語音，但在 CPU 上產生較慢。",
+    "si": "සැකසුම්හි තෝරාගත් VieNeu හඬ භාවිත කරයි. වියට්නාම භාෂාවට වඩාත් ස්වාභාවික, නමුත් CPU මත සෑදීම මන්දගාමී.",
+    "my": "ဆက်တင်တွင် ရွေးထားသော VieNeu အသံကို သုံးသည်။ ဗီယက်နမ်အတွက် အသဘာဝအကျဆုံး ဖြစ်သော်လည်း CPU ပေါ်တွင် ဖန်တီးမှု နှေးသည်။",
+    "th": "ใช้เสียง VieNeu ที่เลือกไว้ในการตั้งค่า เป็นเสียงภาษาเวียดนามที่เป็นธรรมชาติที่สุด แต่สร้างช้าบน CPU",
+    "ja": "設定で選んだ VieNeu の音声を使います。ベトナム語で最も自然な音声ですが、CPU では生成に時間がかかります。"
+  },
+  "VieNeu chưa sẵn sàng trên máy này — cài gói tiếng Việt bên dưới, hoặc chọn Piper.": {
+    "en": "VieNeu is not ready on this device — install the Vietnamese pack below, or choose Piper.",
+    "hi": "इस डिवाइस पर VieNeu तैयार नहीं है — नीचे वियतनामी पैक इंस्टॉल करें, या Piper चुनें।",
+    "zh": "此设备上的 VieNeu 尚未就绪——请在下方安装越南语包，或选择 Piper。",
+    "zh_TW": "此裝置上的 VieNeu 尚未就緒——請在下方安裝越南語套件，或選擇 Piper。",
+    "si": "මෙම උපාංගයේ VieNeu සූදානම් නැත — පහතින් වියට්නාම පැකේජය ස්ථාපනය කරන්න, නැතහොත් Piper තෝරන්න.",
+    "my": "ဤစက်တွင် VieNeu အဆင်သင့် မဖြစ်သေးပါ — အောက်တွင် ဗီယက်နမ် ပက်ကေ့ချ်ကို ထည့်သွင်းပါ သို့မဟုတ် Piper ကို ရွေးပါ။",
+    "th": "VieNeu ยังไม่พร้อมบนอุปกรณ์นี้ — ติดตั้งแพ็กภาษาเวียดนามด้านล่าง หรือเลือก Piper",
+    "ja": "この端末では VieNeu の準備ができていません。下のベトナム語パックをインストールするか、Piper を選んでください。"
+  },
+  "Văn bản có vẻ không phải tiếng Việt — VieNeu chỉ đọc tiếng Việt.": {
+    "en": "This text does not look Vietnamese — VieNeu only reads Vietnamese.",
+    "hi": "यह पाठ वियतनामी नहीं लगता — VieNeu केवल वियतनामी पढ़ता है।",
+    "zh": "此文本似乎不是越南语——VieNeu 只能朗读越南语。",
+    "zh_TW": "此文字似乎不是越南語——VieNeu 只能朗讀越南語。",
+    "si": "මෙම පාඨය වියට්නාම ලෙස නොපෙනේ — VieNeu කියවන්නේ වියට්නාම පමණි.",
+    "my": "ဤစာသားသည် ဗီယက်နမ်ဘာသာ မဟုတ်ပုံရသည် — VieNeu သည် ဗီယက်နမ်ကိုသာ ဖတ်သည်။",
+    "th": "ข้อความนี้ดูไม่ใช่ภาษาเวียดนาม — VieNeu อ่านได้เฉพาะภาษาเวียดนาม",
+    "ja": "このテキストはベトナム語ではないようです。VieNeu はベトナム語のみ読み上げます。"
+  },
+  "Chưa có giọng Piper nào — tải giọng trong Cài đặt › Giọng đọc.": {
+    "en": "No Piper voices yet — download one in Settings › Voices.",
+    "hi": "अभी कोई Piper आवाज़ नहीं है — सेटिंग्स › आवाज़ें में डाउनलोड करें।",
+    "zh": "尚无 Piper 语音——请在“设置 › 语音”中下载。",
+    "zh_TW": "尚無 Piper 語音——請在「設定 › 語音」中下載。",
+    "si": "තවම Piper හඬක් නැත — සැකසුම් › හඬ තුළ බාගන්න.",
+    "my": "Piper အသံ မရှိသေးပါ — ဆက်တင် › အသံများ တွင် ဒေါင်းလုဒ်လုပ်ပါ။",
+    "th": "ยังไม่มีเสียง Piper — ดาวน์โหลดได้ที่ การตั้งค่า › เสียงอ่าน",
+    "ja": "Piper の音声がまだありません。設定 › 音声 でダウンロードしてください。"
+  },
+  "Giọng": {
+    "en": "Voice",
+    "hi": "आवाज़",
+    "zh": "语音",
+    "zh_TW": "語音",
+    "si": "හඬ",
+    "my": "အသံ",
+    "th": "เสียง",
+    "ja": "音声"
+  },
+  "Giọng mặc định của ngôn ngữ này": {
+    "en": "Default voice for this language",
+    "hi": "इस भाषा की डिफ़ॉल्ट आवाज़",
+    "zh": "此语言的默认语音",
+    "zh_TW": "此語言的預設語音",
+    "si": "මෙම භාෂාවේ පෙරනිමි හඬ",
+    "my": "ဤဘာသာစကား၏ မူလအသံ",
+    "th": "เสียงเริ่มต้นของภาษานี้",
+    "ja": "この言語の既定の音声"
+  },
+  "Piper tạo nhanh, chạy offline; mỗi bản đọc dùng một giọng cho cả bài.": {
+    "en": "Piper is fast and works offline; each recording uses one voice for the whole text.",
+    "hi": "Piper तेज़ है और ऑफ़लाइन चलता है; हर रिकॉर्डिंग पूरे पाठ के लिए एक ही आवाज़ इस्तेमाल करती है।",
+    "zh": "Piper 生成快、可离线运行；每份录音整篇使用同一个语音。",
+    "zh_TW": "Piper 產生快、可離線執行；每份錄音整篇使用同一個語音。",
+    "si": "Piper වේගවත් වන අතර නොබැඳිව ක්‍රියා කරයි; සෑම පටිගත කිරීමක්ම මුළු පාඨයටම එක් හඬක් භාවිත කරයි.",
+    "my": "Piper သည် မြန်ပြီး အော့ဖ်လိုင်း အလုပ်လုပ်သည်; အသံဖိုင်တစ်ခုစီသည် စာသားတစ်ခုလုံးအတွက် အသံတစ်မျိုးကိုသာ သုံးသည်။",
+    "th": "Piper สร้างเร็วและทำงานออฟไลน์ ไฟล์เสียงอ่านแต่ละไฟล์ใช้เสียงเดียวตลอดทั้งบท",
+    "ja": "Piper は高速でオフラインで動作します。録音ごとに全文を 1 つの音声で読み上げます。"
+  },
+  "Văn bản cần tạo bản đọc": {
+    "en": "Text to record",
+    "hi": "रिकॉर्ड करने के लिए पाठ",
+    "zh": "要生成录音的文本",
+    "zh_TW": "要產生錄音的文字",
+    "si": "පටිගත කළ යුතු පාඨය",
+    "my": "အသံဖိုင်ပြုလုပ်မည့် စာသား",
+    "th": "ข้อความที่จะสร้างไฟล์เสียงอ่าน",
+    "ja": "録音するテキスト"
+  },
+  "Dán hoặc gõ văn bản — hoặc mở một văn bản ở tab Đọc rồi bấm Tạo bản đọc.": {
+    "en": "Paste or type text — or open a text in the Read tab and tap Create recording.",
+    "hi": "पाठ चिपकाएँ या टाइप करें — या पढ़ें टैब में कोई पाठ खोलकर रिकॉर्डिंग बनाएँ पर टैप करें।",
+    "zh": "粘贴或输入文本——或在“阅读”标签页打开文本后点按“生成录音”。",
+    "zh_TW": "貼上或輸入文字——或在「閱讀」分頁開啟文字後點按「產生錄音」。",
+    "si": "පාඨය අලවන්න හෝ ටයිප් කරන්න — නැතහොත් කියවන්න ටැබයේ පාඨයක් විවෘත කර පටිගත කිරීම සාදන්න තට්ටු කරන්න.",
+    "my": "စာသားကို ကူးထည့်ပါ သို့မဟုတ် ရိုက်ပါ — သို့မဟုတ် ဖတ်ရန် တဘ်တွင် စာသားဖွင့်ပြီး အသံဖိုင်ပြုလုပ်ရန် ကို နှိပ်ပါ။",
+    "th": "วางหรือพิมพ์ข้อความ — หรือเปิดข้อความในแท็บอ่านแล้วแตะ สร้างไฟล์เสียงอ่าน",
+    "ja": "テキストを貼り付けるか入力してください。または「読む」タブでテキストを開き「録音を作成」をタップします。"
+  },
+  "Piper chưa sẵn sàng — tải một giọng Piper trong Cài đặt › Giọng đọc.": {
+    "en": "Piper is not ready — download a Piper voice in Settings › Voices.",
+    "hi": "Piper तैयार नहीं है — सेटिंग्स › आवाज़ें में कोई Piper आवाज़ डाउनलोड करें।",
+    "zh": "Piper 尚未就绪——请在“设置 › 语音”中下载一个 Piper 语音。",
+    "zh_TW": "Piper 尚未就緒——請在「設定 › 語音」中下載一個 Piper 語音。",
+    "si": "Piper සූදානම් නැත — සැකසුම් › හඬ තුළ Piper හඬක් බාගන්න.",
+    "my": "Piper အဆင်သင့် မဖြစ်သေးပါ — ဆက်တင် › အသံများ တွင် Piper အသံတစ်ခု ဒေါင်းလုဒ်လုပ်ပါ။",
+    "th": "Piper ยังไม่พร้อม — ดาวน์โหลดเสียง Piper ที่ การตั้งค่า › เสียงอ่าน",
+    "ja": "Piper の準備ができていません。設定 › 音声 で Piper の音声をダウンロードしてください。"
+  },
+  "Chưa có giọng Piper cho ngôn ngữ này — tải giọng trong Cài đặt › Giọng đọc.": {
+    "en": "No Piper voice for this language — download one in Settings › Voices.",
+    "hi": "इस भाषा के लिए कोई Piper आवाज़ नहीं — सेटिंग्स › आवाज़ें में डाउनलोड करें।",
+    "zh": "此语言没有 Piper 语音——请在“设置 › 语音”中下载。",
+    "zh_TW": "此語言沒有 Piper 語音——請在「設定 › 語音」中下載。",
+    "si": "මෙම භාෂාවට Piper හඬක් නැත — සැකසුම් › හඬ තුළ බාගන්න.",
+    "my": "ဤဘာသာစကားအတွက် Piper အသံ မရှိပါ — ဆက်တင် › အသံများ တွင် ဒေါင်းလုဒ်လုပ်ပါ။",
+    "th": "ยังไม่มีเสียง Piper สำหรับภาษานี้ — ดาวน์โหลดได้ที่ การตั้งค่า › เสียงอ่าน",
+    "ja": "この言語の Piper 音声がありません。設定 › 音声 でダウンロードしてください。"
+  },
+  "Piper không tạo được một đoạn — thử lại hoặc chọn giọng khác.": {
+    "en": "Piper could not generate a segment — try again or pick another voice.",
+    "hi": "Piper एक खंड नहीं बना सका — फिर से कोशिश करें या दूसरी आवाज़ चुनें।",
+    "zh": "Piper 未能生成某个片段——请重试或换一个语音。",
+    "zh_TW": "Piper 未能產生某個片段——請重試或換一個語音。",
+    "si": "Piper හට කොටසක් සෑදීමට නොහැකි විය — නැවත උත්සාහ කරන්න හෝ වෙනත් හඬක් තෝරන්න.",
+    "my": "Piper သည် အပိုင်းတစ်ခုကို မဖန်တီးနိုင်ပါ — ထပ်စမ်းပါ သို့မဟုတ် အခြားအသံ ရွေးပါ။",
+    "th": "Piper สร้างบางช่วงไม่ได้ — ลองอีกครั้งหรือเลือกเสียงอื่น",
+    "ja": "Piper で一部を生成できませんでした。もう一度試すか、別の音声を選んでください。"
+  },
+  "Cả bài thành file nghe + phụ đề (VieNeu hoặc Piper), tự thêm vào tab Nghe": {
+    "en": "Turn the whole text into audio + subtitles (VieNeu or Piper), added to the Listen tab",
+    "hi": "पूरे पाठ को ऑडियो + उपशीर्षक में बदलें (VieNeu या Piper), सुनें टैब में जुड़ जाता है",
+    "zh": "将全文生成音频 + 字幕（VieNeu 或 Piper），自动加入“收听”标签页",
+    "zh_TW": "將全文產生音訊 + 字幕（VieNeu 或 Piper），自動加入「收聽」分頁",
+    "si": "මුළු පාඨයම ශ්‍රව්‍ය + උපසිරැසි බවට (VieNeu හෝ Piper), සවන් දෙන්න ටැබයට එක් වේ",
+    "my": "စာသားတစ်ခုလုံးကို အသံ + စာတန်း (VieNeu သို့မဟုတ် Piper) အဖြစ် ပြောင်းပြီး နားထောင်ရန် တဘ်သို့ ထည့်သည်",
+    "th": "แปลงทั้งบทเป็นไฟล์เสียง + คำบรรยาย (VieNeu หรือ Piper) และเพิ่มในแท็บฟัง",
+    "ja": "全文を音声＋字幕に変換（VieNeu または Piper）し、「聴く」タブに追加"
+  },
+  "Bản cài thiếu hoặc hỏng engine VieNeu-TTS đi kèm (vieneu_tts) — cài lại bản phát hành chính thức": {
+    "en": "The bundled VieNeu-TTS engine (vieneu_tts) is missing or damaged — reinstall the official release",
+    "hi": "बंडल किया गया VieNeu-TTS इंजन (vieneu_tts) गायब या खराब है — आधिकारिक रिलीज़ फिर से इंस्टॉल करें",
+    "zh": "随附的 VieNeu-TTS 引擎（vieneu_tts）缺失或损坏——请重新安装官方版本",
+    "zh_TW": "隨附的 VieNeu-TTS 引擎（vieneu_tts）遺失或損毀——請重新安裝官方版本",
+    "si": "ඇතුළත් VieNeu-TTS එන්ජිම (vieneu_tts) නැත හෝ හානි වී ඇත — නිල නිකුතුව නැවත ස්ථාපනය කරන්න",
+    "my": "ပါဝင်သော VieNeu-TTS အင်ဂျင် (vieneu_tts) မရှိပါ သို့မဟုတ် ပျက်စီးနေသည် — တရားဝင်ထုတ်ဝေမှုကို ပြန်ထည့်သွင်းပါ",
+    "th": "เอนจิน VieNeu-TTS ที่มากับแอป (vieneu_tts) หายไปหรือเสียหาย — ติดตั้งรุ่นทางการใหม่",
+    "ja": "同梱の VieNeu-TTS エンジン（vieneu_tts）が見つからないか破損しています。公式リリースを再インストールしてください"
+  },
+  "VieNeu-TTS chưa hỗ trợ trên nền tảng này (chỉ Android arm64 và Windows x64) — dùng Piper hoặc Edge": {
+    "en": "VieNeu-TTS is not supported on this platform (Android arm64 and Windows x64 only) — use Piper or Edge",
+    "hi": "VieNeu-TTS इस प्लेटफ़ॉर्म पर समर्थित नहीं है (केवल Android arm64 और Windows x64) — Piper या Edge का उपयोग करें",
+    "zh": "此平台不支持 VieNeu-TTS（仅限 Android arm64 和 Windows x64）——请使用 Piper 或 Edge",
+    "zh_TW": "此平台不支援 VieNeu-TTS（僅限 Android arm64 和 Windows x64）——請使用 Piper 或 Edge",
+    "si": "මෙම වේදිකාවේ VieNeu-TTS සහාය නොදක්වයි (Android arm64 සහ Windows x64 පමණි) — Piper හෝ Edge භාවිත කරන්න",
+    "my": "ဤပလက်ဖောင်းတွင် VieNeu-TTS ကို မပံ့ပိုးပါ (Android arm64 နှင့် Windows x64 သာ) — Piper သို့မဟုတ် Edge ကို သုံးပါ",
+    "th": "แพลตฟอร์มนี้ไม่รองรับ VieNeu-TTS (เฉพาะ Android arm64 และ Windows x64) — ใช้ Piper หรือ Edge",
+    "ja": "このプラットフォームでは VieNeu-TTS に対応していません（Android arm64 と Windows x64 のみ）。Piper または Edge を使ってください"
+  },
+  "Cài gói tiếng Việt VieNeu?": {
+    "en": "Install the VieNeu Vietnamese pack?",
+    "hi": "VieNeu वियतनामी पैक इंस्टॉल करें?",
+    "zh": "安装 VieNeu 越南语包？",
+    "zh_TW": "安裝 VieNeu 越南語套件？",
+    "si": "VieNeu වියට්නාම පැකේජය ස්ථාපනය කරන්නද?",
+    "my": "VieNeu ဗီယက်နမ် ပက်ကေ့ချ်ကို ထည့်သွင်းမလား?",
+    "th": "ติดตั้งแพ็กภาษาเวียดนาม VieNeu ไหม",
+    "ja": "VieNeu ベトナム語パックをインストールしますか？"
+  },
+  "Tải model VieNeu-TTS và từ điển phát âm (khoảng {value0}) từ Hugging Face và GitHub. Nên dùng Wi-Fi; mạng đứt thì lần sau tải tiếp.": {
+    "en": "Downloads the VieNeu-TTS model and pronunciation dictionary (about {value0}) from Hugging Face and GitHub. Wi-Fi recommended; an interrupted download resumes next time.",
+    "hi": "Hugging Face और GitHub से VieNeu-TTS मॉडल और उच्चारण शब्दकोश (लगभग {value0}) डाउनलोड होगा। Wi-Fi की सलाह है; रुका डाउनलोड अगली बार वहीं से शुरू होगा।",
+    "zh": "将从 Hugging Face 和 GitHub 下载 VieNeu-TTS 模型和发音词典（约 {value0}）。建议使用 Wi-Fi；中断的下载下次会继续。",
+    "zh_TW": "將從 Hugging Face 和 GitHub 下載 VieNeu-TTS 模型和發音詞典（約 {value0}）。建議使用 Wi-Fi；中斷的下載下次會繼續。",
+    "si": "Hugging Face සහ GitHub වෙතින් VieNeu-TTS මාදිලිය සහ උච්චාරණ ශබ්දකෝෂය (ආසන්න වශයෙන් {value0}) බාගනී. Wi-Fi නිර්දේශිතයි; බාධා වූ බාගැනීම ඊළඟ වතාවේ නැවත ඇරඹේ.",
+    "my": "Hugging Face နှင့် GitHub မှ VieNeu-TTS မော်ဒယ်နှင့် အသံထွက်အဘိဓာန် (ခန့်မှန်း {value0}) ကို ဒေါင်းလုဒ်လုပ်မည်။ Wi-Fi သုံးရန် အကြံပြုသည်; ပြတ်တောက်သွားပါက နောက်တစ်ကြိမ် ဆက်ဒေါင်းမည်။",
+    "th": "จะดาวน์โหลดโมเดล VieNeu-TTS และพจนานุกรมการออกเสียง (ประมาณ {value0}) จาก Hugging Face และ GitHub แนะนำให้ใช้ Wi-Fi หากขาดตอนจะดาวน์โหลดต่อในครั้งถัดไป",
+    "ja": "Hugging Face と GitHub から VieNeu-TTS モデルと発音辞書（約 {value0}）をダウンロードします。Wi-Fi を推奨します。中断しても次回続きから再開します。"
+  },
+  "VieNeu-TTS chỉ có trên Android (arm64) và Windows (x64). Trên nền tảng này app đọc bằng Piper (ngoại tuyến) hoặc Edge (trực tuyến).": {
+    "en": "VieNeu-TTS is available only on Android (arm64) and Windows (x64). On this platform the app reads with Piper (offline) or Edge (online).",
+    "hi": "VieNeu-TTS केवल Android (arm64) और Windows (x64) पर उपलब्ध है। इस प्लेटफ़ॉर्म पर ऐप Piper (ऑफ़लाइन) या Edge (ऑनलाइन) से पढ़ता है।",
+    "zh": "VieNeu-TTS 仅在 Android（arm64）和 Windows（x64）上提供。在此平台上，应用使用 Piper（离线）或 Edge（在线）朗读。",
+    "zh_TW": "VieNeu-TTS 僅在 Android（arm64）和 Windows（x64）上提供。在此平台上，應用程式使用 Piper（離線）或 Edge（線上）朗讀。",
+    "si": "VieNeu-TTS ලබා ගත හැක්කේ Android (arm64) සහ Windows (x64) මත පමණි. මෙම වේදිකාවේ යෙදුම Piper (නොබැඳි) හෝ Edge (සබැඳි) මගින් කියවයි.",
+    "my": "VieNeu-TTS ကို Android (arm64) နှင့် Windows (x64) တွင်သာ ရရှိနိုင်သည်။ ဤပလက်ဖောင်းတွင် အက်ပ်သည် Piper (အော့ဖ်လိုင်း) သို့မဟုတ် Edge (အွန်လိုင်း) ဖြင့် ဖတ်သည်။",
+    "th": "VieNeu-TTS มีเฉพาะบน Android (arm64) และ Windows (x64) บนแพลตฟอร์มนี้แอปจะอ่านด้วย Piper (ออฟไลน์) หรือ Edge (ออนไลน์)",
+    "ja": "VieNeu-TTS は Android（arm64）と Windows（x64）でのみ利用できます。このプラットフォームでは Piper（オフライン）または Edge（オンライン）で読み上げます。"
+  },
+  "Không nạp được engine VieNeu-TTS đi kèm bản cài — cài lại bản phát hành chính thức. Trong lúc đó, khi VieNeu được ưu tiên, app đọc bằng nguồn phát kế tiếp.": {
+    "en": "Could not load the bundled VieNeu-TTS engine — reinstall the official release. Meanwhile, when VieNeu is preferred, the app reads with the next playback source.",
+    "hi": "बंडल किया गया VieNeu-TTS इंजन लोड नहीं हो सका — आधिकारिक रिलीज़ फिर से इंस्टॉल करें। तब तक, VieNeu को प्राथमिकता होने पर ऐप अगले प्लेबैक स्रोत से पढ़ेगा।",
+    "zh": "无法加载随附的 VieNeu-TTS 引擎——请重新安装官方版本。在此期间，当优先使用 VieNeu 时，应用会改用下一个播放来源朗读。",
+    "zh_TW": "無法載入隨附的 VieNeu-TTS 引擎——請重新安裝官方版本。在此期間，當優先使用 VieNeu 時，應用程式會改用下一個播放來源朗讀。",
+    "si": "ඇතුළත් VieNeu-TTS එන්ජිම පූරණය කළ නොහැකි විය — නිල නිකුතුව නැවත ස්ථාපනය කරන්න. ඒ අතරතුර, VieNeu ප්‍රමුඛ වූ විට යෙදුම ඊළඟ ධාවන මූලාශ්‍රයෙන් කියවයි.",
+    "my": "ပါဝင်သော VieNeu-TTS အင်ဂျင်ကို မဖွင့်နိုင်ပါ — တရားဝင်ထုတ်ဝေမှုကို ပြန်ထည့်သွင်းပါ။ ထိုအတောအတွင်း VieNeu ကို ဦးစားပေးထားလျှင် အက်ပ်သည် နောက်ထပ် ဖွင့်ရင်းမြစ်ဖြင့် ဖတ်မည်။",
+    "th": "โหลดเอนจิน VieNeu-TTS ที่มากับแอปไม่ได้ — ติดตั้งรุ่นทางการใหม่ ระหว่างนี้เมื่อเลือก VieNeu เป็นอันดับแรก แอปจะอ่านด้วยแหล่งเสียงถัดไป",
+    "ja": "同梱の VieNeu-TTS エンジンを読み込めませんでした。公式リリースを再インストールしてください。それまでは、VieNeu が優先のとき次の再生ソースで読み上げます。"
+  },
+  "Gói tiếng Việt VieNeu đã cài.": {
+    "en": "The VieNeu Vietnamese pack is installed.",
+    "hi": "VieNeu वियतनामी पैक इंस्टॉल है।",
+    "zh": "VieNeu 越南语包已安装。",
+    "zh_TW": "VieNeu 越南語套件已安裝。",
+    "si": "VieNeu වියට්නාම පැකේජය ස්ථාපිතයි.",
+    "my": "VieNeu ဗီယက်နမ် ပက်ကေ့ချ် ထည့်သွင်းပြီးပါပြီ။",
+    "th": "ติดตั้งแพ็กภาษาเวียดนาม VieNeu แล้ว",
+    "ja": "VieNeu ベトナム語パックはインストール済みです。"
+  },
+  "Gói tiếng Việt VieNeu": {
+    "en": "VieNeu Vietnamese pack",
+    "hi": "VieNeu वियतनामी पैक",
+    "zh": "VieNeu 越南语包",
+    "zh_TW": "VieNeu 越南語套件",
+    "si": "VieNeu වියට්නාම පැකේජය",
+    "my": "VieNeu ဗီယက်နမ် ပက်ကေ့ချ်",
+    "th": "แพ็กภาษาเวียดนาม VieNeu",
+    "ja": "VieNeu ベトナム語パック"
+  },
+  "Engine đã có sẵn trong app; cần tải thêm model và từ điển phát âm (khoảng {value0}) để đọc tiếng Việt bằng VieNeu.": {
+    "en": "The engine is already in the app; download the model and pronunciation dictionary (about {value0}) to read Vietnamese with VieNeu.",
+    "hi": "इंजन ऐप में पहले से है; VieNeu से वियतनामी पढ़ने के लिए मॉडल और उच्चारण शब्दकोश (लगभग {value0}) डाउनलोड करें।",
+    "zh": "引擎已内置于应用中；需下载模型和发音词典（约 {value0}）才能用 VieNeu 朗读越南语。",
+    "zh_TW": "引擎已內建於應用程式中；需下載模型和發音詞典（約 {value0}）才能用 VieNeu 朗讀越南語。",
+    "si": "එන්ජිම දැනටමත් යෙදුමේ ඇත; VieNeu සමඟ වියට්නාම කියවීමට මාදිලිය සහ උච්චාරණ ශබ්දකෝෂය (ආසන්න වශයෙන් {value0}) බාගන්න.",
+    "my": "အင်ဂျင်သည် အက်ပ်ထဲတွင် ရှိပြီးသား; VieNeu ဖြင့် ဗီယက်နမ်ဖတ်ရန် မော်ဒယ်နှင့် အသံထွက်အဘိဓာန် (ခန့်မှန်း {value0}) ကို ဒေါင်းလုဒ်လုပ်ပါ။",
+    "th": "เอนจินมีอยู่ในแอปแล้ว ต้องดาวน์โหลดโมเดลและพจนานุกรมการออกเสียง (ประมาณ {value0}) เพื่ออ่านภาษาเวียดนามด้วย VieNeu",
+    "ja": "エンジンはアプリに内蔵済みです。VieNeu でベトナム語を読み上げるには、モデルと発音辞書（約 {value0}）をダウンロードしてください。"
+  },
+  "Cài gói tiếng Việt ({value0})": {
+    "en": "Install Vietnamese pack ({value0})",
+    "hi": "वियतनामी पैक इंस्टॉल करें ({value0})",
+    "zh": "安装越南语包（{value0}）",
+    "zh_TW": "安裝越南語套件（{value0}）",
+    "si": "වියට්නාම පැකේජය ස්ථාපනය කරන්න ({value0})",
+    "my": "ဗီယက်နမ် ပက်ကေ့ချ် ထည့်သွင်းရန် ({value0})",
+    "th": "ติดตั้งแพ็กภาษาเวียดนาม ({value0})",
+    "ja": "ベトナム語パックをインストール（{value0}）"
+  },
+  "Đang cài gói tiếng Việt — chờ xong rồi thử lại.": {
+    "en": "The Vietnamese pack is being installed — wait for it to finish and try again.",
+    "hi": "वियतनामी पैक इंस्टॉल हो रहा है — पूरा होने तक रुकें और फिर कोशिश करें।",
+    "zh": "正在安装越南语包——请等待完成后再试。",
+    "zh_TW": "正在安裝越南語套件——請等待完成後再試。",
+    "si": "වියට්නාම පැකේජය ස්ථාපනය වෙමින් — අවසන් වන තුරු රැඳී නැවත උත්සාහ කරන්න.",
+    "my": "ဗီယက်နမ် ပက်ကေ့ချ်ကို ထည့်သွင်းနေသည် — ပြီးသည်အထိ စောင့်ပြီး ထပ်စမ်းပါ။",
+    "th": "กำลังติดตั้งแพ็กภาษาเวียดนาม — รอให้เสร็จแล้วลองอีกครั้ง",
+    "ja": "ベトナム語パックをインストール中です。完了してからもう一度お試しください。"
+  },
+  "Đã huỷ — phần đã tải được giữ lại để lần sau tải tiếp.": {
+    "en": "Cancelled — the downloaded part is kept so the next attempt resumes.",
+    "hi": "रद्द किया गया — डाउनलोड हुआ हिस्सा रखा गया है ताकि अगली बार वहीं से शुरू हो।",
+    "zh": "已取消——已下载的部分会保留，下次继续下载。",
+    "zh_TW": "已取消——已下載的部分會保留，下次繼續下載。",
+    "si": "අවලංගු කළා — බාගත් කොටස තබා ඇත, ඊළඟ වතාවේ එතැන් සිට ඇරඹේ.",
+    "my": "ပယ်ဖျက်ပြီး — ဒေါင်းလုဒ်ပြီးသော အပိုင်းကို သိမ်းထားသဖြင့် နောက်တစ်ကြိမ် ဆက်ဒေါင်းမည်။",
+    "th": "ยกเลิกแล้ว — ส่วนที่ดาวน์โหลดแล้วจะเก็บไว้เพื่อดาวน์โหลดต่อครั้งถัดไป",
+    "ja": "キャンセルしました。ダウンロード済みの部分は保持され、次回続きから再開します。"
+  },
+  "Không tải được từ điển phát âm sea_g2p.bin — kiểm tra mạng rồi thử lại.": {
+    "en": "Could not download the sea_g2p.bin pronunciation dictionary — check your connection and try again.",
+    "hi": "sea_g2p.bin उच्चारण शब्दकोश डाउनलोड नहीं हो सका — कनेक्शन जाँचकर फिर कोशिश करें।",
+    "zh": "无法下载发音词典 sea_g2p.bin——请检查网络后重试。",
+    "zh_TW": "無法下載發音詞典 sea_g2p.bin——請檢查網路後重試。",
+    "si": "sea_g2p.bin උච්චාරණ ශබ්දකෝෂය බාගත නොහැකි විය — සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+    "my": "sea_g2p.bin အသံထွက်အဘိဓာန်ကို ဒေါင်းလုဒ် မလုပ်နိုင်ပါ — ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းပါ။",
+    "th": "ดาวน์โหลดพจนานุกรมการออกเสียง sea_g2p.bin ไม่ได้ — ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "ja": "発音辞書 sea_g2p.bin をダウンロードできませんでした。接続を確認してもう一度お試しください。"
+  },
+  "Model tải về không dùng được (hỏng hoặc không phải GGUF) — tải lại.": {
+    "en": "The downloaded model is unusable (damaged or not GGUF) — download it again.",
+    "hi": "डाउनलोड किया गया मॉडल उपयोग योग्य नहीं है (खराब या GGUF नहीं) — फिर से डाउनलोड करें।",
+    "zh": "下载的模型无法使用（已损坏或不是 GGUF）——请重新下载。",
+    "zh_TW": "下載的模型無法使用（已損毀或不是 GGUF）——請重新下載。",
+    "si": "බාගත් මාදිලිය භාවිත කළ නොහැක (හානි වී හෝ GGUF නොවේ) — නැවත බාගන්න.",
+    "my": "ဒေါင်းလုဒ်လုပ်ထားသော မော်ဒယ်ကို သုံး၍မရပါ (ပျက်စီးနေ သို့မဟုတ် GGUF မဟုတ်) — ပြန်ဒေါင်းလုဒ်လုပ်ပါ။",
+    "th": "โมเดลที่ดาวน์โหลดใช้ไม่ได้ (เสียหายหรือไม่ใช่ GGUF) — ดาวน์โหลดใหม่",
+    "ja": "ダウンロードしたモデルは使用できません（破損しているか GGUF ではありません）。もう一度ダウンロードしてください。"
+  },
+  "Không kết nối được máy chủ tải gói — kiểm tra mạng rồi thử lại.": {
+    "en": "Could not reach the download server — check your connection and try again.",
+    "hi": "डाउनलोड सर्वर से कनेक्ट नहीं हो सका — कनेक्शन जाँचकर फिर कोशिश करें।",
+    "zh": "无法连接下载服务器——请检查网络后重试。",
+    "zh_TW": "無法連線下載伺服器——請檢查網路後重試。",
+    "si": "බාගැනීමේ සේවාදායකයට සම්බන්ධ විය නොහැකි විය — සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+    "my": "ဒေါင်းလုဒ်ဆာဗာသို့ မချိတ်ဆက်နိုင်ပါ — ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းပါ။",
+    "th": "เชื่อมต่อเซิร์ฟเวอร์ดาวน์โหลดไม่ได้ — ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "ja": "ダウンロードサーバーに接続できませんでした。接続を確認してもう一度お試しください。"
+  },
+  "Máy chủ từ chối tải gói — thử lại sau.": {
+    "en": "The download server refused the request — try again later.",
+    "hi": "डाउनलोड सर्वर ने अनुरोध अस्वीकार किया — बाद में कोशिश करें।",
+    "zh": "下载服务器拒绝了请求——请稍后再试。",
+    "zh_TW": "下載伺服器拒絕了要求——請稍後再試。",
+    "si": "බාගැනීමේ සේවාදායකය ඉල්ලීම ප්‍රතික්ෂේප කළා — පසුව උත්සාහ කරන්න.",
+    "my": "ဒေါင်းလုဒ်ဆာဗာက တောင်းဆိုမှုကို ငြင်းပယ်သည် — နောက်မှ ထပ်စမ်းပါ။",
+    "th": "เซิร์ฟเวอร์ดาวน์โหลดปฏิเสธคำขอ — ลองใหม่ภายหลัง",
+    "ja": "ダウンロードサーバーに拒否されました。しばらくしてからお試しください。"
+  },
+  "Mạng bị gián đoạn — thử lại để tải tiếp phần còn lại.": {
+    "en": "The connection was interrupted — try again to resume the rest.",
+    "hi": "कनेक्शन टूट गया — बाकी हिस्सा जारी रखने के लिए फिर कोशिश करें।",
+    "zh": "网络中断——重试即可继续下载剩余部分。",
+    "zh_TW": "網路中斷——重試即可繼續下載剩餘部分。",
+    "si": "සම්බන්ධතාවයට බාධා විය — ඉතිරිය නැවත ඇරඹීමට නැවත උත්සාහ කරන්න.",
+    "my": "ချိတ်ဆက်မှု ပြတ်တောက်သွားသည် — ကျန်အပိုင်းကို ဆက်ဒေါင်းရန် ထပ်စမ်းပါ။",
+    "th": "การเชื่อมต่อขาดตอน — ลองอีกครั้งเพื่อดาวน์โหลดส่วนที่เหลือต่อ",
+    "ja": "接続が中断されました。もう一度試すと残りを再開します。"
   }
 }

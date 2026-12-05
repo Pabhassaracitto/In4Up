@@ -52,9 +52,13 @@ void main() {
     final service = _code('lib/features/tts/vieneu_render/vieneu_render_service.dart');
 
     test('chia đoạn giống hệt đọc trực tiếp ⇒ dùng lại được TtsCache', () {
-      expect(service, contains('chunkTextForTts(source, kVieneuTtsChunkChars)'));
+      // PSRC-RENDER-ANY: độ dài đoạn theo engine (VieNeu 200, Piper 280) —
+      // cùng giá trị với đọc trực tiếp của engine đó.
+      expect(service, contains('chunkTextForTts(source, setup.chunkChars)'));
+      expect(service, contains('engine == RenderEngine.piper ? kPiperTtsChunkChars : kVieneuTtsChunkChars'));
       expect(service, contains('_cache.get('));
       expect(service, contains('modelVariant: variant.name'));
+      expect(service, contains('engineId: setup.engineId'));
     });
 
     test('đoạn ghi qua .part rồi rename; job theo renderJobKey ⇒ chạy tiếp', () {
@@ -150,10 +154,20 @@ void main() {
   });
 
   group('lối vào + i18n', () {
-    test('tab Đọc và thẻ VieNeu mở «Tạo bản đọc»', () {
+    test('tab Đọc (thanh trên + dock), tab Nghe và thẻ VieNeu mở «Tạo bản đọc»', () {
       final topBar = _code('lib/screens/read_mode/widgets/read_top_bar.dart');
       expect(topBar, contains("context.uiText('Tạo bản đọc')"));
       expect(topBar, contains('openVieneuRenderScreen('));
+      // PSRC-RENDER-ANY · ADR-0089: bố cục dock ẩn thanh trên ⇒ lối vào phải
+      // có trong ngăn «Đọc» của dock và ở tab Nghe, không chỉ Cài đặt.
+      final dock = _code('lib/screens/read_mode/widgets/read_bottom_dock.dart');
+      expect(dock, contains("Key('read-dock-create-rendering')"));
+      expect(dock, contains('const ReadRenderEntryTile(),'));
+      expect(dock, contains('openVieneuRenderScreen('));
+      final listen = _code('lib/screens/listen_mode/widgets/listen_library_screen.dart');
+      expect(listen, contains("Key('listen-create-rendering')"));
+      expect(listen, contains('await openVieneuRenderScreen('));
+      expect(listen, contains('if (mounted) await _load();'));
       final settings = _code('lib/features/tts/widgets/tts_settings_section.dart');
       expect(settings, contains('VieneuSpeedPanel(onCreateRendering: _openVieneuRender)'));
       // Bất biến cũ: bộ chọn giọng vẫn đứng đầu thẻ VieNeu.
@@ -166,6 +180,9 @@ void main() {
         _code('lib/features/tts/widgets/vieneu_speed_panel.dart'),
         _code('lib/features/tts/vieneu_render/vieneu_render_screen.dart'),
         _code('lib/features/tts/vieneu_render/vieneu_render_service.dart'),
+        _code('lib/features/tts/vieneu_pack_installer.dart'),
+        _code('lib/features/tts/widgets/vieneu_pack_card.dart'),
+        "'Cả bài thành file nghe + phụ đề (VieNeu hoặc Piper), tự thêm vào tab Nghe'",
       ]
           .join('\n')
           .split('\n')

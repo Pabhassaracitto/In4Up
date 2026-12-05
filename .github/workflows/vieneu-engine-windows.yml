@@ -1,0 +1,67 @@
+name: VieNeu engine build (Windows x64)
+
+# PSRC-VIENEU-WIN · ADR-0089 — chứng minh engine VieNeu-TTS dựng được trên
+# Windows (vieneu_tts.dll + audiocpp.dll + sea_g2p_rs.dll) và export đủ hàm,
+# để bản phát hành Windows không còn báo "Bản cài này chưa kèm engine
+# VieNeu-TTS (libvieneu_tts)". build_final_complete.yml dùng CÙNG script
+# (scripts/build_vieneu_windows.ps1) nên xanh ở đây = xanh khi phát hành.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'native/tts_vieneu/**'
+      - 'android/vieneu/CMakeLists.txt'
+      - 'third_party/audio.cpp'
+      - 'third_party/sea-g2p'
+      - '.gitmodules'
+      - 'scripts/build_vieneu_windows.ps1'
+      - 'scripts/ci/verify_vieneu_windows_dlls.ps1'
+      - '.github/workflows/vieneu-engine-windows.yml'
+  pull_request:
+    paths:
+      - 'native/tts_vieneu/**'
+      - 'android/vieneu/CMakeLists.txt'
+      - 'third_party/audio.cpp'
+      - 'third_party/sea-g2p'
+      - '.gitmodules'
+      - 'scripts/build_vieneu_windows.ps1'
+      - 'scripts/ci/verify_vieneu_windows_dlls.ps1'
+      - '.github/workflows/vieneu-engine-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  vieneu-windows-x64:
+    name: Build vieneu_tts.dll + audiocpp.dll + sea_g2p_rs.dll (x64)
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Init submodules (audio.cpp + sea-g2p)
+        shell: pwsh
+        run: |
+          git submodule update --init --depth 1 -- third_party/audio.cpp third_party/sea-g2p
+          if ($LASTEXITCODE -ne 0) { git submodule update --init -- third_party/audio.cpp third_party/sea-g2p }
+          git -C third_party/audio.cpp log -1 --format='audio.cpp %h %s'
+          git -C third_party/sea-g2p log -1 --format='sea-g2p  %h %s'
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build VieNeu engine
+        shell: pwsh
+        run: ./scripts/build_vieneu_windows.ps1 -OutDir dist/vieneu-windows
+
+      - name: Upload DLLs
+        uses: actions/upload-artifact@v4
+        with:
+          name: vieneu-engine-windows-x64
+          path: dist/vieneu-windows/*.dll
+          retention-days: 7

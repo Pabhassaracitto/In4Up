@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**281 card** — 🔨 **115** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **140** đã xong.
+**281 card** — 🔨 **115** đang làm · 📋 **21** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **141** đã xong.
 Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (96) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -226,7 +226,7 @@ Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **CABIN-BG-RESUME-001** — Cabin «Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT…
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 
-### 📋 Đề xuất (chưa nhận) (22)
+### 📋 Đề xuất (chưa nhận) (21)
 
 - **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
@@ -236,7 +236,6 @@ Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **SAVE-LOC-204** — Nơi lưu tệp xuất/ghi âm: mặc định công khai + đổi từng lần (PSRC-204)
 - **INTEGRATE-1** — Tích hợp knowledge-work (PR #6) vào main mới
 - **READ-630-05** — Nhận diện text ĐÃ LƯU khi lưu nhiều text + gợi ý hành động (thêm ngữ cảnh/cập nhật/bỏ qua)
-- **MAIN-RESTORE-001** — main = snapshot cũ 2026-09-23 (733 file, mất CI mới + 26k dòng) — cần content-sync từ 0251e
 - **CI-DEPS-001** — pub get đỏ trên máy Dart 3.11.5: mlkit_subject_segmentation 0.2.x cần Dart ≥3.12 + lock thiếu entry
 - **I18N-001** — i18n backlog: 354 chrome literals chưa phân loại UI/content (generator legacy fallbacks không chạy được) +…
 - **XLAT-SCR-WIN-001** — Windows system-wide screen translator: chụp toàn màn hình + kéo chọn vùng rồi dịch
@@ -258,9 +257,9 @@ Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **CI-WINDOWS-01** — Release Windows zip chỉ ~9-10 KB (rỗng) từ nhiều bản gần đây
 - **PRON-004** — Widget YouGlish chính thức (public/emb/widget.js + wrapper HTML) + Điều khoản/Privacy theo Developer Policy
 
-<details><summary>✅ <b>Đã xong</b> (140)</summary>
+<details><summary>✅ <b>Đã xong</b> (141)</summary>
 
-TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
+TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · MAIN-RESTORE-001 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
 
 </details>
 
@@ -395,7 +394,7 @@ TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH
 | CI-ANDROID-01 | Fix job Android build.yml: `--flavor stable` + rename đúng tên | 🔄 doing (patch workflow ĐÃ ÁP trong nhánh 01a0d013 cùng CI-ANDROID-03 — chờ oracle) | build.yml + build_final_complete.yml: `--flavor stable` cả 2 bước build, rename `app-<abi>-stable-release.apk`, bỏ `\|\| true`; in4up_ci_fixes.gradle giữ lại (no-op) |
 | CI-ANDROID-02 | Build llama.cpp cho Android trong CI | ✅ done | run 32592622383: Android ✅ (GGML_LLAMAFILE OFF c6cc97e + pin CMake 5995183) |
 | CI-ANDROID-03 | APK release KHÔNG CÀI ĐƯỢC (local + Actions): release không có `signingConfig` ⇒ APK unsigned | 🔄 doing (fix xong, chờ oracle tag `v*` + cài máy) | build.gradle.kts: ký key.properties → fallback debug; workflow: prepare-signing + verify-signed + `--flavor stable` + rename đúng tên + fix YAML indent build.yml + setup-android v4 |
-| MAIN-RESTORE-001 | main = snapshot cũ 2026-09-23 (733 file, mất CI mới + 26k dòng) — cần content-sync từ 0251e | 📋 proposed (chờ owner quyết, GOVERNANCE 4b) | KHÔNG merge chéo (2 lineage không tổ tiên chung); content-sync bằng 1 commit thường trên main; giữ LICENSE nếu muốn; chi tiết thủ thuật trong card |
+| MAIN-RESTORE-001 | main = snapshot cũ 2026-09-23 (733 file, mất CI mới + 26k dòng) — cần content-sync từ 0251e | ✅ done — 3 vòng: **1.25.0** (PR #160) → **1.35.0** (PR #292, `3eb36b8b`, 66/66 🟢) → **1.36.1** (PR #301, `3e5c9186`, **71/71 🟢** + 1 skip); cây `main` == `1.36.1^{tree}` (`c941ade9`), 0 merge commit | GOVERNANCE 4b — content-sync bằng 1 commit thường trên main, không force-push | KHÔNG merge chéo (2 lineage không tổ tiên chung); content-sync bằng 1 commit thường trên main; giữ LICENSE nếu muốn; chi tiết thủ thuật trong card |
 | CI-DEPS-001 | `pub get` đỏ trên máy Dart 3.11.5: mlkit_subject_segmentation 0.2.x cần Dart ≥3.12 + lock thiếu entry | 📋 proposed (cần máy có Flutter ≥3.47.6) | owner upgrade Flutter (pub gợi ý 3.47.6) + `pub get` + **commit pubspec.lock mới**; mọi dev: upgrade Flutter trước khi build |
 | CI-ANDROID-04 | APK release = Universal "chip phổ thông" (mọi chip) thay vì 3 bản tách theo chip | ✅ script done + patch workflow chờ owner áp | `android_rename_apks.sh` giờ CHỈ ship `in4up-Android-Universal-All-CPU-<tag>.apk` (xóa bản tách nếu còn); patch bỏ bước "Build Split APKs" ở cả 2 workflow (tiết kiệm llama.cpp × 3 ABI) — owner: `git apply scripts/ci/android_universal_only_workflow.patch` |
 | CI-ANDROID-05 | (IN4-73) Chỉ build APK **arm64-v8a** thay vì Universal 3-ABI — giảm dung lượng tải về | ✅ done (build thật XANH + owner đã cài bản arm64 lên máy) | build `37994985198` (commit `60bff6b`) Android job xanh, artifact arm64-only `in4up-Android-arm64-v8a-1.11.0-60bff.apk` — owner đã cài + dùng bản này (IN4-78/79). `build_final_complete.yml`: `--target-platform android-arm64` (ĐẢM BẢO 1 ABI) + rename "Build APK (arm64-v8a only)"; `android_rename_apks.sh`: chỉ XÓA ABI không-arm64, nhận mọi tên output arm64. `abiFilters arm64-v8a` GIỮ LẠI (kép, an toàn) |
@@ -7060,6 +7059,27 @@ Giữ nguyên văn, không coi việc di chuyển là hủy công việc hoặc 
     bị reject (main đã có e524214). Local owner có 1 commit rác trên 0251e.
     Đã gửi owner 2 bước: (1) fix 0251e (apply CI-ANDROID-04 + reset rác),
     (2) content-sync 0251e→main ĐÚNG nhánh.
+  - 2026-12-04 | **vòng 2 — done** | agent arena/fa1db3b4-in4up | content-sync
+    tag **1.35.0** (`0ca7738c`) qua **PR #292** (`--rebase`) ⇒ main `3eb36b8b`,
+    cây trùng khít (`4423847a`), 1441 file +299.414/−18.063, 66/66 check 🟢.
+    Kèm PR #295 (card này → done) — guard `docs_stats_guard` đỏ lần đầu vì
+    quên đồng bộ số README ⇒ đã sửa cả `README.md` + `README.vi.md`.
+  - 2026-12-05 | **vòng 3 — done (mốc mới)** | agent arena/fa1db3b4-in4up |
+    content-sync tag **1.36.1** (`d503f640`) qua **PR #301** (`--rebase`) ⇒ main
+    `3e5c9186`; `git write-tree` = `c941ade9` = `1.36.1^{tree}` ⇒ trùng khít;
+    0 đường dẫn chỉ-tồn-tại-ở-main (không mất file nào); 423 file
+    +24.525/−3.667; **71/71 check 🟢**, 1 skip theo thiết kế; 0 merge commit.
+    Chốt 1.36.1 (không lấy tip 251e `126ed0dd`, chỉ docs) vì: release *Latest*
+    không pre-release, đủ 5 asset (APK/IPA/Windows/Linux/SHA256SUMS), build 4
+    nền tảng `47526239262` **5/5 🟢**, Analyze+Locale trên `87a93b1` 🟢 (đúng
+    cây được tag). Run đỏ 18:xx không thuộc cây này — chúng nằm trên
+    `arena/acb0a601-in4up` (nhánh agent chưa merge) và PR #281 (Cabin ML Kit)
+    vẫn mở ⇒ để vòng sau.
+    Nghiệm thu cục bộ trên đúng cây đó: `refresh_readme_stats.py --check` 🟢,
+    `kanban_index.py --check` 🟢, `design_lint.py` 🟢.
+  - Ghi chú phạm vi (vòng 3): content-sync thay KANBAN.md bằng bản của 251e,
+    nên card này quay lại `📋 proposed`; đã dựng lại + gộp bằng chứng cả 3 vòng
+    ở đây thay vì tin vào bản cũ.
 
 ### TTS-EDGE-001 — Microsoft Edge Read Aloud TTS (edge-tts) vào chuỗi engine TtsService
 - **Trạng thái:** ✅ done (code + 30 test thuần; chờ nghiệm thu thiết bị thật)

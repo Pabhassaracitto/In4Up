@@ -15,7 +15,9 @@ import '../../../providers/vocabulary_provider.dart';
 import 'knowledge_graph_layout.dart';
 import '../../../core/theme/tab_palette.dart';
 class KnowledgeGraphScreen extends StatefulWidget {
-  const KnowledgeGraphScreen({super.key});
+  final bool embedded;
+
+  const KnowledgeGraphScreen({super.key, this.embedded = false});
 
   @override
   State<KnowledgeGraphScreen> createState() => _KnowledgeGraphScreenState();
@@ -66,6 +68,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
       body: SafeArea(
+            top: !widget.embedded,
             child: Column(
               children: [
                 _buildAppBar(),
@@ -88,10 +91,13 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
       color: AppSurfaceTone.elevated,
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
-            onPressed: () => Navigator.pop(context),
-          ),
+          if (!widget.embedded)
+            IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
+              onPressed: () => Navigator.pop(context),
+            )
+          else
+            const SizedBox(width: 8),
           Icon(Icons.hub_outlined, color: TabPalette.read.color, size: 20),
           const SizedBox(width: 8),
           const Expanded(

@@ -624,6 +624,7 @@ class MemoryController extends ChangeNotifier {
     for (var i = 0; i < _reviewQueue.length; i++) {
       if (_reviewQueue[i].id == id) _reviewQueue[i] = updated;
     }
+    _syncReviewGradeToVocabulary(updated, grade);
     _reviewedTodayCount++;
     if (grade != ReviewGrade.forgot) _correctTodayCount++;
     notifyListeners();
@@ -731,6 +732,7 @@ class MemoryController extends ChangeNotifier {
 
     final idx = _allItems.indexWhere((i) => i.id == item.id);
     if (idx >= 0) _allItems[idx] = updated;
+    _syncReviewGradeToVocabulary(updated, grade);
     _reviewedTodayCount++;
 
     // Haptic theo grade
@@ -757,6 +759,26 @@ class MemoryController extends ChangeNotifier {
 
     _moveToNextCard();
     _persist();
+  }
+
+  void _syncReviewGradeToVocabulary(MemoryItem updated, ReviewGrade grade) {
+    if (grade == ReviewGrade.snoozed) return;
+    final quality = switch (grade) {
+      ReviewGrade.forgot => 1,
+      ReviewGrade.hard => 3,
+      ReviewGrade.good => 4,
+      ReviewGrade.easy => 5,
+      ReviewGrade.retired => 5,
+      ReviewGrade.snoozed => 0,
+    };
+    VocabularyBridge.syncMemoryReview(
+      memoryItemId: updated.id,
+      word: updated.word,
+      quality: quality,
+      meaningFirst: _showMeaningFirst,
+      retired: grade == ReviewGrade.retired,
+      actedAt: updated.lastReviewedAt,
+    );
   }
 
   void _moveToNextCard() {

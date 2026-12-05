@@ -7,6 +7,7 @@ import '../providers/vocabulary_provider.dart';
 import 'skill_triangle.dart';
 import 'skill_sliders.dart';
 import '../core/theme/app_colors.dart';
+import '../screens/tools/widgets/six_skill_output_practice_sheet.dart';
 
 /// ═══════════════════════════════════════════════════════════════
 ///  WORD DETAIL SHEET
@@ -96,7 +97,23 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SkillTriangle(word: word, size: 120),
+                SkillTriangle(
+                  word: word,
+                  size: 120,
+                  interactive: true,
+                  onScoreChanged: (skill, value) {
+                    final nextU =
+                        skill == Skill.understand ? value : word.understand;
+                    final nextL = skill == Skill.listen ? value : word.listen;
+                    final nextR = skill == Skill.read ? value : word.read;
+                    setState(() {
+                      _u = nextU;
+                      _l = nextL;
+                      _r = nextR;
+                    });
+                    prov.updateWordAllScores(word.id, nextU, nextL, nextR);
+                  },
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -111,10 +128,23 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
             ),
             const SizedBox(height: 16),
 
-            // Edit mode toggle
-            Row(
+            // Edit mode toggle + Output Lab
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
               children: [
-                const Spacer(),
+                OutlinedButton.icon(
+                  key: const Key('word_detail_open_output_lab'),
+                  onPressed: () {
+                    SixSkillOutputPracticeSheet.show(
+                      context,
+                      word: word,
+                    );
+                  },
+                  icon: const Icon(Icons.bolt_rounded, size: 16),
+                  label: Text(context.uiText('Luyện đầu ra')),
+                ),
                 TextButton.icon(
                   onPressed: () => setState(() => _editing = !_editing),
                   icon: Icon(_editing ? Icons.check : Icons.edit, size: 18),

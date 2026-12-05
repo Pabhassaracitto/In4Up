@@ -2,15 +2,15 @@ import 'dart:math';
 
 import 'package:in4up/core/language/localized_material.dart';
 
-import '../models/word_entry.dart';
 import '../core/theme/app_colors.dart';
+import '../models/word_entry.dart';
 
 class SkillTriangle extends StatelessWidget {
   final WordEntry word;
   final double size;
   final bool showLabels;
   final bool interactive;
-  final Function(Skill, double)? onScoreChanged;
+  final void Function(Skill, double)? onScoreChanged;
 
   const SkillTriangle({
     super.key,
@@ -26,9 +26,38 @@ class SkillTriangle extends StatelessWidget {
     return translated.isEmpty ? '' : String.fromCharCode(translated.runes.first);
   }
 
+  void _handleTouch(Offset localPosition) {
+    final cb = onScoreChanged;
+    if (!interactive || cb == null || size <= 0) return;
+    final cx = size / 2;
+    final cy = size / 2;
+    final r = size * 0.42;
+    if (r <= 0) return;
+
+    final delta = localPosition - Offset(cx, cy);
+    final axes = <Offset>[
+      const Offset(0, -1),
+      Offset(-cos(pi / 6), sin(pi / 6)),
+      Offset(cos(pi / 6), sin(pi / 6)),
+    ];
+
+    var bestIdx = 0;
+    var bestDot = -double.infinity;
+    for (var i = 0; i < axes.length; i++) {
+      final dot = delta.dx * axes[i].dx + delta.dy * axes[i].dy;
+      if (dot > bestDot) {
+        bestDot = dot;
+        bestIdx = i;
+      }
+    }
+
+    final projected = (bestDot / r).clamp(0.0, 1.0).toDouble();
+    cb(Skill.values[bestIdx], projected);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final chart = SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
@@ -37,6 +66,7 @@ class SkillTriangle extends StatelessWidget {
           listen: word.listen,
           read: word.read,
           showLabels: showLabels,
+          interactive: interactive && onScoreChanged != null,
           labels: [
             _localizedInitial(context, 'HIỂU'),
             _localizedInitial(context, 'NGHE'),
@@ -45,12 +75,22 @@ class SkillTriangle extends StatelessWidget {
         ),
       ),
     );
+
+    if (!interactive || onScoreChanged == null) return chart;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (details) => _handleTouch(details.localPosition),
+      onPanStart: (details) => _handleTouch(details.localPosition),
+      onPanUpdate: (details) => _handleTouch(details.localPosition),
+      child: chart,
+    );
   }
 }
 
 class _TrianglePainter extends CustomPainter {
   final double understand, listen, read;
   final bool showLabels;
+  final bool interactive;
   final List<String> labels;
 
   _TrianglePainter({
@@ -59,6 +99,7 @@ class _TrianglePainter extends CustomPainter {
     required this.read,
     required this.labels,
     this.showLabels = true,
+    this.interactive = false,
   });
 
   @override
@@ -75,7 +116,7 @@ class _TrianglePainter extends CustomPainter {
 
     // Frame
     final framePaint = Paint()
-      ..color = Colors.grey.shade300
+      ..color = Colors.white24
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -112,12 +153,23 @@ class _TrianglePainter extends CustomPainter {
       const Color(0xFF66BB6A),
       AppColors.danger,
     ];
+    final dotRadius = interactive ? 5.5 : 4.0;
     for (int i = 0; i < 3; i++) {
       canvas.drawCircle(
         dataPoints[i],
-        4,
+        dotRadius,
         Paint()..color = dotColors[i],
       );
+      if (interactive) {
+        canvas.drawCircle(
+          dataPoints[i],
+          dotRadius,
+          Paint()
+            ..color = Colors.white70
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2,
+        );
+      }
     }
 
     // Labels
@@ -158,6 +210,7 @@ class _TrianglePainter extends CustomPainter {
       old.listen != listen ||
       old.read != read ||
       old.showLabels != showLabels ||
+      old.interactive != interactive ||
       old.labels[0] != labels[0] ||
       old.labels[1] != labels[1] ||
       old.labels[2] != labels[2];

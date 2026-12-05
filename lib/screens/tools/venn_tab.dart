@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
 
+import '../../knowledge/integration/vocabulary_output_store.dart';
 import '../../models/word_entry.dart';
 import '../../providers/vocabulary_provider.dart';
 import '../../services/storage_service.dart';
@@ -15,8 +16,16 @@ class VennTab extends StatefulWidget {
   /// Optional seams for testing the persisted view preference.
   final bool Function()? readSixSkillMode;
   final Future<void> Function(bool)? writeSixSkillMode;
+  final bool? forceInitialSixSkillMode;
+  final VocabularyOutputStore? outputStore;
 
-  const VennTab({super.key, this.readSixSkillMode, this.writeSixSkillMode});
+  const VennTab({
+    super.key,
+    this.readSixSkillMode,
+    this.writeSixSkillMode,
+    this.forceInitialSixSkillMode,
+    this.outputStore,
+  });
 
   @override
   State<VennTab> createState() => _VennTabState();
@@ -49,9 +58,13 @@ class _VennTabState extends State<VennTab> {
   void initState() {
     super.initState();
     try {
-      final storage = StorageService();
-      _sixSkillMode = widget.readSixSkillMode?.call() ??
-          (storage.isInitialized && storage.getHexagonV1Flag());
+      if (widget.forceInitialSixSkillMode != null) {
+        _sixSkillMode = widget.forceInitialSixSkillMode!;
+      } else {
+        final storage = StorageService();
+        _sixSkillMode = widget.readSixSkillMode?.call() ??
+            (storage.isInitialized && storage.getHexagonV1Flag());
+      }
     } catch (error) {
       debugPrint('Could not read six-skill view preference: $error');
     }
@@ -107,7 +120,10 @@ class _VennTabState extends State<VennTab> {
           ),
           Expanded(
             child: _sixSkillMode
-                ? VocabularySixSkillView(words: prov.allWords)
+                ? VocabularySixSkillView(
+                    words: prov.allWords,
+                    outputStore: widget.outputStore,
+                  )
                 : _buildVennBody(context, prov),
           ),
         ],

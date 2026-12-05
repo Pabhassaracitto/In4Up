@@ -47,7 +47,8 @@ class HexagramPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.shortestSide * 0.40;
+    final hasWordLabels = labels.any((label) => label.length > 2);
+    final radius = size.shortestSide * (hasWordLabels ? 0.34 : 0.40);
 
     // ── Frame: 6 vertex positions (đánh dấu khu vực) ──
     final framePaint = Paint()
@@ -207,7 +208,7 @@ class HexagramPainter extends CustomPainter {
     for (var i = 0; i < SkillDimension.values.length; i++) {
       final dim = SkillDimension.values[i];
       final angle = _deg2rad(kVertexAngle[dim]!);
-      final labelR = radius + 18;
+      final labelR = radius + 20;
       final pos = Offset(
         center.dx + labelR * math.cos(angle),
         center.dy - labelR * math.sin(angle),
@@ -221,11 +222,21 @@ class HexagramPainter extends CustomPainter {
             fontWeight: FontWeight.bold,
           ),
         ),
+        maxLines: 1,
+        ellipsis: '…',
         textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
+      )..layout(maxWidth: math.max(44.0, sizeWidthHint(center) * 0.28));
+      final dx = (pos.dx - tp.width / 2)
+          .clamp(2.0, math.max(2.0, center.dx * 2 - tp.width - 2.0))
+          .toDouble();
+      final dy = (pos.dy - tp.height / 2)
+          .clamp(2.0, math.max(2.0, center.dy * 2 - tp.height - 2.0))
+          .toDouble();
+      tp.paint(canvas, Offset(dx, dy));
     }
   }
+
+  double sizeWidthHint(Offset center) => center.dx * 2;
 
   @override
   bool shouldRepaint(covariant HexagramPainter old) {

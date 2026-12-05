@@ -16,8 +16,9 @@ class VocabularyBridge {
   /// đọc-ghi chung như Tipiṭaka word-difficulty cần gắn listener muộn.
   static final List<void Function()> _readyListeners = [];
 
-  static void init(VocabularyProvider provider) {
+  static void init(VocabularyProvider? provider) {
     _instance = provider;
+    if (provider == null) return;
     debugPrint('✅ VocabularyBridge initialized');
     final pending = List<void Function()>.of(_readyListeners);
     _readyListeners.clear();
@@ -243,6 +244,28 @@ class VocabularyBridge {
       meaning: meaning,
       phonetic: phonetic,
       example: example,
+    );
+  }
+
+  /// Đồng bộ chiều về kết quả chấm thẻ ở Vườn Nhớ sang [VocabularyProvider]
+  /// (an toàn tuyệt đối khi bridge chưa khởi tạo trong unit test).
+  static bool syncMemoryReview({
+    required String memoryItemId,
+    required String word,
+    required int quality,
+    bool meaningFirst = false,
+    bool retired = false,
+    DateTime? actedAt,
+  }) {
+    final inst = _instance;
+    if (inst == null) return false;
+    return inst.applyMemoryReviewOutcome(
+      memoryItemId: memoryItemId,
+      word: word,
+      quality: quality,
+      meaningFirst: meaningFirst,
+      retired: retired,
+      actedAt: actedAt,
     );
   }
 }

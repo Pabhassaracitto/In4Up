@@ -15,13 +15,55 @@ import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
 import '../../features/tts/tts_service.dart';
+import '../../knowledge/integration/vocabulary_output_store.dart';
 import '../../models/word_entry.dart';
 import '../../services/ipa_resolver.dart';
 import 'vocabulary_map_clusters.dart';
+import 'widgets/six_skill_output_practice_sheet.dart';
 import '../../providers/vocabulary_provider.dart';
 import '../../widgets/skill_triangle.dart';
 import '../../widgets/word_detail_sheet.dart';
 import '../../core/theme/app_colors.dart';
+
+/// Tính vị trí 2D của [word] trên Bản đồ Tam giác:
+/// - Khi 3 kỹ năng lệch nhau: kéo về phía đỉnh kỹ năng trội theo trọng số
+///   barycentric nhân với mức thành thạo.
+/// - Khi 3 kỹ năng cân bằng (`Hiểu ≈ Nghe ≈ Đọc`): phân tách dọc theo trục
+///   cân bằng trung tâm theo `word.mastery` (từ Điểm mù 0% nằm nửa dưới tâm,
+///   từ Thành thạo 100% nằm nửa trên tâm) để không bao giờ dồn chồng `0%`
+///   lẫn `100%` vào cùng một điểm mù tại tâm, đồng thời các từ có cùng bộ
+///   điểm vẫn hội tụ đúng một cụm.
+Offset computeTriangleMapOffset({
+  required WordEntry word,
+  required List<Offset> vertices,
+  required Offset center,
+  required double radius,
+}) {
+  final sum = word.understand + word.listen + word.read;
+  final weighted = sum > 0
+      ? (vertices[0] * word.understand +
+              vertices[1] * word.listen +
+              vertices[2] * word.read) /
+          sum
+      : center;
+  final dir = weighted - center;
+  final scale = 0.3 + word.mastery * 0.7;
+  final imbalancedOffset = dir * scale;
+
+  final maxSkill = [word.understand, word.listen, word.read]
+      .reduce((a, b) => a > b ? a : b);
+  final minSkill = [word.understand, word.listen, word.read]
+      .reduce((a, b) => a < b ? a : b);
+  final spread = (maxSkill - minSkill).clamp(0.0, 1.0);
+  // Khi spread = 0 (3 kỹ năng bằng nhau hoàn toàn), balanceWeight = 1.0;
+  // khi spread >= 0.25 (lệch rõ về một đỉnh), balanceWeight = 0.0.
+  final balanceWeight = ((0.25 - spread) / 0.25).clamp(0.0, 1.0);
+  final spineShiftY = (0.5 - word.mastery.clamp(0.0, 1.0)) * radius * 0.42;
+
+  return center + imbalancedOffset + Offset(0, spineShiftY * balanceWeight);
+}
+
+enum _TriangleFilter { all, blindSpot, imbalanced, mastered }
 
 class TriangleTab extends StatefulWidget {
   /// Optional pronunciation seam for tests or an alternative speech service.
@@ -95,6 +137,17 @@ class _TriangleMapView extends StatefulWidget {
 
 class _TriangleMapViewState extends State<_TriangleMapView> {
   String? _selectedWordId;
+  _TriangleFilter _filter = _TriangleFilter.all;
+
+  bool _matchesFilter(WordEntry word) {
+    return switch (_filter) {
+      _TriangleFilter.all => true,
+      _TriangleFilter.blindSpot => word.zone == MasteryZone.blindSpot,
+      _TriangleFilter.mastered => word.zone == MasteryZone.mastered,
+      _TriangleFilter.imbalanced =>
+        word.zone != MasteryZone.blindSpot && word.zone != MasteryZone.mastered,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,11 +155,13 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
       if (prov.total == 0) {
         return const Center(child: Text('Chưa có từ vựng', style: TextStyle(color: Colors.grey)));
       }
+      final filteredWords = prov.allWords.where(_matchesFilter).toList();
       final selected = prov.allWords.where((word) => word.id == _selectedWordId).toList();
       return Column(
         children: [
+          _buildFilterRow(context, prov.allWords),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             child: Text(
               context.uiText('Gần đỉnh: kỹ năng tương đối mạnh · Tâm: các kỹ năng cân bằng'),
               textAlign: TextAlign.center,
@@ -126,8 +181,16 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
                 Offset(center.dx + radius * 0.866, center.dy + radius * 0.5),
               ];
               final clusters = clusterVocabularyMapPoints([
-                for (final word in prov.allWords)
-                  VocabularyMapPoint(word, _wordPosition(word, vertices, center)),
+                for (final word in filteredWords)
+                  VocabularyMapPoint(
+                    word,
+                    computeTriangleMapOffset(
+                      word: word,
+                      vertices: vertices,
+                      center: center,
+                      radius: radius,
+                    ),
+                  ),
               ]);
               return Container(
                 color: const Color(0xFF0D1526),
@@ -137,6 +200,13 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
                       painter: _TriangleFramePainter(vertices: vertices, center: center),
                     )),
                     ..._buildLabels(vertices),
+                    if (filteredWords.isEmpty)
+                      Center(
+                        child: Text(
+                          context.uiText('Không có từ trong vùng này'),
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                      ),
                     for (final cluster in clusters)
                       Positioned(
                         left: cluster.center.dx - cluster.diameter / 2,
@@ -158,10 +228,77 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
             child: Text(context.uiText('Chạm cụm để chọn từng từ'),
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),
           ),
-          if (selected.isNotEmpty) _buildSelectedWordPanel(selected.first),
+          if (selected.isNotEmpty) _buildSelectedWordPanel(prov, selected.first),
         ],
       );
     });
+  }
+
+  Widget _buildFilterRow(BuildContext context, List<WordEntry> allWords) {
+    int countFor(_TriangleFilter f) {
+      return switch (f) {
+        _TriangleFilter.all => allWords.length,
+        _TriangleFilter.blindSpot =>
+          allWords.where((w) => w.zone == MasteryZone.blindSpot).length,
+        _TriangleFilter.mastered =>
+          allWords.where((w) => w.zone == MasteryZone.mastered).length,
+        _TriangleFilter.imbalanced => allWords
+            .where(
+              (w) =>
+                  w.zone != MasteryZone.blindSpot &&
+                  w.zone != MasteryZone.mastered,
+            )
+            .length,
+      };
+    }
+
+    final specs = <(_TriangleFilter, String, Color)>[
+      (_TriangleFilter.all, context.uiText('Tất cả'), Colors.blueGrey),
+      (_TriangleFilter.blindSpot, context.uiText('Điểm mù'), const Color(0xFF90A4AE)),
+      (_TriangleFilter.imbalanced, context.uiText('Lệch kỹ năng'), const Color(0xFF42A5F5)),
+      (_TriangleFilter.mastered, context.uiText('Thành thạo'), AppColors.warning),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+      child: Row(
+        children: [
+          for (final spec in specs)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: GestureDetector(
+                key: ValueKey('triangle_filter_${spec.$1.name}'),
+                onTap: () => setState(() {
+                  _filter = spec.$1;
+                  _selectedWordId = null;
+                }),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: _filter == spec.$1
+                        ? spec.$3.withValues(alpha: 0.22)
+                        : const Color(0xFF1A2235),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _filter == spec.$1 ? spec.$3 : Colors.white24,
+                    ),
+                  ),
+                  child: Text(
+                    '${spec.$2} (${countFor(spec.$1)})',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _filter == spec.$1 ? spec.$3 : Colors.white70,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _selectCluster(VocabularyMapCluster cluster) async {
@@ -169,15 +306,6 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
         ? cluster.words.first
         : await showVocabularyClusterSheet(context, cluster.words);
     if (mounted && word != null) setState(() => _selectedWordId = word.id);
-  }
-
-  Offset _wordPosition(WordEntry word, List<Offset> vertices, Offset center) {
-    final sum = word.understand + word.listen + word.read;
-    if (sum <= 0) return center;
-    final weighted = (vertices[0] * word.understand +
-        vertices[1] * word.listen + vertices[2] * word.read) / sum;
-    final scale = 0.3 + word.mastery * 0.7;
-    return center + (weighted - center) * scale;
   }
 
   List<Widget> _buildLabels(List<Offset> vertices) {
@@ -205,7 +333,7 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
     ));
   }
 
-  Widget _buildSelectedWordPanel(WordEntry word) {
+  Widget _buildSelectedWordPanel(VocabularyProvider prov, WordEntry word) {
     return Container(
       key: const Key('triangle_selected_panel'),
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -215,54 +343,125 @@ class _TriangleMapViewState extends State<_TriangleMapView> {
         border: Border.all(color: Colors.white12),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            children: [
-              CircleAvatar(backgroundColor: word.zone.color, radius: 18,
-                  child: Icon(word.zone.icon, color: Colors.black87, size: 18)),
-              const SizedBox(width: 10),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  material.Text(word.word, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-                  material.Text(word.meaning, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                ],
-              )),
-              IconButton(
-                tooltip: context.uiText('Đóng'),
-                icon: const Icon(Icons.close, color: Colors.white70),
-                onPressed: () => setState(() => _selectedWordId = null),
-              ),
-            ],
+          SkillTriangle(
+            key: const Key('triangle_selected_radar'),
+            word: word,
+            size: 68,
+            interactive: true,
+            onScoreChanged: (skill, value) {
+              final u = skill == Skill.understand ? value : word.understand;
+              final l = skill == Skill.listen ? value : word.listen;
+              final r = skill == Skill.read ? value : word.read;
+              prov.updateWordAllScores(word.id, u, l, r);
+            },
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _skillChip(context.uiText('Hiểu'), word.understand, const Color(0xFF42A5F5)),
-              _skillChip(context.uiText('Nghe'), word.listen, const Color(0xFF66BB6A)),
-              _skillChip(context.uiText('Đọc'), word.read, AppColors.danger),
-              TextButton.icon(
-                onPressed: () => showAppGlassModalSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => SafeArea(
-                    top: false,
-                    child: WordDetailSheet(word: word),
-                  ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: word.zone.color,
+                      radius: 14,
+                      child: Icon(
+                        word.zone.icon,
+                        color: Colors.black87,
+                        size: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          material.Text(
+                            word.word,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          material.Text(
+                            word.meaning,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: context.uiText('Đóng'),
+                      constraints:
+                          const BoxConstraints(minWidth: 40, minHeight: 40),
+                      icon: const Icon(
+                        Icons.close,
+                        color: Colors.white70,
+                        size: 18,
+                      ),
+                      onPressed: () => setState(() => _selectedWordId = null),
+                    ),
+                  ],
                 ),
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: const Text('Chi tiết'),
-              ),
-            ],
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _skillChip(
+                      context.uiText('Hiểu'),
+                      word.understand,
+                      const Color(0xFF42A5F5),
+                    ),
+                    _skillChip(
+                      context.uiText('Nghe'),
+                      word.listen,
+                      const Color(0xFF66BB6A),
+                    ),
+                    _skillChip(
+                      context.uiText('Đọc'),
+                      word.read,
+                      AppColors.danger,
+                    ),
+                    TextButton.icon(
+                      onPressed: () => SixSkillOutputPracticeSheet.show(
+                        context,
+                        word: word,
+                        store: VocabularyOutputStore.instance,
+                      ),
+                      icon: const Icon(Icons.bolt_rounded, size: 15),
+                      label: Text(context.uiText('Luyện đầu ra')),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => showAppGlassModalSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => SafeArea(
+                          top: false,
+                          child: WordDetailSheet(word: word),
+                        ),
+                      ),
+                      icon: const Icon(Icons.open_in_new, size: 15),
+                      label: const Text('Chi tiết'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -568,11 +767,33 @@ class _AssessmentViewState extends State<_AssessmentView>
           ],
         );
       case Skill.read:
+        final contextSnippet = (word.example ?? '').trim().isNotEmpty
+            ? word.example!.trim()
+            : (word.latestContext?.surroundingText ?? '').trim();
         return Column(
           children: [
             material.Text(word.word, textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: _skillColor, letterSpacing: 2)),
             const Text('Bạn có đọc/phát âm được không?', style: TextStyle(fontSize: 12, color: Colors.white70)),
+            if (contextSnippet.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: material.Text(
+                  contextSnippet,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Colors.white70,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            ],
           ],
         );
     }

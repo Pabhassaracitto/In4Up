@@ -9,6 +9,11 @@
 // (xem [PiperVoiceCatalog.unavailableLanguages]): Piper hiện KHÔNG có giọng
 // bản xứ cho các ngôn ngữ đó.
 //
+// Giọng không thuộc rhasspy (vd. Tiếng Việt từ `laonama/viet-pipertts`) ghi
+// đè [PiperVoiceOffer.hfRepo] và trỏ [PiperVoiceOffer.hfOnnxRel] thẳng vào
+// file trong repo đó — luồng tải [SherpaModelManager.downloadPiperBundle] vẫn
+// dùng chung, chỉ khác URL gốc.
+//
 // Trình cài ưu tiên bundle k2-fsa (onnx+tokens+espeak), rồi mới tải thẳng
 // HuggingFace onnx+json (xem `SherpaModelManager.downloadPiperBundle`). Vì vậy
 // các bản `medium/x_low/low` của rhasspy đều dùng được ở đây.
@@ -22,6 +27,12 @@ class PiperVoiceOffer {
   final String speaker;
   final String hfOnnxRel;
 
+  /// HuggingFace repo chứa model (`owner/name`), mặc định là
+  /// `rhasspy/piper-voices`. Dùng để tải các giọng Piper của repo khác
+  /// (vd. `laonama/viet-pipertts`) mà vẫn qua chung luồng
+  /// `SherpaModelManager.downloadPiperBundle`.
+  final String hfRepo;
+
   /// Kích thước ~MB của file ONNX (làm tròn từ `size_bytes` của voices.json).
   /// Chỉ để hiển thị — KHÔNG phải mức RAM cần để chạy model.
   final int approxSizeMB;
@@ -33,6 +44,7 @@ class PiperVoiceOffer {
     required this.quality,
     required this.speaker,
     required this.hfOnnxRel,
+    this.hfRepo = 'rhasspy/piper-voices',
     this.approxSizeMB = 60,
   });
 
@@ -42,7 +54,7 @@ class PiperVoiceOffer {
       PiperVoiceCatalog.priorityLanguageCodes.contains(languageCode);
 
   String get hfOnnxUrl =>
-      'https://huggingface.co/rhasspy/piper-voices/resolve/main/$hfOnnxRel';
+      'https://huggingface.co/$hfRepo/resolve/main/$hfOnnxRel';
 
   String get hfJsonUrl => '$hfOnnxUrl.json';
 
@@ -50,12 +62,12 @@ class PiperVoiceOffer {
   /// voices have no sample; callers must handle network/404 errors.
   String get hfSampleUrl {
     final dir = hfOnnxRel.substring(0, hfOnnxRel.lastIndexOf('/'));
-    return 'https://huggingface.co/rhasspy/piper-voices/resolve/main/$dir/samples/speaker_0.mp3';
+    return 'https://huggingface.co/$hfRepo/resolve/main/$dir/samples/speaker_0.mp3';
   }
 
-
-  static const hfTreeUrl =
-      'https://huggingface.co/rhasspy/piper-voices/tree/main';
+  /// Trang tree của repo chứa model (dùng cho link "xem trên HuggingFace").
+  String get hfTreeUrl =>
+      'https://huggingface.co/$hfRepo/tree/main/${hfOnnxRel.substring(0, hfOnnxRel.lastIndexOf('/'))}';
 }
 
 /// Ngôn ngữ người dùng thường hỏi nhưng Piper KHÔNG có giọng bản xứ.
@@ -132,6 +144,133 @@ class PiperVoiceCatalog {
       speaker: 'vivos',
       hfOnnxRel: 'vi/vi_VN/vivos/x_low/vi_VN-vivos-x_low.onnx',
       approxSizeMB: 27,
+    ),
+    // ── Tiếng Việt (laonama/viet-pipertts) ────────────────────────────────
+    // Giọng cộng đồng (single-speaker) từ https://huggingface.co/laonama/
+    // viet-pipertts/tree/main/vn — mỗi file là một giọng, không theo quy
+    // ước thư mục lồng của rhasspy, nên `hfOnnxRel` trỏ thẳng `vn/<tên>.onnx`
+    // và `hfRepo` ghi đè repo gốc. `id` vẫn mang mã `vi_VN-` để giữ đúng quy
+    // ước đặt tên giọng (discoverVoices dùng tên file làm id giọng ⇒ định
+    // tuyến vi-VN hoạt động). Mọi model ~63.5MB (≈ medium).
+    PiperVoiceOffer(
+      id: 'vi_VN-adam1',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'adam1',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/adam1.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-calmwoman3688',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'calmwoman3688',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/calmwoman3688.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-kinhphat',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'kinhphat',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/kinhphat.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-maiphuong',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'maiphuong',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/maiphuong.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-manhdung',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'manhdung',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/manhdung.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-minhthu',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'minhthu',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/minhthu.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-mytam2',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'mytam2',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/mytam2.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-ngochuyen',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'ngochuyen',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/ngochuyen.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-ngochuyennew',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'ngochuyennew',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/ngochuyennew.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-ngocngan3701',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'ngocngan3701',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/ngocngan3701.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-vunga',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'vunga',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/vunga.onnx',
+      approxSizeMB: 64,
+    ),
+    PiperVoiceOffer(
+      id: 'vi_VN-yannew',
+      languageCode: 'vi_VN',
+      languageLabelEn: 'Vietnamese',
+      quality: 'medium',
+      speaker: 'yannew',
+      hfRepo: 'laonama/viet-pipertts',
+      hfOnnxRel: 'vn/yannew.onnx',
+      approxSizeMB: 64,
     ),
     // ── Tiếng Anh ─────────────────────────────────────────────────────────
     PiperVoiceOffer(

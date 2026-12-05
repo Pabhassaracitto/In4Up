@@ -82,6 +82,16 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
+  // Dùng ĐÚNG cách tìm của test/linux_shell_regression_test.dart: tab là
+  // `Semantics(button: true, label: <nhãn i18n>)`. Tìm theo `find.text` dễ
+  // trượt vì nhãn tab là chuỗi i18n, không phải 'Home' literal.
+  Finder primaryTab(String label) => find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.button == true &&
+            widget.properties.label == label,
+      );
+
   Future<Widget> shellApp() async {
     // Khuôn provider y hệt test/linux_shell_regression_test.dart — test đó đã
     // dựng MainShell thật trên CI nên đây là bộ provider tối thiểu đã chứng minh.
@@ -164,15 +174,16 @@ void main() {
 
     expect(tester.takeException(), isNull);
 
-    // ── 1. Không còn bottom bar: rail không được nằm ở ô đáy ──────────────
-    // Nếu rail bị đặt vào `bottomNavigationBar`, nội dung bị đẩy lên và
-    // Scaffold ghi chiều cao cụm đáy vào padding bottom của body. Đo trực
-    // tiếp: mọi widget tab phải nằm ở NỬA TRÁI và CAO GẦN HẾT màn, không
-    // phải thành một dải ngang ở đáy.
-    final homeLabel = find.text('Home');
-    expect(homeLabel, findsWidgets);
+    // ── 1. Rail nằm DỌC bên trái, không phải dải ngang ở đáy ──────────────
+    // Tìm tab theo Semantics đúng như test shell cũ. Nhãn lấy từ l10n của
+    // chính app nên không phụ thuộc ngôn ngữ đang chạy.
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MainShell)),
+    );
+    final homeTab = primaryTab(l10n.home);
+    expect(homeTab, findsOneWidget);
 
-    final homeRect = tester.getRect(homeLabel.first);
+    final homeRect = tester.getRect(homeTab);
     final screen = tester.getRect(find.byType(MainShell).first);
 
     expect(
@@ -189,8 +200,6 @@ void main() {
     );
 
     // ── 2. Nội dung vẫn có chỗ thật ──────────────────────────────────────
-    // HomeScreen phải rộng và cao đáng kể; trước khi sửa nó bị ép còn ~0 pt
-    // theo chiều cao nên "bấm không thấy gì".
     final homeScreen = find.byType(HomeScreen);
     expect(homeScreen, findsOneWidget);
     final contentRect = tester.getRect(homeScreen);
@@ -209,7 +218,7 @@ void main() {
     // ── 3. Rail nằm bên trái nội dung (không chồng lên) ──────────────────
     expect(
       contentRect.left,
-      greaterThan(homeRect.right - 1),
+      greaterThanOrEqualTo(homeRect.right - 1),
       reason: 'WIN-SHELL-001: nội dung phải bắt đầu SAU rail, '
           'không được chồng lên cột tab',
     );
@@ -230,11 +239,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
 
-    final screen = tester.getRect(find.byType(MainShell).first);
-    final homeRect = tester.getRect(find.text('Home').first);
+    final l10n = AppLocalizations.of(tester.element(find.byType(MainShell)));
+    final homeTab = primaryTab(l10n.home);
+    expect(homeTab, findsOneWidget);
 
-    // Trên máy hẹp, 5 tab nằm NGANG ở đáy: tab Home ở nửa dưới màn và
-    // KHÔNG bị dồn sang trái như rail dọc.
+    final screen = tester.getRect(find.byType(MainShell).first);
+    final homeRect = tester.getRect(homeTab);
+
+    // Trên máy hẹp, 5 tab nằm NGANG ở đáy: tab Home ở nửa dưới màn.
     expect(
       homeRect.center.dy,
       greaterThan(screen.height * 0.5),

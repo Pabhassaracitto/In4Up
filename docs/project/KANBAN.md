@@ -559,6 +559,7 @@ WIN-SHELL-001 · REL-1.36.1 · TPI-LEARN-002 · API-001 · API-004 · API-005 ·
 | REL-1.34.0-Beta | Release **1.34.0-Beta** (`1.34.0+37`, prerelease đủ 4 nền tảng + `SHA256SUMS.txt`) rebase tuyến tính từ `251e` (`1.33.0`) + khẩu hình Sara `PLAN-062` | ✅ done (5/5 job 🟢 — build **46546040344**; chờ nghiệm thu máy thật) | tag [`1.34.0-Beta`](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.34.0-Beta) (`9894b15c`, `versionCode 36 → 37`) |
 | CABIN-BG-RESUME-001 | Cabin **«Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch**: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT headless cập nhật bong bóng); tiến trình bị giết ⇒ thông báo xin consent lại trực tiếp + phục hồi WAV+transcript khi mở lại | 🔨 doing (Pha A + P1-lite code + test xong; chờ CI + nghiệm thu thiết bị Android) | PR #279 (P1-lite; Pha A = PR #270 đã merge `cb56b51d`) — `CabinHeadlessAsr` + ACTION_ORPHAN + `reviveBackgroundSession()`; xem card chi tiết |
 | CABIN-NATIVE-FGS | Lộ trình native Cabin **lưu phương thức** để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite (STT headless Zipformer nhỏ trong service) ✅ → P2 (ML Kit dịch native) 📋 → P3 (TTS native) 📋 | 🔨 doing (Pha A = PR #270 đã merge; P1-lite = PR #279; còn P2/P3 — chi tiết đủ để triển khai 1 chạm) | card chi tiết CABIN-NATIVE-FGS — sherpa-onnx v1.13.8 JNI vendored, Zipformer nhỏ, KHÔNG Parakeet headless |
+| I4U-20-80-001 | **Trộn 80/20**: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền dịch/chèn gốc), chạm để hiện nguyên bản + bản dịch | 🔨 doing (code + test mới; chờ CI/review/nghiệm thu thiết bị) | [ADR-0087](../adr/0087-translation-8020-mixed-display-mode.md), card chi tiết |
 
 ## Card chi tiết
 
@@ -11781,3 +11782,27 @@ rename class công khai vì private identifier là library-scoped:
 - **Lịch sử:**
   - 2026-12-05 | created→doing | agent `arena/01a0251e-in4up` | owner báo lỗi qua ảnh → fix `main_shell` + test hình học; CI `d503f640` 11 🟢; tag `1.36.1`
   - 2026-12-05 | doing→done | agent `arena/01a0251e-in4up` | build `47526239262` **5/5** → release 5 asset, `Latest`; gỡ 4 asset của 1.36.0 + 2 asset desktop của 1.35.0
+
+
+### I4U-20-80-001 — Trộn 80/20: nền 80% quen thuộc + chèn 20% từ khóa ngôn ngữ mới (Tab Đọc)
+
+- **Trạng thái:** doing — code + test mới; chờ `flutter analyze`/CI, review
+  và nghiệm thu thiết bị. ADR-0087.
+- **Nội dung:** `TranslationDisplayMode.mixed8020` + chip «Trộn» trong
+  `_LayoutSelector` (toolbar dịch) và ChoiceChip «Trộn» + SwitchListTile
+  «Nền là bản dịch» trong ReadTopBar; `Mixed8020DirectionButton` đảo chiều
+  (nền gốc/chèn dịch ↔ nền dịch/chèn gốc), persist
+  `read_mixed_8020_inverse`. Logic thuần Dart
+  `lib/features/translation/mixed_language_8020.dart` — tỷ lệ chèn
+  `nền × ratio/(1−ratio)` (mặc định 20%), lọc trợ từ EN+VI, bỏ từ đã có trong
+  nền, chèn đều nhau sau dấu câu, không đè lên nhau, không chèn bậy khi
+  rỗng/không còn từ khóa. `TranslationLineDisplay` branch `mixed8020` →
+  `_MixedTranslationText`: dòng trộn là chính (từ khóa tô màu), chạm hiện
+  nguyên bản + bản dịch (lặp exposure «ý nghĩa + âm thanh + chữ viết»).
+- **AT:** chọn «Trộn» thấy dòng trộn có từ mới tô màu; chạm hiện/ẩn nguyên
+  bản+dịch; đảo chiều thấy nền đổi; không bản dịch ⇒ chỉ hiện nguyên bản;
+  i18n en/hi/zh/zh_TW/si sạch (rule #5).
+- **Lịch sử:**
+  - 2026-12-05 | proposed→doing | agent `arena/b6e60f65-in4up` | owner đề xuất
+    I4U - 20/80, thống nhất đặt ở Tab Đọc (không ở tab phụ Viết); implement
+    mixer + UI + i18n + test + ADR-0087.

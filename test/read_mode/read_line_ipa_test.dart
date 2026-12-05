@@ -276,7 +276,11 @@ void main() {
     }
   }
 
-  for (final mode in TranslationDisplayMode.values) {
+  // I4U-20-80: Trộn 80/20 thay dòng bằng văn bản trộn (IPA thuộc dòng
+  // nguyên bản — chỉ hiện khi bật tiết lộ), nên không nằm trong vòng lặp
+  // IPA on/off này.
+  for (final mode in TranslationDisplayMode.values
+      .where((m) => m != TranslationDisplayMode.mixed8020)) {
     for (final boxes in [false, true]) {
       testWidgets('IPA on/off, ${mode.name}, boxes=$boxes', (tester) async {
         final tp = _ReaderText(true, boxes, mode);

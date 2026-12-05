@@ -1,0 +1,101 @@
+name: Card việc (audit / tính năng)
+description: Yêu cầu mới cho In4Up — sẽ thành card trong docs/project/KANBAN.md
+title: "[MÃ-CARD] (P?) mô tả ngắn"
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Luật của repo này (ADR-0087):** issue này là **cửa vào**, không phải sổ cái.
+        > Khi agent nhận việc, nó tạo/cập nhật **card KANBAN** và ghi `GitHub #<số issue>`
+        > vào card. Trạng thái sống ở `docs/project/KANBAN.md`
+        > ([GOVERNANCE §3](../blob/main/docs/GOVERNANCE.md)).
+        >
+        > **Thiếu mục "Nghiệm thu" thì không nhận việc** — vì không biết lúc nào là xong.
+
+  - type: input
+    id: card-id
+    attributes:
+      label: Mã card (nếu đã có trong KANBAN)
+      description: Ví dụ `TPI-LEARN-003`, `AUDIT-1.30.1-READ-01`. Để trống nếu chưa có — agent sẽ cấp mã.
+      placeholder: TPI-LEARN-003
+    validations:
+      required: false
+
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Triệu chứng / hiện trạng (đo được, không suy đoán)
+      description: Thấy gì, ở đâu, bản nào. Kèm số liệu nếu có.
+      placeholder: |
+        Bản 1.36.0, tab Đọc → PDF Reader: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expectation
+    attributes:
+      label: Kỳ vọng
+      description: Muốn thấy gì thay vì hiện tại.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Nghiệm thu (điều kiện để ĐÓNG issue)
+      description: Càng cụ thể càng tốt — bước bấm, file/kết quả mong đợi, CI nào phải xanh.
+      placeholder: |
+        1. Cài đè bản cũ → ...
+        2. Bấm ... → thấy ...
+        3. CI `App Analyze + Locale` xanh
+    validations:
+      required: true
+
+  - type: input
+    id: code-hint
+    attributes:
+      label: Nơi đọc code (nếu biết)
+      description: File/thư mục nghi liên quan — giúp agent khỏi mò.
+      placeholder: lib/features/pdf_reader/services/…
+    validations:
+      required: false
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Ưu tiên
+      options:
+        - P1 — chặn dùng / sai rõ ràng
+        - P2 — nên sửa sớm
+        - P3 — cải thiện
+      default: 1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Vùng tính năng
+      multiple: true
+      options:
+        - area:read (tab Đọc / PDF / Web reader)
+        - area:pdf (PDF Reader)
+        - area:tts (giọng đọc, engine)
+        - area:dict (từ điển / wordlist)
+        - area:glib (Thư Viện Chung)
+        - area:i18n (đa ngữ / ARB)
+        - area:ui (giao diện / HIG)
+        - area:ci (CI / build / release)
+        - area:release (bản phát hành)
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: flags
+    attributes:
+      label: Cờ
+      options:
+        - label: needs-device — phải bấm thử trên máy thật mới biết đúng/sai
+        - label: needs-review — chờ owner duyệt trước khi làm
+        - label: agent-handoff — giao cho agent Arena

@@ -3,6 +3,10 @@ name: Docs stats guard
 # Guard số liệu README: khi README/docs/tool thay đổi, kiểm tra các con số trong
 # README.md + README.vi.md vẫn khớp số liệu đo thực tế (tool/refresh_readme_stats.py
 # --check). Số liệu README là cam kết tái lập được — không để lỗi thời.
+#
+# Guard thứ hai (ADR-0088): mục lục trạng thái ở đầu docs/project/KANBAN.md phải
+# khớp bảng "## Tổng quan" (tool/kanban_index.py --check) — sửa bảng mà quên sinh
+# lại mục lục thì build đỏ, để "mở KANBAN là thấy việc đang chạy" không bị lỗi thời.
 
 on:
   push:
@@ -11,12 +15,14 @@ on:
       - 'README.vi.md'
       - 'docs/**'
       - 'tool/refresh_readme_stats.py'
+      - 'tool/kanban_index.py'
   pull_request:
     paths:
       - 'README.md'
       - 'README.vi.md'
       - 'docs/**'
       - 'tool/refresh_readme_stats.py'
+      - 'tool/kanban_index.py'
   workflow_dispatch:
 
 permissions:
@@ -36,3 +42,7 @@ jobs:
 
       - name: Check README stats
         run: python3 tool/refresh_readme_stats.py --check
+
+      # ADR-0088 — mục lục trạng thái ở đầu KANBAN.md phải khớp bảng tổng quan.
+      - name: Check KANBAN status index
+        run: python3 tool/kanban_index.py --check

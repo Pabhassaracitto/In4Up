@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Bảng việc KANBAN (nguồn sự thật về trạng thái)
+    url: https://github.com/Pabhassaracitto/In4Up/blob/arena/01a0251e-in4up/docs/project/KANBAN.md
+    about: Trạng thái của mọi việc nằm ở đây, không nằm ở issue. Mục lục trạng thái ở đầu file.
+  - name: Bản phát hành & SHA256SUMS
+    url: https://github.com/Pabhassaracitto/In4Up/releases
+    about: Tải APK/IPA/Linux/Windows kèm checksum.
+  - name: Luật quản trị thông tin (GOVERNANCE)
+    url: https://github.com/Pabhassaracitto/In4Up/blob/main/docs/GOVERNANCE.md
+    about: Status-only, append-only — đọc trước khi sửa tài liệu dự án.

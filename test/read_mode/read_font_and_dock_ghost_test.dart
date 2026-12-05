@@ -39,10 +39,11 @@ void main() {
       );
     });
 
-    test('mặc định là sans ⇒ hành vi cũ không đổi', () {
-      expect(ReadFontFamily.fromStorage(null), ReadFontFamily.sans);
-      expect(ReadFontFamily.fromStorage(''), ReadFontFamily.sans);
-      expect(ReadFontFamily.fromStorage('rác'), ReadFontFamily.sans);
+    test('mặc định là serif (có chân), vẫn cho đổi sang sans', () {
+      expect(ReadFontFamily.fromStorage(null), ReadFontFamily.serif);
+      expect(ReadFontFamily.fromStorage(''), ReadFontFamily.serif);
+      expect(ReadFontFamily.fromStorage('rác'), ReadFontFamily.serif);
+      expect(ReadFontFamily.fromStorage('sans'), ReadFontFamily.sans);
       expect(ReadFontFamily.fromStorage('serif'), ReadFontFamily.serif);
     });
 
@@ -51,7 +52,7 @@ void main() {
       expect(storage.contains('read_font_family_v1'), isTrue);
       expect(storage.contains('saveReadFontFamily'), isTrue);
       expect(storage.contains('getReadFontFamily'), isTrue);
-      expect(storage.contains("defaultValue: 'sans'"), isTrue);
+      expect(storage.contains("defaultValue: 'serif'"), isTrue);
     });
 
     test('TextProvider phát font xuống vùng đọc', () {

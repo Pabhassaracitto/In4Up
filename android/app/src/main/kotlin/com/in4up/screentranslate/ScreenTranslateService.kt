@@ -715,8 +715,21 @@ class ScreenTranslateService : Service() {
             BubbleTouchListener(
                 wm,
                 params,
+                dismissThresholdPx = { max(0, screenMetrics().heightPixels - dp(96)) },
                 onTap = { onBubbleTapped() },
                 onLongPress = { onBubbleLongPressed() },
+                onDismissHoverChanged = { hovering ->
+                    if (hovering) {
+                        bubble.text = "✕"
+                        bubble.background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(0xFFD32F2F.toInt())
+                        }
+                    } else {
+                        refreshBubbleLook()
+                    }
+                },
+                onDismiss = { stopEverything() },
             ),
         )
         bubble.addOnAttachStateChangeListener(overlayDetachListener)
@@ -1329,8 +1342,11 @@ class ScreenTranslateService : Service() {
     private class BubbleTouchListener(
         private val wm: WindowManager,
         private val params: WindowManager.LayoutParams,
+        private val dismissThresholdPx: () -> Int,
         private val onTap: () -> Unit,
         private val onLongPress: () -> Unit,
+        private val onDismissHoverChanged: (Boolean) -> Unit,
+        private val onDismiss: () -> Unit,
     ) : View.OnTouchListener {
         private var startX = 0
         private var startY = 0
@@ -1338,6 +1354,7 @@ class ScreenTranslateService : Service() {
         private var touchY = 0f
         private var moved = false
         private var longPressFired = false
+        private var inDismissZone = false
 
         /**
          * Giữ bong bóng [LONG_PRESS_MS] ⇒ mở khung kéo chọn vùng.
@@ -1361,6 +1378,7 @@ class ScreenTranslateService : Service() {
                     touchY = event.rawY
                     moved = false
                     longPressFired = false
+                    inDismissZone = false
                     view.postDelayed(longPress, LONG_PRESS_MS)
                     return true
                 }
@@ -1375,6 +1393,14 @@ class ScreenTranslateService : Service() {
                     }
                     params.x = startX + dx.toInt()
                     params.y = startY + dy.toInt()
+                    if (moved) {
+                        val threshold = dismissThresholdPx()
+                        val hoverBottom = threshold > 0 && event.rawY >= threshold
+                        if (hoverBottom != inDismissZone) {
+                            inDismissZone = hoverBottom
+                            onDismissHoverChanged(inDismissZone)
+                        }
+                    }
                     try {
                         wm.updateViewLayout(view, params)
                     } catch (e: Exception) {
@@ -1384,11 +1410,25 @@ class ScreenTranslateService : Service() {
                     return true
                 }
 
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP -> {
                     view.removeCallbacks(longPress)
+                    if (moved && inDismissZone) {
+                        inDismissZone = false
+                        onDismiss()
+                        return true
+                    }
                     if (!moved && !longPressFired) {
                         view.performClick()
                         onTap()
+                    }
+                    return true
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    view.removeCallbacks(longPress)
+                    if (inDismissZone) {
+                        inDismissZone = false
+                        onDismissHoverChanged(false)
                     }
                     return true
                 }

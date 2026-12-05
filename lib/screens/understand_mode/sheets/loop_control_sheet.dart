@@ -81,6 +81,7 @@ void showLoopControlSheet(BuildContext context, PlayerProvider player) {
                   onPressed: () => Navigator.pop(context),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.success,
+                    foregroundColor: AppColors.glassDeep,
                   ),
                   child: const Text('Xong'),
                 ),

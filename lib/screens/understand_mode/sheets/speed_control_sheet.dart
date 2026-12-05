@@ -81,6 +81,7 @@ void showSpeedControlSheet(BuildContext context, PlayerProvider player) {
               onPressed: () => Navigator.pop(context),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.warning,
+                foregroundColor: AppColors.glassDeep,
                 minimumSize: const Size(double.infinity, 44),
               ),
               child: const Text('Đóng'),

@@ -41,14 +41,16 @@ class AppGlassSettings {
 
   static const String storageKey = 'ui_liquid_glass_enabled';
 
-  static final ValueNotifier<bool> enabled = ValueNotifier<bool>(false);
+  /// #16 — Chế độ gương (Liquid Glass) bật mặc định; người dùng vẫn tắt được
+  /// trong Cài đặt giao diện shell.
+  static final ValueNotifier<bool> enabled = ValueNotifier<bool>(true);
   static bool _loaded = false;
 
   static void load() {
     final storage = StorageService();
     if (!storage.isInitialized) return;
     final raw =
-        storage.getSetting<bool>(storageKey, defaultValue: false) ?? false;
+        storage.getSetting<bool>(storageKey, defaultValue: true) ?? true;
     if (!_loaded || enabled.value != raw) {
       _loaded = true;
       enabled.value = raw;

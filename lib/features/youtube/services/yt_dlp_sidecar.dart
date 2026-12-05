@@ -63,6 +63,11 @@ class YtDlpSidecar {
     return _availability!;
   }
 
+  @visibleForTesting
+  static void debugSetAvailable(bool? value) {
+    _availability = value == null ? null : Future<bool>.value(value);
+  }
+
   static Future<bool> _checkAvailability() async {
     if (!isDesktopPlatform) return false;
     try {

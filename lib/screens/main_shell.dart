@@ -123,6 +123,7 @@ import 'tools/word_list/timeline_view.dart';
 import 'tools/word_list/word_list_screen.dart';
 import 'tools/word_list/wordlist_bubble.dart';
 import '../widgets/collapsible_action_bar.dart';
+import '../widgets/floating_bubble_dismiss_zone.dart';
 import '../widgets/lazy_indexed_stack.dart';
 import '../widgets/workspace_navigation/workspace_navigation.dart';
 import 'tools/youglish/youglish_screen.dart';
@@ -1326,9 +1327,13 @@ class _MainShellState extends State<MainShell> {
   Future<void> _openQuickActions() async {
     // SHELL-GEAR-001: rule-out — nút bolt mở tools overlay (OverlayEntry).
     _shellGearLog('quick-actions: open tools overlay');
+    final primaryTools = _buildQuickActions(context);
+    final primaryIds = {for (final item in primaryTools) item.id};
+    final otherTools = _buildOtherTabQuickActions(context, primaryIds);
     final toolId = await tools.showToolsOverlayV2(
       context,
-      tools: _buildQuickActions(context),
+      tools: primaryTools,
+      otherTools: otherTools,
     );
 
     if (!mounted || toolId == null) return;
@@ -1747,6 +1752,20 @@ class _MainShellState extends State<MainShell> {
       _rankQuickActions(learnFromContent),
       _rankQuickActions(reviewAndAnalysis),
     ]);
+  }
+
+  /// #27 — Danh sách công cụ thuộc các tab khác để hiển thị thu gọn ở cuối
+  /// bảng Công Cụ: vừa ưu tiên công cụ tab hiện tại, vừa không ẩn mất tính năng.
+  List<tools.ToolItem> _buildOtherTabQuickActions(
+    BuildContext context,
+    Set<String> primaryIds,
+  ) {
+    final toolById = _buildToolById(context);
+    final remaining = [
+      for (final entry in toolById.entries)
+        if (!primaryIds.contains(entry.key)) entry.value,
+    ];
+    return _rankQuickActions(remaining);
   }
 
   List<tools.ToolItem> _dedupeQuickActionGroups(
@@ -2721,6 +2740,34 @@ class _MainShellState extends State<MainShell> {
                     if (_mascotBubbleVisible)
                       MascotStreamerDock(
                         bottom: mascotBottom,
+                        dismissBottomInset: navClearance,
+                        onDismissByDrag: () {
+                          FloatingBubbleDismissController.instance.cancelDrag();
+                          HapticFeedback.mediumImpact();
+                          unawaited(
+                            MascotBubbleVisibility.instance.setVisible(false),
+                          );
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.uiText(
+                                    'Đã ẩn bong bóng Sara · Bật lại trong Cài đặt giao diện shell',
+                                  ),
+                                ),
+                                action: SnackBarAction(
+                                  label: context.uiText('Hoàn tác'),
+                                  onPressed: () {
+                                    unawaited(
+                                      MascotBubbleVisibility.instance
+                                          .setVisible(true),
+                                    );
+                                  },
+                                ),
+                              ),
+                            );
+                          }
+                        },
                         headerChip: MascotProactiveChip(
                           onHintTap: _onMascotHintTap,
                           onSummaryTap: () {
@@ -2732,6 +2779,7 @@ class _MainShellState extends State<MainShell> {
                           child: MascotBubble(onTap: _openMascotChatSheet),
                         ),
                       ),
+                    FloatingBubbleDismissZone(bottomOffset: navClearance + 14),
                   ],
                 );
 
@@ -2747,12 +2795,34 @@ class _MainShellState extends State<MainShell> {
                 // bấm tab không thấy gì đổi (ảnh owner 2026-12-05).
                 //
                 // Rail chỉ đúng khi là con của một `Row` có chiều cao đầy đủ.
+                // ★ #14: Mini player là thanh NGANG (≥ 280pt), KHÔNG nhét vào
+                // rail 96pt kẻo bị cắt mất tiêu đề & nút điều khiển — đặt ở
+                // đáy cột nội dung bên phải rail.
                 if (!usesSideRail) return content;
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _buildSideRail(bodyContext),
-                    Expanded(child: content),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Expanded(child: content),
+                          if (_shouldShowShellMiniPlayer)
+                            SafeArea(
+                              top: false,
+                              left: false,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 720),
+                                  child: _buildShellMiniPlayer(bodyContext),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 );
               },
@@ -3738,10 +3808,6 @@ class _MainShellState extends State<MainShell> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: item,
                 ),
-              if (_shouldShowShellMiniPlayer) ...[
-                const SizedBox(height: AppSpacing.sm),
-                _buildShellMiniPlayer(context),
-              ],
             ],
           ),
         ),

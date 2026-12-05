@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/design_tokens.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import 'package:in4up/core/theme/tab_palette.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/screens/understand_mode/understand_provider.dart';
 
@@ -393,7 +394,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                   icon: Icons.menu_book,
                   label: 'Text',
                   isReady: hasText,
-                  color: AppColors.jade,
+                  color: TabPalette.understand.color,
                 ),
               ],
             ),
@@ -409,13 +410,17 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: AppColors.ivory,
               ),
             ),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               'Chế độ Hiểu kết hợp âm thanh với văn bản để học hiệu quả',
-              style: TextStyle(color: Colors.grey[500]),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+                height: 1.4,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
@@ -434,7 +439,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
               QuickButton(
                 icon: Icons.menu_book,
                 label: 'Thêm văn bản',
-                color: AppColors.jade,
+                color: TabPalette.understand.color,
                 onTap: () {
                   HapticFeedback.mediumImpact();
                   _pickText(context);
@@ -2344,6 +2349,7 @@ class _UnderstandModeScreenState extends State<UnderstandModeScreen>
                 onPressed: () => Navigator.pop(context),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.success,
+                  foregroundColor: AppColors.glassDeep,
                   minimumSize: const Size(double.infinity, 44),
                 ),
                 child: const Text('Đã hiểu'),

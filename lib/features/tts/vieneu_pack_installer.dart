@@ -4,10 +4,16 @@
 // chạm phần dữ liệu nặng mà trước đây người dùng phải tự tải từ Hugging Face
 // rồi import tay:
 //   * model `vieneu-v3-turbo-q8_0.gguf` (~188 MB, Apache-2.0);
-//   * giọng mặc định `minh_quan_pro` (ref_codes.txt + speaker.emb.txt) và
-//     `voices/manifest.json` — đúng bộ mà audio.cpp coi là gói mặc định
-//     (`model_specs/vieneu_v3_turbo.json` của submodule đã ghim);
 //   * từ điển phát âm `sea_g2p.bin` (~60 MB, sha256 ghim — dịch vụ có sẵn).
+//
+// GIỌNG thì KHÔNG tải: app đã đóng gói sẵn 25 giọng mẫu chính chủ
+// (`assets/tts/vieneu/voices_v3_turbo.json`, ~180 KB), trong đó giọng mặc định
+// «Hải Đăng» CHÍNH LÀ cặp `voices/minh_quan_pro` của audio.cpp (upstream đổi
+// tên «Minh Quân Pro» → «Hải Đăng», giữ alias). Bản trước tải lại cặp đó +
+// `voices/manifest.json` từ HF ⇒ hai nguồn cho cùng id `minh_quan_pro` (bản
+// tải về bị bản đóng gói che, phí dung lượng) và manifest liệt kê ~25 id
+// không có thư mục ⇒ chẩn đoán báo nhầm "thiếu thư mục giọng". Một nguồn sự
+// thật duy nhất: preset đóng gói (xem `VieneuTtsCore.defaultVoiceId`).
 //
 // Vì sao TẢI THEO NHU CẦU mà không đóng gói vào app: ~250 MB chỉ phục vụ
 // người đọc tiếng Việt; người dùng ngôn ngữ khác không phải gánh. Engine
@@ -39,9 +45,6 @@ import 'vieneu_g2p_dictionary.dart';
 /// `third_party/audio.cpp/model_specs/vieneu_v3_turbo.json`).
 const String kVieneuPackRepo = 'pnnbao-ump/VieNeu-TTS-v3-Turbo';
 
-/// Id giọng mặc định của gói (audio.cpp cài kèm đúng giọng này).
-const String kVieneuPackDefaultVoice = 'minh_quan_pro';
-
 /// Dung lượng hiển thị (model Q8_0 188 MB + từ điển ~60 MB).
 const int kVieneuPackApproxBytes = 188 * 1000 * 1000 + 62829820;
 
@@ -60,18 +63,9 @@ class VieneuPackFile {
   final int approxBytes;
 }
 
-/// Các file lấy từ Hugging Face (từ điển đi đường riêng, có sha256).
+/// Các file lấy từ Hugging Face (từ điển đi đường riêng, có sha256). Chỉ
+/// model — giọng đã đóng gói sẵn trong app (xem đầu file).
 const List<VieneuPackFile> kVieneuPackFiles = <VieneuPackFile>[
-  VieneuPackFile('voices/manifest.json', 'voices/manifest.json'),
-  VieneuPackFile(
-    'voices/$kVieneuPackDefaultVoice/ref_codes.txt',
-    'voices/$kVieneuPackDefaultVoice/ref_codes.txt',
-  ),
-  VieneuPackFile(
-    'voices/$kVieneuPackDefaultVoice/speaker.emb.txt',
-    'voices/$kVieneuPackDefaultVoice/speaker.emb.txt',
-  ),
-  // Model để CUỐI: file lớn nhất, đứt giữa chừng thì các file nhỏ đã xong.
   VieneuPackFile(
     VieneuTtsCore.modelFileName,
     VieneuTtsCore.modelFileName,
@@ -117,7 +111,6 @@ class VieneuPackStatus {
     required this.nativeLibrary,
     required this.model,
     required this.dictionary,
-    required this.defaultVoice,
   });
 
   /// Nền tảng có đóng gói engine native không (Android arm64, Windows x64).
@@ -125,10 +118,9 @@ class VieneuPackStatus {
   final bool nativeLibrary;
   final bool model;
   final bool dictionary;
-  final bool defaultVoice;
 
-  /// Gói dữ liệu đủ để đọc (giọng mặc định không bắt buộc — GGUF có giọng
-  /// dự phòng, và người dùng có thể đã import giọng khác).
+  /// Gói dữ liệu đủ để đọc: model + từ điển. Giọng mặc định («Hải Đăng») luôn
+  /// có vì đóng gói trong app.
   bool get installed => model && dictionary;
 
   /// Có nên gợi ý cài không: nền tảng hỗ trợ + engine có mặt + thiếu dữ liệu.
@@ -163,15 +155,11 @@ class VieneuPackInstaller {
     // Đã import biến thể khác (bf16) cũng tính là có model.
     if (!model) model = await VieneuTtsCore.modelPath() != null;
     final dictionary = (await VieneuG2pDictionaryService.instance.status()).installed;
-    final voice = await File(p.join(dir.path, 'voices', kVieneuPackDefaultVoice,
-            'ref_codes.txt'))
-        .exists();
     return VieneuPackStatus(
       engineShips: VieneuTtsCore.engineShipsOnThisPlatform,
       nativeLibrary: await VieneuTtsCore.isNativeLibraryAvailable(),
       model: model,
       dictionary: dictionary,
-      defaultVoice: voice,
     );
   }
 

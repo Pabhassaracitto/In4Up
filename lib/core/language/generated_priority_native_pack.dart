@@ -11856,6 +11856,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'หยุดเล่นเสียงพูดชั่วคราวระหว่างฝึกบันทึกเสียง',
     'ja': '録音練習中は音声読み上げを一時停止しています。',
   },
+  'Giọng: {value0} (đổi trong Cài đặt › VieNeu). Đẹp và tự nhiên nhất cho tiếng Việt, nhưng tạo chậm trên CPU.': {
+    'en': 'Voice: {value0} (change it in Settings › VieNeu). The most natural voice for Vietnamese, but slow to generate on CPU.',
+    'zh': '语音：{value0}（在 设置 › VieNeu 中更改）。越南语最自然的语音，但在 CPU 上生成较慢。',
+    'zh_TW': '語音：{value0}（在 設定 › VieNeu 中變更）。越南語最自然的語音，但在 CPU 上產生較慢。',
+    'hi': 'आवाज़: {value0} (सेटिंग्स › VieNeu में बदलें)। वियतनामी के लिए सबसे स्वाभाविक, पर CPU पर बनाने में धीमी।',
+    'si': 'හඬ: {value0} (සැකසුම් › VieNeu හි වෙනස් කරන්න). වියට්නාම භාෂාවට වඩාත් ස්වාභාවික, නමුත් CPU මත සෑදීම මන්දගාමී.',
+    'my': 'အသံ: {value0} (ဆက်တင် › VieNeu တွင် ပြောင်းပါ)။ ဗီယက်နမ်အတွက် အသဘာဝအကျဆုံး ဖြစ်သော်လည်း CPU ပေါ်တွင် ဖန်တီးမှု နှေးသည်။',
+    'th': 'เสียง: {value0} (เปลี่ยนได้ใน การตั้งค่า › VieNeu) เป็นเสียงภาษาเวียดนามที่เป็นธรรมชาติที่สุด แต่สร้างช้าบน CPU',
+    'ja': '音声：{value0}（設定 › VieNeu で変更）。ベトナム語で最も自然な音声ですが、CPU では生成に時間がかかります。',
+  },
   'Giọt nắng kem đào · lá Bồ Đề nâng nụ sen vàng': {
     'en': 'Warm peach-cream dewdrop · Bodhi leaves cradling a golden lotus bud',
     'zh': '暖桃奶霜晨露 · 翠绿菩提叶托起金莲花蕾',

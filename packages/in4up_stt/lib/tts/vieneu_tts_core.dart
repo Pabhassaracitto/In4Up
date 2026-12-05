@@ -6,10 +6,11 @@
 // Quy trình model (không bundle cứng vào bản cài — ~250 MB chỉ phục vụ
 // người đọc tiếng Việt):
 //   1. Cài đặt › VieNeu (hoặc màn «Tạo bản đọc») → "Cài gói tiếng Việt": app
-//      tải `gguf/vieneu-v3-turbo-q8_0.gguf` (~188 MB, Apache-2.0) + giọng
-//      `minh_quan_pro` từ https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
-//      và `sea_g2p.bin` (sha256 ghim) — có xác nhận, không tải ngầm
-//      (lib/features/tts/vieneu_pack_installer.dart, ADR-0091).
+//      tải `gguf/vieneu-v3-turbo-q8_0.gguf` (~188 MB, Apache-2.0) từ
+//      https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo và `sea_g2p.bin`
+//      (sha256 ghim) — có xác nhận, không tải ngầm
+//      (lib/features/tts/vieneu_pack_installer.dart, ADR-0091). Giọng KHÔNG
+//      tải: 25 giọng mẫu đóng gói sẵn (assets/tts/vieneu/voices_v3_turbo.json).
 //   2. Hoặc import tay file .gguf → lưu vào documents/vieneu_tts/.
 //   3. Thư viện native (libvieneu_tts + libaudiocpp + libsea_g2p_rs) ĐI KÈM
 //      bản cài trên Android arm64 / Windows x64.
@@ -40,6 +41,8 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+import 'vieneu_tts_paths.dart' show kVieneuDefaultVoiceId, kVieneuDefaultVoiceName;
 
 /// Một giọng đọc preset được đóng gói kèm model GGUF.
 class VieneuTtsVoice {
@@ -143,9 +146,21 @@ class VieneuTtsCore {
   static const String modelFileName = 'vieneu-v3-turbo-q8_0.gguf';
   static const String _voicesDirName = 'voices';
 
-  /// Legacy preference ID, now mapped to the bundled Hải Đăng preset.
-  /// GGUF itself does not contain a selectable default speaker.
-  static const String defaultVoiceId = 'minh_quan_pro';
+  /// Id LƯU TRỮ của giọng mặc định — tên hiển thị là [defaultVoiceName].
+  ///
+  /// Vì sao id và tên khác nhau (không phải lỗi): upstream VieNeu đổi tên
+  /// giọng «Minh Quân Pro» thành «Hải Đăng» (alias còn trong
+  /// `assets/tts/vieneu/voices_v3_turbo.json`), còn audio.cpp vẫn gọi cặp dữ
+  /// liệu đó là `voices/minh_quan_pro`. Id `minh_quan_pro` đã nằm trong prefs
+  /// (`vieneu_voice_id`), khoá cache TTS, khoá job «Tạo bản đọc» và thư mục
+  /// `_builtin_voices/minh_quan_pro` của người dùng cũ ⇒ GIỮ NGUYÊN id (đổi id
+  /// = mất giọng đã chọn + mất cache), chỉ hiển thị đúng tên mới ở MỌI nơi.
+  /// GGUF không tự chứa giọng mặc định nào.
+  static const String defaultVoiceId = kVieneuDefaultVoiceId;
+
+  /// Tên hiển thị của [defaultVoiceId] — PHẢI trùng `default_voice` trong
+  /// asset preset (test `vieneu_default_voice_test.dart` chặn lệch).
+  static const String defaultVoiceName = kVieneuDefaultVoiceName;
 
   /// Đường dẫn file model của [variant] trong documents của app, hoặc null nếu
   /// chưa import. Persistence của biến thể được chọn lưu ở tầng cao hơn

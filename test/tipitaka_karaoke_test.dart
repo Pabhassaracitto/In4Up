@@ -163,26 +163,50 @@ void main() {
           .readAsStringSync();
     });
 
-    test('TTS đọc theo cụm và highlight nhảy cùng nhịp', () {
+    test('F9 (#21): karaoke bật TRƯỚC speak trọn chunk, highlight theo tiến trình', () {
       expect(source, contains('splitKaraokeClusters(chunk.displayText)'));
       expect(source, contains('_karaoke = TipitakaKaraoke('));
       // Cụm được bật TRƯỚC khi speak — không được speak trước rồi mới tô.
-      final speakAt = source.indexOf('await _tts.speak(spoken');
+      final speakAt = source.indexOf('await _tts.speak(chunk.text');
       expect(speakAt, greaterThan(0));
       final setStateAt = source.lastIndexOf('setState(() {', speakAt);
       expect(setStateAt, greaterThan(0));
       expect(
         source.substring(setStateAt, speakAt),
         contains('_karaoke = TipitakaKaraoke('),
-        reason: 'phải setState karaoke trước từng cụm speak',
+        reason: 'phải setState karaoke trước khi speak trọn chunk',
       );
+      // F9 (#21) — KHÔNG còn speak từng cụm (nghẽn/ngắt): một lệnh speak
+      // cho cả chunk, highlight nhảy theo vị trí phát qua progress stream.
+      expect(source, isNot(contains('await _tts.speak(spoken')));
+      expect(source, contains('_tts.playbackProgress.listen('));
+      expect(source, contains('karaokeClusterForProgress(progress, clusters)'));
+      expect(source, contains('_tts.playbackHasTimeline'));
+      expect(source, contains('await _tts.awaitLineFinished()'));
     });
 
-    test('Pāli được chuẩn hoá lại theo cụm (khớp nguyên chunk)', () {
+    test('F9 (#21): Pāli đã chuẩn hoá trong chunk.text — một lệnh speak', () {
+      // chunk.text đã qua `preparePaliForTts` (pinned ở nhóm tipitaka_tts)
+      // nên speak cả chunk là đúng giọng — không cần tách cụm để chuẩn hoá.
       expect(
         source,
-        contains('chunk.isPali ? preparePaliForTts(clusters[i])'),
+        contains('await _tts.speak(chunk.text, reader: TtsReader.tipitaka'),
       );
+      expect(source, isNot(contains('await _tts.speak(spoken')));
+    });
+
+    test('F9 (#21): karaokeClusterForProgress map tiến trình → index cụm', () {
+      const clusters = ['evaṃ me', 'sutaṃ', 'dhammā satthā'];
+      expect(karaokeClusterForProgress(0.0, clusters), 0);
+      expect(karaokeClusterForProgress(0.05, clusters), 0);
+      // Trọng số: 7 + 6 + 14 = 27 ký tự; progress 0.4 ⇒ 10.8 ⇒ cụm 1.
+      expect(karaokeClusterForProgress(0.4, clusters), 1);
+      expect(karaokeClusterForProgress(0.99, clusters), 2);
+      expect(karaokeClusterForProgress(1.0, clusters), 2);
+      // Clamp hai đầu + rỗng/total=0 không ném.
+      expect(karaokeClusterForProgress(-1, clusters), 0);
+      expect(karaokeClusterForProgress(2, clusters), 2);
+      expect(karaokeClusterForProgress(0.5, const []), 0);
     });
 
     test('auto-follow dùng chính sách READ-UI-121 + nhường tay 5s', () {

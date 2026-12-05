@@ -12,6 +12,8 @@ import '../../mascot/widgets/mascot_chat_sheet.dart';
 
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/language/selection_text_trim.dart';
+import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
@@ -248,6 +250,49 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   void _rateWord(String word, String language) =>
       _openWordRatingSheet(word, language);
 
+  // TPI-LEARN-002 F9 (#23) — chọn NHIỀU từ để đánh giá (cụm danh từ, idioms,
+  // từ nhiều âm tiết): long-press đặt neo, chạm token khác mở rộng dải,
+  // nút xác nhận gộp token thành cụm rồi vào sheet chấm chuẩn (_rateWord).
+  // Selection nằm trong reader state — sống qua rebuild của từng khối.
+  _PhraseSelection? _phraseSel;
+
+  void _phraseLongPress(int segmentId, String language, int tokenIndex) {
+    SafeHaptics.selectionClick();
+    setState(() {
+      _phraseSel = _PhraseSelection(
+        segmentId: segmentId,
+        language: language,
+        anchor: tokenIndex,
+        focus: tokenIndex,
+      );
+    });
+  }
+
+  void _phraseTap(int tokenIndex) {
+    final selection = _phraseSel;
+    if (selection == null) return;
+    setState(() {
+      _phraseSel = _PhraseSelection(
+        segmentId: selection.segmentId,
+        language: selection.language,
+        anchor: selection.anchor,
+        focus: tokenIndex,
+      );
+    });
+  }
+
+  void _phraseCancel() {
+    if (_phraseSel == null) return;
+    setState(() => _phraseSel = null);
+  }
+
+  /// F9 (#23) — dọn selection rồi chấm cụm: key đi qua `normalizeTipitakaWord`
+  /// (giữ khoảng trắng ⇒ phrase-key như tab Đọc) trong `_openWordRatingSheet`.
+  void _phraseRate(String phrase, String language) {
+    setState(() => _phraseSel = null);
+    _rateWord(phrase, language);
+  }
+
   void _openWordRatingSheet(String word, String language) {
     final store = TipitakaWordDifficultyStore.instance;
     final key = normalizeTipitakaWord(word);
@@ -341,7 +386,10 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                               // Keep the global rating even if lookup fails.
                             }
                           }
-                          await store.setLevel(key, level,
+                          // F9 (#23) — truyền word THÔ: setLevel tự
+                          // normalize bên trong, và khoảng trắng còn đó
+                          // để nhận diện cụm → ghi forceType 'phrase'.
+                          await store.setLevel(word, level,
                               language: selectedLang,
                               bookKey: book == null
                                   ? null
@@ -1173,6 +1221,16 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                 title: Text(context.uiText('Sao chép kèm trích dẫn')),
                 onTap: () => Navigator.pop(context, 'copy'),
               ),
+              // TPI-LEARN-002 F9 (#23) — chấm ĐỘ KHỐ cho vùng chọn (đa từ:
+              // cụm danh từ, idioms, từ nhiều âm tiết). LUÔN hiện: sheet này
+              // chỉ mở khi study mode TẮT (bật study = khối chuyển sang view
+              // từ gõ, không selection); phrase-key đồng bộ wordlist/Đọc.
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: Text(context.uiText('Đánh giá độ khó từ')),
+                subtitle: Text(selectedText),
+                onTap: () => Navigator.pop(context, 'rate'),
+              ),
             ],
           ),
         ),
@@ -1187,6 +1245,12 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             SnackBar(content: Text(context.uiText('Đã sao chép lựa chọn.'))),
           );
         }
+        return;
+      }
+      if (action == 'rate') {
+        // F9 (#23) — cắt ký tự biên (`dhamma,` → `dhamma`) rồi vào sheet
+        // chấm chuẩn; `_openWordRatingSheet` tự normalize thành phrase-key.
+        _rateWord(trimBoundaryPunct(selectedText), 'pi');
         return;
       }
       await _saveSelection(
@@ -1599,8 +1663,11 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     // giữa các lượt theo `readAloudGapMs`.
     // TPI-LEARN-002 F6 — karaoke từng từ mặc định TẮT: TTS đọc TRỌN chunk một
     // lượt (mượt như bình thường), chỉ tô nền block đoạn đang phát (do
-    // `isSpeaking`), KHÔNG quét màu từng chữ. Bật `karaokeWordByWord` để lùi
-    // về karaoke K1 cũ (highlight từng cụm — có thể đứt quãng TTS).
+    // `isSpeaking`), KHÔNG quét màu từng chữ.
+    // TPI-LEARN-002 F9 (#21) — BẬT karaoke cũng đọc TRỌN chunk (hết "nghẽn/
+    // ngắt" của cụm-từng-cụm), highlight nhảy theo TIẾN TRÌNH phát
+    // (`playbackProgress` → `karaokeClusterForProgress`); engine offline
+    // không có timeline ⇒ không highlight từng chữ (nền block vẫn tô).
     final repeats = _appearance.readAloudRepeats;
     final gapMs = _appearance.readAloudGapMs;
     final wordByWord = _appearance.karaokeWordByWord;
@@ -1611,11 +1678,19 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       }
       for (final chunk in _speechChunks(segment)) {
         if (generation != _globalTtsGeneration) return;
+        // F6 (mặc định) — đọc TRỌN chunk, KHÔNG set `_karaoke`: renderer chỉ
+        // giữ nền block đoạn đang phát (isSpeaking). State sạch cả khi vừa
+        // tắt karaoke giữa chừng (tránh di tích highlight cũ).
+        if (!wordByWord && _karaoke != null) {
+          setState(() {
+            _karaoke = null;
+          });
+        }
+        List<String> clusters = const [];
         if (wordByWord) {
-          // TPI-LEARN-002 F3 — karaoke K1: đọc từng cụm từ, highlight nhảy
-          // theo đúng thứ tự. Chữ khớp hiển thị ([displayText]), giọng vẫn
-          // nhận dạng chuẩn hoá (Pāli qua `preparePaliForTts`).
-          final clusters = splitKaraokeClusters(chunk.displayText);
+          // F9 (#21) — khởi tạo danh sách cụm (khớp [displayText] đang hiển
+          // thị); activeIndex -1 = chưa cụm nào, sẽ nhảy theo tiến trình.
+          clusters = splitKaraokeClusters(chunk.displayText);
           setState(() {
             _karaoke = TipitakaKaraoke(
               clusters: clusters,
@@ -1624,51 +1699,45 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               languageCode: chunk.languageCode,
             );
           });
-          for (var i = 0; i < clusters.length; i++) {
-            if (generation != _globalTtsGeneration) return;
-            setState(() {
-              _karaoke = TipitakaKaraoke(
-                clusters: clusters,
-                activeIndex: i,
-                isPali: chunk.isPali,
-                languageCode: chunk.languageCode,
-              );
-            });
-            // Pāli: cluster lấy từ chữ gốc nên cần qua chuẩn hoá cho giọng
-            // Hindi (idempotent — khớp nguyên chunk); bản dịch đọc nguyên văn.
-            final spoken =
-                chunk.isPali ? preparePaliForTts(clusters[i]) : clusters[i];
-            await _tts.speak(spoken, reader: TtsReader.tipitaka,
-                language: chunk.languageCode, matchVoiceLanguage: true);
-            if (_tts.playbackUnavailable) {
-              _clearKaraoke();
+        }
+        // MỘT lệnh speak cho CẢ chunk — âm nối tiếp như nhánh F6; giọng vẫn
+        // nhận dạng chuẩn hoá (Pāli qua `preparePaliForTts` bên trong TTS).
+        await _tts.speak(chunk.text, reader: TtsReader.tipitaka,
+            language: chunk.languageCode, matchVoiceLanguage: true);
+        if (_tts.playbackUnavailable) {
+          _clearKaraoke();
+          return;
+        }
+        StreamSubscription<double>? progressSub;
+        if (wordByWord && _tts.playbackHasTimeline) {
+          // Speak trả về khi âm mới BẮT ĐẦU (play() bất đồng bộ) — subscribe
+          // ngay, event đầu tiên đã là vị trí hiện tại của chunk NÀY.
+          progressSub = _tts.playbackProgress.listen((progress) {
+            if (!mounted ||
+                generation != _globalTtsGeneration ||
+                _speakingSegmentId != segment.id) {
               return;
             }
-            // TPI-LEARN-002 F8 — barrier: chờ cụm này phát XONG rồi mới
-            // speak cụm kế; nếu không, lệnh sau cắt âm lệnh trước (lướt cụm).
-            await _tts.awaitLineFinished();
-          }
-        } else {
-          // TPI-LEARN-002 F6 (mặc định) — đọc TRỌN chunk một lượt, TTS trơn
-          // tru; KHÔNG set `_karaoke` nên renderer chỉ giữ nền block đoạn
-          // đang phát (isSpeaking), không highlight từng chữ. Đảm bảo state
-          // sạch (tránh di tích karaoke từ lần bật trước / đoạn trước).
-          if (_karaoke != null) {
+            final index = karaokeClusterForProgress(progress, clusters);
+            final current = _karaoke;
+            if (current == null || current.activeIndex == index) return;
             setState(() {
-              _karaoke = null;
+              _karaoke = TipitakaKaraoke(
+                clusters: current.clusters,
+                activeIndex: index,
+                isPali: current.isPali,
+                languageCode: current.languageCode,
+              );
             });
-          }
-          await _tts.speak(chunk.text, reader: TtsReader.tipitaka,
-              language: chunk.languageCode, matchVoiceLanguage: true);
-          if (_tts.playbackUnavailable) {
-            _clearKaraoke();
-            return;
-          }
-          // TPI-LEARN-002 F8 — barrier: `speak()` trả về khi âm mới BẮT ĐẦU
-          // phát (play() bất đồng bộ). Phải chờ chunk này hết hẳn rồi mới
-          // speak chunk kế (Pāli → bản dịch → EN) — nếu không bị cắt giữa
-          // chừng, "chưa đọc hết đoạn đã nhảy sang câu khác".
+          });
+        }
+        try {
+          // TPI-LEARN-002 F8 — barrier: chờ chunk này hết hẳn rồi mới chunk
+          // kế (Pāli → bản dịch → EN) — nếu không bị cắt giữa chừng,
+          // "chưa đọc hết đoạn đã nhảy sang câu khác".
           await _tts.awaitLineFinished();
+        } finally {
+          await progressSub?.cancel();
         }
       }
       if (generation != _globalTtsGeneration) return;
@@ -2281,6 +2350,14 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             : null,
         fadeKnownWords: _appearance.fadeKnownWords,
         onRateWord: _appearance.wordDifficultyEnabled ? _rateWord : null,
+        // F9 (#23) — chọn cụm nhiều từ: chỉ bật khi đang bật tính năng chấm.
+        phraseSelection: _appearance.wordDifficultyEnabled ? _phraseSel : null,
+        onPhraseLongPress: _appearance.wordDifficultyEnabled
+            ? _phraseLongPress
+            : null,
+        onPhraseTap: _phraseTap,
+        onPhraseCancel: _phraseCancel,
+        onPhraseRate: _phraseRate,
       );
     }
     return _buildEndOfBook(context);
@@ -2530,6 +2607,15 @@ class _SectionBlock extends StatelessWidget {
   final bool fadeKnownWords;
   final void Function(String word, String language)? onRateWord;
 
+  /// TPI-LEARN-002 F9 (#23) — vùng token đang chọn để đánh giá cụm nhiều
+  /// từ (null = không có; chỉ "nằm" trong khối khớp segmentId + language).
+  final _PhraseSelection? phraseSelection;
+  final void Function(int segmentId, String language, int tokenIndex)?
+      onPhraseLongPress;
+  final ValueChanged<int>? onPhraseTap;
+  final VoidCallback? onPhraseCancel;
+  final void Function(String phrase, String language)? onPhraseRate;
+
   const _SectionBlock({
     super.key,
     required this.segment,
@@ -2555,6 +2641,11 @@ class _SectionBlock extends StatelessWidget {
     this.wordStore,
     this.fadeKnownWords = false,
     this.onRateWord,
+    this.phraseSelection,
+    this.onPhraseLongPress,
+    this.onPhraseTap,
+    this.onPhraseCancel,
+    this.onPhraseRate,
   });
 
   @override
@@ -2566,6 +2657,52 @@ class _SectionBlock extends StatelessWidget {
     final paliText = parsedPali.text;
     final translation = _resolveTranslation(segment, primaryLanguage);
     final englishText = cleanTipitakaText(segment.translationEn ?? '');
+
+    // F9 (#23) — selection cụm chỉ hiệu lực trong khối khớp segment + ngôn
+    // ngữ; range (lo..hi) và callback xác nhận tính tại đây (khối nào biết
+    // văn bản của khối đó để gộp token).
+    final phraseSelection = this.phraseSelection;
+    _PhraseSelection? phraseFor(String language) {
+      if (phraseSelection == null ||
+          phraseSelection.segmentId != segment.id ||
+          phraseSelection.language != language) {
+        return null;
+      }
+      return phraseSelection;
+    }
+
+    (int, int)? rangeFor(String language) {
+      final selection = phraseFor(language);
+      if (selection == null) return null;
+      return (selection.lo, selection.hi);
+    }
+
+    ValueChanged<int>? tapFor(String language) =>
+        phraseFor(language) == null ? null : onPhraseTap;
+
+    VoidCallback? confirmFor(String language, String blockText) {
+      final selection = phraseFor(language);
+      if (selection == null || onPhraseRate == null) return null;
+      return () {
+        final tokens = karaokeTokens(blockText);
+        if (tokens.isEmpty) {
+          onPhraseCancel?.call();
+          return;
+        }
+        final lo = selection.lo.clamp(0, tokens.length - 1).toInt();
+        final hi = selection.hi.clamp(0, tokens.length - 1).toInt();
+        onPhraseRate!(
+          tokens.sublist(lo, hi + 1).join(' '),
+          language,
+        );
+      };
+    }
+
+    VoidCallback? cancelFor(String language) =>
+        phraseFor(language) == null ? null : onPhraseCancel;
+
+    final phraseLongPress = onPhraseLongPress;
+    final transLang = translation.language ?? primaryLanguage;
     final showEnglishBlock = showEnglishSecondary &&
         englishText.isNotEmpty &&
         translation.language != 'en';
@@ -2662,6 +2799,13 @@ class _SectionBlock extends StatelessWidget {
               karaoke: karaokeOnPali ? activeKaraoke : null,
               language: 'pi',
               onRateWord: onRateWord,
+              phraseRange: rangeFor('pi'),
+              onPhraseLongPress: phraseLongPress == null
+                  ? null
+                  : (index) => phraseLongPress(segment.id, 'pi', index),
+              onPhraseTap: tapFor('pi'),
+              onPhraseCancel: cancelFor('pi'),
+              onPhraseConfirm: confirmFor('pi', paliText),
               onSelectionChanged: onPaliSelection == null
                   ? null
                   : (selection) => onPaliSelection!(segment, selection),
@@ -2673,9 +2817,7 @@ class _SectionBlock extends StatelessWidget {
           if (visibleTranslation) ...[
             const SizedBox(height: 12),
             _TextBlock(
-              label: tipitakaLanguageLabel(
-                translation.language ?? primaryLanguage,
-              ).toUpperCase(),
+              label: tipitakaLanguageLabel(transLang).toUpperCase(),
               text: translation.text,
               fontSize: 16 * fontScale,
               color: scheme.onSurface,
@@ -2685,6 +2827,13 @@ class _SectionBlock extends StatelessWidget {
               karaoke: karaokeOnTranslation ? activeKaraoke : null,
               language: translation.language ?? primaryLanguage,
               onRateWord: onRateWord,
+              phraseRange: rangeFor(transLang),
+              onPhraseLongPress: phraseLongPress == null
+                  ? null
+                  : (index) => phraseLongPress(segment.id, transLang, index),
+              onPhraseTap: tapFor(transLang),
+              onPhraseCancel: cancelFor(transLang),
+              onPhraseConfirm: confirmFor(transLang, translation.text),
             ),
           ],
           if (showEnglishBlock) ...[
@@ -2700,6 +2849,13 @@ class _SectionBlock extends StatelessWidget {
               karaoke: karaokeOnEnglish ? activeKaraoke : null,
               language: 'en',
               onRateWord: onRateWord,
+              phraseRange: rangeFor('en'),
+              onPhraseLongPress: phraseLongPress == null
+                  ? null
+                  : (index) => phraseLongPress(segment.id, 'en', index),
+              onPhraseTap: tapFor('en'),
+              onPhraseCancel: cancelFor('en'),
+              onPhraseConfirm: confirmFor('en', englishText),
             ),
           ],
           if (!hasVisibleText)
@@ -3142,6 +3298,14 @@ class _WordDifficultyPaliText extends StatelessWidget {
   final void Function(String word, String language)? onRateWord;
   final String language;
 
+  /// F9 (#23) — chọn cụm nhiều từ: dải token (lo..hi) đang được chọn để
+  /// đánh giá (null = không chọn); long-press bắt đầu, chạm mở rộng.
+  final (int, int)? phraseRange;
+  final ValueChanged<int>? onPhraseLongPress;
+  final ValueChanged<int>? onPhraseTap;
+  final VoidCallback? onPhraseCancel;
+  final VoidCallback? onPhraseConfirm;
+
   const _WordDifficultyPaliText({
     required this.text,
     required this.fontSize,
@@ -3152,6 +3316,11 @@ class _WordDifficultyPaliText extends StatelessWidget {
     this.karaoke,
     required this.language,
     this.onRateWord,
+    this.phraseRange,
+    this.onPhraseLongPress,
+    this.onPhraseTap,
+    this.onPhraseCancel,
+    this.onPhraseConfirm,
   });
 
   TextStyle _style(Color color) => TextStyle(
@@ -3175,6 +3344,7 @@ class _WordDifficultyPaliText extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final words = karaokeTokens(text);
     final activeKaraoke = karaoke;
+    final range = phraseRange;
     final widgets = <Widget>[];
     for (var i = 0; i < words.length; i++) {
       final token = words[i];
@@ -3185,19 +3355,35 @@ class _WordDifficultyPaliText extends StatelessWidget {
       final spoken = activeKaraoke != null &&
           activeKaraoke.isActive &&
           activeKaraoke.isTokenSpoken(i);
+      // F9 (#23) — token nằm trong dải chọn cụm: nền tertiary (khác karaoke
+      // primary) để phân biệt "đang chọn để chấm" với "đang phát".
+      final inPhrase = range != null && i >= range.$1 && i <= range.$2;
       widgets.add(
         GestureDetector(
-          onTap: onRateWord == null ? null : () => onRateWord!(token, language),
+          onTap: () {
+            // F9 (#23) — đang chọn cụm: chạm = mở rộng dải (không chấm đơn).
+            if (range != null) {
+              onPhraseTap?.call(i);
+              return;
+            }
+            if (onRateWord == null) return;
+            onRateWord!(token, language);
+          },
+          onLongPress: onPhraseLongPress == null
+              ? null
+              : () => onPhraseLongPress!(i),
           child: Text(
             token,
             style: _style(color).copyWith(
                   color: faded ? color.withValues(alpha: 0.32) : color,
                   // Karaoke: cụm đã đọc nổi bật — vẫn GIỮ màu độ khó
                   // (study view) nên chỉ thêm đậm + nền.
-                  fontWeight: spoken ? FontWeight.w800 : null,
+                  fontWeight: spoken || inPhrase ? FontWeight.w800 : null,
                   backgroundColor: spoken
                       ? scheme.primaryContainer.withValues(alpha: .85)
-                      : null,
+                      : inPhrase
+                          ? scheme.tertiaryContainer.withValues(alpha: .9)
+                          : null,
                 ),
           ),
         ),
@@ -3206,7 +3392,37 @@ class _WordDifficultyPaliText extends StatelessWidget {
         widgets.add(Text(' ', style: _style(baseColor)));
       }
     }
-    return Wrap(spacing: 0, runSpacing: 2, children: widgets);
+    // F9 (#23) — hàng xác nhận: chấm cụm (gộp token thành phrase-key) / huỷ.
+    final showConfirm =
+        range != null && (onPhraseConfirm != null || onPhraseCancel != null);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(spacing: 0, runSpacing: 2, children: widgets),
+        if (showConfirm)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.fact_check_outlined, size: 16),
+                  label: Text(
+                    '${context.uiText('Đánh giá độ khó từ')} · '
+                    '${range!.$2 - range.$1 + 1}',
+                  ),
+                  onPressed: onPhraseConfirm,
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  label: Text(context.uiText('Huỷ')),
+                  onPressed: onPhraseCancel,
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -3282,6 +3498,13 @@ class _TextBlock extends StatelessWidget {
   final void Function(String word, String language)? onRateWord;
   final String language;
 
+  /// F9 (#23) — dải token đang chọn để đánh giá cụm (null = không chọn).
+  final (int, int)? phraseRange;
+  final ValueChanged<int>? onPhraseLongPress;
+  final ValueChanged<int>? onPhraseTap;
+  final VoidCallback? onPhraseCancel;
+  final VoidCallback? onPhraseConfirm;
+
   const _TextBlock({
     required this.label,
     required this.text,
@@ -3296,6 +3519,11 @@ class _TextBlock extends StatelessWidget {
     this.karaoke,
     required this.language,
     this.onRateWord,
+    this.phraseRange,
+    this.onPhraseLongPress,
+    this.onPhraseTap,
+    this.onPhraseCancel,
+    this.onPhraseConfirm,
   });
 
   @override
@@ -3340,6 +3568,11 @@ class _TextBlock extends StatelessWidget {
               karaoke: karaoke,
               language: language,
               onRateWord: onRateWord,
+              phraseRange: phraseRange,
+              onPhraseLongPress: onPhraseLongPress,
+              onPhraseTap: onPhraseTap,
+              onPhraseCancel: onPhraseCancel,
+              onPhraseConfirm: onPhraseConfirm,
             ),
           ],
         ),
@@ -3553,4 +3786,25 @@ class _ReaderLoadingSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// TPI-LEARN-002 F9 (#23) — vùng token đang chọn để đánh giá CỤM nhiều từ:
+/// long-press đặt neo, chạm token khác đặt focus; `lo..hi` là dải token sẽ
+/// gộp thành cụm (phrase-key qua `normalizeTipitakaWord`). Sống trong state
+/// của reader nên sống qua rebuild từng khối.
+class _PhraseSelection {
+  const _PhraseSelection({
+    required this.segmentId,
+    required this.language,
+    required this.anchor,
+    required this.focus,
+  });
+
+  final int segmentId;
+  final String language;
+  final int anchor;
+  final int focus;
+
+  int get lo => anchor <= focus ? anchor : focus;
+  int get hi => anchor <= focus ? focus : anchor;
 }

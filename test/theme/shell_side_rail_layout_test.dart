@@ -14,6 +14,7 @@ import 'package:in4up/providers/text_provider.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:in4up/providers/waveform_provider.dart';
 import 'package:in4up/screens/home/home_screen.dart';
+import 'package:in4up/screens/listen_mode/widgets/mini_player.dart';
 import 'package:in4up/screens/main_shell.dart';
 import 'package:in4up/screens/memory_mode/controllers/memory_controller.dart';
 import 'package:in4up/screens/read_mode/services/playback_controller.dart';
@@ -270,6 +271,44 @@ void main() {
       homeRect.center.dy,
       greaterThan(screen.height * 0.5),
       reason: 'compact phải giữ bottom bar (thói quen người dùng mobile)',
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets(
+      'large window (#14): MiniPlayer nằm ở cột nội dung bên phải rail, rộng rãi và không bị cắt trong rail 96pt',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 720);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(await shellApp());
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final shellContext = tester.element(find.byType(MainShell));
+    final player = Provider.of<PlayerProvider>(shellContext, listen: false);
+    await player.loadSong(path: '/tmp/nhom2_rail_mini.mp3', autoPlay: false);
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(tester.takeException(), isNull);
+
+    final l10n = AppLocalizations.of(shellContext);
+    final homeRect = tester.getRect(primaryTab(l10n.home));
+    final miniFinder = find.byType(MiniPlayer);
+    expect(miniFinder, findsOneWidget);
+
+    final miniRect = tester.getRect(miniFinder);
+    expect(
+      miniRect.left,
+      greaterThanOrEqualTo(homeRect.right - 1),
+      reason: '#14: MiniPlayer không được nhét vào trong rail dọc 96pt bên trái',
+    );
+    expect(
+      miniRect.width,
+      greaterThanOrEqualTo(280),
+      reason: '#14: MiniPlayer ở cửa sổ rộng phải có đủ bề ngang cho toàn bộ nút điều khiển',
     );
 
     await tester.pumpWidget(const SizedBox.shrink());

@@ -213,8 +213,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   // ==================== DISPLAY SETTINGS ====================
   double _fontSize = 18.0;
 
-  /// READ-FONT-001 — font của vùng đọc. `sans` = hành vi cũ (không đổi gì).
-  ReadFontFamily _readFontFamily = ReadFontFamily.sans;
+  /// READ-FONT-001 / #15 — font của vùng đọc. `serif` (có chân) là mặc định;
+  /// người dùng vẫn đổi sang `sans` bất cứ lúc nào.
+  ReadFontFamily _readFontFamily = ReadFontFamily.serif;
   ReadFontFamily get readFontFamily => _readFontFamily;
 
   /// Gia đình font để truyền vào `TextStyle.fontFamily`; `null` = mặc định

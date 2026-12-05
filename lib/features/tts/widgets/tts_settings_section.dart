@@ -1020,8 +1020,10 @@ class _EngineOrderSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         ReorderableListView.builder(
+          key: const Key('tts_engine_priority_list'),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
           itemCount: engines.length,
           onReorder: (oldIndex, newIndex) {
             final list = List<TtsEngineInfo>.from(engines);
@@ -1032,6 +1034,9 @@ class _EngineOrderSection extends StatelessWidget {
           },
           itemBuilder: (context, index) {
             final engine = engines[index];
+            final activeThumb = color.computeLuminance() > 0.32
+                ? AppColors.glassDeep
+                : AppColors.ivory;
             return Container(
               key: ValueKey(engine.id),
               margin: const EdgeInsets.only(bottom: 6),
@@ -1049,16 +1054,29 @@ class _EngineOrderSection extends StatelessWidget {
               child: ListTile(
                 dense: true,
                 contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    const EdgeInsets.only(left: 4, right: 12, top: 2, bottom: 2),
                 leading: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.drag_handle_rounded,
-                      size: 18,
-                      color: Colors.grey[500],
+                    ReorderableDragStartListener(
+                      key: ValueKey('tts-engine-drag-${engine.id}'),
+                      index: index,
+                      child: Tooltip(
+                        message:
+                            context.uiText('Nhấn giữ & kéo để đổi thứ tự'),
+                        child: Container(
+                          width: 40,
+                          height: 44,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.drag_indicator_rounded,
+                            size: 20,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 2),
                     Container(
                       width: 22,
                       height: 22,
@@ -1130,11 +1148,18 @@ class _EngineOrderSection extends StatelessWidget {
                     ),
                   ),
                 ),
-                trailing: Switch(
-                  value: engine.isEnabled,
-                  onChanged: (v) => onToggle(engine.id, v),
-                  activeThumbColor: color,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                trailing: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Switch(
+                    key: ValueKey('tts-engine-switch-${engine.id}'),
+                    value: engine.isEnabled,
+                    onChanged: (v) => onToggle(engine.id, v),
+                    activeTrackColor: color,
+                    activeThumbColor: activeThumb,
+                    inactiveThumbColor: AppColors.ivory.withValues(alpha: 0.85),
+                    inactiveTrackColor: AppSurfaceTone.base,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
               ),
             );

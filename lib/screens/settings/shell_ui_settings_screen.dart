@@ -2,6 +2,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
+import 'package:in4up/core/theme/tab_palette.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
 import '../../features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
@@ -338,7 +339,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             value: _mascotProactive,
             onChanged: _updateMascotProactive,
             icon: Icons.eco_outlined,
-            color: const Color(0xFF53D6BD),
+            color: AppColors.jade,
           ),
           if (_mascotBubbleVisible) ...[
             const SizedBox(height: 12),
@@ -349,7 +350,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
               value: _lipSyncChat,
               onChanged: _updateLipSyncChat,
               icon: Icons.face_rounded,
-              color: const Color(0xFF53D6BD),
+              color: AppColors.jade,
             ),
             const SizedBox(height: 12),
             _ToggleCard(
@@ -369,7 +370,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
               value: _lipSyncReading,
               onChanged: _updateLipSyncReading,
               icon: Icons.menu_book_outlined,
-              color: const Color(0xFF64B5F6),
+              color: TabPalette.read.color,
             ),
           ],
           const SizedBox(height: 16),
@@ -847,28 +848,41 @@ class _ToggleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activeThumb =
+        color.computeLuminance() > 0.32 ? AppColors.glassDeep : AppColors.ivory;
     return AppleBentoCard(
       padding: EdgeInsets.zero,
       accentTint: color,
       borderRadius: BorderRadius.circular(18),
-      child: SwitchListTile.adaptive(
+      child: SwitchListTile(
         value: value,
         onChanged: onChanged,
-        activeColor: color,
+        activeTrackColor: color,
+        activeThumbColor: activeThumb,
+        inactiveThumbColor: AppColors.ivory.withValues(alpha: 0.85),
+        inactiveTrackColor: AppSurfaceTone.base,
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? color
+              : AppColors.borderStrong,
+        ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         secondary: Container(
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
+            color: color.withValues(alpha: value ? 0.22 : 0.12),
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: color.withValues(alpha: value ? 0.45 : 0.22),
+            ),
           ),
           child: Icon(icon, color: color),
         ),
         title: Text(
           title,
           style: const TextStyle(
-            color: Colors.white,
+            color: AppColors.ivory,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -877,7 +891,11 @@ class _ToggleCard extends StatelessWidget {
           padding: const EdgeInsets.only(top: 6),
           child: Text(
             subtitle,
-            style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.35),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              height: 1.38,
+            ),
           ),
         ),
       ),
@@ -905,10 +923,18 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SwitchListTile.adaptive(
+          SwitchListTile(
             value: enabled,
             onChanged: onChanged,
-            activeColor: sky,
+            activeTrackColor: sky,
+            activeThumbColor: AppColors.glassDeep,
+            inactiveThumbColor: AppColors.ivory.withValues(alpha: 0.85),
+            inactiveTrackColor: AppSurfaceTone.base,
+            trackOutlineColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? sky
+                  : AppColors.borderStrong,
+            ),
             contentPadding: EdgeInsets.zero,
             secondary: Container(
               width: 40,

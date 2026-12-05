@@ -134,10 +134,11 @@ class DictionaryBubbleService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = dp(8); y = dp(140) }
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragged = false
+        var inDismissZone = false
         label.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX; downY = event.rawY; startX = params.x; startY = params.y; dragged = false; true
+                    downX = event.rawX; downY = event.rawY; startX = params.x; startY = params.y; dragged = false; inDismissZone = false; true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX; val dy = event.rawY - downY
@@ -146,12 +147,35 @@ class DictionaryBubbleService : Service() {
                         val metrics = resources.displayMetrics
                         params.x = (startX + dx.toInt()).coerceIn(0, (metrics.widthPixels - dp(56)).coerceAtLeast(0))
                         params.y = (startY + dy.toInt()).coerceIn(0, (metrics.heightPixels - dp(56)).coerceAtLeast(0))
+                        val hoverBottom = event.rawY >= (metrics.heightPixels - dp(96))
+                        if (hoverBottom != inDismissZone) {
+                            inDismissZone = hoverBottom
+                            label.text = if (inDismissZone) "✕" else "Aa"
+                            label.background = GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(if (inDismissZone) 0xffd32f2f.toInt() else 0xff1769aa.toInt())
+                            }
+                        }
                         try { windows.updateViewLayout(label, params) } catch (_: Exception) { stopSelf() }
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> { if (!dragged) showPanel(); true }
-                MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_UP -> {
+                    if (dragged && inDismissZone) {
+                        stopSelf()
+                    } else if (!dragged) {
+                        showPanel()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (inDismissZone) {
+                        inDismissZone = false
+                        label.text = "Aa"
+                        label.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xff1769aa.toInt()) }
+                    }
+                    true
+                }
                 else -> false
             }
         }

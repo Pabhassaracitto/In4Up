@@ -13,6 +13,7 @@ import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 
+import '../../../widgets/floating_bubble_dismiss_zone.dart';
 import 'word_list_screen.dart';
 import 'wordlist_playback_service.dart';
 
@@ -48,6 +49,9 @@ class _WordlistBubbleState extends State<WordlistBubble>
 
   @override
   void dispose() {
+    if (_isDragging) {
+      FloatingBubbleDismissController.instance.cancelDrag();
+    }
     _autoHideTimer?.cancel();
     _service.removeListener(_onServiceChanged);
     _pulseController.dispose();
@@ -117,12 +121,14 @@ class _WordlistBubbleState extends State<WordlistBubble>
         : '';
 
     final screenSize = MediaQuery.of(context).size;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final bubbleWidth = _isExpanded ? 228.0 : 58.0;
     final maxX = (screenSize.width - bubbleWidth - 12).clamp(12.0, double.infinity);
-    final maxY = (screenSize.height - 160).clamp(80.0, double.infinity);
+    final restingMaxY = (screenSize.height - 160).clamp(80.0, double.infinity);
+    final dragMaxY = (screenSize.height - 64).clamp(80.0, double.infinity);
     final pos = Offset(
       _position.dx.clamp(12.0, maxX),
-      _position.dy.clamp(80.0, maxY),
+      _position.dy.clamp(80.0, _isDragging ? dragMaxY : restingMaxY),
     );
 
     return Positioned(
@@ -132,13 +138,37 @@ class _WordlistBubbleState extends State<WordlistBubble>
         onPanStart: (_) {
           setState(() => _isDragging = true);
           _autoHideTimer?.cancel();
+          FloatingBubbleDismissController.instance.startDrag();
         },
         onPanUpdate: (details) {
           setState(() {
             _position += details.delta;
           });
+          FloatingBubbleDismissController.instance.updateDrag(
+            globalPoint: details.globalPosition,
+            screenSize: screenSize,
+            bottomInset: bottomInset,
+          );
         },
         onPanEnd: (_) {
+          final dismissed = FloatingBubbleDismissController.instance.endDrag();
+          if (dismissed) {
+            setState(() => _isDragging = false);
+            HapticFeedback.mediumImpact();
+            _service.stopPlayback();
+            return;
+          }
+          setState(() {
+            _isDragging = false;
+            _position = Offset(
+              _position.dx.clamp(12.0, maxX),
+              _position.dy.clamp(80.0, restingMaxY),
+            );
+          });
+          _scheduleAutoHide();
+        },
+        onPanCancel: () {
+          FloatingBubbleDismissController.instance.cancelDrag();
           setState(() => _isDragging = false);
           _scheduleAutoHide();
         },

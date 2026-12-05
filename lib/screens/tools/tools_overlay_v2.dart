@@ -39,6 +39,7 @@ class ToolItem {
 Future<String?> showToolsOverlayV2(
   BuildContext context, {
   required List<ToolItem> tools,
+  List<ToolItem> otherTools = const [],
 }) {
   HapticFeedback.mediumImpact();
 
@@ -50,14 +51,21 @@ Future<String?> showToolsOverlayV2(
     barrierColor: Colors.transparent,
     transitionDuration: Duration.zero,
     pageBuilder: (ctx, a1, a2) {
-      return _ToolsOverlayScreenV2(tools: tools);
+      return _ToolsOverlayScreenV2(
+        tools: tools,
+        otherTools: otherTools,
+      );
     },
   );
 }
 
 class _ToolsOverlayScreenV2 extends StatefulWidget {
   final List<ToolItem> tools;
-  const _ToolsOverlayScreenV2({required this.tools});
+  final List<ToolItem> otherTools;
+  const _ToolsOverlayScreenV2({
+    required this.tools,
+    this.otherTools = const [],
+  });
 
   @override
   State<_ToolsOverlayScreenV2> createState() => _ToolsOverlayScreenV2State();
@@ -87,14 +95,24 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
     super.dispose();
   }
 
+  bool _matchesQuery(ToolItem t, String q) {
+    if (q.isEmpty) return true;
+    return t.title.toLowerCase().contains(q) ||
+        t.subtitle.toLowerCase().contains(q) ||
+        t.id.toLowerCase().contains(q);
+  }
+
   List<ToolItem> get _filteredTools {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return widget.tools;
-    return widget.tools.where((t) {
-      return t.title.toLowerCase().contains(q) ||
-          t.subtitle.toLowerCase().contains(q) ||
-          t.id.toLowerCase().contains(q);
-    }).toList();
+    return widget.tools.where((t) => _matchesQuery(t, q)).toList();
+  }
+
+  List<ToolItem> get _filteredOtherTools {
+    final primaryIds = {for (final t in widget.tools) t.id};
+    final q = _query.trim().toLowerCase();
+    return widget.otherTools
+        .where((t) => !primaryIds.contains(t.id) && _matchesQuery(t, q))
+        .toList();
   }
 
   Future<void> _dismiss([String? toolId]) async {
@@ -204,11 +222,24 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
                     letterSpacing: -0.4,
                   ),
                 ),
-                Text(
-                  context.uiText(
-                    '${widget.tools.where((t) => t.isAvailable).length} tính năng',
-                  ),
-                  style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                Builder(
+                  builder: (context) {
+                    final primaryAvailable =
+                        widget.tools.where((t) => t.isAvailable).length;
+                    final primaryIds = {for (final t in widget.tools) t.id};
+                    final otherAvailable = widget.otherTools
+                        .where((t) => !primaryIds.contains(t.id) && t.isAvailable)
+                        .length;
+                    final summary = otherAvailable > 0
+                        ? '$primaryAvailable ${context.uiText('công cụ tab này')} · +$otherAvailable ${context.uiText('khám phá thêm')}'
+                        : context.uiText('$primaryAvailable tính năng');
+                    return Text(
+                      summary,
+                      style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    );
+                  },
                 ),
               ],
             ),
@@ -278,7 +309,8 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
 
   Widget _buildToolsGrid() {
     final items = _filteredTools;
-    if (items.isEmpty) {
+    final otherItems = _filteredOtherTools;
+    if (items.isEmpty && otherItems.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 40),
         child: Center(
@@ -305,29 +337,127 @@ class _ToolsOverlayScreenV2State extends State<_ToolsOverlayScreenV2>
             : width < 1024
                 ? 2.0
                 : 2.15;
+    final compactAspectRatio = width < 380
+        ? 4.0
+        : width < 600
+            ? 2.65
+            : width < 1024
+                ? 2.45
+                : 2.6;
+    final isSearching = _query.trim().isNotEmpty;
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        childAspectRatio: childAspectRatio,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-      ),
-      itemCount: items.length,
-      itemBuilder: (_, i) {
-        final tool = items[i];
-        return _ToolCard(
-          tool: tool,
-          onTap: tool.isAvailable ? () => _dismiss(tool.id) : null,
-          onLongPress: tool.isAvailable &&
-                  HomeWidgetBridge.instance.isAndroidHost &&
-                  HomeWidgetBridge.shortcutSpecForToolId(tool.id) != null
-              ? () => _showPinToolSheet(tool)
-              : null,
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (items.isNotEmpty)
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              childAspectRatio: childAspectRatio,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            itemCount: items.length,
+            itemBuilder: (_, i) {
+              final tool = items[i];
+              return _ToolCard(
+                tool: tool,
+                onTap: tool.isAvailable ? () => _dismiss(tool.id) : null,
+                onLongPress: tool.isAvailable &&
+                        HomeWidgetBridge.instance.isAndroidHost &&
+                        HomeWidgetBridge.shortcutSpecForToolId(tool.id) != null
+                    ? () => _showPinToolSheet(tool)
+                    : null,
+              );
+            },
+          ),
+        if (otherItems.isNotEmpty) ...[
+          if (items.isNotEmpty) const SizedBox(height: 20),
+          Container(
+            key: const Key('tools_overlay_other_section'),
+            padding: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.08),
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.explore_outlined,
+                    size: 15,
+                    color: AppColors.textSecondary.withValues(alpha: 0.85),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      context.uiText('Khám phá thêm · Công cụ các tab khác'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '+${otherItems.length}',
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              childAspectRatio: compactAspectRatio,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            itemCount: otherItems.length,
+            itemBuilder: (_, i) {
+              final tool = otherItems[i];
+              return _ToolCard(
+                tool: tool,
+                compact: true,
+                muted: !isSearching,
+                onTap: tool.isAvailable ? () => _dismiss(tool.id) : null,
+                onLongPress: tool.isAvailable &&
+                        HomeWidgetBridge.instance.isAndroidHost &&
+                        HomeWidgetBridge.shortcutSpecForToolId(tool.id) != null
+                    ? () => _showPinToolSheet(tool)
+                    : null,
+              );
+            },
+          ),
+        ],
+      ],
     );
   }
 
@@ -385,8 +515,16 @@ class _ToolCard extends StatefulWidget {
   final ToolItem tool;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final bool compact;
+  final bool muted;
 
-  const _ToolCard({required this.tool, this.onTap, this.onLongPress});
+  const _ToolCard({
+    required this.tool,
+    this.onTap,
+    this.onLongPress,
+    this.compact = false,
+    this.muted = false,
+  });
 
   @override
   State<_ToolCard> createState() => _ToolCardState();
@@ -399,97 +537,111 @@ class _ToolCardState extends State<_ToolCard> {
   Widget build(BuildContext context) {
     final tool = widget.tool;
     final isAvailable = tool.isAvailable;
+    final compact = widget.compact;
+    final muted = widget.muted;
 
-    return GestureDetector(
-      onTapDown: isAvailable ? (_) => setState(() => _pressed = true) : null,
-      onTapUp: isAvailable
-          ? (_) {
-              setState(() => _pressed = false);
-              widget.onTap?.call();
-            }
-          : null,
-      onTapCancel: isAvailable ? () => setState(() => _pressed = false) : null,
-      onLongPress: isAvailable && widget.onLongPress != null
-          ? () {
-              setState(() => _pressed = false);
-              widget.onLongPress?.call();
-            }
-          : null,
-      child: AnimatedScale(
-        scale: _pressed ? 0.96 : 1.0,
-        duration: const Duration(milliseconds: 90),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isAvailable
-                  ? [
-                      tool.color.withValues(alpha: 0.16),
-                      tool.color.withValues(alpha: 0.06),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.04),
-                      Colors.white.withValues(alpha: 0.02),
+    return Opacity(
+      opacity: muted ? 0.72 : 1.0,
+      child: GestureDetector(
+        onTapDown: isAvailable ? (_) => setState(() => _pressed = true) : null,
+        onTapUp: isAvailable
+            ? (_) {
+                setState(() => _pressed = false);
+                widget.onTap?.call();
+              }
+            : null,
+        onTapCancel:
+            isAvailable ? () => setState(() => _pressed = false) : null,
+        onLongPress: isAvailable && widget.onLongPress != null
+            ? () {
+                setState(() => _pressed = false);
+                widget.onLongPress?.call();
+              }
+            : null,
+        child: AnimatedScale(
+          scale: _pressed ? 0.96 : 1.0,
+          duration: const Duration(milliseconds: 90),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: isAvailable
+                    ? [
+                        tool.color.withValues(alpha: muted ? 0.10 : 0.16),
+                        tool.color.withValues(alpha: muted ? 0.03 : 0.06),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.04),
+                        Colors.white.withValues(alpha: 0.02),
+                      ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(compact ? 12 : 14),
+              border: Border.all(
+                color: isAvailable
+                    ? tool.color.withValues(
+                        alpha: _pressed ? 0.55 : (muted ? 0.16 : 0.24),
+                      )
+                    : Colors.white.withValues(alpha: 0.06),
+              ),
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 10 : 12,
+              vertical: compact ? 7 : 10,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.all(compact ? 5.5 : 7),
+                  decoration: BoxDecoration(
+                    color: isAvailable
+                        ? tool.color.withValues(alpha: muted ? 0.14 : 0.18)
+                        : Colors.white.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(compact ? 8 : 10),
+                  ),
+                  child: Icon(
+                    tool.icon,
+                    size: compact ? 14 : 16,
+                    color: isAvailable ? tool.color : Colors.grey[600],
+                  ),
+                ),
+                SizedBox(width: compact ? 8 : 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        tool.title,
+                        style: TextStyle(
+                          color: isAvailable ? Colors.white : Colors.grey[600],
+                          fontSize: compact ? 11.5 : 12.5,
+                          fontWeight:
+                              compact ? FontWeight.w600 : FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isAvailable ? tool.subtitle : 'Sắp có',
+                        style: TextStyle(
+                          color: isAvailable
+                              ? tool.color.withValues(
+                                  alpha: muted ? 0.70 : 0.78,
+                                )
+                              : AppColors.textMuted,
+                          fontSize: 11,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+                  ),
+                ),
+              ],
             ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isAvailable
-                  ? tool.color.withValues(alpha: _pressed ? 0.55 : 0.24)
-                  : Colors.white.withValues(alpha: 0.06),
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: isAvailable
-                      ? tool.color.withValues(alpha: 0.18)
-                      : Colors.white.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  tool.icon,
-                  size: 16,
-                  color: isAvailable ? tool.color : Colors.grey[600],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      tool.title,
-                      style: TextStyle(
-                        color: isAvailable ? Colors.white : Colors.grey[600],
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isAvailable ? tool.subtitle : 'Sắp có',
-                      style: TextStyle(
-                        color: isAvailable
-                            ? tool.color.withValues(alpha: 0.78)
-                            : AppColors.textMuted,
-                        fontSize: 11,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ),
         ),
       ),

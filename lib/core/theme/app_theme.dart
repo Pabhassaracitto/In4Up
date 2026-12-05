@@ -232,13 +232,69 @@ abstract final class AppTheme {
         color: AppColors.jade,
         linearTrackColor: AppColors.borderSubtle,
       ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          elevation: 0,
+          backgroundColor: AppSurfaceTone.elevated,
+          foregroundColor: AppColors.ivory,
+          disabledBackgroundColor: AppSurfaceTone.base,
+          disabledForegroundColor: AppColors.textMuted,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.controlBorder,
+          ),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppColors.jade.withValues(alpha: 0.24);
+            }
+            if (states.contains(WidgetState.disabled)) {
+              return AppSurfaceTone.base;
+            }
+            return AppSurfaceTone.elevated;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppColors.ivory;
+            }
+            if (states.contains(WidgetState.disabled)) {
+              return AppColors.textMuted;
+            }
+            return AppColors.textSecondary;
+          }),
+          iconColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppColors.jade;
+            }
+            if (states.contains(WidgetState.disabled)) {
+              return AppColors.textMuted;
+            }
+            return AppColors.textSecondary;
+          }),
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const BorderSide(color: AppColors.jade, width: 1.1);
+            }
+            return BorderSide(
+              color: glass ? AppColors.borderJade : AppColors.borderStrong,
+            );
+          }),
+        ),
+      ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? AppColors.glassDeep
-              : AppColors.textMuted,
+              : AppColors.ivory.withValues(alpha: 0.85),
         ),
         trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.jade
+              : AppSurfaceTone.base,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? AppColors.jade
               : AppColors.borderStrong,

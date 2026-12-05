@@ -21,10 +21,18 @@ import 'mascot_avatar.dart';
 
 class MascotBubble extends StatefulWidget {
   final VoidCallback onTap;
+  final GestureDragStartCallback? onPanStart;
+  final GestureDragUpdateCallback? onPanUpdate;
+  final GestureDragEndCallback? onPanEnd;
+  final GestureDragCancelCallback? onPanCancel;
 
   const MascotBubble({
     super.key,
     required this.onTap,
+    this.onPanStart,
+    this.onPanUpdate,
+    this.onPanEnd,
+    this.onPanCancel,
   });
 
   @override
@@ -83,6 +91,26 @@ class _MascotBubbleState extends State<MascotBubble> {
       label: context.uiText('Hỏi Sara'),
       child: GestureDetector(
         onTap: _handleTap,
+        onPanStart: widget.onPanStart == null
+            ? null
+            : (details) {
+                if (_shrunk) setState(() => _shrunk = false);
+                _timer?.cancel();
+                widget.onPanStart!(details);
+              },
+        onPanUpdate: widget.onPanUpdate,
+        onPanEnd: widget.onPanEnd == null
+            ? null
+            : (details) {
+                _scheduleAutohide();
+                widget.onPanEnd!(details);
+              },
+        onPanCancel: widget.onPanCancel == null
+            ? null
+            : () {
+                _scheduleAutohide();
+                widget.onPanCancel!();
+              },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 350),
           curve: Curves.easeOut,

@@ -9,11 +9,11 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **281** rows; **141** done, **115** in flight, **21** proposed, **4** blocked (**96** cards await on-device acceptance).
+- Kanban: **282** rows; **143** done, **114** in flight, **21** proposed, **4** blocked (**98** cards await on-device acceptance).
 - **1079** Dart files; **441,579** lines in `lib/`; **528** `*_test.dart` files.
 - **109** ADR files; **59** PLAN entries; **26** ARB catalogues; **649** message keys.
 - **30** self-contained domain modules; **637 files** in features; **7,697** lines native; 17 workflows.
-- Roadmap: **115** cards in flight; CI/review/device gates remain per card.
+- Roadmap: **114** cards in flight; CI/review/device gates remain per card.
 
 
 ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto language-ID code/CI ready; device QA and OCR follow-ups remain open.
@@ -26,7 +26,7 @@ ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — A
 **UltraTimeStretch V2** native audio engine — playback from **0.05× to 10×** with a voice that still sounds human.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![App version](https://img.shields.io/badge/pubspec-1.36.0%2B40-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![App version](https://img.shields.io/badge/pubspec-1.36.1%2B41-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#platform-support)
 [![Languages](https://img.shields.io/badge/UI%20locales-26-F4C95D?style=flat-square&labelColor=06121E)](#status-at-a-glance)
@@ -84,8 +84,8 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 
 | Signal | Value |
 |---|---|
-| Work cards on the board | **281** rows — ✅ **141** done · 🔨 **115** in flight · 📋 **21** proposed · 🚫 **4** blocked · ⏳ **96** awaiting device |
-| Latest release | **[1.36.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.0)** — **pre-release** (Windows asset pulled: shell layout bug, see `WIN-SHELL-001`); fix shipping as **1.36.1** |
+| Work cards on the board | **282** rows — ✅ **142** done · 🔨 **114** in flight · 📋 **22** proposed · 🚫 **4** blocked · ⏳ **98** awaiting device |
+| Latest release | **[1.36.1](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.1)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS). Fixes the side-rail layout bug of 1.35.0/1.36.0 (`WIN-SHELL-001`) |
 | App version in `pubspec.yaml` | `1.36.1+41` (`versionCode 41` ⇒ in-place update over 1.36.0 / 1.35.0 / 1.34.0) |
 | Architecture decisions | **109** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0088 |
 | Accepted plans | **58** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
@@ -613,7 +613,7 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
-Tracked live on the Kanban board (**115** cards in flight, **21** proposed, **96** waiting on device acceptance). The shape of the queue today:
+Tracked live on the Kanban board (**114** cards in flight, **21** proposed, **98** waiting on device acceptance). The shape of the queue today:
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 

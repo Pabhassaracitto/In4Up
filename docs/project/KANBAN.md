@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**282 card** — 🔨 **114** đang làm · 📋 **21** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **143** đã xong.
+**283 card** — 🔨 **114** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **143** đã xong.
 Cờ ⏳ **98** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (98) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -227,9 +227,10 @@ Cờ ⏳ **98** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **CABIN-BG-RESUME-001** — Cabin «Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT…
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 
-### 📋 Đề xuất (chưa nhận) (21)
+### 📋 Đề xuất (chưa nhận) (22)
 
 - **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
+- **AUDIT-1.36.1-TRIAGE** — Bản đồ triage 33 mục audit 1.36.1 (5 nhóm) → cái gì đã có trong main, cái gì còn nợ
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
 - **DHRM-002** — Pháp thoại Drive (P2/P3): tải bền vững (audio_imports/dharma/) + sync chỉ mục + stream bằng header, dọn 13…
 - **DHRM-003** — Pháp thoại Drive (P4): "lời vàng" → SoundMark(quote) + MemoryItem (mở lại đúng timestamp)
@@ -275,6 +276,7 @@ WIN-SHELL-001 · REL-1.36.1 · TPI-LEARN-002 · API-001 · API-004 · API-005 ·
 | NARROW-OVERFLOW-001 | Khung hẹp 400 dp: shell **tràn ngang 108 px** (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học shell | 📋 proposed — đo được bằng `test/theme/shell_side_rail_layout_test.dart` (test compact); chưa xác định widget nào | Đo 2026-12-05 trong CI `App Analyze` run `47524937180` job `analyze-and-locale-test`; nghi `WorkspaceModeBar` (`menuBreakpoint: 360`) hoặc header Home |
 | WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | ✅ done (release **1.36.1** — build `47526239262` **5/5** 🟢, 5 asset, `Latest`); **chờ nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
 | REL-1.36.1 | Release **1.36.1** (`1.36.1+41`, PATCH) — sửa rail dọc 5 tab trên desktop, thay bản 1.36.0 bị lỗi | ✅ done (5/5 job 🟢 — build **47526239262**; 5 asset; `Latest`; chờ nghiệm thu máy Windows) | tag [`1.36.1`](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.1) (`d503f640`, `versionCode 40 → 41`), card `WIN-SHELL-001` |
+| AUDIT-1.36.1-TRIAGE | Bản đồ triage **33 mục audit 1.36.1** (5 nhóm) → cái gì đã có trong `main`, cái gì còn nợ | 📋 proposed — bảng đối chiếu + quy tắc "hoàn thiện, ổn" 5 điều đã ghi; **chờ owner ánh xạ #1–#33 ↔ card** cho 11 mục chưa có card | [AUDIT-1.36.1-TRIAGE](../project/AUDIT-1.36.1-TRIAGE.md) |
 | ISSUE-TRACKER-001 | Bỏ Linear khỏi đường găng: **GitHub Issues là cửa vào, KANBAN.md là sổ cái** + mục lục trạng thái tự sinh có cổng CI | 🔨 doing — ADR-0087/0088 + nhãn + issue template + `tool/kanban_index.py` xong; CI 🟢 `47522591208` (bước `Check KANBAN status index` success); chờ owner nghiệm thu cách dùng | ADR-0087, ADR-0088; `tool/kanban_index.py`; `.github/ISSUE_TEMPLATE/`; Linear chặn 7 lần *usage limit exceeded* (250 issue free / 2 team) |
 | ISSUE-TRACKER-002 | Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối `GitHub #n` hai chiều | 🔨 doing — đóng + nối xong 2026-08-21; chờ owner xác nhận không còn issue mồ côi | `gh issue close` kèm link card; không tạo card trùng |
 | SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a/P2b/P2c đã tích hợp, CI xanh; chờ review/native QA | ADR-0077/0078 |

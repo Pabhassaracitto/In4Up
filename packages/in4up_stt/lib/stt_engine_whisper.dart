@@ -1515,6 +1515,7 @@ class SttEngineWhisper {
             probe: probe,
             binaryDir: location.binaryDir,
             exitCode: result.exitCode,
+            machineMissing: WhisperCliLocator.missingMachineDlls(probe),
           ),
         );
       }
@@ -1595,7 +1596,7 @@ class SttEngineWhisper {
       throw StateError(
         'Không chạy được ${location.binaryPath}: ${e.message}\n'
         'Chi tiết: $e\n'
-        '${describeDllLoadFailure(probe: location.probe, binaryDir: location.binaryDir, exitCode: kStatusDllNotFound)}',
+        '${describeDllLoadFailure(probe: location.probe, binaryDir: location.binaryDir, exitCode: kStatusDllNotFound, machineMissing: WhisperCliLocator.missingMachineDlls(location.probe))}',
       );
     }
   }

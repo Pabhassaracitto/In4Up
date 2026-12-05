@@ -51,6 +51,7 @@ import 'package:flutter/material.dart'
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up_stt/utils/src/whisper_cli_locator.dart';
 import 'package:in4up_stt/utils/src/whisper_cli_runtime.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/media_tools/services/whisper_runtime_bootstrap.dart';
 import '../../features/media_tools/services/whisper_runtime_installer.dart';
@@ -75,6 +76,10 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
   WhisperCliLocation? _location;
   WhisperBinaryProbe? _probe;
 
+  /// DLL cấp-máy (UCRT api-set / VC++ Redistributable) mà máy KHÔNG có trong
+  /// System32 — binary import nhưng không thể chép tay từ zip whisper.cpp.
+  List<String> _machineMissing = const <String>[];
+
   @override
   void initState() {
     super.initState();
@@ -87,7 +92,23 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
     setState(() {
       _location = location;
       _probe = location.probe;
+      _machineMissing = WhisperCliLocator.missingMachineDlls(location.probe);
     });
+  }
+
+  Future<void> _openVcRedist() async {
+    try {
+      await launchUrl(
+        Uri.parse(kVcRedistDownloadUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // Không mở được trình duyệt ⇒ hiện URL để người dùng tự copy.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(kVcRedistDownloadUrl)),
+      );
+    }
   }
 
   Future<void> _install() async {
@@ -125,6 +146,7 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
             probe: probe,
             binaryDir: File(result.binaryPath ?? '').parent.path,
             exitCode: kStatusDllNotFound,
+            machineMissing: WhisperCliLocator.missingMachineDlls(probe),
           )
         : (result.error ?? 'unknown');
     setState(() {
@@ -140,13 +162,17 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
     final probe = _probe;
     final found = location?.found ?? false;
     final ok = probe?.isRunnable ?? false;
+    // File đủ nhưng máy thiếu DLL cấp-máy (VC++ Redistributable) ⇒ KHÔNG được
+    // báo xanh "sẵn sàng": binary vẫn sẽ chết với 0xC0000135.
+    final machineOk = _machineMissing.isEmpty;
+    final ready = ok && machineOk;
 
-    final Color tone = ok
+    final Color tone = ready
         ? const Color(0xFF66BB6A)
         : found
             ? AppColors.warning
             : AppColors.danger;
-    final IconData icon = ok
+    final IconData icon = ready
         ? Icons.check_circle_rounded
         : found
             ? Icons.warning_amber_rounded
@@ -181,17 +207,22 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
             ),
             const SizedBox(height: 6),
             Text(
-              ok
+              ready
                   ? context.uiText('Đã sẵn sàng: app tìm thấy đủ file để chạy.')
-                  : found
+                  : ok
                       ? context.uiText(
-                          'Tìm thấy binary nhưng THIẾU file chạy được — '
-                          'xem danh sách bên dưới rồi bấm Cài lại.',
+                          'Bộ file whisper.cpp đủ, nhưng MÁY chưa cài Visual '
+                          'C++ Redistributable — bấm nút bên dưới để tải.',
                         )
-                      : context.uiText(
-                          'Chưa có whisper-cli.exe trên máy. Tạo mục lục/lời '
-                          'thoại bằng Whisper sẽ báo lỗi cho tới khi cài.',
-                        ),
+                      : found
+                          ? context.uiText(
+                              'Tìm thấy binary nhưng THIẾU file chạy được — '
+                              'xem danh sách bên dưới rồi bấm Cài lại.',
+                            )
+                          : context.uiText(
+                              'Chưa có whisper-cli.exe trên máy. Tạo mục lục/lời '
+                              'thoại bằng Whisper sẽ báo lỗi cho tới khi cài.',
+                            ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
             ),
             if (found) ...[
@@ -227,6 +258,20 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
                   note,
                   style: const TextStyle(fontSize: 11, color: Colors.white60),
                 ),
+            ],
+            if (_machineMissing.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              // Dùng lại template `'Thiếu: {value0}'` đã có trong pack.
+              Text(
+                context.uiText('Thiếu: ${_machineMissing.join(', ')}'),
+                style: const TextStyle(fontSize: 11, color: AppColors.warning),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _openVcRedist,
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: Text(context.uiText('Tải VC++ Redistributable')),
+              ),
             ],
             if (_progress != null) ...[
               const SizedBox(height: 10),
@@ -346,6 +391,15 @@ class _WhisperRuntimeCardState extends State<WhisperRuntimeCard> {
                 ctx.uiText(
                   'Lưu ý: thiếu whisper.dll sẽ báo "exit -1073741515" và không '
                   'có log nào — Windows không nạp nổi file .exe.',
+                ),
+                style: const TextStyle(fontSize: 11, color: Colors.orangeAccent),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                ctx.uiText(
+                  '4. Nếu đủ 6 file mà vẫn lỗi 0xC0000135: máy thiếu DLL cấp-máy '
+                  '(vcruntime140.dll, api-ms-win-crt-*) — cài Visual C++ '
+                  'Redistributable, không phải chép file.',
                 ),
                 style: const TextStyle(fontSize: 11, color: Colors.orangeAccent),
               ),

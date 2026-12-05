@@ -398,4 +398,116 @@ void main() {
       expect(isMsvcRuntimeDll('whisper.dll'), isFalse);
     });
   });
+
+  group('DLL cấp-máy (UCRT api-set / VC++ Redistributable)', () {
+    test('api-set UCRT KHÔNG vào missing nhưng CÓ vào machineDeps', () {
+      final image = parsePeImports(buildPe(dlls: <String>[
+        'whisper.dll',
+        'api-ms-win-crt-stdio-l1-1-0.dll',
+        'api-ms-win-crt-heap-l1-1-0.dll',
+      ]))!;
+      final probe = probeWhisperBinary(
+        binaryPath: 'C:/app/whisper-cli.exe',
+        image: image,
+        siblings: siblingsFrom(<String>['whisper-cli.exe', 'whisper.dll']),
+      );
+      // Không phải file app phải chép ⇒ không bao giờ vào `missing`.
+      expect(probe.missing, isEmpty, reason: probe.summary);
+      expect(probe.isRunnable, isTrue, reason: probe.summary);
+      // Nhưng ghi lại để tầng locator kiểm tra System32.
+      expect(
+        probe.machineDeps.map((d) => d.name.toLowerCase()),
+        containsAll(<String>[
+          'api-ms-win-crt-stdio-l1-1-0.dll',
+          'api-ms-win-crt-heap-l1-1-0.dll',
+        ]),
+      );
+    });
+
+    test('vcruntime140 import mà không có cạnh exe ⇒ machineDeps', () {
+      final image = parsePeImports(buildPe(dlls: <String>[
+        'whisper.dll',
+        'vcruntime140.dll',
+        'msvcp140.dll',
+      ]))!;
+      final probe = probeWhisperBinary(
+        binaryPath: 'C:/app/whisper-cli.exe',
+        image: image,
+        siblings: siblingsFrom(<String>['whisper-cli.exe', 'whisper.dll']),
+      );
+      expect(probe.missing, isEmpty, reason: probe.summary);
+      expect(probe.isRunnable, isTrue, reason: probe.summary);
+      expect(
+        probe.machineDeps.map((d) => d.name.toLowerCase()),
+        containsAll(<String>['vcruntime140.dll', 'msvcp140.dll']),
+      );
+    });
+
+    test('vcruntime140 đã có bản sao cạnh exe ⇒ KHÔNG vào machineDeps', () {
+      final image = parsePeImports(
+        buildPe(dlls: <String>['whisper.dll', 'vcruntime140.dll']),
+      )!;
+      final probe = probeWhisperBinary(
+        binaryPath: 'C:/app/whisper-cli.exe',
+        image: image,
+        siblings: siblingsFrom(
+          <String>['whisper-cli.exe', 'whisper.dll', 'vcruntime140.dll'],
+        ),
+      );
+      expect(probe.machineDeps, isEmpty, reason: probe.summary);
+    });
+
+    test('msvcp_win.dll (DLL hệ thống) KHÔNG lọt vào machineDeps', () {
+      // `msvcp_win.dll` startsWith('msvcp') nhưng là file Windows inbox —
+      // nếu vào machineDeps thì check System32 sẽ báo sai trên máy khỏe.
+      final image = parsePeImports(
+        buildPe(dlls: <String>['whisper.dll', 'msvcp_win.dll']),
+      )!;
+      final probe = probeWhisperBinary(
+        binaryPath: 'C:/app/whisper-cli.exe',
+        image: image,
+        siblings: siblingsFrom(<String>['whisper-cli.exe', 'whisper.dll']),
+      );
+      expect(probe.machineDeps, isEmpty, reason: probe.summary);
+      expect(probe.missing, isEmpty, reason: probe.summary);
+    });
+
+    test('isWindowsApiSetDll phân biệt đúng nhóm api-set', () {
+      expect(isWindowsApiSetDll('api-ms-win-crt-stdio-l1-1-0.dll'), isTrue);
+      expect(isWindowsApiSetDll('api-ms-win-crt-runtime-l1-1-0.dll'), isTrue);
+      expect(isWindowsApiSetDll('kernel32.dll'), isFalse);
+      expect(isWindowsApiSetDll('vcruntime140.dll'), isFalse);
+    });
+
+    test('describeDllLoadFailure nêu URL tải VC++ Redistributable', () {
+      final image = parsePeImports(
+        buildPe(dlls: <String>['whisper.dll', 'vcruntime140.dll']),
+      )!;
+      final probe = probeWhisperBinary(
+        binaryPath: 'C:/app/whisper-cli.exe',
+        image: image,
+        siblings: siblingsFrom(<String>['whisper-cli.exe', 'whisper.dll']),
+      );
+      final msg = describeDllLoadFailure(
+        probe: probe,
+        binaryDir: r'C:\app',
+        exitCode: kStatusDllNotFound,
+        machineMissing: const <String>['vcruntime140.dll'],
+      );
+      expect(msg, contains('vcruntime140.dll'));
+      expect(msg, contains(kVcRedistDownloadUrl));
+      expect(msg, contains('Visual C++ Redistributable'));
+      expect(msg, contains('0xC0000135'));
+    });
+
+    test('describeDllLoadFailure không máy-missing vẫn giữ nguyên câu cũ', () {
+      final msg = describeDllLoadFailure(
+        probe: null,
+        binaryDir: r'C:\app',
+        exitCode: kStatusDllNotFound,
+      );
+      expect(msg, contains('6 file'));
+      expect(msg, isNot(contains('Visual C++ Redistributable')));
+    });
+  });
 }

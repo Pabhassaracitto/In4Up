@@ -358,6 +358,31 @@ class WhisperCliLocator {
     );
   }
 
+  /// DLL cấp-máy (UCRT api-set / VC++ Redistributable) mà [probe] ghi nhận là
+  /// binary cần nhưng KHÔNG có trong System32 của máy này.
+  ///
+  /// Khác với `probe.missing` (file app phải CHÉP cạnh exe), các DLL này không
+  /// nằm trong zip whisper.cpp — không thể chép, chỉ có thể cài
+  /// Visual C++ Redistributable. Trả rỗng nếu không phải Windows.
+  static List<String> missingMachineDlls(WhisperBinaryProbe? probe) {
+    if (probe == null || !Platform.isWindows || probe.machineDeps.isEmpty) {
+      return const <String>[];
+    }
+    final system32 = Platform.environment['SystemRoot'] != null
+        ? '${Platform.environment['SystemRoot']}\\System32'
+        : r'C:\Windows\System32';
+    final missing = <String>[];
+    for (final dep in probe.machineDeps) {
+      final name = dep.name;
+      // `existsSync` theo tên gốc: Windows không phân biệt hoa/thường.
+      if (File('$system32\\$name').existsSync()) continue;
+      if (!missing.any((m) => m.toLowerCase() == name.toLowerCase())) {
+        missing.add(name);
+      }
+    }
+    return missing;
+  }
+
   // ── Nội bộ ──────────────────────────────────────────────────────────────
 
   static bool get _is64BitHost {

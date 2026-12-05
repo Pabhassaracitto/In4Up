@@ -2315,6 +2315,24 @@ class TtsService extends ChangeNotifier {
   /// `speak()` (`_usingOfflineEngine`) ⇒ trả ngay; stop/pause cũng thoát ngay.
   Future<void> awaitLineFinished() => _awaitLineFinished(_playbackEpoch);
 
+  /// TPI-LEARN-002 F9 (#21) — tiến trình lượt phát hiện tại (0..1) của
+  /// AudioPlayer (online/piper/file) — reader Tipiṭaka map sang index cụm
+  /// karaoke (`karaokeClusterForProgress`) để highlight nhảy đúng vị trí
+  /// đang đọc. Engine flutter_tts offline KHÔNG có timeline ⇒ stream im
+  /// lặng; kiểm [playbackHasTimeline] sau `speak()` trước khi tin event.
+  Stream<double> get playbackProgress async* {
+    await for (final position in _audioPlayer.positionStream) {
+      final total = _audioPlayer.duration;
+      if (total == null || total.inMilliseconds <= 0) continue;
+      yield (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
+    }
+  }
+
+  /// F9 (#21) — `true` nếu lượt phát vừa chạy (speak() đã trả về) đi qua
+  /// AudioPlayer ⇒ có timeline để đồng bộ karaoke; `false` = engine
+  /// flutter_tts (speak() chặn tới khi đọc xong, không có event giữa chừng).
+  bool get playbackHasTimeline => !_usingOfflineEngine;
+
   Future<void> _waitForCompletion() async {
     if (_usingOfflineEngine) return; // ★ Offline đã await trực tiếp rồi
     try {

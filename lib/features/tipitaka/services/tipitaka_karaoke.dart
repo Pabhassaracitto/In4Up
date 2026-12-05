@@ -1,15 +1,17 @@
 // lib/features/tipitaka/services/tipitaka_karaoke.dart
 //
-// TPI-LEARN-002 F3 — chữ karaoke K1 cho trình đọc Tipiṭaka.
+// TPI-LEARN-002 F3/F9 — chữ karaoke cho trình đọc Tipiṭaka.
 //
-// K1 không cần mốc giờ: TTS được đọc theo cụm từ (`splitKaraokeClusters`),
-// mỗi cụm xong thì highlight nhảy sang cụm kế — đúng thứ tự, mọi engine.
-// Hàm thuần Dart để test CI không cần widget tree.
+// F3 (cũ): TTS đọc theo cụm (`splitKaraokeClusters`), mỗi cụm một lệnh
+// `speak` — highlight đúng thứ tự nhưng âm đứt quãng.
+// F9 (#21): TTS đọc TRỌN chunk (âm mượt); `karaokeClusterForProgress` map
+// tiến trình phát (0..1) → index cụm theo trọng số ký tự để highlight nhảy
+// đúng vị trí đang đọc. Hàm thuần Dart để test CI không cần widget tree.
 
 import 'dart:math' as math;
 
 /// Số từ tối đa trong một cụm karaoke. Nhỏ enough để highlight nhạy,
-/// lớn enough để TTS không rít từng chữ (mỗi cụm = một lệnh `speak`).
+/// lớn enough để ít nhảy (cụm = đơn vị highlight theo tiến trình phát).
 const int kKaraokeWordsPerCluster = 4;
 
 /// Tách văn bản hiển thị thành token từ — bỏ mọi khoảng trắng thừa,
@@ -45,6 +47,26 @@ int karaokeClusterOfToken(
 }) {
   if (tokenIndex < 0 || maxWords <= 0) return 0;
   return tokenIndex ~/ maxWords;
+}
+
+/// TPI-LEARN-002 F9 (#21) — chọn CỤM theo tiến trình phát (0..1): tích lũy
+/// trọng số ký tự (+1 khoảng trắng giữa cụm — khớp văn bản đang hiển thị)
+/// và trả về index mà `progress` chưa vượt, clamp về `0..len-1`.
+/// Thuần — unit-test được, không đụng AudioPlayer.
+int karaokeClusterForProgress(double progress, List<String> clusters) {
+  if (clusters.isEmpty) return 0;
+  var total = 0;
+  for (final cluster in clusters) {
+    total += cluster.length + 1;
+  }
+  if (total == 0) return 0;
+  final target = progress.clamp(0.0, 1.0) * total;
+  var accumulated = 0;
+  for (var i = 0; i < clusters.length; i++) {
+    accumulated += clusters[i].length + 1;
+    if (target <= accumulated) return i;
+  }
+  return clusters.length - 1;
 }
 
 /// Trạng thái karaoke đang chạy — truyền vào renderer của đoạn đang phát.

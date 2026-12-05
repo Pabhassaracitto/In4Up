@@ -14,7 +14,10 @@ import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../widgets/vocab_entry_meta.dart';
 import '../controllers/read_mode_controller.dart';
+import '../services/read_text_action_runner.dart';
 import '../sheets/create_segment_sheet.dart';
+import 'read_text_action_hooks.dart';
+import '../../../core/language/selection_text_trim.dart';
 import '../../../core/theme/tab_palette.dart';
 class FloatingTextActions {
   FloatingTextActions._();
@@ -24,13 +27,19 @@ class FloatingTextActions {
     final controller = context.read<ReadModeController>();
     controller.removeFloatingMenu(); // Xóa menu cũ
 
+    // TPI-LEARN-002 F9 (#22) — CẮT ký tự biên (`speak."` → `speak`) ngay cửa
+    // ngõ: popup, Sao nhanh, Lưu đầy đủ, Sao chép, Dịch đều nhận chuỗi sạch;
+    // chữ GIỮA từ (don't, well-known) giữ nguyên. Offset TextProvider giữ
+    // nguyên — _saveQuick tự dời theo vết cắt.
+    final cleanText = trimBoundaryPunct(selectedText);
+
     final entry = OverlayEntry(
       builder: (overlayContext) => Positioned(
         bottom: 100,
         left: 16,
         right: 16,
         child: _FloatingBar(
-          selectedText: selectedText,
+          selectedText: cleanText,
           lineIndex: lineIndex,
           onDismiss: () => controller.removeFloatingMenu(),
         ),
@@ -41,7 +50,7 @@ class FloatingTextActions {
   }
 }
 
-class _FloatingBar extends StatelessWidget {
+class _FloatingBar extends StatefulWidget {
   final String selectedText;
   final int lineIndex;
   final VoidCallback onDismiss;
@@ -51,6 +60,36 @@ class _FloatingBar extends StatelessWidget {
     required this.lineIndex,
     required this.onDismiss,
   });
+
+  @override
+  State<_FloatingBar> createState() => _FloatingBarState();
+}
+
+class _FloatingBarState extends State<_FloatingBar> {
+  /// F9 (#22) — ô xem trước CÓ THỂ SỬA: mọi hành động (Sao nhanh/Lưu đầy
+  /// đủ/Sao chép/Dịch/TTS) đọc từ đây — user sửa `speak."` → `speak` hoặc
+  /// gõ lại cụm NGAY trên popup trước khi lưu/tra.
+  late final TextEditingController _editCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _editCtrl = TextEditingController(text: widget.selectedText);
+  }
+
+  @override
+  void dispose() {
+    _editCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Chuỗi các hành động dùng (đã trim khoảng trắng; không ép cắt dấu câu —
+  /// user có thể chủ đích giữ/hệ dấu ở giữa hoặc thêm từ).
+  String get _text => _editCtrl.text.trim();
+
+  String get selectedText => widget.selectedText;
+  int get lineIndex => widget.lineIndex;
+  VoidCallback get onDismiss => widget.onDismiss;
 
   void _saveQuick(BuildContext context) {
     final vocabProvider = context.read<VocabularyProvider>();
@@ -63,19 +102,32 @@ class _FloatingBar extends StatelessWidget {
         ? tp.lines[resolvedLineIndex].content
         : selectedText;
 
+    // F9 (#22) — anchor là chuỗi các hành động dùng (đã cắt biên/sửa tay);
+    // dời offset theo vết cắt để TextProvider vẫn trỏ đúng vùng chữ thật.
+    final word = _text;
+    var startOffset = selectedInfo?.startOffset;
+    var endOffset = selectedInfo?.endOffset;
+    if (selectedInfo != null && word.isNotEmpty) {
+      final lead = selectedInfo.text.indexOf(word);
+      if (lead >= 0) {
+        startOffset = selectedInfo.startOffset + lead;
+        endOffset = startOffset + word.length;
+      }
+    }
+
     final ctx = VocabContext.fromStory(
       storyTitle: title,
       lineIndex: resolvedLineIndex,
       surroundingText: lineContent,
       sourceRef: tp.contextSourceRefForLine(resolvedLineIndex),
       sourceRefType: tp.currentContextSourceRefType,
-      anchorText: (selectedInfo?.text ?? selectedText).trim(),
-      textStartOffset: selectedInfo?.startOffset,
-      textEndOffset: selectedInfo?.endOffset,
+      anchorText: word,
+      textStartOffset: startOffset,
+      textEndOffset: endOffset,
     );
 
     vocabProvider.addWithAutoClassify(
-      text: selectedText.trim(),
+      text: word,
       meaning: '',
       context: ctx,
     );
@@ -90,7 +142,7 @@ class _FloatingBar extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                context.uiText('\"${selectedText.length > 20 ? '${selectedText.substring(0, 20)}...' : selectedText}\" → Đã lưu nhanh'),
+                context.uiText('\"${word.length > 20 ? '${word.substring(0, 20)}...' : word}\" → Đã lưu nhanh'),
               ),
             ),
           ],
@@ -113,7 +165,7 @@ class _FloatingBar extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => _FullSaveSheet(
-        selectedText: selectedText,
+        selectedText: _text,
         lineIndex: lineIndex,
       ),
     );
@@ -121,7 +173,7 @@ class _FloatingBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPhrase = selectedText.trim().split(RegExp(r'\s+')).length > 1;
+    final isPhrase = _text.split(RegExp(r'\s+')).length > 1;
 
     return Material(
       color: Colors.transparent,
@@ -154,32 +206,39 @@ class _FloatingBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Preview text - flexible, not expanded to allow actions to scroll
+              // F9 (#22) — ô xem trước CÓ THỂ SỬA ngay trên popup: user tinh
+              // chỉnh chuỗi (bỏ dấu câu biên còn sót, gõ lại cụm) trước khi
+              // Lưu nhanh/Lưu đầy đủ/Sao chép/Dịch.
               Flexible(
-                child: Text(
-                  selectedText.length > 30
-                      ? '\"${selectedText.substring(0, 30)}...\"'
-                      : '\"$selectedText\"',
+                child: TextField(
+                  controller: _editCtrl,
                   style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
                     fontStyle: FontStyle.italic,
                   ),
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(vertical: 4),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
 
-              // TTS
+              // TTS — F9 (#22): đọc chuỗi user sửa trên ô xem trước
+              // (speakSelected() chỉ đọc selection gốc trong TextProvider).
               _ActionBtn(
                 icon: Icons.volume_up,
                 color: TabPalette.read.color,
                 tooltip: context.uiText('Phát âm'),
                 onTap: () {
                   SafeHaptics.lightImpact();
-                  context.read<TextProvider>().speakSelected();
+                  final tp = context.read<TextProvider>();
+                  final text = _text;
                   onDismiss();
+                  unawaited(tp.speak(text, lineIndex: lineIndex));
                 },
               ),
               const SizedBox(width: 6),
@@ -222,6 +281,27 @@ class _FloatingBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
 
+              // F9 (bonus) — Dịch: chạy ngay popup đang chọn (nhiều từ cũng
+              // được) qua runner dùng chung của Tab Đọc.
+              _ActionBtn(
+                icon: Icons.translate,
+                color: TabPalette.read.color,
+                tooltip: context.uiText('Dịch'),
+                onTap: () {
+                  SafeHaptics.lightImpact();
+                  final text = _text;
+                  onDismiss();
+                  unawaited(
+                    ReadTextActionRunner.run(
+                      context,
+                      ReadTextAction.translate,
+                      selectedText: text,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 6),
+
               // Copy
               _ActionBtn(
                 icon: Icons.copy,
@@ -229,7 +309,7 @@ class _FloatingBar extends StatelessWidget {
                 tooltip: context.uiText('Sao chép'),
                 onTap: () {
                   SafeHaptics.lightImpact();
-                  Clipboard.setData(ClipboardData(text: selectedText));
+                  Clipboard.setData(ClipboardData(text: _text));
                   onDismiss();
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(

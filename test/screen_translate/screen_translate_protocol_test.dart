@@ -283,6 +283,59 @@ void main() {
         ScreenTranslateProtocol.methodSaveHarvestWord,
         'saveHarvestWord',
       );
+      // S1 — push kết quả dịch dần (worker → native, khớp "reportBlocks" bên
+      // Kotlin).
+      expect(ScreenTranslateProtocol.methodReportBlocks, 'reportBlocks');
+    });
+
+    test('reportBlocks đẩy payload {blocks, done, total} đúng khoá native đọc',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('in4up/screentranslate/worker/partial');
+      final captured = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        captured.add(call);
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final binding = ScreenTranslateWorkerBinding(
+        channel: channel,
+        onFrame: (_) async =>
+            const ScreenTranslateResult(status: ScreenTranslateStatus.ok),
+      );
+      await binding.reportBlocks(
+        const <ScreenBlock>[
+          ScreenBlock(
+            rect: OverlayRect(left: 1, top: 2, right: 3, bottom: 4),
+            original: 'Hello',
+            translation: 'Xin chào',
+            textSizeSp: 16.5,
+          ),
+        ],
+        1,
+        5,
+      );
+
+      expect(captured, hasLength(1));
+      final call = captured.single;
+      expect(call.method, 'reportBlocks');
+      final args = call.arguments as Map<Object?, Object?>;
+      expect(args['done'], 1);
+      expect(args['total'], 5);
+      final blocks = args['blocks'] as List<Object?>;
+      expect(blocks, hasLength(1));
+      final first = blocks.single as Map<Object?, Object?>;
+      // Khóa phải khớp parseTranslatedBlocks bên Kotlin.
+      expect(first['left'], 1);
+      expect(first['bottom'], 4);
+      expect(first['original'], 'Hello');
+      expect(first['translation'], 'Xin chào');
+      expect(first['textSizeSp'], 16.5);
     });
 
     test('desktop/host VM: mọi lệnh trả false, không ném', () async {

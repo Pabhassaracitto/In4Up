@@ -259,4 +259,30 @@ class ScreenTranslateWorkerBinding {
       // Test chạy không có native.
     }
   }
+
+  /// S1 — đẩy tập khối ĐÃ dịch xong để native vẽ overlay dần (không chờ kết
+  /// quả cuối của `onFrame`). Fire-and-forget: lỗi channel bị nuốt — vẽ dần
+  /// là trang trí so với việc trả kết quả cuối.
+  Future<void> reportBlocks(
+    List<ScreenBlock> blocks,
+    int done,
+    int total,
+  ) async {
+    try {
+      await _channel.invokeMethod<void>(
+        ScreenTranslateProtocol.methodReportBlocks,
+        <String, Object?>{
+          'blocks': <Map<String, Object?>>[
+            for (final block in blocks) block.toMap(),
+          ],
+          'done': done,
+          'total': total,
+        },
+      );
+    } on PlatformException catch (_) {
+      // Vẽ dần là trang trí — kết quả cuối vẫn tới qua onFrame.
+    } on MissingPluginException catch (_) {
+      // Test chạy không có native.
+    }
+  }
 }

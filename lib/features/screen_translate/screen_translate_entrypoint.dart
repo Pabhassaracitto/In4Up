@@ -89,6 +89,13 @@ Future<void> prepareScreenTranslateWorker({
           if (target == null) return;
           unawaited(target.reportProgress(message));
         },
+        // S1 — đẩy kết quả DẦN: native vẽ overlay ngay khi có khối xong thay
+        // vì chờ onFrame trả kết quả cuối (cùng luật fire-and-forget).
+        onPartialBlocks: (blocks, done, total) {
+          final target = bind;
+          if (target == null) return;
+          unawaited(target.reportBlocks(blocks, done, total));
+        },
       );
   screenTranslateWorkerController = ctrl;
 

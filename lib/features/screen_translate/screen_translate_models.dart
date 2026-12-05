@@ -330,6 +330,12 @@ class ScreenTranslateProtocol {
   /// "còn N khối · Dịch tiếp" (mục 4). Không gửi ⇒ native coi như 0.
   static const String methodReportPending = 'reportPending';
 
+  /// S1 — kết quả dịch DẦN: worker đẩy tập khối ĐÃ dịch xong (throttle trong
+  /// controller) để native vẽ overlay ngay, KHÔNG chờ `onFrame` trả kết quả
+  /// cuối. Payload: {blocks: List<ScreenBlock.toMap>, done, total}. Bản cuối
+  /// trong `handleResult` vẫn là draw chính thức (idempotent — thay cùng shape).
+  static const String methodReportBlocks = 'reportBlocks';
+
   // Khoá payload frame (native → Dart). Khoá vùng kéo chọn phải KHỚP
   // `ScreenRegion.fromMap` — lệch tên là "kéo chọn vùng" im lặng thành
   // "dịch cả màn hình".

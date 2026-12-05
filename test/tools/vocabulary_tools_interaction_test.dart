@@ -9,9 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/l10n/app_localizations.dart';
+import 'package:in4up/knowledge/integration/vocabulary_output_store.dart';
 import 'package:in4up/knowledge/models/learning_state.dart' show SkillDimension;
+import 'package:in4up/knowledge/models/use_sub_test.dart' show UseSubTestType;
 import 'package:in4up/knowledge/visual/collection_scatter_painter.dart' show ScatterPoint;
 import 'package:in4up/knowledge/visual/mastery_view_widget.dart';
+import 'package:in4up/providers/vocabulary_bridge.dart';
+import 'package:in4up/screens/tools/vocab_mastery_atlas_screen.dart';
+import 'package:in4up/screens/tools/vocabulary_six_skill_view.dart';
+import 'package:in4up/screens/tools/widgets/six_skill_output_practice_sheet.dart';
+import 'package:in4up/widgets/skill_triangle.dart';
 import 'package:in4up/services/storage_service.dart';
 import 'package:in4up/features/dictionary/models/dict_entry.dart';
 import 'package:in4up/models/word_entry.dart';
@@ -581,5 +588,147 @@ void main() {
     }
     expect(AppUITranslations.translate('Đã chọn 12 từ', 'en'), '12 words selected');
     expect(AppUITranslations.translate('5 từ trong cụm', 'en'), '5 words in cluster');
+  });
+
+  test('ADR-0087: central balance spine separates 0% blindSpot from 100% mastered and reverse-sync respects homographs', () {
+    const center = Offset(140, 150);
+    const radius = 110.0;
+    const vertices = <Offset>[
+      Offset(140, 40),
+      Offset(45, 205),
+      Offset(235, 205),
+    ];
+    final blind = _word('blind_spine', understand: 0.0, listen: 0.0, read: 0.0);
+    final mastered = _word('mastered_spine', understand: 1.0, listen: 1.0, read: 1.0);
+    final blindOffset = computeTriangleMapOffset(
+      word: blind,
+      vertices: vertices,
+      center: center,
+      radius: radius,
+    );
+    final masteredOffset = computeTriangleMapOffset(
+      word: mastered,
+      vertices: vertices,
+      center: center,
+      radius: radius,
+    );
+    expect(blindOffset.dy - masteredOffset.dy, greaterThan(30));
+
+    final provider = _TestVocabularyProvider();
+    final sense1 = _word('homograph_1', text: 'lead');
+    final sense2 = _word('homograph_2', text: 'lead');
+    provider.allWords.addAll([sense1, sense2]);
+    provider.changed();
+    VocabularyBridge.init(provider);
+    addTearDown(() => VocabularyBridge.init(null));
+
+    expect(
+      VocabularyBridge.syncMemoryReview(
+        memoryItemId: 'manual_lead',
+        word: 'lead',
+        quality: 4,
+      ),
+      isFalse,
+    );
+    expect(
+      VocabularyBridge.syncMemoryReview(
+        memoryItemId: 'vocab_homograph_2',
+        word: 'lead',
+        quality: 4,
+      ),
+      isTrue,
+    );
+    expect(sense1.understandData.totalReviews, 0);
+    expect(sense2.understandData.totalReviews, 1);
+    expect(sense2.listenData.totalReviews, 0);
+    provider.dispose();
+  });
+
+  testWidgets('ADR-0087: Output Lab updates 6-skill view & scatter, SkillTriangle accepts touch, and Atlas switches 5 modes', (tester) async {
+    tester.view.physicalSize = const Size(420, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final provider = _TestVocabularyProvider();
+    final store = VocabularyOutputStore();
+    final word = WordEntry(
+      id: 'atlas_live_1',
+      word: 'beacon',
+      meaning: 'ngọn hải đăng',
+      example: 'A bright beacon guided the ship.',
+      surfaceForms: const ['beacons'],
+      understand: 0.85,
+      listen: 0.80,
+      read: 0.80,
+    );
+    provider.allWords.add(word);
+
+    await store.recordUse(
+      unitId: word.id,
+      subTest: UseSubTestType.clozeSentence,
+      scoreNor: 1.0,
+    );
+    expect(store.vectorFor(word.id)!.useIsPartial, isTrue);
+
+    await tester.pumpWidget(
+      _host(
+        provider,
+        VocabularySixSkillView(
+          words: provider.allWords,
+          outputStore: store,
+          recognizeSpeech: (_, __) async => 'beacon',
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('mastery_output_unavailable')), findsNothing);
+    expect(find.byKey(const Key('mastery_archetype_badge')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('mastery_open_output_lab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('output_tab_write')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('output_write_input')), 'beacon');
+    await tester.tap(find.byKey(const Key('output_write_submit')));
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(SixSkillOutputPracticeSheet))).pop();
+    await tester.pumpAndSettle();
+
+    expect(store.vectorFor(word.id)!.hasWrite, isTrue);
+
+    double? touchedUnderstand;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SkillTriangle(
+              word: word,
+              size: 160,
+              interactive: true,
+              onScoreChanged: (skill, value) {
+                if (skill == Skill.understand) touchedUnderstand = value;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    final triRect = tester.getRect(find.byType(SkillTriangle));
+    await tester.tapAt(Offset(triRect.center.dx, triRect.top + 18));
+    await tester.pump();
+    expect(touchedUnderstand, isNotNull);
+
+    await tester.pumpWidget(
+      _host(provider, const VocabMasteryAtlasScreen()),
+    );
+    await tester.pump();
+    for (final mode in VocabAtlasMode.values) {
+      final pill = find.byKey(ValueKey('atlas_mode_${mode.name}'));
+      await tester.ensureVisible(pill);
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    provider.dispose();
   });
 }

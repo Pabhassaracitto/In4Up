@@ -190,7 +190,7 @@ class _ReviewTabState extends State<ReviewTab>
         // Progress
         LinearProgressIndicator(
           value: (_currentIndex + 1) / _queue.length,
-          backgroundColor: Colors.grey.shade200,
+          backgroundColor: Colors.white12,
           valueColor: AlwaysStoppedAnimation(_skillColor(skill)),
         ),
 
@@ -443,12 +443,13 @@ class _ReviewTabState extends State<ReviewTab>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(8),
+              color: Colors.white.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white12),
             ),
             child: Text(word.example!,
-                style: TextStyle(
-                    fontStyle: FontStyle.italic, color: Colors.grey.shade700)),
+                style: const TextStyle(
+                    fontStyle: FontStyle.italic, color: Colors.white70)),
           ),
         ],
       ],

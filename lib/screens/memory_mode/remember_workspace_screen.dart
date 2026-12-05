@@ -103,7 +103,11 @@ class _RememberWorkspaceScreenState extends State<RememberWorkspaceScreen> {
                   onOpenStats: widget.onOpenStats,
                   onOpenMap: widget.onOpenMap,
                   onOpenQuickActions: widget.onOpenQuickActions,
-                  onOpenSoundList: widget.onOpenSoundList,
+                  onOpenSoundList: widget.onOpenSoundList != null
+                      ? () => _selectSegment(
+                            RememberSanctuarySegment.soundGlossary,
+                          )
+                      : null,
                   onOpenTriangle: widget.onOpenTriangle,
                   onOpenVenn: widget.onOpenVenn,
                   onOpenYouGlish: widget.onOpenYouGlish,

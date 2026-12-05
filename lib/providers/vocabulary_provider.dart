@@ -494,6 +494,9 @@ class VocabularyProvider extends ChangeNotifier {
     if (!Hive.isBoxOpen(_conceptBoxName)) {
       await Hive.openBox<String>(_conceptBoxName);
     }
+    if (!Hive.isBoxOpen('vocabulary_output_v1')) {
+      await Hive.openBox<String>('vocabulary_output_v1');
+    }
   }
 
   Box<String> get _box => Hive.box<String>(_boxName);
@@ -1467,6 +1470,64 @@ class VocabularyProvider extends ChangeNotifier {
       actedAt: actedAt,
     );
     if (!ok) return false;
+    _saveWord(target);
+    _recordLearningEvent(target.word);
+    notifyListeners();
+    return true;
+  }
+
+  /// Đồng bộ chiều về kết quả ôn tập từ Vườn Nhớ (`MemoryController`) sang
+  /// [WordEntry] tương ứng mà vẫn bảo toàn tuyệt đối Golden Rule #2 (`ADR-0001`):
+  /// - KHÔNG bao giờ chạm vào `listenData` (vì thẻ Vườn Nhớ là ôn thị giác).
+  /// - Cập nhật `understandData` (hoặc `readData` khi thẻ bật lật nghĩa trước)
+  ///   qua chuẩn `SM2Algorithm.calculate()` của `SkillReviewData.review(quality)`.
+  /// - Gán `lastReviewed = actedAt` khớp chính xác với `MemoryItem.lastReviewedAt`
+  ///   để không gây vòng lặp đồng bộ hai chiều.
+  bool applyMemoryReviewOutcome({
+    required String memoryItemId,
+    required String word,
+    required int quality,
+    bool meaningFirst = false,
+    bool retired = false,
+    DateTime? actedAt,
+  }) {
+    WordEntry? target;
+    if (memoryItemId.startsWith('vocab_')) {
+      target = findById(memoryItemId.substring(6));
+    }
+    if (target == null) {
+      final normalized = word.trim();
+      if (normalized.isNotEmpty) {
+        target = formIndex.exact(normalized);
+        if (target == null) {
+          final lower = normalized.toLowerCase();
+          final matches = _words
+              .where((w) => w.word.trim().toLowerCase() == lower)
+              .toList();
+          if (matches.length == 1) {
+            target = matches.first;
+          }
+        }
+      }
+    }
+    if (target == null) return false;
+
+    final ts = actedAt ?? DateTime.now();
+    final q = quality.clamp(0, 5);
+    if (q < 3) {
+      target.widgetRetiredAt = null;
+    }
+    if (retired) {
+      target.widgetRetiredAt = ts;
+      target.understandData.review(5);
+      target.readData.review(5);
+    } else if (meaningFirst) {
+      target.readData.review(q);
+    } else {
+      target.understandData.review(q);
+    }
+    target.lastReviewed = ts;
+    target.updatedAt = ts;
     _saveWord(target);
     _recordLearningEvent(target.word);
     notifyListeners();

@@ -111,13 +111,11 @@ import 'read_mode/widgets/library_screen.dart';
 import 'read_mode/write_studio_screen.dart';
 import 'settings/shell_ui_settings_screen.dart';
 import 'text_library_drawer.dart';
-import 'tools/map_tab.dart';
 import 'tools/quick_add_word_sheet.dart';
 import 'tools/review_tab.dart';
 import 'tools/stats_tab.dart';
 import 'tools/tools_overlay_v2.dart' as tools;
-import 'tools/triangle_tab.dart';
-import 'tools/venn_tab.dart';
+import 'tools/vocab_mastery_atlas_screen.dart';
 import 'tools/sound_list/sound_list_screen.dart';
 import 'tools/word_list/stats_dashboard.dart';
 import 'tools/word_list/timeline_view.dart';
@@ -1977,6 +1975,17 @@ class _MainShellState extends State<MainShell> {
       );
     }
 
+    void pushAtlas(VocabAtlasMode initialMode) {
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider<VocabularyProvider>.value(
+            value: vocabProvider,
+            child: VocabMasteryAtlasScreen(initialMode: initialMode),
+          ),
+        ),
+      );
+    }
+
     switch (toolId) {
       case 'live_cabin':
         nav.push(
@@ -2087,20 +2096,16 @@ class _MainShellState extends State<MainShell> {
         pushVocab(l10n.overview, const Color(0xFF42A5F5), const StatsTab());
         return;
       case 'word_map':
-        pushVocab(l10n.wordMap, TabPalette.read.color, const MapTab());
+        pushAtlas(VocabAtlasMode.wordMap);
         return;
       case 'triangle':
-        pushVocab(
-          l10n.triangle,
-          AppColors.warning,
-          const TriangleTab(),
-        );
+        pushAtlas(VocabAtlasMode.triangle);
         return;
       case 'venn':
-        pushVocab(
-          l10n.vennDiagram,
-          const Color(0xFFAB47BC),
-          const VennTab(),
+        pushAtlas(
+          StorageService().getHexagonV1Flag()
+              ? VocabAtlasMode.sixSkills
+              : VocabAtlasMode.venn,
         );
         return;
       case 'review':

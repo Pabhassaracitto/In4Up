@@ -107,7 +107,7 @@ class _ProgressCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: prov.progress,
                 minHeight: 12,
-                backgroundColor: Colors.grey.shade200,
+                backgroundColor: Colors.white12,
                 valueColor: const AlwaysStoppedAnimation(AppColors.jade),
               ),
             ),
@@ -136,7 +136,7 @@ class _ProgressCard extends StatelessWidget {
   }
 
   Widget _divider() =>
-      Container(height: 36, width: 1, color: Colors.grey.shade200);
+      Container(height: 36, width: 1, color: Colors.white12);
 
   Widget _stat(BuildContext context, String label, String value, IconData icon,
       {Color? color}) {

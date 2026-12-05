@@ -14,6 +14,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../../features/tts/widgets/tts_settings_section.dart';
@@ -36,15 +37,15 @@ class ReadVoiceSettingsPage extends StatelessWidget {
     // kính Sara khi bật hiệu ứng gương (tắt ⇒ y hệt giao diện cũ).
     final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       extendBodyBehindAppBar: false,
       appBar: AppBar(
         backgroundColor:
-            glassOn ? Colors.transparent : AppColors.surfaceElevated,
+            glassOn ? Colors.transparent : AppSurfaceTone.elevated,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )

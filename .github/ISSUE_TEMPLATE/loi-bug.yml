@@ -1,0 +1,76 @@
+name: Báo lỗi (bug)
+description: App làm sai/không chạy — kèm bước tái hiện
+title: "[BUG] mô tả ngắn"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > Issue là **cửa vào**; card trong `docs/project/KANBAN.md` mới là **sổ cái**
+        > (ADR-0087). Bản phát hành đang dùng: xem [Releases](../releases).
+
+  - type: input
+    id: version
+    attributes:
+      label: Bản đang dùng
+      description: Mã bản + số versionCode nếu biết (Cài đặt → Giới thiệu).
+      placeholder: 1.36.0+40 (Android)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Nền tảng
+      multiple: true
+      options:
+        - Android
+        - iOS
+        - Windows
+        - Linux
+        - Web
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Bước tái hiện
+      placeholder: |
+        1. Mở tab Đọc
+        2. Chọn PDF ...
+        3. Bấm ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Thực tế xảy ra
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Kỳ vọng
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log / ảnh chụp (nếu có)
+      description: |
+        Android: `adb logcat -s in4up-perf flutter`. Ảnh thì kéo vào ô này.
+        **Đừng dán API key / token.**
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: device
+    attributes:
+      label: Cờ
+      options:
+        - label: needs-device — chỉ tái hiện được trên máy thật
+        - label: agent-handoff — giao cho agent Arena

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import '../core/theme/app_colors.dart';
 /// Marker là một điểm hoặc đoạn trên waveform
 class AudioMarker {
   final String id;
@@ -15,7 +15,7 @@ class AudioMarker {
     required this.startTime,
     this.endTime,
     this.label = '',
-    this.color = const Color(0xFF6C63FF),
+    this.color = AppColors.jade,
     this.type = MarkerType.point,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -103,12 +103,12 @@ extension MarkerTypeExtension on MarkerType {
 
   Color get defaultColor {
     switch (this) {
-      case MarkerType.point: return const Color(0xFF6C63FF);
-      case MarkerType.region: return const Color(0xFF4CAF50);
-      case MarkerType.word: return const Color(0xFF2196F3);
-      case MarkerType.sentence: return const Color(0xFFFF9800);
-      case MarkerType.difficult: return const Color(0xFFF44336);
-      case MarkerType.important: return const Color(0xFFFFD700);
+      case MarkerType.point: return AppColors.jade;
+      case MarkerType.region: return AppColors.success;
+      case MarkerType.word: return AppColors.jade;
+      case MarkerType.sentence: return AppColors.warning;
+      case MarkerType.difficult: return AppColors.danger;
+      case MarkerType.important: return AppColors.gold;
     }
   }
 

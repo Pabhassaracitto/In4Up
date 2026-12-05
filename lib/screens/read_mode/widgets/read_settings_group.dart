@@ -17,7 +17,7 @@
 //     tiếng Việt tự dịch theo locale (quy tắc vàng #5).
 
 import 'package:in4up/core/language/localized_material.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// PSRC-236 / ADR-0030 D1 — hàng tiêu đề dùng chung cho nhóm gập và dòng mở
 /// trang con: icon + tên + dòng tóm tắt + mũi tên. Cao tối thiểu 56 px (đủ
 /// vùng chạm), dòng tóm tắt 1 dòng có «…» để nhãn dài ở 26 ngôn ngữ không
@@ -55,7 +55,7 @@ class _SettingsRowHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: const Color(0xFF2196F3)),
+                Icon(icon, size: 20, color: TabPalette.read.color),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -128,7 +128,7 @@ class ReadSettingsGroup extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: open
-              ? const Color(0xFF2196F3).withValues(alpha: 0.45)
+              ? TabPalette.read.color.withValues(alpha: 0.45)
               : Colors.white10,
         ),
       ),

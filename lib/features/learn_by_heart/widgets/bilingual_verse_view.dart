@@ -5,7 +5,8 @@ import '../models/line_timestamp.dart';
 import '../models/recitation_repeat.dart';
 import '../services/multilingual_audio_service.dart';
 import 'repeat_count_menu.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class BilingualVerseView extends StatelessWidget {
   final List<LineTimestamp> lineTimestamps;
   final int? activeLine;
@@ -45,12 +46,12 @@ class BilingualVerseView extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
           decoration: BoxDecoration(
             color: isActive
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
+                ? TabPalette.remember.color.withValues(alpha: 0.18)
                 : Colors.white.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: isActive
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.6)
+                  ? TabPalette.remember.color.withValues(alpha: 0.6)
                   : Colors.white.withValues(alpha: 0.06),
               width: isActive ? 1.5 : 1.0,
             ),
@@ -67,7 +68,7 @@ class BilingualVerseView extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: isActive
-                        ? const Color(0xFF6C63FF)
+                        ? TabPalette.remember.color
                         : Colors.white.withValues(alpha: 0.08),
                     shape: BoxShape.circle,
                   ),
@@ -97,7 +98,7 @@ class BilingualVerseView extends StatelessWidget {
                               fontSize: fontSize * 0.95,
                               fontStyle: FontStyle.italic,
                               color: isActive
-                                  ? const Color(0xFFFFD54F)
+                                  ? AppColors.warning
                                   : const Color(0xFFFFE082).withValues(alpha: 0.85),
                               height: 1.35,
                               fontWeight: FontWeight.w500,
@@ -143,11 +144,11 @@ class BilingualVerseView extends StatelessWidget {
                   ),
                 ],
                 if (isActive)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(left: 6, top: 2),
                     child: Icon(
                       Icons.volume_up_rounded,
-                      color: Color(0xFF6C63FF),
+                      color: TabPalette.remember.color,
                       size: 18,
                     ),
                   ),
@@ -180,7 +181,7 @@ class _LineRepeatChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = count > 1 || playingCurrent > 0 || hasOverride;
-    final color = active ? const Color(0xFFFFB300) : Colors.grey;
+    final color = active ? AppColors.warning : Colors.grey;
     return GestureDetector(
       // opaque = TOÀN bộ vùng chip (kể cả padding) đều bắt chạm —
       // trước đây deferToChild + chip ~39×19px nhỏ quá: chạm lệch chút
@@ -202,12 +203,12 @@ class _LineRepeatChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: active
-              ? const Color(0xFFFFB300).withValues(alpha: 0.16)
+              ? AppColors.warning.withValues(alpha: 0.16)
               : Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: active
-                ? const Color(0xFFFFB300).withValues(alpha: 0.4)
+                ? AppColors.warning.withValues(alpha: 0.4)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),

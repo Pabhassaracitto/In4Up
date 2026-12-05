@@ -2,16 +2,21 @@ import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../providers/vocabulary_provider.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 
 import '../../core/responsive/app_responsive.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/surface_tone.dart';
 import '../../core/theme/app_glass.dart';
+import '../../core/theme/design_tokens.dart';
 import '../settings/stt_model_settings_screen.dart';
 import '../../services/auth_service.dart';
 import 'quick_capture/quick_capture_sheet.dart';
 import 'quick_capture/quick_suggestion_sheet.dart';
 import 'widgets/continue_learning_card.dart';
+import 'widgets/learning_goal_card.dart';
 import 'widgets/focus_streak_card.dart';
 import 'widgets/knowledge_graph_preview.dart';
 import 'widgets/memory_garden_card.dart';
@@ -49,15 +54,23 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
+    final usesSideRail = DesignTokens.deviceClassOf(
+          MediaQuery.sizeOf(context).width,
+        ) ==
+        DeviceClass.large;
+    final navClearance = usesSideRail
+        ? MediaQuery.viewPaddingOf(context).bottom
+        : MediaQuery.paddingOf(context).bottom;
+
     return Material(
-      color: AppColors.bgBase,
+      color: AppSurfaceTone.base,
       child: Stack(
         children: [
           const _AnimatedBackground(),
           SafeArea(
             child: RefreshIndicator(
               onRefresh: () async {},
-              backgroundColor: AppColors.surfaceElevated,
+              backgroundColor: AppSurfaceTone.elevated,
               color: AppColors.accentPrimary,
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -83,6 +96,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               onResumeListening: widget.onNavigateToListen,
                               onResumeReading: widget.onNavigateToRead,
                               onReviewDue: widget.onNavigateToMemory,
+                            ),
+                          ),
+                        ),
+                        SliverPadding(
+                          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                          sliver: SliverToBoxAdapter(
+                            child: Consumer<VocabularyProvider>(
+                              builder: (context, vocabulary, _) => LearningGoalCard(
+                                dueWordCount: vocabulary.dueCount,
+                                onRead: widget.onNavigateToRead,
+                                onListen: widget.onNavigateToListen,
+                                onMemorize: widget.onNavigateToMemory,
+                              ),
                             ),
                           ),
                         ),
@@ -135,13 +161,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          ValueListenableBuilder<bool>(
-            valueListenable: AppGlassSettings.enabled,
-            builder: (context, glassOn, child) => Positioned(
-              right: 16,
-              bottom: glassOn ? 82 : 16,
-              child: child!,
-            ),
+          Positioned(
+            right: 16,
+            bottom: navClearance + 16,
             child: _buildOmniMicrophone(),
           ),
         ],
@@ -297,9 +319,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final headerActions = <Widget>[
       IconButton(
         key: const Key('home-model-ai'),
-        icon: const Icon(
+        icon: Icon(
           Icons.smart_toy_outlined,
-          color: Color(0xFFFF9800),
+          color: AppColors.warning,
           size: 24,
         ),
         tooltip: context.uiText('Quản lý Model AI'),
@@ -353,19 +375,19 @@ class _HomeScreenState extends State<HomeScreen> {
       (
         icon: Icons.edit_note_rounded,
         title: context.uiText('Viết'),
-        color: const Color(0xFF26C6DA),
+        color: AppColors.jade,
         onTap: widget.onNavigateToWrite,
       ),
       (
         icon: Icons.mic_rounded,
         title: context.uiText('Nói'),
-        color: const Color(0xFFB388FF),
+        color: AppColors.jade,
         onTap: widget.onNavigateToSpeak,
       ),
       (
         icon: Icons.smart_display_rounded,
         title: context.uiText('Xem'),
-        color: const Color(0xFFFFB300),
+        color: AppColors.warning,
         onTap: widget.onNavigateToWatch,
       ),
     ];
@@ -452,7 +474,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return FloatingActionButton(
       heroTag: 'home_omni_microphone',
       onPressed: _openQuickCapture,
-      backgroundColor: const Color(0xFF6C63FF),
+      backgroundColor: AppColors.jade,
       tooltip: context.uiText('Nạp tri thức nhanh'),
       child: const Icon(Icons.mic, color: Colors.white, size: 30),
     );
@@ -515,7 +537,7 @@ class _StudioPillTile extends StatelessWidget {
       child: glass
           ? AppleGlassSurface(
               layer: AppGlassLayer.pill,
-              solidColor: AppColors.surfaceModal,
+              solidColor: AppSurfaceTone.modal,
               accentTint: color,
               borderRadius: BorderRadius.circular(14),
               showSpecularSheen: false,
@@ -560,7 +582,7 @@ class _BackgroundPainter extends CustomPainter {
     // GLASS-SYNC-001: chế độ gương dùng quầng ngọc bích Sara thay indigo.
     paint.color = glassMode
         ? AppColors.jade.withValues(alpha: 0.20)
-        : const Color(0xFF6C63FF).withValues(alpha: 0.1);
+        : AppColors.jade.withValues(alpha: 0.1);
     canvas.drawCircle(
       Offset(
         size.width * (0.3 + 0.1 * math.sin(t * 2 * math.pi)),
@@ -572,7 +594,7 @@ class _BackgroundPainter extends CustomPainter {
 
     paint.color = glassMode
         ? AppColors.jadeSoft.withValues(alpha: 0.14)
-        : const Color(0xFF2196F3).withValues(alpha: 0.08);
+        : AppColors.jade.withValues(alpha: 0.08);
     canvas.drawCircle(
       Offset(
         size.width * (0.8 + 0.1 * math.cos(t * 2 * math.pi)),

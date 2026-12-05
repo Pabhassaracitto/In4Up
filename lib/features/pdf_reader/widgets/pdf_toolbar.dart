@@ -2,6 +2,7 @@ import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/language/app_language.dart';
@@ -15,7 +16,7 @@ import '../pdf_reader_controller.dart';
 import '../../../services/storage_service.dart';
 import '../services/pdf_reader_theme.dart';
 import '../services/pdf_tts_language.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class PdfToolbar extends StatelessWidget {
   final PdfReaderController controller;
   final String title;
@@ -38,6 +39,7 @@ class PdfToolbar extends StatelessWidget {
   final VoidCallback? onShowToc;
   final VoidCallback? onJumpToPage;
   final VoidCallback? onShowShortcuts;
+  final VoidCallback? onAskSara;
   /// Mở bảng chọn chủ đề đọc + độ sáng trang (Wave 1.5).
   final VoidCallback? onShowReaderTheme;
   /// Trạng thái theme hiện tại — chỉ để dòng menu hiển thị nhãn đang chọn.
@@ -58,6 +60,7 @@ class PdfToolbar extends StatelessWidget {
     this.onShowToc,
     this.onJumpToPage,
     this.onShowShortcuts,
+    this.onAskSara,
     this.onShowReaderTheme,
     this.readerThemeState,
   });
@@ -72,7 +75,7 @@ class PdfToolbar extends StatelessWidget {
         bottom: 8,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(color: AppColors.borderSubtle),
         ),
@@ -184,6 +187,7 @@ class PdfToolbar extends StatelessWidget {
                 onShowAnnotations: onShowAnnotations,
                 onOpenGrammarSettings: onOpenGrammarSettings,
                 onShowShortcuts: onShowShortcuts,
+                onAskSara: onAskSara,
                 onShowReaderTheme: onShowReaderTheme,
                 readerThemeState: readerThemeState,
                 onBatchSavePage: onBatchSavePage,
@@ -197,10 +201,10 @@ class PdfToolbar extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
               decoration: BoxDecoration(
-                color: const Color(0xFF26C6DA).withValues(alpha: 0.1),
+                color: TabPalette.read.color.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFF26C6DA).withValues(alpha: 0.24),
+                  color: TabPalette.read.color.withValues(alpha: 0.24),
                 ),
               ),
               child: Row(
@@ -273,11 +277,11 @@ class _ColorModeButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: isActive
-              ? Color(0xFF2196F3).withValues(alpha: 0.2)
+              ? TabPalette.read.color.withValues(alpha: 0.2)
               : Colors.white.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(14),
           border: isActive
-              ? Border.all(color: Color(0xFF2196F3).withValues(alpha: 0.4))
+              ? Border.all(color: TabPalette.read.color.withValues(alpha: 0.4))
               : null,
         ),
         child: Row(
@@ -286,14 +290,14 @@ class _ColorModeButton extends StatelessWidget {
             Icon(
               controller.colorMode.icon,
               size: 13,
-              color: isActive ? const Color(0xFF2196F3) : Colors.grey,
+              color: isActive ? TabPalette.read.color : Colors.grey,
             ),
             const SizedBox(width: 4),
             Text(
               context.uiText(controller.colorMode.label),
               style: TextStyle(
                 fontSize: 11,
-                color: isActive ? const Color(0xFF2196F3) : Colors.grey,
+                color: isActive ? TabPalette.read.color : Colors.grey,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -302,7 +306,7 @@ class _ColorModeButton extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                  color: TabPalette.read.color.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -355,12 +359,12 @@ class _RecallMarkersButton extends StatelessWidget {
           height: 30,
           decoration: BoxDecoration(
             color: isActive
-                ? const Color(0xFF4CAF50).withValues(alpha: 0.2)
+                ? AppColors.success.withValues(alpha: 0.2)
                 : Colors.white.withValues(alpha: 0.07),
             borderRadius: BorderRadius.circular(9),
             border: isActive
                 ? Border.all(
-                    color: const Color(0xFF4CAF50).withValues(alpha: 0.45))
+                    color: AppColors.success.withValues(alpha: 0.45))
                 : null,
           ),
           child: Icon(
@@ -585,6 +589,7 @@ class _MoreButton extends StatelessWidget {
   final VoidCallback? onBatchSavePage;
   final VoidCallback? onOpenOcrSheet;
   final VoidCallback? onShowShortcuts;
+  final VoidCallback? onAskSara;
   final VoidCallback? onShowReaderTheme;
   final PdfReaderThemeState? readerThemeState;
 
@@ -596,6 +601,7 @@ class _MoreButton extends StatelessWidget {
     this.onBatchSavePage,
     this.onOpenOcrSheet,
     this.onShowShortcuts,
+    this.onAskSara,
     this.onShowReaderTheme,
     this.readerThemeState,
   });
@@ -621,7 +627,7 @@ class _MoreButton extends StatelessWidget {
   void _showOptionsSheet(BuildContext context) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -636,6 +642,7 @@ class _MoreButton extends StatelessWidget {
           onBatchSavePage: onBatchSavePage,
           onOpenOcrSheet: onOpenOcrSheet,
           onShowShortcuts: onShowShortcuts,
+                onAskSara: onAskSara,
           onShowReaderTheme: onShowReaderTheme,
           readerThemeState: readerThemeState,
         )),
@@ -653,6 +660,7 @@ class _PdfOptionsSheet extends StatelessWidget {
   final VoidCallback? onShowReaderTheme;
   final PdfReaderThemeState? readerThemeState;
   final VoidCallback? onShowShortcuts;
+  final VoidCallback? onAskSara;
 
   const _PdfOptionsSheet({
     required this.controller,
@@ -661,6 +669,7 @@ class _PdfOptionsSheet extends StatelessWidget {
     this.onBatchSavePage,
     this.onOpenOcrSheet,
     this.onShowShortcuts,
+    this.onAskSara,
     this.onShowReaderTheme,
     this.readerThemeState,
   });
@@ -714,7 +723,7 @@ class _PdfOptionsSheet extends StatelessWidget {
 
           if (controller.colorMode == ColorMode.wordType) ...[
             ListTile(
-              leading: const Icon(Icons.auto_awesome_motion, color: Color(0xFF6C63FF)),
+              leading: Icon(Icons.auto_awesome_motion, color: TabPalette.read.color),
               title: const Text(
                 'Từ loại chuyên sâu',
                 style: TextStyle(color: Colors.white),
@@ -735,9 +744,9 @@ class _PdfOptionsSheet extends StatelessWidget {
           // READ-630-04: lưu hàng loạt từ trang hiện tại
           if (onBatchSavePage != null)
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.auto_fix_high_outlined,
-                color: Color(0xFF4CAF50),
+                color: AppColors.success,
               ),
               title: const Text(
                 'Lưu hàng loạt từ trang này',
@@ -758,9 +767,9 @@ class _PdfOptionsSheet extends StatelessWidget {
           // lớp chữ (nút trên thanh TTS chỉ hiện khi trang không có chữ).
           if (onOpenOcrSheet != null && OcrService.instance.isAvailable)
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.document_scanner_outlined,
-                color: Color(0xFF26C6DA),
+                color: TabPalette.read.color,
               ),
               title: Text(
                 context.uiText('Quét OCR (trang / toàn bộ)…'),
@@ -783,9 +792,9 @@ class _PdfOptionsSheet extends StatelessWidget {
           // trang + đổi nền quanh trang, KHÔNG đổi chrome ⇒ không lây sang nơi khác.
           if (onShowReaderTheme != null)
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.palette_outlined,
-                color: Color(0xFFFFB74D),
+                color: AppColors.warning,
               ),
               title: Text(
                 context.uiText('Chủ đề đọc'),
@@ -804,6 +813,16 @@ class _PdfOptionsSheet extends StatelessWidget {
               onTap: () {
                 Navigator.pop(context);
                 onShowReaderTheme?.call();
+              },
+            ),
+
+          if (onAskSara != null)
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline, color: AppColors.textSecondary),
+              title: const Text('Sara'),
+              onTap: () {
+                Navigator.pop(context);
+                onAskSara?.call();
               },
             ),
 
@@ -953,7 +972,7 @@ class _TtsLanguageSelector extends StatelessWidget {
   Future<void> _openLanguageSheet(BuildContext context) async {
     final picked = await showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -991,7 +1010,7 @@ class _TtsLanguageChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF2196F3)
+              ? TabPalette.read.color
               : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1187,7 +1206,7 @@ class _TtsLanguageRow extends StatelessWidget {
       dense: true,
       onTap: onTap,
       selected: selected,
-      selectedTileColor: const Color(0xFF2196F3).withValues(alpha: 0.12),
+      selectedTileColor: TabPalette.read.color.withValues(alpha: 0.12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       title: Text(
         label,
@@ -1202,7 +1221,7 @@ class _TtsLanguageRow extends StatelessWidget {
         style: const TextStyle(color: Colors.white38, fontSize: 11),
       ),
       trailing: selected
-          ? const Icon(Icons.check_circle, size: 18, color: Color(0xFF2196F3))
+          ? Icon(Icons.check_circle, size: 18, color: TabPalette.read.color)
           : null,
     );
   }
@@ -1223,7 +1242,7 @@ class _TtsSpeedSlider extends StatelessWidget {
             min: 0.5,
             max: 1.5,
             divisions: 10,
-            activeColor: const Color(0xFF2196F3),
+            activeColor: TabPalette.read.color,
             inactiveColor: Colors.white12,
             onChanged: controller.setTtsSpeed,
           ),

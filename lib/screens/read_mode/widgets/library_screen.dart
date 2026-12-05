@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -32,7 +33,7 @@ import '../services/unified_read_import_service.dart';
 import 'cloud_picker_sheet.dart';
 import 'library_add_sheet.dart';
 import 'recent_file_card.dart';
-
+import '../../../core/theme/tab_palette.dart';
 // ═══════════════════════════════════════════════════════════
 // MAIN SCREEN
 // ═══════════════════════════════════════════════════════════
@@ -532,7 +533,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   void _showFileOptions(RecentFile file) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -584,9 +585,9 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
               endIndent: 20,
             ),
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.open_in_new,
-                color: Color(0xFF2196F3),
+                color: TabPalette.read.color,
               ),
               title: const Text(
                 'Mở tài liệu',
@@ -600,9 +601,9 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
             if (HomeWidgetBridge.instance.isAndroidHost &&
                 file.type != RecentFileType.cloud)
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.add_to_home_screen_rounded,
-                  color: Color(0xFF00E676),
+                  color: AppColors.success,
                 ),
                 title: const Text(
                   'Đưa ra màn hình chính',
@@ -662,7 +663,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -693,7 +694,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
               children: [
                 Icon(
                   Icons.edit_note_rounded,
-                  color: Color(0xFFFF9800),
+                  color: AppColors.warning,
                   size: 20,
                 ),
                 SizedBox(width: 8),
@@ -861,7 +862,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
   Widget build(BuildContext context) {
     final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -927,10 +928,10 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2196F3).withValues(alpha: 0.12),
+                    color: TabPalette.read.color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: const Color(0xFF2196F3).withValues(alpha: 0.35),
+                      color: TabPalette.read.color.withValues(alpha: 0.35),
                     ),
                   ),
                   child: Row(
@@ -940,7 +941,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
                         height: 36,
                         decoration: BoxDecoration(
                           color:
-                              const Color(0xFF2196F3).withValues(alpha: 0.22),
+                              TabPalette.read.color.withValues(alpha: 0.22),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(
@@ -1001,7 +1002,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(
             color: Colors.white.withValues(alpha: 0.07),
@@ -1068,7 +1069,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
             icon:
                 _isSearching ? Icons.search_off_rounded : Icons.search_rounded,
             color: _isSearching
-                ? const Color(0xFF2196F3)
+                ? TabPalette.read.color
                 : Colors.white.withValues(alpha: 0.5),
             onTap: () {
               setState(() {
@@ -1198,7 +1199,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
           color: Colors.white.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
-            color: Color(0xFF2196F3).withValues(alpha: 0.4),
+            color: TabPalette.read.color.withValues(alpha: 0.4),
           ),
         ),
         child: TextField(
@@ -1247,9 +1248,9 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
 
   Widget _buildRecentTab() {
     if (_isLoading) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(
-          color: Color(0xFF2196F3),
+          color: TabPalette.read.color,
           strokeWidth: 2,
         ),
       );
@@ -1273,7 +1274,7 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
 
     return RefreshIndicator(
       onRefresh: _load,
-      color: const Color(0xFF2196F3),
+      color: TabPalette.read.color,
       backgroundColor: const Color(0xFF1A2235),
       child: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 120),
@@ -1349,9 +1350,9 @@ class _ReadLibraryScreenState extends State<ReadLibraryScreen>
       stream: svc.watchAll(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(
+          return Center(
             child: CircularProgressIndicator(
-              color: Color(0xFF2196F3),
+              color: TabPalette.read.color,
               strokeWidth: 2,
             ),
           );
@@ -1704,7 +1705,7 @@ class _DeviceTabState extends State<_DeviceTab> {
   void _showFolderOptions() {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1754,8 +1755,8 @@ class _DeviceTabState extends State<_DeviceTab> {
               endIndent: 20,
             ),
             ListTile(
-              leading: const Icon(Icons.refresh_rounded,
-                  color: Color(0xFF2196F3)),
+              leading: Icon(Icons.refresh_rounded,
+                  color: TabPalette.read.color),
               title: const Text('Quét lại thư mục',
                   style: TextStyle(color: Colors.white)),
               onTap: () {
@@ -1764,8 +1765,8 @@ class _DeviceTabState extends State<_DeviceTab> {
               },
             ),
             ListTile(
-              leading: const Icon(
-                  Icons.folder_open_rounded, color: Color(0xFF4CAF50)),
+              leading: Icon(
+                  Icons.folder_open_rounded, color: AppColors.success),
               title: const Text('Chọn thư mục khác',
                   style: TextStyle(color: Colors.white)),
               onTap: () {
@@ -1811,7 +1812,7 @@ class _DeviceTabState extends State<_DeviceTab> {
             icon: Icons.upload_file_rounded,
             label: 'Chọn tệp từ thiết bị',
             subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
-            color: const Color(0xFF4CAF50),
+            color: AppColors.success,
             loading: _picking,
             onTap: () => _pickFile(),
           ),
@@ -1820,7 +1821,7 @@ class _DeviceTabState extends State<_DeviceTab> {
             icon: Icons.picture_as_pdf_rounded,
             label: 'Mở file PDF',
             subtitle: 'Định dạng .pdf',
-            color: const Color(0xFFEF5350),
+            color: AppColors.danger,
             loading: _picking,
             onTap: () => _pickFile(pdfOnly: true),
           ),
@@ -1855,7 +1856,7 @@ class _DeviceTabState extends State<_DeviceTab> {
             icon: Icons.upload_file_rounded,
             label: 'Chọn tệp từ thiết bị',
             subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
-            color: const Color(0xFF4CAF50),
+            color: AppColors.success,
             loading: _picking,
             onTap: () => _pickFile(),
           ),
@@ -1864,7 +1865,7 @@ class _DeviceTabState extends State<_DeviceTab> {
             icon: Icons.picture_as_pdf_rounded,
             label: 'Mở file PDF',
             subtitle: 'Định dạng .pdf',
-            color: const Color(0xFFEF5350),
+            color: AppColors.danger,
             loading: _picking,
             onTap: () => _pickFile(pdfOnly: true),
           ),
@@ -1892,16 +1893,16 @@ class _DeviceTabState extends State<_DeviceTab> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2196F3).withValues(alpha: 0.08),
+                    color: TabPalette.read.color.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: const Color(0xFF2196F3).withValues(alpha: 0.3),
+                      color: TabPalette.read.color.withValues(alpha: 0.3),
                     ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.folder_rounded,
-                          color: Color(0xFF2196F3), size: 20),
+                      Icon(Icons.folder_rounded,
+                          color: TabPalette.read.color, size: 20),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -1936,17 +1937,17 @@ class _DeviceTabState extends State<_DeviceTab> {
                       ),
                       if (provider.isScanning)
                         _DeviceTabIconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.stop_circle_outlined,
-                            color: Color(0xFFEF5350),
+                            color: AppColors.danger,
                             size: 18,
                           ),
                           onTap: () => provider.cancelScan(),
                         )
                       else
                         _DeviceTabIconButton(
-                          icon: const Icon(Icons.refresh_rounded,
-                              color: Color(0xFF2196F3), size: 18),
+                          icon: Icon(Icons.refresh_rounded,
+                              color: TabPalette.read.color, size: 18),
                           onTap: () => provider.scan(),
                         ),
                       const SizedBox(width: 4),
@@ -1967,7 +1968,7 @@ class _DeviceTabState extends State<_DeviceTab> {
                     child: Text(
                       context.uiText('⚠️ Lỗi quét: ${provider.error}'),
                       style: const TextStyle(
-                          color: Color(0xFFEF5350), fontSize: 12),
+                          color: AppColors.danger, fontSize: 12),
                     ),
                   ),
 
@@ -1976,8 +1977,8 @@ class _DeviceTabState extends State<_DeviceTab> {
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Column(
                       children: [
-                        const CircularProgressIndicator(
-                            color: Color(0xFF2196F3), strokeWidth: 2),
+                        CircularProgressIndicator(
+                            color: TabPalette.read.color, strokeWidth: 2),
                         const SizedBox(height: 12),
                         Text(
                           scanningLabel,
@@ -2023,8 +2024,8 @@ class _DeviceTabState extends State<_DeviceTab> {
                           icon: const Icon(Icons.folder_open, size: 16),
                           label: const Text('Chọn thư mục khác'),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF2196F3),
-                            side: const BorderSide(color: Color(0xFF2196F3)),
+                            foregroundColor: TabPalette.read.color,
+                            side: BorderSide(color: TabPalette.read.color),
                           ),
                         ),
                       ],
@@ -2068,7 +2069,7 @@ class _DeviceTabState extends State<_DeviceTab> {
                   icon: Icons.upload_file_rounded,
                   label: 'Chọn tệp từ thiết bị',
                   subtitle: 'PDF · DOCX · TXT · MD · SRT · LRC',
-                  color: const Color(0xFF4CAF50),
+                  color: AppColors.success,
                   loading: _picking,
                   onTap: () => _pickFile(),
                 ),
@@ -2077,7 +2078,7 @@ class _DeviceTabState extends State<_DeviceTab> {
                   icon: Icons.picture_as_pdf_rounded,
                   label: 'Mở file PDF',
                   subtitle: 'Định dạng .pdf',
-                  color: const Color(0xFFEF5350),
+                  color: AppColors.danger,
                   loading: _picking,
                   onTap: () => _pickFile(pdfOnly: true),
                 ),
@@ -2146,10 +2147,10 @@ class _DeviceScanButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF2196F3).withValues(alpha: 0.12),
+          color: TabPalette.read.color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: const Color(0xFF2196F3).withValues(alpha: 0.5),
+            color: TabPalette.read.color.withValues(alpha: 0.5),
           ),
         ),
         child: Row(
@@ -2158,30 +2159,30 @@ class _DeviceScanButton extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: const Color(0xFF2196F3).withValues(alpha: 0.2),
+                color: TabPalette.read.color.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: loading
-                  ? const Center(
+                  ? Center(
                       child: SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Color(0xFF2196F3)),
+                            strokeWidth: 2, color: TabPalette.read.color),
                       ),
                     )
-                  : const Icon(Icons.folder_open_rounded,
-                      color: Color(0xFF2196F3), size: 24),
+                  : Icon(Icons.folder_open_rounded,
+                      color: TabPalette.read.color, size: 24),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Chọn thư mục & quét',
                     style: TextStyle(
-                      color: Color(0xFF2196F3),
+                      color: TabPalette.read.color,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2235,10 +2236,10 @@ class _DeviceEntryTile extends StatelessWidget {
   const _DeviceEntryTile({required this.entry, required this.onTap});
 
   Color get _tileColor => switch (entry.ext) {
-      'pdf' => const Color(0xFFEF5350),
-      'docx' => const Color(0xFF2196F3),
-      'lrc' || 'srt' => const Color(0xFFFFB300),
-      _ => const Color(0xFF4CAF50),
+      'pdf' => AppColors.danger,
+      'docx' => TabPalette.read.color,
+      'lrc' || 'srt' => AppColors.warning,
+      _ => AppColors.success,
     };
 
   Color get _tileIconBg => _tileColor.withValues(alpha: 0.15);
@@ -2388,7 +2389,7 @@ class _CloudEntryTile extends StatelessWidget {
           color: Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(13),
           border: Border.all(
-            color: Color(0xFF2196F3).withValues(alpha: 0.2),
+            color: TabPalette.read.color.withValues(alpha: 0.2),
           ),
         ),
         child: Row(
@@ -2435,7 +2436,7 @@ class _CloudEntryTile extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: Color(0xFF6C63FF).withValues(alpha: 0.15),
+                            color: TabPalette.read.color.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(

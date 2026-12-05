@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_radius.dart';
 import 'package:in4up/features/ocr/ocr_service.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -26,7 +27,7 @@ Future<void> showAiModelOptionsSheet(
   await showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
     builder: (_) => SafeArea(
       top: false,
@@ -241,7 +242,7 @@ class _ProfileTile extends StatelessWidget {
       leading: Icon(
         selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
         size: 18,
-        color: selected ? const Color(0xFF4CAF50) : null,
+        color: selected ? AppColors.success : null,
       ),
       title: Text(
         context.uiText(

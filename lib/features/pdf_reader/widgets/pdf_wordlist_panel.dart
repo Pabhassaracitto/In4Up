@@ -6,6 +6,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +14,7 @@ import '../../../features/tts/tts_service.dart';
 import '../services/pdf_file_identity.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class PdfWordlistPanel extends StatefulWidget {
   final String pdfFileName;
 
@@ -62,7 +63,7 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
         return RepaintBoundary(
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.bgBase,
+              color: AppSurfaceTone.base,
               border: Border(
                 left: BorderSide(
                     color: Colors.white.withValues(alpha: 0.08), width: 1),
@@ -89,14 +90,14 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
     return Container(
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
           decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
+            color: AppSurfaceTone.elevated,
             border: Border(
           bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.library_books, size: 14, color: Color(0xFF6C63FF)),
+          Icon(Icons.library_books, size: 14, color: TabPalette.read.color),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -116,7 +117,7 @@ class _PdfWordlistPanelState extends State<PdfWordlistPanel> {
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.2),
+                color: TabPalette.read.color.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: FittedBox(
@@ -329,12 +330,12 @@ class _SortBtn extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
             color: isSelected
-                ? Color(0xFF6C63FF).withValues(alpha: 0.2)
+                ? TabPalette.read.color.withValues(alpha: 0.2)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
               color: isSelected
-                  ? Color(0xFF6C63FF).withValues(alpha: 0.4)
+                  ? TabPalette.read.color.withValues(alpha: 0.4)
                   : Colors.transparent,
             ),
           ),

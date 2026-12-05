@@ -18,7 +18,7 @@ class DictAudioPolicy {
     } else if (requireScheme) {
       return null;
     }
-    final key = MddReader.normalizeKey(value);
+    final key = MddReader.normalizeReference(value);
     if (key == null || !(key.endsWith('.wav') || key.endsWith('.mp3'))) return null;
     return key;
   }

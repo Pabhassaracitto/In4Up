@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,7 +22,7 @@ import '../../../widgets/vocab_entry_meta.dart';
 import '../../../widgets/vocab_quick_save_sheet.dart';
 import '../models/pdf_word_info.dart';
 import '../pdf_reader_controller.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Bottom sheet hiện ra khi user tap vào một từ trong PDF
 class PdfWordTapSheet {
   static void show(
@@ -31,7 +32,7 @@ class PdfWordTapSheet {
   ) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -150,9 +151,10 @@ class _WordSheetState extends State<_WordSheet> {
 
     return Consumer<VocabularyProvider>(
       builder: (context, provider, _) {
-        final existing = provider.findByWord(_lookupWord);
+        final existing = provider.resolveSurfaceForm(_lookupWord);
+        final exact = provider.findByWord(_lookupWord);
 
-        final savedMeaning = (existing?.meaning ?? '').trim();
+        final savedMeaning = (exact?.meaning ?? '').trim();
         final insightMeaning = (insight?.meaning ?? '').trim();
         final analyzedMeaning = (analyzed?.meaning ?? '').trim();
         final meaning = savedMeaning.isNotEmpty
@@ -161,7 +163,7 @@ class _WordSheetState extends State<_WordSheet> {
                 ? insightMeaning
                 : analyzedMeaning;
 
-        final savedPhonetic = (existing?.phonetic ?? '').trim();
+        final savedPhonetic = (exact?.phonetic ?? '').trim();
         final insightPhonetic = (insight?.ipa ?? '').trim();
         final analyzedPhonetic = (analyzed?.phonetic ?? '').trim();
         final phonetic = savedPhonetic.isNotEmpty
@@ -289,7 +291,7 @@ class _WordSheetState extends State<_WordSheet> {
                     // Speak button
                     _CircleBtn(
                       icon: Icons.volume_up_rounded,
-                      color: const Color(0xFF2196F3),
+                      color: TabPalette.read.color,
                       onTap: () => _controller.speakText(_displayWord),
                     ),
                   ],
@@ -392,6 +394,7 @@ class _WordSheetState extends State<_WordSheet> {
                   const SizedBox(height: 12),
                   _SavedRecallCard(
                     entry: existing,
+                    sourceWord: _displayWord,
                     // `controller.fileName` = basename đa nền tảng: phải KHỚP
                     // với `VocabContext.fileName` đã lưu, nếu không thẻ "từ đã
                     // lưu của file này" không tìm ra nhau trên Windows.
@@ -434,7 +437,7 @@ class _WordSheetState extends State<_WordSheet> {
                       child: _ActionBtn(
                         icon: Icons.psychology,
                         label: 'Lưu vào Vườn Nhớ',
-                        color: const Color(0xFF6C63FF),
+                        color: TabPalette.read.color,
                         onTap: () {
                           _controller.saveWordToMemory(
                             _wordInfo,
@@ -452,7 +455,7 @@ class _WordSheetState extends State<_WordSheet> {
                           messenger.showSnackBar(
                             SnackBar(
                               content: Text(message),
-                              backgroundColor: const Color(0xFF6C63FF),
+                              backgroundColor: TabPalette.read.color,
                               behavior: SnackBarBehavior.floating,
                               duration: const Duration(seconds: 2),
                               shape: RoundedRectangleBorder(
@@ -639,11 +642,11 @@ class _OriginChip extends StatelessWidget {
   Color get _color {
     switch (origin) {
       case WordInsightOrigin.network:
-        return const Color(0xFF4CAF50);
+        return AppColors.success;
       case WordInsightOrigin.dictionary:
         return const Color(0xFF64B5F6);
       case WordInsightOrigin.offline:
-        return const Color(0xFFFFB74D);
+        return AppColors.warning;
     }
   }
 
@@ -694,7 +697,7 @@ Future<void> _showEditSavedNotesDialog(
     context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           title: const Text('Ghi chú từ đã lưu'),
         titleTextStyle: const TextStyle(
           color: Colors.white,
@@ -741,6 +744,7 @@ Future<void> _showEditSavedNotesDialog(
 
 class _SavedRecallCard extends StatelessWidget {
   final WordEntry entry;
+  final String sourceWord;
   final String pdfFileName;
   final int pageIndex;
   final VoidCallback onAddContext;
@@ -748,6 +752,7 @@ class _SavedRecallCard extends StatelessWidget {
 
   const _SavedRecallCard({
     required this.entry,
+    required this.sourceWord,
     required this.pdfFileName,
     required this.pageIndex,
     required this.onAddContext,
@@ -762,10 +767,10 @@ class _SavedRecallCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF4CAF50).withValues(alpha: 0.08),
+        color: AppColors.success.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
+          color: AppColors.success.withValues(alpha: 0.2),
         ),
       ),
       child: Column(
@@ -773,7 +778,7 @@ class _SavedRecallCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome, color: Color(0xFF4CAF50), size: 16),
+              Icon(Icons.auto_awesome, color: AppColors.success, size: 16),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -811,6 +816,7 @@ class _SavedRecallCard extends StatelessWidget {
           // + sửa ngay tại đây — không mất word/context
           VocabEntryMetaInfo(
             entry: entry,
+            sourceWord: sourceWord,
             onEdit: () => VocabEntryEditSheet.show(context, entry),
           ),
           if (note.isNotEmpty) ...[
@@ -1006,7 +1012,7 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
               child: _QuickSaveButton(
                 label: context.uiText('Lưu nhanh'),
                 icon: Icons.bolt,
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 onTap: () => _saveQuick(provider),
               ),
             ),
@@ -1015,7 +1021,7 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
               child: _QuickSaveButton(
                 label: context.uiText('Lưu chi tiết'),
                 icon: Icons.edit_note,
-                color: const Color(0xFF2196F3),
+                color: TabPalette.read.color,
                 onTap: () => _saveWithDetails(provider),
               ),
             ),
@@ -1084,9 +1090,10 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
 
     final entry = provider.addWithAutoClassify(
       text: widget.word,
+      canonicalText: details.canonicalText,
       meaning: details.meaning,
       phonetic: details.phonetic.trim().isEmpty ? null : details.phonetic.trim(),
-      phoneticSource: details.phonetic.trim().isEmpty ? null : _phoneticSource,
+      phoneticSource: details.phonetic.trim().isEmpty ? null : 'user',
       context: _context,
     );
     if (details.example.trim().isNotEmpty &&
@@ -1103,17 +1110,17 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Color(0xFFFFB300).withValues(alpha: 0.08),
+        color: AppColors.warning.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xFFFFB300).withValues(alpha: 0.2)),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle, color: Color(0xFFFFB300), size: 16),
+          Icon(Icons.check_circle, color: AppColors.warning, size: 16),
           const SizedBox(width: 8),
           const Expanded(
             child: Text('Đã có trong Wordlist',
-                style: TextStyle(color: Color(0xFFFFB300), fontSize: 12)),
+                style: TextStyle(color: AppColors.warning, fontSize: 12)),
           ),
           GestureDetector(
             onTap: () {
@@ -1128,12 +1135,12 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Color(0xFFFFB300).withValues(alpha: 0.15),
+                color: AppColors.warning.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: const Text('+ Thêm ngữ cảnh',
                   style: TextStyle(
-                      color: Color(0xFFFFB300),
+                      color: AppColors.warning,
                       fontSize: 11,
                       fontWeight: FontWeight.w600)),
             ),
@@ -1152,16 +1159,16 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Color(0xFF4CAF50).withValues(alpha: 0.08),
+        color: AppColors.success.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle, color: Color(0xFF4CAF50), size: 16),
+          Icon(Icons.check_circle, color: AppColors.success, size: 16),
           const SizedBox(width: 8),
           const Expanded(
             child: Text('✅ Đã lưu vào Wordlist',
-                style: TextStyle(color: Color(0xFF4CAF50), fontSize: 12)),
+                style: TextStyle(color: AppColors.success, fontSize: 12)),
           ),
           VocabImageQuickAddButton(word: widget.word, compact: true),
         ],

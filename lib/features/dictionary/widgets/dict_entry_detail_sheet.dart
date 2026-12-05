@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../models/dict_entry.dart';
@@ -9,7 +10,7 @@ import 'dict_definition_view.dart';
 import 'dict_lookup_notice.dart';
 import 'dict_source_entries.dart';
 import 'dictionary_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// "Trang từ điển" đầy đủ (DICT-CLEAN-001).
 ///
 /// Khác với bản cô đọng nhúng trong sheet PDF/Read: ở đây hiển thị ĐẦY ĐỦ —
@@ -59,7 +60,7 @@ class DictEntryDetailSheet extends StatelessWidget {
   }) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -169,7 +170,7 @@ class DictEntryDetailSheet extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF9C27B0)
+                                  color: AppColors.categoryGrammar
                                       .withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
@@ -192,7 +193,7 @@ class DictEntryDetailSheet extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF4CAF50)
+                                  color: AppColors.success
                                       .withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
@@ -215,8 +216,8 @@ class DictEntryDetailSheet extends StatelessWidget {
                 IconButton(
                   onPressed: onSpeak,
                   tooltip: context.uiText('Phát âm'),
-                  icon: const Icon(Icons.volume_up_rounded,
-                      color: Color(0xFF2196F3)),
+                  icon: Icon(Icons.volume_up_rounded,
+                      color: TabPalette.read.color),
                 ),
               IconButton(
                 onPressed: () {

@@ -99,8 +99,19 @@ void main() {
         _codeOnly(_read('lib/features/tts/widgets/reader_voice_tile.dart'));
 
     test('ReadVoiceSettingsPage dùng bảng màu Midnight Read & khung đọc chuẩn', () {
-      expect(pageSrc, contains('AppColors.bgBase'));
-      expect(pageSrc, contains('AppColors.surfaceElevated'));
+      // Từ GLASS-TAB-003, nền có hai nguồn hợp lệ: AppColors.* (hằng, cho
+      // chỗ const) và AppSurfaceTone.* (động, theo mức nền người dùng chọn).
+      // Pin ý định "đi qua hệ token", không pin một chuỗi cụ thể.
+      expect(
+          pageSrc.contains('AppColors.bgBase') ||
+              pageSrc.contains('AppSurfaceTone.base'),
+          isTrue,
+          reason: 'trang phải lấy nền canvas từ hệ token');
+      expect(
+          pageSrc.contains('AppColors.surfaceElevated') ||
+              pageSrc.contains('AppSurfaceTone.elevated'),
+          isTrue,
+          reason: 'trang phải lấy nền elevated từ hệ token');
       expect(pageSrc, contains('primaryColor: AppColors.accentRead'));
       expect(pageSrc, contains("Key('read-voice-settings-scroll')"));
       expect(pageSrc, contains('maxWidth: 680'));
@@ -147,7 +158,11 @@ void main() {
       // GLASS-SYNC-001: sheet đi qua khung kính Sara dùng chung
       // (`showAppGlassModalSheet`) thay vì API thô của Flutter.
       expect(tileSrc, contains('showAppGlassModalSheet<String>('));
-      expect(tileSrc, contains('AppColors.surfaceModal'));
+      expect(
+          tileSrc.contains('AppColors.surfaceModal') ||
+              tileSrc.contains('AppSurfaceTone.modal'),
+          isTrue,
+          reason: 'sheet phải lấy nền modal từ hệ token');
       expect(tileSrc, contains("Key('reader-voice-tile-\${reader.name}')"));
       expect(tileSrc, contains('minWidth: 44'));
     });

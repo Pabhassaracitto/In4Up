@@ -2,9 +2,11 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import '../models/memory_stage.dart';
 import '../models/memory_stats.dart';
+import '../../../core/theme/tab_palette.dart';
 
 /// Thống kê chi tiết vườn trí nhớ
 class MemoryStatsSheet extends StatelessWidget {
@@ -32,7 +34,7 @@ class MemoryStatsSheet extends StatelessWidget {
         maxHeight: MediaQuery.of(context).size.height * 0.8,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceModal,
+        color: AppSurfaceTone.modal,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
           top: BorderSide(color: AppColors.borderSubtle),
@@ -84,14 +86,14 @@ class MemoryStatsSheet extends StatelessWidget {
                         label: 'Tổng từ',
                         value: '${stats.totalItems}',
                         icon: Icons.local_florist,
-                        color: const Color(0xFF4CAF50),
+                        color: AppColors.success,
                       ),
                       const SizedBox(width: 12),
                       _OverviewCard(
                         label: 'Cần ôn',
                         value: '${stats.dueToday}',
                         icon: Icons.water_drop,
-                        color: const Color(0xFFFF9800),
+                        color: AppColors.warning,
                       ),
                     ],
                   ),
@@ -102,14 +104,14 @@ class MemoryStatsSheet extends StatelessWidget {
                         label: 'Đã ôn hôm nay',
                         value: '${stats.reviewedToday}',
                         icon: Icons.done_all,
-                        color: const Color(0xFF2196F3),
+                        color: AppColors.jade,
                       ),
                       const SizedBox(width: 12),
                       _OverviewCard(
                         label: 'Chính xác',
                         value: '${(stats.averageAccuracy * 100).round()}%',
                         icon: Icons.trending_up,
-                        color: const Color(0xFF9C27B0),
+                        color: TabPalette.remember.color,
                       ),
                     ],
                   ),
@@ -206,10 +208,10 @@ class MemoryStatsSheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Color(0xFF2196F3).withValues(alpha: 0.08),
+                      color: AppColors.jade.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: Color(0xFF2196F3).withValues(alpha: 0.15),
+                        color: AppColors.jade.withValues(alpha: 0.15),
                       ),
                     ),
                     child: Column(
@@ -220,13 +222,13 @@ class MemoryStatsSheet extends StatelessWidget {
                             Icon(
                               Icons.psychology,
                               size: 18,
-                              color: Color(0xFF2196F3),
+                              color: AppColors.jade,
                             ),
                             SizedBox(width: 6),
                             Text(
                               'Khoa học trí nhớ',
                               style: TextStyle(
-                                color: Color(0xFF2196F3),
+                                color: AppColors.jade,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -343,8 +345,8 @@ class _CompletionCircle extends StatelessWidget {
                   backgroundColor: Colors.white.withValues(alpha: 0.08),
                   valueColor: AlwaysStoppedAnimation(
                     rate >= 1.0
-                        ? const Color(0xFF4CAF50)
-                        : const Color(0xFFFF9800),
+                        ? AppColors.success
+                        : AppColors.warning,
                   ),
                 ),
                 Column(
@@ -356,8 +358,8 @@ class _CompletionCircle extends StatelessWidget {
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: rate >= 1.0
-                            ? const Color(0xFF4CAF50)
-                            : const Color(0xFFFF9800),
+                            ? AppColors.success
+                            : AppColors.warning,
                       ),
                     ),
                     Text(
@@ -373,7 +375,7 @@ class _CompletionCircle extends StatelessWidget {
             const SizedBox(height: 8),
             const Text(
               '🎉 Hoàn thành!',
-              style: TextStyle(color: Color(0xFF4CAF50), fontSize: 13),
+              style: TextStyle(color: AppColors.success, fontSize: 13),
             ),
           ],
         ],

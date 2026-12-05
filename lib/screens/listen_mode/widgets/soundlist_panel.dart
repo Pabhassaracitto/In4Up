@@ -11,6 +11,7 @@
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, use_build_context_synchronously, avoid_unnecessary_containers, sized_box_for_whitespace, avoid_print
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -24,7 +25,7 @@ import '../../../screens/understand_mode/understand_provider.dart';
 import '../../../widgets/save_segment_dialog.dart';
 import '../../../widgets/sound_auto_toc_dialog.dart';
 import '../../../widgets/sound_mark_edit_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Mở panel Âm mục cho file đang phát.
 Future<void> showSoundlistPanel(BuildContext context) async {
   final player = context.read<PlayerProvider>();
@@ -86,8 +87,8 @@ class _SoundlistPanelState extends State<SoundlistPanel>
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.72,
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceModal,
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.modal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       child: Column(
@@ -106,7 +107,7 @@ class _SoundlistPanelState extends State<SoundlistPanel>
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
             child: Row(
               children: [
-                const Icon(Icons.menu_book_rounded, color: Color(0xFF26C6DA), size: 20),
+                Icon(Icons.menu_book_rounded, color: TabPalette.listen.color, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -145,7 +146,7 @@ class _SoundlistPanelState extends State<SoundlistPanel>
                 _QuickAction(
                   icon: Icons.push_pin_outlined,
                   label: 'Điểm',
-                  color: const Color(0xFFFFB300),
+                  color: AppColors.warning,
                   onTap: () async {
                     final pos = player.state.position;
                     await showCreateMarkSheet(
@@ -161,14 +162,14 @@ class _SoundlistPanelState extends State<SoundlistPanel>
                 _QuickAction(
                   icon: Icons.menu_book_outlined,
                   label: 'Chương',
-                  color: const Color(0xFF26C6DA),
+                  color: TabPalette.listen.color,
                   onTap: () => _addChapterDialog(player, soundlist, path!),
                 ),
                 const SizedBox(width: 6),
                 _QuickAction(
                   icon: Icons.vertical_align_bottom,
                   label: 'Đoạn A–B',
-                  color: const Color(0xFF6C63FF),
+                  color: TabPalette.listen.color,
                   enabled: player.hasCompletedLoop,
                   onTap: () {
                     showAppGlassModalSheet(
@@ -210,13 +211,13 @@ class _SoundlistPanelState extends State<SoundlistPanel>
                   ),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: const Color(0xFF26C6DA).withValues(alpha: 0.5),
+                    color: TabPalette.listen.color.withValues(alpha: 0.5),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.auto_awesome, size: 15, color: Color(0xFF26C6DA)),
+                    Icon(Icons.auto_awesome, size: 15, color: TabPalette.listen.color),
                     SizedBox(width: 6),
                     Text(
                       'Tự tạo mục lục  ·  VAD + Whisper',
@@ -260,7 +261,7 @@ class _SoundlistPanelState extends State<SoundlistPanel>
             color: const Color(0xFF191D2E),
             child: TabBar(
               controller: _tabController,
-              indicatorColor: const Color(0xFF6C63FF),
+              indicatorColor: TabPalette.listen.color,
               indicatorWeight: 2.5,
               labelColor: Colors.white,
               unselectedLabelColor: Colors.white38,
@@ -316,7 +317,7 @@ class _SoundlistPanelState extends State<SoundlistPanel>
             child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6C63FF)),
+            style: FilledButton.styleFrom(backgroundColor: TabPalette.listen.color),
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
             child: const Text('Thêm'),
           ),
@@ -335,7 +336,7 @@ class _SoundlistPanelState extends State<SoundlistPanel>
           content: Text(context.uiText(
               '📖 Đã thêm chương "$title" tại ${SoundMark.formatTime(player.state.position)}')),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF26C6DA),
+          backgroundColor: TabPalette.listen.color,
         ),
       );
     }
@@ -492,7 +493,7 @@ class _ChapterTile extends StatelessWidget {
             color: depth == 0 ? const Color(0xFF232841) : const Color(0xFF1A1F31),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: depth == 0 ? const Color(0xFF26C6DA).withValues(alpha: 0.35) : Colors.white10,
+              color: depth == 0 ? TabPalette.listen.color.withValues(alpha: 0.35) : Colors.white10,
             ),
           ),
           child: Row(
@@ -500,7 +501,7 @@ class _ChapterTile extends StatelessWidget {
               Icon(
                 depth == 0 ? Icons.menu_book_rounded : Icons.subdirectory_arrow_right,
                 size: depth == 0 ? 17 : 14,
-                color: const Color(0xFF26C6DA).withValues(alpha: depth == 0 ? 1 : 0.7),
+                color: TabPalette.listen.color.withValues(alpha: depth == 0 ? 1 : 0.7),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -533,7 +534,7 @@ class _ChapterTile extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 6),
                   child: Text(
                     context.uiText('$childCount'),
-                    style: const TextStyle(color: Color(0xFF26C6DA), fontSize: 11.5, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: TabPalette.listen.color, fontSize: 11.5, fontWeight: FontWeight.w700),
                   ),
                 ),
             ],
@@ -546,7 +547,7 @@ class _ChapterTile extends StatelessWidget {
   Future<void> _showMenu(BuildContext context) async {
     final result = await showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -556,7 +557,7 @@ class _ChapterTile extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.edit_outlined, color: Color(0xFF26C6DA)),
+              leading: Icon(Icons.edit_outlined, color: TabPalette.listen.color),
               title: const Text('Đổi tên', style: TextStyle(color: Colors.white, fontSize: 14)),
               onTap: () => Navigator.pop(ctx, 'rename'),
             ),
@@ -566,13 +567,13 @@ class _ChapterTile extends StatelessWidget {
               onTap: () => Navigator.pop(ctx, 'child'),
             ),
             ListTile(
-              leading: const Icon(Icons.notes_outlined, color: Color(0xFFFFB300)),
+              leading: Icon(Icons.notes_outlined, color: AppColors.warning),
               title: const Text('Ghi chú', style: TextStyle(color: Colors.white, fontSize: 14)),
               onTap: () => Navigator.pop(ctx, 'note'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: Color(0xFFEF5350)),
-              title: const Text('Xóa (cả mục con)', style: TextStyle(color: Color(0xFFEF5350), fontSize: 14)),
+              leading: Icon(Icons.delete_outline, color: AppColors.danger),
+              title: const Text('Xóa (cả mục con)', style: TextStyle(color: AppColors.danger, fontSize: 14)),
               onTap: () => Navigator.pop(ctx, 'delete'),
             ),
           ],
@@ -599,7 +600,7 @@ class _ChapterTile extends StatelessWidget {
                 child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6C63FF)),
+                style: FilledButton.styleFrom(backgroundColor: TabPalette.listen.color),
                 onPressed: () => Navigator.pop(ctx, controller.text.trim()),
                 child: const Text('Lưu'),
               ),
@@ -632,7 +633,7 @@ class _ChapterTile extends StatelessWidget {
                 child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6C63FF)),
+                style: FilledButton.styleFrom(backgroundColor: TabPalette.listen.color),
                 onPressed: () => Navigator.pop(ctx, controller.text.trim()),
                 child: const Text('Thêm'),
               ),
@@ -667,7 +668,7 @@ class _ChapterTile extends StatelessWidget {
                 child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6C63FF)),
+                style: FilledButton.styleFrom(backgroundColor: TabPalette.listen.color),
                 onPressed: () => Navigator.pop(ctx, controller.text.trim()),
                 child: const Text('Lưu'),
               ),
@@ -695,7 +696,7 @@ class _ChapterTile extends StatelessWidget {
                 child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF5350)),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('Xóa'),
               ),
@@ -859,7 +860,7 @@ class _SegmentTab extends StatelessWidget {
                       child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
                     ),
                     FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF5350)),
+                      style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                       onPressed: () => Navigator.pop(ctx, true),
                       child: const Text('Xóa'),
                     ),
@@ -875,11 +876,11 @@ class _SegmentTab extends StatelessWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFF232841),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF6C63FF).withValues(alpha: 0.3)),
+                border: Border.all(color: TabPalette.listen.color.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.vertical_align_bottom, color: Color(0xFF6C63FF), size: 17),
+                  Icon(Icons.vertical_align_bottom, color: TabPalette.listen.color, size: 17),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -907,7 +908,7 @@ class _SegmentTab extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.play_circle_outline, color: Color(0xFF6C63FF), size: 20),
+                  Icon(Icons.play_circle_outline, color: TabPalette.listen.color, size: 20),
                 ],
               ),
             ),
@@ -943,11 +944,11 @@ class _SuggestionChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xFF3A2A00),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFFB300).withValues(alpha: 0.5)),
+          border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.lightbulb_outline, size: 13, color: Color(0xFFFFB300)),
+            Icon(Icons.lightbulb_outline, size: 13, color: AppColors.warning),
             const SizedBox(width: 5),
             Text(
               context.uiText('💪 Lặp ${stat.count}× · ${stat.timeLabel}'),
@@ -966,7 +967,7 @@ class _SuggestionChip extends StatelessWidget {
   Future<void> _showActions(BuildContext context) async {
     final action = await showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -984,13 +985,13 @@ class _SuggestionChip extends StatelessWidget {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.fitness_center, color: Color(0xFFEF5350)),
+              leading: Icon(Icons.fitness_center, color: AppColors.danger),
               title: const Text('Đánh dấu 💪 Khó tại đây',
                   style: TextStyle(color: Colors.white, fontSize: 14)),
               onTap: () => Navigator.pop(ctx, 'hard'),
             ),
             ListTile(
-              leading: const Icon(Icons.push_pin_outlined, color: Color(0xFFFFB300)),
+              leading: Icon(Icons.push_pin_outlined, color: AppColors.warning),
               title: const Text('Tạo điểm tại đầu đoạn',
                   style: TextStyle(color: Colors.white, fontSize: 14)),
               onTap: () => Navigator.pop(ctx, 'mark'),
@@ -1020,7 +1021,7 @@ class _SuggestionChip extends StatelessWidget {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('💪 Đã đánh dấu Khó'),
             behavior: SnackBarBehavior.floating,
-            backgroundColor: Color(0xFFEF5350),
+            backgroundColor: AppColors.danger,
           ));
         }
         break;
@@ -1196,7 +1197,7 @@ class _SearchTabState extends State<_SearchTab> {
                 children: [
                   Text(
                     SoundMark.formatTime(line.start),
-                    style: const TextStyle(color: Color(0xFF26C6DA), fontSize: 11.5, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: TabPalette.listen.color, fontSize: 11.5, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(width: 8),
                   Expanded(

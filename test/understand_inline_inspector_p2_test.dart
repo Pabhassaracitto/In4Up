@@ -347,11 +347,31 @@ void main() {
               value: memoryController,
             ),
           ],
-          child: const MaterialApp(home: Scaffold(body: UnderstandModeScreen())),
+          child: const MaterialApp(
+            home: Scaffold(
+              extendBody: true,
+              bottomNavigationBar: SizedBox(
+                key: Key('test-understand-bottom-nav'),
+                height: 88,
+              ),
+              body: UnderstandModeScreen(),
+            ),
+          ),
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
+
+      final syncNavTop = tester
+          .getTopLeft(find.byKey(const Key('test-understand-bottom-nav')))
+          .dy;
+      final barRect =
+          tester.getRect(find.byKey(const Key('understand-studio-5slot-bar')));
+      expect(
+        barRect.bottom,
+        lessThanOrEqualTo(syncNavTop),
+        reason: 'Thanh 5 nút đáy Tab Hiểu không được lặn dưới bottom nav',
+      );
 
       // Chạm vào dòng đang phát (line 1 @ 5s) mở ngay ngăn Giải phẫu câu tại chỗ.
       await tester.tap(find.byKey(const ValueKey('karaoke-line-1')));
@@ -361,6 +381,13 @@ void main() {
       expect(
         find.byKey(const Key('understand-inline-inspector')),
         findsOneWidget,
+      );
+      final syncInspectorRect =
+          tester.getRect(find.byKey(const Key('understand-inline-inspector')));
+      expect(
+        syncInspectorRect.bottom,
+        lessThanOrEqualTo(syncNavTop),
+        reason: 'InlineSentenceInspector không được tràn xuống dưới bottom nav',
       );
 
       // 1. Ngăn «Từ & Cụm»: chạm từ đầu tiên "Mindfulness" → hiện nghĩa + IPA → Gieo vào Vườn Nhớ kèm clip [5s..11s].
@@ -455,7 +482,16 @@ void main() {
               value: memoryController,
             ),
           ],
-          child: const MaterialApp(home: Scaffold(body: UnderstandModeScreen())),
+          child: const MaterialApp(
+            home: Scaffold(
+              extendBody: true,
+              bottomNavigationBar: SizedBox(
+                key: Key('test-textonly-bottom-nav'),
+                height: 88,
+              ),
+              body: UnderstandModeScreen(),
+            ),
+          ),
         ),
       );
       await tester.pump();
@@ -470,6 +506,16 @@ void main() {
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+      final textNavTop = tester
+          .getTopLeft(find.byKey(const Key('test-textonly-bottom-nav')))
+          .dy;
+      final textInspectorRect =
+          tester.getRect(find.byKey(const Key('understand-inline-inspector')));
+      expect(
+        textInspectorRect.bottom,
+        lessThanOrEqualTo(textNavTop),
+        reason: 'Ngăn Giải phẫu câu ở Text-only phải nằm trọn phía trên thanh nav',
+      );
 
       await tester.ensureVisible(
         find.byKey(const Key('understand-inspector-plant-sentence')),

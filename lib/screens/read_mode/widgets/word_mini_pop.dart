@@ -24,6 +24,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
@@ -46,7 +47,7 @@ import '../../../services/ipa_resolver.dart';
 import '../services/word_pop_layout.dart';
 import '../services/dictionary_phrase_candidates.dart';
 import '../sheets/word_actions_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Key của "rèm" (kéo lên để bung thông tin đầy đủ).
 const Key wordMiniPopCurtainKey = Key('word_mini_pop_curtain');
 
@@ -536,7 +537,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
     showDialog<void>(
       context: dialogCtx,
       builder: (ctx) => Dialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -591,7 +592,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.surfaceModal,
+              color: AppSurfaceTone.modal,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
               boxShadow: const [
@@ -940,7 +941,7 @@ class _MiniIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color =
-        subtle ? Colors.white54 : const Color(0xFF2196F3);
+        subtle ? Colors.white54 : TabPalette.read.color;
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -990,12 +991,12 @@ class _MiniActionButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF4CAF50).withValues(alpha: 0.18)
+                ? AppColors.success.withValues(alpha: 0.18)
                 : Colors.white.withValues(alpha: 0.07),
             borderRadius: BorderRadius.circular(9),
             border: Border.all(
               color: active
-                  ? const Color(0xFF4CAF50).withValues(alpha: 0.4)
+                  ? AppColors.success.withValues(alpha: 0.4)
                   : Colors.white.withValues(alpha: 0.08),
             ),
           ),

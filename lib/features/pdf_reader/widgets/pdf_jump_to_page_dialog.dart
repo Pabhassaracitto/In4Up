@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 /// Trả kết quả CHỈ sau khi dialog route đã reverse-animation xong và overlay
@@ -89,7 +90,7 @@ class _PdfJumpToPageDialogState extends State<PdfJumpToPageDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       title: Text(
         context.uiText('Tới trang'),
         style: const TextStyle(color: Colors.white, fontSize: 16),

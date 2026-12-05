@@ -40,6 +40,7 @@ import '../../core/language/app_ui_translations.dart';
 import '../ocr/ocr_block.dart';
 import '../ocr/ocr_service.dart';
 import '../translation/engines/translation_engine.dart';
+import '../tts/language_detector.dart';
 import '../translation/translation_link_guard.dart';
 import '../translation/translation_service.dart';
 import 'screen_translate_geometry.dart';
@@ -82,6 +83,39 @@ typedef ScreenProgressReporter = void Function(
   int done,
   int total,
 );
+
+/// S1 — đẩy tập khối ĐÃ dịch xong để native vẽ overlay DẦN (throttle trong
+/// controller). [blocks] đã qua layout; [done]/[total] để native/log đối chiếu.
+typedef ScreenPartialBlocksReporter = void Function(
+  List<ScreenBlock> blocks,
+  int done,
+  int total,
+);
+
+/// S4 — nhận diện ngôn ngữ nguồn MỘT LẦN cho cả lượt (mẫu gộp các khối).
+/// Trả mã dịch ('EN', 'VI', …) hoặc null nếu không nhận diện được.
+typedef ScreenFrameSourceIdentifier = Future<String?> Function(String sample);
+
+/// S4 — mã nguồn cho MỘT khối khi lượt đã nhận diện khung ([frameSourceCode]).
+///
+/// - Lượt có ngôn ngữ nguồn CỐ ĐỊNH ⇒ dùng nguyên (hành vi cũ, không đổi).
+/// - AUTO + heuristic (sync, rẻ) CÙNG khung ⇒ dùng mã khung: bỏ được N lần
+///   gọi ML Kit/platform per-block.
+/// - AUTO + heuristic LỆCH khung ⇒ trả AUTO để per-block refine làm đúng
+///   (màn hình lẫn lộn: khối ngoại ngữ hiếm vẫn được nhận diện riêng).
+String effectiveBlockSource({
+  required String configuredSource,
+  required String heuristicCode,
+  required String? frameSourceCode,
+}) {
+  if (configuredSource != kScreenTranslateAutoSource) return configuredSource;
+  if (frameSourceCode == null || frameSourceCode.isEmpty) {
+    return kScreenTranslateAutoSource;
+  }
+  return heuristicCode == frameSourceCode
+      ? frameSourceCode
+      : kScreenTranslateAutoSource;
+}
 
 /// Cổng chống spam: mỗi lần bấm bong bóng mới chụp một lần, và hai lần bấm
 /// quá gần nhau thì bỏ lần sau.
@@ -137,10 +171,13 @@ const int kScreenTranslateMaxBlocks = 32;
 
 /// Số request dịch chạy SONG SONG trong một lượt.
 ///
-/// 3 là điểm cân bằng: 32 khối chia 3 luồng ⇒ nhanh hơn ~3 lần so với tuần
-/// tự, nhưng vẫn đủ thấp để Google Free/MyMemory không trả 429 (các engine
-/// này giới hạn theo IP). Đừng nâng lên "cho nhanh" mà không thử rate limit.
-const int kScreenTranslateConcurrency = 3;
+/// History: 1 (tuần tự, 10–30s) → 3 (XLAT-SCR-005) → **6** (2026-11-29, owner
+/// chọn đợt "tăng tốc + vẽ dần"): phase dịch là HTTP-bound nên 6 luồng gần
+/// như nhân đôi tốc độ so với 3 (32 khối ≈ 6 vòng thay vì 11). Rủi ro 429 của
+/// Google Free/MyMemory theo IP đã có sẵn lưới an toàn: engine chain tự thử
+/// engine kế khi bị rate-limit, và khối trùng nội dung vẫn gộp 1 request.
+/// Không đụng trần [kScreenTranslateMaxBlocks].
+const int kScreenTranslateConcurrency = 6;
 
 /// Ngôn ngữ nguồn mặc định: để engine tự nhận diện.
 const String kScreenTranslateAutoSource = 'AUTO';
@@ -210,6 +247,9 @@ class ScreenTranslateController {
     ScreenBlockTranslator? translator,
     CaptureGate? gate,
     ScreenProgressReporter? onProgress,
+    ScreenPartialBlocksReporter? onPartialBlocks,
+    ScreenFrameSourceIdentifier? identifySource,
+    Duration partialInterval = const Duration(milliseconds: 250),
     int maxBlocks = kScreenTranslateMaxBlocks,
     int concurrency = kScreenTranslateConcurrency,
     String localeCode = 'vi',
@@ -219,6 +259,10 @@ class ScreenTranslateController {
         _translator = translator,
         _gate = gate ?? CaptureGate(),
         _onProgress = onProgress,
+        _onPartialBlocks = onPartialBlocks,
+        _identifySource = identifySource ?? _defaultIdentifySource,
+        _identifySourceProvided = identifySource != null,
+        _partialInterval = partialInterval,
         _maxBlocks = maxBlocks,
         _concurrency = concurrency,
         _localeCode = localeCode,
@@ -233,6 +277,26 @@ class ScreenTranslateController {
 
   final CaptureGate _gate;
   final ScreenProgressReporter? _onProgress;
+
+  /// S1 — push kết quả dịch dần (null = tắt, đa số test không cần).
+  final ScreenPartialBlocksReporter? _onPartialBlocks;
+
+  /// S4 — nhận diện nguồn khung; bơm được khi test.
+  final ScreenFrameSourceIdentifier _identifySource;
+
+  /// true = test bơm hàm nhận diện (kể cả khi translator cũng được bơm).
+  /// false + translator được bơm ⇒ BỎ qua nhận diện (translator bơm không đọc
+  /// source; đụng pipeline thật trong test chỉ mang rủi ro channel).
+  final bool _identifySourceProvided;
+
+  /// Nhận diện khung có chạy trong lượt này không (xem [_identifySourceProvided]).
+  bool get _shouldIdentifyFrame =>
+      _sourceLanguage == kScreenTranslateAutoSource &&
+      (_identifySourceProvided || _translator == null);
+
+  /// S1 — giãn cách tối thiểu giữa hai lần push (chống redraw32 lần liên tiếp).
+  final Duration _partialInterval;
+  DateTime? _lastPartialAt;
   final int _maxBlocks;
 
   /// Gói user CHỦ ĐỘNG loại trừ (bàn phím, app ngân hàng, …). Tập mặc định
@@ -284,6 +348,13 @@ class ScreenTranslateController {
       width: width,
       height: height,
     );
+  }
+
+  /// S4 — nhận diện nguồn khung bằng pipeline thật (1 lần/lượt thay vì mỗi
+  /// khối). Host VM: `AutoLanguageIdentifier` tự bỏ qua ML Kit ⇒ heuristic.
+  static Future<String?> _defaultIdentifySource(String sample) async {
+    final language = await TranslationService().identifySourceLanguage(sample);
+    return language.translationCode;
   }
 
   /// Dịch một khối bằng pipeline thật (hoặc engine bơm vào khi test).
@@ -435,6 +506,50 @@ class ScreenTranslateController {
     var anyTranslated = false;
     var doneCount = 0;
 
+    // S4 — lượt "Dịch tiếp" cũng nhận diện nguồn MỘT LẦN cho cả batch.
+    String? frameSource;
+    if (_shouldIdentifyFrame) {
+      try {
+        final sample = StringBuffer();
+        for (final pending in batch) {
+          if (sample.length >= 600) break;
+          sample
+            ..write(pending.text)
+            ..write('\n');
+        }
+        frameSource = await _identifySource(sample.toString());
+      } catch (e) {
+        debugPrint('⚠️ screen translate nhận diện nguồn khung (pending): $e');
+        frameSource = null;
+      }
+    }
+
+    final out = List<ScreenBlock?>.filled(batch.length, null);
+
+    // S1 — push dần (batch pending đã ở toạ độ màn hình ⇒ KHÔNG layout lại).
+    var lastPushedDone = 0;
+    _lastPartialAt = null;
+    void maybePushPartial() {
+      final reporter = _onPartialBlocks;
+      if (reporter == null) return;
+      if (doneCount <= lastPushedDone) return;
+      final now = DateTime.now();
+      final last = _lastPartialAt;
+      if (last != null && now.difference(last) < _partialInterval) return;
+      final current = <ScreenBlock>[
+        for (final block in out)
+          if (block != null) block,
+      ];
+      if (!current.any((block) => block.hasTranslation)) return;
+      _lastPartialAt = now;
+      lastPushedDone = doneCount;
+      try {
+        reporter(current, doneCount, batch.length);
+      } catch (e) {
+        debugPrint('⚠️ screen translate onPartialBlocks (pending): $e');
+      }
+    }
+
     _report(
       ScreenTranslateStage.translating,
       done: 0,
@@ -446,11 +561,19 @@ class ScreenTranslateController {
       final key = text.trim();
       return inflight.putIfAbsent(
         key,
-        () => _translateBlock(key, target, _sourceLanguage),
+        () => _translateBlock(
+          key,
+          target,
+          effectiveBlockSource(
+            configuredSource: _sourceLanguage,
+            heuristicCode: LanguageDetector.detectLanguage(key)
+                .translationCode,
+            frameSourceCode: frameSource,
+          ),
+        ),
       );
     }
 
-    final out = List<ScreenBlock?>.filled(batch.length, null);
     Future<void> runOne(int index) async {
       final pending = batch[index];
       var translation = '';
@@ -480,6 +603,7 @@ class ScreenTranslateController {
         total: batch.length,
         force: doneCount >= batch.length,
       );
+      maybePushPartial();
     }
 
     var next = 0;
@@ -776,6 +900,26 @@ class ScreenTranslateController {
       );
     }
 
+    // S4 — nhận diện ngôn ngữ nguồn MỘT LẦN cho cả lượt (mẫu gộp các khối).
+    // Trước đây mỗi khối tự gọi ML Kit detect (~10–50ms/khối, có khối timeout
+    // 900ms) — N lần channel cho một màn hình gần như cùng một ngôn ngữ.
+    String? frameSource;
+    if (_shouldIdentifyFrame) {
+      try {
+        final sample = StringBuffer();
+        for (final index in translatable) {
+          if (sample.length >= 600) break;
+          sample
+            ..write(reflowOcrText(selected[index].text))
+            ..write('\n');
+        }
+        frameSource = await _identifySource(sample.toString());
+      } catch (e) {
+        debugPrint('⚠️ screen translate nhận diện nguồn khung: $e');
+        frameSource = null;
+      }
+    }
+
     final out = List<ScreenBlock?>.filled(selected.length, null);
 
     // Khối KHÔNG có chữ cái (giờ, số, icon, ký hiệu) vẫn phải có mặt trong
@@ -804,6 +948,40 @@ class ScreenTranslateController {
     var anyTranslated = false;
     var doneCount = 0;
 
+    // S1 — push kết quả DẦN: tập khối đã xong + layout hiện hành, throttle
+    // [_partialInterval]. Bản cuối vẫn do `onFrame` trả về (draw chính thức).
+    var lastPushedDone = 0;
+    _lastPartialAt = null;
+    void maybePushPartial() {
+      final reporter = _onPartialBlocks;
+      if (reporter == null) return;
+      if (doneCount <= lastPushedDone) return;
+      final now = DateTime.now();
+      final last = _lastPartialAt;
+      if (last != null && now.difference(last) < _partialInterval) return;
+      final current = <ScreenBlock>[
+        for (final block in out)
+          if (block != null) block,
+      ];
+      // Chưa có bản dịch nào ⇒ không push (native sẽ coi là không có gì vẽ).
+      if (!current.any((block) => block.hasTranslation)) return;
+      final laid = layoutTranslatedBlocks(
+        current,
+        screenWidth: geometry.screenWidth,
+        screenHeight: geometry.screenHeight,
+        devicePixelRatio: geometry.devicePixelRatio,
+        fontScale: geometry.fontScale,
+      );
+      _lastPartialAt = now;
+      lastPushedDone = doneCount;
+      try {
+        reporter(laid, doneCount, translatable.length);
+      } catch (e) {
+        // Vẽ dần là trang trí — không được làm hỏng lượt dịch.
+        debugPrint('⚠️ screen translate onPartialBlocks: $e');
+      }
+    }
+
     // Gộp khối TRÙNG nội dung: một màn hình hay lặp nhãn ("Settings", "OK",
     // tên menu) — dịch 1 lần rồi dùng lại. Không chỉ nhanh hơn mà còn tránh
     // bị engine online rate-limit vì gửi cùng một câu 5 lần.
@@ -812,7 +990,18 @@ class ScreenTranslateController {
       final key = text.trim();
       return inflight.putIfAbsent(
         key,
-        () => _translateBlock(key, target, _sourceLanguage),
+        () => _translateBlock(
+          key,
+          target,
+          // S4: mã khung khi heuristic đồng ý (bỏ ML Kit per-block); lệch ⇒
+          // AUTO để refine riêng — xem [effectiveBlockSource].
+          effectiveBlockSource(
+            configuredSource: _sourceLanguage,
+            heuristicCode: LanguageDetector.detectLanguage(key)
+                .translationCode,
+            frameSourceCode: frameSource,
+          ),
+        ),
       );
     }
 
@@ -857,6 +1046,7 @@ class ScreenTranslateController {
         total: translatable.length,
         force: doneCount >= translatable.length,
       );
+      maybePushPartial();
     }
 
     _report(

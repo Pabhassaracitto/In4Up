@@ -7,7 +7,7 @@ import 'package:in4up_stt/stt_lrc_converter.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import 'karaoke_lyrics_line.dart';
-
+import '../core/theme/app_colors.dart';
 /// Virtualized lyrics shared by Listen and Understand. Scroll by item index
 /// and measured visibility, not a guessed fixed height: lines can wrap, have
 /// translations, and change height with text scale or panel resizing.
@@ -249,12 +249,12 @@ class _KaraokeTranscriptViewState extends State<KaraokeTranscriptView> {
                   ),
                   decoration: BoxDecoration(
                     color: active
-                        ? const Color(0xFF6C63FF).withValues(alpha: .15)
+                        ? AppColors.jade.withValues(alpha: .15)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(widget.compact ? 10 : 8),
                     border: widget.compact && active
                         ? Border.all(
-                            color: const Color(0xFF6C63FF).withValues(alpha: .25),
+                            color: AppColors.jade.withValues(alpha: .25),
                           )
                         : null,
                   ),

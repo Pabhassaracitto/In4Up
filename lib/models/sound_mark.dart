@@ -5,6 +5,7 @@
 // Đây là đơn vị nhỏ nhất của Âm mục — tương đương "đánh dấu trang" trong sách.
 
 import 'package:flutter/material.dart';
+import '../core/theme/app_colors.dart';
 
 enum SoundMarkKind {
   important, // ⭐ Quan trọng
@@ -53,9 +54,9 @@ extension SoundMarkKindX on SoundMarkKind {
   Color get color {
     switch (this) {
       case SoundMarkKind.important:
-        return const Color(0xFFFFB300); // vàng hổ phách
+        return AppColors.warning; // vàng hổ phách
       case SoundMarkKind.hard:
-        return const Color(0xFFEF5350); // đỏ
+        return AppColors.danger; // đỏ
       case SoundMarkKind.question:
         return const Color(0xFF42A5F5); // xanh dương
       case SoundMarkKind.favorite:

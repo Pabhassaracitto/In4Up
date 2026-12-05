@@ -28,6 +28,10 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- PSRC-VIENEU-RENDER · ADR-0083: «Tạo bản đọc» VieNeu chạy lâu ⇒ FGS
+         `mediaProcessing` (Android 15+) / `dataSync` (Android 10–14). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -275,6 +279,14 @@
                 android:value="Floating screen-translate bubble kept alive while the user browses other apps" />
         </service>
 
+        <!-- PSRC-VIENEU-RENDER · ADR-0083 — giữ tiến trình sống khi tạo bản
+             đọc VieNeu (tổng hợp chạy trong engine Flutter; service chỉ hiện
+             tiến độ + nút Huỷ). Không exported. -->
+        <service
+            android:name="com.in4up.tts.VieneuRenderService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|mediaProcessing" />
+
         <!-- Explicitly enabled, non-exported lookup bubble; no screen capture. -->
         <service
             android:name="com.in4up.dictionary.DictionaryBubbleService"
@@ -393,5 +405,17 @@
              Kit nằm trong Play services — thiếu là lỗi ném ở luồng native).
              KHÔNG xin quyền CAMERA: máy quét dùng camera của Play services. -->
         <package android:name="com.google.android.gms" />
+        <!-- WEB-AUTH-HANDOFF-001: Tab Web mở trang cần đăng nhập Google/Firebase
+             bằng Chrome Custom Tabs (url_launcher LaunchMode.inAppBrowserView).
+             Android 11+ cần khai báo để thấy dịch vụ Custom Tabs; thiếu thì
+             url_launcher lùi về WebView riêng — tái hiện lỗi "missing initial
+             state". Intent VIEW https để lùi về trình duyệt ngoài. -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 </manifest>

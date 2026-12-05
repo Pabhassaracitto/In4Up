@@ -1,0 +1,65 @@
+name: VieNeu render Android native
+
+# PSRC-VIENEU-RENDER · ADR-0083 — biên dịch thật foreground service + plugin
+# «Tạo bản đọc» bằng kotlinc với android.jar (API 36) và stub kênh Flutter,
+# để lỗi Kotlin lộ ngay ở PR thay vì chỉ khi build APK.
+
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'android/app/src/main/kotlin/com/in4up/tts/**'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - '.github/workflows/vieneu-render-android.yml'
+  pull_request:
+    paths:
+      - 'android/app/src/main/kotlin/com/in4up/tts/**'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - '.github/workflows/vieneu-render-android.yml'
+  workflow_dispatch:
+
+jobs:
+  vieneu-render-kotlin-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android API and Kotlin compiler
+        run: |
+          if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
+            sdkmanager 'platforms;android-36'
+          fi
+          if ! command -v kotlinc >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y kotlin
+          fi
+      - name: Compile VieNeu render service + plugin
+        run: |
+          cat > "$RUNNER_TEMP/FlutterChannels.kt" <<'KOTLIN'
+          package io.flutter.plugin.common
+          interface BinaryMessenger
+          class MethodCall(val method: String) { fun <T> argument(key: String): T? = null }
+          class MethodChannel(m: BinaryMessenger, name: String) {
+            interface Result { fun success(value: Any?); fun notImplemented() }
+            fun setMethodCallHandler(handler: ((MethodCall, Result) -> Unit)?) {}
+            fun invokeMethod(method: String, arguments: Any?) {}
+          }
+          KOTLIN
+          set +e
+          kotlinc -classpath "$ANDROID_HOME/platforms/android-36/android.jar" \
+            "$RUNNER_TEMP/FlutterChannels.kt" \
+            android/app/src/main/kotlin/com/in4up/tts/VieneuRenderService.kt \
+            android/app/src/main/kotlin/com/in4up/tts/VieneuRenderPlugin.kt \
+            -d "$RUNNER_TEMP/vieneu-render.jar" > "$RUNNER_TEMP/vieneu-render-kotlin.log" 2>&1
+          result=$?
+          cat "$RUNNER_TEMP/vieneu-render-kotlin.log"
+          if [ "$result" -ne 0 ]; then
+            while IFS= read -r line; do
+              echo "::error title=VieNeu render Kotlin compile::$line"
+            done < "$RUNNER_TEMP/vieneu-render-kotlin.log"
+          fi
+          exit "$result"

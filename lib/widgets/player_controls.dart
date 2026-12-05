@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/playback_state.dart';
 import '../providers/player_provider.dart';
-
+import '../core/theme/app_colors.dart';
 class PlayerControls extends StatelessWidget {
   const PlayerControls({super.key});
 
@@ -105,14 +105,14 @@ class PlayerControls extends StatelessWidget {
       height: 80,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF6C63FF), Color(0xFF5A52D5)],
+          colors: [AppColors.jade, Color(0xFF5A52D5)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: Color(0xFF6C63FF).withValues(alpha: 0.4),
+            color: AppColors.jade.withValues(alpha: 0.4),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),

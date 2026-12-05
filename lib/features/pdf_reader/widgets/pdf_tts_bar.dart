@@ -17,6 +17,7 @@ import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../../mascot/mascot_bubble_visibility.dart';
 import '../../mascot/lipsync/services/mascot_lip_sync_settings.dart';
@@ -25,7 +26,7 @@ import '../../ocr/ocr_service.dart';
 import '../pdf_reader_controller.dart';
 import '../services/reader_speed.dart';
 import 'pdf_ocr_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class PdfTtsBar extends StatelessWidget {
   final PdfReaderController controller;
   final VoidCallback? onUserInteraction;
@@ -56,7 +57,7 @@ class PdfTtsBar extends StatelessWidget {
         bottom: MediaQuery.of(context).padding.bottom + 8,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           top: BorderSide(color: AppColors.borderSubtle),
         ),
@@ -101,7 +102,7 @@ class PdfTtsBar extends StatelessWidget {
                     minHeight: 3,
                     backgroundColor: Colors.white12,
                     valueColor:
-                        const AlwaysStoppedAnimation(Color(0xFF2196F3)),
+                        AlwaysStoppedAnimation(TabPalette.read.color),
                   ),
                 ),
               ],
@@ -167,11 +168,11 @@ class PdfTtsBar extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: playing
-                    ? const Color(0xFF2196F3)
-                    : (paused ? const Color(0xFFFFB300) : const Color(0xFF2196F3)),
+                    ? TabPalette.read.color
+                    : (paused ? AppColors.warning : TabPalette.read.color),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF2196F3)
+                    color: TabPalette.read.color
                         .withValues(alpha: playing ? 0.35 : 0.2),
                     blurRadius: 12,
                     spreadRadius: 1,
@@ -387,12 +388,12 @@ class _BarBtn extends StatelessWidget {
           height: 34,
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF2196F3).withValues(alpha: 0.18)
+                ? TabPalette.read.color.withValues(alpha: 0.18)
                 : Colors.white.withValues(alpha: onTap != null ? 0.07 : 0.03),
             borderRadius: BorderRadius.circular(9),
             border: active
                 ? Border.all(
-                    color: const Color(0xFF2196F3).withValues(alpha: 0.4))
+                    color: TabPalette.read.color.withValues(alpha: 0.4))
                 : null,
           ),
           child: Icon(
@@ -415,7 +416,7 @@ class TtsSpeedPickerSheet {
       showAppGlassModalSheet<void>(
       context: context,
       useSafeArea: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
@@ -455,7 +456,7 @@ class TtsSpeedPickerSheet {
                           horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
                         color: selected
-                            ? const Color(0xFF2196F3)
+                            ? TabPalette.read.color
                             : Colors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
                       ),

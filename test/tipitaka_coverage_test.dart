@@ -251,6 +251,47 @@ void main() {
       expect(reader, contains('onRateWord!(token, language)'));
     });
 
+    // TPI-LEARN-002 F8 — (a) màu độ khó cho MỌI ngôn ngữ: wordStore +
+    // fadeKnownWords nối cả 3 khối (Pāli/bản dịch/EN) nên từ đã chấm ở tab
+    // Đọc/wordlist hiện màu trong reader và chạm để chấm tại chỗ; (b) TTS
+    // barrier — speak() trả về khi âm mới bắt đầu (play() bất đồng bộ) nên
+    // phải chờ xong rồi mới lệnh kế, nếu không "chưa đọc hết đoạn đã nhảy
+    // sang câu khác".
+    test('F8: wordStore cả 3 khối + TTS barrier sau mỗi speak', () {
+      // Đúng 3 khối _TextBlock trong _SectionBlock nhận wordStore.
+      expect('wordStore: wordStore,'.allMatches(reader).length, 3);
+      // fadeKnownWords tới cả bản dịch/EN (3 khối + renderer _WordDifficulty).
+      expect('fadeKnownWords: fadeKnownWords,'.allMatches(reader).length,
+          greaterThanOrEqualTo(4));
+      // Barrier ở nhánh karaoke, nhánh đọc trọn chunk, và vòng ôn từ khó.
+      expect('await _tts.awaitLineFinished()'.allMatches(reader).length,
+          greaterThanOrEqualTo(3));
+      // Barrier công khai trên TtsService (reader không gọi hàm private).
+      final tts = File('lib/features/tts/tts_service.dart').readAsStringSync();
+      expect(tts, contains('Future<void> awaitLineFinished()'));
+      // Copy cài đặt nói rõ mọi ngôn ngữ (không còn "Pāli-only").
+      expect(reader, contains("uiText('Hiện màu độ khó mọi ngôn ngữ')"));
+      expect(
+        reader,
+        contains(
+          "uiText('Nhấn vào một từ (Pāli/bản dịch/English) để đánh giá — đồng bộ tab Đọc và wordlist.')",
+        ),
+      );
+      // Catalog i18n có key mới (rule #5: en/hi/zh/zh_TW/si).
+      final overrides = File('lib/core/language/priority_ui_overrides.dart')
+          .readAsStringSync();
+      expect(
+        overrides,
+        contains("'Hiện màu độ khó mọi ngôn ngữ':"),
+      );
+      expect(
+        overrides,
+        contains(
+          "'Nhấn vào một từ (Pāli/bản dịch/English) để đánh giá — đồng bộ tab Đọc và wordlist.':",
+        ),
+      );
+    });
+
     test('store có ratingsForBook cho ôn từ khó', () {
       expect(store, contains('Map<String, DifficultyLevel> ratingsForBook('));
     });

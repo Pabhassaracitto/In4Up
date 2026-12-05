@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:in4up/l10n/app_localizations.dart';
-
+import '../core/theme/app_colors.dart';
 /// Phân loại thực thể từ vựng theo cấp bậc:
 ///   Sentence ⊃ Phrase ⊃ Word
 enum VocabularyType {
@@ -36,29 +36,35 @@ enum VocabularyType {
     }
   }
 
+  /// Màu theo ĐỘ DÀI ĐƠN VỊ — một dãy liên tục, không phải bốn màu rời.
+  ///
+  /// GLASS-TAB-001: trước đây bốn bậc dùng bốn màu không liên quan
+  /// (`#4CAF50` xanh lá · jade · `#FF9800` cam · `#9C27B0` tím). Đọc ra như
+  /// bốn thương hiệu khác nhau, và tím cuối dãy trùng vùng tab Nghe.
+  /// Nay: lạnh → ấm theo độ dài, cùng chroma, dùng lại màu cấp 3 đã đo.
   Color get color {
     switch (this) {
       case VocabularyType.word:
-        return const Color(0xFF4CAF50);
+        return AppColors.jade; // ngắn nhất — chất Sara
       case VocabularyType.phrase:
-        return const Color(0xFF2196F3);
+        return AppColors.success; // lam ngọc
       case VocabularyType.sentence:
-        return const Color(0xFFFF9800);
+        return AppColors.categoryVideo; // cam đất
       case VocabularyType.paragraph:
-        return const Color(0xFF9C27B0);
+        return AppColors.categoryGrammar; // hồng san hô
     }
   }
 
   Color get bgColor {
     switch (this) {
       case VocabularyType.word:
-        return const Color(0xFF4CAF50).withValues(alpha: 0.12);
+        return AppColors.jade.withValues(alpha: 0.12);
       case VocabularyType.phrase:
-        return const Color(0xFF2196F3).withValues(alpha: 0.12);
+        return AppColors.success.withValues(alpha: 0.12);
       case VocabularyType.sentence:
-        return const Color(0xFFFF9800).withValues(alpha: 0.12);
+        return AppColors.categoryVideo.withValues(alpha: 0.12);
       case VocabularyType.paragraph:
-        return const Color(0xFF9C27B0).withValues(alpha: 0.12);
+        return AppColors.categoryGrammar.withValues(alpha: 0.12);
     }
   }
 

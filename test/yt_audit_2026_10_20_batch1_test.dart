@@ -111,7 +111,7 @@ void main() {
             'trợ đầy đủ.',
       );
       expect(
-        player.contains('Shadow(color: Color(0xFFFFC107), blurRadius: 7)'),
+        player.contains('Shadow(color: AppColors.warning, blurRadius: 7)'),
         isTrue,
         reason: '2 lớp bóng mờ cùng màu ⇒ chữ thành vệt mờ.',
       );

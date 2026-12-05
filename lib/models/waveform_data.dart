@@ -2,6 +2,7 @@
 // Import duy nhất cho WaveformProvider + RollingWaveformPainter + Controller
 
 import 'package:flutter/material.dart';
+import '../core/theme/app_colors.dart';
 
 class LoopRegion {
   final Duration start;
@@ -11,7 +12,7 @@ class LoopRegion {
   LoopRegion({
     required this.start,
     required this.end,
-    this.color = const Color(0xFF4CAF50),
+    this.color = AppColors.success,
   });
 
   bool contains(Duration position) {

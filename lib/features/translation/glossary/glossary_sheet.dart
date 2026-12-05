@@ -11,17 +11,18 @@ import 'dart:async';
 
 import '../../../core/language/localized_material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'glossary_store.dart';
 import 'translation_glossary.dart';
 
 /// Mở bottom sheet quản lý glossary.
 Future<void> showGlossarySheet(
   BuildContext context, {
-  Color accentColor = const Color(0xFF6C63FF),
+  Color accentColor = AppColors.jade,
 }) {
   return showAppGlassModalSheet<void>(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
@@ -256,7 +257,7 @@ class _GlossarySheetState extends State<GlossarySheet> {
       {GlossaryEntry? entry}) async {
     await showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -381,7 +382,7 @@ class _GlossaryEditorSheetState extends State<_GlossaryEditorSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: Text(
           context.uiText('Xóa thuật ngữ này?'),
           style: const TextStyle(color: Colors.white),

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../models/word_entry.dart';
+import '../core/theme/app_colors.dart';
 
 class SkillTriangle extends StatelessWidget {
   final WordEntry word;
@@ -109,7 +110,7 @@ class _TrianglePainter extends CustomPainter {
     final dotColors = [
       const Color(0xFF42A5F5),
       const Color(0xFF66BB6A),
-      const Color(0xFFEF5350),
+      AppColors.danger,
     ];
     for (int i = 0; i < 3; i++) {
       canvas.drawCircle(
@@ -146,9 +147,9 @@ class _TrianglePainter extends CustomPainter {
 
   Color _getAreaColor() {
     final avg = (understand + listen + read) / 3;
-    if (avg > 0.7) return const Color(0xFFFFD54F);
+    if (avg > 0.7) return AppColors.warning;
     if (avg > 0.4) return const Color(0xFF42A5F5);
-    return const Color(0xFFEF5350);
+    return AppColors.danger;
   }
 
   @override

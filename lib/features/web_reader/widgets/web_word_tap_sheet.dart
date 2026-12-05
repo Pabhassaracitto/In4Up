@@ -1,4 +1,5 @@
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
@@ -13,7 +14,7 @@ import '../../../widgets/unified_knowledge_sheet.dart';
 import '../../../widgets/vocab_entry_meta.dart';
 import '../../../widgets/vocab_quick_save_sheet.dart';
 import '../web_reader_controller.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Bottom sheet hiện khi tap vào từ trong Web Reader
 class WebWordTapSheet extends StatelessWidget {
   final String word;
@@ -33,8 +34,6 @@ class WebWordTapSheet extends StatelessWidget {
     String? existingMeaning,
     String? existingPhonetic,
     String? existingExample,
-    VocabularyProvider provider,
-    String? existingId,
   ) async {
     final sourceContext = controller.suggestedExampleForWord();
     final details = await VocabQuickSaveSheet.show(
@@ -60,15 +59,8 @@ class WebWordTapSheet extends StatelessWidget {
       meaningOverride: details.meaning,
       phoneticOverride: details.phonetic,
       exampleOverride: details.example,
+      canonicalText: details.canonicalText,
     );
-    if (existingId != null) {
-      provider.updateWord(
-        existingId,
-        meaning: details.meaning,
-        phonetic: details.phonetic.trim(),
-        example: details.example,
-      );
-    }
     final message = context.uiText(added
         ? '📚 Đã thêm "$cleanWord" vào WordList'
         : '📚 Đã bổ sung ngữ cảnh cho "$cleanWord" trong WordList');
@@ -92,7 +84,7 @@ class WebWordTapSheet extends StatelessWidget {
   ) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -111,7 +103,7 @@ class WebWordTapSheet extends StatelessWidget {
 
     return Consumer<VocabularyProvider>(
       builder: (context, provider, _) {
-        final existing = provider.findByWord(cleanWord);
+        final existing = provider.resolveSurfaceForm(cleanWord);
         return Padding(
           padding: EdgeInsets.only(
             left: 20,
@@ -193,12 +185,12 @@ class WebWordTapSheet extends StatelessWidget {
                   height: 44,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color(0xFF2196F3).withValues(alpha: 0.15),
+                    color: TabPalette.read.color.withValues(alpha: 0.15),
                     border: Border.all(
-                        color: Color(0xFF2196F3).withValues(alpha: 0.3)),
+                        color: TabPalette.read.color.withValues(alpha: 0.3)),
                   ),
-                  child: const Icon(Icons.volume_up_rounded,
-                      color: Color(0xFF2196F3), size: 20),
+                  child: Icon(Icons.volume_up_rounded,
+                      color: TabPalette.read.color, size: 20),
                 ),
               ),
             ],
@@ -316,7 +308,7 @@ class WebWordTapSheet extends StatelessWidget {
               runSpacing: 6,
               children: [
                 if (analyzed?.isSaved == true)
-                  const _Tag(label: 'Đã lưu', color: Color(0xFF4CAF50)),
+                  const _Tag(label: 'Đã lưu', color: AppColors.success),
                 if (analyzed?.hasSavedNotes == true)
                   const _Tag(label: 'Có ghi chú', color: Colors.amber),
                 if (analyzed?.hasDueReview == true)
@@ -337,14 +329,15 @@ class WebWordTapSheet extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF4CAF50).withValues(alpha: 0.07),
+                color: AppColors.success.withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
+                  color: AppColors.success.withValues(alpha: 0.2),
                 ),
               ),
               child: VocabEntryMetaInfo(
                 entry: existing,
+                sourceWord: word,
                 onEdit: () => VocabEntryEditSheet.show(context, existing),
               ),
             ),
@@ -359,9 +352,9 @@ class WebWordTapSheet extends StatelessWidget {
                 icon: const Icon(Icons.hub_outlined, size: 18),
                 label: const Text('Mở hồ sơ tri thức hợp nhất'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF4CAF50),
+                  foregroundColor: AppColors.success,
                   side: BorderSide(
-                    color: const Color(0xFF4CAF50).withValues(alpha: 0.35),
+                    color: AppColors.success.withValues(alpha: 0.35),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
@@ -451,7 +444,7 @@ class WebWordTapSheet extends StatelessWidget {
                     messenger.showSnackBar(
                       SnackBar(
                         content: Text(message),
-                        backgroundColor: const Color(0xFF6C63FF),
+                        backgroundColor: TabPalette.read.color,
                         behavior: SnackBarBehavior.floating,
                         duration: const Duration(seconds: 2),
                         shape: RoundedRectangleBorder(
@@ -462,24 +455,24 @@ class WebWordTapSheet extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6C63FF).withValues(alpha: 0.15),
+                      color: TabPalette.read.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: const Color(0xFF6C63FF).withValues(alpha: 0.3),
+                        color: TabPalette.read.color.withValues(alpha: 0.3),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(Icons.psychology,
-                            color: Color(0xFF6C63FF), size: 16),
+                            color: TabPalette.read.color, size: 16),
                         SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             'Vườn Nhớ',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Color(0xFF6C63FF),
+                              color: TabPalette.read.color,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -559,8 +552,6 @@ class WebWordTapSheet extends StatelessWidget {
                 existing?.meaning,
                 existing?.phonetic,
                 existing?.example,
-                provider,
-                existing?.id,
               ),
               icon: const Icon(Icons.edit_note, size: 17),
               label: Text(context.uiText(existing == null
@@ -668,11 +659,11 @@ Color _cefrColor(CEFRLevel level) {
     case CEFRLevel.b1:
       return const Color(0xFF66BB6A);
     case CEFRLevel.b2:
-      return const Color(0xFFFFCA28);
+      return AppColors.warning;
     case CEFRLevel.c1:
       return const Color(0xFFFF7043);
     case CEFRLevel.c2:
-      return const Color(0xFFEF5350);
+      return AppColors.danger;
     case CEFRLevel.unknown:
       return Colors.grey;
   }

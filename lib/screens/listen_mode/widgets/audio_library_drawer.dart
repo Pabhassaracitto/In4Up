@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -16,7 +17,7 @@ import '../services/unified_audio_import_service.dart';
 import 'google_drive_browser.dart';
 import 'listen_library_screen.dart';
 import 'playback_queue_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class AudioLibraryDrawer extends StatefulWidget {
   /// True when this drawer is attached to Scaffold.drawer (left edge).
   final bool isLeft;
@@ -90,7 +91,7 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
         gradient: LinearGradient(
           colors: [
             AppColors.jade.withValues(alpha: 0.16),
-            AppColors.glassDeep.withValues(alpha: 0.10),
+            AppSurfaceTone.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
           stops: const [0.0, 0.55, 1.0],
@@ -109,7 +110,7 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
                 color: AppColors.jade.withValues(alpha: 0.30),
               ),
             ),
-            child: const Icon(Icons.library_music,
+            child: Icon(Icons.library_music,
                 color: AppColors.jade, size: 22),
           ),
           const SizedBox(width: 12),
@@ -158,13 +159,13 @@ class _AudioLibraryDrawerState extends State<AudioLibraryDrawer>
             isScrollable: compact,
             tabAlignment: compact ? TabAlignment.start : TabAlignment.fill,
             indicator: BoxDecoration(
-              color: const Color(0xFF6C63FF).withValues(alpha: 0.25),
+              color: TabPalette.listen.color.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: const Color(0xFF6C63FF).withValues(alpha: 0.4)),
+              border: Border.all(color: TabPalette.listen.color.withValues(alpha: 0.4)),
             ),
             indicatorSize: TabBarIndicatorSize.tab,
             dividerColor: Colors.transparent,
-            labelColor: const Color(0xFF6C63FF),
+            labelColor: TabPalette.listen.color,
             unselectedLabelColor: Colors.grey,
             labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
             unselectedLabelStyle: const TextStyle(fontSize: 11),
@@ -255,7 +256,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                 icon: Icons.audio_file_outlined,
                 label: 'Chọn file âm thanh',
                 subtitle: 'Một hoặc nhiều file · Tự gắn lời .LRC/.SRT',
-                color: const Color(0xFF6C63FF),
+                color: TabPalette.listen.color,
                 onTap: _importing ? () {} : _pickAudioFiles,
               ),
               const SizedBox(height: 8),
@@ -263,7 +264,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                 icon: Icons.library_music_outlined,
                 label: 'Mở Thư viện nghe',
                 subtitle: 'Gần đây · Thiết bị · Playlist',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 onTap: _openFullListenLibrary,
               ),
             ],
@@ -276,8 +277,8 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: Column(
               children: [
-                const LinearProgressIndicator(
-                  color: Color(0xFF6C63FF),
+                LinearProgressIndicator(
+                  color: TabPalette.listen.color,
                   backgroundColor: Colors.white12,
                   minHeight: 2,
                 ),
@@ -425,7 +426,7 @@ class _LocalAudioTabState extends State<_LocalAudioTab> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(
-                            color: Color(0xFF6C63FF).withValues(alpha: 0.2),
+                            color: TabPalette.listen.color.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -513,10 +514,10 @@ class _YouTubeTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Color(0xFFFF0000).withValues(alpha: 0.08),
+              color: AppColors.danger.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
               border:
-                  Border.all(color: Color(0xFFFF0000).withValues(alpha: 0.2)),
+                  Border.all(color: AppColors.danger.withValues(alpha: 0.2)),
             ),
             child: const Row(
               children: [
@@ -550,7 +551,7 @@ class _YouTubeTab extends StatelessWidget {
             icon: const Icon(Icons.school, size: 18),
             label: const Text('Học video (phụ đề + bấm từ)'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF9C27B0),
+              backgroundColor: TabPalette.listen.color,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
@@ -566,7 +567,7 @@ class _YouTubeTab extends StatelessWidget {
             icon: const Icon(Icons.download, size: 18),
             label: const Text('Tải Audio từ YouTube'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF0000),
+              backgroundColor: AppColors.danger,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
@@ -582,8 +583,8 @@ class _YouTubeTab extends StatelessWidget {
             icon: const Icon(Icons.subtitles_outlined, size: 18),
             label: const Text('Tải Lyrics / Captions'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF4CAF50),
-              side: BorderSide(color: Color(0xFF4CAF50).withValues(alpha: 0.5)),
+              foregroundColor: AppColors.success,
+              side: BorderSide(color: AppColors.success.withValues(alpha: 0.5)),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
@@ -711,9 +712,9 @@ class _CurrentTrackCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Color(0xFF6C63FF).withValues(alpha: 0.1),
+          color: TabPalette.listen.color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Color(0xFF6C63FF).withValues(alpha: 0.35)),
+          border: Border.all(color: TabPalette.listen.color.withValues(alpha: 0.35)),
         ),
         child: Row(
           children: [
@@ -722,8 +723,8 @@ class _CurrentTrackCard extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 color: isPlaying
-                    ? const Color(0xFF6C63FF)
-                    : Color(0xFF6C63FF).withValues(alpha: 0.3),
+                    ? TabPalette.listen.color
+                    : TabPalette.listen.color.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
@@ -752,7 +753,7 @@ class _CurrentTrackCard extends StatelessWidget {
                     isPlaying ? '▶ Đang phát' : 'Đã tải',
                     style: TextStyle(
                         color: isPlaying
-                            ? const Color(0xFF6C63FF)
+                            ? TabPalette.listen.color
                             : Colors.grey[600],
                         fontSize: 11),
                   ),
@@ -815,11 +816,11 @@ class _SegmentTile extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: Color(0xFF4CAF50).withValues(alpha: 0.15),
+                color: AppColors.success.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.play_arrow,
-                  color: Color(0xFF4CAF50), size: 16),
+              child: Icon(Icons.play_arrow,
+                  color: AppColors.success, size: 16),
             ),
           ),
           const SizedBox(width: 6),

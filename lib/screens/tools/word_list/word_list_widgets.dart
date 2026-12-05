@@ -10,15 +10,16 @@
 import 'package:flutter/services.dart'; // HapticFeedback
 
 import 'package:provider/provider.dart';
-
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_typography.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 
 import '../../../models/vocabulary_type.dart';
 import '../../../widgets/sync_status_badge.dart';
+import '../../../core/theme/tab_palette.dart';
 import 'word_list_models.dart' hide WordEntry;
 
 class ActiveFilterBadge extends StatelessWidget {
@@ -127,14 +128,14 @@ class SmartGroupsSheet extends StatelessWidget {
           const SizedBox(height: 20),
           _gSection('📊 Trạng thái', [
             _gItem(Icons.alarm, 'Cần ôn', provider.dueCount,
-                const Color(0xFFFF5722), () {}),
+                AppColors.danger, () {}),
             _gItem(Icons.star, 'Thành thạo', provider.masteredCount,
-                const Color(0xFFFFD54F), () {}),
+                AppColors.warning, () {}),
             _gItem(
                 Icons.repeat,
                 'Gặp nhiều lần',
                 provider.frequentlyEncountered.length,
-                const Color(0xFFFFB300),
+                AppColors.warning,
                 () {}),
             _gItem(Icons.visibility_off, 'Điểm mù', provider.blindSpots,
                 const Color(0xFF616161), () {}),
@@ -159,7 +160,7 @@ class SmartGroupsSheet extends StatelessWidget {
                             _srcIcon(s),
                             s.length > 25 ? '${s.substring(0, 22)}...' : s,
                             provider.wordsBySource[s]?.length ?? 0,
-                            const Color(0xFF2196F3), () {
+                            TabPalette.read.color, () {
                           provider.setFilterSource(s);
                           Navigator.pop(context);
                         }))
@@ -175,7 +176,7 @@ class SmartGroupsSheet extends StatelessWidget {
                         Icons.calendar_today,
                         e.key,
                         e.value.length,
-                        const Color(0xFF9C27B0),
+                        TabPalette.read.color,
                         () => Navigator.pop(context)))
                     .toList()),
           ],
@@ -274,12 +275,12 @@ class SortSheet extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
                       color: sel
-                          ? Color(0xFF6C63FF).withValues(alpha: 0.15)
+                          ? TabPalette.read.color.withValues(alpha: 0.15)
                           : Colors.white.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(10),
                       border: sel
                           ? Border.all(
-                              color: const Color(0xFF6C63FF)
+                              color: TabPalette.read.color
                                   .withValues(alpha: 0.4))
                           : null),
                   child: Row(children: [
@@ -394,8 +395,8 @@ class SettingsSheetState extends State<SettingsSheet> {
                 label: const Text('Đồng bộ ngay bây giờ',
                     style: TextStyle(fontSize: 13)),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF6C63FF),
-                  side: const BorderSide(color: Color(0xFF6C63FF), width: 1.2),
+                  foregroundColor: TabPalette.read.color,
+                  side: BorderSide(color: TabPalette.read.color, width: 1.2),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
@@ -419,7 +420,7 @@ class SettingsSheetState extends State<SettingsSheet> {
           Switch(
               value: value,
               onChanged: cb,
-              activeThumbColor: const Color(0xFF6C63FF),
+              activeThumbColor: TabPalette.read.color,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
         ]),
       );
@@ -502,12 +503,12 @@ class VocabSyncDiagnosticRowState extends State<VocabSyncDiagnosticRow> {
             spacing: 12,
             runSpacing: 6,
             children: [
-              _diagStat('Trên máy', '$saved', const Color(0xFF6C63FF)),
+              _diagStat('Trên máy', '$saved', TabPalette.read.color),
               _diagStat('Đang hiển thị', '$shown', const Color(0xFF42A5F5)),
               _diagStat(
                 'Trên cloud',
                 _loading ? '…' : (cloud == null ? '—' : '$cloud'),
-                const Color(0xFF4CAF50),
+                AppColors.success,
               ),
             ],
           ),
@@ -524,7 +525,7 @@ class VocabSyncDiagnosticRowState extends State<VocabSyncDiagnosticRow> {
               fontSize: 11,
               height: 1.4,
               color: cloudHasMore
-                  ? const Color(0xFFFFB300)
+                  ? AppColors.warning
                   : Colors.grey[500],
             ),
           ),
@@ -550,7 +551,7 @@ class VocabSyncDiagnosticRowState extends State<VocabSyncDiagnosticRow> {
                   style: const TextStyle(fontSize: 12),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4CAF50),
+                  backgroundColor: AppColors.success,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
@@ -661,15 +662,15 @@ class PlayAllButton extends StatelessWidget {
             decoration: BoxDecoration(
                 gradient: isPlaying
                     ? const LinearGradient(
-                        colors: [Color(0xFFB71C1C), Color(0xFFE53935)])
-                    : const LinearGradient(
-                        colors: [Color(0xFF4527A0), Color(0xFF6C63FF)]),
+                        colors: [AppColors.danger, AppColors.danger])
+                    : LinearGradient(
+                        colors: [Color(0xFF4527A0), TabPalette.read.color]),
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: [
                   BoxShadow(
                       color: (isPlaying
-                              ? const Color(0xFFE53935)
-                              : const Color(0xFF6C63FF))
+                              ? AppColors.danger
+                              : TabPalette.read.color)
                           .withValues(alpha: 0.35),
                       blurRadius: 8,
                       offset: const Offset(0, 2))
@@ -708,7 +709,7 @@ Future<void> _showRepeatCountMenu(
   final selected = await showMenu<int>(
     context: context,
     position: rect,
-    color: AppColors.surfaceModal,
+    color: AppSurfaceTone.modal,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     items: [
       if (allowInfinite)
@@ -796,7 +797,7 @@ class RepeatMenuItem extends StatelessWidget {
         if (selected)
           const Padding(
             padding: EdgeInsets.only(right: 8),
-            child: Icon(Icons.check, size: 14, color: Color(0xFFFFB300)),
+            child: Icon(Icons.check, size: 14, color: AppColors.warning),
           )
         else
           const SizedBox(width: 22),
@@ -843,22 +844,22 @@ class ListRepeatButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
               color: count != 1
-                  ? Color(0xFFFFB300).withValues(alpha: 0.15)
+                  ? AppColors.warning.withValues(alpha: 0.15)
                   : Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                   color: count != 1
-                      ? Color(0xFFFFB300).withValues(alpha: 0.3)
+                      ? AppColors.warning.withValues(alpha: 0.3)
                       : Colors.white.withValues(alpha: 0.1))),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.repeat,
                 size: 13,
-                color: count != 1 ? const Color(0xFFFFB300) : Colors.grey[600]),
+                color: count != 1 ? AppColors.warning : Colors.grey[600]),
             const SizedBox(width: 4),
             Text(current > 0 ? '$current/$label' : label,
                 style: TextStyle(
                     color:
-                        count != 1 ? const Color(0xFFFFB300) : Colors.grey[600],
+                        count != 1 ? AppColors.warning : Colors.grey[600],
                     fontSize: 11,
                     fontWeight: FontWeight.w600)),
           ])),
@@ -891,18 +892,18 @@ class PerWordRepeatBtn extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 decoration: BoxDecoration(
                     color: count > 1
-                        ? const Color(0xFFFFB300).withValues(alpha: 0.15)
+                        ? AppColors.warning.withValues(alpha: 0.15)
                         : Colors.white.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(7),
                     border: Border.all(
                         color: count > 1
-                            ? const Color(0xFFFFB300).withValues(alpha: 0.4)
+                            ? AppColors.warning.withValues(alpha: 0.4)
                             : Colors.white.withValues(alpha: 0.08))),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.repeat,
                       size: 11,
                       color: count > 1
-                          ? const Color(0xFFFFB300)
+                          ? AppColors.warning
                           : Colors.grey[500]),
                   const SizedBox(width: 2),
                   Text(
@@ -911,7 +912,7 @@ class PerWordRepeatBtn extends StatelessWidget {
                           : '$count×',
                       style: TextStyle(
                           color: count > 1
-                              ? const Color(0xFFFFB300)
+                              ? AppColors.warning
                               : Colors.grey[500],
                           fontSize: AppTypography.captionSize,
                           fontWeight: FontWeight.w700)),

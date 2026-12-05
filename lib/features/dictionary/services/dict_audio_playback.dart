@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'dict_audio_policy.dart';
+import 'dict_media_issue.dart';
 import 'dict_mdd_worker.dart';
 import 'dictionary_service.dart';
 
@@ -110,8 +111,9 @@ class DictAudioPlayback {
       final bytes = await result;
       _read = null;
       if (_cancelled) return;
-      if (bytes == null || !DictAudioPolicy.validBytes(key, bytes)) {
-        throw const FormatException('Unsupported or missing audio');
+      if (bytes == null) throw const DictMediaException(DictMediaIssue.missing);
+      if (!DictAudioPolicy.validBytes(key, bytes)) {
+        throw const DictMediaException(DictMediaIssue.invalidMedia);
       }
       final transport = _transport = _transportFactory();
       await transport.prepare(bytes, key.endsWith('.wav') ? 'wav' : 'mp3');

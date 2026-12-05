@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../models/vocabulary_type.dart';
+import '../features/grammar/models/phrase_info.dart';
 import '../models/word_entry.dart';
 import '../providers/vocabulary_provider.dart';
 import 'ipa_source_chip.dart';
+import 'local_expression_suggestions.dart';
+import '../services/vocabulary/local_expression_lexicon.dart';
 
 /// ═══════════════════════════════════════════════════════════════
 /// VOCAB ENTRY META — hiện + sửa thông tin từ đã lưu
@@ -67,9 +71,10 @@ String labelForLanguage(String code) {
 /// Hàng thông tin đầy đủ cho entry đã lưu (hiện trong tap sheet).
 class VocabEntryMetaInfo extends StatelessWidget {
   final WordEntry entry;
+  final String? sourceWord;
   final VoidCallback? onEdit;
 
-  const VocabEntryMetaInfo({super.key, required this.entry, this.onEdit});
+  const VocabEntryMetaInfo({super.key, required this.entry, this.sourceWord, this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +82,33 @@ class VocabEntryMetaInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (sourceWord != null && sourceWord!.trim().toLowerCase() != entry.word.trim().toLowerCase()) ...[
+          Text('${context.uiText('Đánh giá dùng chung với mục từ')}: ${entry.word}'),
+          const SizedBox(height: 8),
+        ],
+        if ((entry.partOfSpeech ?? '').isNotEmpty)
+          Text('${context.uiText('Từ loại')}: ${entry.partOfSpeech}'),
+        if ((entry.senseLabel ?? '').isNotEmpty)
+          Text('${context.uiText('Nhãn nghĩa')}: ${entry.senseLabel}'),
+        if (LocalExpressionLexicon.byId(entry.expressionId) case final reading?)
+          Text('${reading.form} · ${reading.gloss} · ${reading.provenance}'),
+        if (entry.phraseKind != null)
+          Text(context.uiText(PhraseKind.values
+              .where((kind) => kind.wireName == entry.phraseKind)
+              .firstOrNull?.labelKey ?? 'Cụm từ')),
+        if (entry.surfaceForms.isNotEmpty) ...[
+          Text(context.uiText('Biến thể đã xác nhận (bấm × để bỏ liên kết)')),
+          Wrap(
+            spacing: 8,
+            children: entry.surfaceForms.map((form) => InputChip(
+              label: Text(form),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              deleteButtonTooltipMessage: context.uiText('Bỏ liên kết biến thể'),
+              onDeleted: () => context.read<VocabularyProvider>()
+                  .unlinkSurfaceForm(entry.id, form),
+            )).toList(),
+          ),
+        ],
         Row(
           children: [
             const Icon(Icons.info_outline, size: 14, color: Colors.white54),
@@ -205,7 +237,7 @@ class VocabEntryMetaInfo extends StatelessWidget {
           icon: Icons.folder_outlined,
           label: 'Chủ đề',
           values: entry.topics,
-          color: const Color(0xFFFFB74D),
+          color: AppColors.warning,
         ),
         const SizedBox(height: 6),
         // Ngôn ngữ
@@ -346,7 +378,7 @@ class VocabEntryEditSheet {
   static Future<void> show(BuildContext context, WordEntry entry) {
     return showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -370,6 +402,11 @@ class _VocabEntryEditSheet extends StatefulWidget {
 
 class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
   late final TextEditingController _meaningCtrl;
+  late final TextEditingController _posCtrl;
+  late final TextEditingController _senseCtrl;
+  String? _expressionId;
+  bool _creatingSense = false;
+  bool _senseError = false;
   late final TextEditingController _ipaCtrl;
   late final TextEditingController _exampleCtrl;
   late VocabularyType _selectedType;
@@ -382,6 +419,9 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
   void initState() {
     super.initState();
     _meaningCtrl = TextEditingController(text: widget.entry.meaning);
+    _posCtrl = TextEditingController(text: widget.entry.partOfSpeech ?? '');
+    _senseCtrl = TextEditingController(text: widget.entry.senseLabel ?? '');
+    _expressionId = widget.entry.expressionId;
     _ipaCtrl = TextEditingController(text: widget.entry.phonetic ?? '');
     _exampleCtrl = TextEditingController(text: widget.entry.example ?? '');
     _selectedType = widget.entry.vocabType;
@@ -392,6 +432,8 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
   @override
   void dispose() {
     _meaningCtrl.dispose();
+    _posCtrl.dispose();
+    _senseCtrl.dispose();
     _ipaCtrl.dispose();
     _exampleCtrl.dispose();
     _newTopicCtrl.dispose();
@@ -417,6 +459,9 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
     provider.updateWord(
       widget.entry.id,
       meaning: _meaningCtrl.text.trim(),
+      partOfSpeech: _posCtrl.text.trim().toLowerCase(),
+      senseLabel: _senseCtrl.text.trim(),
+      expressionId: _expressionId ?? '',
       phonetic: _ipaCtrl.text.trim(),
       example: _exampleCtrl.text.trim(),
       vocabType: _selectedType,
@@ -424,6 +469,20 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
       languages: _languages.toList(),
     );
     if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _createSense() async {
+    setState(() { _creatingSense = true; _senseError = false; });
+    try {
+      await context.read<VocabularyProvider>().createSeparateSense(widget.entry.id,
+        senseLabel: _senseCtrl.text, meaning: _meaningCtrl.text,
+        partOfSpeech: _posCtrl.text);
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) setState(() => _senseError = true);
+    } finally {
+      if (mounted) setState(() => _creatingSense = false);
+    }
   }
 
   @override
@@ -473,6 +532,26 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
             ),
             const SizedBox(height: 14),
 
+            TextField(
+              controller: _posCtrl,
+              decoration: _fieldDecoration('Từ loại'),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _senseCtrl,
+              decoration: _fieldDecoration('Nhãn nghĩa'),
+            ),
+            const SizedBox(height: 16),
+            if (_expressionId != null) InputChip(
+              label: Text(LocalExpressionLexicon.byId(_expressionId)?.form ?? _expressionId!),
+              deleteButtonTooltipMessage: context.uiText('Bỏ nghĩa cụm đã chọn'),
+              onDeleted: () => setState(() => _expressionId = null),
+            ),
+            LocalExpressionSuggestions(
+              text: widget.entry.word,
+              language: _languages.length == 1 ? _languages.single : '',
+              onSelected: (reading) => setState(() => _expressionId = reading.id),
+            ),
             // ── Meaning ────────────────────────────────────
             TextField(
               controller: _meaningCtrl,
@@ -538,7 +617,7 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
               selected: _topics,
               suggestions: _suggestedTopics,
               labelFor: (v) => v,
-              color: const Color(0xFFFFB74D),
+              color: AppColors.warning,
               inputCtrl: _newTopicCtrl,
               newHint: 'Tạo chủ đề mới…',
               onToggle: (value, add) {
@@ -587,17 +666,23 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
             ),
             const SizedBox(height: 18),
 
+            const Text('Nghĩa riêng bắt đầu với lịch ôn mới và không sao chép nguồn. Mục gốc giữ nguyên.'),
+            TextButton(
+              onPressed: _creatingSense ? null : _createSense,
+              child: const Text('Tạo mục nghĩa riêng'),
+            ),
+            if (_senseError) const Text('Nhập nhãn nghĩa mới và định nghĩa rồi thử lại.'),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _save,
+                onPressed: _creatingSense ? null : _save,
                 icon: const Icon(Icons.check, size: 18),
                 label: const Text(
                   'Lưu thông tin',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2196F3),
+                  backgroundColor: AppColors.jade,
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -707,7 +792,7 @@ class _VocabEntryEditSheetState extends State<_VocabEntryEditSheet> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF2196F3)),
+        borderSide: const BorderSide(color: AppColors.jade),
       ),
     );
   }

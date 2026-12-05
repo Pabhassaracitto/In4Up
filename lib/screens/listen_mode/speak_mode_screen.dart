@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +12,7 @@ import '../../features/shadowing/widgets/shadowing_widget.dart';
 import '../../features/shadowing/widgets/word_feedback_view.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/text_provider.dart';
-
+import '../../core/theme/tab_palette.dart';
 class SpeakModeScreen extends StatefulWidget {
   final VoidCallback onOpenYouGlish;
   final VoidCallback onOpenQuickActions;
@@ -48,7 +49,7 @@ class _SpeakModeScreenState extends State<SpeakModeScreen> {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.bgBase,
+      color: AppSurfaceTone.base,
       child: Consumer2<PlayerProvider, ShadowingProvider>(
         builder: (context, player, shadowing, _) {
           final hasAudio = player.currentSongPath != null;
@@ -199,7 +200,7 @@ class _HeroCard extends StatelessWidget {
         gradient: LinearGradient(
           colors: [
             const Color(0xFF7C4DFF).withValues(alpha: 0.24),
-            const Color(0xFF2196F3).withValues(alpha: 0.14),
+            TabPalette.listen.color.withValues(alpha: 0.14),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -223,9 +224,9 @@ class _HeroCard extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.mic_rounded,
-                color: Color(0xFFB388FF),
+                color: TabPalette.listen.color,
               ),
             ),
           ),
@@ -260,7 +261,7 @@ class _HeroCard extends StatelessWidget {
                                   : Icons.warning_amber_rounded,
                               size: 18,
                               color: hasAudio
-                                  ? const Color(0xFF4CAF50)
+                                  ? AppColors.success
                                   : Colors.orange,
                             ),
                             const SizedBox(width: 10),
@@ -433,7 +434,7 @@ class _SpeakingStatsRow extends StatelessWidget {
                           child: _MiniStatCard(
                             label: 'Lượt luyện',
                             value: '${shadowing.totalPracticeCount}',
-                            color: const Color(0xFFB388FF),
+                            color: TabPalette.listen.color,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -732,7 +733,7 @@ class _PresetTile extends StatelessWidget {
         border: Border.all(
           color: (preset.isBuiltIn
                   ? const Color(0xFF7C4DFF)
-                  : const Color(0xFF26C6DA))
+                  : TabPalette.listen.color)
               .withValues(alpha: 0.18),
         ),
       ),
@@ -897,7 +898,7 @@ class _HistoryOverviewRow extends StatelessWidget {
             label: 'Preset hiện tại',
             value:
                 '${shadowing.repeatCount}x · ${shadowing.playbackSpeed.toStringAsFixed(1)}x',
-            color: const Color(0xFFFFB300),
+            color: AppColors.warning,
           ),
         ),
       ],
@@ -1027,7 +1028,7 @@ class _HistoryTile extends StatelessWidget {
       BuildContext context, ShadowingHistoryEntry entry) async {
     await showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

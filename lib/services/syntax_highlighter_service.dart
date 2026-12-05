@@ -152,19 +152,35 @@ class SyntaxHighlighterService {
         .toList();
   }
 
+  /// Refresh only saved/rating signals on an already analyzed token. Avoids
+  /// retokenizing a whole open document after a link/rating is changed.
+  static AnalyzedWord refreshSavedSignals(AnalyzedWord word) {
+    final entry = VocabularyBridge.resolveSurfaceForm(cleanToken(word.word));
+    return word.copyWith(
+      userDifficulty: entry?.userDifficulty,
+      clearUserDifficulty: entry?.userDifficulty == null,
+      isSaved: entry != null,
+      hasSavedNotes: (entry?.personalNotes?.trim().isNotEmpty ?? false),
+      hasDueReview: entry?.hasAnyDue ?? false,
+      encounterCount: entry?.encounterCount ?? 0,
+    );
+  }
+
   AnalyzedWord _applyGlobalVocabularyData(AnalyzedWord word, String clean) {
     if (clean.isEmpty) return word;
-    final entry = VocabularyBridge.findByWord(clean);
+    final entry = VocabularyBridge.resolveSurfaceForm(clean);
     if (entry == null) return word;
+    final isExact = entry.word.trim().toLowerCase() == clean;
     return word.copyWith(
-      meaning: entry.meaning.trim().isNotEmpty ? entry.meaning.trim() : word.meaning,
-      phonetic: (entry.phonetic?.trim().isNotEmpty ?? false)
+      meaning: isExact && entry.meaning.trim().isNotEmpty ? entry.meaning.trim() : word.meaning,
+      phonetic: isExact && (entry.phonetic?.trim().isNotEmpty ?? false)
           ? entry.phonetic!.trim()
           : word.phonetic,
-      example: (entry.example?.trim().isNotEmpty ?? false)
+      example: isExact && (entry.example?.trim().isNotEmpty ?? false)
           ? entry.example!.trim()
           : word.example,
       userDifficulty: entry.userDifficulty,
+      clearUserDifficulty: entry.userDifficulty == null,
       isSaved: true,
       hasSavedNotes: (entry.personalNotes?.trim().isNotEmpty ?? false),
       hasDueReview: entry.hasAnyDue,

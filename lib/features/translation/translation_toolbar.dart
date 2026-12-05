@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
@@ -43,7 +44,7 @@ class TranslationToolbar extends StatelessWidget {
 
   const TranslationToolbar({
     super.key,
-    this.primaryColor = const Color(0xFF6C63FF),
+    this.primaryColor = AppColors.jade,
   });
 
   @override
@@ -355,7 +356,7 @@ class TranslationToolbar extends StatelessWidget {
       BuildContext context, TextProvider textProvider) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -427,7 +428,7 @@ class TranslationToolbar extends StatelessWidget {
 
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(

@@ -1,6 +1,7 @@
 // lib/widgets/save_segment_dialog.dart
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 
@@ -38,8 +39,8 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
         left: 20,
         right: 20,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceModal,
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.modal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SingleChildScrollView(
@@ -81,7 +82,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Color(0xFF6C63FF).withValues(alpha: 0.2),
+                color: AppColors.jade.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -94,7 +95,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6C63FF),
+                      color: AppColors.jade,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -130,7 +131,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF6C63FF)),
+                  borderSide: const BorderSide(color: AppColors.jade),
                 ),
               ),
             ),
@@ -297,7 +298,7 @@ class _SaveSegmentDialogState extends State<SaveSegmentDialog> {
                     label:
                         const Text('Lưu đoạn', style: TextStyle(fontSize: 16)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6C63FF),
+                      backgroundColor: AppColors.jade,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(

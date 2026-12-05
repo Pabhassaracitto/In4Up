@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../models/grammar_category.dart';
 import '../models/grammar_highlight_preset.dart';
@@ -8,7 +9,7 @@ import '../models/grammar_highlight_style.dart';
 import '../models/grammar_palette.dart';
 import 'grammar_legend_bar.dart';
 import 'grammar_style_preview.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class GrammarQuickSettingsSheet extends StatefulWidget {
   final String title;
   final GrammarHighlightSettings settings;
@@ -69,7 +70,7 @@ class GrammarQuickSettingsSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -279,7 +280,7 @@ class _GrammarQuickSettingsSheetState extends State<GrammarQuickSettingsSheet> {
               ),
               Switch(
                 value: _settings.enabled,
-                activeColor: const Color(0xFF6C63FF),
+                activeColor: TabPalette.read.color,
                 onChanged: _handleToggleEnabled,
               ),
             ],
@@ -366,7 +367,7 @@ class _GrammarQuickSettingsSheetState extends State<GrammarQuickSettingsSheet> {
                     style: TextStyle(color: Colors.grey[500], fontSize: 11.5),
                   ),
                   value: _settings.showLegend,
-                  activeThumbColor: const Color(0xFF6C63FF),
+                  activeThumbColor: TabPalette.read.color,
                   onChanged: _handleToggleLegend,
                 ),
                 if (hiddenCategories.isNotEmpty) ...[
@@ -513,7 +514,7 @@ class _SummaryControlCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                  color: TabPalette.read.color.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -581,7 +582,7 @@ class _SummaryControlCard extends StatelessWidget {
                 selected: !settings.showAdvancedControls,
                 onSelected: (_) => onToggleAdvancedMode(false),
                 selectedColor:
-                    const Color(0xFF6C63FF).withValues(alpha: 0.22),
+                    TabPalette.read.color.withValues(alpha: 0.22),
                 backgroundColor: Colors.white.withValues(alpha: 0.04),
                 labelStyle: TextStyle(
                   color: !settings.showAdvancedControls
@@ -591,7 +592,7 @@ class _SummaryControlCard extends StatelessWidget {
                 ),
                 side: BorderSide(
                   color: !settings.showAdvancedControls
-                      ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                      ? TabPalette.read.color.withValues(alpha: 0.45)
                       : Colors.white.withValues(alpha: 0.08),
                 ),
               ),
@@ -600,7 +601,7 @@ class _SummaryControlCard extends StatelessWidget {
                 selected: settings.showAdvancedControls,
                 onSelected: (_) => onToggleAdvancedMode(true),
                 selectedColor:
-                    const Color(0xFF6C63FF).withValues(alpha: 0.22),
+                    TabPalette.read.color.withValues(alpha: 0.22),
                 backgroundColor: Colors.white.withValues(alpha: 0.04),
                 labelStyle: TextStyle(
                   color: settings.showAdvancedControls
@@ -610,7 +611,7 @@ class _SummaryControlCard extends StatelessWidget {
                 ),
                 side: BorderSide(
                   color: settings.showAdvancedControls
-                      ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                      ? TabPalette.read.color.withValues(alpha: 0.45)
                       : Colors.white.withValues(alpha: 0.08),
                 ),
               ),
@@ -621,7 +622,7 @@ class _SummaryControlCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFB8B5FF),
                   side: BorderSide(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                    color: TabPalette.read.color.withValues(alpha: 0.35),
                   ),
                 ),
               ),
@@ -633,7 +634,7 @@ class _SummaryControlCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFB8B5FF),
                     side: BorderSide(
-                      color: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                      color: TabPalette.read.color.withValues(alpha: 0.35),
                     ),
                   ),
                 ),
@@ -666,12 +667,12 @@ class _PresetCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.16)
+              ? TabPalette.read.color.withValues(alpha: 0.16)
               : Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                ? TabPalette.read.color.withValues(alpha: 0.45)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),
@@ -771,12 +772,12 @@ class _PalettePreviewCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.16)
+              ? TabPalette.read.color.withValues(alpha: 0.16)
               : Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                ? TabPalette.read.color.withValues(alpha: 0.45)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),
@@ -905,7 +906,7 @@ class _HiddenCategoriesCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFB8B5FF),
                   side: BorderSide(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                    color: TabPalette.read.color.withValues(alpha: 0.35),
                   ),
                 ),
               ),
@@ -1071,10 +1072,10 @@ class _HintCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF6C63FF).withValues(alpha: 0.10),
+        color: TabPalette.read.color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFF6C63FF).withValues(alpha: 0.22),
+          color: TabPalette.read.color.withValues(alpha: 0.22),
         ),
       ),
       child: Column(
@@ -1131,12 +1132,12 @@ class _ChoiceChipButton extends StatelessWidget {
         constraints: BoxConstraints(minWidth: compact ? 0 : 120),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
+              ? TabPalette.read.color.withValues(alpha: 0.18)
               : Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                ? TabPalette.read.color.withValues(alpha: 0.45)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),
@@ -1269,7 +1270,7 @@ InputDecoration _dialogInputDecoration({
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFF6C63FF)),
+      borderSide: BorderSide(color: TabPalette.read.color),
     ),
   );
 }

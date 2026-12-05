@@ -16,6 +16,7 @@
 // uiText). Import thêm material trực tiếp sẽ làm tên `Text` ambiguous.
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../../screens/ai_chat/ai_chat_screen.dart';
 import 'understand_ai_context.dart';
@@ -41,7 +42,7 @@ Future<void> showUnderstandAiCoachSheet({
 }) async {
   await showAppGlassModalSheet(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -174,9 +175,9 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.psychology_outlined,
-                    color: Color(0xFFB388FF),
+                    color: AppColors.jade,
                     size: 20,
                   ),
                   const SizedBox(width: 8),
@@ -209,7 +210,7 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
               _QuickActionTile(
                 icon: Icons.lightbulb_outline,
                 label: context.uiText('Giải thích câu này'),
-                color: const Color(0xFFB388FF),
+                color: AppColors.jade,
                 enabled: enabledFor(UnderstandAiQuickAction.explainSentence),
                 onTap: () => _handleAsk(
                   UnderstandAiQuickAction.explainSentence,
@@ -239,7 +240,7 @@ class _UnderstandAiCoachSheetState extends State<UnderstandAiCoachSheet> {
               _QuickActionTile(
                 icon: Icons.tips_and_updates_outlined,
                 label: context.uiText('Cho tôi một gợi ý'),
-                color: const Color(0xFFFFB300),
+                color: AppColors.warning,
                 enabled: enabledFor(UnderstandAiQuickAction.giveHint),
                 onTap: () => _handleAsk(UnderstandAiQuickAction.giveHint),
               ),
@@ -284,10 +285,10 @@ class _ContextPreviewCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFB388FF).withValues(alpha: 0.22),
+          color: AppColors.jade.withValues(alpha: 0.22),
         ),
       ),
       child: Column(

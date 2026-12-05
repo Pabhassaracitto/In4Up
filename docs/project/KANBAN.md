@@ -4,11 +4,279 @@
 > append lịch sử, không xóa. Bảng tóm tắt dưới đây luôn được làm mới
 > tương đồng với các card phía dưới.
 
+<!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
+
+**281 card** — 🔨 **115** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **140** đã xong.
+Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+
+### ⏳ Chờ nghiệm thu máy thật (96) — code/CI xong, **chưa ai bấm thử trên máy thật**
+
+- **CONCEPT-001** — Nút Khái niệm đa ngữ (PLAN-043 mục 1, ADR-0023)
+- **WORDLIST-TTS-001** — WordList đọc Từ + Nghĩa (PLAN-043 mục 2)
+- **WORDLIST-AI-IMPORT-001** — WordList thêm hàng loạt bằng prompt + AI trong app (PLAN-043 mục 3)
+- **IMG-WEB-002** — Hình ghi nhớ: Pixabay + tìm gộp/phân trang + ảnh nhẹ (PLAN-043 mục 4)
+- **LOTTIE-LIB-001** — Animation không dán link: hướng dẫn + gói offline (PLAN-043 mục 5)
+- **API-001** — WP0: nền tảng Server API (ADR-0008) — provider store + client OpenAI-compat + màn Server & API
+- **API-002** — WP1: LLM chat/analysis qua API + SSE streaming (AiEngineRemote cắm vào AiEngine)
+- **API-003** — WP2: STT file qua API (SttEngineRemote — whisper-large-v3, chunk + LRC chung)
+- **API-005** — WP4: engine TTS qua Server API (OpenAI tts-1 / Kokoro local) cắm chuỗi engine-order, key store chung WP0
+- **TTS-EDGE-001** — Microsoft Edge Read Aloud TTS (giao thức edge-tts) — engine neural miễn phí không key, ưu tiên online đầu…
+- **TTS-EDGE-VOICE-001** — Edge TTS chọn giọng theo ngôn ngữ (trước đây Edge luôn dùng mặc định nữ vi-VN-HoaiMyNeural — app chỉ có…
+- **REL-1.27.0** — Release 1.27.0 (đủ 4 nền tảng) từ tip 251e — 31 commit sau 1.26.0 (0 merge)
+- **REL-1.29.1** — Release 1.29.1 (đủ 4 nền tảng) từ tip 251e — 43 commit sau tag 1.29.0 (0 merge)
+- **PSRC-275** — Lặp AB: lặp câu tiếp theo mốc câu trong transcript (audit 1.30.1, tiếp nhận từ 251e)
+- **AUDIT-1.30.1-READ-01** — Audit v1.30.1 #1 — tab Đọc/PDF Reader: cài đặt chỉ có giọng English + Tiếng Việt
+- **AUDIT-1.30.1-READ-02** — Audit v1.30.1 #2 — tab Đọc/PDF Reader: nút dịch chưa chọn được ngôn ngữ đích
+- **AUDIT-1.30.1-READ-03** — Audit v1.30.1 #3 — đổi giọng đọc phải chuyển liền (không chờ hết câu)
+- **AUDIT-1.30.1-READ-04** — Audit v1.30.1 #4 — Text Studio: thanh kéo giãn dòng trên/dưới, real-time
+- **AUDIT-1.30.1-READ-05** — Audit v1.30.1 #5 — danh sách giọng Microsoft Edge chiếm nhiều chỗ ⇒ thu gọn/bung
+- **AUDIT-1.30.1-READ-06** — Audit v1.30.1 #6 — góc trên phải 2 lựa chọn ⇒ mở thẳng cài đặt; bỏ cài đặt trong «Tùy biến»; đưa bố cục đọc…
+- **AUDIT-1.30.1-AB-07** — Audit v1.30.1 #7 — lặp AB: ô «khoảng lặng» chữ không đổi theo giá trị
+- **AUDIT-1.30.1-SRS-08** — Audit v1.30.1 #8 — SRS chưa có âm thanh từ vựng: loa tự đọc; chạm tắt tự đọc
+- **REL-1.28.0** — Release 1.28.0 (đủ 4 nền tảng) + deploy web lên GitHub Pages — 23 commit sau 1.27.0 (0 merge)
+- **XLAT-SCR-006** — Bong bóng dịch: khung phải ĐỦ CHỖ cho chữ + không chồng lớp (owner 2026-11-11, có ảnh)
+- **PSRC-197** — SRS Cram Hard: chấm điểm được khi chưa lật thẻ (audit 1.27.0)
+- **XLAT-SCR-006 (2)** — Bong bóng dịch vẫn cắt chữ trên máy thật — nguyên nhân gốc fontScale
+- **PSRC-188** — Tải gói dịch offline tiếp tục khi đóng popup
+- **PSRC-28** — Chỉ hiện 3 ngôn ngữ ML Kit — thêm các ngôn ngữ còn lại, danh sách vẫn gọn
+- **PSRC-191** — Sắp xếp lại UI Translation engines (audit 1.27.0: rối)
+- **PSRC-198** — Tạo lời: chạy gần xong mới báo Exception: failed to process audio (audit 1.27.0)
+- **PSRC-187 (audit 1.27.0)** — Tab Đọc: đặt Piper / Microsoft ưu tiên đầu ⇒ văng app; đặt VieNeu đầu ⇒ đọc bằng giọng máy
+- **PSRC-34 (audit 1.27.0)** — Import bộ parakeet-tdt-0.6b-v3-int8 (decoder_joint + nemo128 + vocab.txt) bị từ chối — lỗi nhận diện hay định…
+- **BATTERY-PROMPT-001** — Gộp thông báo xin quyền pin: chỉ 1 thông báo/phiên + bấm là mở thẳng màn tối ưu pin
+- **PSRC-181** — Model mặc định của provider có sẵn OpenRouter = openrouter/free (kèm migrate cấu hình cũ)
+- **PSRC-182** — Dịch offline: gói ngôn ngữ ML Kit ĐÃ TẢI không còn hiện "Tải về" (icon + chữ "Đã tải")
+- **REL-1.26.0** — Release 1.26.0 (đủ 4 nền tảng) từ tip 251e — 27 commit sau 1.25.0 (0 merge)
+- **PSRC-177/178/179/180** — Âm thanh & thao tác lặp (audit 1.26.0): xuất "file nguồn không có âm thanh" · tạo lời lỗi FfmpegKit · nhãn…
+- **REL-1.25.0** — Release 1.25.0 (đủ 4 nền tảng) từ tip 251e — 22 commit sau 1.24.0 (0 merge)
+- **SAFE-INSET-001** — Bottom bar / thanh nội dung không chìm dưới thanh điều hướng hệ thống (route toàn màn hình)
+- **REL-1.24.0** — Release 1.24.0 (đủ 4 nền tảng) từ tip 251e — 39 commit + 1 merge PR #143 sau 1.23.0
+- **REL-1.23.0** — Release 1.23.0 (đủ 4 nền tảng) từ tip 251e — 13 commit + PR #140/#141 sau 1.22.0
+- **REL-1.22.0** — Release 1.22.0 (đủ 4 nền tảng) từ tip 251e — 33 commit sau 1.21.0
+- **REL-1.21.0** — Release 1.21.0 (đủ 4 nền tảng) từ tip 251e — 32 commit sau 1.20.0
+- **AUDIT-1.21.0-01** — I4U - Audit v1.21.0 (owner 2026-11-06): 8 mục — overlay chồng chữ, TTS sherpa văng app, Cabin 2 dòng trùng…
+- **API-006** — WP5: In4Up Server Box — Ollama + Speaches + Kokoro bằng Docker Compose (docs-only)
+- **DICT-CLEAN-001** — Từ điển: nội dung trích xuất dư thừa (HTML/CSS/script/entity, nghĩa lặp giữa nhiều bộ) — cô đọng khi dùng…
+- **WORD-INSIGHT-001** — PDF Reader: chạm từ phải thấy NGAY nghĩa + IPA (ưu tiên mạng → từ điển MDX → offline) thay vì bắt người dùng…
+- **DICT-SQLITE-001** — Import từ điển đuôi .db/.sqlite (trước chỉ nhận .mdx)
+- **YT-LRC-LONG-001** — Lấy phụ đề YouTube sang tab Đọc bị lỗi: video ≥ 60 phút ghi SAI mốc giờ + bộ đọc LRC chỉ nhận 2 chữ số phút +…
+- **LINUX-AUTH-001** — Linux 1.20.0: Home tối/khung xám; kiểm tra các tab Home/ĐỌC/NGHE/HIỂU không chuyển
+- **TTS-VIENEU-001** — VieNeu-TTS v3 Turbo GGUF on-device engine (PR #133) — 12 check đỏ vì lỗi prefix FFI + 4 lỗi i18n rule #5
+- **CABIN-FLUSH-001** — Cabin Live: bấm Stop/Tạm dừng đúng lúc engine CHƯA phát isFinal ⇒ MẤT câu đang nói (không caption/LRC/bản…
+- **REL-1.20.0** — Release 1.20.0 (đủ 4 nền tảng) từ tip 251e — 12 commit sau 1.19.1 (bố cục đọc tập trung, quét video thiết bị…
+- **REL-1.19.1** — Release 1.19.1 (đủ 4 nền tảng) — sửa lỗi Kotlin comment lồng nhau làm Android đỏ 4 run liên tiếp
+- **REL-1.18.0** — Release 1.18.0 (full 4 nền tảng) từ tip 251e b3583676 — 34 commit sau 1.17.0 (i18n wave 8+9, PRON-002…
+- **REL-1.17.0** — Release 1.17.0 (full 4 nền tảng) từ tip 251e — bump 1.16.0+16 → 1.17.0+17 để update đè được
+- **UI-ORDER-001** — (2026-10-25) Đổi thứ tự tab Đọc trước Nghe (đồng bộ thư viện/drawer + Studio ở Home) + Home bỏ 1 trong 2 icon…
+- **MODELS-002** — Trung tâm model: quản lý AI Chat GGUF 1 chỗ + UX import rõ (PLAN-018)
+- **AI-CHAT-01** — Chat: báo "Chưa nạp model AI" sau khi gửi + nút gửi xoay vòng mãi
+- **XLAT-SCR-002** — Dịch màn hình TOÀN HỆ THỐNG (Android): bong bóng nổi + MediaProjection → OCR bbox → dịch bằng engine đang…
+- **READ-ACT-001** — Tab Đọc: 4 nút Dịch/Ngữ pháp/Phát âm/Từ điển báo "Bạn cần bôi chọn một đoạn trước" rồi không làm gì + thanh…
+- **XLAT-MIX-001** — Tài liệu lẫn tiếng Việt + tiếng Anh không dịch được sang tiếng Việt (bấm Dịch không có gì xảy ra)
+- **TTS-EDGE-VOICE-002** — Giọng Edge: danh sách quá dài (1.f) + chọn giọng nam vẫn nghe giọng nữ (1.g)
+- **LOTTIE-IMPORT-002** — Worklist: nhập Lottie .json từ máy không được, dán link báo "ảnh hỏng", Lottie đã lưu hiện icon vỡ trong danh…
+- **YT-LR-002** — (IN4-85) Chế độ YouTube còn sơ sài: thiếu menu Subtitle Settings, bảng tra cứu từ vựng (phiên âm / thanh tần…
+- **YT-LR-003** — (IN4-85/86/88/81 + IN4-93) 5 lỗi sau nghiệm thu máy thật YT-LR-002: mất bản dịch khi bấm dòng · "Làm mờ"…
+- **YT-LR-004** — (IN4-95) Nhấn icon YouTube vẫn rơi vào tầng 1 cũ (bottom sheet chỉ có ô dán URL, muốn tìm phải bấm thêm "Khám…
+- **YT-AUDIT-001** — (IN4-97/98/99/100/101/102) Audit YouTube 2026-10-20 — đợt 1/4, 6 lỗi nhỏ: tải audio chỉ được một đoạn rồi…
+- **READ-SELECT-002** — Tab Đọc: không kéo chọn được nhiều từ ở chế độ ô chữ
+- **VOCAB-MEDIA-003** — Worklist: 1 hoặc 2 ảnh mỗi từ + duyệt/xem trước thư viện animation
+- **SHERPA-WP23-01** — WP2 speaker waveform + WP3 voice commands (thâu hoạch 01a039e9)
+- **HOME-001** — Bỏ phần "xác nhận nỗ lực" (slider + nút) ở tab Home — owner thấy dư thừa
+- **READ-DEV-001** — Thư viện đọc: quét + hiển thị file trên máy (SAF folder, như thư viện nhạc)
+- **LHB-004** — Học thuộc lòng: lặp TTS RIÊNG từng câu (tùy số lần/câu) + persist theo bài — re-apply commit bị revert
+- **STT-LRC-LANG-01** — Tạo lời (LRC) bằng Whisper đa ngữ: chip chọn ngôn ngữ + 'auto' tự nhận diện (hết hardcode 'en')
+- **DICT-SCREEN-001** — ADR-0018 P1: màn hình Từ điển riêng (ô tìm + gợi ý theo tiền tố + lịch sử + trang nghĩa đầy đủ) — đích duy…
+- **CABIN-001** — Cabin dịch: "Không thể khởi động micro / nhận diện giọng nói" — fix mic/STT
+- **IMPORT-MODELS-001** — Import model Piper (TTS) + Zipformer VI (STT) không hiện/không nhận diện + gỡ xung đột PR #48 với 251e
+- **LHB-006** — Đồng bộ lưu trữ Thuộc Lòng đa thiết bị (như WordList): bài + tiến độ SRS + streak qua tài khoản
+- **HOME-QUICK-001** — Home: "Nạp tri thức nhanh" + icon ghi âm chưa hoạt động (stub)
+- **OCR-001** — ML Kit Text Recognition v2 (OCR) + Document Scanner làm nguồn văn bản thứ 4 — ảnh trang sách / sách scan /…
+- **I4U18-VIDEO-LIB-001** — Tab Video: quét thư mục, thư viện trực quan, chọn/phát nhiều file thay vì chỉ thêm đơn lẻ
+- **VID-AB-001** — Tab Video: A–B loop, lặp theo câu phụ đề, xuất audio theo đoạn (PLAN-048)
+- **I4U18-TIPITAKA-001** — Tipiṭaka: import pack độc lập/có gợi ý Pali, tiêu đề thật + cây Tam Tạng, mục lục bài, multi-tab, split view…
+- **I4U18-LISTEN-LIB-001** — Tab Nghe: thư viện lọc theo album, tác giả, yêu thích và playlist thủ công/thông minh
+- **I4U18-READ-IPA-001** — Tab Đọc IPA: file Word ở chế độ dòng chưa hiện; thêm chỉ dẫn bottom-sheet/snackbar đủ thời gian đọc
+- **I4U18-PDF-OCR-TTS-001** — PDF/OCR Reader: spinner OCR khi mở PDF và TTS play/pause/next-line không dừng đúng
+- **XLAT-SCR-002** — Dịch màn hình TOÀN HỆ THỐNG Android (MediaProjection + bubble overlay + OCR ML Kit + TranslationService)…
+- **PSRC-23** — Huỷ copy model
+- **PSRC-21** — WordList xoá hàng loạt
+- **PSRC-19** — AI chat: chỉ báo đang suy nghĩ
+- **PSRC-22** — Vườn nhớ: nhấn giữ chấm điểm và onboarding
+- **DICT-PROCESS-001** — ACTION_PROCESS_TEXT: chuỗi chọn ngoài app → tách thông minh (1 từ ⇒ Từ điển · cụm/câu ⇒ Dịch)
+- **AI-CHAT-P1-001** — AI Chat P1: sao chép câu trả lời + chip gợi ý prompt + xác nhận xoá hội thoại (PLAN-049)
+- **MASCOT-LIPSYNC-001** — Khẩu hình Linh vật Sara P0 & P1 (PLAN-062, ADR-0065..0068) — i4u.viseme.v1 15 Viseme × 7 kênh, định thời…
+- **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
+
+### 🔨 Đang làm (115)
+
+- **WIN-SHELL-001** — Bản Windows/Linux vỡ bố cục: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab…
+- **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
+- **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
+- **SARA-DOC-001** — Sara: PDF gần nhất, tên sách và trang có xác thực
+- **SARA-ACTION-001** — Sara: action receipts, PDF thật, hủy và playback
+- **MLKIT-LANG-001** — Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit
+- **MLKIT-STUDY-001** — Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen
+- **MLKIT-SCRIPT-001** — OCR Chinese + Devanagari optional, Latin mặc định
+- **VOCAB-MASTERY-001** — Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn
+- **READ-UI-121** — Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA
+- **PLAN-039** — Tab Nghe: queue phiên, chuyển bài và phát liên tiếp
+- **CABIN-BUBBLE-001** — PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng
+- **TPI-LEARN-001** — Tipiṭaka: kế thừa thị giác học tập từ tab Đọc — đổi màu dễ–khó / độ thành thạo (study rail ở library +…
+- **KARAOKE-001** — Nghe/Hiểu: theo dòng hiện hành và hai chế độ karaoke
+- **CONCEPT-001** — Nút Khái niệm đa ngữ (PLAN-043 mục 1, ADR-0023)
+- **WORDLIST-TTS-001** — WordList đọc Từ + Nghĩa (PLAN-043 mục 2)
+- **WORDLIST-AI-IMPORT-001** — WordList thêm hàng loạt bằng prompt + AI trong app (PLAN-043 mục 3)
+- **IMG-WEB-002** — Hình ghi nhớ: Pixabay + tìm gộp/phân trang + ảnh nhẹ (PLAN-043 mục 4)
+- **LOTTIE-LIB-001** — Animation không dán link: hướng dẫn + gói offline (PLAN-043 mục 5)
+- **DHRM-001** — Pháp thoại Drive (P1): danh mục theo Thầy/khoá + nghe tiếp theo danh tính nội dung (episodeKey) trên audio đã…
+- **API-002** — WP1: LLM chat/analysis qua API + SSE streaming (AiEngineRemote cắm vào AiEngine)
+- **API-003** — WP2: STT file qua API (SttEngineRemote — whisper-large-v3, chunk + LRC chung)
+- **TTS-EDGE-ROUTE-001** — Windows Edge TTS không hoạt động dù đã chọn giọng Edge
+- **TTS-EDGE-VOICE-001** — Edge TTS chọn giọng theo ngôn ngữ (trước đây Edge luôn dùng mặc định nữ vi-VN-HoaiMyNeural — app chỉ có…
+- **BETA-1.29.0** — Beta hub v1.29.0 — 11 lane / 35 issue audit 1.28.0, đã land đủ, chờ nghiệm thu máy
+- **WHISPER-CLI-WIN-001** — Windows: Whisper không chạy — app tự cài bộ chạy + chẩn đoán thiếu DLL (audit 1.29.0-Beta)
+- **TTS-VIENEU-SHIP-001** — Đưa engine native VieNeu-TTS vào bản cài (gitlink third_party/audio.cpp + SEA-G2P + build NDK + từ điển phát…
+- **AUDIT-1.21.0-01** — I4U - Audit v1.21.0 (owner 2026-11-06): 8 mục — overlay chồng chữ, TTS sherpa văng app, Cabin 2 dòng trùng…
+- **TTS-VIENEU-001** — Tích hợp VieNeu-TTS v3 Turbo (GGUF, audio.cpp C ABI) làm engine đọc Tiếng Việt on-device (Tipiṭaka, tab đọc…
+- **DICT-CLEAN-001** — Từ điển: nội dung trích xuất dư thừa (HTML/CSS/script/entity, nghĩa lặp giữa nhiều bộ) — cô đọng khi dùng…
+- **WORD-INSIGHT-001** — PDF Reader: chạm từ phải thấy NGAY nghĩa + IPA (ưu tiên mạng → từ điển MDX → offline) thay vì bắt người dùng…
+- **WEB-LOAD-001** — Web Reader: spinner/load "kẹt" — trang đã load xong mà vẫn xoay + load (kể cả khi bấm icon "eye" đánh dấu từ…
+- **WEB-RDR-001** — Web Reader: dịch đoạn chọn (TranslationService) + lưu bài đọc thành file âm thanh (TTS → file, mở trong tab…
+- **PDF-W0** — Wave 0 PDF Reader: nối selection + TTS câu + định danh file + hệ toạ độ + i18n + test sàn
+- **PDF-W1** — Wave 1+2 PDF Reader (đợt A+B+C): mục lục + tìm trong file + thumbnail + nhảy trang + phím tắt + chủ đề đọc +…
+- **WEB-BUILD-002** — Web VẪN TRẮNG + YouTube -1 tái phát sau fix 001 — thiếu home: + thiếu loader/.nojekyll
+- **READ-UI-120** — Tab Đọc: gộp chrome theo 3 nhóm + một cửa vào TTS, bỏ chặn "dịch xong mới phát"
+- **UI-ORDER-001** — (2026-10-25) Đổi thứ tự tab Đọc trước Nghe (đồng bộ thư viện/drawer + Studio ở Home) + Home bỏ 1 trong 2 icon…
+- **CI-ANDROID-01** — Fix job Android build.yml: --flavor stable + rename đúng tên
+- **CI-ANDROID-03** — APK release KHÔNG CÀI ĐƯỢC (local + Actions): release không có signingConfig ⇒ APK unsigned
+- **MODELS-002** — Trung tâm model: quản lý AI Chat GGUF 1 chỗ + UX import rõ (PLAN-018)
+- **AI-NATIVE-WIN-001** — Windows Gemma báo thiếu lib/in4up_ai_native, chạy mock thay vì backend thật
+- **AI-CHAT-01** — Chat: báo "Chưa nạp model AI" sau khi gửi + nút gửi xoay vòng mãi
+- **LANG-630-01** — Sứ giả ngôn ngữ: fallback EN chuẩn + lộ trình bậc vi→en→hi/zh/si→… (ADR-0002, wave 1 phủ 100% T2)
+- **AUTH-LINUX-01** — Linux: đăng nhập Google + sync từ vựng qua Firebase REST (fallback FlutterFire không có plugin native)
+- **XLAT-DEEPLX-001** — Engine DeepLX (HF Space): lưu URL qua SharedPreferences (hết mất khi restart) + chuẩn hoá host trần →…
+- **XLAT-SCR-002** — Dịch màn hình TOÀN HỆ THỐNG (Android): bong bóng nổi + MediaProjection → OCR bbox → dịch bằng engine đang…
+- **TTS-EDGE-VOICE-002** — Giọng Edge: danh sách quá dài (1.f) + chọn giọng nam vẫn nghe giọng nữ (1.g)
+- **DICT-LINK-001** — Từ điển: mất lựa chọn "Liên kết thư mục", lời thoại dung lượng gây hiểu nhầm
+- **XLAT-SCR-003** — Dịch màn hình toàn hệ thống: chạm bong bóng không có gì xảy ra
+- **OCR-SCAN-CRASH-001** — Thư viện đọc ▸ Quét ảnh ▸ "Chụp & quét tài liệu" làm sập app
+- **XLAT-SCR-004** — (IN4-17/IN4-12) Bong bóng dịch màn hình: crash pendingIntentBackgroundActivityStartMode + engine nền không…
+- **TIPI-IMPORT-001** — (IN4-80) Import bản dịch Tipitaka lỗi SQLITE_READONLY_DBMOVED (1032)
+- **TIPI-LANG-001** — Tipiṭaka đã import tiếng Việt nhưng reader chỉ thấy Pāli
+- **YT-PROGRESS-001** — (IN4-81) YouTube: lời/dịch chặn player, video load lâu, đổi video lẫn lời cũ
+- **YT-LR-002** — (IN4-85) Chế độ YouTube còn sơ sài: thiếu menu Subtitle Settings, bảng tra cứu từ vựng (phiên âm / thanh tần…
+- **YT-LR-003** — (IN4-85/86/88/81 + IN4-93) 5 lỗi sau nghiệm thu máy thật YT-LR-002: mất bản dịch khi bấm dòng · "Làm mờ"…
+- **YT-LR-004** — (IN4-95) Nhấn icon YouTube vẫn rơi vào tầng 1 cũ (bottom sheet chỉ có ô dán URL, muốn tìm phải bấm thêm "Khám…
+- **YT-AUDIT-001** — (IN4-97/98/99/100/101/102) Audit YouTube 2026-10-20 — đợt 1/4, 6 lỗi nhỏ: tải audio chỉ được một đoạn rồi…
+- **YT-EXPLORER-A-001** — (YT1-03) Tầng 1: đổi kênh/gõ tìm kiếm trong lúc đang tải bị nuốt im lặng (if (_loading) return;) → kết quả…
+- **YT-EXPLORER-A-002** — (YT1-02) Tầng 1: "Kênh của tôi" (YtChannelStore) không xuất hiện trong sidebar Explorer — import OPML xong…
+- **YT-EXPLORER-A-003** — (YT1-04) Tầng 1: ~10 nhãn hard-code tiếng Việt + viewLabel/dateLabel dựng câu có nội suy rồi mới bọc uiText
+- **YT-LEVEL-001** — (YT1-01) Tầng 1: thanh trượt "Cấp độ từ vựng" là điều khiển giả; langRank trong player cũng chỉ là số thứ tự…
+- **LOGIN-REL-001** — (IN4-15) Đăng nhập release vẫn văng app (debug com.in4up.dev thì OK)
+- **READ-SELECT-002** — Tab Đọc: không kéo chọn được nhiều từ ở chế độ ô chữ
+- **READ-LINEEDIT-001** — (IN4-36) Tab Đọc: chạm giữ sửa dòng ít hữu ích + nút Xóa sát nút X (đóng) dễ XÓA NHẦM dòng
+- **READ-HAPTIC-CRASH-001** — Windows .exe: giữ chữ trong tab Đọc làm crash
+- **VOCAB-MEDIA-003** — Worklist: 1 hoặc 2 ảnh mỗi từ + duyệt/xem trước thư viện animation
+- **TIPITAKA-001** — Tipiṭaka (OpenTipitaka Pa-Auk): module Library/Reader song ngữ/Search + 26 language pack + import script +…
+- **DICT-001** — Từ điển MDX/MDD đa ngữ: import, tra từ, quản lý (PLAN-024)
+- **VID-001** — Video Player local: xem video + phụ đề + học từ (PLAN-025)
+- **STT-LATIN-001** — Tạo lời Whisper: Hindi (và script ngoài Latin) ra CHỮ LATIN thay vì Devanagari — chuẩn hóa mã ngôn ngữ +…
+- **IMG-WEB-001** — Wordlist: thêm hình cho từ — ƯU TIÊN tìm ảnh TRÊN MẠNG qua API key (Pexels+Unsplash cùng bật, fallback…
+- **READ-POP-003** — Tab Đọc: chạm một từ ⇒ phát âm + pop nhanh KHÔNG tối nền / KHÔNG chặn chạm (chạm chỗ khác tự ẩn, chạm từ khác…
+- **READ-SELECT-003** — Tab Đọc: giữ im một từ ⇒ chọn nhiều từ THÔNG MINH (chỉ từ liền kề, kéo/quẹt chọn nhanh), chạm chỗ khác ⇒ về…
+- **DICT-CLEAN-002** — Từ điển: chọn từ đã có trong từ điển nhưng hiện nhiều phần dư và KHÔNG có nghĩa ("0000015105 reading …")
+- **DICT-VIEW-002** — Từ điển: hiển thị theo thứ bậc trang in (nhóm loại từ + đếm nghĩa, đánh số lại từ 1 mỗi loại từ, ví dụ thụt…
+- **DICT-SCREEN-001** — ADR-0018 P1: màn hình Từ điển riêng (ô tìm + gợi ý theo tiền tố + lịch sử + trang nghĩa đầy đủ) — đích duy…
+- **READ-WORDSTYLE-001** — Tab Đọc: chọn kiểu hiển thị từ (nền màu / chỉ màu chữ / gạch chân) trong Cài đặt
+- **READ-ALIGN-001** — Tab Đọc: mặc định văn bản căn GIỮA (thay vì trái) + lựa chọn căn lề được lưu bền
+- **DICT-PACK-001** — Tải bộ từ điển trong app (setting home): danh mục JSON tự host + link trực tiếp, kiểm sha256, giải nén an…
+- **CABIN-SAVE-001** — Cabin Save: lưu ghi âm WAV + text song ngữ (LRC) + mở trong Tab Đọc (PLAN-030)
+- **BATCH-0915** — 9 lỗi sau build 1d58b78 (owner 2026-09-15) — handoff agent Arena
+- **BATCH-0916** — 9 việc mới (owner 2026-09-16) — handoff agent Arena
+- **AUDIT-0104** — Audit bản 1.10.4 (owner 2026-10-08) — 21 mục, dạng checklist "kiểm tra trước bay"; (P0) login văng app +…
+- **TTS-PIPER-002** — Catalog tải Piper (HF rhasspy/piper-voices) ưu tiên VI/EN/ZH/HI + xem thêm
+- **CI-BUILD-ABI-001** — Release 1.10.3 (build bằng Actions) "có 3 chip" dù đã có lệnh 1-chip; tên APK ghi arm64-v8a nhưng file là…
+- **READ-IPA-006** — Panel màu IPA tương tác (ẩn từng loại, default bật hết) + màu NỐI ÂM + đánh dấu từ nhấn
+- **READ-IMPORT-001** — I4U Read Import Many: đánh giá độ khó + bổ sung nghĩa/IPA/ví dụ khi nhập batch
+- **OCR-001** — ML Kit Text Recognition v2 (OCR) + Document Scanner làm nguồn văn bản thứ 4 — ảnh trang sách / sách scan /…
+- **I4U18-HOME-AI-001** — Home/Chat/Tab Viết: phản hồi AI chậm, fallback sai nội dung, summary/topic/action rỗng; thêm lựa chọn Server…
+- **I4U18-DICT-001** — Từ điển: import/link thư mục MDX/MDD/CSS và quản lý nguồn dùng ngay
+- **I4U18-VIDEO-LIB-001** — Tab Video: quét thư mục, thư viện trực quan, chọn/phát nhiều file thay vì chỉ thêm đơn lẻ
+- **VID-AB-001** — Tab Video: A–B loop, lặp theo câu phụ đề, xuất audio theo đoạn (PLAN-048)
+- **I4U18-LISTEN-LIB-001** — Tab Nghe: thư viện lọc theo album, tác giả, yêu thích và playlist thủ công/thông minh
+- **I4U18-READ-IPA-001** — Tab Đọc IPA: file Word ở chế độ dòng chưa hiện; thêm chỉ dẫn bottom-sheet/snackbar đủ thời gian đọc
+- **I4U18-TRANSLATE-001** — Dịch: Hy-MT vẫn chưa chạy ổn; cho phép chọn LLM Server/API làm engine dịch
+- **I4U18-MODEL-IMPORT-001** — Settings/Home model import: eSpeak/Piper/STT offline nhận diện sai khi chọn nhiều file hoặc chọn thư mục
+- **I4U18-PDF-OCR-TTS-001** — PDF/OCR Reader: spinner OCR khi mở PDF và TTS play/pause/next-line không dừng đúng
+- **TPI-DISPLAY-03** — Tipiṭaka P4b–P6: ấn bản song hành split, highlight/ghi chú đoạn, footnote apparatus, share+citation, bundle…
+- **TIPI-PERF-01** — Tipiṭaka mở chậm (demo và sau khi thêm gói ngôn ngữ): tối ưu tốc độ mở thư viện/bài đọc, bỏ vòng xoay chờ
+- **PDF-OCR-002** — PDF Reader: Batch OCR — chọn quét trang hiện tại / khoảng trang / toàn bộ tài liệu (bỏ qua trang đã có lớp…
+- **XLAT-SCR-001** — Dịch màn hình IN-APP cho PDF Reader: nút 🌐 trên toolbar → dịch trang hiện tại (câu từ lớp chữ; trang scan tự…
+- **XLAT-SCR-002** — Dịch màn hình TOÀN HỆ THỐNG Android (MediaProjection + bubble overlay + OCR ML Kit + TranslationService)…
+- **PSRC-23** — Huỷ copy model
+- **PSRC-21** — WordList xoá hàng loạt
+- **PSRC-19** — AI chat: chỉ báo đang suy nghĩ
+- **PSRC-22** — Vườn nhớ: nhấn giữ chấm điểm và onboarding
+- **CABIN-SYS-001** — Live Cabin: âm thanh hệ thống Android + Windows, bong bóng toàn hệ thống
+- **DICT-PROCESS-001** — ACTION_PROCESS_TEXT: chuỗi chọn ngoài app → tách thông minh (1 từ ⇒ Từ điển · cụm/câu ⇒ Dịch)
+- **AI-CHAT-P1-001** — AI Chat P1: sao chép câu trả lời + chip gợi ý prompt + xác nhận xoá hội thoại (PLAN-049)
+- **OPT-001** — Tối ưu I4U — Phase 0: gỡ 5 dependency/asset dư · refresh README số liệu · CI guards (stats + size) · Phase 1:…
+- **MASCOT-LIPSYNC-001** — Khẩu hình Linh vật Sara P0 & P1 (PLAN-062, ADR-0065..0068) — i4u.viseme.v1 15 Viseme × 7 kênh, định thời…
+- **CABIN-BG-RESUME-001** — Cabin «Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT…
+- **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
+
+### 📋 Đề xuất (chưa nhận) (22)
+
+- **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
+- **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
+- **DHRM-002** — Pháp thoại Drive (P2/P3): tải bền vững (audio_imports/dharma/) + sync chỉ mục + stream bằng header, dọn 13…
+- **DHRM-003** — Pháp thoại Drive (P4): "lời vàng" → SoundMark(quote) + MemoryItem (mở lại đúng timestamp)
+- **DHRM-004** — Pháp thoại Drive (P5): trích lục STT theo đoạn đang nghe (không tự chạy cả file)
+- **SAVE-LOC-204** — Nơi lưu tệp xuất/ghi âm: mặc định công khai + đổi từng lần (PSRC-204)
+- **INTEGRATE-1** — Tích hợp knowledge-work (PR #6) vào main mới
+- **READ-630-05** — Nhận diện text ĐÃ LƯU khi lưu nhiều text + gợi ý hành động (thêm ngữ cảnh/cập nhật/bỏ qua)
+- **MAIN-RESTORE-001** — main = snapshot cũ 2026-09-23 (733 file, mất CI mới + 26k dòng) — cần content-sync từ 0251e
+- **CI-DEPS-001** — pub get đỏ trên máy Dart 3.11.5: mlkit_subject_segmentation 0.2.x cần Dart ≥3.12 + lock thiếu entry
+- **I18N-001** — i18n backlog: 354 chrome literals chưa phân loại UI/content (generator legacy fallbacks không chạy được) +…
+- **XLAT-SCR-WIN-001** — Windows system-wide screen translator: chụp toàn màn hình + kéo chọn vùng rồi dịch
+- **OCR-SCAN-CRASH-001** — Thư viện đọc ▸ Quét ảnh ▸ "Chụp & quét tài liệu" làm sập app
+- **OCR-SCAN-CRASH-001** — Thư viện đọc ▸ Quét ảnh ▸ "Chụp & quét tài liệu" làm sập app
+- **XLAT-SCR-003** — Dịch màn hình toàn hệ thống: chạm bong bóng không có gì xảy ra
+- **VIENEU-001** — VieNeu-TTS optional engine (PLAN-027)
+- **READ-IPA-005** — G2P đa ngôn ngữ (VI/Pali) theo từ điển đóng gói
+- **READ-GRAM-001** — Cấu trúc câu + cụm từ trong tab Đọc (chỗ "Loại từ, CEFR"): cụm NP/VP/AdvP/… + hỏi/khẳng định/phủ định +…
+- **I4U18-BATCH** — I4U L18 Problem: chuẩn hoá 15 phản hồi nghiệm thu thành các lane nhỏ, tránh xung đột và không để CI đỏ
+- **PRON-002** — Tab Đọc: một hàng "Phát âm" (TTS · audio từ điển · YouGlish) trong word_actions_sheet + 1 icon trong…
+- **PRON-003** — Hàng "Phát âm" cho các mặt còn lại: Vườn nhớ · PDF Reader · Web Reader · YouTube panel · sheet từ điển…
+- **PRON-005** — Nguồn "audio từ điển offline" trong hàng Phát âm — nối DictEntry.audioPath đang bị bỏ quên (nay có dữ liệu…
+
+### 🚫 Nghẽn (4)
+
+- **PR-1** — PR #6 (knowledge-work) chờ chiến lược lineage
+- **CI-LINUX-01** — Fix job Linux của build_final_complete.yml
+- **CI-WINDOWS-01** — Release Windows zip chỉ ~9-10 KB (rỗng) từ nhiều bản gần đây
+- **PRON-004** — Widget YouGlish chính thức (public/emb/widget.js + wrapper HTML) + Điều khoản/Privacy theo Developer Policy
+
+<details><summary>✅ <b>Đã xong</b> (140)</summary>
+
+TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
+
+</details>
+
+> Mục lục này **sinh tự động** từ bảng `## Tổng quan` bên dưới (cùng phép đếm với `tool/refresh_readme_stats.py`). Đổi trạng thái thì sửa card, rồi chạy `python3 tool/kanban_index.py`; CI `Docs stats guard` sẽ báo nếu quên (ADR-0088).
+
+<!-- kanban-index:end -->
+
 ## Tổng quan
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| SARA-DOC-001 | Sara: mở lại PDF gần nhất, nền cho lệnh tài liệu có ngữ cảnh | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0077 |
+| NARROW-OVERFLOW-001 | Khung hẹp 400 dp: shell **tràn ngang 108 px** (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học shell | 📋 proposed — đo được bằng `test/theme/shell_side_rail_layout_test.dart` (test compact); chưa xác định widget nào | Đo 2026-12-05 trong CI `App Analyze` run `47524937180` job `analyze-and-locale-test`; nghi `WorkspaceModeBar` (`menuBreakpoint: 360`) hoặc header Home |
+| WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | 🔨 doing — CI **11 🟢/1 skip/0 🔴** trên `87a93b1` (test hình học rail xanh); chờ build 4 nền tảng + **nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
+| ISSUE-TRACKER-001 | Bỏ Linear khỏi đường găng: **GitHub Issues là cửa vào, KANBAN.md là sổ cái** + mục lục trạng thái tự sinh có cổng CI | 🔨 doing — ADR-0087/0088 + nhãn + issue template + `tool/kanban_index.py` xong; CI 🟢 `47522591208` (bước `Check KANBAN status index` success); chờ owner nghiệm thu cách dùng | ADR-0087, ADR-0088; `tool/kanban_index.py`; `.github/ISSUE_TEMPLATE/`; Linear chặn 7 lần *usage limit exceeded* (250 issue free / 2 team) |
+| ISSUE-TRACKER-002 | Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối `GitHub #n` hai chiều | 🔨 doing — đóng + nối xong 2026-08-21; chờ owner xác nhận không còn issue mồ côi | `gh issue close` kèm link card; không tạo card trùng |
+| SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a/P2b/P2c đã tích hợp, CI xanh; chờ review/native QA | ADR-0077/0078 |
 | SARA-ACTION-001 | Sara: action receipts, PDF thật, hủy và playback | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0076 |
 | MLKIT-LANG-001 | Auto language-ID bổ trợ dịch/TTS mobile, giữ nguồn explicit | 🔨 doing — code + CI 6/6 xanh, chờ review/QA thiết bị | ADR-0074, PLAN-064, `96231be`, run 47185237985 |
 | MLKIT-STUDY-001 | Quét sách thành bài học: draft nhiều trang, giữ nguồn/reopen | 🔨 doing — CI 6/6 xanh; chờ review/QA native | PLAN-064 §3, `PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md` |
@@ -42,14 +310,14 @@
 | REL-1.27.0 | Release **1.27.0** (đủ 4 nền tảng) từ tip 251e — 31 commit sau 1.26.0 (0 merge) | ✅ done (build 🟢 run 42893022019, 4/4 job; chờ nghiệm thu máy) | bump `1.26.0+26 → 1.27.0+27` (`9358a6a5`); Android build đỏ lần 1 do sai tên constant → sửa `6fa1ddf2` → tag lại; APK arm64 199.1 MB `d8643b67…`, IPA 93.8 MB, Linux 50.5 MB, Windows 53.1 MB — https://github.com/Pabhassaracitto/In4Up/releases/tag/1.27.0 |
 | REL-1.29.1 | Release **1.29.1** (đủ 4 nền tảng) từ tip 251e — 43 commit sau tag 1.29.0 (0 merge) | ✅ done (build 🟢 run 44640183109, 4/4 job; chờ nghiệm thu máy) | bump `1.29.0+29 → 1.29.1+30` (`c4853244`); tag **`1.29.1`** (KHÔNG có `v` — xem lý do trong card); APK 204.6 MB `d6b69211…`, IPA 95.0 MB, Linux 51.5 MB, Windows 54.2 MB — https://github.com/Pabhassaracitto/In4Up/releases/tag/1.29.1 |
 | PSRC-275 | Lặp AB: **lặp câu tiếp** theo mốc câu trong transcript (audit 1.30.1, tiếp nhận từ 251e) | ✅ done (CI **5/5 🟢**; chờ nghiệm thu máy) | cherry-pick từ 251e: `8a79e572` → `b827442c`, `240132f8` → `5e944b80`; auto-merge `lib/widgets/ab_loop_controls.dart`, **0 merge**; nội dung: bước lặp tiến theo mốc câu của transcript thay vì cộng cứng thời lượng |
-| AUDIT-1.30.1-READ-01 | Audit v1.30.1 #1 — tab Đọc/PDF Reader: cài đặt **chỉ có giọng English + Tiếng Việt** | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `lib/features/pdf_reader/services/pdf_tts_language.dart` (normalize + 26 ngôn ngữ theo catalog + bảng chọn có tìm kiếm) · `_TtsLanguageSelector` viết lại · khôi phục prefs không còn nuốt mã lạ · `test/pdf_reader/pdf_tts_language_test.dart` |
-| AUDIT-1.30.1-READ-02 | Audit v1.30.1 #2 — tab Đọc/PDF Reader: **nút dịch chưa chọn được ngôn ngữ đích** | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `_TranslatePageButton` = cụm [cờ + mã] [mũi tên] → `showTranslationLanguagePicker` → lưu bền `saveTranslationTargetLanguage` → `retranslateCurrentPage()` |
-| AUDIT-1.30.1-READ-03 | Audit v1.30.1 #3 — đổi giọng đọc phải chuyển **liền** (không chờ hết câu) | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `setTtsLanguage` restart phiên từ đúng câu đang đọc, debounce 100 ms cùng nhịp thanh tốc độ; không restart khi đang Pause |
-| AUDIT-1.30.1-READ-04 | Audit v1.30.1 #4 — Text Studio: **thanh kéo giãn dòng** trên/dưới, real-time | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `TextProvider.readerLineHeight` (1.2–2.6, lưu `reader_line_height`, mặc định 1.6 = bản cũ) → `TextLineWidget` → `ColoredTextWidget` → `_ColoredWord`; `_LineHeightControl` trong Cài đặt đọc; `test/read_mode/line_height_test.dart` |
-| AUDIT-1.30.1-READ-05 | Audit v1.30.1 #5 — danh sách giọng Microsoft Edge chiếm nhiều chỗ ⇒ **thu gọn/bung** | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `voice_catalog_grouping.dart` (gom theo ngôn ngữ, mở sẵn nhóm đang dùng) + `voice_picker_sheet.dart` (tìm kiếm, nhóm thu gọn/bung, dấu chọn) thay `SimpleDialog` 35 giọng/17 ngôn ngữ; `test/tts/voice_catalog_grouping_test.dart` |
-| AUDIT-1.30.1-READ-06 | Audit v1.30.1 #6 — góc trên phải **2 lựa chọn** ⇒ mở thẳng cài đặt; bỏ cài đặt trong «Tùy biến»; đưa bố cục đọc ra ngoài | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `main_shell` thay popup 2 mục bằng 1 icon ⚙ mở `ReadSettingsSheet` · `_DisplayPanel` bỏ 2 chip trùng · `_ReadLayoutQuickChips` (Đọc song ngữ / Luyện nghe / Một dòng / Bố cục đọc) thường trực; cập nhật `psrc_235_*` + `read_ui_121_*` |
-| AUDIT-1.30.1-AB-07 | Audit v1.30.1 #7 — lặp AB: ô «khoảng lặng» **chữ không đổi theo giá trị** | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | gốc: chip/badge in `toInt()` trong khi slider bước 0.5 s ⇒ 1.5 s hiện «1s». Nay `formatGapDurationLabel` giữ phần lẻ, badge + chip dùng chung, so sánh preset có dung sai; `test/widgets/loop_gap_label_test.dart` |
-| AUDIT-1.30.1-SRS-08 | Audit v1.30.1 #8 — SRS **chưa có âm thanh từ vựng**: loa tự đọc; chạm tắt tự đọc | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `MemoryVocabAudio` (ValueNotifier + prefs `memory_vocab_auto_read`) · loa trên thẻ vườn/danh sách (`_MemoryVocabSpeaker`) · tự đọc khi chạm thẻ và khi lật flashcard |
+| AUDIT-1.30.1-READ-01 | Audit v1.30.1 #1 — tab Đọc/PDF Reader: cài đặt **chỉ có giọng English + Tiếng Việt** | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `lib/features/pdf_reader/services/pdf_tts_language.dart` (normalize + 26 ngôn ngữ theo catalog + bảng chọn có tìm kiếm) · `_TtsLanguageSelector` viết lại · khôi phục prefs không còn nuốt mã lạ · `test/pdf_reader/pdf_tts_language_test.dart`  · GitHub #212 |
+| AUDIT-1.30.1-READ-02 | Audit v1.30.1 #2 — tab Đọc/PDF Reader: **nút dịch chưa chọn được ngôn ngữ đích** | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `_TranslatePageButton` = cụm [cờ + mã] [mũi tên] → `showTranslationLanguagePicker` → lưu bền `saveTranslationTargetLanguage` → `retranslateCurrentPage()`  · GitHub #213 |
+| AUDIT-1.30.1-READ-03 | Audit v1.30.1 #3 — đổi giọng đọc phải chuyển **liền** (không chờ hết câu) | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `setTtsLanguage` restart phiên từ đúng câu đang đọc, debounce 100 ms cùng nhịp thanh tốc độ; không restart khi đang Pause  · GitHub #214 |
+| AUDIT-1.30.1-READ-04 | Audit v1.30.1 #4 — Text Studio: **thanh kéo giãn dòng** trên/dưới, real-time | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `TextProvider.readerLineHeight` (1.2–2.6, lưu `reader_line_height`, mặc định 1.6 = bản cũ) → `TextLineWidget` → `ColoredTextWidget` → `_ColoredWord`; `_LineHeightControl` trong Cài đặt đọc; `test/read_mode/line_height_test.dart`  · GitHub #215 |
+| AUDIT-1.30.1-READ-05 | Audit v1.30.1 #5 — danh sách giọng Microsoft Edge chiếm nhiều chỗ ⇒ **thu gọn/bung** | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `voice_catalog_grouping.dart` (gom theo ngôn ngữ, mở sẵn nhóm đang dùng) + `voice_picker_sheet.dart` (tìm kiếm, nhóm thu gọn/bung, dấu chọn) thay `SimpleDialog` 35 giọng/17 ngôn ngữ; `test/tts/voice_catalog_grouping_test.dart`  · GitHub #216 |
+| AUDIT-1.30.1-READ-06 | Audit v1.30.1 #6 — góc trên phải **2 lựa chọn** ⇒ mở thẳng cài đặt; bỏ cài đặt trong «Tùy biến»; đưa bố cục đọc ra ngoài | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `main_shell` thay popup 2 mục bằng 1 icon ⚙ mở `ReadSettingsSheet` · `_DisplayPanel` bỏ 2 chip trùng · `_ReadLayoutQuickChips` (Đọc song ngữ / Luyện nghe / Một dòng / Bố cục đọc) thường trực; cập nhật `psrc_235_*` + `read_ui_121_*`  · GitHub #217 |
+| AUDIT-1.30.1-AB-07 | Audit v1.30.1 #7 — lặp AB: ô «khoảng lặng» **chữ không đổi theo giá trị** | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | gốc: chip/badge in `toInt()` trong khi slider bước 0.5 s ⇒ 1.5 s hiện «1s». Nay `formatGapDurationLabel` giữ phần lẻ, badge + chip dùng chung, so sánh preset có dung sai; `test/widgets/loop_gap_label_test.dart`  · GitHub #218 |
+| AUDIT-1.30.1-SRS-08 | Audit v1.30.1 #8 — SRS **chưa có âm thanh từ vựng**: loa tự đọc; chạm tắt tự đọc | ✅ done (CI **5/5 🟢** run `46101020098`/`46101020104`/`46101020067`/`46101020045`; chờ nghiệm thu máy) | `MemoryVocabAudio` (ValueNotifier + prefs `memory_vocab_auto_read`) · loa trên thẻ vườn/danh sách (`_MemoryVocabSpeaker`) · tự đọc khi chạm thẻ và khi lật flashcard  · GitHub #219 |
 | PREVIEW-UI-001 | Preview giao diện trên trình duyệt sau 2 beta 1.30.0/1.30.1 | ✅ done (gallery dựng widget thật; smoke **11/11** màn · 0 lỗi console) | [PREVIEW-UI-001](PREVIEW-UI-001.md) · run `45849632526` · nhánh `preview/arena-395208ef-in4up` (`/`, `/web-lite/`, `/smoke/`) |
 | REL-1.28.0 | Release **1.28.0** (đủ 4 nền tảng) + **deploy web lên GitHub Pages** — 23 commit sau 1.27.0 (0 merge) | ✅ done (build 🟢 run 43209683845 4/4 · web 🟢 run 43209670485, Pages `built` commit `52114878`; chờ nghiệm thu máy) | bump `1.27.0+27 → 1.28.0+28` (`db51dd38`); APK 199.2 MB `de3770df…`, IPA 93.9 MB, Linux 50.6 MB, Windows 53.1 MB — https://github.com/Pabhassaracitto/In4Up/releases/tag/1.28.0 · web https://pabhassaracitto.github.io/In4Up/ |
 | BETA-1.29.0 | **Beta hub v1.29.0** — 11 lane / 35 issue audit 1.28.0, đã land đủ, chờ nghiệm thu máy | 🔨 doing — **11/11 lane land** trên `0f71657b` (43 commit, 0 merge); còn G3 máy thật → G4 tag | [`BETA-1.29.0.md`](BETA-1.29.0.md) §2.4 (map issue→commit) + [`beta-1.29.0/`](beta-1.29.0/README.md); `pubspec` giữ `1.28.0+28` tới G4 |
@@ -127,7 +395,7 @@
 | CI-ANDROID-01 | Fix job Android build.yml: `--flavor stable` + rename đúng tên | 🔄 doing (patch workflow ĐÃ ÁP trong nhánh 01a0d013 cùng CI-ANDROID-03 — chờ oracle) | build.yml + build_final_complete.yml: `--flavor stable` cả 2 bước build, rename `app-<abi>-stable-release.apk`, bỏ `\|\| true`; in4up_ci_fixes.gradle giữ lại (no-op) |
 | CI-ANDROID-02 | Build llama.cpp cho Android trong CI | ✅ done | run 32592622383: Android ✅ (GGML_LLAMAFILE OFF c6cc97e + pin CMake 5995183) |
 | CI-ANDROID-03 | APK release KHÔNG CÀI ĐƯỢC (local + Actions): release không có `signingConfig` ⇒ APK unsigned | 🔄 doing (fix xong, chờ oracle tag `v*` + cài máy) | build.gradle.kts: ký key.properties → fallback debug; workflow: prepare-signing + verify-signed + `--flavor stable` + rename đúng tên + fix YAML indent build.yml + setup-android v4 |
-| MAIN-RESTORE-001 | main = snapshot cũ 2026-09-23 (733 file, mất CI mới + 26k dòng) — cần content-sync từ 0251e | ✅ done — main = **tag 1.35.0** (PR #292, merge `--rebase`, main `3eb36b8b`) | tree == `0ca7738c` byte-for-byte · `pubspec 1.35.0+39` · 1441 file (+299.414/−18.063) · 15 workflow · CI PR 66/66 🟢 · chờ owner nghiệm thu máy |
+| MAIN-RESTORE-001 | main = snapshot cũ 2026-09-23 (733 file, mất CI mới + 26k dòng) — cần content-sync từ 0251e | 📋 proposed (chờ owner quyết, GOVERNANCE 4b) | KHÔNG merge chéo (2 lineage không tổ tiên chung); content-sync bằng 1 commit thường trên main; giữ LICENSE nếu muốn; chi tiết thủ thuật trong card |
 | CI-DEPS-001 | `pub get` đỏ trên máy Dart 3.11.5: mlkit_subject_segmentation 0.2.x cần Dart ≥3.12 + lock thiếu entry | 📋 proposed (cần máy có Flutter ≥3.47.6) | owner upgrade Flutter (pub gợi ý 3.47.6) + `pub get` + **commit pubspec.lock mới**; mọi dev: upgrade Flutter trước khi build |
 | CI-ANDROID-04 | APK release = Universal "chip phổ thông" (mọi chip) thay vì 3 bản tách theo chip | ✅ script done + patch workflow chờ owner áp | `android_rename_apks.sh` giờ CHỈ ship `in4up-Android-Universal-All-CPU-<tag>.apk` (xóa bản tách nếu còn); patch bỏ bước "Build Split APKs" ở cả 2 workflow (tiết kiệm llama.cpp × 3 ABI) — owner: `git apply scripts/ci/android_universal_only_workflow.patch` |
 | CI-ANDROID-05 | (IN4-73) Chỉ build APK **arm64-v8a** thay vì Universal 3-ABI — giảm dung lượng tải về | ✅ done (build thật XANH + owner đã cài bản arm64 lên máy) | build `37994985198` (commit `60bff6b`) Android job xanh, artifact arm64-only `in4up-Android-arm64-v8a-1.11.0-60bff.apk` — owner đã cài + dùng bản này (IN4-78/79). `build_final_complete.yml`: `--target-platform android-arm64` (ĐẢM BẢO 1 ABI) + rename "Build APK (arm64-v8a only)"; `android_rename_apks.sh`: chỉ XÓA ABI không-arm64, nhận mọi tên output arm64. `abiFilters arm64-v8a` GIỮ LẠI (kép, an toàn) |
@@ -6792,32 +7060,6 @@ Giữ nguyên văn, không coi việc di chuyển là hủy công việc hoặc 
     bị reject (main đã có e524214). Local owner có 1 commit rác trên 0251e.
     Đã gửi owner 2 bước: (1) fix 0251e (apply CI-ANDROID-04 + reset rác),
     (2) content-sync 0251e→main ĐÚNG nhánh.
-  - 2026-12-04 (session 2) | **✅ DONE — lần 2, main lên 1.35.0** | agent
-    arena/fa1db3b4-in4up | Trạng thái trước đó: main = 1.25.0 (`d16ca29f`,
-    2026-11-10) do content-sync đợt đầu, còn 251e đã tới 1.35.0
-    (`fb695a5c`) — lệch 2182 commit. PR
-    [#292](https://github.com/Pabhassaracitto/In4Up/pull/292) merged
-    `--rebase` → main `3eb36b8b` (cha duy nhất `d16ca29f`, 0 merge commit,
-    không force-push). **Chỉ lấy mốc đã chứng minh chạy**: cây commit ==
-    tree của tag `1.35.0` (`0ca7738c`) byte-for-byte — build **5/5 job 🟢**
-    [run 47266344475](https://github.com/Pabhassaracitto/In4Up/actions/runs/47266344475)
-    (Android APK · iOS IPA · Windows · Linux · SHA256SUMS), release đủ 5
-    asset; CI commit đó Analyze 🟢 / Listen queue 🟢 / Read translation 🟢 /
-    Docs stats 🟢 / Deploy web 🟢. CI của PR: **66/66 xanh**.
-    Quy mô: 1441 file (+299.414/−18.063), 2727 file, 15 workflow (trước 4),
-    `pubspec 1.25.0+25 → 1.35.0+39`, thêm gitlink thật
-    `third_party/audio.cpp` `f7ac446f` + `third_party/sea-g2p` `dae5ca83`.
-    Bỏ 2 file chỉ-main đã bị loại bỏ có chủ đích: `swipe_card_controller.dart`
-    + `swipeable_flashcard.dart` (thay bằng flow chấm điểm trước khi lật thẻ,
-    `7048751a` — PSRC-197; 0 tham chiếu còn lại).
-    **KHÔNG lấy** 13 commit sau tag: Sara named-PDF/live-PDF/receipts +
-    trích dẫn nguồn (`bc7d9d79`, `b887940e`, `bd5ff4b6` + 4 commit docs —
-    KANBAN ghi "chờ review và QA thiết bị"), WEB-AUTH-HANDOFF-001
-    (`ab29514c`), CURATED-001 (`fb695a5c`), Design OKLCH 5 tab
-    (`8fd6f2e3`) + cổng bảng màu CI (`25c0a4c6`), dictionary media
-    (`4330c914`), README stats (`81404e84`) — chưa có release/build 4
-    nền tảng. Cũng không lấy PR đang mở #291 (TPI-LEARN TTS đọc hết đoạn)
-    và #281 (Cabin dịch native ML Kit + TTS P2+P3).
 
 ### TTS-EDGE-001 — Microsoft Edge Read Aloud TTS (edge-tts) vào chuỗi engine TtsService
 - **Trạng thái:** ✅ done (code + 30 test thuần; chờ nghiệm thu thiết bị thật)
@@ -8353,6 +8595,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-10-24 | created→doing | agent arena/7550b302-in4up | điều tra 6 điểm + code Q1/Q3/Q4/Q5/Q6; chờ CI + máy thật.
   - 2026-10-24 | doing | agent arena/7550b302-in4up | rà soát tĩnh lượt 2: sửa 2 lỗi biên dịch Kotlin (`Rect.isEmpty`), smart-cast `intent`, truyền `locale` xuống engine nền (trước đó UI tiếng Việt/Anh lẫn nhãn), chặn hoán đổi ra cặp trùng; thêm mục "Trạng thái kiểm chứng" vào tài liệu điều tra (analyze/test/máy thật vẫn CHƯA chạy).
   - 2026-10-24 | doing | agent arena/7550b302-in4up | **rebase lên 251e mới nhất (3ba9e68)** thành 6 commit tuyến tính; hợp nhất tay 3 xung đột (card theo SETTINGS-UI-COMPACT-001 + vẫn đủ 2 đầu ngôn ngữ; i18n 79+27=106 khoá; KANBAN nối card). Xem mục 8.1 tài liệu điều tra.
+  - 2026-11-29 | doing | agent arena/86c70cf5-in4up | owner: "phải đợi hết mới hiện kết quả, rất lâu — hiện dần được không, tăng tốc được không?" → đợt **S1+S3+S4** (chủ đích bỏ S2 gộp HTTP khỏi đợt này): **S1** worker đẩy `reportBlocks` (throttle 250ms, có bản dịch mới mới push) → native `showOverlay` ngay khi khối đầu xong, bản cuối `onFrame`/`handleResult` vẫn là draw chính thức (idempotent, parse gộp chung `parseTranslatedBlocks`); **S3** `kScreenTranslateConcurrency` 3→6 (HTTP-bound, 429 đã có engine chain chống); **S4** nhận diện ngôn ngữ nguồn **1 lần/lượt** (mẫu gộp ≤600 ký tự, heuristic đồng ý mới dùng — lệch vẫn AUTO refine riêng); đo lại: network-check + routing-policy **đã có cache sẵn** (TTL5s/idempotent) nên không đụng. Test: group S1/S3/S4 (push dần từng khối, done tăng dần, không push khi0 bản dịch, lượt "Dịch tiếp" cũng push, pin concurrency=6, `effectiveBlockSource`) + protocol pin `reportBlocks` + payload mock.
 
 ## XLAT-SCR-006 — (2026-10-24) ĐỀ XUẤT: bong bóng dịch kiêm "nhà sưu tầm từ vựng"
 - **Trạng thái:** 📋 proposed (cần chủ dự án chốt + ADR trước khi code)
@@ -10077,6 +10320,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-11-09 | 18:30 UTC | doing→doing | agent arena/9af26b9b-in4up | CSS thử nghiệm đọc file đã gắn với bộ sau thao tác, chỉ kiểu chữ và selector đơn có giới hạn, ADR-0042; test synthetic chờ CI; chưa hỗ trợ âm thanh, bong bóng và QA thực.
   - 2026-11-09 | 19:18 UTC | doing→doing | agent arena/9af26b9b-in4up | thử phát WAV PCM/MP3 MDD do user chọn, chặn key không an toàn, giới hạn bytes/thời gian và hủy/cleanup; test worker + mock, ADR-0043; chờ CI và QA thật, bong bóng chưa hoàn tất.
   - 2026-11-09 | 19:30 UTC | doing→doing | agent arena/9af26b9b-in4up | tránh phát chồng giữa entry trong cùng isolate, chấp nhận audioPath chỉ như key MDD an toàn; test hủy khi chuẩn bị, ADR-0044; chờ CI và thiết bị.
+  - 2026-11-09 | doing→doing | agent arena/acb0a601-in4up | sửa scanner bỏ MDD đổi tên khi đã có phần trùng stem; hỗ trợ key mã hoá an toàn, CSS selector tổ hợp/descendant và chẩn đoán media; ADR-0080, test synthetic; chờ CI, LAAD3 và máy thật.
   - 2026-11-09 | 20:00 UTC | doing→doing | agent arena/104c70e4-in4up | đồng bộ 251e fe2f41a; xây tra cứu chỉ đọc có giới hạn cho isolate bong bóng, test SQLite synthetic; ADR-0045. UI/native, CI và QA máy thật còn tiếp tục.
   - 2026-11-09 | 20:20 UTC | doing→doing | agent arena/104c70e4-in4up | nối service Android bong bóng theo opt-in, ô nhập, tra read-only, mở đầy đủ, i18n, test contract/widget; ADR-0046, checklist thiết bị. Chờ CI/APK/review/QA thật.
 
@@ -11327,3 +11571,184 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | P2a helper + shell/registry/policy + regression seams; chưa QA thiết bị.
 
   - 2026-12-04 | 03:36 UTC | doing→doing | agent `arena/2e233497-in4up` | SARA-DOC-001: `19a2758`, app CI 47258674697 success 6/6 (gồm test Sara/PDF mới + web build), Docs 47258674582 success; chưa review/QA thiết bị.
+
+### REL-1.35.0 — (2026-12-04) Release **1.35.0 stable** — Sara receipts · CABIN P1-lite · OCR/MLKit · PLAN-064 · design tokens
+- **Trạng thái:** ✅ done (5/5 job 🟢, đủ 5 asset) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-12-04 — *"Tạo bản release với version phù hợp"*.
+- **Version: `1.35.0+39` (MINOR)** — **43 commit** kể từ tag `1.34.0` có **8 `feat`** ⇒ tăng minor.
+- **`versionCode 38 → 39`** — tag `1.34.0` đã dùng `+38`.
+- **Commit bump = commit được tag: `0ca7738c`** (tag annotated `1.35.0` object `f4781cf6` trỏ đúng `0ca7738c`).
+- **Tuyến tính:** **0 merge commit** từ tag `1.33.0` ✅
+- **Nội dung chính:**
+  * **Sara** (`f427705e`, `1942658a`) — action receipts tin cậy, lệnh PDF **huỷ được**, phát lại; mở lại **đúng PDF mới nhất** với contextual receipts có guard.
+  * **CABIN-NATIVE-FGS P1-lite** (`0b5fd9d1`) — **STT headless native chạy ngầm thật** trong service, như bong bóng dịch. Kèm 3 fix test (`bde1570c`, `7c69d85f`) + `27a6ac10` (`LineSplitter.convert` — `split` là static, analyzer fatal).
+  * **MLKit** (`daad9c1a`) — tinh chỉnh **phát hiện ngôn ngữ Auto** trên mobile theo hướng thận trọng; **OCR** (`72eb9161`) — script theo từng request + nguồn học theo trang **immutable page-aware**, kèm 4 fix bound batch/guard disposed reader/confirmation persistence.
+  * **Design tokens** (`e64e30db`, PR #273) — bộ token Flutter + `ui-ux-pro-max` & `frontend-design` + preview.
+  * **PLAN-064** offline web bundle (CHM→web) reader P0+P1 — vào bản này qua 6 vòng sửa lỗi compile (`d4c4a7f4`, `f245bca9`, `2be00cb4`, `6edcd6ec`, `e61ed51d`, `6e61fd0c`) + i18n 15 key cho **31 locale** (`fee5cc04`, `01b5f85f`).
+  * **TPI-LEARN-002 F6/F7** (`53d56b8a`, `154794b1`) — TTS đọc trọn chunk, karaoke từng từ **mặc định tắt**; đánh giá từ **mọi ngôn ngữ** trong reader.
+  * **PSRC-VIENEU-LANG** (`e5689d20`) — pass `"Auto"` cho audio.cpp talker thay vì `vi-VN`.
+- **Cổng HIG trước khi bump:** `fontSize < 11` = **0** · màu nền tím-đen cũ = **0** · Rule #5 = **0 vi phạm** · `generate_priority_native_pack --check` **OK — 4442 entry** · `refresh_readme_stats --check` **OK**.
+- **CI trên `0ca7738c`:** **29 success + 1 skipped, 0 đỏ** 🟢 · `Read translation` + `Listen queue` 🟢 trên `796fb733`.
+- **Build `build_final_complete.yml` run `47266344475` — 5/5 job success** ✅ (iOS **xanh ngay**, không gặp lại lỗi capacity như 1.34.0).
+- **Release `1.35.0`** — `isDraft:false`, `isPrerelease:false`, published `2026-12-04T04:34:16Z`:
+
+| asset | size |
+|---|---|
+| `in4up-Android-arm64-v8a-1.35.0-0ca77.apk` | 209.198.519 B |
+| `in4up-iOS-1.35.0.ipa` | 102.044.299 B |
+| `in4up-Linux-1.35.0.tar.gz` | 52.929.602 B |
+| `in4up-Windows-1.35.0.zip` | 55.537.591 B |
+| `SHA256SUMS.txt` | 828 B |
+
+- **Dung lượng so với 1.34.0:** APK 206,03 → **209,20 MB** (+3,17) · IPA 96,69 → **102,04 MB** (+5,35) · Linux 52,84 → **52,93 MB** (+0,09) · Windows 55,43 → **55,54 MB** (+0,11). IPA tăng mạnh nhất — do design tokens + OCR/MLKit + SEA-G2P trong bundle.
+- **Chưa kiểm (máy thật):** Sara receipts + huỷ lệnh PDF + mở lại PDF mới nhất · CABIN STT headless chạy ngầm khi app bị giết · MLKit Auto language + OCR per-request script · design tokens + preview · offline web bundle · TPI-LEARN F6/F7 · VieNeu `Auto` · cài đè 1.34.0 (38) → 1.35.0 (39).
+- **Lịch sử:**
+  - 2026-12-04 | created→done | agent `arena/01a0251e-in4up` | tip `b1527369` (43 commit từ 1.34.0, 8 feat, **0 merge**) → bump `1.35.0+39` (`0ca7738c`) → CI 29/29 🟢 → tag `1.35.0` → build **47266344475** 5/5 🟢
+
+#### SARA-DOC-001 — P2b: PDF theo tên + trang đích có kiểm tra
+- **Trạng thái:** doing — P2b host CI 6/6 xanh; chờ review và native QA.
+- Lệnh exact có tên đặt trong dấu nháy: `mở PDF "tên sách" [trang N]` hoặc
+  `open PDF "book title" [page N]`; không phân giải path từ output model.
+- Tên exact duy nhất có thể mở; tên trùng/gần đúng phải chọn bản ghi thật.
+  Kiểm tra số trang native trước khi điều hướng; không clamp hoặc mở sách khác.
+- Viewer nhận N-1 duy nhất ở biên; trang 0 explicit phải thắng bookmark cũ.
+- Vẫn mở: trang trần theo tài liệu đang mở, thao tác đoạn chọn, OCR/dịch/từ vựng
+  theo ngữ cảnh, QA thiết bị và ML Kit optional; không coi P2 đã xong.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu tiếp tục; ADR-0078 + typed request/named resolver/choice UI/page validation + regression seams, chờ CI.
+
+  - 2026-12-04 | 03:58 UTC | doing→doing | agent `arena/2e233497-in4up` | SARA-DOC-001 P2b: `70f6854`, app 47261715721 success 6/6 + Docs 47261715720 success; vẫn chờ review/native/device QA, P2c chưa triển khai.
+
+
+#### SARA-DOC-001 — P2c: Sara gắn nguồn PDF đang mở
+- **Trạng thái:** doing — code/test mới; chờ CI/review/native QA. ADR-0079.
+- PR #284 đã rebase-merge vào 251e `0ad0e7b`, hai commit lớn, 0 merge commit;
+  app run 47351328846 success 6/6 và toàn bộ PR checks xanh trước merge.
+- Lối vào Sara ở PDF options/selection; live document chỉ sống theo sheet;
+  trang trần kiểm tra bounds/await viewer, dịch đoạn chọn, OCR trang dạng nháp,
+  editor từ vựng có guard/receipt thật và giải thích theo nguồn chụp.
+- Chưa đóng: CI P2c, review/QA thiết bị, nguồn chọn text mode/global offset,
+  promotion OCR nháp, preview function-calling optional. Không release mới.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | owner yêu cầu tích hợp tuyến tính rồi hoàn thiện phần còn lại; #284 MERGED, ADR-0079 + live PDF capability/UI/editor receipts + host/widget tests; CI mới pending.
+
+
+- 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | SARA-DOC-001 P2c: feature `ad9be23`, app 47356719807 và 47356736814 **success 6/6**, docs 47356719595/47356736938 xanh; #285 **REBASE-MERGED** vào 251e `b887940`, 0 merge commit trên `e437665`. Tất cả PR checks xanh trước merge. P2b #284 cũng đã MERGED; bản ghi này thay pending-CI, không đóng review/native QA/text-mode selection/OCR draft promotion/preview optional. Chi tiết: card_updates/SARA-DOC-001.md.
+
+
+#### SARA-DOC-001 — Dẫn nguồn có thể kiểm tra + học ngắn từ đoạn chọn
+- **Trạng thái:** doing — ADR-0081 code/test; chờ CI/review/native QA.
+- Nguồn: owner chấp thuận khuyến nghị làm dẫn nguồn trước, phiên học ngắn sau.
+- Giải thích explicit gắn quote/locator đúng reply; mở nguồn bằng live PDF host,
+  không biến dẫn nguồn thành tuyên bố AI đã xác minh toàn bộ câu trả lời.
+- Review bản nháp cloze local → tự thử → hiện đáp án → tùy chọn editor lưu từ;
+  không tự lưu, không AI chấm SRS. Câu hỏi không thêm schema lưu trữ.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | tiếp nhận owner, triển khai ADR-0081 + source/review guards, UI native chrome 8 locale và host/widget/controller tests; CI mới pending, chưa QA thiết bị.
+
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | ADR-0081 source/study `088ee08`: app 47414126533/47414163285 success 6/6, docs 47414126580/47414163421 xanh. Rebase lên 251e `caa7e8b` → feature `7346a42`, giữ Design guard mới/16 workflow; app/test tree không đổi. Fresh integrated CI/review/device QA vẫn mở; PR #289.
+
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | source/study `b71d175`: app 47416595846/47416604189 success 6/6 + docs/design guards xanh. Target thêm dictionary media → rebase `54a5d2e`, giữ cả hai pack (4456×8), đổi ADR Sara 0080→0081 để không trùng ADR từ điển; chờ combined checks/native QA/review.
+
+### REL-1.36.0 — (2026-12-05) Release **1.36.0 stable** — OKLCH 5 tab · Design guard CI · Sara live PDF · CURATED-001 · VieNeu speed
+- **Trạng thái:** ✅ done (5/5 job 🟢, đủ 5 asset) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-12-05 — *"Tốt, hãy tạo bản release với version phù hợp"*.
+- **Version: `1.36.0+40` (MINOR)** — **31 commit** kể từ tag `1.35.0` có **11 `feat`** ⇒ tăng minor. `versionCode 39 → 40`.
+- **Commit bump = commit được tag: `eccc7e1d`** (tag annotated `1.36.0` object `bed0388f` trỏ đúng `eccc7e1d`). **0 merge commit** từ tag `1.33.0` ✅
+- **Nội dung chính:**
+  * **Design — OKLCH** (`8fd6f2e3`) phân màu 5 tab theo hệ **OKLCH** — hết "màu trỗi", hết xanh lạc quẻ; **`25c0a4c6` phòng vệ ba tầng — cổng bảng màu chạy TỰ ĐỘNG trong CI** (workflow **`Design guard` MỚI**, đã xanh trên `c1331275`). Test dùng **OKLCH thay vì HSV** (`3f020410`), ẩn `Text` của Material để giữ Rule #5 (`5c4f4d00`).
+  * **GLASS-TAB-003** (`ecec4006`) — ba mức đậm nền, màu 5 tab giữ nguyên.
+  * **Sara live PDF** (`b887940e`, `bc7d9d79`, `bd5ff4b6`) — bind page + study actions vào **live PDF source session**; resolve named PDF với choices tường minh + validated page targets; attach source citations + reviewed passage drafts.
+  * **CURATED-001 / ADR-0082** (`fb695a5c`) — quản trị viên đăng **thư mục web, kênh & playlist YouTube**.
+  * **WEB-AUTH-HANDOFF-001** (`ab29514c`) — mở trang đăng nhập Google/Firebase **bằng trình duyệt** (tránh WebView bị chặn OAuth).
+  * **PSRC-VIENEU-SPEED/RENDER / ADR-0083** (`aada2816`) — VieNeu đọc **theo câu**, đo **tốc độ thật** và «Tạo bản đọc».
+  * **Vocab** (`1b34fd5b`, `16962e0b`) — offline inventory review, independent senses, expression readings, confirmed base forms, shared ratings, phrase classification.
+  * **XLAT-SCR-005** (`08e68b5f` + `7c236b78`) — overlay hiện kết quả **DẦN** ngay khi worker đẩy, **song song 6**, nhận diện nguồn **1 lần/lượt**.
+  * **Design 2** (`aec15e52`) — source-first Sara, immediate Tipitaka recall, local goals; fix UX (`04c95a93`) unclip Listen speed presets, pad Understand bottom, surface Sara bubble.
+  * **TPI-LEARN-002 F8** (`b5e1ea5d`) — TTS đọc hết đoạn + màu độ khó **mọi ngôn ngữ** trong reader.
+  * Dictionary media bundle compatibility + diagnostics (`4330c914`).
+- **Cổng HIG trước khi bump:** `fontSize < 11` = **0** · màu nền tím-đen cũ = **0** · Rule #5 = **0 vi phạm** · `generate_priority_native_pack --check` **OK — 4596 entry** · `refresh_readme_stats --check` **OK** · cổng import `AppSurfaceTone` (mới) hoạt động.
+- **CI trên `eccc7e1d`:** **32 success + 1 skipped, 0 đỏ** 🟢 · `Design guard` 🟢 · `Read translation` 🟢 · `Listen queue` 🟢 · `Docs stats guard` 🟢 · `Android screen-translate Kotlin compile` 🟢.
+- **Build `build_final_complete.yml` run `47516679591` — 5/5 job success** ✅
+- **Release `1.36.0`** — `isDraft:false`, `isPrerelease:false`, published `2026-12-05T11:55:15Z`:
+
+| asset | size |
+|---|---|
+| `in4up-Android-arm64-v8a-1.36.0-eccc7.apk` | 209.443.287 B |
+| `in4up-iOS-1.36.0.ipa` | 102.325.514 B |
+| `in4up-Linux-1.36.0.tar.gz` | 53.176.138 B |
+| `in4up-Windows-1.36.0.zip` | 55.804.144 B |
+| `SHA256SUMS.txt` | 828 B |
+
+- **Dung lượng so với 1.35.0:** APK 209,20 → **209,44 MB** (+0,24) · IPA 102,04 → **102,33 MB** (+0,28) · Linux 52,93 → **53,18 MB** (+0,25) · Windows 55,54 → **55,80 MB** (+0,27).
+- **Chưa kiểm (máy thật):** màu 5 tab OKLCH + ba mức đậm nền · cổng `Design guard` · Sara live PDF session + named PDF choices · CURATED-001 đăng thư mục/kênh/playlist · WEB-AUTH-HANDOFF (OAuth qua trình duyệt) · VieNeu đọc theo câu + đo tốc độ · XLAT overlay hiện dần · vocab offline inventory · TPI-LEARN F8 · cài đè 1.35.0 (39) → 1.36.0 (40).
+- **Lịch sử:**
+  - 2026-12-05 | created→done | agent `arena/01a0251e-in4up` | tip `c1331275` (31 commit từ 1.35.0, 11 feat, **0 merge**) → bump `1.36.0+40` (`eccc7e1d`) → CI 32/32 🟢 → tag `1.36.0` → build **47516679591** 5/5 🟢
+
+### ISSUE-TRACKER-001 — (2026-08-21) Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN là sổ cái
+- **Trạng thái:** 🔨 doing — ADR + nhãn + issue template + `tool/kanban_index.py` xong; **chờ CI và owner nghiệm thu cách dùng**
+- **Nguồn:** owner 2026-08-21 — *"Linear đã đạt giới hạn miễn phí, bạn nghĩ chúng ta nên dùng gì để thay thế"* ⇒ chọn **phương án C** (GitHub Issues là cửa vào, KANBAN.md là sổ cái).
+- **Nguyên nhân gốc (đo, không đoán):** Linear chặn `create_issue` **7 lần liên tiếp** (*usage limit exceeded*) cho `REL-1.34.0`, `REL-1.35.0`, `REL-1.36.0` và 4 card trước đó. Trần gói miễn phí của Linear = **250 issue chưa archive / workspace, tối đa 2 team**; workspace đã có đủ 2 team (`PSRC`, `UIUX`). `get_issues` sau mỗi lần đều **rỗng** ⇒ không có dữ liệu tạo dở. Một công cụ có quota nằm trên đường găng của release là rủi ro kiến trúc, không phải sự cố lẻ.
+- **Lý do loại GitHub Issues năm 2026-11 không còn đúng:** `ISSUE-TRACKING-GITHUB-VS-LINEAR.md` loại phương án B/C vì agent bị **403** khi sửa/comment/label/đóng issue. Đo lại 2026-08-21 bằng chính token phiên agent: **PATCH title ✅, comment ✅, gắn/gỡ label ✅, tạo/xoá label ✅**. GitHub App `arena-ai-coding-agent` khai `issues: write`, `pull_requests: write`.
+- **Đã làm:**
+  * `docs/adr/0087-github-issues-cua-vao-kanban-so-cai.md` (MỚI) — quyết định + 7 phương án bị loại.
+  * `docs/adr/0088-muc-luc-trang-thai-kanban-tu-sinh.md` (MỚI) — vì sao mục lục tự sinh thay cho board kéo–thả.
+  * `tool/kanban_index.py` (MỚI) — sinh mục lục trạng thái từ bảng `## Tổng quan`; `--print`, `--check`. **Dùng đúng thứ tự ưu tiên emoji của `tool/refresh_readme_stats.py`** (đo được: khác thứ tự ✅/🔨 ⇒ lệch đúng 1 card) và đếm dòng có ≥3 ô (bảng thật có dòng thiếu ô `Bằng chứng`, vd `CI-BUILD-ABI-001`).
+  * `docs/project/KANBAN.md` — khối mục lục giữa marker `kanban-index:begin/end` (ĐỪNG SỬA TAY) + 260 dòng, chia 🔨 doing 114 · 📋 proposed 21 · 🚫 blocked 4 · ✅ done 140, kèm **cờ ⏳ 96 card chờ nghiệm thu máy thật** (nhóm con, tách riêng vì đây là nợ dễ bị bỏ quên nhất).
+  * `.github/ISSUE_TEMPLATE/card-viec.yml`, `loi-bug.yml`, `config.yml` — **bắt buộc mục "Nghiệm thu"**; blank issue bị tắt.
+  * Nhãn mới (16): `prio:P0..P3`, `area:read/pdf/tts/dict/glib/i18n/ui/ci/release`, `needs-device`, `needs-review`, `agent-handoff`.
+  * `docs/project/ISSUE-TRACKING-GITHUB-VS-LINEAR.md` — thêm mục §0 **đo lại 2026-08-21**; **số đo cũ giữ nguyên**, không xoá.
+- **Chưa làm (chờ owner):** nghiệm thu cách dùng hằng ngày (issue → card → `Fixes #n`); quyết định có archive issue Linear cũ hay để nguyên làm lịch sử; script export KANBAN → Notion/Drive (chỉ khi owner cần).
+- **CI:** `Docs stats guard` run **`47522591208`** 🟢 trên `ac43cf3d` — **4/4 bước success**, gồm bước MỚI `Check KANBAN status index`; `Design guard` 🟢; `Deploy web` 🟢. Đã thử phá: đổi 1 ID trong bảng mà không sinh lại mục lục ⇒ `--check` exit 1 (cổng bắt được), khôi phục ⇒ exit 0.
+- **Lịch sử:**
+  - 2026-08-21 | created→doing | agent `arena/01a0251e-in4up` | Linear chặn 7 lần → ADR-0087/0088 + `tool/kanban_index.py` + 16 nhãn + 3 issue template; mục lục 279 card khớp `Docs stats guard`
+  - 2026-08-21 | doing (giữ nguyên) | agent `arena/01a0251e-in4up` | CI 🟢 `47522591208` trên `ac43cf3d`, bước `Check KANBAN status index` success — cổng mục lục chạy thật trên CI
+
+### ISSUE-TRACKER-002 — (2026-08-21) Dọn issue mồ côi: đóng #209–#211 và #212–#219, nối `GitHub #n` hai chiều
+- **Trạng thái:** ✅ done (việc dọn dẹp) — **chờ owner xác nhận không còn issue mồ côi**
+- **Nguồn:** cùng phiên 2026-08-21 — 11 issue đang mở nhưng **không phản ánh trạng thái thật**.
+- **Nguyên nhân gốc:** `#209`–`#211` là issue **probe** tạo 2026-11-27 để đo quyền, không đóng được vì lúc đó thiếu `issues: write`; `#212`–`#219` là 8 mục audit v1.30.1, **đã có card KANBAN** `AUDIT-1.30.1-*` ở trạng thái ✅ done (chờ nghiệm thu máy) từ trước.
+- **Đã làm:** đóng cả 11 issue kèm comment trỏ về card tương ứng trong `KANBAN.md`; thêm `GitHub #<n>` vào 8 dòng `AUDIT-1.30.1-*` của bảng tổng quan (**chỉ append, không đổi trạng thái**); xoá comment probe và gỡ label thử trên #209 ngay trong lúc đo quyền.
+- **Lịch sử:**
+  - 2026-08-21 | created→done | agent `arena/01a0251e-in4up` | 11 issue đóng kèm link card; 8 dòng bảng tổng quan có `GitHub #n`
+
+### WIN-SHELL-001 — (2026-12-05) Bản Windows/Linux vỡ bố cục: 5 tab thành một cột dọc ở đáy, nội dung bị ép ~0 pt
+- **Trạng thái:** 🔨 doing — đã sửa + có test pin; **chờ CI 4 nền tảng và nghiệm thu máy Windows thật**
+- **Nguồn:** owner 2026-12-05, ảnh chụp bản **Windows 1.36.0**: *"mới tải windows về nhưng gặp lỗi như hình. Chỉ có 5 tab hiện thành 1 cột dọc bấm vô không thấy gì"* ⇒ owner đã chuyển release 1.36.0 sang **Pre-release** và **gỡ asset Windows** để người khác không tải nhầm.
+- **Nguyên nhân gốc (đọc code, không đoán):** `lib/screens/main_shell.dart` gán **rail dọc** vào `Scaffold.bottomNavigationBar`:
+  `bottomNavigationBar: <large> ? _buildSideRail(context) : Column(...)`.
+  `_buildSideRail` là `SizedBox(width: 96)` + `Column(mainAxisAlignment: center)` gồm 5 `BottomNavItem` (≈ 520 pt). `bottomNavigationBar` là ô dành cho thanh **NGANG** ở đáy: Flutter lấy **chiều cao** của widget (≈ 520 pt) làm chiều cao cụm đáy, còn **bề rộng 96 pt** thì căn giữa ⇒ thành một cột dọc lơ lửng giữa đáy màn, `body` bị trừ gần hết chiều cao ⇒ bấm tab đổi state nhưng nội dung không còn chỗ để vẽ. Đúng ảnh owner.
+- **Phạm vi ảnh hưởng — KHÔNG phải lỗi riêng Windows:**
+
+| Tag | Có lỗi? | Vì sao |
+|---|---|---|
+| `1.34.0` | **không** | `bottomNavigationBar: Column(...)` — chưa có rail |
+| `1.35.0` | **CÓ** | `e64e30db` (PR #273, 2026-12-04) là tổ tiên của tag |
+| `1.36.0` | **CÓ** | như trên |
+
+  Điều kiện kích hoạt: `DesignTokens.deviceClassOf(width) == large` ⇔ **width ≥ 1024 pt**. Cửa sổ Windows mặc định **1280×720** (`windows/runner/main.cpp: Win32Window::Size size(1280, 720)`) và cửa sổ Linux cũng ≥ 1024 ⇒ **2 nền tảng desktop luôn dính**. Android/iOS chỉ dính khi màn ≥ 1024 dp (tablet ngang, DeX, iPad Pro ngang).
+- **Sửa:** rail chuyển vào **`body`**, đặt trong `Row` cạnh `Expanded(nội dung)` — đúng chỗ cho một control theo chiều dọc; `bottomNavigationBar` để `null` ở lớp `large`. Thêm doc cảnh báo tại `_buildSideRail` (WIN-SHELL-001).
+- **Test pin:** `test/theme/shell_side_rail_layout_test.dart` (MỚI) — đo **hình học thật** ở 1280×720: tab đầu tiên phải ở dải trái + nửa trên (không phải dải ngang ở đáy), `HomeScreen` phải còn bề rộng > 50% và chiều cao > 200 pt, nội dung bắt đầu **sau** rail; và một test đối chứng 400×800 vẫn dùng thanh tab ngang ở đáy. Không có test nào trước đây phủ nhánh `large` của shell (test cũ chỉ chạy 1280×720 ở **1.34.0** khi chưa có rail).
+- **Vì sao CI không bắt được:** oracle `App Analyze` liệt kê **từng file test** cần chạy — không có bước quét cả `test/`. Test mới thêm mà không nối vào danh sách thì **không bao giờ chạy** (lần đầu commit test này, CI xanh nhưng test CHƯA được chạy). Đã nối vào bước `Linux shell tests — auth stream, Home và primary navigation` của `.github/workflows/app_analyze.yml` cùng nhóm timeout 3m.
+- **Bài học:** thêm file test mà không sửa `app_analyze.yml` = thêm 0 cổng. Đây là lần thứ hai kiểu này suýt lọt (xem `Docs guard` của 1.32.0).
+- **Bằng chứng CI (đo được):** commit `87a93b1` — **11 success / 1 skipped / 0 failure** (`App Analyze` 🟢 7/7 job, `Design guard` 🟢, `Docs stats guard` 🟢, `Deploy web` 🟢). Step `Linux shell tests` — nơi chạy `shell_side_rail_layout_test.dart` — **success**.
+- **Ba lần đỏ liên tiếp trong lúc làm (ghi lại để không lặp):**
+  1. **Test mới không được CI chạy** — oracle `app_analyze.yml` liệt kê từng file, thêm file test mà không sửa workflow = thêm 0 cổng. Đã nối.
+  2. **Step chết đúng 3m00s** = bị `timeout` giết, không phải assert sai. Nguyên nhân: `await Hive.close()` trong `tearDownAll` của widget suite fake-async treo vô hạn — đúng cạm bẫy đã ghi trong `test/linux_shell_regression_test.dart`, và nó kéo 5 test khác đang xanh xuống theo.
+  3. **`find.text('Home')` không khớp** — nhãn tab là chuỗi i18n + `Semantics`; phải tìm theo `Semantics(button: true, label: l10n.home)` như test shell cũ. Đồng thời test compact lộ **tràn ngang 108 px ở 400 dp** ⇒ tách thành card `NARROW-OVERFLOW-001` (nợ cũ, không che).
+- **Lịch sử:**
+  - 2026-12-05 | created→doing | agent `arena/01a0251e-in4up` (owner báo) | `main_shell` rail → `Row` trong `body`; `bottomNavigationBar: null` ở `large`; + test hình học; bump `1.36.1+41`
+  - 2026-12-05 | doing (giữ nguyên) | agent `arena/01a0251e-in4up` | CI `87a93b1` 11 🟢/1 skip/0 🔴 — test hình học rail xanh trên 1280×720
+
+### NARROW-OVERFLOW-001 — (2026-12-05) Khung hẹp 400 dp tràn ngang 108 px (phát hiện nhờ test hình học shell)
+- **Trạng thái:** 📋 proposed — **đo được, chưa xác định widget nào gây tràn**
+- **Nguồn:** phát hiện trong lúc làm `WIN-SHELL-001`. Test đối chứng ở 400×800 dựng `MainShell` thật rồi gọi `tester.takeException()`; CI trả:
+  `A RenderFlex overflowed by 108 pixels on the right.` (run **47524937180**, job `analyze-and-locale-test`).
+- **Vì sao KHÔNG phải do bản sửa `WIN-SHELL-001`:** rail chỉ bật khi `width >= 1024 pt`. Ở 400 pt, đường code y hệt **1.34.0** (chưa có rail). Tức đây là nợ cũ, chỉ là **trước đây không có test nào dựng shell ở khung hẹp** nên không ai thấy.
+- **Vì sao vẫn ghi thành card (không bỏ qua):** tràn ngang ở 400 dp nghĩa là trên điện thoại thật (360–430 dp) có thể có dải vàng/đen hoặc nội dung bị đẩy ra ngoài. Chưa ai báo trên Android, nên **chưa kết luận** là lỗi người dùng thấy — nhưng phải xác định.
+- **Hướng nghi (chưa xác nhận):**
+  1. `WorkspaceModeBar` có `menuBreakpoint: 360` ⇒ ở 400 pt nó **hiện** thanh đầy đủ; nếu tổng bề rộng các chip > 400 pt thì tràn. Thử nâng ngưỡng hoặc cho thanh cuộn ngang.
+  2. Header Home (hàng chip mở nhanh) — cùng kiểu: `Row` không `Flexible`.
+- **Test đang pin nợ này:** `test/theme/shell_side_rail_layout_test.dart` (test `compact window`) — assert rằng exception **là** overflow. Khi sửa xong, assert đó đỏ ⇒ buộc đóng card và xoá pin (không để assert lỏng nằm lại).
+- **Lịch sử:**
+  - 2026-12-05 | created→proposed | agent `arena/01a0251e-in4up` | đo từ CI run `47524937180`; pin bằng test thay vì bỏ qua

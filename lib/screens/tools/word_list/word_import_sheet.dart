@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -16,7 +17,7 @@ import '../../../utils/text_parser.dart';
 import '../../settings/ai_providers_screen.dart';
 import 'vocab_bulk_ai.dart';
 import 'vocab_bulk_ai_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class WordImportSheet extends StatefulWidget {
   const WordImportSheet({super.key});
 
@@ -373,7 +374,7 @@ class _WordImportSheetState extends State<WordImportSheet>
               ? '✅ Đã import: +$added mới, cập nhật $updated đã có'
               : '✅ Đã import $added từ',
         ),
-        backgroundColor: const Color(0xFF4CAF50),
+        backgroundColor: AppColors.success,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -393,7 +394,7 @@ class _WordImportSheetState extends State<WordImportSheet>
     final selected = await showMenu<int>(
       context: context,
       position: const RelativeRect.fromLTRB(20, 150, 20, 0),
-      color: AppColors.surfaceModal,
+      color: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       items: [
         for (final value in [1, 2, 3, 4, 5, 6, 8])
@@ -488,11 +489,11 @@ class _WordImportSheetState extends State<WordImportSheet>
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Color(0xFF6C63FF).withValues(alpha: 0.15),
+                      color: TabPalette.read.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.download_outlined,
-                        color: Color(0xFF6C63FF), size: 18),
+                    child: Icon(Icons.download_outlined,
+                        color: TabPalette.read.color, size: 18),
                   ),
                   const SizedBox(width: 12),
                   const Text(
@@ -519,10 +520,10 @@ class _WordImportSheetState extends State<WordImportSheet>
               child: TabBar(
                 controller: _tabCtrl,
                 indicator: BoxDecoration(
-                  color: Color(0xFF6C63FF).withValues(alpha: 0.3),
+                  color: TabPalette.read.color.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                      color: Color(0xFF6C63FF).withValues(alpha: 0.5)),
+                      color: TabPalette.read.color.withValues(alpha: 0.5)),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
@@ -650,11 +651,11 @@ class _WordImportSheetState extends State<WordImportSheet>
               Row(
                 children: [
                   TextButton.icon(
-                    icon: const Icon(Icons.content_paste,
-                        size: 14, color: Color(0xFF6C63FF)),
-                    label: const Text('Paste từ clipboard',
+                    icon: Icon(Icons.content_paste,
+                        size: 14, color: TabPalette.read.color),
+                    label: Text('Paste từ clipboard',
                         style:
-                            TextStyle(color: Color(0xFF6C63FF), fontSize: 12)),
+                            TextStyle(color: TabPalette.read.color, fontSize: 12)),
                     onPressed: () async {
                       final data = await Clipboard.getData('text/plain');
                       if (data?.text != null) {
@@ -1065,21 +1066,21 @@ class _WordImportSheetState extends State<WordImportSheet>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Color(0xFF2196F3).withValues(alpha: 0.08),
+                color: TabPalette.read.color.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
                 border:
-                    Border.all(color: Color(0xFF2196F3).withValues(alpha: 0.2)),
+                    Border.all(color: TabPalette.read.color.withValues(alpha: 0.2)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline,
-                      color: Color(0xFF2196F3), size: 16),
+                  Icon(Icons.info_outline,
+                      color: TabPalette.read.color, size: 16),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       context.uiText('"$documentTitle" — ${tp.lines.length} dòng'),
-                      style: const TextStyle(
-                          color: Color(0xFF2196F3), fontSize: 12),
+                      style: TextStyle(
+                          color: TabPalette.read.color, fontSize: 12),
                     ),
                   ),
                 ],
@@ -1121,8 +1122,8 @@ class _WordImportSheetState extends State<WordImportSheet>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                const Icon(Icons.help_outline,
-                    color: Color(0xFFFFB300), size: 15),
+                Icon(Icons.help_outline,
+                    color: AppColors.warning, size: 15),
                 const SizedBox(width: 6),
                 Text('Định dạng hỗ trợ',
                     style: TextStyle(
@@ -1147,23 +1148,23 @@ class _WordImportSheetState extends State<WordImportSheet>
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
             decoration: BoxDecoration(
-              color: Color(0xFF4CAF50).withValues(alpha: 0.1),
+              color: AppColors.success.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
               border:
-                  Border.all(color: Color(0xFF4CAF50).withValues(alpha: 0.35)),
+                  Border.all(color: AppColors.success.withValues(alpha: 0.35)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.file_open_outlined,
-                    color: Color(0xFF4CAF50), size: 20),
+                Icon(Icons.file_open_outlined,
+                    color: AppColors.success, size: 20),
                 const SizedBox(width: 10),
                 Text(
                   _filePath != null
                       ? _filePath!.split('/').last
                       : 'Chọn file .txt hoặc .csv',
                   style: const TextStyle(
-                      color: Color(0xFF4CAF50),
+                      color: AppColors.success,
                       fontWeight: FontWeight.w600,
                       fontSize: 14),
                 ),
@@ -1215,8 +1216,8 @@ class _WordImportSheetState extends State<WordImportSheet>
                 }
               }),
               style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              child: const Text('Chọn tất',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF6C63FF))),
+              child: Text('Chọn tất',
+                  style: TextStyle(fontSize: 11, color: TabPalette.read.color)),
             ),
             TextButton(
               onPressed: () => setState(() {
@@ -1246,12 +1247,12 @@ class _WordImportSheetState extends State<WordImportSheet>
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: w.selected
-                      ? const Color(0xFF6C63FF).withValues(alpha: 0.2)
+                      ? TabPalette.read.color.withValues(alpha: 0.2)
                       : Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: w.selected
-                        ? const Color(0xFF6C63FF).withValues(alpha: 0.5)
+                        ? TabPalette.read.color.withValues(alpha: 0.5)
                         : Colors.white.withValues(alpha: 0.08),
                   ),
                 ),
@@ -1350,15 +1351,15 @@ class _WordImportSheetState extends State<WordImportSheet>
               icon: Icon(
                 expanded ? Icons.unfold_less : Icons.unfold_more,
                 size: 16,
-                color: const Color(0xFF6C63FF),
+                color: TabPalette.read.color,
               ),
               label: Text(
                 context.uiText(expanded
                     ? 'Thu gọn danh sách'
                     : 'Mở rộng thêm ${words.length - _previewLimit} từ'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: Color(0xFF6C63FF),
+                  color: TabPalette.read.color,
                 ),
               ),
             ),
@@ -1380,8 +1381,8 @@ class _WordImportSheetState extends State<WordImportSheet>
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF6C63FF),
-          disabledBackgroundColor: Color(0xFF6C63FF).withValues(alpha: 0.3),
+          backgroundColor: TabPalette.read.color,
+          disabledBackgroundColor: TabPalette.read.color.withValues(alpha: 0.3),
           padding: const EdgeInsets.symmetric(vertical: 14),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1440,9 +1441,9 @@ class _MinLengthMenuItem extends StatelessWidget {
     return Row(
       children: [
         if (selected)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(right: 8),
-            child: Icon(Icons.check, size: 14, color: Color(0xFF6C63FF)),
+            child: Icon(Icons.check, size: 14, color: TabPalette.read.color),
           )
         else
           const SizedBox(width: 22),
@@ -1476,12 +1477,12 @@ class _OptionChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: isActive
-              ? Color(0xFF6C63FF).withValues(alpha: 0.15)
+              ? TabPalette.read.color.withValues(alpha: 0.15)
               : Colors.white.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isActive
-                ? Color(0xFF6C63FF).withValues(alpha: 0.4)
+                ? TabPalette.read.color.withValues(alpha: 0.4)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),

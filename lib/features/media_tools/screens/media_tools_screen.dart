@@ -13,6 +13,7 @@
 import 'dart:io';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import '../../../core/theme/app_glass.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
@@ -36,7 +37,7 @@ class MediaToolsScreen extends StatefulWidget {
 }
 
 class _MediaToolsScreenState extends State<MediaToolsScreen> {
-  static const _accent = Color(0xFF26C6DA);
+  static const _accent = AppColors.jade;
 
   MediaDiagnosticsReport? _report;
   bool _loading = true;
@@ -103,13 +104,13 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
     // GLASS-SYNC-001: trang Công cụ media cũng theo công tắc gương.
     final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
+      backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: glassOn ? Colors.transparent : AppColors.surfaceModal,
+        backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.modal,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )
@@ -215,7 +216,7 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
                       : (ready ? Icons.check_circle : Icons.error_outline),
                   color: _loading
                       ? Colors.white54
-                      : (ready ? const Color(0xFF00E676) : const Color(0xFFEF5350)),
+                      : (ready ? AppColors.success : AppColors.danger),
                   size: 20,
                 ),
                 const SizedBox(width: 8),
@@ -318,7 +319,7 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
                 Text(
                   report.selfTestDetail!,
                   style:
-                      const TextStyle(color: Color(0xFFEF5350), fontSize: 11),
+                      const TextStyle(color: AppColors.danger, fontSize: 11),
                 ),
               ],
               if (report.platformNote != null) ...[
@@ -338,14 +339,14 @@ class _MediaToolsScreenState extends State<MediaToolsScreen> {
   Widget _chip(BuildContext context, String key, {required bool ok}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: (ok ? const Color(0xFF00E676) : const Color(0xFFEF5350))
+          color: (ok ? AppColors.success : AppColors.danger)
               .withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           context.uiText(key),
           style: TextStyle(
-            color: ok ? const Color(0xFF00E676) : const Color(0xFFEF5350),
+            color: ok ? AppColors.success : AppColors.danger,
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),

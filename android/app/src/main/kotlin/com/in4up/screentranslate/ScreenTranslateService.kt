@@ -617,7 +617,61 @@ class ScreenTranslateService : Service() {
                 result.success(null)
             }
 
+            // S1 — kết quả dịch DẦN: worker đẩy sau mỗi (số) khối xong để
+            // overlay hiện sớm, KHÔNG chờ onFrame trả kết quả cuối. Bản cuối
+            // trong handleResult vẫn là draw chính thức (idempotent — cùng
+            // shape, showOverlay chỉ setBlocks + invalidate).
+            "reportBlocks" -> {
+                val raw = call.argument<Any>("blocks") as? List<*>
+                val parsed = parseTranslatedBlocks(raw)
+                // Đang kéo chọn vùng ⇒ không vẽ (lượt region chưa bắt đầu;
+                // bản cuối sẽ vẽ khi onFrame trả về).
+                if (regionView == null &&
+                    parsed.any { it.translation.isNotBlank() }
+                ) {
+                    lastBlocks = parsed
+                    showOverlay(parsed)
+                    syncChipTouchTargets(parsed)
+                }
+                result.success(null)
+            }
+
             else -> result.notImplemented()
+        }
+    }
+
+    /**
+     * Parse payload `blocks` của `onFrame` / `reportBlocks` — dùng chung cho
+     * draw cuối ([handleResult]) và push dần (S1), tránh hai bản parse lệch
+     * nhau khiến overlay giữa chừng khác kết quả cuối.
+     */
+    private fun parseTranslatedBlocks(
+        raw: List<*>?,
+    ): List<TranslationOverlayView.TranslatedBlock> {
+        if (raw == null) return emptyList()
+        return raw.mapNotNull { item ->
+            val map = item as? Map<*, *> ?: return@mapNotNull null
+            val bottom = (map["bottom"] as? Number)?.toInt()
+                ?: return@mapNotNull null
+            val textSizeSp = (map["textSizeSp"] as? Number)?.toFloat() ?: 14f
+            TranslationOverlayView.TranslatedBlock(
+                left = (map["left"] as? Number)?.toInt()
+                    ?: return@mapNotNull null,
+                top = (map["top"] as? Number)?.toInt() ?: return@mapNotNull null,
+                right = (map["right"] as? Number)?.toInt()
+                    ?: return@mapNotNull null,
+                bottom = bottom,
+                original = map["original"] as? String ?: "",
+                translation = map["translation"] as? String ?: "",
+                textSizeSp = textSizeSp,
+                // PSRC-211 — hai khoá TUỲ CHỌN của `ScreenBlock.toMap()`. Thiếu
+                // ⇒ lấy đúng giá trị cũ (tô kín khung, cỡ chữ `textSizeSp`).
+                maxTextSizeSp = (map["maxTextSizeSp"] as? Number)?.toFloat()
+                    ?: textSizeSp,
+                coverBottom = (map["coverBottom"] as? Number)?.toInt() ?: bottom,
+                // PSRC-211 vòng 2 — khối thu gọn (không đủ chỗ): vẽ chip.
+                collapsed = map["collapsed"] == true,
+            )
         }
     }
 
@@ -1914,27 +1968,7 @@ class ScreenTranslateService : Service() {
         hideStatusChip()
         setBubbleState(BubbleState.DONE, BUBBLE_RESULT_HOLD_MS)
 
-        val raw = result["blocks"] as? List<*> ?: emptyList<Any>()
-        val blocks = raw.mapNotNull { item ->
-            val map = item as? Map<*, *> ?: return@mapNotNull null
-            val bottom = (map["bottom"] as? Number)?.toInt() ?: return@mapNotNull null
-            val textSizeSp = (map["textSizeSp"] as? Number)?.toFloat() ?: 14f
-            TranslationOverlayView.TranslatedBlock(
-                left = (map["left"] as? Number)?.toInt() ?: return@mapNotNull null,
-                top = (map["top"] as? Number)?.toInt() ?: return@mapNotNull null,
-                right = (map["right"] as? Number)?.toInt() ?: return@mapNotNull null,
-                bottom = bottom,
-                original = map["original"] as? String ?: "",
-                translation = map["translation"] as? String ?: "",
-                textSizeSp = textSizeSp,
-                // PSRC-211 — hai khoá TUỲ CHỌN của `ScreenBlock.toMap()`. Thiếu
-                // ⇒ lấy đúng giá trị cũ (tô kín khung, cỡ chữ `textSizeSp`).
-                maxTextSizeSp = (map["maxTextSizeSp"] as? Number)?.toFloat() ?: textSizeSp,
-                coverBottom = (map["coverBottom"] as? Number)?.toInt() ?: bottom,
-                // PSRC-211 vòng 2 — khối thu gọn (không đủ chỗ): vẽ chip.
-                collapsed = map["collapsed"] == true,
-            )
-        }
+        val blocks = parseTranslatedBlocks(result["blocks"] as? List<*>)
         lastBlocks = blocks
         showOverlay(blocks)
         // Mục 3: mỗi chip thu gọn cần một vùng chạm nhỏ đúng bằng nó.

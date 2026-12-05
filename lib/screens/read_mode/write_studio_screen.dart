@@ -6,6 +6,7 @@ import 'package:flutter/material.dart' as material;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'write_studio_widgets.dart';
 import '../../features/tts/language_detector.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +19,7 @@ import '../../features/writing/services/writing_draft_store.dart';
 import '../../models/text_item.dart';
 import '../../models/word_analysis.dart';
 import '../../providers/text_provider.dart';
-
+import '../../core/theme/tab_palette.dart';
 enum _WriteExerciseType {
   dictation,
   clozeInput,
@@ -1234,7 +1235,7 @@ Hãy trả về JSON hợp lệ với:
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.bgBase,
+      color: AppSurfaceTone.base,
       child: Consumer<TextProvider>(
         builder: (context, textProvider, _) {
           final hasText = textProvider.hasLyrics;
@@ -1372,13 +1373,13 @@ Hãy trả về JSON hợp lệ với:
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF26C6DA).withValues(alpha: 0.14),
+                    color: TabPalette.read.color.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     scopeLabel,
-                    style: const TextStyle(
-                      color: Color(0xFF26C6DA),
+                    style: TextStyle(
+                      color: TabPalette.read.color,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1410,13 +1411,13 @@ Hãy trả về JSON hợp lệ với:
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF26C6DA).withValues(alpha: 0.12),
+                    color: TabPalette.read.color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     context.uiText(scopeLabel),
-                    style: const TextStyle(
-                      color: Color(0xFF26C6DA),
+                    style: TextStyle(
+                      color: TabPalette.read.color,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1478,10 +1479,10 @@ Hãy trả về JSON hợp lệ với:
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF26C6DA).withValues(alpha: 0.07),
+        color: TabPalette.read.color.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFF26C6DA).withValues(alpha: 0.22),
+          color: TabPalette.read.color.withValues(alpha: 0.22),
         ),
       ),
       child: Column(
@@ -1531,13 +1532,13 @@ Hãy trả về JSON hợp lệ với:
         icon: Icons.keyboard_alt_outlined,
         label: 'Chép',
         type: _WriteExerciseType.dictation,
-        color: const Color(0xFF26C6DA),
+        color: TabPalette.read.color,
       ),
       (
         icon: Icons.space_bar_rounded,
         label: 'Điền từ',
         type: _WriteExerciseType.clozeInput,
-        color: const Color(0xFFFFB300),
+        color: AppColors.warning,
       ),
       (
         icon: Icons.checklist_rtl_rounded,
@@ -1549,7 +1550,7 @@ Hãy trả về JSON hợp lệ với:
         icon: Icons.autorenew_rounded,
         label: 'Viết lại ý',
         type: _WriteExerciseType.rewrite,
-        color: const Color(0xFF4CAF50),
+        color: AppColors.success,
       ),
       (
         icon: Icons.short_text_rounded,
@@ -1613,10 +1614,10 @@ Hãy trả về JSON hợp lệ với:
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             onPressed: widget.onOpenPdfReader,
-            icon: const Icon(
+            icon: Icon(
               Icons.picture_as_pdf_rounded,
               size: 17,
-              color: Color(0xFFEF5350),
+              color: AppColors.danger,
             ),
           ),
         ],
@@ -1634,14 +1635,14 @@ Hãy trả về JSON hợp lệ với:
         color: const Color(0xFF121827),
         borderRadius: BorderRadius.circular(18),
         border:
-            Border.all(color: const Color(0xFF26C6DA).withValues(alpha: 0.18)),
+            Border.all(color: TabPalette.read.color.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.edit_note, color: Color(0xFF26C6DA)),
+              Icon(Icons.edit_note, color: TabPalette.read.color),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -1655,7 +1656,7 @@ Hãy trả về JSON hợp lệ với:
               ),
               if (result != null)
                 ScorePill(
-                    score: result.score, accent: const Color(0xFF26C6DA)),
+                    score: result.score, accent: TabPalette.read.color),
             ],
           ),
           const SizedBox(height: 10),
@@ -1824,8 +1825,8 @@ Hãy trả về JSON hợp lệ với:
         children: [
           Row(
             children: [
-              const Icon(Icons.psychology_alt_outlined,
-                  color: Color(0xFFB388FF)),
+              Icon(Icons.psychology_alt_outlined,
+                  color: TabPalette.read.color),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -1842,7 +1843,7 @@ Hãy trả về JSON hợp lệ với:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: facade.hasModel
-                      ? const Color(0xFF4CAF50).withValues(alpha: 0.12)
+                      ? AppColors.success.withValues(alpha: 0.12)
                       : Colors.orange.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -1954,7 +1955,7 @@ Hãy trả về JSON hợp lệ với:
             const SizedBox(height: 16),
             FeedbackCard(
               title: 'Tầng 2 · ${facade.modelSourceLabel}',
-              color: const Color(0xFFB388FF),
+              color: TabPalette.read.color,
               children: [
                 MetricRow(
                   label: 'Tóm tắt',
@@ -2154,14 +2155,14 @@ Hãy trả về JSON hợp lệ với:
         color: const Color(0xFF121827),
         borderRadius: BorderRadius.circular(18),
         border:
-            Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.18)),
+            Border.all(color: AppColors.success.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.edit_outlined, color: Color(0xFF4CAF50)),
+              Icon(Icons.edit_outlined, color: AppColors.success),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -2176,7 +2177,7 @@ Hãy trả về JSON hợp lệ với:
               if (result != null)
                 ScorePill(
                     score: result.overallScore,
-                    accent: const Color(0xFF4CAF50)),
+                    accent: AppColors.success),
             ],
           ),
           const SizedBox(height: 10),
@@ -2379,7 +2380,7 @@ Hãy trả về JSON hợp lệ với:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: facade.hasModel
-                      ? const Color(0xFF4CAF50).withValues(alpha: 0.12)
+                      ? AppColors.success.withValues(alpha: 0.12)
                       : Colors.orange.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -2609,7 +2610,7 @@ Hãy trả về JSON hợp lệ với:
             const SizedBox(height: 16),
             FeedbackCard(
               title: 'Tín hiệu quan sát · không phải điểm semantic',
-              color: const Color(0xFFFFB74D),
+              color: AppColors.warning,
               children: [
                 MetricRow(
                   label: 'Độ dài',
@@ -2737,7 +2738,7 @@ Hãy trả về JSON hợp lệ với:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: facade.hasModel
-                      ? const Color(0xFF4CAF50).withValues(alpha: 0.12)
+                      ? AppColors.success.withValues(alpha: 0.12)
                       : Colors.orange.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -2841,7 +2842,7 @@ Hãy trả về JSON hợp lệ với:
         color: const Color(0xFF121827),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: (isChoice ? const Color(0xFFAB47BC) : const Color(0xFFFFB300))
+          color: (isChoice ? const Color(0xFFAB47BC) : AppColors.warning)
               .withValues(alpha: 0.18),
         ),
       ),
@@ -2854,7 +2855,7 @@ Hãy trả về JSON hợp lệ với:
                 isChoice ? Icons.quiz_outlined : Icons.rule_folder_outlined,
                 color: isChoice
                     ? const Color(0xFFAB47BC)
-                    : const Color(0xFFFFB300),
+                    : AppColors.warning,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -2872,7 +2873,7 @@ Hãy trả về JSON hợp lệ với:
                   score: result.score,
                   accent: isChoice
                       ? const Color(0xFFAB47BC)
-                      : const Color(0xFFFFB300),
+                      : AppColors.warning,
                 ),
             ],
           ),

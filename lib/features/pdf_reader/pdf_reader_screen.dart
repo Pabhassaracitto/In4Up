@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 import 'package:provider/provider.dart';
@@ -19,6 +20,15 @@ import '../../features/dictionary/widgets/dictionary_selection_action.dart';
 import '../../features/grammar/grammar.dart';
 import '../../features/ocr/ocr_service.dart';
 import '../../features/writing/models/writing_source_request.dart';
+import '../mascot/mascot_controller.dart';
+import '../mascot/mascot_bubble_visibility.dart';
+import '../mascot/mascot_context_builder.dart';
+import '../mascot/mascot_live_document.dart';
+import '../mascot/widgets/mascot_chat_sheet.dart';
+import '../translation/translation_service.dart';
+import '../ocr/ocr_cancel_token.dart';
+import '../../screens/ai_chat/ai_chat_screen.dart';
+import 'services/pdf_page_ocr.dart';
 import '../../models/color_mode.dart';
 import '../../models/vocab_context.dart';
 import '../../models/word_entry.dart';
@@ -29,6 +39,7 @@ import '../../widgets/unified_knowledge_sheet.dart';
 import 'models/pdf_annotation.dart';
 import 'models/pdf_word_info.dart';
 import 'pdf_reader_controller.dart';
+import 'services/pdf_initial_page.dart';
 import 'services/pdf_batch_ocr.dart';
 import 'services/pdf_file_identity.dart';
 import 'services/pdf_geometry.dart';
@@ -58,7 +69,7 @@ import 'widgets/pdf_open_messages.dart';
 import 'widgets/pdf_wordlist_panel.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import '../../widgets/ipa_source_chip.dart';
-
+import '../../core/theme/tab_palette.dart';
 typedef _PdfWordTapTarget = ({
   int pageIndex,
   PdfPage page,
@@ -97,6 +108,7 @@ class PdfReaderScreen extends StatefulWidget {
 class _PdfReaderScreenState extends State<PdfReaderScreen> {
   late final PdfReaderController _controller;
   final PdfViewerController _pdfViewerController = PdfViewerController();
+  MascotLiveDocument? _saraHost;
   bool _showWordlistPanel = false;
   bool _chromeVisible = true;
 
@@ -134,6 +146,101 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
     // Đọc trước khi trang kịp render: màu sai trong 1 khung hình là nhấp nháy.
     unawaited(_loadReaderThemeState());
+  }
+
+  Future<void> _openSara() async {
+    final document = _controller.document;
+    if (document == null || _saraHost != null) return;
+    final sara = context.read<MascotController>();
+    final selected = _controller.selectedText?.trim() ?? '';
+    final snapshot = selected.isNotEmpty &&
+            _controller.selectionSource == PdfSelectionSource.viewer &&
+            _controller.selectionFragments.isNotEmpty
+        ? MascotDocumentSelection(selected, _controller.buildSelectionContext(selected))
+        : null;
+    OcrCancelToken? ocrToken;
+    bool sourceAlive() => mounted && !_controller.isDisposed &&
+        identical(_controller.document, document);
+    final host = MascotLiveDocument(
+      path: widget.pdfPath,
+      title: _title,
+      selection: snapshot,
+      isSourceAlive: sourceAlive,
+      pageCount: () => _controller.totalPages,
+      currentPage: () => _controller.currentPage,
+      onCancel: () => ocrToken?.cancel(),
+      canOcr: () => OcrService.instance.isAvailable &&
+          _controller.viewMode == PdfViewMode.pdfView,
+      goToPage: (index, current) async {
+        if (!current() || !_pdfViewerController.isReady ||
+            _controller.viewMode != PdfViewMode.pdfView) return false;
+        await _pdfViewerController.goToPage(
+          pageNumber: index + 1, duration: const Duration(milliseconds: 220));
+        return current() && _pdfViewerController.isReady &&
+            _pdfViewerController.pageNumber == index + 1;
+      },
+      revealSource: (selection, current) async {
+        if (!current() || !_pdfViewerController.isReady ||
+            _controller.viewMode != PdfViewMode.pdfView) return false;
+        final source = selection.context;
+        final page = source.pageIndexHint!;
+        final rect = source.rectHint;
+        if (rect == null || !isPaintablePdfRect(rect)) return false;
+        await _pdfViewerController.goToRectInsidePage(
+          pageNumber: page + 1,
+          rect: PdfRect(rect.left, rect.top > rect.bottom ? rect.top : rect.bottom,
+            rect.right, rect.top < rect.bottom ? rect.top : rect.bottom));
+        if (!current() || !_pdfViewerController.isReady ||
+            _pdfViewerController.pageNumber != page + 1) return false;
+        _controller.showFocusCueForContext(source, fallbackWord: selection.text);
+        return true;
+      },
+      translate: (selection, current) async {
+        if (!current()) return null;
+        final service = TranslationService();
+        final target = service.targetLang;
+        final result = await service.translateText(selection.text,
+          targetLang: target, recordActivity: false);
+        return current() && result.isSuccess ? result.translatedText : null;
+      },
+      ocr: (page, current) async {
+        if (!current()) return null;
+        final token = OcrCancelToken();
+        ocrToken = token;
+        final raster = await rasterizePdfPage(document, page);
+        if (!current() || token.isCancelled || raster == null ||
+            !raster.isConsistent || raster.isVisuallyBlank) return null;
+        final result = await OcrService.instance.recognizeBitmap(
+          pixels: raster.pixels, width: raster.width, height: raster.height,
+          cancelToken: token);
+        return current() && result.isSuccess ? result.text : null;
+      },
+      save: (selection, current) async {
+        if (!current()) return null;
+        return captureMascotSaveReceipt((accepted) => SelectionSaveSheet.show(context,
+          text: selection.text, sourceLabel: _title,
+          sourceDetail: '${selection.context.pageIndexHint! + 1}',
+          contextBuilder: (_) => selection.context,
+          canCommit: current, onSaved: accepted));
+      },
+    );
+    _saraHost = host;
+    sara.beginDocumentSession(MascotContextData(
+      surface: 'PDF Reader', documentTitle: _title,
+      documentExcerpt: snapshot?.text), host);
+    try {
+      await showMascotChatSheet(context,
+        onOpenPalette: () {},
+        onOpenFullChat: () {
+          if (mounted) Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AiChatScreen()));
+        },
+        onHideBubble: () { unawaited(MascotBubbleVisibility.instance.setVisible(false)); });
+    } finally {
+      sara.endDocumentSession(host);
+      host.dispose();
+      _saraHost = null;
+    }
   }
 
   void _goToPage(int pageIndex) {
@@ -233,6 +340,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   @override
   void dispose() {
+    _saraHost?.dispose();
     _searcher?.dispose();
     _searcher = null;
     _controller.removeListener(_onControllerUpdate);
@@ -483,7 +591,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       // Sheet tự bọc SafeArea (xem pdf_reader_theme_sheet.dart) ⇒ không bật
       // useSafeArea ở đây, kẻo cộng dồn padding hai lần.
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -506,7 +614,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           title: Text(
             dialogContext.uiText('Phím tắt'),
             style: const TextStyle(color: Colors.white, fontSize: 16),
@@ -582,7 +690,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: Focus(
         // Phím tắt desktop (Wave 1.9). Đặt TRÊN viewer: TextField/Sheet
         // nhận key trước (chúng là nút focus sâu hơn) nên gõ chữ không bị
@@ -647,6 +755,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                           onShowToc: _openTocNavigator,
                           onJumpToPage: _showJumpToPageDialog,
                           onShowShortcuts: _showShortcutHelp,
+                          onAskSara: _openSara,
                           readerThemeState: _readerTheme,
                           onShowReaderTheme: _showReaderThemeSheet,
                         ),
@@ -726,6 +835,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   onSaveNote: _saveSelectionAsAnnotation,
                   onHighlight: _highlightSelection,
                   onOpenTextStudio: _openSelectedInTextStudio,
+                  onAskSara: _openSara,
                   writingMode: widget.writingMode,
                 ),
               ),
@@ -747,9 +857,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _RecallLegendSwatch(color: Color(0xFF4CAF50), label: 'đã lưu'),
-                      _RecallLegendSwatch(color: Color(0xFFFFC107), label: 'ghi chú'),
-                      _RecallLegendSwatch(color: Color(0xFFF44336), label: 'đến kỳ ôn'),
+                      _RecallLegendSwatch(color: AppColors.success, label: 'đã lưu'),
+                      _RecallLegendSwatch(color: AppColors.warning, label: 'ghi chú'),
+                      _RecallLegendSwatch(color: AppColors.danger, label: 'đến kỳ ôn'),
                     ],
                   ),
                 ),
@@ -808,15 +918,15 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         // pdfrx tự tô sáng kết quả khớp qua paint callback: không cần overlay
         // riêng, và vùng khớp nằm ĐÚNG theo charRects của structured text.
         pagePaintCallbacks: _pagePaintCallbacks(),
-        matchTextColor: const Color(0xFFFFEB3B).withValues(alpha: 0.35),
-        activeMatchTextColor: const Color(0xFFFF9800).withValues(alpha: 0.60),
+        matchTextColor: AppColors.warning.withValues(alpha: 0.35),
+        activeMatchTextColor: AppColors.warning.withValues(alpha: 0.60),
         loadingBannerBuilder: (context, bytesDownloaded, totalBytes) {
-          return const Center(
+          return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation(Color(0xFF2196F3)),
+                  valueColor: AlwaysStoppedAnimation(TabPalette.read.color),
                 ),
                 SizedBox(height: 16),
                 Text('Đang mở PDF...', style: TextStyle(color: Colors.white70)),
@@ -833,18 +943,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           await _controller.onDocumentLoaded(document);
           if (!mounted) return;
           final pageCount = document.pages.length;
-          int? targetPage;
-          for (final candidate in <int?>[
+          final targetPage = resolvePdfInitialPage([
             widget.initialPageIndex,
             widget.initialFocusContext?.pageIndexHint,
             _controller.initialPageToRestore,
-          ]) {
-            if (candidate != null && candidate > 0 && candidate < pageCount) {
-              targetPage = candidate;
-              break;
-            }
-          }
+          ], pageCount);
           WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
             if (targetPage != null && targetPage != _controller.currentPage) {
                 _pdfViewerController.goToPage(
                   pageNumber: targetPage + 1,
@@ -955,12 +1060,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   Widget _buildTextMode() {
     if (_controller.isExtractingText) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation(Color(0xFF2196F3)),
+              valueColor: AlwaysStoppedAnimation(TabPalette.read.color),
             ),
             SizedBox(height: 16),
             Text('Đang trích xuất văn bản...',
@@ -990,7 +1095,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                 onPressed: () =>
                     _openOcrSheet(initialScope: PdfOcrScope.all),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF26C6DA),
+                  backgroundColor: TabPalette.read.color,
                   foregroundColor: const Color(0xFF06222A),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -1143,7 +1248,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           title: const Text('Ghi chú cho đoạn chọn'),
           titleTextStyle: const TextStyle(
             color: Colors.white,
@@ -1279,7 +1384,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       builder: (context) => SafeArea(
         top: false,
         child: _PdfAnnotationManager(
@@ -1362,7 +1467,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(context.uiText('✅ Đã load "$_title" vào Text Studio')),
-        backgroundColor: const Color(0xFF2196F3),
+        backgroundColor: TabPalette.read.color,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -1589,7 +1694,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2196F3),
+                backgroundColor: TabPalette.read.color,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
               ),
@@ -1609,6 +1714,7 @@ class _SelectionBar extends StatelessWidget {
   final VoidCallback onSaveNote;
   final VoidCallback onHighlight;
   final VoidCallback onOpenTextStudio;
+  final VoidCallback onAskSara;
   final bool writingMode;
 
   const _SelectionBar({
@@ -1616,6 +1722,7 @@ class _SelectionBar extends StatelessWidget {
     required this.onSaveNote,
     required this.onHighlight,
     required this.onOpenTextStudio,
+    required this.onAskSara,
     required this.writingMode,
   });
 
@@ -1647,6 +1754,12 @@ class _SelectionBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _SelectionIconButton(
+                    icon: Icons.chat_bubble_outline,
+                    color: AppColors.textSecondary,
+                    tooltip: 'Sara',
+                    onTap: onAskSara,
+                  ),
+                  _SelectionIconButton(
                     icon: Icons.menu_book,
                     color: Colors.lightBlueAccent,
                     tooltip: context.uiText('Tra từ điển'),
@@ -1660,7 +1773,7 @@ class _SelectionBar extends StatelessWidget {
                       tooltip: context.uiText('Xem ghi chú đã lưu trước đó'),
                       onTap: () => showAppGlassModalSheet<void>(
                             context: context,
-                            backgroundColor: AppColors.surfaceModal,
+                            backgroundColor: AppSurfaceTone.modal,
                             // isScrollControlled = TẮT: sheet tự co theo nội dung,
                             // không trôi lấp toàn màn hình và không che nội dung sách.
                             isScrollControlled: false,
@@ -1676,7 +1789,7 @@ class _SelectionBar extends StatelessWidget {
                   if (existing != null) const SizedBox(width: 2),
                   _SelectionIconButton(
                     icon: Icons.format_paint,
-                    color: const Color(0xFFFFD54F),
+                    color: AppColors.warning,
                     tooltip: context.uiText('Tô sáng đoạn chọn'),
                     onTap: onHighlight,
                   ),
@@ -1696,7 +1809,7 @@ class _SelectionBar extends StatelessWidget {
                   ),
                   _SelectionIconButton(
                     icon: Icons.bookmark_add,
-                    color: const Color(0xFF4CAF50),
+                    color: AppColors.success,
                     tooltip: context.uiText('Lưu vào WordList (chủ đề + ngôn ngữ)'),
                     onTap: () {
                       final text = controller.selectedText?.trim() ?? '';

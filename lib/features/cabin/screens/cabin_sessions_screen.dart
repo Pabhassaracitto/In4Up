@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -257,15 +258,15 @@ class _CabinSessionsScreenState extends State<CabinSessionsScreen> {
     // GLASS-SYNC-001: màn này cũng theo công tắc gương.
     final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
+      backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.base,
       appBar: AppBar(
         backgroundColor: glassOn
             ? Colors.transparent
-            : AppColors.surfaceElevated,
+            : AppSurfaceTone.elevated,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )

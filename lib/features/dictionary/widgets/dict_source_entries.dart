@@ -164,7 +164,7 @@ TextSpan dictionaryTextSpans(String definition, {
     final tag = node.localName?.toLowerCase() ?? '';
     if (blocked.contains(tag)) return;
     if (tag == 'img') {
-      final key = MddReader.normalizeKey((node.attributes['src'] ?? '').trim());
+      final key = MddReader.normalizeReference((node.attributes['src'] ?? '').trim());
       final provider = key == null ? null : images[key];
       if (provider != null && inlineImages < DictImagePolicy.maxImages) {
         inlineImages++;

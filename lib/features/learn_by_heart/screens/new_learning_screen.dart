@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
 import '../models/chunk.dart';
@@ -15,7 +16,7 @@ import '../widgets/elaborative_card.dart';
 import 'active_recall_screen.dart';
 import 'assessment_screen.dart';
 import 'chunking_flow_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class NewLearningScreen extends StatefulWidget {
   final LearnByHeartItem item;
 
@@ -91,9 +92,9 @@ class _NewLearningScreenState extends State<NewLearningScreen> {
     final item = widget.item;
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         elevation: 0,
         title: Text(
           item.title,
@@ -140,10 +141,10 @@ class _NewLearningScreenState extends State<NewLearningScreen> {
                             ChoiceChip(
                               label: const Text('Toàn bài'),
                               selected: _selectedChunk == null,
-                              selectedColor: const Color(0xFF6C63FF).withValues(alpha: 0.3),
+                              selectedColor: TabPalette.remember.color.withValues(alpha: 0.3),
                               backgroundColor: Colors.white.withValues(alpha: 0.05),
                               labelStyle: TextStyle(
-                                color: _selectedChunk == null ? const Color(0xFFB388FF) : Colors.white70,
+                                color: _selectedChunk == null ? TabPalette.remember.color : Colors.white70,
                                 fontSize: 11,
                                 fontWeight: _selectedChunk == null ? FontWeight.bold : FontWeight.normal,
                               ),
@@ -156,10 +157,10 @@ class _NewLearningScreenState extends State<NewLearningScreen> {
                                 child: ChoiceChip(
                                   label: Text(chunk.label),
                                   selected: isSelected,
-                                  selectedColor: const Color(0xFF6C63FF).withValues(alpha: 0.3),
+                                  selectedColor: TabPalette.remember.color.withValues(alpha: 0.3),
                                   backgroundColor: Colors.white.withValues(alpha: 0.05),
                                   labelStyle: TextStyle(
-                                    color: isSelected ? const Color(0xFFB388FF) : Colors.white70,
+                                    color: isSelected ? TabPalette.remember.color : Colors.white70,
                                     fontSize: 11,
                                     fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                                   ),
@@ -227,8 +228,8 @@ class _NewLearningScreenState extends State<NewLearningScreen> {
                       icon: const Icon(Icons.alt_route_rounded, size: 18),
                       label: const Text('Học cuốn chiếu'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFB388FF),
-                        side: const BorderSide(color: Color(0xFF6C63FF)),
+                        foregroundColor: TabPalette.remember.color,
+                        side: BorderSide(color: TabPalette.remember.color),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
@@ -251,7 +252,7 @@ class _NewLearningScreenState extends State<NewLearningScreen> {
                       icon: const Icon(Icons.psychology_rounded, size: 18),
                       label: const Text('Ôn Active Recall'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6C63FF),
+                        backgroundColor: TabPalette.remember.color,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

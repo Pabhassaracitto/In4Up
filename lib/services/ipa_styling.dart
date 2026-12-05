@@ -22,6 +22,7 @@ import '../features/shadowing/services/cmu_dictionary_service.dart';
 import '../models/ipa_color_visibility.dart';
 import 'ipa_stress_annotator.dart';
 import 'line_ipa_service.dart';
+import '../core/theme/app_colors.dart';
 
 /// Vết nối âm trên 1 TỪ (word-local, trong ipa của chính từ đó):
 /// [trailStart] = đầu đoạn phụ âm cuối nối sang từ kế (null = không có);
@@ -55,7 +56,7 @@ class IpaStyling {
   static const Color vowelColor = Color(0xFFF0E442);
   static const Color consonantColor = Color(0xFF56B4E9);
   static const Color diphthongColor = Color(0xFFCC79A7);
-  static const Color stressColor = Color(0xFFFFD54F);
+  static const Color stressColor = AppColors.warning;
 
   /// Nối âm C→V (READ-IPA-006 P2): deep-orange — tách khỏi amber trọng âm
   /// và bảng loại âm (vàng/sky-blue/tím).

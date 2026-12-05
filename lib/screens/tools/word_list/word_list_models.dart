@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import '../../../core/theme/tab_palette.dart';
 // ─── Sort Mode ─────────────────────────────────────────────
 
 enum WordListSortMode {
@@ -100,12 +100,13 @@ class FolderNode {
   FolderNode({
     required this.id,
     required this.name,
-    this.color = const Color(0xFF6C63FF),
+    Color? color,
     this.icon = Icons.folder_outlined,
     this.parentId,
     List<FolderNode>? children,
     this.isExpanded = true,
-  }) : children = children ?? [];
+  })  : color = color ?? TabPalette.read.color,
+        children = children ?? [];
 }
 
 class FolderTreeManager {
@@ -113,7 +114,7 @@ class FolderTreeManager {
     FolderNode(
       id: 'default',
       name: 'Mặc định',
-      color: const Color(0xFF6C63FF),
+      color: TabPalette.read.color,
       icon: Icons.folder_outlined,
     ),
   ];
@@ -136,13 +137,13 @@ class FolderTreeManager {
   FolderNode addFolder({
     required String name,
     String? parentId,
-    Color color = const Color(0xFF6C63FF),
+    Color? color,
     IconData icon = Icons.folder_outlined,
   }) {
     final node = FolderNode(
       id: 'folder_${DateTime.now().millisecondsSinceEpoch}',
       name: name,
-      color: color,
+      color: color ?? TabPalette.read.color,
       icon: icon,
       parentId: parentId,
     );

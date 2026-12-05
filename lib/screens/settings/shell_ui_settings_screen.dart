@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
@@ -14,6 +15,7 @@ import '../../models/read_content_source.dart';
 import '../../models/shell_content_order.dart';
 import '../../services/read_chrome_layout_store.dart';
 import '../../services/storage_service.dart';
+import 'widgets/background_darkness_card.dart';
 
 class ShellUiSettingsScreen extends StatefulWidget {
   const ShellUiSettingsScreen({super.key});
@@ -164,15 +166,15 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
         backgroundColor: _liquidGlassEnabled
             ? Colors.transparent
-            : AppColors.surfaceElevated,
+            : AppSurfaceTone.elevated,
         flexibleSpace: _liquidGlassEnabled
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 glassAlpha: 0.88,
                 child: SizedBox.expand(),
@@ -191,6 +193,16 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // GLASS-TAB-003 — mức đậm nền đặt ĐẦU TIÊN: đây là lựa chọn
+              // thị giác ảnh hưởng toàn app, nên phải thấy trước những công
+              // tắc chi tiết của shell.
+              AppleBentoCard(
+                padding: const EdgeInsets.all(16),
+                accentTint: AppColors.jade,
+                borderRadius: BorderRadius.circular(18),
+                child: const BackgroundDarknessCard(),
+              ),
+              const SizedBox(height: 12),
               AppleBentoCard(
                 padding: EdgeInsets.zero,
                 accentTint: AppColors.accentPrimary,
@@ -207,7 +219,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
                       color: AppColors.accentPrimary.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.widgets_rounded,
                       color: AppColors.accentPrimary,
                     ),
@@ -270,7 +282,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             value: _compactMode,
             onChanged: _updateCompactMode,
             icon: Icons.compress,
-            color: const Color(0xFF26C6DA),
+            color: AppColors.jade,
           ),
           const SizedBox(height: 12),
           _ToggleCard(
@@ -280,7 +292,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             value: _autoHideModeSwitch,
             onChanged: _updateAutoHideModeSwitch,
             icon: Icons.visibility_off_outlined,
-            color: const Color(0xFFFFB300),
+            color: AppColors.warning,
           ),
           const SizedBox(height: 12),
           _ToggleCard(
@@ -290,7 +302,7 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
             value: _longPressModeSwitch,
             onChanged: _updateLongPressModeSwitch,
             icon: Icons.touch_app_outlined,
-            color: const Color(0xFFB388FF),
+            color: AppColors.jade,
           ),
           const SizedBox(height: 12),
           _ToggleCard(
@@ -547,7 +559,7 @@ class _ContentOrderCard extends StatelessWidget {
         color: const Color(0xFF121827),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFF6C63FF).withValues(alpha: 0.28),
+          color: AppColors.jade.withValues(alpha: 0.28),
         ),
       ),
       child: Column(
@@ -559,11 +571,11 @@ class _ContentOrderCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.14),
+                  color: AppColors.jade.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.swap_horiz_rounded,
-                    color: Color(0xFFB388FF)),
+                child: Icon(Icons.swap_horiz_rounded,
+                    color: AppColors.jade),
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -633,7 +645,7 @@ class _DefaultReadSourceCard extends StatelessWidget {
       title: 'Nguồn Đọc mặc định',
       subtitle: 'Shell mở tab Đọc với Tài liệu, Web hoặc Tam tạng theo lựa chọn này khi không nhớ phiên gần nhất.',
       icon: Icons.menu_book_outlined,
-      color: const Color(0xFF2196F3),
+      color: AppColors.jade,
       value: value,
       values: ReadContentSource.values,
       labelFor: (source) => source.label,
@@ -658,7 +670,7 @@ class _DefaultListenSourceCard extends StatelessWidget {
       title: 'Nguồn Nghe mặc định',
       subtitle: 'Ưu tiên mở thư viện âm thanh, YouTube hoặc thư viện video từ header workspace Nghe.',
       icon: Icons.headphones_outlined,
-      color: const Color(0xFF6C63FF),
+      color: AppColors.jade,
       value: value,
       values: ListenContentSource.values,
       labelFor: _listenSourceLabel,
@@ -683,7 +695,7 @@ class _DefaultUnderstandModeCard extends StatelessWidget {
       title: 'Mode Hiểu mặc định',
       subtitle: 'Chọn Đồng bộ khi cần ghép Audio + Text; chọn Shadowing khi muốn luyện nói theo đoạn.',
       icon: Icons.lightbulb_outline,
-      color: const Color(0xFFFFB300),
+      color: AppColors.warning,
       value: value,
       values: UnderstandWorkspaceMode.values,
       labelFor: _understandModeLabel,
@@ -949,15 +961,15 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
                             // GLASS-SYNC-001: nền xem trước là đại dương Sara
                             // + quầng ngọc bích (thay 3 quầng indigo/sky/
                             // emerald rời rạc trước đây).
-                            const DecoratedBox(
+                            DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                   colors: [
-                                    AppColors.glassDeep,
+                                    AppSurfaceTone.glassDeep,
                                     AppColors.glassOceanMid,
-                                    AppColors.glassDeep,
+                                    AppSurfaceTone.glassDeep,
                                   ],
                                 ),
                               ),
@@ -1003,7 +1015,7 @@ class _LiquidGlassShowcaseCard extends StatelessWidget {
                                 child: AppleGlassSurface(
                                   forceGlass: true,
                                   layer: AppGlassLayer.bar,
-                                  solidColor: AppColors.surfaceElevated,
+                                  solidColor: AppSurfaceTone.elevated,
                                   accentTint: AppColors.jade,
                                   glassAlpha: 0.88,
                                   borderRadius: BorderRadius.circular(12),
@@ -1139,7 +1151,7 @@ class _YtDlpInfoCardState extends State<_YtDlpInfoCard> {
         ),
       false => (
           Icons.cancel_outlined,
-          const Color(0xFFFF9800),
+          AppColors.warning,
           context.uiText(
               'Chưa tìm thấy yt-dlp — cài thủ công để có thêm lớp dự phòng tải YouTube (chỉ desktop).'),
         ),

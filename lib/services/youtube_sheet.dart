@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/surface_tone.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +21,7 @@ class YoutubeSheet extends StatefulWidget {
       {bool captionsFirst = false}) {
     return showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -225,8 +226,8 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
           // Header
           Row(
             children: [
-              const Icon(Icons.download_for_offline,
-                  color: Color(0xFFFF0000), size: 28),
+              Icon(Icons.download_for_offline,
+                  color: AppColors.danger, size: 28),
               const SizedBox(width: 12),
               const Text('YouTube Downloader',
                   style: TextStyle(
@@ -280,7 +281,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
           child: ElevatedButton(
             onPressed: _fetchInfo,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF0000),
+              backgroundColor: AppColors.danger,
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
             child: const Text('Lấy thông tin',
@@ -342,7 +343,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
               child: _OptionBtn(
                 icon: Icons.headphones,
                 label: 'Tải Audio',
-                color: const Color(0xFF6C63FF),
+                color: AppColors.jade,
                 onTap: _downloadAudio,
               ),
             ),
@@ -351,7 +352,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
               child: _OptionBtn(
                 icon: Icons.subtitles,
                 label: 'Tải Lyrics',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 onTap: () {
                   if (_availableLangs.isEmpty) {
                     // Fetch langs first if not yet (when started from Audio side)
@@ -391,7 +392,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
     final p = _audioProgress;
     return Column(
       children: [
-        const CircularProgressIndicator(color: Color(0xFF6C63FF)),
+        const CircularProgressIndicator(color: AppColors.jade),
         const SizedBox(height: 16),
         Text(
             p?.status == DownloadStatus.downloading
@@ -408,7 +409,7 @@ class _YoutubeSheetState extends State<YoutubeSheet> {
   Widget _buildCaptionProgress() {
     return const Column(
       children: [
-        CircularProgressIndicator(color: Color(0xFF4CAF50)),
+        CircularProgressIndicator(color: AppColors.success),
         SizedBox(height: 16),
         Text('Đang tải phụ đề...', style: TextStyle(color: Colors.white)),
       ],

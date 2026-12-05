@@ -16,6 +16,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../engines/tts_engine.dart' show TtsVoice;
 import '../reader_voice_preference.dart';
@@ -36,7 +37,7 @@ Future<ReaderVoicePreference?> showVoicePickerSheet(
 }) {
   return showAppGlassModalSheet<ReaderVoicePreference>(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
@@ -229,8 +230,8 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
                     style: const TextStyle(color: Colors.white, fontSize: 14),
                   ),
                   trailing: selected.isEmpty
-                      ? const Icon(Icons.check_circle,
-                          size: 18, color: Color(0xFF2196F3))
+                      ? Icon(Icons.check_circle,
+                          size: 18, color: AppColors.jade)
                       : null,
                   onTap: () => Navigator.of(context)
                       .pop(ReaderVoicePreference(widget.engineId)),
@@ -304,7 +305,7 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
               ),
               if (hasSelection) ...[
                 const SizedBox(width: 6),
-                const Icon(Icons.check, size: 14, color: Color(0xFF2196F3)),
+                Icon(Icons.check, size: 14, color: AppColors.jade),
               ],
               const Spacer(),
               Text(
@@ -325,7 +326,7 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
             ),
             selected: voice.id == selected,
             selectedTileColor:
-                const Color(0xFF2196F3).withValues(alpha: 0.12),
+                AppColors.jade.withValues(alpha: 0.12),
             title: Text(
               voice.name,
               style: TextStyle(
@@ -344,8 +345,8 @@ class _VoicePickerSheetState extends State<_VoicePickerSheet> {
               style: const TextStyle(color: Colors.white30, fontSize: 11),
             ),
             trailing: voice.id == selected
-                ? const Icon(Icons.check_circle,
-                    size: 16, color: Color(0xFF2196F3))
+                ? Icon(Icons.check_circle,
+                    size: 16, color: AppColors.jade)
                 : null,
             onTap: () => Navigator.of(context).pop(
               ReaderVoicePreference(

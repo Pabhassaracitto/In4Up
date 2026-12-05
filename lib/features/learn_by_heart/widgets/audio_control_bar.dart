@@ -7,7 +7,8 @@ import '../models/learn_by_heart_item.dart';
 import '../models/recitation_repeat.dart';
 import '../services/multilingual_audio_service.dart';
 import 'repeat_count_menu.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class AudioControlBar extends StatelessWidget {
   final MultilingualAudioService audioService;
   final VoidCallback onPlayPause;
@@ -44,7 +45,7 @@ class AudioControlBar extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFF1E1B4B).withValues(alpha: 0.8),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF6C63FF).withValues(alpha: 0.3)),
+            border: Border.all(color: TabPalette.remember.color.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
@@ -58,8 +59,8 @@ class AudioControlBar extends StatelessWidget {
                 child: Container(
                   width: 44,
                   height: 44,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF6C63FF),
+                  decoration: BoxDecoration(
+                    color: TabPalette.remember.color,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -243,7 +244,7 @@ class AudioControlBar extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.language_rounded, size: 16, color: Color(0xFFFFD54F)),
+                      Icon(Icons.language_rounded, size: 16, color: AppColors.warning),
                       const SizedBox(width: 6),
                       Text(
                         _getLangLabel(langMode),
@@ -297,7 +298,7 @@ class _RepeatChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? const Color(0xFFFFB300) : Colors.white70;
+    final color = isActive ? AppColors.warning : Colors.white70;
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -306,12 +307,12 @@ class _RepeatChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         decoration: BoxDecoration(
           color: isActive
-              ? const Color(0xFFFFB300).withValues(alpha: 0.16)
+              ? AppColors.warning.withValues(alpha: 0.16)
               : Colors.white.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isActive
-                ? const Color(0xFFFFB300).withValues(alpha: 0.45)
+                ? AppColors.warning.withValues(alpha: 0.45)
                 : Colors.white.withValues(alpha: 0.08),
           ),
         ),
@@ -362,12 +363,12 @@ class _StepperButton extends StatelessWidget {
           height: 32,
           decoration: BoxDecoration(
             color: enabled
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.2)
+                ? TabPalette.remember.color.withValues(alpha: 0.2)
                 : Colors.white.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: enabled
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.5)
+                  ? TabPalette.remember.color.withValues(alpha: 0.5)
                   : Colors.white.withValues(alpha: 0.06),
             ),
           ),
@@ -401,10 +402,10 @@ class _ActionButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFF6C63FF).withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.06),
+          color: isActive ? TabPalette.remember.color.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isActive ? const Color(0xFF6C63FF).withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.08),
+            color: isActive ? TabPalette.remember.color.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.08),
           ),
         ),
         child: Row(

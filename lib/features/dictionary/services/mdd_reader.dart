@@ -37,6 +37,19 @@ class MddReader {
     return parts.join('/').toLowerCase();
   }
 
+  /// Decode one URI-encoded markup reference, then validate it as an MDD key.
+  /// This never resolves a filesystem path or a URL. Reject nested escapes,
+  /// traversal and all unsafe components after decoding.
+  static String? normalizeReference(String reference) {
+    try {
+      return normalizeKey(Uri.decodeComponent(reference));
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
+  }
+
   /// Opens a v2.0, unencrypted MDD index. Throws [FormatException] for
   /// malformed/unsupported files and propagates source/permission failures.
   static Future<MddReader> open(RandomAccessSource source) async {

@@ -30,6 +30,12 @@ class VocabularyBridge {
     }
   }
 
+  /// A provider can be disposed during shell teardown/tests. Never attach new
+  /// consumers to a dead ChangeNotifier or read its stale vocabulary later.
+  static void detach(VocabularyProvider provider) {
+    if (identical(_instance, provider)) _instance = null;
+  }
+
   /// Chạy [callback] NGAY nếu bridge đã sẵn sàng, hoặc một lần khi `init`.
   /// Idempotent theo từng caller (caller tự giữ cờ của mình).
   static void addReadyListener(void Function() callback) {
@@ -38,6 +44,10 @@ class VocabularyBridge {
       return;
     }
     _readyListeners.add(callback);
+  }
+
+  static void removeReadyListener(void Function() callback) {
+    _readyListeners.remove(callback);
   }
 
   /// Provider đang sống để đăng listener đổi dữ liệu (null khi chưa init).
@@ -60,7 +70,7 @@ class VocabularyBridge {
     final normalized = word.toLowerCase().trim();
     if (normalized.isEmpty ||
         normalized.length < 2 ||
-        inst.hasWord(normalized)) {
+        inst.resolveSurfaceForm(normalized) != null) {
       return;
     }
     inst.addWord(WordEntry(
@@ -106,6 +116,7 @@ class VocabularyBridge {
     VocabularyType? forceType,
     String language = 'en',
     String? topic,
+    String? canonicalText,
   }) {
     final inst = _instance;
     if (inst == null) {
@@ -120,6 +131,7 @@ class VocabularyBridge {
 
     final entry = inst.addWithAutoClassify(
       text: normalized,
+      canonicalText: canonicalText,
       meaning: meaning,
       phonetic: phonetic,
       forceType: forceType,
@@ -169,16 +181,15 @@ class VocabularyBridge {
   }
 
   static DifficultyLevel? difficultyOf(String word) =>
-      _instance?.findByWord(word.trim().toLowerCase())?.userDifficulty;
+      _instance?.resolveSurfaceForm(word)?.userDifficulty;
 
   static Map<String, String> exportDifficultyMap() {
     final inst = _instance;
     if (inst == null) return const {};
     final out = <String, String>{};
-    for (final entry in inst.allWords) {
-      final difficulty = entry.userDifficulty;
-      if (difficulty == null) continue;
-      out[entry.word.toLowerCase().trim()] = difficulty.name;
+    for (final key in inst.formIndex.keys) {
+      final difficulty = inst.resolveSurfaceForm(key)?.userDifficulty;
+      if (difficulty != null) out[key] = difficulty.name;
     }
     return out;
   }
@@ -187,14 +198,15 @@ class VocabularyBridge {
     final inst = _instance;
     if (inst == null) return const {};
     final out = <String, Map<String, dynamic>>{};
-    for (final entry in inst.allWords) {
-      final key = entry.word.toLowerCase().trim();
-      if (key.isEmpty) continue;
+    for (final key in inst.formIndex.keys) {
+      final entry = inst.resolveSurfaceForm(key);
+      if (entry == null) continue;
       out[key] = {
         'saved': true,
         'note': (entry.personalNotes?.trim().isNotEmpty ?? false),
         'due': entry.hasAnyDue,
         'count': entry.encounterCount,
+        'canonical': entry.word,
       };
     }
     return out;
@@ -202,6 +214,12 @@ class VocabularyBridge {
 
   static bool hasWord(String word) => _instance?.hasWord(word) ?? false;
   static WordEntry? findByWord(String word) => _instance?.findByWord(word);
+  static WordEntry? resolveSurfaceForm(String text, {String? language}) =>
+      _instance?.resolveSurfaceForm(text, language: language);
+  static WordEntry? findExactForm(String text, {String? language}) =>
+      _instance?.formIndex.exact(text, language: language);
+
+
   static int get dueCount => _instance?.dueCount ?? 0;
   static int get totalCount => _instance?.total ?? 0;
   static bool get isReady => _instance != null;

@@ -6,6 +6,7 @@
 // `PdfTextSearcher` như một Listenable, dựng danh sách, và nhảy tới kết quả.
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:pdfrx/pdfrx.dart' hide PdfAnnotation;
 
 import '../services/pdf_search_query.dart';
@@ -101,7 +102,7 @@ class _PdfSearchPanelState extends State<PdfSearchPanel> {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(color: AppColors.borderSubtle),
         ),

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 // `hide Text`: dùng Text của Material (localized_material định nghĩa shim riêng)
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'background_task_center.dart';
 
@@ -80,7 +81,7 @@ class _TaskPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: AppColors.surfaceElevated.withValues(alpha: 0.96),
+            color: AppSurfaceTone.elevated.withValues(alpha: 0.96),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
             boxShadow: [
@@ -210,8 +211,8 @@ class _TaskTile extends StatelessWidget {
     final progress = task.progress;
     final statusColor = switch (task.status) {
       BackgroundTaskStatus.running => const Color(0xFF6C9EFF),
-      BackgroundTaskStatus.done => const Color(0xFF4CAF50),
-      BackgroundTaskStatus.failed => const Color(0xFFEF5350),
+      BackgroundTaskStatus.done => AppColors.success,
+      BackgroundTaskStatus.failed => AppColors.danger,
       BackgroundTaskStatus.cancelled => const Color(0xFFF9A825),
     };
     final statusLabel = switch (task.status) {

@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 
@@ -27,7 +28,7 @@ class UnifiedKnowledgeSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -358,7 +359,7 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
             word,
             Skill.read,
             'Đọc',
-            const Color(0xFFEF5350),
+            AppColors.danger,
             word.read,
           ),
           if (word.hasAnyDue) ...[
@@ -917,15 +918,15 @@ class _UnifiedKnowledgeSheetState extends State<UnifiedKnowledgeSheet> {
   Color _sourceTypeColor(String sourceType) {
     switch (sourceType) {
       case 'pdf':
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
       case 'web':
         return const Color(0xFF42A5F5);
       case 'story':
         return const Color(0xFF66BB6A);
       case 'clipboard':
-        return const Color(0xFF26C6DA);
+        return AppColors.jade;
       case 'youtube':
-        return const Color(0xFFFF0000);
+        return AppColors.danger;
       case 'ocr':
         return const Color(0xFFAB47BC);
       default:

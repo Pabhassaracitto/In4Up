@@ -11,7 +11,8 @@ import '../models/recitation_language.dart';
 import '../models/review_state.dart';
 import '../services/anki_cloze_parser.dart';
 import '../services/cloze_generator.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class ItemEditorDialog extends StatefulWidget {
   final LearnByHeartItem? initialItem;
 
@@ -188,7 +189,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                 children: [
                   Icon(
                     isEditing ? Icons.edit_note_rounded : Icons.add_circle_outline_rounded,
-                    color: const Color(0xFF6C63FF),
+                    color: TabPalette.remember.color,
                     size: 24,
                   ),
                   const SizedBox(width: 8),
@@ -308,12 +309,12 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                             ),
                             selected: _memorizeSide == MemorizeSide.source,
                             selectedColor:
-                                const Color(0xFFFFD54F).withValues(alpha: 0.3),
+                                AppColors.warning.withValues(alpha: 0.3),
                             backgroundColor:
                                 Colors.white.withValues(alpha: 0.05),
                             labelStyle: TextStyle(
                               color: _memorizeSide == MemorizeSide.source
-                                  ? const Color(0xFFFFD54F)
+                                  ? AppColors.warning
                                   : Colors.white70,
                               fontSize: 11,
                               fontWeight: _memorizeSide == MemorizeSide.source
@@ -388,7 +389,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                     icon: const Icon(Icons.check, size: 18),
                     label: Text(isEditing ? 'Cập nhật' : 'Lưu bài'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6C63FF),
+                      backgroundColor: TabPalette.remember.color,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -479,7 +480,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
           runSpacing: 6,
           children: [
             ActionChip(
-              avatar: const Icon(Icons.auto_awesome, size: 14, color: Color(0xFFFFD54F)),
+              avatar: Icon(Icons.auto_awesome, size: 14, color: AppColors.warning),
               label: const Text('Tự chọn từ khóa', style: TextStyle(fontSize: 11)),
               backgroundColor: const Color(0xFF1E293B),
               labelStyle: const TextStyle(color: Colors.white70),
@@ -504,7 +505,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                 FilterChip(
                   label: Text(word, style: const TextStyle(fontSize: 11)),
                   selected: _isSelectedKeyword(word),
-                  selectedColor: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                  selectedColor: TabPalette.remember.color.withValues(alpha: 0.35),
                   backgroundColor: Colors.white.withValues(alpha: 0.05),
                   checkmarkColor: Colors.white,
                   labelStyle: TextStyle(
@@ -549,7 +550,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                 child: ChoiceChip(
                   label: Text(context.uiText('${lang.flag} ${lang.displayName('vi')}')),
                   selected: isSelected,
-                  selectedColor: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                  selectedColor: TabPalette.remember.color.withValues(alpha: 0.35),
                   backgroundColor: Colors.white.withValues(alpha: 0.05),
                   labelStyle: TextStyle(
                     color: isSelected ? Colors.white : Colors.white70,
@@ -603,7 +604,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFF6C63FF)),
+              borderSide: BorderSide(color: TabPalette.remember.color),
             ),
           ),
         ),

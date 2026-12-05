@@ -1,3 +1,5 @@
+import '../mascot_dharma_guard.dart';
+import '../../tipitaka/widgets/tipitaka_source_link.dart';
 // lib/features/mascot/widgets/mascot_chat_sheet.dart
 //
 // MASCOT-004 — Sheet hội thoại của linh vật Sara (PLAN-053 §8).
@@ -26,6 +28,7 @@ import '../../../providers/vocabulary_provider.dart';
 
 import '../../../core/language/localized_material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/tab_accent.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -43,6 +46,8 @@ import '../mascot_voice_loop.dart';
 import '../mascot_voice_wiring.dart';
 import '../shell_action_hub.dart';
 import 'mascot_avatar.dart';
+import 'mascot_source_citation.dart';
+import 'mascot_study_sheet.dart';
 
 // GLASS-SYNC-001 (owner 2026-11-24): bảng màu của khung chat Sara nay là
 // NGUỒN CHUẨN cho toàn bộ hiệu ứng gương — các hằng ở đây là alias của
@@ -67,10 +72,11 @@ Future<void> showMascotChatSheet(
   void Function(String tourId)? onStartTour,
   String? initialQuestion,
   String? initialTutorBlock,
+  MascotDharmaSource? initialDharmaSource,
 }) {
   return showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
@@ -83,12 +89,14 @@ Future<void> showMascotChatSheet(
         child: SafeArea(
         top: false,
         child: _MascotChatSheet(
+          language: Localizations.localeOf(context).toLanguageTag(),
           onOpenPalette: onOpenPalette,
           onOpenFullChat: onOpenFullChat,
           onHideBubble: onHideBubble,
           onStartTour: onStartTour,
           initialQuestion: initialQuestion,
           initialTutorBlock: initialTutorBlock,
+          initialDharmaSource: initialDharmaSource,
         ),
       ),
       );
@@ -96,20 +104,24 @@ Future<void> showMascotChatSheet(
 }
 
 class _MascotChatSheet extends StatefulWidget {
+  final String language;
   final VoidCallback onOpenPalette;
   final VoidCallback onOpenFullChat;
   final VoidCallback onHideBubble;
   final void Function(String tourId)? onStartTour;
   final String? initialQuestion;
   final String? initialTutorBlock;
+  final MascotDharmaSource? initialDharmaSource;
 
   const _MascotChatSheet({
+    required this.language,
     required this.onOpenPalette,
     required this.onOpenFullChat,
     required this.onHideBubble,
     this.onStartTour,
     this.initialQuestion,
     this.initialTutorBlock,
+    this.initialDharmaSource,
   });
 
   @override
@@ -133,6 +145,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   void initState() {
     super.initState();
     _voiceWiring = MascotVoiceWiring(
+      language: widget.language,
       controller: context.read<MascotController>(),
       player: context.read<PlayerProvider>(),
     );
@@ -141,6 +154,13 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     // main_shell/word sheet xếp hàng trước khi mở).
     if (widget.initialTutorBlock != null) {
       _voiceWiring!.controller.queueTutorBlock(widget.initialTutorBlock!);
+    }
+    if (widget.initialDharmaSource != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _voiceWiring!.controller.consultDharma(widget.initialDharmaSource!);
+        }
+      });
     }
     if (widget.initialQuestion != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -154,6 +174,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   @override
   void dispose() {
     _voiceWiring?.controller.cancelActions();
+    _voiceWiring?.controller.endDharmaConsultation(notify: false);
     unawaited(_voiceWiring?.dispose());
     _voiceWiring = null;
     _input.dispose();
@@ -374,6 +395,47 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   }
 
   Widget _buildQuickChips() {
+    final document = context.watch<MascotController>().liveDocument;
+    if (document != null) {
+      final selection = document.selection;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        child: Row(children: [
+          Expanded(child: FilledButton.icon(
+            icon: const Icon(Icons.psychology_outlined),
+            label: Text(context.uiText('Học đoạn này')),
+            onPressed: !document.hasStudySelection || selection == null ? null : () {
+              final controller = context.read<MascotController>();
+              showMascotStudySheet(context, title: document.title, selection: selection,
+                onSave: (word, current) => controller.saveStudyWord(document, word, current));
+            })),
+          PopupMenuButton<String>(
+            tooltip: context.uiText('Thêm'),
+            icon: const Icon(Icons.more_horiz),
+            itemBuilder: (_) => [
+              if (selection != null) ...[
+                PopupMenuItem(value: 'explain', child: Text(context.uiText('Giải thích theo ngữ cảnh'))),
+                PopupMenuItem(value: 'translate', child: Text(context.uiText('Dịch đoạn đang chọn'))),
+                PopupMenuItem(value: 'save', child: Text(context.uiText('Lưu từ'))),
+              ],
+              if (document.canOcr?.call() ?? false)
+                PopupMenuItem(value: 'ocr', child: Text(context.uiText('Quét OCR'))),
+              PopupMenuItem(value: 'chat', child: Text(context.uiText('Mở AI Chat'))),
+            ],
+            onSelected: (value) {
+              final controller = context.read<MascotController>();
+              switch (value) {
+                case 'explain': controller.explainDocumentSelection(); break;
+                case 'translate': controller.send('translate selection'); break;
+                case 'save': controller.send('save selection to vocabulary'); break;
+                case 'ocr': controller.send('ocr current page'); break;
+                case 'chat': Navigator.of(context).pop(); widget.onOpenFullChat(); break;
+              }
+            },
+          ),
+        ]),
+      );
+    }
     // MASCOT-007: chip Quiz chỉ khi có từ đến hạn (dữ liệu thật).
     final dueCount = context.watch<VocabularyProvider>().dueCount;
     return Padding(
@@ -431,7 +493,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     final tours = kMascotTours;
     final picked = await showAppGlassModalSheet<String>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (sheetContext) {
         return SafeArea(
@@ -528,6 +590,35 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
         final quizWords = _quizOpen ? _quizWords : const <MascotTutorWord>[];
         return Column(
           children: [
+            if (mascot.dharmaReceipt case final receipt?)
+              Flexible(
+                child: SingleChildScrollView(
+                  key: const ValueKey('sara-dharma-receipt'),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(context.uiText(receipt.messageSource)),
+                      if (receipt.source case final source?) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(source.citationLabel,
+                            style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: AppSpacing.sm),
+                        // Literal source data: never Markdown/action protocol.
+                        SelectableText(source.anchor.selectedText,
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(height: 1.5)),
+                        TipitakaSourceLink(anchor: source.anchor),
+                        Text(context.uiText(receipt.reflectionSource)),
+                      ],
+                      TextButton(
+                        onPressed: () => mascot.endDharmaConsultation(),
+                        child: Text(context.uiText('Kết thúc cùng tra')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (mascot.actionFeedbackSource != null)
               ListTile(
                 key: const ValueKey('sara-action-receipt'),
@@ -542,6 +633,20 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                     : mascot.actionBusy ? TextButton(
                         onPressed: mascot.stop,
                         child: Text(context.uiText('Hủy'))) : null,
+              ),
+            if (mascot.documentResult?.text != null)
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    RichText(text: TextSpan(
+                      text: '${mascot.liveDocument?.title ?? ''} · ${(mascot.documentResult!.pageIndex ?? 0) + 1}',
+                      style: Theme.of(context).textTheme.bodySmall)),
+                    if (mascot.documentResult!.isDraft)
+                      Text(context.uiText('Bản nháp OCR — kiểm tra với trang gốc.')),
+                    SelectableText(mascot.documentResult!.text!),
+                  ]),
+                ),
               ),
             // MASCOT-008 — card FAQ offline: trả lời «cách làm X» KHÔNG qua
             // LLM; có tour liên quan thì mở thẳng.
@@ -591,7 +696,18 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
       itemCount: messages.length,
       itemBuilder: (context, index) {
         final message = messages[index];
-        return _MessageBubble(message: message);
+        final controller = context.read<MascotController>();
+        final citation = controller.citationFor(message.id);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _MessageBubble(message: message),
+          if (citation != null)
+            MascotSourceCitationView(citation: citation,
+              onReveal: !controller.canRevealReplySource(message.id) ? null : () async {
+                final revealed = await controller.revealReplySource(message.id);
+                if (revealed && context.mounted) Navigator.of(context).pop();
+                return revealed;
+              }),
+        ]);
       },
     );
   }
@@ -685,9 +801,9 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
       builder: (context, _) {
         final phase = loop.phase;
         final accent = switch (phase) {
-          MascotVoicePhase.thinking => const Color(0xFFFFB74D),
+          MascotVoicePhase.thinking => AppColors.warning,
           MascotVoicePhase.speaking => const Color(0xFF64B5F6),
-          MascotVoicePhase.unavailable => const Color(0xFFEF5350),
+          MascotVoicePhase.unavailable => AppColors.danger,
           _ => Colors.white.withValues(alpha: 0.7),
         };
         final tooltip = switch (phase) {
@@ -773,8 +889,8 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                     minHeight: AppSpacing.minTouchTarget,
                   ),
                   onPressed: () => context.read<MascotController>().stop(),
-                  icon: const Icon(Icons.stop_circle_outlined,
-                      color: Color(0xFFEF5350), size: 26),
+                  icon: Icon(Icons.stop_circle_outlined,
+                      color: AppColors.danger, size: 26),
                 )
               else
                 IconButton(
@@ -1044,10 +1160,10 @@ class _MascotQuizCardState extends State<MascotQuizCard> {
       margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFB74D).withValues(alpha: 0.07),
+        color: AppColors.warning.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFFFB74D).withValues(alpha: 0.35),
+          color: AppColors.warning.withValues(alpha: 0.35),
         ),
       ),
       child: _finished ? _buildSummary(context) : _buildQuestion(context),
@@ -1094,12 +1210,12 @@ class _MascotQuizCardState extends State<MascotQuizCard> {
       children: [
         Row(
           children: [
-            const Icon(Icons.quiz_outlined, size: 16, color: Color(0xFFFFB74D)),
+            Icon(Icons.quiz_outlined, size: 16, color: AppColors.warning),
             const SizedBox(width: 6),
             Text(
               context.uiText('Từ này nghĩa là gì?'),
               style: const TextStyle(
-                color: Color(0xFFFFB74D),
+                color: AppColors.warning,
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
               ),
@@ -1172,8 +1288,8 @@ class _MascotQuizCardState extends State<MascotQuizCard> {
                 grade.correct ? Icons.check_circle_outline : Icons.cancel_outlined,
                 size: 16,
                 color: grade.correct
-                    ? const Color(0xFF4CAF50)
-                    : const Color(0xFFEF5350),
+                    ? AppColors.success
+                    : AppColors.danger,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1185,8 +1301,8 @@ class _MascotQuizCardState extends State<MascotQuizCard> {
                           .replaceAll('{m}', _current.meaning),
                   style: TextStyle(
                     color: grade.correct
-                        ? const Color(0xFF4CAF50)
-                        : const Color(0xFFEF5350),
+                        ? AppColors.success
+                        : AppColors.danger,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1322,9 +1438,9 @@ class _VoiceBannerState extends State<_VoiceBanner> {
         if (!visible) return const SizedBox.shrink();
         final accent = switch (phase) {
           MascotVoicePhase.listening => _kJade,
-          MascotVoicePhase.thinking => const Color(0xFFFFB74D),
+          MascotVoicePhase.thinking => AppColors.warning,
           MascotVoicePhase.speaking => const Color(0xFF64B5F6),
-          MascotVoicePhase.unavailable => const Color(0xFFEF5350),
+          MascotVoicePhase.unavailable => AppColors.danger,
           // Idle: banner không bao giờ hiện (guard !visible phía trên) —
           // màu placeholder để switch đầy đủ, analyzer bắt buộc exhaustive.
           MascotVoicePhase.idle => _kJade,

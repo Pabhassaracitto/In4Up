@@ -3,6 +3,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Hiệu ứng particle khi từ lên stage Bloom (🌺)
 /// Tạo hiệu ứng hoa nở, confetti dopamine reward
@@ -13,7 +14,7 @@ class BloomParticlePainter extends CustomPainter {
 
   BloomParticlePainter({
     required this.progress,
-    this.baseColor = const Color(0xFF9C27B0),
+    this.baseColor = AppColors.categoryGrammar,
     this.particleCount = 30,
   });
 
@@ -59,9 +60,9 @@ class BloomParticlePainter extends CustomPainter {
     final colors = [
       baseColor,
       const Color(0xFFE91E63), // Pink
-      const Color(0xFFFF9800), // Orange
-      const Color(0xFFFFEB3B), // Yellow
-      const Color(0xFF4CAF50), // Green
+      AppColors.warning, // Orange
+      AppColors.warning, // Yellow
+      AppColors.success, // Green
       Colors.white,
     ];
     final color = colors[index % colors.length];

@@ -4,7 +4,8 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
 import '../models/recent_file.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 class RecentFileCard extends StatelessWidget {
   final RecentFile file;
   final VoidCallback onTap;
@@ -207,18 +208,18 @@ class RecentFileCard extends StatelessWidget {
     // ★ FIX: dùng đúng tên enum
     switch (file.type) {
       case RecentFileType.localPdf:
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
       case RecentFileType.cloud:
-        return const Color(0xFF2196F3);
+        return TabPalette.read.color;
       case RecentFileType.localText:
-        return const Color(0xFF4CAF50);
+        return AppColors.success;
     }
   }
 
   Color get _progressColor {
     if (file.isCompleted) return Colors.green;
-    if (file.readProgress > 0.5) return const Color(0xFF2196F3);
-    if (file.readProgress > 0) return const Color(0xFFFF9800);
+    if (file.readProgress > 0.5) return TabPalette.read.color;
+    if (file.readProgress > 0) return AppColors.warning;
     return Colors.white.withValues(alpha: 0.35);
   }
 }

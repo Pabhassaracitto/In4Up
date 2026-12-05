@@ -2,12 +2,13 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/providers/player_provider.dart';
 
 void showSpeedControlSheet(BuildContext context, PlayerProvider player) {
   showAppGlassModalSheet(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -52,12 +53,12 @@ void showSpeedControlSheet(BuildContext context, PlayerProvider player) {
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFFFFB300)
+                              ? AppColors.warning
                               : Colors.white.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected
-                                ? const Color(0xFFFFB300)
+                                ? AppColors.warning
                                 : Colors.white24,
                           ),
                         ),
@@ -79,7 +80,7 @@ void showSpeedControlSheet(BuildContext context, PlayerProvider player) {
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFFB300),
+                backgroundColor: AppColors.warning,
                 minimumSize: const Size(double.infinity, 44),
               ),
               child: const Text('Đóng'),

@@ -4,6 +4,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -157,7 +158,7 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Form(
@@ -296,12 +297,12 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Color(0xFF2196F3).withValues(alpha: 0.15),
+              color: AppColors.jade.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
               _isEditing ? Icons.edit_note : Icons.post_add,
-              color: const Color(0xFF2196F3),
+              color: AppColors.jade,
               size: 20,
             ),
           ),
@@ -368,12 +369,12 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF1565C0), Color(0xFF2196F3)],
+                    colors: [Color(0xFF1565C0), AppColors.jade],
                   ),
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Color(0xFF2196F3).withValues(alpha: 0.3),
+                      color: AppColors.jade.withValues(alpha: 0.3),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -436,7 +437,7 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF2196F3)),
+        borderSide: const BorderSide(color: AppColors.jade),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),

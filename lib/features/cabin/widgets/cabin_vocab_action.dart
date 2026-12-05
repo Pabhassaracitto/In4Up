@@ -38,10 +38,12 @@ class _CabinVocabActionState extends State<CabinVocabAction> {
         phonetic: existing?.phonetic ?? '',
         example: existing?.example ?? widget.entry.sourceText,
         sourceContext: widget.entry.sourceText,
+        language: capture.language,
       );
       if (details == null || !mounted) return;
       const CabinVocabBridge().save(provider: provider, capture: capture,
-          meaning: details.meaning, phonetic: details.phonetic, example: details.example);
+          meaning: details.meaning, phonetic: details.phonetic, example: details.example,
+          canonicalText: details.canonicalText);
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.uiText('Đã lưu từ/cụm từ kèm nguồn Cabin.'))));
     } catch (_) {

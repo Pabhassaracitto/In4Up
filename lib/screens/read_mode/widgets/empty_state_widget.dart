@@ -2,6 +2,7 @@
 // Thay toàn bộ nội dung cũ bằng redirect sang ReadLibraryScreen
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'package:in4up/core/language/localized_material.dart';
 
 import 'library_screen.dart';
@@ -27,7 +28,7 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 import '../../../features/pdf_reader/pdf_reader_screen.dart';
 import '../../../providers/text_provider.dart';
 import 'library_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ReadEmptyState extends StatelessWidget {
   const ReadEmptyState({super.key});
 
@@ -50,17 +51,17 @@ class ReadEmptyState extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
-                  color: Color(0xFF2196F3).withValues(alpha: 0.1),
+                  color: TabPalette.read.color.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Color(0xFF2196F3).withValues(alpha: 0.2),
+                    color: TabPalette.read.color.withValues(alpha: 0.2),
                     width: 2,
                   ),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.menu_book,
                   size: 64,
-                  color: Color(0xFF2196F3),
+                  color: TabPalette.read.color,
                 ),
               ),
             ),
@@ -94,7 +95,7 @@ class ReadEmptyState extends StatelessWidget {
                   icon: Icons.upload_file,
                   label: 'File TXT',
                   subtitle: 'txt · md · json · docx',
-                  color: const Color(0xFF2196F3),
+                  color: TabPalette.read.color,
                   onTap: () => _importFile(
                     context,
                     const [
@@ -111,7 +112,7 @@ class ReadEmptyState extends StatelessWidget {
                   icon: Icons.music_note,
                   label: 'File LRC',
                   subtitle: 'Có sync thời gian',
-                  color: const Color(0xFF4CAF50),
+                  color: AppColors.success,
                   onTap: () => _importFile(context, ['lrc', 'srt']),
                 ),
                 const SizedBox(width: 12),
@@ -119,7 +120,7 @@ class ReadEmptyState extends StatelessWidget {
                   icon: Icons.picture_as_pdf,
                   label: 'File PDF',
                   subtitle: 'Sách, bài giảng',
-                  color: const Color(0xFFEF5350),
+                  color: AppColors.danger,
                   onTap: () => _importFile(context, ['pdf']),
                 ),
                 const SizedBox(width: 12),
@@ -127,7 +128,7 @@ class ReadEmptyState extends StatelessWidget {
                   icon: Icons.edit_note,
                   label: 'Nhập tay',
                   subtitle: 'Paste văn bản',
-                  color: const Color(0xFFFF9800),
+                  color: AppColors.warning,
                   onTap: () => _showManualInput(context),
                 ),
               ],
@@ -223,7 +224,7 @@ class ReadEmptyState extends StatelessWidget {
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -239,7 +240,7 @@ class ReadEmptyState extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.edit_note, color: Color(0xFFFF9800)),
+                Icon(Icons.edit_note, color: AppColors.warning),
                 const SizedBox(width: 8),
                 const Text(
                   'Nhập văn bản',
@@ -299,7 +300,7 @@ class ReadEmptyState extends StatelessWidget {
                     icon: const Icon(Icons.check),
                     label: const Text('Xác nhận'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2196F3),
+                      backgroundColor: TabPalette.read.color,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),

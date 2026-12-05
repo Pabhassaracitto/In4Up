@@ -79,7 +79,7 @@ void main() {
             'backend vẽ.',
       );
       expect(
-        player.contains('Shadow(color: Color(0xFFFFC107), blurRadius: 7)'),
+        player.contains('Shadow(color: AppColors.warning, blurRadius: 7)'),
         isTrue,
         reason: 'Cần 2 lớp bóng mờ cùng màu để chữ thành vệt mờ.',
       );

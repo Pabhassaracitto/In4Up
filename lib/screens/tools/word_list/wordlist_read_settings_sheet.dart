@@ -5,6 +5,7 @@
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../../../core/language/app_language.dart';
 import 'wordlist_read_sequence.dart';
@@ -20,7 +21,7 @@ class WordlistReadSettingsSheet extends StatefulWidget {
   ) {
     return showAppGlassModalSheet<WordlistReadSettings>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),

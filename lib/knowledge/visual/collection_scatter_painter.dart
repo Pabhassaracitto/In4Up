@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../models/learning_state.dart' show SkillDimension;
 import 'mastery_geometry.dart';
+import '../../core/theme/app_colors.dart';
 
 /// 1 điểm scatter = 1 từ.
 class ScatterPoint {
@@ -38,7 +39,7 @@ class CollectionScatterPainter extends CustomPainter {
     required this.points,
     this.dotColor = const Color(0xFF42A5F5),
     this.diagonalColor = const Color(0xFFE0E0E0),
-    this.gapColor = const Color(0xFFFFD54F),
+    this.gapColor = AppColors.warning,
   });
 
   @override

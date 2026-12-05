@@ -2,6 +2,7 @@ import 'package:in4up/core/language/localized_material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../models/yt_video.dart';
+import '../../../core/theme/app_colors.dart';
 
 class YtVideoCard extends StatelessWidget {
   final YtVideo video;
@@ -71,14 +72,14 @@ class YtVideoCard extends StatelessWidget {
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
                 color: showPreview
-                    ? Color(0xFFFF0000).withValues(alpha: 0.2)
+                    ? AppColors.danger.withValues(alpha: 0.2)
                     : Colors.white.withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
                 showPreview ? Icons.visibility_off : Icons.play_arrow_rounded,
                 color: showPreview
-                    ? const Color(0xFFFF0000)
+                    ? AppColors.danger
                     : Colors.white70,
                 size: 20,
               ),
@@ -140,7 +141,7 @@ class _YtPreviewWebViewState extends State<YtPreviewWebView> {
               const Center(
                 child: CircularProgressIndicator(
                     valueColor:
-                        AlwaysStoppedAnimation(Color(0xFFFF0000))),
+                        AlwaysStoppedAnimation(AppColors.danger)),
               ),
           ],
         ),

@@ -34,6 +34,26 @@ void main() {
     expect((inline.children!.single as material.TextSpan).style!.fontWeight, material.FontWeight.normal);
   });
 
+  test('compound and descendant typography cascades without executing nested rules', () {
+    final css = DictCssPolicy.parse([
+      '@charset "UTF-8"; @import url(https://evil); '
+      'div.entry span.hw {font-weight:bold} '
+      '.entry .hw {font-style:italic} '
+      'span.hw:hover {text-decoration:underline} '
+      '@media screen { .hw {text-decoration:underline} } '
+      'span.hw {font-weight:normal}',
+    ]);
+    final root = html.parseFragment('<div class="entry"><span class="hw">word</span></div>');
+    final element = root.querySelector('span')!;
+    final style = css.styleFor(element);
+    expect(style.fontWeight, material.FontWeight.bold);
+    expect(style.fontStyle, material.FontStyle.italic);
+    expect(style.decoration, isNull);
+    final unrelated = html.parseFragment('<span class="hw">word</span>').children.single;
+    expect(css.styleFor(unrelated).fontWeight, material.FontWeight.normal);
+    expect(css.styleFor(unrelated).fontStyle, isNull);
+  });
+
   test('only bounded registered CSS files are read, invalid UTF8 and oversized files fail', () async {
     final dir = await Directory.systemTemp.createTemp('dict-css-');
     addTearDown(() => dir.delete(recursive: true));

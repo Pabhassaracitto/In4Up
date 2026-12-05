@@ -3,6 +3,7 @@
 import 'dart:math';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../features/vocab_image/vocab_image_picker_sheet.dart';
@@ -345,7 +346,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                         : 0.0,
                     strokeWidth: 8,
                     backgroundColor: Colors.white.withValues(alpha: 0.1),
-                    valueColor: const AlwaysStoppedAnimation(Color(0xFF4CAF50)),
+                    valueColor: const AlwaysStoppedAnimation(AppColors.success),
                   ),
                   Text(
                     stats.reviewedToday > 0
@@ -354,7 +355,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
                     style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF4CAF50),
+                      color: AppColors.success,
                     ),
                   ),
                 ],
@@ -366,7 +367,7 @@ class _FlashcardPresenterState extends State<FlashcardPresenter> {
               icon: const Icon(Icons.park),
               label: const Text('Về vườn'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
+                backgroundColor: AppColors.success,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 32,
                   vertical: 14,
@@ -625,11 +626,11 @@ class _SwipeOverlay extends StatelessWidget {
   Color get _color {
     switch (direction) {
       case SwipeDirection.right:
-        return const Color(0xFF4CAF50);
+        return AppColors.success;
       case SwipeDirection.left:
-        return const Color(0xFFF44336);
+        return AppColors.danger;
       case SwipeDirection.up:
-        return const Color(0xFFFFD700);
+        return AppColors.gold;
       case SwipeDirection.down:
         return const Color(0xFF9E9E9E);
     }
@@ -734,7 +735,7 @@ class _DirectionHints extends StatelessWidget {
               child: Center(
                 child: _HintArrow(
                   icon: Icons.arrow_back_ios,
-                  color: const Color(0xFFF44336),
+                  color: AppColors.danger,
                   label: 'Quên',
                 ),
               ),
@@ -747,7 +748,7 @@ class _DirectionHints extends StatelessWidget {
               child: Center(
                 child: _HintArrow(
                   icon: Icons.arrow_forward_ios,
-                  color: const Color(0xFF4CAF50),
+                  color: AppColors.success,
                   label: 'Nhớ',
                 ),
               ),
@@ -760,7 +761,7 @@ class _DirectionHints extends StatelessWidget {
               child: Center(
                 child: _HintArrow(
                   icon: Icons.keyboard_arrow_up,
-                  color: const Color(0xFFFFD700),
+                  color: AppColors.gold,
                   label: '⭐',
                   iconSize: 28,
                 ),
@@ -1042,10 +1043,10 @@ class _BackFace extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: Color(0xFF4CAF50).withValues(alpha: 0.3),
+          color: AppColors.success.withValues(alpha: 0.3),
           width: 2,
         ),
       ),
@@ -1112,14 +1113,14 @@ class _BackFace extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Color(0xFF4CAF50).withValues(alpha: 0.1),
+                    color: AppColors.success.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     item.meaning!,
                     style: const TextStyle(
                       fontSize: 18,
-                      color: Color(0xFF4CAF50),
+                      color: AppColors.success,
                       fontWeight: FontWeight.w600,
                       height: 1.5,
                     ),
@@ -1228,13 +1229,13 @@ class _BackFace extends StatelessWidget {
                   if (item.wordType != null)
                     _MetaBadge(
                       label: item.wordType!,
-                      color: const Color(0xFF2196F3),
+                      color: AppColors.jade,
                     ),
                   if (item.cefrLevel != null) ...[
                     const SizedBox(width: 8),
                     _MetaBadge(
                       label: item.cefrLevel!,
-                      color: const Color(0xFFFF9800),
+                      color: AppColors.warning,
                     ),
                   ],
                   const SizedBox(width: 8),
@@ -1415,7 +1416,7 @@ class _PresenterHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(
             color: stage.primaryColor.withValues(alpha: 0.2),

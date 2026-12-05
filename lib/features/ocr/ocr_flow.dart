@@ -23,6 +23,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:flutter/foundation.dart' show debugPrint, ValueListenable;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -39,7 +40,7 @@ import 'ocr_study_document.dart';
 import 'ocr_study_store.dart';
 import '../../screens/read_mode/models/recent_file.dart';
 import '../../screens/read_mode/services/recent_files_service.dart';
-
+import '../../core/theme/tab_palette.dart';
 class OcrFlow {
   OcrFlow._();
 
@@ -638,19 +639,19 @@ class _OcrProgressState extends State<_OcrProgress> {
       // handle mới gỡ route, nếu không trạng thái UI và route lệch nhau.
       canPop: false,
       child: Dialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 26),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(
+              SizedBox(
                 width: 28,
                 height: 28,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF26C6DA)),
+                  valueColor: AlwaysStoppedAnimation<Color>(TabPalette.read.color),
                 ),
               ),
               const SizedBox(height: 16),

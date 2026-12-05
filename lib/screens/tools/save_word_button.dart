@@ -229,7 +229,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/word_entry.dart';
 import '../../providers/vocabulary_provider.dart';
-
+import '../../core/theme/app_colors.dart';
 /// Widget button để lưu từ vào VocabularyProvider
 /// Dùng trong Read tab: đặt vào Context Menu khi long-press từ
 class SaveWordButton extends StatelessWidget {
@@ -297,8 +297,8 @@ class _SaveButton extends StatelessWidget {
       icon: const Icon(Icons.bookmark_add_outlined, size: 16),
       label: const Text('Lưu từ'),
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF6C63FF).withAlpha(25),
-        foregroundColor: const Color(0xFF6C63FF),
+        backgroundColor: AppColors.jade.withAlpha(25),
+        foregroundColor: AppColors.jade,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
     );
@@ -320,7 +320,7 @@ class _SaveButton extends StatelessWidget {
       builder: (_) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.bookmark_add, color: Color(0xFF6C63FF)),
+            Icon(Icons.bookmark_add, color: AppColors.jade),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -514,7 +514,7 @@ class _QuickWordInfo extends StatelessWidget {
             children: [
               _skill('Hiểu', word.understand, const Color(0xFF42A5F5)),
               _skill('Nghe', word.listen, const Color(0xFF66BB6A)),
-              _skill('Đọc', word.read, const Color(0xFFEF5350)),
+              _skill('Đọc', word.read, AppColors.danger),
             ],
           ),
           const SizedBox(height: 12),

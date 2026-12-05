@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/player_provider.dart';
@@ -25,7 +26,7 @@ class _SpeedControlWidgetState extends State<SpeedControlWidget> {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
+            color: AppSurfaceTone.elevated,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: Colors.white10,
@@ -48,7 +49,7 @@ class _SpeedControlWidgetState extends State<SpeedControlWidget> {
                       const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.speed, color: Color(0xFF6C63FF)),
+                          Icon(Icons.speed, color: AppColors.jade),
                           SizedBox(width: 8),
                           Text(
                             'Playback Speed',

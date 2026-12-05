@@ -11,6 +11,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -19,15 +20,15 @@ import '../../../models/audio_playlist.dart';
 import '../../../models/audio_queue_item.dart';
 import '../../../providers/audio_library_provider.dart';
 import '../../../providers/player_provider.dart';
-
-const _accent = Color(0xFF6C63FF);
+import '../../../core/theme/tab_palette.dart';
+final _accent = TabPalette.listen.color;
 
 Future<String?> _promptName(BuildContext context, {String initial = ''}) {
   final ctrl = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
     builder: (dialogCtx) => AlertDialog(
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(dialogCtx.uiText('Tên playlist'),
           style: const TextStyle(color: Colors.white, fontSize: 16)),
@@ -40,7 +41,7 @@ Future<String?> _promptName(BuildContext context, {String initial = ''}) {
           hintStyle: const TextStyle(color: Colors.white30),
           enabledBorder: const UnderlineInputBorder(
               borderSide: BorderSide(color: Colors.white24)),
-          focusedBorder: const UnderlineInputBorder(
+          focusedBorder: UnderlineInputBorder(
               borderSide: BorderSide(color: _accent)),
         ),
       ),
@@ -90,7 +91,7 @@ class AudioPlaylistsSheet extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 14, 10, 6),
               child: Row(
                 children: [
-                  const Icon(Icons.queue_music, color: _accent, size: 20),
+                  Icon(Icons.queue_music, color: _accent, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(context.uiText('Playlist của bạn'),
@@ -105,9 +106,9 @@ class AudioPlaylistsSheet extends StatelessWidget {
                       if (name == null || name.isEmpty) return;
                       await provider.createPlaylist(name);
                     },
-                    icon: const Icon(Icons.add, color: _accent, size: 18),
+                    icon: Icon(Icons.add, color: _accent, size: 18),
                     label: Text(context.uiText('Tạo mới'),
-                        style: const TextStyle(color: _accent)),
+                        style: TextStyle(color: _accent)),
                   ),
                 ],
               ),
@@ -132,7 +133,7 @@ class AudioPlaylistsSheet extends StatelessWidget {
                   itemBuilder: (context, i) {
                     final pl = playlists[i];
                     return ListTile(
-                      leading: const Icon(Icons.playlist_play,
+                      leading: Icon(Icons.playlist_play,
                           color: _accent),
                       title: material.Text(pl.name,
                           style: const TextStyle(color: Colors.white)),
@@ -230,7 +231,7 @@ class AddToPlaylistSheet extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.add_circle_outline, color: _accent),
+            leading: Icon(Icons.add_circle_outline, color: _accent),
             title: Text(context.uiText('Tạo playlist mới'),
                 style: const TextStyle(color: Colors.white)),
             onTap: () async {
@@ -301,9 +302,9 @@ class PlaylistDetailScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: material.Text(playlist?.name ?? context.uiText('Playlist'),
             style: const TextStyle(color: Colors.white)),
         iconTheme: const IconThemeData(color: Colors.white),

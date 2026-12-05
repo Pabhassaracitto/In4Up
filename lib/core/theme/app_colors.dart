@@ -62,9 +62,68 @@ abstract final class AppColors {
   static const Color accentRemember = Color(0xFF4CAF50);
 
   // ── Status & Feedback ──────────────────────────────────────────────────
-  static const Color success = Color(0xFF66BB6A);
-  static const Color warning = Color(0xFFFFB300);
+  //
+  // GLASS-TAB-001 — ba màu này được DỜI HUE để không đụng bảng tab. Đo được:
+  //
+  //   success `#66BB6A`  H=144.9°  ←→  tab Nhớ `#4BA964` H=149.9°  (cách 5°)
+  //   warning `#FFB300`  H= 77.9°  ←→  tab Hiểu `#C38D17` H= 80.1°  (cách 2°)
+  //
+  // Cùng chroma, cùng độ sáng ⇒ trong tab Nhớ, dấu "trả lời đúng" KHÔNG phân
+  // biệt được với màu tab; trong tab Hiểu, cảnh báo cũng vậy. Đây là kiểu
+  // trỗi tệ nhất: không phải xấu, mà là **mất tín hiệu**.
+  //
+  // Nay: success về lam ngọc 219° (cách tab Đọc 26°, cách jade 41°, cách
+  // tab Nhớ 69°); warning sang cam 55° (cách tab Hiểu 25°). Cả hai ≥ 4.5:1
+  // trên `surfaceModal`.
+  //
+  // GLASS-TAB-002 — vì sao success phải HẠ ĐỘ SÁNG (8.10:1 → 5.42:1):
+  //
+  // Bản `#43CFE5` đã đúng HUE nhưng sai ĐỘ SÁNG: L=.790 so với tab L=.660–.688.
+  // Chroma bằng nhau (C=.120) nên nó không "gào" về sắc — nó gào về **sáng**:
+  // tương phản 8.10:1, gấp 1.59× mọi màu tab (5.1:1). Đặt cạnh «Tạo tự động»
+  // hay nhãn "Đang nghe trực tiếp", mắt đọc nó như một **màu thứ sáu sáng hơn
+  // cả năm tab** — đúng cảm giác "xanh lạc quẻ" dù hue hợp lệ.
+  //
+  // Đo lại: dời H 210°→219°, hạ L .790→.680 (ĐÚNG dải tab), giữ C=.120 (đúng
+  // chroma jade). Kết quả 5.42:1 — chỉ nhô 1.05× thay vì 1.59×, và vẫn cách
+  // tab gần nhất (Đọc) 25.7°, cách jade 40.7°.
+  //
+  // Bài học ghi ở SKILL.md quy tắc #7: trỗi có BỐN cơ chế — chroma, hue,
+  // theme seed, và **độ sáng (tương phản)**. Cổng chroma không bắt được cái
+  // thứ tư.
+
+  /// Thành công — lam ngọc đậm vừa. 5.42:1 trên `surfaceModal` (bằng dải tab).
+  static const Color success = Color(0xFF14A9CA);
+
+  /// Cảnh báo — cam. 5.41:1 trên `surfaceModal`.
+  static const Color warning = Color(0xFFE0843E);
+
+  /// Nguy hiểm — đỏ san hô. Giữ nguyên: không tab nào ở vùng 25°.
   static const Color danger = Color(0xFFEF5350);
+
+  // ── Màu cấp 3 (phân loại trong một danh sách) ──────────────────────────
+  //
+  // Ba thứ dưới đây KHÔNG phải màu tab và cũng không phải màu trạng thái:
+  // chúng phân biệt các HẠNG MỤC trong một danh sách đã có màu chủ. Trước
+  // đây cả ba dùng chung `#9C27B0` (tím) — một màu không thuộc bảng nào,
+  // chroma 0.215. Khi nó nằm cạnh tab Đọc (xanh dương) thì không gào, nhưng
+  // nằm cạnh tab Nghe (violet) thì lại là "tím khác tím" mà không rõ nghĩa.
+  //
+  // Quy tắc: mỗi màu cấp 3 phải cách MỌI tab ≥ 25° và cách jade ≥ 25°, để
+  // nó luôn đọc là "một thứ khác", không phải tab thứ sáu.
+
+  /// Từ loại trong từ điển (danh từ · động từ · tính từ). Hồng san hô:
+  /// cách tab gần nhất 70°, không trùng `danger` (25°).
+  static const Color categoryGrammar = Color(0xFFD48490);
+
+  /// Nguyên âm đôi / phụ âm trong bảng âm vị. Xám ấm — trung tính có chủ ý:
+  /// đây là nhãn KHOA HỌC, không được tranh màu với điểm số phát âm.
+  static const Color categoryPhoneme = Color(0xFFA99A90);
+
+  /// Nhóm video (thư viện + trình phát). Cam đất, TỐI hơn `warning` 0.12
+  /// độ sáng OKLCH ⇒ cùng vùng ấm nhưng đọc ra hai bậc khác nhau, không
+  /// tranh nhau. 5.47:1 trên `surfaceModal`.
+  static const Color categoryVideo = Color(0xFFCD8D6D);
 
   // ── Typography & Hairline Borders ──────────────────────────────────────
   static const Color textPrimary = Color(0xFFF8F4EA);

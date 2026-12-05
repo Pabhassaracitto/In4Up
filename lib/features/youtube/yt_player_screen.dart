@@ -49,7 +49,8 @@ import 'widgets/yt_read_aloud_sheet.dart';
 import 'widgets/yt_subtitle_settings_sheet.dart';
 import 'widgets/yt_word_panel.dart';
 import 'youtube_explorer_screen.dart';
-
+import '../../core/theme/tab_palette.dart';
+import '../../core/theme/app_colors.dart';
 // ─── IN4-78 — YouTube báo "Lỗi cấu hình trình phát video, mã 153" ───────
 // YouTube (từ ~07/2025) yêu cầu request trang nhúng /embed/ phải có
 // **HTTP Referer** hợp lệ ("API Clients that use the YouTube embedded
@@ -1365,7 +1366,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                   Icons.headphones,
                   color: widget.audioPath == null
                       ? Colors.white24
-                      : const Color(0xFF4CAF50),
+                      : AppColors.success,
                   size: 20,
                 ),
                 onPressed: _openInListen,
@@ -1587,14 +1588,14 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               ActionBtn(
                 icon: Icons.check,
                 label: 'Biết hết',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 onTap: () => _markWholeLine(line, WordState.known),
               ),
               const SizedBox(width: 8),
               ActionBtn(
                 icon: Icons.menu_book,
                 label: 'Học cả câu',
-                color: const Color(0xFF9C27B0),
+                color: TabPalette.forMode(TabPalette.listen, 2),
                 onTap: () => _markWholeLine(line, WordState.learning),
               ),
               const SizedBox(width: 8),
@@ -1602,8 +1603,8 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                 icon: _looping ? Icons.repeat_on : Icons.repeat,
                 label: _looping ? 'Bỏ lặp câu' : 'Lặp câu',
                 color: _looping
-                    ? const Color(0xFFFF9800)
-                    : const Color(0xFF607D8B),
+                    ? AppColors.warning
+                    : AppColors.categoryPhoneme,
                 active: _looping,
                 onTap: () {
                   setState(() => _looping = !_looping);
@@ -1619,7 +1620,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                 label: _paintTrayOpen ? 'Đóng khay màu' : 'Khay màu',
                 color: _paintTrayOpen
                     ? const Color(0xFF53D6BD)
-                    : const Color(0xFF607D8B),
+                    : AppColors.categoryPhoneme,
                 active: _paintTrayOpen,
                 onTap: () => setState(() {
                   _paintTrayOpen = !_paintTrayOpen;
@@ -1762,11 +1763,11 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               chip(WordState.known, Icons.check_circle_outline,
-                  'Đã biết', const Color(0xFF4CAF50)),
+                  'Đã biết', AppColors.success),
               chip(WordState.learning, Icons.menu_book_outlined, 'Đang học',
-                  const Color(0xFF9C27B0)),
+                  TabPalette.forMode(TabPalette.listen, 2)),
               chip(WordState.ignored, Icons.visibility_off_outlined,
-                  'Bỏ qua', const Color(0xFF607D8B)),
+                  'Bỏ qua', AppColors.categoryPhoneme),
               ActionBtn(
                 icon: Icons.done_all,
                 label: 'Tô cả dòng',
@@ -1823,8 +1824,8 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               // vệt mờ do 2 lớp bóng vẽ ra.
               color: Color(0x4DFFC107),
               shadows: <Shadow>[
-                Shadow(color: Color(0xFFFFC107), blurRadius: 7),
-                Shadow(color: Color(0xFFFFC107), blurRadius: 7),
+                Shadow(color: AppColors.warning, blurRadius: 7),
+                Shadow(color: AppColors.warning, blurRadius: 7),
               ],
             )
           : TextStyle(
@@ -2235,7 +2236,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               controller: _tabCtrl,
               // YT-LR-002 (IN4-87): 4 tab — cho cuộn ngang trên màn hẹp.
               isScrollable: true,
-              indicatorColor: const Color(0xFF9C27B0),
+              indicatorColor: TabPalette.forMode(TabPalette.listen, 2),
               labelColor: Colors.white,
               unselectedLabelColor: Colors.grey,
               labelStyle:
@@ -2710,7 +2711,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
           label: Text(context.uiText(
               _preparing ? 'Đang chuẩn bị...' : 'Tải & chuẩn bị')),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF6C63FF),
+            backgroundColor: TabPalette.listen.color,
             padding: const EdgeInsets.symmetric(vertical: 13),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -2828,7 +2829,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: complete
-              ? const Color(0xFF4CAF50).withValues(alpha: 0.4)
+              ? AppColors.success.withValues(alpha: 0.4)
               : Colors.white12,
         ),
       ),
@@ -2840,7 +2841,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               Icon(
                 complete ? Icons.offline_pin : Icons.cloud_download_outlined,
                 size: 16,
-                color: complete ? const Color(0xFF4CAF50) : Colors.grey,
+                color: complete ? AppColors.success : Colors.grey,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -2851,7 +2852,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: complete ? const Color(0xFF4CAF50) : Colors.white70,
+                    color: complete ? AppColors.success : Colors.white70,
                   ),
                 ),
               ),
@@ -2893,7 +2894,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
           Icon(
             ok ? Icons.check_circle : Icons.radio_button_unchecked,
             size: 11,
-            color: ok ? const Color(0xFF4CAF50) : Colors.grey[600],
+            color: ok ? AppColors.success : Colors.grey[600],
           ),
           const SizedBox(width: 3),
           Text(
@@ -2972,7 +2973,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                             : Icons.error_outline),
                     size: 12,
                     color: code.endsWith('_ok')
-                        ? const Color(0xFF4CAF50)
+                        ? AppColors.success
                         : (code.contains('already') ||
                                 code.contains('up_to_date') ||
                                 code == 'nothing_to_do'
@@ -3073,7 +3074,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               Icon(
                 follow ? Icons.play_arrow : Icons.pan_tool_outlined,
                 size: 14,
-                color: follow ? const Color(0xFF9C27B0) : Colors.grey,
+                color: follow ? TabPalette.forMode(TabPalette.listen, 2) : Colors.grey,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -3116,7 +3117,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                 height: 26,
                 child: Switch(
                   value: follow,
-                  activeColor: const Color(0xFF9C27B0),
+                  activeColor: TabPalette.forMode(TabPalette.listen, 2),
                   onChanged: _onAutoFollowChanged,
                 ),
               ),
@@ -3285,11 +3286,11 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
             runSpacing: 6,
             children: [
               chip(WordState.known, Icons.check_circle_outline, 'Đã biết',
-                  const Color(0xFF4CAF50)),
+                  AppColors.success),
               chip(WordState.learning, Icons.menu_book_outlined, 'Đang học',
-                  const Color(0xFF9C27B0)),
+                  TabPalette.forMode(TabPalette.listen, 2)),
               chip(WordState.ignored, Icons.visibility_off_outlined, 'Bỏ qua',
-                  const Color(0xFF607D8B)),
+                  AppColors.categoryPhoneme),
             ],
           ),
         ],
@@ -3333,7 +3334,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               border: Border(
                   left: BorderSide(
                       color: isActive
-                          ? const Color(0xFF9C27B0)
+                          ? TabPalette.forMode(TabPalette.listen, 2)
                           : Colors.transparent,
                       width: 2)),
             ),
@@ -3345,8 +3346,8 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                     margin: const EdgeInsets.only(top: 4, right: 8),
                     width: 8,
                     height: 8,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF9C27B0),
+                    decoration: BoxDecoration(
+                      color: TabPalette.forMode(TabPalette.listen, 2),
                       shape: BoxShape.circle,
                     ),
                   )
@@ -3451,11 +3452,11 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
   Color? _paintColorOf(WordState state) {
     switch (state) {
       case WordState.known:
-        return const Color(0xFF4CAF50);
+        return AppColors.success;
       case WordState.learning:
-        return const Color(0xFF9C27B0);
+        return TabPalette.forMode(TabPalette.listen, 2);
       case WordState.ignored:
-        return const Color(0xFF607D8B);
+        return AppColors.categoryPhoneme;
       case WordState.unknown:
         return null;
     }
@@ -3579,9 +3580,9 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                                   w.text.toLowerCase(),
                                   style: TextStyle(
                                     color: w.state == WordState.known
-                                        ? const Color(0xFF4CAF50)
+                                        ? AppColors.success
                                         : w.state == WordState.learning
-                                            ? const Color(0xFF9C27B0)
+                                            ? TabPalette.forMode(TabPalette.listen, 2)
                                             : w.typeColor,
                                     fontSize: 13,
                                     fontWeight: w.state != WordState.unknown

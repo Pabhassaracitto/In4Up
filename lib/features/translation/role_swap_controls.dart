@@ -27,7 +27,7 @@ import '../../models/color_mode.dart';
 import '../../models/ipa_display_mode.dart';
 import '../../providers/text_provider.dart';
 import '../../screens/read_mode/services/playback_controller.dart';
-
+import '../../core/theme/app_colors.dart';
 /// Đổi vai / đổi lại cho tài liệu đang mở. Dừng phát và TTS trước: hàng đợi
 /// phát đang giữ nội dung dòng CŨ. Trả true nếu đã đổi.
 bool toggleReadRoleSwap(BuildContext context, {bool announce = true}) {
@@ -99,7 +99,7 @@ class RoleSwapStatusStrip extends StatefulWidget {
 
   const RoleSwapStatusStrip({
     super.key,
-    this.accentColor = const Color(0xFF6C63FF),
+    this.accentColor = AppColors.jade,
   });
 
   /// Có nên gợi ý «Đổi vai» hay không: người dùng đã bật một công cụ chỉ

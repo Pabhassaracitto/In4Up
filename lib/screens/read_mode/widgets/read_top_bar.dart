@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -11,13 +12,14 @@ import '../../../models/ipa_display_mode.dart';
 import '../../../providers/text_provider.dart';
 import '../../../services/ipa_styling.dart';
 import '../../../widgets/collapsible_action_bar.dart';
+import '../../../features/tts/vieneu_render/vieneu_render_screen.dart';
 import '../controllers/read_mode_controller.dart';
 import '../sheets/auto_split_sheet.dart';
 import '../sheets/read_settings_sheet.dart';
 import 'read_display_controls.dart';
 import 'read_line_hint.dart';
 import 'quick_library_sheet.dart'; // ← THÊM
-
+import '../../../core/theme/tab_palette.dart';
 class ReadTopBar extends StatelessWidget {
   const ReadTopBar({super.key});
 
@@ -47,7 +49,7 @@ class ReadTopBar extends StatelessWidget {
             label: context.uiText(tp.colorMode.label),
             icon: tp.colorMode.icon,
             active: tp.colorMode != ColorMode.none,
-            activeColor: const Color(0xFF2196F3),
+            activeColor: TabPalette.read.color,
             badge: showGrammarBadge
                 ? Container(
                     padding: const EdgeInsets.symmetric(
@@ -55,7 +57,7 @@ class ReadTopBar extends StatelessWidget {
                         vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                      color: TabPalette.read.color.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -97,7 +99,7 @@ class ReadTopBar extends StatelessWidget {
                 ? Icons.grid_view_rounded
                 : Icons.grid_view_outlined,
             active: tp.wordTapBoxes,
-            activeColor: const Color(0xFFFF9800),
+            activeColor: AppColors.warning,
             onPressed: () {
               SafeHaptics.selectionClick();
               tp.setWordTapBoxes(!tp.wordTapBoxes);
@@ -119,7 +121,7 @@ class ReadTopBar extends StatelessWidget {
                 ? Icons.sync
                 : Icons.sync_disabled,
             active: controller.autoSyncEnabled,
-            activeColor: const Color(0xFF4CAF50),
+            activeColor: AppColors.success,
             onPressed: () => controller.toggleAutoSync(),
           ),
           // 5) Hướng dẫn đọc theo dòng
@@ -140,6 +142,18 @@ class ReadTopBar extends StatelessWidget {
             icon: Icons.view_quilt_outlined,
             onPressed: () => showReadDisplaySheet(context, controller: controller),
           ),
+          // PSRC-VIENEU-RENDER · ADR-0083: tạo trước bản nghe VieNeu (file +
+          // phụ đề theo câu) cho văn bản đang mở.
+          if (tp.lines.isNotEmpty)
+            CollapsibleAction(
+              label: context.uiText('Tạo bản đọc'),
+              icon: Icons.library_music_outlined,
+              onPressed: () => openVieneuRenderScreen(
+                context,
+                text: tp.lines.map((line) => line.content).join('\n'),
+                title: tp.currentDocument?.title,
+              ),
+            ),
           // 6) Cài đặt đọc
           CollapsibleAction(
             label: context.uiText('Cài đặt'),
@@ -163,7 +177,7 @@ class ReadTopBar extends StatelessWidget {
             vertical: isSmallHeight ? 4 : 8,
           ),
           decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
+            color: AppSurfaceTone.elevated,
             border: Border(
               bottom: BorderSide(
                 color: Colors.white.withValues(alpha: 0.05),
@@ -216,7 +230,7 @@ class ReadTopBar extends StatelessWidget {
     if (readController != null) listenables.add(readController);
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       builder: (sheetContext) => AnimatedBuilder(
         animation: Listenable.merge(listenables),
@@ -382,19 +396,19 @@ class _TitleButton extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2196F3).withValues(alpha: 0.1),
+                    color: TabPalette.read.color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: const Color(0xFF2196F3).withValues(alpha: 0.25),
+                      color: TabPalette.read.color.withValues(alpha: 0.25),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.menu_book_rounded,
                         size: 13,
-                        color: Color(0xFF2196F3),
+                        color: TabPalette.read.color,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -410,10 +424,10 @@ class _TitleButton extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 15,
-                        color: Color(0xFF2196F3),
+                        color: TabPalette.read.color,
                       ),
                     ],
                   ),
@@ -470,7 +484,7 @@ class ReadFocusTitleBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       child: Row(
         children: [
           const Icon(Icons.article_outlined, size: 14, color: Colors.white38),

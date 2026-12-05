@@ -27,6 +27,7 @@ import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
@@ -46,7 +47,7 @@ import 'read_display_controls.dart';
 import 'read_text_action_hooks.dart';
 import 'read_top_bar.dart';
 import 'smart_playback_bar.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ReadBottomDock extends StatelessWidget {
   const ReadBottomDock({
     super.key,
@@ -109,8 +110,8 @@ class ReadBottomDock extends StatelessWidget {
 
     return Container(
       key: const Key('read-bottom-dock'),
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceElevated,
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.elevated,
         border: Border(top: BorderSide(color: AppColors.borderSubtle)),
       ),
       child: SafeArea(
@@ -125,8 +126,8 @@ class ReadBottomDock extends StatelessWidget {
               backgroundColor: Colors.white.withValues(alpha: 0.05),
               valueColor: AlwaysStoppedAnimation<Color>(
                 Color.lerp(
-                  const Color(0xFF2196F3),
-                  const Color(0xFF4CAF50),
+                  TabPalette.read.color,
+                  AppColors.success,
                   controller.readingProgress,
                 )!,
               ),
@@ -312,12 +313,12 @@ class _PlaySplitPill extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
       decoration: BoxDecoration(
         color: playing
-            ? const Color(0xFF6C63FF).withValues(alpha: 0.24)
-            : const Color(0xFF6C63FF).withValues(alpha: 0.13),
+            ? TabPalette.read.color.withValues(alpha: 0.24)
+            : TabPalette.read.color.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: (playing || audioPanelOpen)
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.55)
+              ? TabPalette.read.color.withValues(alpha: 0.55)
               : Colors.white.withValues(alpha: 0.08),
         ),
       ),
@@ -598,12 +599,12 @@ class _PanelTab extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
+              ? TabPalette.read.color.withValues(alpha: 0.18)
               : Colors.white.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: selected
-                ? const Color(0xFF6C63FF)
+                ? TabPalette.read.color
                 : Colors.white.withValues(alpha: 0.06),
           ),
         ),
@@ -1185,12 +1186,12 @@ class _DockIcon extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.20)
+                ? TabPalette.read.color.withValues(alpha: 0.20)
                 : Colors.white.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: active
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.45)
+                  ? TabPalette.read.color.withValues(alpha: 0.45)
                   : Colors.white.withValues(alpha: 0.05),
             ),
           ),
@@ -1276,7 +1277,7 @@ class _DockBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.surfaceElevated, width: 1.5),
+          border: Border.all(color: AppSurfaceTone.elevated, width: 1.5),
         ),
       );
     }

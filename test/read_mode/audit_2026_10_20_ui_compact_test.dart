@@ -243,7 +243,10 @@ void main() {
       expect(idx, greaterThan(0));
       final block = textLine.substring(idx, idx + 2600);
       expect(block.contains('data.isSpeaking'), isTrue);
-      expect(block.contains('0xFF6C63FF'), isTrue,
+      // GLASS-TAB-002: không còn hex cứng — dòng đang đọc lấy màu accent của
+      // TAB ĐỌC qua token, nên đổi bảng màu không làm vỡ test. Vẫn kiểm đúng
+      // ý định: dòng đang đọc phải có màu nền/viền RIÊNG, khác dòng thường.
+      expect(block.contains('TabPalette.read.color'), isTrue,
           reason: 'Dòng đang đọc cần nền/viền khác dòng hiện tại + dòng phát '
               'audio để nhìn ra ngay.');
     });

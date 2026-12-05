@@ -1,6 +1,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../models/word_entry.dart';
+import '../core/theme/app_colors.dart';
 
 class WordBubble extends StatelessWidget {
   final WordEntry word;
@@ -70,7 +71,7 @@ class WordBubble extends StatelessWidget {
                 const SizedBox(width: 2),
                 _dot(word.listen, const Color(0xFF66BB6A)),
                 const SizedBox(width: 2),
-                _dot(word.read, const Color(0xFFEF5350)),
+                _dot(word.read, AppColors.danger),
               ],
             ),
             // Due indicator

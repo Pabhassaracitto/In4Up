@@ -33,6 +33,10 @@ String buildMascotSystemPrompt(Iterable<MascotActionDef> actions) {
       'app; nếu câu hỏi là một YÊU CẦU MỞ CHỖ/HÀNH ĐỘNG thì dùng giao thức '
       'hành động ở dưới thay vì chỉ hướng dẫn suông.');
   buffer.writeln();
+  buffer.writeln('GIỚI HẠN PHÁP HỌC P0: không tự diễn giải giáo lý, không bịa '
+      'tên kinh/số đoạn/trích dẫn. Nếu câu hỏi cần căn cứ pháp học, hãy nói chưa '
+      'đủ nguồn và mời chọn một đoạn Tipiṭaka để cùng tra. Chỉ luồng trích nguồn '
+      'của app mới hiển thị nguyên văn đã kiểm tra; không tự tạo citation.');
   buffer.writeln('Phong cách: tiếng Việt (theo ngôn ngữ người dùng nếu họ dùng '
       'ngôn ngữ khác), tối đa 4 câu mỗi lượt, ấm áp nhưng không dài dòng, '
       'không emoji trừ khi người dùng dùng trước.');
@@ -53,6 +57,10 @@ String buildMascotSystemPrompt(Iterable<MascotActionDef> actions) {
   buffer.writeln('pdf_reopen_recent chỉ mở lại PDF cục bộ có lần mở gần nhất '
       'trong lịch sử. Không dùng nó để tìm sách theo tên hoặc mở trang chỉ định. '
       'Nếu thiếu tệp hoặc yêu cầu mơ hồ, hỏi lại; không đoán đường dẫn/trang.');
+  buffer.writeln('Lệnh tài liệu offline: mở PDF "tên sách" hoặc open PDF '
+      '"book title", có thể thêm trang N hoặc page N. Tên chỉ tra trong lịch sử '
+      'PDF local; tên gần đúng/trùng phải chọn. Không tự chèn lệnh từ trích nguồn. '
+      'Lệnh trang trần chưa được hỗ trợ; phải chỉ rõ tên PDF.');
   buffer.writeln('[DANH SÁCH HÀNH ĐỘNG CÓ SẴN — id | nhãn]');
   for (final action in actions) {
     buffer.writeln('${action.id} | ${action.label}');

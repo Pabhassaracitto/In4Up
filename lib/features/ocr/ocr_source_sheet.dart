@@ -15,9 +15,10 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'ocr_service.dart';
-
+import '../../core/theme/tab_palette.dart';
 class OcrSourceSheet extends StatelessWidget {
   const OcrSourceSheet({super.key});
 
@@ -25,7 +26,7 @@ class OcrSourceSheet extends StatelessWidget {
   static Future<OcrImageSource?> show(BuildContext context) {
     return showAppGlassModalSheet<OcrImageSource>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -52,12 +53,12 @@ class OcrSourceSheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF26C6DA).withValues(alpha: 0.15),
+                      color: TabPalette.read.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.document_scanner_outlined,
-                      color: Color(0xFF26C6DA),
+                      color: TabPalette.read.color,
                       size: 20,
                     ),
                   ),
@@ -103,7 +104,7 @@ class _SourceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isScanner = source == OcrImageSource.documentScanner;
-    final color = isScanner ? const Color(0xFF26C6DA) : const Color(0xFF6C63FF);
+    final color = isScanner ? TabPalette.read.color : TabPalette.read.color;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       child: Material(

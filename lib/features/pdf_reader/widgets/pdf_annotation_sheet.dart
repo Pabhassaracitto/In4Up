@@ -1,10 +1,11 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../models/pdf_annotation.dart';
 import '../pdf_reader_controller.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Sheet để xem/sửa/xóa annotation
 class PdfAnnotationSheet {
   static void show(
@@ -14,7 +15,7 @@ class PdfAnnotationSheet {
   ) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -36,7 +37,7 @@ class PdfAnnotationSheet {
   ) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -205,7 +206,7 @@ class _AnnotationSheetState extends State<_AnnotationSheet> {
                       setState(() => _isEditing = false);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2196F3),
+                      backgroundColor: TabPalette.read.color,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
                     ),
@@ -280,10 +281,10 @@ class _AddAnnotationSheet extends StatefulWidget {
 
 class _AddAnnotationSheetState extends State<_AddAnnotationSheet> {
   final _noteCtrl = TextEditingController();
-  Color _selectedColor = const Color(0xFFFFD54F);
+  Color _selectedColor = AppColors.warning;
 
   static const _colors = [
-    Color(0xFFFFD54F), // Yellow
+    AppColors.warning, // Yellow
     Color(0xFF81C784), // Green
     Color(0xFF64B5F6), // Blue
     Color(0xFFE57373), // Red
@@ -420,7 +421,7 @@ class _AddAnnotationSheetState extends State<_AddAnnotationSheet> {
                   icon: const Icon(Icons.save, size: 16),
                   label: const Text('Lưu ghi chú'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2196F3),
+                    backgroundColor: TabPalette.read.color,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
                   ),

@@ -7,6 +7,7 @@ import '../../../providers/vocabulary_provider.dart';
 import '../models/memory_item.dart';
 import '../models/memory_stage.dart';
 import '../services/memory_vocab_audio.dart';
+import '../../../core/theme/app_colors.dart';
 
 class MemoryCardWidget extends StatelessWidget {
   final MemoryItem item;
@@ -73,7 +74,7 @@ class MemoryCardWidget extends StatelessWidget {
                   _PulseDot(
                     color: item.overdueHours > 24
                         ? const Color(0xFFFF1744)
-                        : const Color(0xFFFF9800),
+                        : AppColors.warning,
                     size: stage == MemoryStage.seed ? 10 : 6,
                   ),
                 // ADR-0069 (D2, P2.2) — loa cục bộ trên từng thẻ: ưu tiên đoạn

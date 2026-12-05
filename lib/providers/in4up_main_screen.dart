@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../screens/listen_mode/listen_mode_screen.dart'; // Correct path
 import '../screens/listen_mode/widgets/mini_player.dart'; // Correct path
 import 'player_provider.dart'; // Correct path
-
+import '../core/theme/app_colors.dart';
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
 
@@ -71,7 +71,7 @@ class _MainScreenState extends State<MainScreen> {
           setState(() => _currentIndex = index);
         },
         backgroundColor: const Color(0xFF16162A),
-        selectedItemColor: const Color(0xFF6C63FF),
+        selectedItemColor: AppColors.jade,
         unselectedItemColor: Colors.grey,
         items: [
           const BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),

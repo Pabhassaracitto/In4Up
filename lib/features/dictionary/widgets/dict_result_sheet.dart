@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../../tts/tts_service.dart';
@@ -11,7 +12,7 @@ import 'dict_definition_view.dart';
 import 'dict_lookup_notice.dart';
 import 'dict_source_entries.dart';
 import 'dictionary_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 /// Bottom sheet hiển thị kết quả tra từ điển — "trang từ điển" đầy đủ.
 ///
 /// DICT-CLEAN-001: trước đây mỗi entry MDX được in thành một khối
@@ -35,7 +36,7 @@ class DictResultSheet extends StatelessWidget {
   static void show(BuildContext context, String word, List<DictEntry> entries, {DictLookupReport? report}) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -114,8 +115,8 @@ class DictResultSheet extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Icon(Icons.menu_book,
-                  color: Color(0xFF2196F3), size: 20),
+              Icon(Icons.menu_book,
+                  color: TabPalette.read.color, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -143,8 +144,8 @@ class DictResultSheet extends StatelessWidget {
               // sẵn TtsService cho PDF/Read.
               IconButton(
                 tooltip: context.uiText('Phát âm'),
-                icon: const Icon(Icons.volume_up_rounded,
-                    color: Color(0xFF2196F3), size: 20),
+                icon: Icon(Icons.volume_up_rounded,
+                    color: TabPalette.read.color, size: 20),
                 onPressed: () async {
                   try {
                     await TtsService().speak(headword);
@@ -231,7 +232,7 @@ class DictResultSheet extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF9C27B0)
+                                  color: AppColors.categoryGrammar
                                       .withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(6),
                                 ),

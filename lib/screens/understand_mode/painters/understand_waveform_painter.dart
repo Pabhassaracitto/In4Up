@@ -1,7 +1,7 @@
 // lib/screens/understand_mode/painters/understand_waveform_painter.dart
 
 import 'package:flutter/material.dart';
-
+import '../../../core/theme/app_colors.dart';
 class UnderstandWaveformPainter extends CustomPainter {
   final List<double> samples;
   final double progress;
@@ -12,7 +12,7 @@ class UnderstandWaveformPainter extends CustomPainter {
     required this.samples,
     required this.progress,
     required this.isPlaying,
-    this.colors = const [Color(0xFF6C63FF), Color(0xFF2196F3)],
+    this.colors = const [AppColors.jade, AppColors.jade],
   });
 
   @override

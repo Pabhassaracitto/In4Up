@@ -371,6 +371,21 @@ class StorageService {
     return getSetting<bool>('shell_compact_mode', defaultValue: false) ?? false;
   }
 
+  // ── GLASS-TAB-003: mức đậm nền + công tắc gương ────────────────────────
+  //
+  // Lưu dạng TÊN enum (`standard`/`deep`/`soft`) chứ không lưu index: sau này
+  // thêm mức mới vào giữa thì index xô lệch và người dùng đột nhiên đổi nền.
+
+  Future<void> saveBackgroundDarkness(String levelName) async {
+    await saveSetting('background_darkness', levelName);
+  }
+
+  String getBackgroundDarknessName() {
+    return getSetting<String>('background_darkness',
+            defaultValue: 'standard') ??
+        'standard';
+  }
+
   Future<void> saveShellAutoHideModeSwitch(bool value) async {
     await saveSetting('shell_auto_hide_mode_switch', value);
   }

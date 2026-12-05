@@ -5,6 +5,8 @@ import 'package:in4up/core/language/localized_material.dart';
 
 import '../services/dict_audio_playback.dart';
 import '../services/dict_audio_policy.dart';
+import '../services/dict_media_issue.dart';
+import 'dict_media_issue_text.dart';
 import '../services/dictionary_service.dart';
 
 /// No read or playback until a user explicitly taps one of the audio buttons.
@@ -30,7 +32,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
   DictAudioPlayback? _task;
   int _generation = 0;
   bool _busy = false;
-  bool _failed = false;
+  DictMediaIssue? _issue;
   Future<void> _cleanup = Future<void>.value();
 
   @override
@@ -48,7 +50,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
     _task = null;
     if (task != null) _cleanup = task.cancel();
     _busy = false;
-    _failed = false;
+    _issue = null;
   }
 
   void _sourceChanged() { if (mounted) setState(_clear); }
@@ -79,7 +81,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
   Future<void> _play(String key) async {
     if (_busy) return;
     final generation = ++_generation;
-    setState(() { _busy = true; _failed = false; });
+    setState(() { _busy = true; _issue = null; });
     try {
       await _cleanup;
       if (!mounted || generation != _generation) return;
@@ -89,9 +91,9 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
       await task.done;
       if (!mounted || generation != _generation) return;
       setState(() { _busy = false; _task = null; });
-    } catch (_) {
+    } catch (error) {
       if (!mounted || generation != _generation) return;
-      setState(() { _busy = false; _failed = true; _task = null; });
+      setState(() { _busy = false; _issue = dictionaryMediaIssue(error); _task = null; });
     }
   }
 
@@ -121,7 +123,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
           label: Text(context.uiText('Dừng âm thanh')),
         ),
       ]),
-      if (_failed) Text(context.uiText('Không thể phát âm thanh từ điển.'),
+      if (_issue != null) Text(dictMediaIssueText(context, _issue!),
         style: TextStyle(color: Colors.grey[400], fontSize: 12)),
     ]);
   }

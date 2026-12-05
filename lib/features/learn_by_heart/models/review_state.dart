@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Trạng thái học tập theo chu kỳ SRS / FSRS
 enum ReviewState {
@@ -39,11 +40,11 @@ extension ReviewStateExtension on ReviewState {
       case ReviewState.newItem:
         return const Color(0xFF42A5F5); // Blue
       case ReviewState.learning:
-        return const Color(0xFFFFB300); // Amber
+        return AppColors.warning; // Amber
       case ReviewState.review:
         return const Color(0xFF66BB6A); // Green
       case ReviewState.lapse:
-        return const Color(0xFFEF5350); // Red
+        return AppColors.danger; // Red
       case ReviewState.relearning:
         return const Color(0xFFAB47BC); // Purple
     }

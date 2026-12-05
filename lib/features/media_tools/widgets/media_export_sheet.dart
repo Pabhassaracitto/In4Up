@@ -34,10 +34,10 @@ import '../services/media_export_diagnostics.dart';
 import '../services/media_ffmpeg_engine.dart';
 import 'media_export_progress_dialog.dart';
 import 'ffmpeg_install_sheet.dart';
-
+import '../../../core/theme/app_colors.dart';
 const _bg = Color(0xFF141D2E);
-const _accent = Color(0xFF6C63FF);
-const _accent2 = Color(0xFF26C6DA);
+const _accent = AppColors.jade;
+const _accent2 = AppColors.jade;
 
 /// Mở sheet xuất media. Trả `MediaExportResult` khi thành công, null khi huỷ.
 Future<MediaExportResult?> showMediaExportSheet(
@@ -485,12 +485,12 @@ class _MediaExportSheetState extends State<_MediaExportSheet> {
         margin: const EdgeInsets.fromLTRB(20, 8, 20, 4),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFB300).withValues(alpha: 0.12),
+          color: AppColors.warning.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
           children: [
-            const Icon(Icons.info_outline, color: Color(0xFFFFB300), size: 16),
+            Icon(Icons.info_outline, color: AppColors.warning, size: 16),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -515,7 +515,7 @@ class _FfmpegMissingCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFEF5350).withValues(alpha: 0.10),
+        color: AppColors.danger.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -523,8 +523,8 @@ class _FfmpegMissingCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.error_outline,
-                  color: Color(0xFFEF5350), size: 18),
+              Icon(Icons.error_outline,
+                  color: AppColors.danger, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

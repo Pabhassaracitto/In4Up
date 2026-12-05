@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/chunking_flow_controller.dart';
@@ -15,7 +16,7 @@ import '../widgets/audio_control_bar.dart';
 import '../widgets/bilingual_verse_view.dart';
 import '../widgets/cloze_interactive_text.dart';
 import '../widgets/fsrs_rating_bar.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ChunkingFlowScreen extends StatefulWidget {
   final LearnByHeartItem item;
 
@@ -85,9 +86,9 @@ class _ChunkingFlowScreenState extends State<ChunkingFlowScreen> {
         final isLastStep = stepIndex == totalSteps - 1;
 
         return Scaffold(
-          backgroundColor: AppColors.bgBase,
+          backgroundColor: AppSurfaceTone.base,
           appBar: AppBar(
-            backgroundColor: AppColors.surfaceElevated,
+            backgroundColor: AppSurfaceTone.elevated,
             elevation: 0,
             title: Column(
               children: [
@@ -110,7 +111,7 @@ class _ChunkingFlowScreenState extends State<ChunkingFlowScreen> {
                 LinearProgressIndicator(
                   value: (stepIndex + 1) / totalSteps,
                   backgroundColor: Colors.white12,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6C63FF)),
+                  valueColor: AlwaysStoppedAnimation<Color>(TabPalette.remember.color),
                   minHeight: 4,
                 ),
 
@@ -168,7 +169,7 @@ class _ChunkingFlowScreenState extends State<ChunkingFlowScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF6C63FF).withValues(alpha: 0.2),
+              color: TabPalette.remember.color.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -177,7 +178,7 @@ class _ChunkingFlowScreenState extends State<ChunkingFlowScreen> {
                   : step.type == ChunkStepType.mergeReview
                       ? Icons.merge_type_rounded
                       : Icons.headphones_rounded,
-              color: const Color(0xFFB388FF),
+              color: TabPalette.remember.color,
               size: 20,
             ),
           ),
@@ -265,11 +266,11 @@ class _ChunkingFlowScreenState extends State<ChunkingFlowScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+        border: Border.all(color: TabPalette.remember.color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.stars_rounded, size: 54, color: Color(0xFFFFD54F)),
+          Icon(Icons.stars_rounded, size: 54, color: AppColors.warning),
           const SizedBox(height: 12),
           const Text(
             'Chúc mừng bạn đã hoàn tất ghép bài!',
@@ -324,7 +325,7 @@ class _ChunkingFlowScreenState extends State<ChunkingFlowScreen> {
             icon: const Icon(Icons.arrow_forward_rounded, size: 18),
             label: const Text('Tiếp theo'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6C63FF),
+              backgroundColor: TabPalette.remember.color,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

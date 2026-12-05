@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 
 /// HOME-CONTINUE-001 — phần trình bày thuần của khu vực "Tiếp tục học".
@@ -67,7 +68,7 @@ List<ContinueLearningEntry> buildContinueLearningEntries({
     entries.add(ContinueLearningEntry(
       key: continueListeningTileKey,
       icon: Icons.headphones,
-      color: const Color(0xFF6C63FF),
+      color: AppColors.jade,
       title: 'Bài nghe đang dở',
       subtitle: listening,
       onTap: onResumeListening,
@@ -79,7 +80,7 @@ List<ContinueLearningEntry> buildContinueLearningEntries({
     entries.add(ContinueLearningEntry(
       key: continueReadingTileKey,
       icon: Icons.menu_book,
-      color: const Color(0xFF2196F3),
+      color: AppColors.jade,
       title: 'Văn bản đang đọc',
       subtitle: reading,
       onTap: onResumeReading,
@@ -90,7 +91,7 @@ List<ContinueLearningEntry> buildContinueLearningEntries({
     entries.add(ContinueLearningEntry(
       key: continueDueWordsTileKey,
       icon: Icons.psychology,
-      color: const Color(0xFF4CAF50),
+      color: AppColors.success,
       title: 'Từ đến hạn ôn',
       subtitle: 'Ôn ngay để giữ nhịp ghi nhớ',
       badge: '$dueWordCount',
@@ -112,7 +113,7 @@ class ContinueLearningSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppleGlassSurface(
       key: continueLearningSectionKey,
-      solidColor: AppColors.glassCard,
+      solidColor: AppSurfaceTone.glassCard,
       accentTint: const Color(0xFF7DD3FC),
       sigma: 22,
       glassAlpha: 0.86,

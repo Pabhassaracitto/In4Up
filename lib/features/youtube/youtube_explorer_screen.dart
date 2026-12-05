@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -23,7 +24,7 @@ import 'services/yt_search_service.dart';
 import 'services/yt_service.dart';
 import 'widgets/yt_my_channels_sheet.dart';
 import 'yt_player_screen.dart';
-
+import '../../core/theme/tab_palette.dart';
 const _kYtApi = 'https://www.googleapis.com/youtube/v3';
 const _kDefaultApiKey = '';
 
@@ -595,7 +596,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dctx) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         title: Text(
           dctx.uiText('Phân tích cấp độ cả trang?'),
           style: const TextStyle(color: Colors.white, fontSize: 15),
@@ -618,7 +619,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(dctx, true),
             style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF9C27B0)),
+                backgroundColor: TabPalette.forMode(TabPalette.listen, 2)),
             child: Text(dctx.uiText('Bắt đầu')),
           ),
         ],
@@ -784,7 +785,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
   void _showHistory() {
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       builder: (_) => SafeArea(
         child: SizedBox(
@@ -864,7 +865,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
   void _showFilters() {
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       builder: (_) => SafeArea(
         child: SizedBox(
@@ -1105,8 +1106,8 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
                       const BoxConstraints(minWidth: 40, minHeight: 40),
                 ),
                 const SizedBox(width: 4),
-                const Icon(Icons.play_circle_filled,
-                    color: Color(0xFFFF0000), size: 20),
+                Icon(Icons.play_circle_filled,
+                    color: AppColors.danger, size: 20),
                 const SizedBox(width: 6),
                 const Text('YouTube',
                     style: TextStyle(
@@ -1398,12 +1399,12 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
               color: sel
-                  ? const Color(0xFF9C27B0).withValues(alpha: 0.22)
+                  ? TabPalette.forMode(TabPalette.listen, 2).withValues(alpha: 0.22)
                   : Colors.white.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: sel
-                    ? const Color(0xFF9C27B0)
+                    ? TabPalette.forMode(TabPalette.listen, 2)
                     : Colors.white.withValues(alpha: 0.08),
               ),
             ),
@@ -1492,8 +1493,8 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
                 ? Colors.white.withValues(alpha: 0.07)
                 : Colors.transparent,
             border: isSelected
-                ? const Border(
-                    left: BorderSide(color: Color(0xFF9C27B0), width: 2))
+                ? Border(
+                    left: BorderSide(color: TabPalette.forMode(TabPalette.listen, 2), width: 2))
                 : null,
           ),
           child: Row(
@@ -1538,7 +1539,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
                     isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                     size: 12,
                     color:
-                        isPinned ? const Color(0xFF9C27B0) : AppColors.textMuted,
+                        isPinned ? TabPalette.forMode(TabPalette.listen, 2) : AppColors.textMuted,
                   ),
                 ),
               ],
@@ -1562,9 +1563,9 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
           _failureStrip(_failure),
         Expanded(
           child: _loading && _videos.isEmpty
-              ? const Center(
+              ? Center(
                   child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation(Color(0xFF9C27B0))))
+                      valueColor: AlwaysStoppedAnimation(TabPalette.forMode(TabPalette.listen, 2))))
               : videos.isEmpty
                   ? _emptyOrFailure()
                   : ListView.builder(
@@ -1632,7 +1633,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-      color: const Color(0xFF2196F3).withValues(alpha: 0.10),
+      color: TabPalette.listen.color.withValues(alpha: 0.10),
       child: Row(
         children: [
           const Icon(Icons.history, size: 13, color: Color(0xFF64B5F6)),
@@ -1718,11 +1719,11 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
   Widget _failureStrip(YtFetchFailure f) => Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-        color: const Color(0xFFFF9800).withValues(alpha: 0.12),
+        color: AppColors.warning.withValues(alpha: 0.12),
         child: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded,
-                size: 13, color: Color(0xFFFFB74D)),
+            Icon(Icons.warning_amber_rounded,
+                size: 13, color: AppColors.warning),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -1734,7 +1735,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
               onTap: () => _loadVideos(forceRefresh: true),
               child: Text(context.uiText('Thử lại'),
                   style: const TextStyle(
-                      color: Color(0xFFFFB74D), fontSize: 11)),
+                      color: AppColors.warning, fontSize: 11)),
             ),
           ],
         ),
@@ -1772,7 +1773,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
             Container(
               decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF4CAF50), width: 2)),
+                  border: Border.all(color: AppColors.success, width: 2)),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(30),
                 child: SizedBox(
@@ -1926,9 +1927,9 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
       );
     }
     final color = switch (c.band) {
-      YtCoverageBand.easy => const Color(0xFF4CAF50),
-      YtCoverageBand.fair => const Color(0xFFFF9800),
-      YtCoverageBand.hard => const Color(0xFFF44336),
+      YtCoverageBand.easy => AppColors.success,
+      YtCoverageBand.fair => AppColors.warning,
+      YtCoverageBand.hard => AppColors.danger,
       YtCoverageBand.unknown => Colors.grey,
     };
     return _tag(
@@ -1989,10 +1990,10 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 24),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF9C27B0).withValues(alpha: 0.08),
+                color: TabPalette.forMode(TabPalette.listen, 2).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                    color: const Color(0xFF9C27B0).withValues(alpha: 0.25)),
+                    color: TabPalette.forMode(TabPalette.listen, 2).withValues(alpha: 0.25)),
               ),
               child: Text(
                 context.uiText(_hasApiKey
@@ -2011,7 +2012,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
     showAppGlassDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         title: Text(context.uiText('Thêm kênh'),
             style: TextStyle(color: Colors.white, fontSize: 14)),
         content: TextField(
@@ -2058,7 +2059,7 @@ class _YoutubeExplorerScreenState extends State<YoutubeExplorerScreen> {
               await _loadVideos();
             },
             style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFF0000)),
+                backgroundColor: AppColors.danger),
             child: Text(context.uiText('Thêm')),
           ),
         ],
@@ -2089,13 +2090,13 @@ Widget _av(String name, double size) => Container(
     );
 
 Color _col(String n) {
-  const cs = [
-    Color(0xFF6C63FF),
-    Color(0xFFFF5722),
-    Color(0xFF4CAF50),
-    Color(0xFF2196F3),
-    Color(0xFFFF9800),
-    Color(0xFF9C27B0),
+  final cs = [
+    TabPalette.listen.color,
+    AppColors.danger,
+    AppColors.success,
+    TabPalette.listen.color,
+    AppColors.warning,
+    TabPalette.forMode(TabPalette.listen, 2),
   ];
   return cs[n.hashCode.abs() % cs.length];
 }

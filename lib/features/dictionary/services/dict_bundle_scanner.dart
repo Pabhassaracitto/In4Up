@@ -134,16 +134,7 @@ class DictBundleScanner {
   static bool isMdxName(String name) =>
       name.toLowerCase().endsWith('.mdx');
 
-  static bool isMddName(String name) {
-    final lower = name.toLowerCase();
-    if (lower.endsWith('.mdd')) return true;
-    // Multi-part: name.1.mdd, name.2.mdd… (và .mdd.* không nhận)
-    final dot = lower.lastIndexOf('.mdd');
-    if (dot < 0) return false;
-    final before = lower.substring(0, dot);
-    final part = before.substring(before.lastIndexOf('.') < 0 ? 0 : before.lastIndexOf('.') + 1);
-    return int.tryParse(part) != null;
-  }
+  static bool isMddName(String name) => name.toLowerCase().endsWith('.mdd');
 
   static bool isCssName(String name) =>
       name.toLowerCase().endsWith('.css');
@@ -264,22 +255,20 @@ class DictBundleScanner {
             f,
       ];
 
-      // Mỗi MDX một set; chia sẻ mdd lẻ chỉ cho MDX đầu tiên (1-MDX folder
-      // thì đã gom ở bước 2).
-      var assignedPair = false;
+      // In a one-MDX folder all selected MDDs belong to that set, including
+      // renamed companions when an exact-stem part also exists. In a shared
+      // folder only exact-stem parts are safe to associate automatically.
       for (final mdx in mdxFiles) {
         final target = mdxStem(mdx.name);
-        final own = <DictScannedFile>[
-          for (final mdd in pairedMdd)
-            if (mddStem(mdd.name) == target) mdd,
-        ];
-        final fallback = (!assignedPair && own.isEmpty && mdxFiles.length == 1)
+        final own = mdxFiles.length == 1
             ? pairedMdd
-            : const <DictScannedFile>[];
-        if (fallback.isNotEmpty) assignedPair = true;
+            : <DictScannedFile>[
+                for (final mdd in pairedMdd)
+                  if (mddStem(mdd.name) == target) mdd,
+              ];
         sets.add(DictSetCandidate(
           mdx: mdx,
-          mddFiles: own.isNotEmpty ? own : fallback,
+          mddFiles: own,
           cssFiles: cssFiles,
           assetFiles: sharedAssets,
         ));

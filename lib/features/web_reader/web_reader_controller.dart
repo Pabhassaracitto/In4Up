@@ -852,11 +852,14 @@ class WebReaderController extends ChangeNotifier {
     String? meaningOverride,
     String? phoneticOverride,
     String? exampleOverride,
+    String? canonicalText,
   }) {
     final clean = word.trim().toLowerCase();
     if (clean.isEmpty || clean.length < 2) return false;
 
-    final existed = VocabularyBridge.hasWord(clean);
+    final existed = canonicalText == null
+        ? VocabularyBridge.resolveSurfaceForm(clean) != null
+        : VocabularyBridge.findExactForm(canonicalText, language: 'en') != null;
     final contextText = (surroundingText ?? '').trim().isNotEmpty
         ? surroundingText!.trim()
         : _resolveTappedContextText(clean);
@@ -865,6 +868,7 @@ class WebReaderController extends ChangeNotifier {
         : exampleOverride.trim();
     VocabularyBridge.addContextual(
       text: clean,
+      canonicalText: canonicalText,
       meaning: meaningOverride ?? analyzed?.meaning ?? '',
       phonetic: phoneticOverride ?? analyzed?.phonetic,
       example: example,

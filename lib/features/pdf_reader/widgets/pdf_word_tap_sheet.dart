@@ -151,9 +151,10 @@ class _WordSheetState extends State<_WordSheet> {
 
     return Consumer<VocabularyProvider>(
       builder: (context, provider, _) {
-        final existing = provider.findByWord(_lookupWord);
+        final existing = provider.resolveSurfaceForm(_lookupWord);
+        final exact = provider.findByWord(_lookupWord);
 
-        final savedMeaning = (existing?.meaning ?? '').trim();
+        final savedMeaning = (exact?.meaning ?? '').trim();
         final insightMeaning = (insight?.meaning ?? '').trim();
         final analyzedMeaning = (analyzed?.meaning ?? '').trim();
         final meaning = savedMeaning.isNotEmpty
@@ -162,7 +163,7 @@ class _WordSheetState extends State<_WordSheet> {
                 ? insightMeaning
                 : analyzedMeaning;
 
-        final savedPhonetic = (existing?.phonetic ?? '').trim();
+        final savedPhonetic = (exact?.phonetic ?? '').trim();
         final insightPhonetic = (insight?.ipa ?? '').trim();
         final analyzedPhonetic = (analyzed?.phonetic ?? '').trim();
         final phonetic = savedPhonetic.isNotEmpty
@@ -393,6 +394,7 @@ class _WordSheetState extends State<_WordSheet> {
                   const SizedBox(height: 12),
                   _SavedRecallCard(
                     entry: existing,
+                    sourceWord: _displayWord,
                     // `controller.fileName` = basename đa nền tảng: phải KHỚP
                     // với `VocabContext.fileName` đã lưu, nếu không thẻ "từ đã
                     // lưu của file này" không tìm ra nhau trên Windows.
@@ -742,6 +744,7 @@ Future<void> _showEditSavedNotesDialog(
 
 class _SavedRecallCard extends StatelessWidget {
   final WordEntry entry;
+  final String sourceWord;
   final String pdfFileName;
   final int pageIndex;
   final VoidCallback onAddContext;
@@ -749,6 +752,7 @@ class _SavedRecallCard extends StatelessWidget {
 
   const _SavedRecallCard({
     required this.entry,
+    required this.sourceWord,
     required this.pdfFileName,
     required this.pageIndex,
     required this.onAddContext,
@@ -812,6 +816,7 @@ class _SavedRecallCard extends StatelessWidget {
           // + sửa ngay tại đây — không mất word/context
           VocabEntryMetaInfo(
             entry: entry,
+            sourceWord: sourceWord,
             onEdit: () => VocabEntryEditSheet.show(context, entry),
           ),
           if (note.isNotEmpty) ...[
@@ -1085,9 +1090,10 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
 
     final entry = provider.addWithAutoClassify(
       text: widget.word,
+      canonicalText: details.canonicalText,
       meaning: details.meaning,
       phonetic: details.phonetic.trim().isEmpty ? null : details.phonetic.trim(),
-      phoneticSource: details.phonetic.trim().isEmpty ? null : _phoneticSource,
+      phoneticSource: details.phonetic.trim().isEmpty ? null : 'user',
       context: _context,
     );
     if (details.example.trim().isNotEmpty &&

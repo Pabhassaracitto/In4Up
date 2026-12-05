@@ -123,6 +123,13 @@ class WordEntry {
   String word;
   String meaning;
 
+  /// ADR-0085: explicitly confirmed spellings of this entry, not guessed stems.
+  /// [word] remains the canonical display form; [id] and review histories stay.
+  List<String> surfaceForms;
+
+  /// Optional grammar subtype (NP/VP/PP/...), independent of VocabularyType.
+  String? phraseKind;
+
   /// IPA của từ — invariant: resolver KHÔNG ghi đè khi đã có giá trị.
   String? phonetic;
 
@@ -257,6 +264,8 @@ class WordEntry {
     required this.id,
     required this.word,
     required this.meaning,
+    List<String>? surfaceForms,
+    this.phraseKind,
     this.phonetic,
     this.phoneticSource,
     this.example,
@@ -288,7 +297,8 @@ class WordEntry {
     List<String>? languages,
     List<String>? topics,
     String? topic,
-  })  : tags = tags ?? [],
+  })  : surfaceForms = List.of(surfaceForms ?? const <String>[]),
+        tags = tags ?? [],
         understandData = understandData ?? SkillReviewData(score: understand),
         listenData = listenData ?? SkillReviewData(score: listen),
         readData = readData ?? SkillReviewData(score: read),
@@ -682,6 +692,8 @@ class WordEntry {
         'id': id,
         'word': word,
         'meaning': meaning,
+        if (surfaceForms.isNotEmpty) 'surfaceForms': surfaceForms,
+        if (phraseKind != null) 'phraseKind': phraseKind,
         'phonetic': phonetic,
         'phoneticSource': phoneticSource,
         'example': example,
@@ -800,6 +812,8 @@ class WordEntry {
         imageUrl2: json['imageUrl2'] as String?,
         // Additive (ADR-0023) — dữ liệu cũ không có key này ⇒ null.
         conceptId: (json['conceptId'] as String?)?.trim(),
+        surfaceForms: (json['surfaceForms'] as List?)?.whereType<String>().toList(),
+        phraseKind: json['phraseKind'] as String?,
         tags: (json['tags'] as List?)?.cast<String>() ?? [],
         understand: (json['understand'] as num?)?.toDouble() ?? 0.0,
         listen: (json['listen'] as num?)?.toDouble() ?? 0.0,
@@ -847,6 +861,8 @@ class WordEntry {
       imageUrl2: json['imageUrl2'] as String?,
       // Additive (ADR-0023) — dữ liệu cũ không có key này ⇒ null.
       conceptId: (json['conceptId'] as String?)?.trim(),
+      surfaceForms: (json['surfaceForms'] as List?)?.whereType<String>().toList(),
+      phraseKind: json['phraseKind'] as String?,
       tags: (json['tags'] as List?)?.cast<String>() ?? [],
       understandData: json['understandData'] != null
           ? SkillReviewData.fromJson(json['understandData'])
@@ -913,6 +929,8 @@ class WordEntry {
         example: example ?? this.example,
         imageUrl: imageUrl,
         imageUrl2: imageUrl2 ?? this.imageUrl2,
+        surfaceForms: List.of(surfaceForms),
+        phraseKind: phraseKind,
         // ADR-0023 — copyWith không được đánh rơi móc nối khái niệm.
         conceptId: conceptId,
         tags: tags,

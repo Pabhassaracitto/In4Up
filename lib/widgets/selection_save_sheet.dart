@@ -299,33 +299,23 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
           ? existing!.example!.trim()
           : text,
       sourceContext: text,
+      language: _selectedLanguage,
     );
     if (details == null || !mounted || !_canCommit) return;
 
-    final wordCount = text.split(RegExp(r'\s+')).length;
-    final type = wordCount == 1
-        ? VocabularyType.word
-        : (wordCount > 6 ? VocabularyType.sentence : VocabularyType.phrase);
-    final isNew = !VocabularyBridge.hasWord(text.toLowerCase());
+    final isNew = VocabularyBridge.findExactForm(
+        details.canonicalText ?? text, language: _selectedLanguage) == null;
     final entry = VocabularyBridge.addContextual(
       text: text,
+      canonicalText: details.canonicalText,
       meaning: details.meaning,
       phonetic: details.phonetic.trim().isEmpty ? null : details.phonetic.trim(),
       example: details.example,
-      forceType: type,
       topic: _selectedTopic,
       language: _selectedLanguage,
       context: widget.contextBuilder?.call(text),
     );
     if (entry == null) return;
-    if (existing != null) {
-      context.read<VocabularyProvider>().updateWord(
-            existing.id,
-            meaning: details.meaning,
-            phonetic: details.phonetic.trim(),
-            example: details.example,
-          );
-    }
 
     _didCommit = true;
     widget.onSaved?.call(1);

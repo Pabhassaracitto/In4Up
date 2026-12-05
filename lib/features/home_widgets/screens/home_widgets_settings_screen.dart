@@ -14,6 +14,7 @@
 // `package:flutter/material.dart` cùng lúc) và dùng `context.uiText` cho chuỗi
 // truyền vào thuộc tính/SnackBar.
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
 
@@ -425,11 +426,74 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   _buildShortcutGrid(),
+                ] else ...[
+                  // GLASS-TAB-003 #28 — trước đây cả mục BIẾN MẤT trên nền
+                  // tảng khác, không một lời giải thích: người dùng Windows/
+                  // Linux/Web mở Cài đặt chỉ thấy mục "Widget" trống và đi
+                  // tìm tính năng không tồn tại. Im lặng không phải là "sạch
+                  // giao diện", nó là ngõ cụt.
+                  //
+                  // Nay: nói rõ chưa hỗ trợ + chỉ ra đường thay thế THẬT trên
+                  // chính nền tảng đó (lối tắt trong app, ghim taskbar, PWA).
+                  const SizedBox(height: 14),
+                  _buildSectionHeader(
+                    icon: Icons.push_pin_rounded,
+                    title: 'Widget màn hình chính chỉ có trên Android',
+                  ),
+                  const SizedBox(height: 8),
+                  _buildPlatformFallbackCard(),
                 ],
                 const SizedBox(height: 20),
                 _buildTipsCard(),
               ],
             ),
+    );
+  }
+
+  /// GLASS-TAB-003 #28 — giải thích + đường thay thế khi widget gốc không có.
+  ///
+  /// Ba nền tảng, ba cách thay thế khác nhau — không gộp thành một câu chung
+  /// chung, vì "thêm vào màn hình chính" trên iOS không có nghĩa gì.
+  Widget _buildPlatformFallbackCard() {
+    final isWeb = kIsWeb;
+    final isDesktop = !isWeb &&
+        (defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.elevated,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.uiText(
+                'Trên nền tảng này, widget gốc của hệ điều hành chưa được hỗ trợ. Bạn vẫn dùng được các cách sau.'),
+            style: const TextStyle(
+                color: AppColors.textSecondary, fontSize: 12, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            context.uiText(
+                '• Lối tắt trong app (nút «Ghi nhanh», «Ôn tập», «Từ điển») luôn hoạt động ở mọi nền tảng.'),
+            style: const TextStyle(
+                color: AppColors.textSecondary, fontSize: 12, height: 1.4),
+          ),
+          const SizedBox(height: 6),
+          if (isDesktop || isWeb)
+            Text(
+              context.uiText(
+                  '• Trên Desktop/Linux: ghim In4Up vào thanh tác vụ hoặc tạo lối tắt trên màn hình; trên Web: thêm In4Up vào màn hình chính của trình duyệt (PWA) để mở như ứng dụng.'),
+              style: const TextStyle(
+                  color: AppColors.textSecondary, fontSize: 12, height: 1.4),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1013,7 +1077,7 @@ class _HomeWidgetsSettingsScreenState extends State<HomeWidgetsSettingsScreen> {
           ),
           SizedBox(height: 6),
           Text(
-            '• Trên Android, kéo thanh thông báo từ trên xuống → bấm Chỉnh sửa → kéo ô «I4U Dịch màn hình» hoặc «I4U Ghi chú nói» lên hàng đầu để bật ngay khi đang đọc báo hoặc lướt web ở ứng dụng khác.',
+            '• Trên Android, kéo thanh thông báo xuống hai lần để mở bảng đầy đủ → tìm nút chỉnh sửa: trên máy Samsung One UI (kể cả Tab S9 FE) đó là biểu tượng bút chì ở cạnh trên bảng, hoặc menu ba chấm ⋮ → «Chỉnh sửa nút»; trên Android gốc là nút bút chì hoặc chữ «Chỉnh sửa». Kéo ô «I4U Dịch màn hình» hoặc «I4U Ghi chú nói» lên hàng đầu để bật ngay khi đang đọc báo hoặc lướt web ở ứng dụng khác.',
             style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
           ),
           SizedBox(height: 6),

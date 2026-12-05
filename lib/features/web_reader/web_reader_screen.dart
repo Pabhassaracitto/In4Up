@@ -1189,7 +1189,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
                     if (index == 0) {
                       return ListTile(
                         leading: const CircleAvatar(
-                          backgroundColor: Color(0x332196F3),
+                          backgroundColor: Color(0x33419DE2),
                           child: Icon(Icons.create_new_folder_outlined,
                               color: Colors.white),
                         ),

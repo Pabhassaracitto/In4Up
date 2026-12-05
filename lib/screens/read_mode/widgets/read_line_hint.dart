@@ -118,12 +118,32 @@ class ReadLineHint {
               const _HintRow(
                 icon: Icons.record_voice_over_outlined,
                 label:
-                    'Chạm một từ: nghe phát âm và mở thẻ tra nhanh của từ đó.',
+                    'Chạm một từ hoặc một dòng: nghe phát âm và mở thẻ tra của từ đó.',
               ),
+              // GLASS-TAB-003 — TÁCH BA DÒNG, vì "chạm hai lần" làm BA việc
+              // khác nhau tuỳ nơi chạm. Bản cũ gộp thành "chạm hai lần vào một
+              // từ hoặc một dòng: đọc và dịch cả dòng" — SAI với hành vi thật:
+              //
+              //   chạm đúp vào TỪ  → mở thẻ tra nhanh của từ
+              //   chạm đúp vào DÒNG → mở bảng hành động (đọc/dịch/lưu)
+              //   chạm đúp vùng TRỐNG → ẩn/hiện thanh công cụ
+              //
+              // Người dùng đã thử đúng thao tác được mô tả và thấy thanh bị ẩn
+              // — vì họ chạm vào vùng trống giữa các dòng. Mô tả gộp không chỉ
+              // thiếu chính xác, nó chỉ sai đường.
               const _HintRow(
                 icon: Icons.flash_on_outlined,
+                label: 'Chạm hai lần vào một TỪ: mở thẻ tra nhanh của từ đó.',
+              ),
+              const _HintRow(
+                icon: Icons.format_line_spacing,
                 label:
-                    'Chạm hai lần vào một từ hoặc một dòng: đọc và dịch cả dòng.',
+                    'Chạm hai lần vào một DÒNG: mở bảng hành động của dòng (đọc, dịch, lưu).',
+              ),
+              const _HintRow(
+                icon: Icons.visibility_off_outlined,
+                label:
+                    'Chạm hai lần vào vùng trống: ẩn hoặc hiện thanh công cụ.',
               ),
               // READ-SELECT-002 (audit 1.e): GIỮ một từ ở chế độ ô chữ nay vào
               // chế độ CHỌN NHIỀU TỪ (kéo ngang để mở rộng) — bảng tra từ đầy

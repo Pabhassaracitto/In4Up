@@ -82,15 +82,47 @@ void main() {
       expect(body.contains('giữ một từ để tra nghĩa'), isFalse);
     });
 
-    test('câu mới nói đúng: chạm từ = nghe, chạm đúp = đọc + dịch cả dòng', () {
+    test('hướng dẫn nói đúng BA việc khác nhau của "chạm hai lần"', () {
+      // GLASS-TAB-003 — sửa lại sau phản hồi của người dùng: "nhấn 2 lần vào
+      // dòng thì nó ẩn thanh chức năng chứ không phải dịch và đọc như mô tả."
+      //
+      // Họ đúng. "Chạm hai lần" làm BA việc khác nhau tuỳ nơi chạm:
+      //
+      //   chạm đúp vào TỪ     → mở thẻ tra nhanh của từ
+      //   chạm đúp vào DÒNG   → mở bảng hành động (đọc/dịch/lưu)
+      //   chạm đúp vùng TRỐNG → ẩn/hiện thanh công cụ
+      //
+      // Bản cũ gộp cả ba thành một câu "chạm hai lần vào một từ hoặc một dòng:
+      // đọc và dịch cả dòng" — thiếu chính xác VÀ chỉ sai đường: người dùng
+      // làm đúng thao tác được mô tả (chạm hai lần vào dòng) và thấy thanh bị
+      // ẩn, vì vùng họ chạm là khoảng trống giữa các dòng.
+      //
+      // Test này khoá sự TÁCH BẠCH, không khoá từng câu chữ — ba hành vi ba
+      // dòng, và không dòng nào gộp "từ hoặc dòng".
       final hint = _read('lib/screens/read_mode/widgets/read_line_hint.dart');
       final body = hint.substring(hint.indexOf('static Future<void> showSheet'));
+
+      expect(body.contains('Chạm hai lần vào một TỪ: mở thẻ tra nhanh'), isTrue,
+          reason: 'phải có dòng riêng cho chạm đúp vào TỪ');
+      expect(body.contains('Chạm hai lần vào một DÒNG: mở bảng hành động'),
+          isTrue, reason: 'phải có dòng riêng cho chạm đúp vào DÒNG');
       expect(
-        body.contains('Chạm hai lần vào một từ hoặc một dòng: đọc và dịch cả dòng.'),
-        isTrue,
+          body.contains(
+              'Chạm hai lần vào vùng trống: ẩn hoặc hiện thanh công cụ.'),
+          isTrue,
+          reason: 'phải nói rõ chạm đúp vùng trống mới ẩn thanh công cụ — '
+              'đây chính là hành vi làm người dùng hiểu nhầm bản cũ');
+
+      // Câu gộp cũ KHÔNG được quay lại: nó là nguồn của hiểu nhầm.
+      expect(
+        body.contains('Chạm hai lần vào một từ hoặc một dòng'),
+        isFalse,
+        reason: 'câu gộp cũ ("một từ hoặc một dòng: đọc và dịch cả dòng") đã '
+            'gây hiểu nhầm — ba việc khác nhau phải ba dòng riêng',
       );
+
       expect(
-        body.contains('Giữ một dòng: mở bảng hành động của dòng (đọc, lưu, sửa dòng…).'),
+        body.contains('Giữ một dòng: mở bảng hành động của dòng'),
         isTrue,
       );
     });

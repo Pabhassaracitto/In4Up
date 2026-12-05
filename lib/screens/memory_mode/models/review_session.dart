@@ -53,8 +53,10 @@ extension ReviewGradeExtension on ReviewGrade {
         return 0xFFFF9800;
       case ReviewGrade.good:
         return AppColors.success.toARGB32();
+      // GLASS-TAB-003 #32 — `easy` trước là Material blue `#2196F3`; đổi về
+      // đúng màu tab Đọc để bảng điểm SRS không mang màu ngoài hệ Sara.
       case ReviewGrade.easy:
-        return 0xFF2196F3;
+        return 0xFF419DE2;
       case ReviewGrade.retired:
         return 0xFFFFD700; // ← THÊM vàng
       case ReviewGrade.snoozed:

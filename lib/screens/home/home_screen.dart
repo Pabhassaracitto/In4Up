@@ -15,6 +15,7 @@ import '../settings/stt_model_settings_screen.dart';
 import '../../services/auth_service.dart';
 import 'quick_capture/quick_capture_sheet.dart';
 import 'quick_capture/quick_suggestion_sheet.dart';
+import 'quick_search_sheet.dart';
 import 'widgets/continue_learning_card.dart';
 import 'widgets/learning_goal_card.dart';
 import 'widgets/focus_streak_card.dart';
@@ -317,6 +318,14 @@ class _HomeScreenState extends State<HomeScreen> {
     //     còn thư viện lại nằm thêm ở header này ⇒ trùng chỗ);
     //   * header Home = **robot «Quản lý Model AI»** đặt cạnh nút Đăng nhập.
     final headerActions = <Widget>[
+      // GLASS-TAB-003 — tìm kiếm nhanh. Đặt TRƯỚC robot AI vì tần suất dùng
+      // cao hơn và nó là cửa vào nội dung, không phải cấu hình.
+      IconButton(
+        key: const Key('home-quick-search'),
+        icon: const Icon(Icons.search, color: AppColors.ivory, size: 24),
+        tooltip: context.uiText('Tìm nhanh'),
+        onPressed: () => showQuickSearchSheet(context),
+      ),
       IconButton(
         key: const Key('home-model-ai'),
         icon: Icon(

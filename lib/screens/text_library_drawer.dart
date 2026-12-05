@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import '../core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
@@ -73,6 +74,10 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
       elevation: 0,
       child: AppGlassDrawerSurface(
         isLeft: widget.isLeft,
+        // GLASS-TAB-003 — trước để mặc định Flutter (304pt). Dùng cùng công
+        // thức với drawer Nghe để hai drawer hai bên không lệch bề rộng —
+        // người dùng mở trái rồi phải thấy cùng một "cỡ bìa".
+        width: AppSpacing.drawerWidthFor(MediaQuery.sizeOf(context).width),
         child: SafeArea(
           child: Column(
             children: [

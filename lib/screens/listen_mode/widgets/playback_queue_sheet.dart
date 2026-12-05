@@ -97,7 +97,7 @@ class PlaybackQueueSheet extends StatelessWidget {
                         return ListTile(
                           key: ValueKey('queue-item-$index'),
                           selected: selected,
-                          selectedTileColor: const Color(0x266C63FF),
+                          selectedTileColor: Color(0x26A886E1),
                           leading: SizedBox(
                             width: 32,
                             child: loading

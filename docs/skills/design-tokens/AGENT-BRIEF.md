@@ -50,8 +50,16 @@ Dùng `AppColors.bgBase` trong chỗ cần const là ĐÚNG, không phải nợ 
 Nhưng nếu bề mặt đó phải đổi theo lựa chọn người dùng thì phải dùng
 `AppSurfaceTone` — nếu không, người chọn "Đậm" vẫn thấy mảng nền cũ.
 
-Đừng thêm mức nền thứ tư mà không đo: mức sáng hơn "Nhẹ" làm tab Hiểu rơi
-dưới AA (đã đo: 4.47:1). Test `background_darkness_test.dart` sẽ đỏ.
+Ba mức: Đậm `#00040D/#000A19/#021629` · Vừa `#06121E/#0B1B2B/#12283C` ·
+Nhẹ `#1A2734/#203142/#1E354A`.
+
+Đừng làm chúng GIỐNG NHAU. Bản đầu dùng ±0.030 và canvas chỉ khác 1.05× giữa
+các mức — mắt không thấy, người dùng báo "chọn rồi mà chẳng đổi gì". Test
+`hai mức kề nhau tách biệt ≥1.08×` giờ chặn việc đó.
+
+Đừng thêm mức thứ tư mà không đo: sáng hơn "Nhẹ" thì tab trên card rơi dưới
+AA (4.27:1 ở ΔL +0.105). Ràng buộc là tab trên **card** (tầng 1) — thanh tab
+dùng `elevated`, không dùng `modal`.
 
 ## 3. Sáu dạng `const` giết build (đã sập CI thật, cả 6)
 

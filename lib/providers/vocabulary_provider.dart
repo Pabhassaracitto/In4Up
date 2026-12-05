@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:uuid/uuid.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 
 import '../features/translation/glossary/glossary_store.dart';
@@ -19,6 +20,7 @@ import '../services/learning_activity_service.dart';
 import '../services/storage_service.dart';
 import '../services/vocab_classifier.dart';
 import '../services/vocabulary/vocabulary_form_index.dart';
+import '../services/vocabulary/vocabulary_reconciliation.dart';
 import '../services/vocabulary/vocab_phrase_analyzer.dart';
 import '../services/vocab_sync_service.dart';
 import 'vocabulary_bridge.dart';
@@ -44,8 +46,9 @@ class VocabularyProvider extends ChangeNotifier {
   }
 
   /// Confirmed identity only: never derive a stem or merge review histories.
-  WordEntry? resolveSurfaceForm(String text, {String? language}) =>
-      formIndex.resolve(text, language: language);
+  WordEntry? resolveSurfaceForm(String text, {String? language,
+      String? partOfSpeech, String? senseLabel}) => formIndex.resolve(text,
+          language: language, partOfSpeech: partOfSpeech, senseLabel: senseLabel);
 
   /// Removing a mistaken relation never removes its source contexts/reviews.
   void unlinkSurfaceForm(String id, String form) {
@@ -58,6 +61,124 @@ class VocabularyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+
+  bool _reconciling = false;
+
+  /// No automatic merge: add confirmed aliases only. Persist as one Hive batch;
+  /// callers get storage errors rather than a false success receipt.
+  Future<FormLinkReceipt> confirmFormLinks(List<FormLinkProposal> selected) async {
+    if (_reconciling) throw StateError('Vocabulary review already running');
+    _reconciling = true;
+    final changed = <String, List<String>>{};
+    final previousTimes = <String, DateTime>{};
+    try {
+      final current = {for (final p in VocabularyReconciliation.preview(
+        _words, limit: 1 << 30)) p.key: p};
+      final entries = {for (final word in _words) word.id: word};
+      for (final proposal in selected) {
+        final fresh = current[proposal.key];
+        if (fresh == null || fresh.sourceStamp != proposal.sourceStamp ||
+            fresh.targetStamp != proposal.targetStamp) continue;
+        final target = entries[proposal.targetId]!;
+        if (target.surfaceForms.any((form) => VocabularyFormIndex.key(form) ==
+            VocabularyFormIndex.key(proposal.surface))) continue;
+        previousTimes.putIfAbsent(target.id, () => target.updatedAt);
+        target.surfaceForms.add(proposal.surface);
+        target.updatedAt = DateTime.now();
+        changed.putIfAbsent(target.id, () => []).add(proposal.surface);
+      }
+      await _box.putAll({for (final id in changed.keys)
+        id: jsonEncode(entries[id]!.toJson())});
+      for (final id in changed.keys) {
+        if (_isSyncEnabled) _sync.markDirty(id);
+      }
+      return FormLinkReceipt(changed, {for (final id in changed.keys)
+        id: FormLinkProposal.stamp(entries[id]!)});
+    } catch (_) {
+      for (final entry in _words) {
+        final added = changed[entry.id];
+        if (added == null) continue;
+        entry.surfaceForms.removeWhere(added.contains);
+        entry.updatedAt = previousTimes[entry.id]!;
+      }
+      rethrow;
+    } finally {
+      _reconciling = false;
+      notifyListeners();
+    }
+  }
+
+  /// Session receipt only. If lexical metadata changed afterwards, skip that
+  /// target rather than undo somebody else's edits. Reviews are never touched.
+  Future<int> undoFormLinks(FormLinkReceipt receipt) async {
+    if (_reconciling) throw StateError('Vocabulary review already running');
+    _reconciling = true;
+    final backups = <String, List<String>>{};
+    final previousTimes = <String, DateTime>{};
+    var count = 0;
+    try {
+      for (final entry in _words) {
+        final added = receipt.added[entry.id];
+        if (added == null || receipt.afterStamps[entry.id] !=
+            FormLinkProposal.stamp(entry)) continue;
+        backups[entry.id] = List.of(entry.surfaceForms);
+        previousTimes[entry.id] = entry.updatedAt;
+        entry.surfaceForms.removeWhere(added.contains);
+        entry.updatedAt = DateTime.now();
+        count += added.length;
+      }
+      await _box.putAll({for (final entry in _words)
+        if (backups.containsKey(entry.id)) entry.id: jsonEncode(entry.toJson())});
+      for (final id in backups.keys) {
+        if (_isSyncEnabled) _sync.markDirty(id);
+      }
+      return count;
+    } catch (_) {
+      for (final entry in _words) {
+        if (!backups.containsKey(entry.id)) continue;
+        entry.surfaceForms = backups[entry.id]!;
+        entry.updatedAt = previousTimes[entry.id]!;
+      }
+      rethrow;
+    } finally {
+      _reconciling = false;
+      notifyListeners();
+    }
+  }
+
+  /// Explicit new sense, NOT a split/migration of existing reviews/evidence.
+  /// The original stays intact; the new sense starts with three fresh skills.
+  Future<WordEntry> createSeparateSense(String originalId, {
+    required String senseLabel, required String meaning, String? partOfSpeech,
+  }) async {
+    if (_reconciling) throw StateError('Vocabulary review already running');
+    final original = _words.firstWhere((entry) => entry.id == originalId);
+    final label = senseLabel.trim();
+    final definition = meaning.trim();
+    final pos = (partOfSpeech ?? '').trim().toLowerCase();
+    if (label.isEmpty || definition.isEmpty) throw ArgumentError('Sense and meaning required');
+    if (_words.any((entry) => VocabularyFormIndex.key(entry.word) ==
+        VocabularyFormIndex.key(original.word) && entry.languages.any((language) =>
+          original.languages.any((other) => VocabularyFormIndex.languageKey(language) ==
+              VocabularyFormIndex.languageKey(other))) &&
+        VocabularyFormIndex.key(entry.senseLabel ?? '') == VocabularyFormIndex.key(label))) {
+      throw ArgumentError('Sense already exists');
+    }
+    _reconciling = true;
+    try {
+      final entry = WordEntry(id: const Uuid().v4(), word: original.word,
+        meaning: definition, senseLabel: label, partOfSpeech: pos.isEmpty ? null : pos,
+        language: original.language, languages: List.of(original.languages),
+        vocabType: original.vocabType);
+      await _box.put(entry.id, jsonEncode(entry.toJson()));
+      _words.add(entry);
+      if (_isSyncEnabled) _sync.markDirty(entry.id);
+      notifyListeners();
+      return entry;
+    } finally {
+      _reconciling = false;
+    }
+  }
 
   /// Danh sách Nút Khái niệm (ADR-0023) — rỗng với dữ liệu cũ.
   final List<ConceptNode> _concepts = [];
@@ -1008,6 +1129,9 @@ class VocabularyProvider extends ChangeNotifier {
   void updateWord(String id,
       {String? word,
       String? meaning,
+      String? partOfSpeech,
+      String? senseLabel,
+      String? expressionId,
       String? phonetic,
       String? example,
       String? language,
@@ -1018,6 +1142,9 @@ class VocabularyProvider extends ChangeNotifier {
     try {
       final w = _words.firstWhere((w) => w.id == id);
       if (word != null) w.word = word;
+      if (partOfSpeech != null) w.partOfSpeech = partOfSpeech.trim().isEmpty ? null : partOfSpeech.trim().toLowerCase();
+      if (senseLabel != null) w.senseLabel = senseLabel.trim().isEmpty ? null : senseLabel.trim();
+      if (expressionId != null) w.expressionId = expressionId.trim().isEmpty ? null : expressionId.trim();
       if (meaning != null) {
         w.meaning = meaning;
         if (meaning.trim().isNotEmpty) w.isUnborn = false;

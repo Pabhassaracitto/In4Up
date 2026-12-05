@@ -12,6 +12,7 @@ import '../services/vocabulary/english_lemma_resolver.dart';
 import '../services/vocabulary/vocab_phrase_analyzer.dart';
 import '../providers/vocabulary_bridge.dart';
 import '../features/grammar/models/phrase_info.dart';
+import 'local_expression_suggestions.dart';
 
 class VocabQuickSaveData {
   final String meaning;
@@ -340,6 +341,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
             Expanded(
               child: ListView(
                 children: [
+                  LocalExpressionSuggestions(text: widget.word, language: widget.language),
                   _field(
                     controller: _canonicalCtrl,
                     label: 'Dạng gốc / mục từ lưu',

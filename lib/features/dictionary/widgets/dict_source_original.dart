@@ -1,0 +1,235 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:in4up/core/language/localized_material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../models/dict_entry.dart';
+import '../models/dict_info.dart';
+import '../services/dict_css_policy.dart';
+import '../services/dict_image_policy.dart';
+import '../services/dict_mdd_worker.dart';
+import '../services/dict_media_issue.dart';
+import '../services/dict_original_html.dart';
+import '../services/dictionary_service.dart';
+import 'dict_media_issue_text.dart';
+
+/// The sandboxed "original" reader is Android/iOS only for now. It deliberately
+/// has no JavaScript, navigation, file access or network access.
+class DictSourceOriginal {
+  static bool get supported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+}
+
+/// Opens one source entry in a full-screen, offline WebView so the dictionary's
+/// own CSS can be applied. Images remain opt-in and come only from this
+/// dictionary's registered MDD parts.
+class DictSourceOriginalPage extends StatefulWidget {
+  final DictEntry entry;
+  final String dictionaryName;
+
+  const DictSourceOriginalPage({
+    super.key,
+    required this.entry,
+    required this.dictionaryName,
+  });
+
+  @override
+  State<DictSourceOriginalPage> createState() => _DictSourceOriginalPageState();
+}
+
+class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
+  WebViewController? _controller;
+  MddReadTask? _task;
+  DictMediaIssue? _issue;
+  String? _issueCode;
+  bool _loading = true;
+  bool _failed = false;
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!DictSourceOriginal.supported) {
+      _loading = false;
+      _failed = true;
+      return;
+    }
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.disabled)
+      ..setBackgroundColor(const Color(0xFF10151C))
+      ..setNavigationDelegate(NavigationDelegate(
+        onNavigationRequest: (request) {
+          // Only the initial about:blank document is allowed. Dictionary links
+          // never navigate; their text stays selectable.
+          final url = request.url;
+          return url == 'about:blank' || url.startsWith('data:text/html')
+              ? NavigationDecision.navigate
+              : NavigationDecision.prevent;
+        },
+      ));
+    _controller = controller;
+    unawaited(_prepare(controller));
+  }
+
+  DictInfo? _findInfo() {
+    for (final info in DictionaryService.instance.dictionaries) {
+      if (info.id == widget.entry.dictId) return info;
+    }
+    return null;
+  }
+
+  Future<void> _prepare(WebViewController controller) async {
+    final info = _findInfo();
+    var css = '';
+    String? notice;
+    if (info != null) {
+      try {
+        css = await DictCssPolicy.loadText(info);
+      } catch (_) {
+        if (!mounted) return;
+        notice = context.uiText('Không đọc được CSS của bộ từ điển; đang hiển thị kiểu mặc định.');
+      }
+    }
+    final images = <String, Uint8List>{};
+    DictMediaIssue? issue;
+    String? issueCode;
+    final keys = DictImagePolicy.extract(widget.entry.definition);
+    if (keys.isNotEmpty && info != null) {
+      try {
+        final task = await DictionaryService.instance.startMddResourceBatch(
+          widget.entry.dictId,
+          keys,
+          maxItemBytes: DictImagePolicy.maxBytes,
+          maxTotalBytes: 4 * DictImagePolicy.maxBytes,
+        );
+        if (!mounted) {
+          unawaited(task.cancel());
+          return;
+        }
+        _task = task;
+        final results = await task.results;
+        if (!mounted) return;
+        for (var i = 0; i < results.length && i < keys.length; i++) {
+          final bytes = results[i];
+          if (bytes == null || DictImagePolicy.inspect(bytes) == null) {
+            issue ??= bytes == null
+                ? DictMediaIssue.missing
+                : DictMediaIssue.invalidMedia;
+            continue;
+          }
+          images[keys[i]] = bytes;
+        }
+      } catch (error) {
+        issue = dictionaryMediaIssue(error);
+        issueCode = dictionaryMediaCode(error);
+      }
+    }
+    if (!mounted) return;
+    final html = DictOriginalHtml.build(
+      definition: widget.entry.definition,
+      stylesheet: css,
+      images: images,
+      darkSurface: Theme.of(context).brightness == Brightness.dark,
+    );
+    try {
+      await controller.loadHtmlString(html);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _issue = issue;
+      _issueCode = issueCode;
+      _notice = notice;
+    });
+  }
+
+  @override
+  void dispose() {
+    final task = _task;
+    _task = null;
+    if (task != null) unawaited(task.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return Scaffold(
+      backgroundColor: const Color(0xFF0B1017),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF101820),
+        foregroundColor: Colors.white,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(context.uiText('Bản gốc từ điển'),
+                style: const TextStyle(fontSize: 16)),
+            Text(widget.dictionaryName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.grey[400], fontSize: 11)),
+          ],
+        ),
+      ),
+      body: !DictSourceOriginal.supported
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(context.uiText('Thiết bị này chưa hỗ trợ chế độ bản gốc.'),
+                    textAlign: TextAlign.center),
+              ),
+            )
+          : Stack(
+              children: [
+                if (controller != null)
+                  WebViewWidget(controller: controller),
+                if (_loading)
+                  const Center(child: CircularProgressIndicator()),
+                if (_failed)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        context.uiText('Không dựng được bản gốc từ điển.'),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                if (!_loading && !_failed && (_notice != null || _issue != null))
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: Material(
+                      color: const Color(0xE6192029),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 9),
+                        child: Text(
+                          _notice ??
+                              '${dictMediaIssueText(context, _issue!)}'
+                                  '${_issueCode == null ? '' : ' [$_issueCode]'}',
+                          style: TextStyle(color: Colors.grey[300], fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}

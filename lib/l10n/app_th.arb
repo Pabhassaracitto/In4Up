@@ -678,5 +678,12 @@
   "webOfflineDeleteTitle": "ลบเว็บแบนด์",
   "webOfflineEmpty": "ยังไม่มีเว็บแบนด์ แตะ «เพิ่มจากไฟล์» เพื่อ import แพ็ก .i4ubnd/.zip",
   "webOfflineNoMatch": "ไม่มีเว็บแบนด์ใดตรงกับคำค้นหานี้",
-  "webOfflineOpenFailed": "เปิดเว็บแบนด์ไม่สำเร็จ: {value0}"
+  "webOfflineOpenFailed": "เปิดเว็บแบนด์ไม่สำเร็จ: {value0}",
+  "mixed8020BackgroundFromTranslation": "Background is the translation",
+  "mixed8020FlipDirection": "Flip background and inserted words",
+  "mixed8020Hide": "Tap to hide original and translation.",
+  "mixed8020Reveal": "Tap to show original and translation.",
+  "mixed8020RevealKeywords": "Tap to show inserted words.",
+  "translationMixed": "Mix",
+  "translationMixedTooltip": "80/20 mix: 80% background + 20% inserted words"
 }

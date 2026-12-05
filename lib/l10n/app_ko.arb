@@ -678,5 +678,12 @@
   "webOfflineDeleteTitle": "웹 번들 삭제",
   "webOfflineEmpty": "아직 웹 번들이 없습니다. «파일에서 추가»를 눌러 .i4ubnd/.zip 번들을 가져오세요.",
   "webOfflineNoMatch": "이 키워드와 일치하는 웹 번들이 없습니다.",
-  "webOfflineOpenFailed": "웹 번들을 열 수 없습니다: {value0}"
+  "webOfflineOpenFailed": "웹 번들을 열 수 없습니다: {value0}",
+  "mixed8020BackgroundFromTranslation": "Background is the translation",
+  "mixed8020FlipDirection": "Flip background and inserted words",
+  "mixed8020Hide": "Tap to hide original and translation.",
+  "mixed8020Reveal": "Tap to show original and translation.",
+  "mixed8020RevealKeywords": "Tap to show inserted words.",
+  "translationMixed": "Mix",
+  "translationMixedTooltip": "80/20 mix: 80% background + 20% inserted words"
 }

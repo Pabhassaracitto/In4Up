@@ -678,5 +678,12 @@
   "webOfflineDeleteTitle": "Удалить веб-бандл",
   "webOfflineEmpty": "Веб-бандлов пока нет. Нажмите «Добавить из файла», чтобы импортировать бандл .i4ubnd/.zip.",
   "webOfflineNoMatch": "Нет веб-бандлов, соответствующих этому ключевому слову.",
-  "webOfflineOpenFailed": "Не удалось открыть веб-бандл: {value0}"
+  "webOfflineOpenFailed": "Не удалось открыть веб-бандл: {value0}",
+  "mixed8020BackgroundFromTranslation": "Background is the translation",
+  "mixed8020FlipDirection": "Flip background and inserted words",
+  "mixed8020Hide": "Tap to hide original and translation.",
+  "mixed8020Reveal": "Tap to show original and translation.",
+  "mixed8020RevealKeywords": "Tap to show inserted words.",
+  "translationMixed": "Mix",
+  "translationMixedTooltip": "80/20 mix: 80% background + 20% inserted words"
 }

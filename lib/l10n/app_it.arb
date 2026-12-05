@@ -678,5 +678,12 @@
   "webOfflineDeleteTitle": "Elimina bundle web",
   "webOfflineEmpty": "Nessun bundle web ancora. Tocca «Aggiungi dal file» per importare un bundle .i4ubnd/.zip.",
   "webOfflineNoMatch": "Nessun bundle web corrisponde a questa parola chiave.",
-  "webOfflineOpenFailed": "Impossibile aprire il bundle web: {value0}"
+  "webOfflineOpenFailed": "Impossibile aprire il bundle web: {value0}",
+  "mixed8020BackgroundFromTranslation": "Background is the translation",
+  "mixed8020FlipDirection": "Flip background and inserted words",
+  "mixed8020Hide": "Tap to hide original and translation.",
+  "mixed8020Reveal": "Tap to show original and translation.",
+  "mixed8020RevealKeywords": "Tap to show inserted words.",
+  "translationMixed": "Mix",
+  "translationMixedTooltip": "80/20 mix: 80% background + 20% inserted words"
 }

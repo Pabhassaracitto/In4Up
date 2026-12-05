@@ -101,22 +101,28 @@ void main() {
   });
 
   group('TƯƠNG PHẢN — mọi mức nền giữ được bảng màu', () {
-    test('5 màu tab ≥ 4.5:1 trên surfaceModal của CẢ BA mức', () {
+    // RÀNG BUỘC THẬT — thanh tab của shell nằm trên TẦNG 1 (`elevated`:
+    // `AppleGlassSurface(solidColor: AppSurfaceTone.elevated)` trong
+    // `main_shell.dart`), và đôi khi đặt trực tiếp trên canvas. KHÔNG nằm
+    // trên modal (tầng 2 chỉ chứa chữ thường của sheet/dialog).
+    //
+    // Bản đầu của test này đo trên `modal` và vì thế bắt trần sáng xuống còn
+    // ≥ +0.035 — chặt hơn thực tế gấp 2.5 lần, làm ba mức nền quá giống nhau
+    // (người dùng phản hồi "chỉ thay đổi một xíu"). Đo đúng tầng là điều kiện
+    // để mức "Nhẹ" đủ khác mà vẫn đạt AA.
+    test('5 màu tab ≥ 4.5:1 trên CARD (tầng 1) của cả ba mức', () {
       for (final tone in BackgroundDarkness.values) {
         for (final tab in TabPalette.all) {
-          if (tab.chroma == 0) {
-            // `home` là xám (chroma 0) — vẫn phải đạt như mọi tab khác.
-          }
-          final r = _contrast(tab.color, tone.modal);
+          final r = _contrast(tab.color, tone.elevated);
           expect(r, greaterThanOrEqualTo(4.5),
               reason: 'Nền «${tone.label}»: tab ${tab.name} chỉ '
-                  '${r.toStringAsFixed(2)}:1 — người dùng đổi mức nền sẽ '
-                  'không đọc được tab này');
+                  '${r.toStringAsFixed(2)}:1 trên thanh tab — người dùng đổi '
+                  'mức nền sẽ không đọc được tab này');
         }
       }
     });
 
-    test('5 màu tab ≥ 4.5:1 cả trên canvas (nền level 0)', () {
+    test('5 màu tab ≥ 4.5:1 trên canvas (tầng 0)', () {
       // Chữ/icon tab có chỗ đặt trực tiếp trên canvas, không chỉ trên card.
       for (final tone in BackgroundDarkness.values) {
         for (final tab in TabPalette.all) {
@@ -125,6 +131,25 @@ void main() {
               reason: 'Nền «${tone.label}» (canvas): tab ${tab.name} chỉ '
                   '${r.toStringAsFixed(2)}:1');
         }
+      }
+    });
+
+    // Ba mức phải THỰC SỰ khác nhau. Test này khoá đúng điều người dùng phản
+    // hồi: bản ±0.030 chỉ cho canvas tương phản 1.05× giữa Đậm và Vừa — nhìn
+    // không ra, dù về mặt kỹ thuật là "có đổi".
+    test('hai mức kề nhau tách biệt ≥1.08× trên canvas (mắt thấy được)', () {
+      final order = BackgroundDarkness.values;
+      for (var i = 1; i < order.length; i++) {
+        final lo = order[i - 1], hi = order[i];
+        final canvas = _contrast(lo.base, hi.base);
+        final card = _contrast(lo.elevated, hi.elevated);
+        expect(canvas, greaterThanOrEqualTo(1.08),
+            reason: '«${lo.label}» và «${hi.label}» chỉ khác ${canvas.toStringAsFixed(2)}× '
+                'trên canvas — dưới 1.08× thì mắt không nhận ra, và người dùng '
+                'sẽ nói "chọn rồi mà chẳng thấy gì đổi"');
+        expect(card, greaterThanOrEqualTo(1.08),
+            reason: '«${lo.label}» và «${hi.label}» chỉ khác ${card.toStringAsFixed(2)}× '
+                'trên card');
       }
     });
 

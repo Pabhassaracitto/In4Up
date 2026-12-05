@@ -17,22 +17,34 @@ import 'app_colors.dart';
 /// Đo bằng `test/theme/background_darkness_test.dart`; dải chọn hẹp có chủ đích
 /// — rộng hơn thì AA vỡ ở mép sáng.
 enum BackgroundDarkness {
-  /// L 0.148/0.187/0.239 — tối nhất. OLED tiết kiệm pin, phòng tối.
+  /// L 0.105/0.142/0.195 — tối nhất. Hạ L của cả ba tầng 0.075 trong OKLCH,
+  /// GIỮ nguyên C và H (250.1°/249.3°/248.1°). Không chọn tay bằng mắt.
   ///
-  /// Dẫn xuất từ `standard` bằng cách HẠ L của cả ba tầng 0.030 trong OKLCH,
-  /// GIỮ nguyên C và H (249°/250°/248°). Không chọn tay bằng mắt.
-  deep('Đậm', Color(0xFF020B17), Color(0xFF051424), Color(0xFF0B2134)),
+  /// Vì sao 0.075 mà không phải 0.030 (bản đầu): 0.030 chỉ cho canvas tương
+  /// phản **1.05×** so với mức Vừa — đo được, và đó là quá nhạt để mắt nhận
+  /// ra. Ở 0.075 được **1.09×** cho canvas, còn card/modal tách rõ hơn nữa
+  /// (1.14× / 1.21×) — người dùng thấy khác biệt thật khi bấm chọn.
+  /// Không hạ sâu hơn: quá 0.080 thì canvas thành đen tuyền, mất hẳn sắc
+  /// "đại dương sâu" (hue đo lại nhảy 5–6° do lượng tử 8-bit).
+  deep('Đậm', Color(0xFF00040D), Color(0xFF000A19), Color(0xFF021629)),
 
   /// Mặc định hiện tại — `#06121E` / `#0B1B2B` / `#12283C`.
-  /// L 0.178/0.217/0.269, C 0.031/0.038/0.047, H 249°/250°/248°.
+  /// L 0.178/0.217/0.269, C 0.031/0.038/0.047, H 248.9°/250.0°/247.8°.
   standard('Vừa', Color(0xFF06121E), Color(0xFF0B1B2B), Color(0xFF12283C)),
 
-  /// L 0.208/0.247/0.299 — sáng hơn, dễ đọc nơi nhiều ánh sáng.
+  /// L 0.267/0.306/0.360 — sáng hơn rõ rệt, dễ đọc nơi nhiều ánh sáng.
   ///
-  /// Đây là mức sáng NHẤT còn an toàn: nâng thêm 0.010 nữa thì tab Hiểu
-  /// (`#C38D17`, màu tối nhất trong bảng) rơi xuống 4.47:1 — dưới AA. Con số
-  /// đó do `test/theme/background_darkness_test.dart` đo, không phải ước lượng.
-  soft('Nhẹ', Color(0xFF0C1925), Color(0xFF122233), Color(0xFF193044));
+  /// Nâng L cả ba tầng 0.090. Đây là mức sáng **NHẤT còn an toàn**, và biên
+  /// được đo chứ không phải đoán:
+  ///
+  ///   ΔL +0.090 → tab trên card 4.52:1  ✓ (vừa đủ AA)
+  ///   ΔL +0.105 → tab trên card 4.27:1  ✗
+  ///
+  /// Ràng buộc thật là **tab trên CARD**, không phải trên modal: thanh tab của
+  /// shell dùng `AppSurfaceTone.elevated` (tầng 1); modal (tầng 2) chỉ chứa
+  /// chữ thường. Bản đầu tôi đo nhầm trên modal nên tưởng trần là +0.035 —
+  /// thực tế rộng gấp 2.5 lần. Số do `background_darkness_test.dart` đo.
+  soft('Nhẹ', Color(0xFF1A2734), Color(0xFF203142), Color(0xFF293F55));
 
   const BackgroundDarkness(this.label, this.base, this.elevated, this.modal);
 

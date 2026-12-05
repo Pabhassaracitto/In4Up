@@ -142,15 +142,31 @@ lib/core/theme/design_tokens.dart
    | Đổi được? | **KHÔNG** | Có (3 mức) |
    | Vì sao | Đổi là mất ngôn ngữ đã xây | Đổi chỉ là nền tối bao nhiêu |
 
-   Ba mức (`BackgroundDarkness`): **Đậm** `#020B17/#051424/#0B2134` ·
-   **Vừa** `#06121E/#0B1B2B/#12283C` (mặc định) · **Nhẹ** `#0C1925/#122233/#193044`.
+   Ba mức (`BackgroundDarkness`):
 
-   Cách dẫn xuất: hạ/nâng **L** của cả ba tầng ±0.030 trong OKLCH, **giữ
-   nguyên C và H** (249°/250°/248°). Không chọn tay bằng mắt.
+   | Mức | canvas | card | modal | ΔL |
+   |---|---|---|---|---|
+   | **Đậm** | `#00040D` | `#000A19` | `#021629` | −0.075 |
+   | **Vừa** | `#06121E` | `#0B1B2B` | `#12283C` | 0 (mặc định) |
+   | **Nhẹ** | `#1A2734` | `#203142` | `#293F55` | +0.090 |
 
-   **Vì sao chỉ ±0.030:** đo được — nâng thêm 0.010 thì tab Hiểu `#C38D17`
-   (màu tối nhất bảng) rơi xuống **4.47:1**, dưới AA. Mức "Nhẹ" là mức sáng
-   NHẤT còn an toàn, không phải "mức đẹp nhất".
+   Cách dẫn xuất: hạ/nâng **L** cả ba tầng trong OKLCH, **giữ nguyên C và H**.
+   Không chọn tay bằng mắt. Biên độ KHÔNG đối xứng vì trần AA hai phía khác
+   nhau — đó là kết quả đo, không phải sở thích.
+
+   **Ràng buộc thật là tab trên CARD, không phải trên modal.** Thanh tab của
+   shell dùng `AppSurfaceTone.elevated` (tầng 1); modal (tầng 2) chỉ chứa chữ
+   thường. Đo nhầm tầng này từng làm trần sáng co xuống +0.035 — chặt hơn
+   thực tế 2.5 lần.
+
+   | | tab trên card | trần |
+   |---|---|---|
+   | ΔL +0.090 | **4.52:1** ✓ | mức "Nhẹ" hiện tại |
+   | ΔL +0.105 | 4.27:1 ✗ | vượt AA |
+
+   **Đừng làm nhạt lại.** Bản đầu dùng ±0.030 và cho canvas tương phản chỉ
+   **1.05×** giữa các mức — người dùng phản hồi đúng: "chỉ thay đổi một xíu".
+   Test `hai mức kề nhau tách biệt ≥1.08×` khoá điều này lại: ±0.030 sẽ đỏ.
 
    Đọc nền qua `AppSurfaceTone.base/elevated/modal/glass*`. Token tĩnh
    `AppColors.bgBase` vẫn còn — dùng khi màu phải là **hằng** (trong `const`).

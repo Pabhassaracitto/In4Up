@@ -3,7 +3,7 @@ description: In4Up - Read, remember, learn, and listen with the UltraTimeStretch
 
 publish_to: 'none'
 
-version: 1.35.0+39
+version: 1.36.0+40
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

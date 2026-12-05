@@ -150,7 +150,8 @@ void main() {
     final reader = await MddReader.open(source);
     final before = source.bytesRead;
     await expectLater(reader.readResource('big'), throwsFormatException);
-    expect(source.bytesRead, before);
+    // Lazy lookup reads only the small key block, never the oversized record.
+    expect(source.bytesRead - before, lessThan(1024));
   });
   test('searches ordered parts and closes every opened source', () async {
     final sources = <MemorySource>[];

@@ -27,6 +27,7 @@ import '../engines/piper_tts_engine.dart';
 import '../engines/tts_engine.dart';
 import '../engines/vieneu_tts_engine.dart';
 import '../language_detector.dart';
+import '../tts_service.dart';
 import '../tts_text_chunker.dart';
 import '../vieneu_speed_stats.dart';
 import '../widgets/vieneu_pack_card.dart';
@@ -141,6 +142,11 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
   bool _enginesLoaded = false;
   RenderEngine _engine = RenderEngine.vieneu;
   bool _vieneuReady = false;
+
+  /// Tên giọng VieNeu SẼ dùng (vd. «Hải Đăng») — cùng luật chọn giọng với
+  /// lúc tạo (`resolveVoice`), để người dùng không thấy một tên ở Cài đặt mà
+  /// nghe ra giọng khác, và không bao giờ thấy id `minh_quan_pro`.
+  String? _vieneuVoiceName;
   List<TtsVoice> _piperVoices = const [];
   String? _piperLanguage;
   String? _piperVoice;
@@ -196,8 +202,14 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
     var vieneuReady = false;
     var piperVoices = const <TtsVoice>[];
     RenderEngine? previous;
+    String? vieneuVoiceName;
     try {
       vieneuReady = await VieneuTtsEngine.instance.isAvailable();
+      if (vieneuReady) {
+        final persisted = await TtsService().getSelectedVieneuVoiceId();
+        vieneuVoiceName =
+            (await VieneuTtsEngine.instance.resolveVoice(persisted)).name;
+      }
     } catch (_) {}
     try {
       if (await PiperTtsEngine.instance.isAvailable()) {
@@ -218,6 +230,7 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
     setState(() {
       _enginesLoaded = true;
       _vieneuReady = vieneuReady;
+      _vieneuVoiceName = vieneuVoiceName;
       _piperVoices = piperVoices;
       _piperLanguage = matched ?? (languages.isEmpty ? null : languages.first);
       _piperVoice = null;
@@ -421,9 +434,13 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
             const LinearProgressIndicator(minHeight: 2)
           else if (_engine == RenderEngine.vieneu) ...[
             Text(
-              _vieneuReady
-                  ? context.uiText('Giọng VieNeu đang chọn trong Cài đặt. Đẹp và tự nhiên nhất cho tiếng Việt, nhưng tạo chậm trên CPU.')
-                  : context.uiText('VieNeu chưa sẵn sàng trên máy này — cài gói tiếng Việt bên dưới, hoặc chọn Piper.'),
+              !_vieneuReady
+                  ? context.uiText('VieNeu chưa sẵn sàng trên máy này — cài gói tiếng Việt bên dưới, hoặc chọn Piper.')
+                  : _vieneuVoiceName == null
+                      ? context.uiText('Giọng VieNeu đang chọn trong Cài đặt. Đẹp và tự nhiên nhất cho tiếng Việt, nhưng tạo chậm trên CPU.')
+                      : context
+                          .uiText('Giọng: {value0} (đổi trong Cài đặt › VieNeu). Đẹp và tự nhiên nhất cho tiếng Việt, nhưng tạo chậm trên CPU.')
+                          .replaceAll('{value0}', _vieneuVoiceName!),
               style: _vieneuReady ? hint : hint.copyWith(color: AppColors.warning),
             ),
             if (!_vieneuReady)

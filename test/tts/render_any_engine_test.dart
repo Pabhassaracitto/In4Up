@@ -126,11 +126,9 @@ void main() {
         'https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/main/gguf/vieneu-v3-turbo-q8_0.gguf',
       );
       final files = kVieneuPackFiles.map((f) => f.remote).toList();
-      expect(files.last, VieneuTtsCore.modelFileName,
-          reason: 'model lớn nhất tải cuối');
-      expect(files, contains('voices/manifest.json'));
-      expect(files, contains('voices/minh_quan_pro/ref_codes.txt'));
-      expect(files, contains('voices/minh_quan_pro/speaker.emb.txt'));
+      // Chỉ model: giọng mặc định «Hải Đăng» (= cặp minh_quan_pro của
+      // audio.cpp) đã đóng gói trong app — xem vieneu_default_voice_test.
+      expect(files, [VieneuTtsCore.modelFileName]);
     });
 
     test('tiếp tục bằng Range chỉ khi server trả 206', () {
@@ -145,7 +143,6 @@ void main() {
         nativeLibrary: true,
         model: false,
         dictionary: false,
-        defaultVoice: false,
       );
       expect(ready.canOffer, isTrue);
       const unsupported = VieneuPackStatus(
@@ -153,7 +150,6 @@ void main() {
         nativeLibrary: false,
         model: false,
         dictionary: false,
-        defaultVoice: false,
       );
       expect(unsupported.canOffer, isFalse);
       const done = VieneuPackStatus(
@@ -161,7 +157,6 @@ void main() {
         nativeLibrary: true,
         model: true,
         dictionary: true,
-        defaultVoice: false,
       );
       expect(done.installed, isTrue);
       expect(done.canOffer, isFalse);

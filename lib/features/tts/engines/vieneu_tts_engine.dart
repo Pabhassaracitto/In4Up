@@ -393,7 +393,7 @@ class VieneuTtsEngine implements TtsEngine {
       }
       index[voiceId] = _VoiceFiles(
         id: voiceId,
-        name: names[voiceId] ?? voiceId.split('__').last.replaceAll('_', ' '),
+        name: vieneuVoiceDisplayName(voiceId, names: names),
         origin: origin,
         refCodesPath: resolved.refCodesPath ?? '',
         speakerEmbeddingPath: resolved.speakerEmbeddingPath,
@@ -458,12 +458,30 @@ class VieneuTtsEngine implements TtsEngine {
   }
 
   /// Resolve against files on disk without loading the native worker.
-  Future<String> resolveVoiceId(String? preferred) async {
+  Future<String> resolveVoiceId(String? preferred) async =>
+      (await resolveVoice(preferred)).id;
+
+  /// Giọng SẼ được dùng (cùng luật với [resolveVoiceId]) kèm TÊN hiển thị —
+  /// để UI ghi «Hải Đăng» chứ không phải id lưu trữ `minh_quan_pro`. Chỉ đọc
+  /// đĩa, không nạp model.
+  Future<TtsVoice> resolveVoice(String? preferred) async {
     final voices = await getAvailableVoices('vi-VN');
-    return resolveVieneuVoiceId(
+    final id = resolveVieneuVoiceId(
       voices.map((voice) => voice.id),
       preferred: preferred,
       defaultId: VieneuTtsCore.defaultVoiceId,
+    );
+    for (final voice in voices) {
+      if (voice.id == id) return voice;
+    }
+    return TtsVoice(
+      id: id,
+      name: vieneuVoiceDisplayName(id),
+      language: 'vi-VN',
+      gender: 'unknown',
+      engine: this.id,
+      isNeural: true,
+      origin: 'preset',
     );
   }
 

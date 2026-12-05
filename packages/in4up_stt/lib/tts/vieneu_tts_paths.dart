@@ -22,6 +22,27 @@ import 'dart:convert';
 
 import 'package:path/path.dart' as p;
 
+/// Id lưu trữ của giọng mặc định VieNeu (= `VieneuTtsCore.defaultVoiceId`).
+/// Tên audio.cpp đặt cho cặp `voices/minh_quan_pro`; giữ vì đã nằm trong
+/// prefs / cache / khoá job của người dùng (xem doc ở `VieneuTtsCore`).
+const String kVieneuDefaultVoiceId = 'minh_quan_pro';
+
+/// Tên HIỂN THỊ của [kVieneuDefaultVoiceId]: upstream VieNeu đổi «Minh Quân
+/// Pro» → «Hải Đăng». Phải trùng `default_voice` của
+/// `assets/tts/vieneu/voices_v3_turbo.json` (test chặn lệch).
+const String kVieneuDefaultVoiceName = 'Hải Đăng';
+
+/// Tên hiển thị dự phòng khi không đọc được manifest: giọng mặc định ⇒
+/// [kVieneuDefaultVoiceName] (KHÔNG BAO GIỜ lộ id `minh_quan_pro` ra UI);
+/// id khác ⇒ phần sau `__` (giọng tách từ gói nhiều giọng), `_` → khoảng trắng
+/// — cùng luật với danh sách giọng của engine.
+String vieneuVoiceDisplayName(String id, {Map<String, String> names = const {}}) {
+  final named = names[id]?.trim();
+  if (named != null && named.isNotEmpty) return named;
+  if (id == kVieneuDefaultVoiceId) return kVieneuDefaultVoiceName;
+  return id.split('__').last.replaceAll('_', ' ');
+}
+
 /// Shared by the picker and playback: never display one voice but request
 /// a missing hard-coded default. The caller supplies a stable disk ordering.
 String resolveVieneuVoiceId(

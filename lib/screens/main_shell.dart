@@ -2687,7 +2687,7 @@ class _MainShellState extends State<MainShell> {
                 final mascotBottom =
                     navClearance + (_isHome ? 84.0 : 68.0);
 
-                return Stack(
+                final content = Stack(
                   children: [
                     Column(
                       children: [
@@ -2734,6 +2734,27 @@ class _MainShellState extends State<MainShell> {
                       ),
                   ],
                 );
+
+                // ★ WIN-SHELL-001 — rail dọc phải nằm CẠNH nội dung, không
+                // phải DƯỚI nội dung.
+                //
+                // Bản trước gán `_buildSideRail` vào `Scaffold.bottomNavigationBar`.
+                // Đó là ô dành cho thanh NGANG ở đáy: Flutter đo chiều cao của
+                // rail (5 tab + mini player ≈ 520 pt) rồi đặt vào đáy màn, còn
+                // bề rộng 96 pt thì căn giữa. Kết quả trên Windows/Linux
+                // (cửa sổ 1280×720 ≥ 1024 pt ⇒ DeviceClass.large): 5 tab thành
+                // MỘT CỘT DỌC 96 pt ở giữa đáy, nội dung bị ép còn ~0 pt nên
+                // bấm tab không thấy gì đổi (ảnh owner 2026-12-05).
+                //
+                // Rail chỉ đúng khi là con của một `Row` có chiều cao đầy đủ.
+                if (!usesSideRail) return content;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildSideRail(bodyContext),
+                    Expanded(child: content),
+                  ],
+                );
               },
             ),
           ),
@@ -2746,10 +2767,15 @@ class _MainShellState extends State<MainShell> {
       // cái đi xa nhất có thể. Đưa sang rail dọc: ngón cái nằm cạnh nội dung.
       // Dưới ngưỡng đó thì giữ nguyên bottom nav — đổi bố cục là thay đổi thói
       // quen, chỉ đáng làm khi có chỗ thật để đổi lấy.
+      //
+      // ★ WIN-SHELL-001 — rail KHÔNG được đặt ở đây. `bottomNavigationBar` là ô
+      // dành cho thanh ngang ở đáy; đặt rail dọc vào đó thì nó thành một cột 96pt
+      // lơ lửng giữa đáy màn và ăn hết chỗ của nội dung. Rail nay nằm trong
+      // `body` (xem `Row` ở trên), nên ở lớp `large` ô này để `null`.
       bottomNavigationBar:
           DesignTokens.deviceClassOf(MediaQuery.sizeOf(context).width) ==
                   DeviceClass.large
-              ? _buildSideRail(context)
+              ? null
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -3618,6 +3644,13 @@ class _MainShellState extends State<MainShell> {
   }
 
   /// DESIGN-TOKENS-001 — rail dọc cho màn rộng (>=1024pt).
+  ///
+  /// ★ WIN-SHELL-001 — LUÔN gọi trong một `Row` (cạnh `Expanded` nội dung),
+  /// KHÔNG BAO GIỜ truyền vào `Scaffold.bottomNavigationBar`. Widget này là
+  /// `SizedBox(width: 96)` + `Column` dọc; đặt vào ô đáy thì Flutter đo chiều
+  /// cao (~520pt) rồi vẽ thành dải ngang ở đáy, nội dung còn 0pt — đúng lỗi
+  /// bản Windows/Linux 1.35.0–1.36.0. Test pin:
+  /// `test/theme/shell_side_rail_layout_test.dart`.
   ///
   /// Vì sao không dùng `NavigationRail` của Material: nó tự vẽ nền/chỉ số theo
   /// Material 3, sẽ phá bảng màu kính của app. Ở đây tái dùng đúng các

@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**279 card** — 🔨 **114** đang làm · 📋 **21** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **140** đã xong.
+**280 card** — 🔨 **115** đang làm · 📋 **21** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **140** đã xong.
 Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (96) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -108,8 +108,9 @@ Cờ ⏳ **96** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **MASCOT-LIPSYNC-001** — Khẩu hình Linh vật Sara P0 & P1 (PLAN-062, ADR-0065..0068) — i4u.viseme.v1 15 Viseme × 7 kênh, định thời…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (114)
+### 🔨 Đang làm (115)
 
+- **WIN-SHELL-001** — Bản Windows/Linux vỡ bố cục: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab…
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
 - **SARA-DOC-001** — Sara: PDF gần nhất, tên sách và trang có xác thực
@@ -270,6 +271,7 @@ TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | 🔨 doing — sửa `main_shell`, test pin `shell_side_rail_layout_test.dart`; chờ CI 4 nền tảng + **nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
 | ISSUE-TRACKER-001 | Bỏ Linear khỏi đường găng: **GitHub Issues là cửa vào, KANBAN.md là sổ cái** + mục lục trạng thái tự sinh có cổng CI | 🔨 doing — ADR-0087/0088 + nhãn + issue template + `tool/kanban_index.py` xong; CI 🟢 `47522591208` (bước `Check KANBAN status index` success); chờ owner nghiệm thu cách dùng | ADR-0087, ADR-0088; `tool/kanban_index.py`; `.github/ISSUE_TEMPLATE/`; Linear chặn 7 lần *usage limit exceeded* (250 issue free / 2 team) |
 | ISSUE-TRACKER-002 | Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối `GitHub #n` hai chiều | 🔨 doing — đóng + nối xong 2026-08-21; chờ owner xác nhận không còn issue mồ côi | `gh issue close` kèm link card; không tạo card trùng |
 | SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a/P2b/P2c đã tích hợp, CI xanh; chờ review/native QA | ADR-0077/0078 |
@@ -11707,3 +11709,24 @@ rename class công khai vì private identifier là library-scoped:
 - **Đã làm:** đóng cả 11 issue kèm comment trỏ về card tương ứng trong `KANBAN.md`; thêm `GitHub #<n>` vào 8 dòng `AUDIT-1.30.1-*` của bảng tổng quan (**chỉ append, không đổi trạng thái**); xoá comment probe và gỡ label thử trên #209 ngay trong lúc đo quyền.
 - **Lịch sử:**
   - 2026-08-21 | created→done | agent `arena/01a0251e-in4up` | 11 issue đóng kèm link card; 8 dòng bảng tổng quan có `GitHub #n`
+
+### WIN-SHELL-001 — (2026-12-05) Bản Windows/Linux vỡ bố cục: 5 tab thành một cột dọc ở đáy, nội dung bị ép ~0 pt
+- **Trạng thái:** 🔨 doing — đã sửa + có test pin; **chờ CI 4 nền tảng và nghiệm thu máy Windows thật**
+- **Nguồn:** owner 2026-12-05, ảnh chụp bản **Windows 1.36.0**: *"mới tải windows về nhưng gặp lỗi như hình. Chỉ có 5 tab hiện thành 1 cột dọc bấm vô không thấy gì"* ⇒ owner đã chuyển release 1.36.0 sang **Pre-release** và **gỡ asset Windows** để người khác không tải nhầm.
+- **Nguyên nhân gốc (đọc code, không đoán):** `lib/screens/main_shell.dart` gán **rail dọc** vào `Scaffold.bottomNavigationBar`:
+  `bottomNavigationBar: <large> ? _buildSideRail(context) : Column(...)`.
+  `_buildSideRail` là `SizedBox(width: 96)` + `Column(mainAxisAlignment: center)` gồm 5 `BottomNavItem` (≈ 520 pt). `bottomNavigationBar` là ô dành cho thanh **NGANG** ở đáy: Flutter lấy **chiều cao** của widget (≈ 520 pt) làm chiều cao cụm đáy, còn **bề rộng 96 pt** thì căn giữa ⇒ thành một cột dọc lơ lửng giữa đáy màn, `body` bị trừ gần hết chiều cao ⇒ bấm tab đổi state nhưng nội dung không còn chỗ để vẽ. Đúng ảnh owner.
+- **Phạm vi ảnh hưởng — KHÔNG phải lỗi riêng Windows:**
+
+| Tag | Có lỗi? | Vì sao |
+|---|---|---|
+| `1.34.0` | **không** | `bottomNavigationBar: Column(...)` — chưa có rail |
+| `1.35.0` | **CÓ** | `e64e30db` (PR #273, 2026-12-04) là tổ tiên của tag |
+| `1.36.0` | **CÓ** | như trên |
+
+  Điều kiện kích hoạt: `DesignTokens.deviceClassOf(width) == large` ⇔ **width ≥ 1024 pt**. Cửa sổ Windows mặc định **1280×720** (`windows/runner/main.cpp: Win32Window::Size size(1280, 720)`) và cửa sổ Linux cũng ≥ 1024 ⇒ **2 nền tảng desktop luôn dính**. Android/iOS chỉ dính khi màn ≥ 1024 dp (tablet ngang, DeX, iPad Pro ngang).
+- **Sửa:** rail chuyển vào **`body`**, đặt trong `Row` cạnh `Expanded(nội dung)` — đúng chỗ cho một control theo chiều dọc; `bottomNavigationBar` để `null` ở lớp `large`. Thêm doc cảnh báo tại `_buildSideRail` (WIN-SHELL-001).
+- **Test pin:** `test/theme/shell_side_rail_layout_test.dart` (MỚI) — đo **hình học thật** ở 1280×720: tab đầu tiên phải ở dải trái + nửa trên (không phải dải ngang ở đáy), `HomeScreen` phải còn bề rộng > 50% và chiều cao > 200 pt, nội dung bắt đầu **sau** rail; và một test đối chứng 400×800 vẫn dùng thanh tab ngang ở đáy. Không có test nào trước đây phủ nhánh `large` của shell (test cũ chỉ chạy 1280×720 ở **1.34.0** khi chưa có rail).
+- **Vì sao CI không bắt được:** sandbox/CI **không có Flutter** để build Windows; job `test` cũ chỉ chạy shell ở 1280×720 *trước khi* rail tồn tại. Từ nay hình học shell có test riêng.
+- **Lịch sử:**
+  - 2026-12-05 | created→doing | agent `arena/01a0251e-in4up` (owner báo) | `main_shell` rail → `Row` trong `body`; `bottomNavigationBar: null` ở `large`; + test hình học; bump `1.36.1+41`

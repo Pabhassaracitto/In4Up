@@ -25,6 +25,7 @@ import android.util.Log
 import com.in4up.cabin.CabinSystemAudioPlugin
 import com.in4up.dictionary.DictionaryBubblePlugin
 import com.in4up.screentranslate.ScreenTranslatePlugin
+import com.in4up.tts.VieneuRenderPlugin
 import com.in4up.widgets.HomeWidgetPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -144,6 +145,7 @@ class MainActivity : FlutterActivity() {
     private var dictionaryBubblePlugin: DictionaryBubblePlugin? = null
     private var cabinSystemAudioPlugin: CabinSystemAudioPlugin? = null
     private var homeWidgetPlugin: HomeWidgetPlugin? = null
+    private var vieneuRenderPlugin: VieneuRenderPlugin? = null
 
     // Request code riêng cho SAF folder picker (tránh đụng file_picker...).
     private val reqOpenTextTree = 0x2A11
@@ -511,6 +513,10 @@ class MainActivity : FlutterActivity() {
         HomeWidgetPlugin(this).also {
             it.attach(flutterEngine.dartExecutor.binaryMessenger)
             homeWidgetPlugin = it
+        }
+        VieneuRenderPlugin(this).also {
+            it.attach(flutterEngine.dartExecutor.binaryMessenger)
+            vieneuRenderPlugin = it
         }
         ocrChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OCR_CHANNEL_NAME)
         ocrChannel?.setMethodCallHandler { call, result ->
@@ -1691,6 +1697,8 @@ class MainActivity : FlutterActivity() {
         cabinSystemAudioPlugin = null
         homeWidgetPlugin?.detach()
         homeWidgetPlugin = null
+        vieneuRenderPlugin?.detach()
+        vieneuRenderPlugin = null
         dictionaryBubblePlugin?.detach()
         dictionaryBubblePlugin = null
         screenTranslatePlugin?.detach()

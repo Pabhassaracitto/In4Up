@@ -9,6 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -65,7 +66,7 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
   @override
   Widget build(BuildContext context) {
     // GLASS-SYNC-001: drawer dùng chung khung kính Sara (jade + đại dương);
-    // tắt gương ⇒ nền `AppColors.surfaceModal` đặc như cũ.
+    // tắt gương ⇒ nền `AppSurfaceTone.modal` đặc như cũ.
     return Drawer(
       backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(),
@@ -107,7 +108,7 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
           // GLASS-SYNC-001: cùng quầng ngọc bích với drawer âm thanh.
           colors: [
             AppColors.jade.withValues(alpha: 0.16),
-            AppColors.glassDeep.withValues(alpha: 0.10),
+            AppSurfaceTone.glassDeep.withValues(alpha: 0.10),
             Colors.transparent,
           ],
           stops: const [0.0, 0.55, 1.0],
@@ -127,7 +128,7 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
               ),
             ),
             child:
-                const Icon(Icons.menu_book, color: AppColors.jade, size: 22),
+                Icon(Icons.menu_book, color: AppColors.jade, size: 22),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -187,15 +188,15 @@ class _TextLibraryDrawerState extends State<TextLibraryDrawer>
           child: TabBar(
             controller: _tabCtrl,
             indicator: BoxDecoration(
-              color: const Color(0xFF2196F3).withValues(alpha: 0.25),
+              color: AppColors.jade.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(9),
               border: Border.all(
-                color: const Color(0xFF2196F3).withValues(alpha: 0.4),
+                color: AppColors.jade.withValues(alpha: 0.4),
               ),
             ),
             indicatorSize: TabBarIndicatorSize.tab,
             dividerColor: Colors.transparent,
-            labelColor: const Color(0xFF2196F3),
+            labelColor: AppColors.jade,
             unselectedLabelColor: Colors.grey,
             labelStyle:
                 const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
@@ -272,7 +273,7 @@ class _LocalTab extends StatelessWidget {
                         _ActionButton(
                           icon: Icons.upload_file_rounded,
                           label: 'Chọn tệp',
-                          color: const Color(0xFF2196F3),
+                          color: AppColors.jade,
                           onTap: () => _importUnifiedDocument(context),
                         ),
                         _ActionButton(
@@ -294,7 +295,7 @@ class _LocalTab extends StatelessWidget {
                         _ActionButton(
                           icon: Icons.content_paste_rounded,
                           label: 'Dán tay',
-                          color: const Color(0xFF26C6DA),
+                          color: AppColors.jade,
                           onTap: () => _openManualEntryDialog(context),
                         ),
                         // OCR (ADR-0009 · KANBAN OCR-001): ảnh trang sách /
@@ -311,7 +312,7 @@ class _LocalTab extends StatelessWidget {
                         _ActionButton(
                           icon: Icons.play_circle_fill,
                           label: 'YouTube',
-                          color: const Color(0xFFFF0000),
+                          color: AppColors.danger,
                           // YT-LIB-SEARCH-001 (#1 owner: "Thư viện đọc →
                           // YouTube chỉ cho dán URL, khó cho người dùng"):
                           // mở thẳng màn TÌM KIẾM (có cả tìm theo từ khoá,
@@ -328,13 +329,13 @@ class _LocalTab extends StatelessWidget {
                         _ActionButton(
                           icon: Icons.picture_as_pdf,
                           label: 'Mở PDF',
-                          color: const Color(0xFFEF5350),
+                          color: AppColors.danger,
                           onTap: () => _importPdfFile(context),
                         ),
                         _ActionButton(
                           icon: Icons.cloud_upload_outlined,
                           label: 'Lưu mới lên Cloud',
-                          color: const Color(0xFF6C63FF),
+                          color: AppColors.jade,
                           onTap: () => _uploadCurrentTextToCloud(context, tp),
                         ),
                         _ActionButton(
@@ -397,7 +398,7 @@ class _LocalTab extends StatelessWidget {
                               'Văn bản hiện tại',
                           subtitle: '${tp.lines.length} dòng',
                           icon: Icons.description_outlined,
-                          color: const Color(0xFF2196F3),
+                          color: AppColors.jade,
                           isActive: true,
                           onTap: onClose,
                         ),
@@ -633,7 +634,7 @@ class _LocalTab extends StatelessWidget {
 
     final selected = await showAppGlassModalSheet<TextLibraryEntry>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (sheetCtx) => SafeArea(
         top: false,
@@ -664,8 +665,8 @@ class _LocalTab extends StatelessWidget {
                   itemBuilder: (_, i) {
                     final entry = entries[i];
                     return ListTile(
-                      leading: const Icon(Icons.cloud_done_outlined,
-                          color: Color(0xFF2196F3)),
+                      leading: Icon(Icons.cloud_done_outlined,
+                          color: AppColors.jade),
                       title: Text(entry.title,
                           style: const TextStyle(color: Colors.white)),
                       subtitle: Text(
@@ -871,7 +872,7 @@ class _CloudTabState extends State<_CloudTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Xoá văn bản?',
             style: TextStyle(color: Colors.white, fontSize: 16)),
@@ -929,10 +930,10 @@ class _CloudTabState extends State<_CloudTab> {
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF2196F3).withValues(alpha: 0.08),
+        color: AppColors.jade.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFF2196F3).withValues(alpha: 0.16),
+          color: AppColors.jade.withValues(alpha: 0.16),
         ),
       ),
       child: const Row(
@@ -988,7 +989,7 @@ class _CloudTabState extends State<_CloudTab> {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(
                   child: CircularProgressIndicator(
-                    color: Color(0xFF2196F3),
+                    color: AppColors.jade,
                     strokeWidth: 2,
                   ),
                 );
@@ -1021,7 +1022,7 @@ class _CloudTabState extends State<_CloudTab> {
                     icon: const Icon(Icons.add, size: 16), // Already const
                     label: const Text('Thêm ngay'),
                     style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFF2196F3),
+                      foregroundColor: AppColors.jade,
                     ),
                   ),
                 );
@@ -1144,12 +1145,12 @@ class _CloudEntryCard extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: Color(0xFF2196F3).withValues(alpha: 0.12),
+                    color: AppColors.jade.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.article_outlined,
-                    color: Color(0xFF2196F3),
+                    color: AppColors.jade,
                     size: 20,
                   ),
                 ),
@@ -1181,7 +1182,7 @@ class _CloudEntryCard extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 1),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF6C63FF)
+                                color: AppColors.jade
                                     .withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(4),
                               ),
@@ -1256,14 +1257,14 @@ class _AddButton extends StatelessWidget {
         height: 38,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF1565C0), Color(0xFF2196F3)],
+            colors: [Color(0xFF1565C0), AppColors.jade],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(
-              color: Color(0xFF2196F3).withValues(alpha: 0.3),
+              color: AppColors.jade.withValues(alpha: 0.3),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),

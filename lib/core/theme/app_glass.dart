@@ -167,23 +167,55 @@ abstract final class AppGlassTokens {
       (requested ?? 0.88).clamp(minAlpha, maxAlpha).toDouble();
 
   /// Viền ngọc bích mảnh — "mép gương".
+  ///
+  /// GLASS-TAB-001: đây là **mép thương hiệu**, không phải màu tab. Mọi tab
+  /// đều có cùng mép ngọc bích mảnh — đó là thứ làm cả app đọc như một sản
+  /// phẩm. Màu tab thể hiện ở [saraBlend] — vân gương, tay nắm, quầng sáng —
+  /// và ở `accentTint` của từng lớp kính.
   static Color jadeBorder([double alpha = 0.32]) =>
       AppColors.jade.withValues(alpha: alpha);
 
-  /// Vân phản chiếu chéo: ngọc bích ở góc trên-trái, tối dần về đáy.
+  /// Vân phản chiếu chéo — theo [tint] (màu tab) nhưng **pha jade**.
   ///
-  /// Tổng alpha mỗi điểm dừng ≤ 0.08 nên **không** làm bạc màu chữ phía trên.
-  static LinearGradient specularSheen({bool rounded = true}) => LinearGradient(
-        begin: const Alignment(-0.85, -1.0),
-        end: const Alignment(0.55, 1.0),
-        stops: const [0.0, 0.22, 0.52, 1.0],
-        colors: [
-          AppColors.jadeSoft.withValues(alpha: rounded ? 0.075 : 0.06),
-          AppColors.jade.withValues(alpha: 0.035),
-          Colors.transparent,
-          AppColors.glassDeep.withValues(alpha: 0.20),
-        ],
-      );
+  /// GLASS-TAB-001 — "ưu tiên Sara có chừng mực": vân gương không phải màu
+  /// tab thuần, mà là màu tab đã trộn 45% jade. Nhờ vậy:
+  ///   • mỗi tab có hướng sáng riêng (violet, blue, amber, green…);
+  ///   • nhưng tất cả vẫn nằm trong "nước ngọc", không thành 5 app khác nhau.
+  ///
+  /// Alpha mỗi điểm dừng ≤ 0.075 nên **không** làm bạc màu chữ phía trên.
+  static LinearGradient specularSheen({
+    bool rounded = true,
+    Color? tint,
+  }) {
+    final sheen = _saraBlend(tint);
+    return LinearGradient(
+      begin: const Alignment(-0.85, -1.0),
+      end: const Alignment(0.55, 1.0),
+      stops: const [0.0, 0.22, 0.52, 1.0],
+      colors: [
+        Color.alphaBlend(
+          AppColors.jadeSoft.withValues(alpha: 0.42),
+          sheen,
+        ).withValues(alpha: rounded ? 0.075 : 0.06),
+        sheen.withValues(alpha: 0.035),
+        Colors.transparent,
+        AppColors.glassDeep.withValues(alpha: 0.20),
+      ],
+    );
+  }
+
+  /// Trộn màu tab với jade để giữ "chất Sara" trên mọi tab.
+  ///
+  /// 45% jade là con số có căn cứ: ở 30% các màu lạnh (blue/violet) vẫn đọc
+  /// thành jade; ở 60% chúng mất bản sắc (đều thành ngọc). 45% giữ được cả
+  /// hai — xem `test/theme/glass_tab_harmony_test.dart` khoá bằng số ΔH.
+  static Color saraBlend(Color? tint) => _saraBlend(tint);
+
+  /// Nội bộ — cùng công thức với [saraBlend].
+  static Color _saraBlend(Color? tint) {
+    if (tint == null) return AppColors.jade;
+    return Color.alphaBlend(AppColors.jade.withValues(alpha: 0.45), tint);
+  }
 }
 
 /// Bề mặt Liquid Glass dùng chung (Sara Jade).
@@ -347,6 +379,7 @@ class AppleGlassSurface extends StatelessWidget {
                           decoration: BoxDecoration(
                             gradient: AppGlassTokens.specularSheen(
                               rounded: isRounded,
+                              tint: tint,
                             ),
                           ),
                         ),
@@ -368,10 +401,10 @@ class AppleGlassSurface extends StatelessWidget {
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
-                                AppColors.jade.withValues(alpha: 0.05),
-                                AppColors.jadeSoft.withValues(alpha: 0.46),
-                                tint.withValues(alpha: 0.30),
-                                AppColors.jade.withValues(alpha: 0.05),
+                                AppColors.jade.withValues(alpha: 0.14),
+                                AppColors.jadeSoft.withValues(alpha: 0.52),
+                                tint.withValues(alpha: 0.34),
+                                AppColors.jade.withValues(alpha: 0.14),
                               ],
                             ),
                           ),
@@ -403,6 +436,7 @@ class AppGlassSheet extends StatelessWidget {
     this.forceGlass,
     this.padding,
     this.borderRadius,
+    this.accentTint,
   });
 
   final Widget child;
@@ -413,6 +447,10 @@ class AppGlassSheet extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final BorderRadius? borderRadius;
 
+  /// GLASS-TAB-001 — màu tab. Truyền vào thì tay nắm + vân gương theo tab;
+  /// bỏ trống thì jade (bề mặt toàn cục).
+  final Color? accentTint;
+
   @override
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.of(context).size.height * maxHeightFactor;
@@ -422,12 +460,13 @@ class AppGlassSheet extends StatelessWidget {
         layer: AppGlassLayer.sheet,
         forceGlass: forceGlass,
         solidColor: solidColor ?? AppColors.surfaceModal,
+        accentTint: accentTint,
         borderRadius: borderRadius ??
             const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showHandle) const _GlassSheetHandle(),
+            if (showHandle) _GlassSheetHandle(tint: accentTint),
             Flexible(child: Padding(padding: padding ?? EdgeInsets.zero, child: child)),
           ],
         ),
@@ -437,10 +476,15 @@ class AppGlassSheet extends StatelessWidget {
 }
 
 class _GlassSheetHandle extends StatelessWidget {
-  const _GlassSheetHandle();
+  const _GlassSheetHandle({this.tint});
+
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
+    // GLASS-TAB-001: tay nắm mang màu tab nhưng pha jade — vẫn là "tay nắm
+    // Sara", chỉ đổi hướng màu theo tab đang mở.
+    final c = AppGlassTokens._saraBlend(tint);
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 6),
       child: Center(
@@ -451,9 +495,9 @@ class _GlassSheetHandle extends StatelessWidget {
             borderRadius: BorderRadius.circular(2),
             gradient: LinearGradient(
               colors: [
-                AppColors.jade.withValues(alpha: 0.25),
-                AppColors.jade.withValues(alpha: 0.55),
-                AppColors.jade.withValues(alpha: 0.25),
+                c.withValues(alpha: 0.28),
+                c.withValues(alpha: 0.62),
+                c.withValues(alpha: 0.28),
               ],
             ),
           ),
@@ -517,9 +561,27 @@ class AppleGlassAmbientBackdrop extends StatelessWidget {
   const AppleGlassAmbientBackdrop({
     super.key,
     this.accentColor = AppColors.jade,
+    this.tabTint,
   });
 
+  /// Màu neo của quầng sáng. Mặc định jade — bề mặt toàn cục.
   final Color accentColor;
+
+  /// GLASS-TAB-001 — màu tab đang mở.
+  ///
+  /// Vì sao quầng sáng cần accent: đây là thứ DUY NHẤT phía sau mọi bề mặt
+  /// kính, nên nó là nơi màu tab "thấm" vào cả màn hình mà không phải tô màu
+  /// từng nút. Không có nó, bật gương thì mọi tab đều ra một màu ngọc giống
+  /// hệt — đúng cái owner phàn nàn là chưa phân màu.
+  ///
+  /// Tỷ lệ: quầng chính 100% màu-sara-blend (màu tab pha 45% jade), quầng
+  /// phụ giữ jade thuần. Nhờ vậy mỗi tab có hướng sáng riêng nhưng cả app
+  /// vẫn nằm trong "nước ngọc".
+  final Color? tabTint;
+
+  /// Màu thật sự vẽ quầng chính.
+  Color get _orbColor =>
+      tabTint == null ? accentColor : AppGlassTokens.saraBlend(tabTint);
 
   @override
   Widget build(BuildContext context) {
@@ -530,6 +592,7 @@ class AppleGlassAmbientBackdrop extends StatelessWidget {
         if (!glassOn || MediaQuery.disableAnimationsOf(context)) {
           return const SizedBox.shrink();
         }
+        final orb = _orbColor;
         return IgnorePointer(
           child: RepaintBoundary(
             child: Stack(
@@ -546,8 +609,8 @@ class AppleGlassAmbientBackdrop extends StatelessWidget {
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          accentColor.withValues(alpha: 0.16),
-                          AppColors.jadeSoft.withValues(alpha: 0.07),
+                          orb.withValues(alpha: 0.18),
+                          AppColors.jadeSoft.withValues(alpha: 0.06),
                           Colors.transparent,
                         ],
                       ),
@@ -585,6 +648,7 @@ class AppleGlassAmbientBackdrop extends StatelessWidget {
                         radius: 0.9,
                         colors: [
                           AppColors.jade.withValues(alpha: 0.13),
+                          orb.withValues(alpha: 0.10),
                           AppColors.glassOceanMid.withValues(alpha: 0.30),
                           Colors.transparent,
                         ],
@@ -653,17 +717,24 @@ class AppGlassPageBackdrop extends StatelessWidget {
     super.key,
     required this.child,
     this.accentColor = AppColors.jade,
+    this.tabTint,
   });
 
   final Widget child;
   final Color accentColor;
+
+  /// GLASS-TAB-001 — màu tab, xem [AppleGlassAmbientBackdrop.tabTint].
+  final Color? tabTint;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
         Positioned.fill(
-          child: AppleGlassAmbientBackdrop(accentColor: accentColor),
+          child: AppleGlassAmbientBackdrop(
+            accentColor: accentColor,
+            tabTint: tabTint,
+          ),
         ),
         Positioned.fill(child: child),
       ],

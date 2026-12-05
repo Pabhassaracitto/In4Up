@@ -14,11 +14,12 @@ import 'dart:io' show File;
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import 'ocr_ai_refine_service.dart';
 import 'ocr_study_document.dart';
 import 'ocr_source_viewer.dart';
-
+import '../../core/theme/tab_palette.dart';
 /// Kết quả người dùng đã xác nhận từ [OcrResultDialog].
 class OcrDraft {
   /// Văn bản (user có thể đã sửa tay trước khi xác nhận).
@@ -281,7 +282,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
 
     return SafeArea(
       child: Dialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         child: ConstrainedBox(
@@ -304,12 +305,12 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF26C6DA).withValues(alpha: 0.15),
+                        color: TabPalette.read.color.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.text_snippet_outlined,
-                        color: Color(0xFF26C6DA),
+                        color: TabPalette.read.color,
                         size: 20,
                       ),
                     ),
@@ -578,7 +579,7 @@ class _OcrResultDialogState extends State<OcrResultDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF26C6DA)),
+        borderSide: BorderSide(color: TabPalette.read.color),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     );

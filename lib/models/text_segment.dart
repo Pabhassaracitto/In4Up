@@ -1,7 +1,7 @@
 // lib/models/text_segment.dart
 import 'package:flutter/material.dart';
 import 'package:in4up/l10n/app_localizations.dart';
-
+import '../core/theme/app_colors.dart';
 /// Độ khó của đoạn text
 enum TextSegmentDifficulty {
   easy,
@@ -50,7 +50,7 @@ class TextSegment {
     this.endOffset = 0,
     this.startLine = 0,
     this.endLine = 0,
-    this.color = const Color(0xFF2196F3),
+    this.color = AppColors.jade,
     this.difficulty = TextSegmentDifficulty.medium,
     this.type = TextSegmentType.phrase,
     this.repeatCount = 3,
@@ -118,11 +118,11 @@ class TextSegment {
   Color get difficultyColor {
     switch (difficulty) {
       case TextSegmentDifficulty.easy:
-        return const Color(0xFF4CAF50);
+        return AppColors.success;
       case TextSegmentDifficulty.medium:
-        return const Color(0xFFFF9800);
+        return AppColors.warning;
       case TextSegmentDifficulty.hard:
-        return const Color(0xFFF44336);
+        return AppColors.danger;
     }
   }
 
@@ -235,7 +235,7 @@ class TextSegment {
       ipa: json['ipa'] as String?, // ★ THÊM
       color: json['color'] != null
           ? Color(json['color'] as int)
-          : const Color(0xFF2196F3),
+          : AppColors.jade,
       difficulty: TextSegmentDifficulty.values.firstWhere(
         (e) => e.name == json['difficulty'],
         orElse: () => TextSegmentDifficulty.medium,

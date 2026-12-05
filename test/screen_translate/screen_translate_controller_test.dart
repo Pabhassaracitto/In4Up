@@ -211,6 +211,10 @@ void main() {
                 engine: 'fake-engine',
               );
             },
+        // S4: các test cũ không quan tâm nhận diện nguồn — bỏ qua để hành vi
+        // GIỐNG trước đây (translator bơm vào không đọc source anyway) và
+        // không đụng channel nhận diện ngôn ngữ trên host VM.
+        identifySource: (_) async => null,
       );
     }
 
@@ -564,6 +568,202 @@ void main() {
       expect(first!.pendingBlocks, 1, reason: 'vẫn còn 1 khối chờ');
       // Lượt thứ hai (bấm liên tiếp) bị CaptureGate bỏ ⇒ không đốt quota engine.
       expect(second?.status, ScreenTranslateStatus.skipped);
+    });
+  });
+
+  // S1 (vẽ dần) + S3 (song song 6) + S4 (nhận diện nguồn 1 lần/lượt) —
+  // owner chọn đợt "hiện kết quả theo thời gian thực + tăng tốc" 2026-11-29.
+  group('S1/S3/S4 — vẽ dần + tăng tốc', () {
+    test('kScreenTranslateConcurrency = 6 (pin thay đổi owner chọn)', () {
+      expect(kScreenTranslateConcurrency, 6);
+    });
+
+    test('effectiveBlockSource: mã khung khi heuristic đồng ý, AUTO khi lệch',
+        () {
+      // Lượt có nguồn cố định ⇒ dùng nguyên (hành vi cũ).
+      expect(
+        effectiveBlockSource(
+          configuredSource: 'JA',
+          heuristicCode: 'EN',
+          frameSourceCode: 'EN',
+        ),
+        'JA',
+      );
+      // AUTO + heuristic CÙNG khung ⇒ mã khung (bỏ ML Kit per-block).
+      expect(
+        effectiveBlockSource(
+          configuredSource: kScreenTranslateAutoSource,
+          heuristicCode: 'EN',
+          frameSourceCode: 'EN',
+        ),
+        'EN',
+      );
+      // AUTO + heuristic LỆCH khung (màn hình lẫn lộn) ⇒ AUTO, refine riêng.
+      expect(
+        effectiveBlockSource(
+          configuredSource: kScreenTranslateAutoSource,
+          heuristicCode: 'JA',
+          frameSourceCode: 'EN',
+        ),
+        kScreenTranslateAutoSource,
+      );
+      // Không nhận diện được khung ⇒ AUTO như cũ.
+      expect(
+        effectiveBlockSource(
+          configuredSource: kScreenTranslateAutoSource,
+          heuristicCode: 'EN',
+          frameSourceCode: null,
+        ),
+        kScreenTranslateAutoSource,
+      );
+    });
+
+    test('S4: nhận diện ngôn ngữ nguồn đúng 1 lần cho cả lượt', () async {
+      var identifyCalls = 0;
+      String? lastSample;
+      final controller = ScreenTranslateController(
+        localeCode: 'en',
+        ocrRunner: ({
+          required Uint8List pixels,
+          required int width,
+          required int height,
+        }) async =>
+            OcrBlocksResult(blocks: <OcrBlock>[
+              block('Hello world one', left: 0, top: 0, size: 2),
+              block('Second block text', left: 0, top: 2, size: 2),
+            ]),
+        translator: (text, target) async => TranslationResult.success(
+          original: text,
+          translated: '[$target] $text',
+          engine: 'fake-engine',
+        ),
+        identifySource: (sample) async {
+          identifyCalls++;
+          lastSample = sample;
+          return 'EN';
+        },
+      );
+      final result = await controller.handleFrame(fakeFrame());
+      expect(result.status, ScreenTranslateStatus.ok);
+      expect(identifyCalls, 1, reason: '1 lần/lượt, không phải mỗi khối');
+      // Mẫu gộp CẢ hai khối (không nhận diện từng khối).
+      expect(lastSample, contains('Hello world one'));
+      expect(lastSample, contains('Second block text'));
+    });
+
+    test('S1: khối xong push dần — bản đầu CHƯA đủ, done tăng dần, cuối trùng '
+        'kết quả cuối', () async {
+      final pushes = <(List<ScreenBlock>, int, int)>[];
+      final controller = ScreenTranslateController(
+        localeCode: 'en',
+        ocrRunner: ({
+          required Uint8List pixels,
+          required int width,
+          required int height,
+        }) async =>
+            OcrBlocksResult(blocks: <OcrBlock>[
+              block('Hello world', left: 0, top: 0, size: 2),
+              block('Second block', left: 0, top: 2, size: 2),
+            ]),
+        translator: (text, target) async => TranslationResult.success(
+          original: text,
+          translated: '[$target] $text',
+          engine: 'fake-engine',
+        ),
+        identifySource: (_) async => null,
+        onPartialBlocks: (blocks, done, total) =>
+            pushes.add((blocks, done, total)),
+        // Interval 0 ⇒ mỗi khối xong là một push (test không cần sleep).
+        partialInterval: Duration.zero,
+      );
+
+      final result = await controller.handleFrame(fakeFrame());
+
+      expect(result.status, ScreenTranslateStatus.ok);
+      expect(pushes, hasLength(2), reason: '2 khối ⇒ 2 lần push (không dồn1)');
+      // done tăng dần và kết thúc đúng tổng.
+      expect(pushes[0].$2, 1);
+      expect(pushes[1].$2, 2);
+      expect(pushes[0].$3, 2);
+      // Bằng chứng VẼ DẦN: bản push đầu tiên chỉ có 1/2 khối.
+      expect(pushes[0].$1, hasLength(1));
+      expect(pushes[1].$1, hasLength(2));
+      // Bản push cuối TRÙNG kết quả cuối (khác là regression — native đã
+      // vẽ intermediate rồi bản cuối phải khớp, không nhấp nháy sai nghĩa).
+      final lastPush = pushes.last.$1;
+      expect(lastPush, hasLength(result.blocks.length));
+      for (var i = 0; i < lastPush.length; i++) {
+        expect(lastPush[i].original, result.blocks[i].original);
+        expect(lastPush[i].translation, result.blocks[i].translation);
+        expect(lastPush[i].rect, result.blocks[i].rect);
+      }
+    });
+
+    test('S1: không có bản dịch nào ⇒ KHÔNG push (native sẽ coi là rỗng)',
+        () async {
+      var pushes = 0;
+      final controller = ScreenTranslateController(
+        localeCode: 'en',
+        ocrRunner: ({
+          required Uint8List pixels,
+          required int width,
+          required int height,
+        }) async =>
+            OcrBlocksResult(blocks: <OcrBlock>[
+              block('Hello world', left: 0, top: 0, size: 2),
+            ]),
+        translator: (text, target) async => TranslationResult.failure(
+          original: text,
+          error: 'fake failure',
+          engine: 'fake-engine',
+        ),
+        identifySource: (_) async => null,
+        onPartialBlocks: (blocks, done, total) => pushes++,
+        partialInterval: Duration.zero,
+      );
+      final result = await controller.handleFrame(fakeFrame());
+      expect(result.status, ScreenTranslateStatus.error);
+      expect(pushes, 0);
+    });
+
+    test('S1: lượt "Dịch tiếp" cũng push dần phần dư', () async {
+      final pushes = <int>[]; // done của các lần push
+      // Đồng hồ giả: CaptureGate.complete() tính lại debounce từ lúc KẾT THÚC
+      // lượt — không tua giờ thì lượt "Dịch tiếp" ngay sau bị bỏ (skipped) và
+      // test sẽ kiểm tra rỗng, không phải push dần (đúng bẫy test cũ đã ghi).
+      var now = DateTime(2026, 11, 29, 12);
+      final controller = ScreenTranslateController(
+        localeCode: 'en',
+        maxBlocks: 1,
+        gate: CaptureGate(now: () => now),
+        ocrRunner: ({
+          required Uint8List pixels,
+          required int width,
+          required int height,
+        }) async =>
+            OcrBlocksResult(blocks: <OcrBlock>[
+              block('một hai ba', top: 0, size: 20),
+              block('bốn năm sáu', top: 100, size: 20),
+            ]),
+        translator: (text, target) async => TranslationResult.success(
+          original: text,
+          translated: '[$target] $text',
+          engine: 'fake-engine',
+        ),
+        identifySource: (_) async => null,
+        onPartialBlocks: (blocks, done, total) => pushes.add(done),
+        partialInterval: Duration.zero,
+      );
+      await controller.handleFrame(
+        fakeFrame(width: 50, height: 200, screenWidth: 100, screenHeight: 400),
+      );
+      pushes.clear(); // lượt đầu không push (mỗi lượt chỉ1 khối ⇒ count riêng)
+      now = now.add(const Duration(seconds: 4));
+      final pending = await controller.translatePendingBlocks();
+      expect(pending, isNotNull);
+      expect(pending!.status, ScreenTranslateStatus.ok);
+      expect(pending.blocks.where((b) => b.hasTranslation), hasLength(1));
+      expect(pushes, [1], reason: 'mỗi lượt "Dịch tiếp" đẩy phần vừa xong');
     });
   });
 }

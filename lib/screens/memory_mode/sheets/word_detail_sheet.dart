@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/vocabulary_provider.dart';
@@ -70,7 +71,7 @@ class WordDetailSheet extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(maxHeight: screenHeight * 0.85),
       decoration: BoxDecoration(
-        color: AppColors.surfaceModal,
+        color: AppSurfaceTone.modal,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
           top: BorderSide(
@@ -113,17 +114,17 @@ class WordDetailSheet extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Color(0xFF4CAF50).withValues(alpha: 0.08),
+                        color: AppColors.success.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: Color(0xFF4CAF50).withValues(alpha: 0.15),
+                          color: AppColors.success.withValues(alpha: 0.15),
                         ),
                       ),
                       child: Text(
                         item.meaning!,
                         style: const TextStyle(
                           fontSize: 18,
-                          color: Color(0xFF4CAF50),
+                          color: AppColors.success,
                           fontWeight: FontWeight.w600,
                           height: 1.5,
                         ),
@@ -145,7 +146,7 @@ class WordDetailSheet extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                         border: Border(
                           left: BorderSide(
-                            color: Color(0xFF2196F3).withValues(alpha: 0.5),
+                            color: AppColors.jade.withValues(alpha: 0.5),
                             width: 3,
                           ),
                         ),
@@ -445,13 +446,13 @@ class WordDetailSheet extends StatelessWidget {
                   if (item.wordType != null)
                     _TagChip(
                       label: item.wordType!,
-                      color: const Color(0xFF2196F3),
+                      color: AppColors.jade,
                     ),
                   // CEFR level
                   if (item.cefrLevel != null)
                     _TagChip(
                       label: item.cefrLevel!,
-                      color: const Color(0xFFFF9800),
+                      color: AppColors.warning,
                     ),
                   // Custom tags
                   ...item.tags.map((tag) => _TagChip(
@@ -519,19 +520,19 @@ class WordDetailSheet extends StatelessWidget {
                 label: 'Đúng',
                 value: '${(item.accuracy * 100).round()}%',
                 icon: Icons.check_circle_outline,
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
               ),
               _StatCell(
                 label: 'Sai',
                 value: '${item.incorrectCount}',
                 icon: Icons.cancel_outlined,
-                color: const Color(0xFFF44336),
+                color: AppColors.danger,
               ),
               _StatCell(
                 label: 'Hệ số',
                 value: item.easeFactor.toStringAsFixed(1),
                 icon: Icons.speed,
-                color: const Color(0xFF2196F3),
+                color: AppColors.jade,
               ),
             ],
           ),
@@ -557,7 +558,7 @@ class WordDetailSheet extends StatelessWidget {
                   ? '${item.overdueHours.toStringAsFixed(1)}h trước'
                   : _formatRelative(item.nextReviewAt!),
               icon: Icons.schedule,
-              valueColor: item.needsReview ? const Color(0xFFFF5252) : null,
+              valueColor: item.needsReview ? AppColors.danger : null,
             ),
         ],
       ),
@@ -649,7 +650,7 @@ class WordDetailSheet extends StatelessWidget {
     showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
           'Xóa từ này?',

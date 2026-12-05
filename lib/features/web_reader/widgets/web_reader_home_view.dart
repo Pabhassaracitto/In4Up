@@ -4,16 +4,20 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../providers/text_provider.dart';
+import '../../curated/models/curated_item.dart';
+import '../../curated/services/curated_feed.dart';
+import '../../curated/ui/curated_settings_sheet.dart';
 import '../models/web_collection.dart';
 import '../../../services/vocab_batch/vocab_batch_models.dart';
 import '../services/web_bundle.dart';
 import '../web_reader_controller.dart';
 import 'web_extraction_batch_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 enum _ReadingFeedFilter { all, inProgress, completed, recent, pinned, notes }
 
 class WebReaderHomeView extends StatefulWidget {
@@ -44,10 +48,16 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
   bool _loadingBundles = false;
   bool _importingBundle = false;
 
+  /// CURATED-001 — admin thấy mục "Đề xuất" kể cả khi chưa có mục nào (để
+  /// còn lối vào màn quản trị). Người thường chỉ thấy khi có nội dung.
+  late final Future<bool> _isCuratedAdmin = CuratedFeed.instance.isAdmin();
+
   @override
   void initState() {
     super.initState();
     _loadBundles();
+    // Có mạng ⇒ kéo đề xuất mới (TTL 2 giờ); offline ⇒ giữ bản đã lưu.
+    CuratedFeed.instance.ensureFresh();
   }
 
   Future<void> _loadBundles() async {
@@ -176,6 +186,8 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
               _filterCollections(widget.controller.pinnedCollections);
           final presetCollections =
               _filterCollections(widget.controller.presetCollections);
+          final curatedCollections =
+              _filterCollections(widget.controller.curatedCollections);
           final userCollections =
               _filterCollections(widget.controller.userCollections);
           final pinnedArticles =
@@ -198,6 +210,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
               draftBatches.isNotEmpty ||
               resumeEntries.isNotEmpty ||
               pinnedCollections.isNotEmpty ||
+              curatedCollections.isNotEmpty ||
               presetCollections.isNotEmpty ||
               userCollections.isNotEmpty ||
               statusEntries.isNotEmpty ||
@@ -302,6 +315,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
                     const SizedBox(height: 14),
                     _buildCollectionGrid(pinnedCollections, allowManage: true),
                   ],
+                  _buildCuratedSection(curatedCollections, hasQuery),
                   const SizedBox(height: 28),
                   _SectionHeader(
                     icon: Icons.dashboard_customize_outlined,
@@ -400,6 +414,113 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  // ─── CURATED-001: Đề xuất từ quản trị ─────────────────────────
+
+  String? _curatedDocId(WebCollection collection) {
+    const prefix = CuratedItem.webCollectionIdPrefix;
+    return collection.id.startsWith(prefix)
+        ? collection.id.substring(prefix.length)
+        : null;
+  }
+
+  Widget _buildCuratedSection(List<WebCollection> curated, bool hasQuery) {
+    final feed = CuratedFeed.instance;
+    return FutureBuilder<bool>(
+      future: _isCuratedAdmin,
+      builder: (context, snap) {
+        final isAdmin = snap.data == true;
+        if (!feed.enabled) {
+          // Người dùng đã tắt: chỉ một dòng nhỏ để bật lại — không chiếm chỗ.
+          return Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => showCuratedSettingsSheet(context),
+                icon: const Icon(Icons.campaign_outlined, size: 18),
+                label: const Text('Đề xuất từ quản trị: đang tắt'),
+              ),
+            ),
+          );
+        }
+        if (curated.isEmpty && (hasQuery || !isAdmin)) {
+          return const SizedBox.shrink();
+        }
+        final newCount = feed.newCount(const [CuratedKind.webCollection]);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 28),
+            _SectionHeader(
+              icon: Icons.campaign_outlined,
+              title: newCount > 0
+                  ? context
+                      .uiText('Đề xuất từ quản trị · {value0} mới')
+                      .replaceAll('{value0}', '$newCount')
+                  : 'Đề xuất từ quản trị',
+              subtitle:
+                  'Quản trị viên chọn cho mọi người — tự cập nhật khi có mạng. Ẩn mục không cần, hoặc tắt trong cài đặt.',
+              action: IconButton(
+                tooltip: context.uiText('Cài đặt đề xuất'),
+                onPressed: () => showCuratedSettingsSheet(context),
+                icon: const Icon(Icons.tune_rounded, color: Colors.white70),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (curated.isEmpty)
+              _buildCompactEmpty(
+                'Chưa có đề xuất nào. Mở cài đặt đề xuất → "Quản lý đề xuất" để đăng mục đầu tiên.',
+              )
+            else
+              _buildCollectionGrid(curated, allowManage: false),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _hideCurated(String docId, String title) async {
+    await CuratedFeed.instance.hide(docId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.uiText('Đã ẩn "{value0}"').replaceAll('{value0}', title),
+        ),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: context.uiText('Hoàn tác'),
+          onPressed: () => CuratedFeed.instance.restore(docId),
+        ),
+      ),
+    );
+  }
+
+  /// Bản sao RIÊNG — giữ nguyên dù quản trị viên sửa/xoá mục gốc.
+  Future<void> _copyCuratedToMine(WebCollection collection) async {
+    final id = await widget.controller.createOrUpdateUserCollection(
+      title: collection.title,
+      description: collection.description,
+      emoji: collection.emoji,
+      links: collection.links
+          .map((l) => WebCollectionLink(
+                id: '',
+                title: l.title,
+                url: l.url,
+                note: l.note,
+              ))
+          .toList(),
+    );
+    if (!mounted || id == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.uiText(
+            'Đã lưu vào "Nhóm của tôi" — bạn có thể sửa tự do')),
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
@@ -512,7 +633,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF2196F3).withValues(alpha: 0.15),
+              color: TabPalette.read.color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(999),
             ),
             child: const Text(
@@ -904,6 +1025,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
     List<WebCollection> collections, {
     required bool allowManage,
   }) {
+    final feed = CuratedFeed.instance;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -925,6 +1047,9 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
               .map(
                 (collection) {
                   final canManage = allowManage && !collection.isPreset;
+                  // CURATED-001: id `curated-<docId>` ⇒ mục quản trị đề xuất.
+                  final curatedId = _curatedDocId(collection);
+                  final isCurated = curatedId != null;
                   return SizedBox(
                     width: itemWidth,
                     child: _CollectionCard(
@@ -934,8 +1059,22 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
                           widget.controller.isCollectionPinned(collection.id),
                       onTogglePin: () => widget.controller
                           .toggleCollectionPin(collection.id),
-                      onOpen: () => _showCollectionSheet(collection),
-                      onNavigate: widget.onNavigate,
+                      onOpen: () {
+                        if (isCurated) feed.markSeen(curatedId);
+                        _showCollectionSheet(collection);
+                      },
+                      onNavigate: (url) {
+                        if (isCurated) feed.markSeen(curatedId);
+                        widget.onNavigate(url);
+                      },
+                      isCurated: isCurated,
+                      isNew: isCurated && feed.isNew(curatedId),
+                      onHide: isCurated
+                          ? () => _hideCurated(curatedId, collection.title)
+                          : null,
+                      onCopyToMine: isCurated
+                          ? () => _copyCuratedToMine(collection)
+                          : null,
                       onEdit: canManage
                           ? () => _showCollectionEditor(existing: collection)
                           : null,
@@ -1354,7 +1493,7 @@ class _WebReaderHomeViewState extends State<WebReaderHomeView> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
@@ -2233,6 +2372,13 @@ class _CollectionCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onAddLink;
 
+  /// CURATED-001 — mục quản trị đề xuất: chip "Đề xuất", huy hiệu "Mới",
+  /// menu Ẩn / Lưu vào nhóm của tôi.
+  final bool isCurated;
+  final bool isNew;
+  final VoidCallback? onHide;
+  final VoidCallback? onCopyToMine;
+
   const _CollectionCard({
     required this.collection,
     required this.allowManage,
@@ -2243,6 +2389,10 @@ class _CollectionCard extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.onAddLink,
+    this.isCurated = false,
+    this.isNew = false,
+    this.onHide,
+    this.onCopyToMine,
   });
 
   @override
@@ -2310,6 +2460,21 @@ class _CollectionCard extends StatelessWidget {
                   color: isPinned ? Colors.amber : Colors.white70,
                 ),
               ),
+              if (isCurated)
+                PopupMenuButton<String>(
+                  tooltip: context.uiText('Tác vụ đề xuất'),
+                  color: const Color(0xFF151B26),
+                  icon: const Icon(Icons.more_vert, color: Colors.white70),
+                  onSelected: (value) {
+                    if (value == 'copy') onCopyToMine?.call();
+                    if (value == 'hide') onHide?.call();
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                        value: 'copy', child: Text('Lưu vào nhóm của tôi')),
+                    PopupMenuItem(value: 'hide', child: Text('Ẩn đề xuất này')),
+                  ],
+                ),
               if (allowManage)
                 PopupMenuButton<String>(
                   color: const Color(0xFF151B26),
@@ -2344,9 +2509,15 @@ class _CollectionCard extends StatelessWidget {
                 icon: Icons.link,
                 label: '${collection.linkCount} link',
               ),
+              if (isNew)
+                const _InfoChip(icon: Icons.fiber_new_rounded, label: 'Mới'),
               _InfoChip(
-                icon: collection.isPreset ? Icons.lock_outline : Icons.edit,
-                label: collection.isPreset ? 'Preset' : 'Tuỳ biến',
+                icon: isCurated
+                    ? Icons.campaign_outlined
+                    : (collection.isPreset ? Icons.lock_outline : Icons.edit),
+                label: isCurated
+                    ? 'Đề xuất'
+                    : (collection.isPreset ? 'Preset' : 'Tuỳ biến'),
               ),
               if (isPinned)
                 const _InfoChip(
@@ -2486,7 +2657,7 @@ class _FeedChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF2196F3).withValues(alpha: 0.18)
+              ? TabPalette.read.color.withValues(alpha: 0.18)
               : Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(

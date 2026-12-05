@@ -24,6 +24,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -32,7 +33,7 @@ import '../../../providers/text_provider.dart';
 import 'youglish_config.dart';
 import 'youglish_prefs.dart';
 import 'youglish_view.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class YouGlishMiniSheet extends StatefulWidget {
   const YouGlishMiniSheet({
     super.key,
@@ -188,7 +189,7 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
       // GLASS-SYNC-001: khung kính Sara (nền đại dương + vân jade)
           // khi bật gương; tắt gương ⇒ nền đặc y như trước.
           layer: AppGlassLayer.sheet,
-          solidColor: AppColors.surfaceModal,
+          solidColor: AppSurfaceTone.modal,
           borderRadius: const BorderRadius.vertical(
               top: Radius.circular(20)),
           child: Column(
@@ -217,8 +218,8 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
                     Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF00BCD4), Color(0xFF26C6DA)],
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF00BCD4), TabPalette.read.color],
                         ),
                         borderRadius: BorderRadius.circular(9),
                       ),
@@ -299,7 +300,7 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
                     language: _lang,
                     accent: _isEnglish ? _accent : null,
                         radius: 12,
-                        webBackgroundColor: AppColors.surfaceElevated,
+                        webBackgroundColor: AppSurfaceTone.elevated,
                         indicatorColor: const Color(0xFF00BCD4),
                     loadingMessage: 'Đang tải YouGlish...',
                     claimGestures: true,
@@ -323,16 +324,16 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFB74D).withValues(alpha: 0.12),
+        color: AppColors.warning.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFFFB74D).withValues(alpha: 0.35),
+          color: AppColors.warning.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded,
-              size: 16, color: Color(0xFFFFB74D)),
+          Icon(Icons.error_outline_rounded,
+              size: 16, color: AppColors.warning),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -423,7 +424,7 @@ class _YouGlishMiniSheetState extends State<YouGlishMiniSheet> {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: sel
-                          ? const Color(0xFF4CAF50)
+                          ? AppColors.success
                           : Colors.white.withValues(alpha: 0.07),
                       borderRadius: BorderRadius.circular(10),
                     ),

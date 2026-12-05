@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/screens/settings/ai_providers_screen.dart';
 import 'package:in4up_ai/in4up_ai.dart';
@@ -27,6 +28,10 @@ import 'reader_voice_tile.dart';
 import '../engines/tts_engine.dart';
 import '../piper_voice_prefs.dart';
 import '../tts_service.dart';
+import '../vieneu_render/vieneu_render_screen.dart';
+import 'vieneu_speed_panel.dart';
+import 'package:provider/provider.dart' show Provider;
+import '../../../providers/text_provider.dart';
 import '../../../services/saf_model_folder_service.dart';
 import '../tts_settings.dart';
 
@@ -46,7 +51,7 @@ class TtsSettingsSection extends StatefulWidget {
 
   const TtsSettingsSection({
     super.key,
-    this.primaryColor = const Color(0xFF6C63FF),
+    this.primaryColor = AppColors.jade,
   });
 
   @override
@@ -69,6 +74,33 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
   void initState() {
     super.initState();
     AiProviderStore.instance.ensureLoaded();
+  }
+
+  /// PSRC-VIENEU-RENDER: tạo bản đọc cho văn bản đang mở ở tab Đọc. Chưa mở
+  /// văn bản nào ⇒ hướng dẫn nhẹ nhàng thay vì mở màn rỗng.
+  void _openVieneuRender() {
+    TextProvider? provider;
+    try {
+      provider = Provider.of<TextProvider>(context, listen: false);
+    } catch (_) {
+      provider = null; // màn cài đặt mở ngoài cây Provider (test/desktop)
+    }
+    if (provider == null || provider.lines.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            context.uiText('Mở một văn bản ở tab Đọc trước, rồi bấm «Tạo bản đọc».'),
+          ),
+        ),
+      );
+      return;
+    }
+    openVieneuRenderScreen(
+      context,
+      text: provider.lines.map((line) => line.content).join('\n'),
+      title: provider.currentDocument?.title,
+    );
   }
 
   bool _isLegacyHiddenEngine(TtsEngineInfo engine) {
@@ -200,6 +232,10 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
                 children: [
                   // Keep the voice control above the long model setup section.
                   const _VieneuVoicePicker(),
+                  const SizedBox(height: 10),
+                  // PSRC-VIENEU-SPEED / ADR-0083: tốc độ tạo giọng THẬT của
+                  // máy này + lối vào «Tạo bản đọc» (render trước rồi nghe).
+                  VieneuSpeedPanel(onCreateRendering: _openVieneuRender),
                   const SizedBox(height: 14),
                   _AppleSubDisclosureBar(
                     tapKey: const Key('tts-sub-vieneu-model'),
@@ -424,7 +460,7 @@ class _AppleInsetCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.borderSubtle),
       ),
@@ -467,7 +503,7 @@ class _ActiveRoutingSummaryCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [
             accentColor.withValues(alpha: 0.16),
-            AppColors.surfaceElevated,
+            AppSurfaceTone.elevated,
           ],
         ),
         borderRadius: BorderRadius.circular(16),
@@ -642,7 +678,7 @@ class _AppleDisclosureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: open
@@ -1532,7 +1568,7 @@ class _PiperVoicePickerState extends State<_PiperVoicePicker> {
                       _langLabel(entry.key),
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF80CBC4),
+                        color: AppColors.success,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1543,7 +1579,7 @@ class _PiperVoicePickerState extends State<_PiperVoicePicker> {
                         value: v.name,
                         groupValue: _selected[entry.key] ??
                             (entry.value.length == 1 ? v.name : null),
-                        activeColor: const Color(0xFF80CBC4),
+                        activeColor: AppColors.success,
                         title: Text(
                           v.name,
                           style: const TextStyle(
@@ -1851,7 +1887,7 @@ class _EdgeVoicePickerState extends State<EdgeVoicePicker> {
                     // `items` — giọng ghim có thể đến từ danh mục LIVE (đã
                     // fetch mạng) mà catalog offline không có.
                     value: pinnedInCatalog == null ? null : _pinnedVoice,
-                    dropdownColor: AppColors.surfaceModal,
+                    dropdownColor: AppSurfaceTone.modal,
                     underline: const SizedBox.shrink(),
                     style: const TextStyle(fontSize: 11.5, color: Colors.white),
                     items: [
@@ -3156,7 +3192,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           title: const Text('Không đọc được thư mục giọng',
               style: TextStyle(fontSize: 14)),
           content: Text('$e', style: const TextStyle(fontSize: 11)),
@@ -3209,7 +3245,7 @@ class _VieneuVoicePickerState extends State<_VieneuVoicePicker> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: const Text('Vì sao giọng không hiện?', style: TextStyle(fontSize: 14)),
         content: SingleChildScrollView(
           child: SelectableText(

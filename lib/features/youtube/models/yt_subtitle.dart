@@ -10,7 +10,8 @@
 // `uiText()` trong widget.
 
 import 'package:flutter/material.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 // ─── Word knowledge state ─────────────────────────────────
 enum WordState { unknown, known, learning, ignored }
 
@@ -37,15 +38,15 @@ class LrWord {
   Color get typeColor {
     switch (type) {
       case 'verb':
-        return const Color(0xFF4CAF50); // xanh lá
+        return AppColors.success; // xanh lá
       case 'noun':
-        return const Color(0xFFFF9800); // cam
+        return AppColors.warning; // cam
       case 'proper':
-        return const Color(0xFF9C27B0); // tím
+        return TabPalette.forMode(TabPalette.listen, 2); // tím
       case 'adj':
-        return const Color(0xFF2196F3); // xanh
+        return TabPalette.listen.color; // xanh
       case 'adv':
-        return const Color(0xFFFFCA28); // vàng
+        return AppColors.warning; // vàng
       case 'prep':
       case 'conj':
         return const Color(0xFF78909C); // xám
@@ -58,7 +59,7 @@ class LrWord {
       case 'num':
         return const Color(0xFFE91E63); // hồng
       case 'intj':
-        return const Color(0xFFFF5722); // cam đỏ
+        return AppColors.danger; // cam đỏ
       default:
         return Colors.white;
     }

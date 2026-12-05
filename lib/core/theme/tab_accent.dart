@@ -49,6 +49,20 @@ class TabAccentScope extends InheritedWidget {
   static Color surfaceTintOf(BuildContext context) =>
       maybeOf(context) ?? AppColors.jade;
 
+  /// GLASS-TAB-001 — màu tab đã pha 45% jade.
+  ///
+  /// Đây là màu dùng cho **vân gương, quầng sáng, tay nắm** — những chỗ mà
+  /// nếu dùng màu tab thuần thì bề mặt mất "chất Sara", còn nếu dùng jade
+  /// thuần thì 5 tab lại giống hệt nhau. Pha 45% là điểm cân bằng, khoá bằng
+  /// test ΔH trong `test/theme/glass_tab_harmony_test.dart`.
+  ///
+  /// Không thuộc tab nào (bề mặt toàn cục) ⇒ jade thuần, không pha.
+  static Color glowTintOf(BuildContext context) {
+    final accent = maybeOf(context);
+    if (accent == null) return AppColors.jade;
+    return Color.alphaBlend(AppColors.jade.withValues(alpha: 0.45), accent);
+  }
+
   @override
   bool updateShouldNotify(TabAccentScope oldWidget) =>
       oldWidget.accent != accent;

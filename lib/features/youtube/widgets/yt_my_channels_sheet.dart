@@ -6,12 +6,16 @@
 // danh sách subscription không phải dán từng cái.
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 
+import '../../curated/models/curated_item.dart';
+import '../../curated/services/curated_feed.dart';
+import '../../curated/ui/curated_settings_sheet.dart';
 import '../models/yt_channel.dart';
 import '../services/yt_channel_resolver.dart';
 import '../services/yt_channel_store.dart';
@@ -24,7 +28,7 @@ Future<void> showYtMyChannelsSheet(BuildContext context) {
   return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
@@ -49,10 +53,18 @@ class _YtMyChannelsSheetState extends State<_YtMyChannelsSheet> {
   void initState() {
     super.initState();
     _reload();
+    // CURATED-001: kênh/playlist quản trị đề xuất — tự cập nhật khi có mạng.
+    CuratedFeed.instance.addListener(_onCuratedChanged);
+    CuratedFeed.instance.ensureFresh();
+  }
+
+  void _onCuratedChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    CuratedFeed.instance.removeListener(_onCuratedChanged);
     _ctrl.dispose();
     super.dispose();
   }
@@ -188,16 +200,140 @@ class _YtMyChannelsSheetState extends State<_YtMyChannelsSheet> {
     _snack('Đã bỏ theo dõi');
   }
 
-  Future<void> _openChannel(YtChannel c) async {
+  Future<void> _openChannel(YtChannel c, {String? playlistId}) async {
     await showAppGlassModalSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (_) => _ChannelVideosSheet(channel: c),
+      builder: (_) => _ChannelVideosSheet(channel: c, playlistId: playlistId),
     );
+  }
+
+  // ─── CURATED-001: Đề xuất từ quản trị ─────────────────────────
+
+  Future<void> _openCurated(CuratedItem item) async {
+    await CuratedFeed.instance.markSeen(item.id);
+    if (!mounted) return;
+    await _openChannel(
+      YtChannel(id: item.ytId, title: item.title, handle: item.ytHandle),
+      playlistId: item.kind == CuratedKind.ytPlaylist ? item.ytId : null,
+    );
+  }
+
+  /// Theo dõi = bản sao vào "Kênh của tôi" — còn nguyên dù admin xoá đề xuất.
+  Future<void> _followCurated(CuratedItem item) async {
+    final isNew = await YtChannelStore.instance.add(YtChannel(
+      id: item.ytId,
+      title: item.title,
+      handle: item.ytHandle.isEmpty ? null : item.ytHandle,
+    ));
+    await _reload();
+    if (!mounted) return;
+    _snack(
+      isNew
+          ? context
+              .uiText('Đã thêm kênh "{value0}"')
+              .replaceAll('{value0}', item.title)
+          : 'Kênh này đã có trong danh sách',
+      color: isNew ? const Color(0xFF2E7D32) : null,
+    );
+  }
+
+  Future<void> _hideCurated(CuratedItem item) async {
+    await CuratedFeed.instance.hide(item.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(
+        context.uiText('Đã ẩn "{value0}"').replaceAll('{value0}', item.title),
+      ),
+      behavior: SnackBarBehavior.floating,
+      action: SnackBarAction(
+        label: context.uiText('Hoàn tác'),
+        onPressed: () => CuratedFeed.instance.restore(item.id),
+      ),
+    ));
+  }
+
+  List<Widget> _curatedTiles() {
+    final feed = CuratedFeed.instance;
+    final items = [...feed.ytChannels, ...feed.ytPlaylists];
+    if (items.isEmpty) return const <Widget>[];
+    final newCount =
+        feed.newCount(const [CuratedKind.ytChannel, CuratedKind.ytPlaylist]);
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 4),
+        child: Row(
+          children: [
+            const Icon(Icons.campaign_outlined,
+                size: 18, color: Color(0xFF53D6BD)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                newCount > 0
+                    ? context
+                        .uiText('Đề xuất từ quản trị · {value0} mới')
+                        .replaceAll('{value0}', '$newCount')
+                    : context.uiText('Đề xuất từ quản trị'),
+                style: const TextStyle(
+                    fontSize: 13.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ),
+      for (final item in items)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            item.kind == CuratedKind.ytPlaylist
+                ? Icons.playlist_play_rounded
+                : Icons.subscriptions_outlined,
+            color: const Color(0xFF53D6BD),
+            size: 22,
+          ),
+          title: Text(
+            item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            [
+              if (feed.isNew(item.id)) context.uiText('Mới'),
+              context.uiText(curatedKindLabel(item.kind)),
+              if (item.description.isNotEmpty) item.description,
+            ].join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Colors.grey[500], fontSize: 11),
+          ),
+          onTap: () => _openCurated(item),
+          trailing: PopupMenuButton<String>(
+            tooltip: context.uiText('Tác vụ đề xuất'),
+            icon: const Icon(Icons.more_vert, size: 20),
+            onSelected: (v) {
+              if (v == 'follow') _followCurated(item);
+              if (v == 'hide') _hideCurated(item);
+            },
+            itemBuilder: (_) => [
+              if (item.kind == CuratedKind.ytChannel)
+                PopupMenuItem(
+                  value: 'follow',
+                  child: Text(context.uiText('Theo dõi (thêm vào Kênh của tôi)')),
+                ),
+              PopupMenuItem(
+                value: 'hide',
+                child: Text(context.uiText('Ẩn đề xuất này')),
+              ),
+            ],
+          ),
+        ),
+      const Divider(height: 20, color: Colors.white10),
+    ];
   }
 
   @override
@@ -237,6 +373,17 @@ class _YtMyChannelsSheetState extends State<_YtMyChannelsSheet> {
                         context.uiText('Kênh của tôi'),
                         style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: context.uiText('Cài đặt đề xuất'),
+                      onPressed: () => showCuratedSettingsSheet(context),
+                      icon: Icon(
+                        Icons.campaign_outlined,
+                        size: 19,
+                        color: CuratedFeed.instance.enabled
+                            ? null
+                            : Colors.white38,
                       ),
                     ),
                     IconButton(
@@ -321,6 +468,64 @@ class _YtMyChannelsSheetState extends State<_YtMyChannelsSheet> {
   }
 
   Widget _buildList(List<YtChannel>? channels) {
+    final curated = _curatedTiles();
+    if (curated.isEmpty) return _buildOwnList(channels);
+    // Có đề xuất: một ListView chung — đề xuất trên, kênh của tôi dưới.
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
+        ...curated,
+        Text(
+          context.uiText('Kênh của tôi'),
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+        ),
+        if (channels == null)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else if (channels.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              context.uiText(
+                  'Chưa theo dõi kênh nào. Dán @handle ở trên, hoặc nhập file OPML từ Google Takeout.'),
+              style: TextStyle(color: Colors.grey[500], fontSize: 12, height: 1.4),
+            ),
+          )
+        else
+          for (final c in channels) _ownChannelTile(c),
+      ],
+    );
+  }
+
+  Widget _ownChannelTile(YtChannel c) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.play_circle_outline,
+            color: Color(0xFF53D6BD), size: 20),
+        title: Text(
+          c.displayTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          c.handle ?? c.id,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: Colors.grey[500], fontSize: 11),
+        ),
+        onTap: () => _openChannel(c),
+        trailing: IconButton(
+          tooltip: context.uiText('Bỏ theo dõi'),
+          onPressed: () => _remove(c),
+          icon: const Icon(Icons.remove_circle_outline,
+              size: 18, color: Colors.redAccent),
+        ),
+      );
+
+  Widget _buildOwnList(List<YtChannel>? channels) {
     if (channels == null) {
       return const Padding(
         padding: EdgeInsets.all(24),
@@ -385,8 +590,11 @@ class _YtMyChannelsSheetState extends State<_YtMyChannelsSheet> {
 
 /// Danh sách video mới nhất của MỘT kênh đã theo dõi.
 class _ChannelVideosSheet extends StatefulWidget {
-  const _ChannelVideosSheet({required this.channel});
+  const _ChannelVideosSheet({required this.channel, this.playlistId});
   final YtChannel channel;
+
+  /// CURATED-001: có giá trị ⇒ liệt kê video của PLAYLIST thay vì kênh.
+  final String? playlistId;
 
   @override
   State<_ChannelVideosSheet> createState() => _ChannelVideosSheetState();
@@ -408,8 +616,13 @@ class _ChannelVideosSheetState extends State<_ChannelVideosSheet> {
       _error = null;
     });
     try {
-      final hits = await YtSearchService.instance
-          .fetchChannelVideos(widget.channel.id, maxResults: 30);
+      final playlistId = widget.playlistId;
+      final hits = playlistId != null
+          ? (await YtSearchService.instance
+                  .fetchPlaylistVideosResult(playlistId, maxResults: 50))
+              .hits
+          : await YtSearchService.instance
+              .fetchChannelVideos(widget.channel.id, maxResults: 30);
       if (!mounted) return;
       setState(() => _hits = hits);
     } catch (e) {
@@ -534,7 +747,10 @@ class _ChannelVideosSheetState extends State<_ChannelVideosSheet> {
                   video: YtExVideo(
                     id: h.id,
                     title: h.title,
-                    channelId: widget.channel.id,
+                    // Playlist gồm video của nhiều kênh ⇒ lấy kênh của video.
+                    channelId: widget.playlistId != null && h.channelId.isNotEmpty
+                        ? h.channelId
+                        : widget.channel.id,
                     channelTitle: h.channel.isEmpty
                         ? widget.channel.displayTitle
                         : h.channel,

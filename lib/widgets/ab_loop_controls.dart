@@ -12,7 +12,7 @@ import '../providers/player_provider.dart';
 import '../screens/understand_mode/understand_provider.dart';
 import 'loop_gap_label.dart';
 import 'save_segment_dialog.dart';
-
+import '../core/theme/app_colors.dart';
 class ABLoopControls extends StatelessWidget {
   final bool showModeIndicator;
   final bool compact;
@@ -77,20 +77,20 @@ class ABLoopControls extends StatelessWidget {
 
   Color _getBackgroundColor(PlayerProvider player) {
     if (player.isWaitingGap) {
-      return Color(0xFFFF9800).withValues(alpha: 0.15); // Đang chờ gap
+      return AppColors.warning.withValues(alpha: 0.15); // Đang chờ gap
     }
     if (player.isLooping) {
-      return Color(0xFF4CAF50).withValues(alpha: 0.15); // Đang loop
+      return AppColors.success.withValues(alpha: 0.15); // Đang loop
     }
     return Colors.white.withValues(alpha: 0.05); // Mặc định
   }
 
   Color _getBorderColor(PlayerProvider player) {
     if (player.isWaitingGap) {
-      return Color(0xFFFF9800).withValues(alpha: 0.5);
+      return AppColors.warning.withValues(alpha: 0.5);
     }
     if (player.isLooping) {
-      return Color(0xFF4CAF50).withValues(alpha: 0.5);
+      return AppColors.success.withValues(alpha: 0.5);
     }
     return Colors.transparent;
   }
@@ -142,11 +142,11 @@ class _ModeIndicator extends StatelessWidget {
   Color _getModeColor() {
     switch (player.currentMode) {
       case VipMode.buddhism:
-        return const Color(0xFFFFB300); // Amber
+        return AppColors.warning; // Amber
       case VipMode.english:
-        return const Color(0xFF2196F3); // Blue
+        return AppColors.jade; // Blue
       case VipMode.music:
-        return const Color(0xFF9C27B0); // Purple
+        return AppColors.jade; // Purple
     }
   }
 
@@ -213,11 +213,11 @@ class _ModeButton extends StatelessWidget {
   Color _getModeColor() {
     switch (mode) {
       case VipMode.buddhism:
-        return const Color(0xFFFFB300);
+        return AppColors.warning;
       case VipMode.english:
-        return const Color(0xFF2196F3);
+        return AppColors.jade;
       case VipMode.music:
-        return const Color(0xFF9C27B0);
+        return AppColors.jade;
     }
   }
 
@@ -293,10 +293,10 @@ class _LoopHeader extends StatelessWidget {
 
   Color _getStatusColor() {
     if (player.isWaitingGap) {
-      return const Color(0xFFFF9800);
+      return AppColors.warning;
     }
     if (player.isLooping) {
-      return const Color(0xFF4CAF50);
+      return AppColors.success;
     }
     return Colors.grey;
   }
@@ -360,10 +360,10 @@ class _AnimatedLoopIconState extends State<_AnimatedLoopIcon>
   Widget build(BuildContext context) {
     return RotationTransition(
       turns: _controller,
-      child: const Icon(
+      child: Icon(
         Icons.loop,
         size: 18,
-        color: Color(0xFF4CAF50),
+        color: AppColors.success,
       ),
     );
   }
@@ -397,10 +397,10 @@ class _AnimatedPauseIconState extends State<_AnimatedPauseIcon>
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: _controller,
-      child: const Icon(
+      child: Icon(
         Icons.pause_circle,
         size: 18,
-        color: Color(0xFFFF9800),
+        color: AppColors.warning,
       ),
     );
   }
@@ -430,7 +430,7 @@ class _MainControls extends StatelessWidget {
               player.clearLoop();
             }
           },
-          color: const Color(0xFF4CAF50),
+          color: AppColors.success,
         ),
 
         // Center content
@@ -448,7 +448,7 @@ class _MainControls extends StatelessWidget {
               player.seek(player.loopEnd!);
             }
           },
-          color: const Color(0xFFF44336),
+          color: AppColors.danger,
         ),
       ],
     );
@@ -505,15 +505,15 @@ class _LoopProgressIndicator extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: player.isWaitingGap
-                  ? [const Color(0xFFFF9800), const Color(0xFFFF5722)]
-                  : [const Color(0xFF6C63FF), const Color(0xFF5B52CC)],
+                  ? [AppColors.warning, AppColors.danger]
+                  : [AppColors.jade, const Color(0xFF5B52CC)],
             ),
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
                 color: (player.isWaitingGap
-                        ? const Color(0xFFFF9800)
-                        : const Color(0xFF6C63FF))
+                        ? AppColors.warning
+                        : AppColors.jade)
                     .withValues(alpha: 0.4),
                 blurRadius: 8,
                 spreadRadius: 1,
@@ -555,8 +555,8 @@ class _LoopProgressIndicator extends StatelessWidget {
                 backgroundColor: Colors.white.withValues(alpha: 0.2),
                 valueColor: AlwaysStoppedAnimation<Color>(
                   player.isWaitingGap
-                      ? const Color(0xFFFF9800)
-                      : const Color(0xFF4CAF50),
+                      ? AppColors.warning
+                      : AppColors.success,
                 ),
                 minHeight: 4,
               ),
@@ -591,14 +591,14 @@ class _ExtendedControls extends StatelessWidget {
           _ActionButton(
             icon: Icons.skip_next,
             label: 'Bỏ qua',
-            color: const Color(0xFFFF9800),
+            color: AppColors.warning,
             onTap: () => player.toggleLoopPause(),
           )
         else
           _ActionButton(
             icon: Icons.fast_forward,
             label: 'Loop tiếp',
-            color: const Color(0xFF6C63FF),
+            color: AppColors.jade,
             onTap: () => player.skipToNextLoop(),
           ),
 
@@ -636,7 +636,7 @@ class _ExtendedControls extends StatelessWidget {
                 hasLyrics: hasLyrics,
                 alignsWithLines: aligns,
               ),
-              color: const Color(0xFF26C6DA),
+              color: AppColors.jade,
               onTap: () => _advanceToNextSentence(context, player),
             );
           },
@@ -646,7 +646,7 @@ class _ExtendedControls extends StatelessWidget {
         _ActionButton(
           icon: Icons.bookmark_add,
           label: 'Lưu',
-          color: const Color(0xFFFFB300),
+          color: AppColors.warning,
           onTap: () {
             showAppGlassModalSheet(
               context: context,
@@ -666,7 +666,7 @@ class _ExtendedControls extends StatelessWidget {
         _ActionButton(
           icon: Icons.content_cut,
           label: 'Xuất đoạn',
-          color: const Color(0xFF26C6DA),
+          color: AppColors.jade,
           onTap: () async {
             final player = context.read<PlayerProvider>();
             if (!player.hasCompletedLoop) {
@@ -690,7 +690,7 @@ class _ExtendedControls extends StatelessWidget {
         _ActionButton(
           icon: Icons.close,
           label: 'Xóa',
-          color: const Color(0xFFF44336),
+          color: AppColors.danger,
           onTap: () => player.clearLoop(),
         ),
       ],
@@ -812,7 +812,7 @@ class _GapDurationSlider extends StatelessWidget {
                 Icons.hourglass_empty,
                 size: 16,
                 color: player.gapDuration > 0
-                    ? const Color(0xFFFF9800)
+                    ? AppColors.warning
                     : Colors.grey,
               ),
               const SizedBox(width: 8),
@@ -829,7 +829,7 @@ class _GapDurationSlider extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: player.gapDuration > 0
-                      ? Color(0xFFFF9800).withValues(alpha: 0.2)
+                      ? AppColors.warning.withValues(alpha: 0.2)
                       : Colors.white.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -839,7 +839,7 @@ class _GapDurationSlider extends StatelessWidget {
                       : 'Tắt',
                   style: TextStyle(
                     color: player.gapDuration > 0
-                        ? const Color(0xFFFF9800)
+                        ? AppColors.warning
                         : Colors.grey,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -853,10 +853,10 @@ class _GapDurationSlider extends StatelessWidget {
           // Slider
           SliderTheme(
             data: SliderThemeData(
-              activeTrackColor: const Color(0xFFFF9800),
+              activeTrackColor: AppColors.warning,
               inactiveTrackColor: Colors.white.withValues(alpha: 0.2),
-              thumbColor: const Color(0xFFFF9800),
-              overlayColor: Color(0xFFFF9800).withValues(alpha: 0.2),
+              thumbColor: AppColors.warning,
+              overlayColor: AppColors.warning.withValues(alpha: 0.2),
               trackHeight: 4,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
             ),
@@ -892,18 +892,18 @@ class _GapDurationSlider extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: isActive
-                        ? Color(0xFFFF9800).withValues(alpha: 0.3)
+                        ? AppColors.warning.withValues(alpha: 0.3)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color:
-                          isActive ? const Color(0xFFFF9800) : Colors.white24,
+                          isActive ? AppColors.warning : Colors.white24,
                     ),
                   ),
                   child: Text(
                     seconds == 0 ? 'Tắt' : formatGapDurationLabel(seconds),
                     style: TextStyle(
-                      color: isActive ? const Color(0xFFFF9800) : Colors.grey,
+                      color: isActive ? AppColors.warning : Colors.grey,
                       fontSize: 11,
                       fontWeight:
                           isActive ? FontWeight.bold : FontWeight.normal,
@@ -938,17 +938,17 @@ class _ModeTip extends StatelessWidget {
       case VipMode.buddhism:
         tip = '💡 Khoảng lặng giúp suy ngẫm, thấm nhuần lời dạy';
         icon = Icons.self_improvement;
-        color = const Color(0xFFFFB300);
+        color = AppColors.warning;
         break;
       case VipMode.english:
         tip = '💡 Khoảng lặng để bạn lặp lại theo (Shadowing)';
         icon = Icons.record_voice_over;
-        color = const Color(0xFF2196F3);
+        color = AppColors.jade;
         break;
       case VipMode.music:
         tip = '💡 Khoảng lặng tạo nhịp thở giữa các đoạn';
         icon = Icons.music_note;
-        color = const Color(0xFF9C27B0);
+        color = AppColors.jade;
         break;
     }
 
@@ -1117,7 +1117,7 @@ class ABLoopControlsCompact extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: player.isLooping
-                ? Color(0xFF4CAF50).withValues(alpha: 0.2)
+                ? AppColors.success.withValues(alpha: 0.2)
                 : Colors.white.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(20),
           ),
@@ -1128,7 +1128,7 @@ class ABLoopControlsCompact extends StatelessWidget {
               _CompactPoint(
                 label: 'A',
                 isActive: player.loopStart != null,
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
               ),
 
               // Progress or arrow
@@ -1154,7 +1154,7 @@ class ABLoopControlsCompact extends StatelessWidget {
               _CompactPoint(
                 label: 'B',
                 isActive: player.loopEnd != null,
-                color: const Color(0xFFF44336),
+                color: AppColors.danger,
               ),
 
               // Clear button

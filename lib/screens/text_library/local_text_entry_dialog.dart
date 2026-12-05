@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -132,7 +133,7 @@ class _LocalTextEntryDialogState extends State<LocalTextEntryDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Form(
@@ -156,12 +157,12 @@ class _LocalTextEntryDialogState extends State<LocalTextEntryDialog> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF26C6DA).withValues(alpha: 0.15),
+                        color: AppColors.jade.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.edit_note,
-                        color: Color(0xFF26C6DA),
+                        color: AppColors.jade,
                         size: 20,
                       ),
                     ),
@@ -280,7 +281,7 @@ class _LocalTextEntryDialogState extends State<LocalTextEntryDialog> {
                         SwitchListTile.adaptive(
                           value: _uploadToCloud,
                           onChanged: (value) => setState(() => _uploadToCloud = value),
-                          activeColor: const Color(0xFF2196F3),
+                          activeColor: AppColors.jade,
                           contentPadding: EdgeInsets.zero,
                           title: const Text(
                             'Đồng thời lưu lên cloud',
@@ -351,7 +352,7 @@ class _LocalTextEntryDialogState extends State<LocalTextEntryDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF26C6DA)),
+        borderSide: const BorderSide(color: AppColors.jade),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     );

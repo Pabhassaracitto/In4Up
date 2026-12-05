@@ -23,15 +23,113 @@ import 'mascot_intent_registry.dart';
 import 'mascot_prompts.dart';
 import 'mascot_reply_parser.dart';
 import 'mascot_tutor.dart';
+import 'mascot_dharma_guard.dart';
 import 'mascot_voice_loop.dart';
 import 'shell_action_hub.dart';
 import 'mascot_action_policy.dart';
+import 'mascot_pdf_request.dart';
+import 'mascot_live_document.dart';
+import 'mascot_source_study.dart';
 
 /// Controller phiên chat Sara — ChangeNotifier cho sheet lắng nghe.
 class MascotController extends ChangeNotifier {
   MascotController({required AiServiceFacade facade}) : _facade = facade;
 
   final AiServiceFacade _facade;
+  MascotDharmaReceipt? _dharmaReceipt;
+  MascotDharmaReceipt? get dharmaReceipt => _dharmaReceipt;
+  bool _dharmaScope = false;
+
+  /// Explicit reader capability: no LLM, no action parsing, no auto speech.
+  void consultDharma(MascotDharmaSource source) {
+    cancelActions();
+    _pendingTutorBlock = null;
+    _lastHelpAnswer = null;
+    _lastExecution = null;
+    _lastExecutionError = null;
+    _dharmaScope = true;
+    _pendingCitation = null;
+    _dharmaReceipt = MascotDharmaReceipt.consult(source);
+    notifyListeners();
+  }
+
+  void endDharmaConsultation({bool notify = true}) {
+    _dharmaReceipt = null;
+    _dharmaScope = false;
+    if (notify) notifyListeners();
+  }
+
+  MascotLiveDocument? _liveDocument;
+  MascotLiveDocument? get liveDocument => _liveDocument;
+  MascotDocumentResult? _documentResult;
+  MascotDocumentResult? get documentResult => _documentResult;
+
+  void beginDocumentSession(MascotContextData data, MascotLiveDocument document) {
+    beginSession(data);
+    _liveDocument = document;
+  }
+
+  void endDocumentSession(MascotLiveDocument document) {
+    if (!identical(_liveDocument, document)) return;
+    cancelActions();
+    _citationHosts.removeWhere((_, host) => identical(host, document));
+    _liveDocument?.dispose();
+    _liveDocument = null;
+  }
+
+  Future<void> _executeDocument(MascotDocumentCommand command, int epoch) async {
+    bool current() => !_disposed && epoch == _actionEpoch;
+    final action = MascotIntentRegistry.byId('pdf_reader')!;
+    _actionBusy = true;
+    _lastExecution = MascotActionExecution.outcome(action, MascotActionStatus.waiting);
+    notifyListeners();
+    final host = _liveDocument;
+    final result = host == null
+        ? const MascotDocumentResult(MascotActionStatus.unsupported)
+        : await host.execute(command, isCurrent: current);
+    if (!current()) return;
+    _actionBusy = false;
+    _documentResult = result;
+    _lastExecution = MascotActionExecution.outcome(action, result.status);
+    notifyListeners();
+  }
+
+  final Map<String, MascotSourceCitation> _replyCitations = {};
+  final Map<String, MascotLiveDocument> _citationHosts = {};
+  MascotSourceCitation? citationFor(String replyId) => _replyCitations[replyId];
+  MascotSourceCitation? _pendingCitation;
+
+  Future<void> explainDocumentSelection() async {
+    final host = _liveDocument;
+    final selection = host?.selection;
+    if (host == null || !host.hasStudySelection || selection == null) return;
+    final citation = MascotSourceCitation.fromSelection(host.title, selection);
+    queueTutorBlock(buildMascotTutorExplainBlock(word: citation.excerpt,
+      sourceTitle: '${truncateAtSentenceBoundary(citation.title, 120)} · ${citation.context.pageIndexHint! + 1}'));
+    _pendingCitation = citation;
+    await send('Explain only the attached excerpt in its source context. Distinguish interpretation from quotation.');
+  }
+
+  bool canRevealReplySource(String replyId) =>
+      identical(_citationHosts[replyId], _liveDocument) &&
+      (_liveDocument?.hasStudySelection ?? false) && _liveDocument?.revealSource != null;
+
+  Future<bool> revealReplySource(String replyId) async {
+    final host = _citationHosts[replyId];
+    final selection = host?.selection;
+    if (host == null || selection == null || !identical(host, _liveDocument)) return false;
+    final epoch = _actionEpoch;
+    return host.reveal(selection, isCurrent: () => !_disposed &&
+      epoch == _actionEpoch && identical(host, _liveDocument));
+  }
+
+  Future<MascotActionStatus> saveStudyWord(MascotLiveDocument host, String word,
+      bool Function() isCurrent) {
+    final epoch = _actionEpoch;
+    return host.saveReviewedWord(word, isCurrent: () => !_disposed &&
+      epoch == _actionEpoch && identical(host, _liveDocument) && isCurrent());
+  }
+
   int _actionEpoch = 0;
   bool _disposed = false;
   MascotActionExecution? _lastExecution;
@@ -46,6 +144,8 @@ class MascotController extends ChangeNotifier {
           'Không thực hiện được thao tác. Hãy kiểm tra rồi thử lại.');
 
   void cancelActions() {
+    _liveDocument?.cancelPending();
+    _documentResult = null;
     _actionEpoch++;
     _pendingAction = null;
     _actionBusy = false;
@@ -59,14 +159,15 @@ class MascotController extends ChangeNotifier {
     await _executeAction(action, _actionEpoch);
   }
 
-  Future<void> _executeAction(MascotActionDef action, int epoch) async {
+  Future<void> _executeAction(MascotActionDef action, int epoch,
+      {MascotPdfRequest? pdfRequest}) async {
     bool current() => !_disposed && epoch == _actionEpoch;
     if (!current()) return;
     _actionBusy = true;
     _lastExecution = MascotActionExecution.outcome(action, MascotActionStatus.waiting);
     notifyListeners();
     try {
-      final result = await ShellActionHub.instance.execute(action, isCurrent: current);
+      final result = await ShellActionHub.instance.execute(action, isCurrent: current, pdfRequest: pdfRequest);
       if (!current()) return;
       _lastExecution = result;
       _lastExecutedAction = result.executed ? action : null;
@@ -130,6 +231,7 @@ class MascotController extends ChangeNotifier {
   String? _pendingTutorBlock;
 
   void queueTutorBlock(String block) {
+    _pendingCitation = null;
     _pendingTutorBlock = block.trim().isEmpty ? null : block.trim();
   }
 
@@ -144,11 +246,18 @@ class MascotController extends ChangeNotifier {
   /// khi mở sheet (thu thập từ provider THẬT, không hardcode).
   void beginSession(MascotContextData data) {
     cancelActions();
+    _liveDocument?.dispose();
+    _liveDocument = null;
+    _pendingCitation = null;
+    _pendingTutorBlock = null;
+    _citationHosts.clear();
     _lastExecution = null;
     _lastExecutedAction = null;
     _lastExecutionError = null;
     _lastHelpAnswer = null;
     _sessionContext = data;
+    _dharmaReceipt = null;
+    _dharmaScope = false;
     notifyListeners();
   }
 
@@ -157,6 +266,8 @@ class MascotController extends ChangeNotifier {
   Future<void> send(String message) async {
     final text = message.trim();
     if (text.isEmpty || _disposed) return;
+    _liveDocument?.cancelPending();
+    _documentResult = null;
     final epoch = ++_actionEpoch;
     _pendingAction = null;
     _lastExecution = null;
@@ -166,10 +277,21 @@ class MascotController extends ChangeNotifier {
     _lastExecutedAction = null;
     _lastExecutionError = null;
     _lastHelpAnswer = null; // MASCOT-008: reset mỗi lượt — không stale
+    _dharmaReceipt = null;
     notifyListeners();
 
     // Explicit, exact commands use the same host without waiting for a model.
     // Tutor source blocks must be consumed only by the tutor, not as commands.
+    final documentCommand = _pendingTutorBlock == null ? MascotDocumentCommand.parse(text) : null;
+    if (documentCommand != null) {
+      await _executeDocument(documentCommand, epoch);
+      return;
+    }
+    final pdfRequest = _pendingTutorBlock == null ? MascotPdfRequest.parse(text) : null;
+    if (pdfRequest != null) {
+      await _executeAction(MascotIntentRegistry.byId('pdf_reader')!, epoch, pdfRequest: pdfRequest);
+      return;
+    }
     final direct = _pendingTutorBlock == null ? MascotActionPolicy.direct(text) : null;
     if (direct != null) {
       await _executeAction(direct, epoch);
@@ -187,8 +309,22 @@ class MascotController extends ChangeNotifier {
       return;
     }
 
+    // Bounded Dharma flow fails closed before any streaming model output can
+    // reach shared history. Previous evidence is never reused as a new answer.
+    if (_dharmaScope || isMascotDharmaQuestion(text)) {
+      _pendingTutorBlock = null;
+      _pendingCitation = null;
+      _dharmaScope = true;
+      _dharmaReceipt = MascotDharmaReceipt.consult(null);
+      notifyListeners();
+      return;
+    }
+
     final context = _sessionContext;
     final tutorBlock = takePendingTutorBlock();
+    final citation = _pendingCitation;
+    final citationHost = _liveDocument;
+    _pendingCitation = null;
     final oneShot = context == null
         ? buildMascotDefaultSystemPrompt()
         : tutorBlock == null
@@ -212,6 +348,16 @@ class MascotController extends ChangeNotifier {
       _lastParsedReply = null;
       notifyListeners();
       return;
+    }
+    if (citation != null && oneShot.contains(citation.excerpt) && citationHost != null && identical(citationHost, _liveDocument) && citationHost.isAlive) {
+      _replyCitations[reply!.id] = citation;
+      _citationHosts[reply!.id] = citationHost;
+      // Bounded ephemeral provenance; never infer citations for restored history.
+      if (_replyCitations.length > 40) {
+        final oldest = _replyCitations.keys.first;
+        _replyCitations.remove(oldest);
+        _citationHosts.remove(oldest);
+      }
     }
     final parsed = parseMascotReply(reply!.text);
     _lastParsedReply = parsed;
@@ -243,7 +389,13 @@ class MascotController extends ChangeNotifier {
   /// hợp đồng "một bộ não").
   Future<void> clear() async {
     cancelActions();
+    _pendingCitation = null;
+    _replyCitations.clear();
+    _citationHosts.clear();
     _lastExecution = null;
+    _pendingTutorBlock = null;
+    _dharmaReceipt = null;
+    _dharmaScope = false;
     await _facade.clearChat();
     if (_disposed) return;
     _lastParsedReply = null;
@@ -255,6 +407,8 @@ class MascotController extends ChangeNotifier {
   @override
   void dispose() {
     cancelActions();
+    _liveDocument?.dispose();
+    _liveDocument = null;
     _disposed = true;
     super.dispose();
   }

@@ -5,10 +5,11 @@
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../services/pronunciation_diff.dart';
+import '../../../core/theme/app_colors.dart';
 
 const Color kDiffCorrect = Color(0xFF66BB6A);
-const Color kDiffNear = Color(0xFFFFB300);
-const Color kDiffWrong = Color(0xFFEF5350);
+const Color kDiffNear = AppColors.warning;
+const Color kDiffWrong = AppColors.danger;
 const Color kDiffMissing = Color(0xFF94A3B8);
 
 Color scoreColorFor(double score) {

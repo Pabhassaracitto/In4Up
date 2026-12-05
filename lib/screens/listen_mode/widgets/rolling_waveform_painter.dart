@@ -4,12 +4,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../controllers/rolling_waveform_controller.dart';
 import '../../../models/waveform_data.dart';
-
-const kSpeakerColors = <int, Color>{
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
+final kSpeakerColors = <int, Color>{
   0: Color(0xFFECEFF1),
-  1: Color(0xFF6C63FF),
-  2: Color(0xFF4CAF50),
-  3: Color(0xFFFF9800),
+  1: TabPalette.listen.color,
+  2: AppColors.success,
+  3: AppColors.warning,
   4: Color(0xFFE91E63),
 };
 
@@ -29,16 +30,16 @@ class RollingWaveformPainter extends CustomPainter {
 
   // Cached paints
   final _playheadPaint = Paint()
-    ..color = const Color(0xFF6C63FF)
+    ..color = TabPalette.listen.color
     ..strokeWidth = 2.0
     ..style = PaintingStyle.stroke;
 
   final _loopFillPaint = Paint()
-    ..color = const Color(0xFF6C63FF).withValues(alpha: 0.15)
+    ..color = TabPalette.listen.color.withValues(alpha: 0.15)
     ..style = PaintingStyle.fill;
 
   final _loopBorderPaint = Paint()
-    ..color = const Color(0xFF6C63FF).withValues(alpha: 0.6)
+    ..color = TabPalette.listen.color.withValues(alpha: 0.6)
     ..strokeWidth = 1.0
     ..style = PaintingStyle.stroke;
 
@@ -172,7 +173,7 @@ class RollingWaveformPainter extends CustomPainter {
         barColor = (kSpeakerColors[sid] ?? kSpeakerColors[1]!)
             .withOpacity(isPlayed ? 0.85 : 0.28);
       } else {
-        barColor = const Color(0xFF6C63FF).withOpacity(isPlayed ? 0.85 : 0.25);
+        barColor = TabPalette.listen.color.withOpacity(isPlayed ? 0.85 : 0.25);
       }
 
       canvas.drawRRect(
@@ -244,7 +245,7 @@ class RollingWaveformPainter extends CustomPainter {
     canvas.drawPath(
       tri,
       Paint()
-        ..color = const Color(0xFF6C63FF)
+        ..color = TabPalette.listen.color
         ..style = PaintingStyle.fill,
     );
   }

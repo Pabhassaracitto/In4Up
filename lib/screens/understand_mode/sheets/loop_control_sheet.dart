@@ -2,12 +2,13 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/providers/player_provider.dart';
 
 void showLoopControlSheet(BuildContext context, PlayerProvider player) {
   showAppGlassModalSheet(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -30,12 +31,12 @@ void showLoopControlSheet(BuildContext context, PlayerProvider player) {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Color(0xFF4CAF50).withValues(alpha: 0.1),
+              color: AppColors.success.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                const Icon(Icons.timer, color: Color(0xFF4CAF50)),
+                Icon(Icons.timer, color: AppColors.success),
                 const SizedBox(width: 8),
                 Text(
                   context.uiText('A: ${_formatDuration(player.loopStart!)}'),
@@ -50,7 +51,7 @@ void showLoopControlSheet(BuildContext context, PlayerProvider player) {
                 Text(
                   _formatDuration(player.loopEnd! - player.loopStart!),
                   style: const TextStyle(
-                    color: Color(0xFF4CAF50),
+                    color: AppColors.success,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -79,7 +80,7 @@ void showLoopControlSheet(BuildContext context, PlayerProvider player) {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4CAF50),
+                    backgroundColor: AppColors.success,
                   ),
                   child: const Text('Xong'),
                 ),

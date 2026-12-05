@@ -10,6 +10,7 @@
 // `YtReadAloudController`. Nhờ vậy đóng bảng vẫn đọc tiếp được.
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'package:flutter/material.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 
@@ -43,7 +44,7 @@ Future<YtReadAloudSheetResult?> showYtReadAloudSheet(
   return showAppGlassModalSheet<YtReadAloudSheetResult>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),

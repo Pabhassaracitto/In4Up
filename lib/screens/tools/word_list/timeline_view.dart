@@ -1,11 +1,12 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/vocabulary_type.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class TimelineView extends StatelessWidget {
   const TimelineView({super.key});
 
@@ -20,9 +21,9 @@ class TimelineView extends StatelessWidget {
         }
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: const Text('Timeline',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
             leading: IconButton(
@@ -60,9 +61,9 @@ class TimelineView extends StatelessWidget {
 
   Widget _buildEmpty() {
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: const Text('Timeline'),
       ),
       body: Center(
@@ -135,13 +136,13 @@ class _DateGroup extends StatelessWidget {
                   height: 12,
                   decoration: BoxDecoration(
                     color: isFirst
-                        ? const Color(0xFF6C63FF)
-                        : Color(0xFF6C63FF).withValues(alpha: 0.4),
+                        ? TabPalette.read.color
+                        : TabPalette.read.color.withValues(alpha: 0.4),
                     shape: BoxShape.circle,
                     boxShadow: isFirst
                         ? [
                             BoxShadow(
-                                color: const Color(0xFF6C63FF)
+                                color: TabPalette.read.color
                                     .withValues(alpha: 0.4),
                                 blurRadius: 8)
                           ]
@@ -176,7 +177,7 @@ class _DateGroup extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Color(0xFF6C63FF).withValues(alpha: 0.15),
+                        color: TabPalette.read.color.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(context.uiText('+${entries.length}'),
@@ -238,7 +239,7 @@ class _TimelineEntry extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: isReencounter
-              ? Color(0xFFFFB300).withValues(alpha: 0.2)
+              ? AppColors.warning.withValues(alpha: 0.2)
               : Colors.white.withValues(alpha: 0.05),
         ),
       ),
@@ -289,12 +290,12 @@ class _TimelineEntry extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: Color(0xFFFFB300).withValues(alpha: 0.15),
+                color: AppColors.warning.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(context.uiText('Gặp lần $encounterCount!'),
                   style: const TextStyle(
-                      color: Color(0xFFFFB300),
+                      color: AppColors.warning,
                       fontSize: 11,
                       fontWeight: FontWeight.w600)),
             ),

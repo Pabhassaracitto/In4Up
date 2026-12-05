@@ -16,12 +16,13 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../../../features/translation/role_swap_controls.dart';
 import '../../../features/tts/widgets/auto_split_section.dart';
 import '../../../providers/text_provider.dart';
-
+import '../../../core/theme/tab_palette.dart';
 void showAutoSplitSheet(BuildContext context) {
   final tp = context.read<TextProvider>();
   if (tp.rolesSwapped) toggleReadRoleSwap(context);
@@ -30,7 +31,7 @@ void showAutoSplitSheet(BuildContext context) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   showAppGlassModalSheet<void>(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -47,7 +48,7 @@ void showAutoSplitSheet(BuildContext context) {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: AutoSplitSection(
               currentText: tp.fullText,
-              primaryColor: const Color(0xFF6C63FF),
+              primaryColor: TabPalette.read.color,
               onApply: (lines) {
                 final message = sheetContext
                     .uiText('Đã tách thành ${lines.length} dòng');

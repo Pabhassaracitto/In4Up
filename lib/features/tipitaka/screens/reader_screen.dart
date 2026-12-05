@@ -1,8 +1,19 @@
 import 'dart:async';
 
+import '../../learn_by_heart/screens/active_recall_screen.dart';
+import '../../mascot/mascot_controller.dart';
+import '../../mascot/mascot_bubble_visibility.dart';
+import '../../mascot/mascot_intent_registry.dart';
+import '../../mascot/shell_action_hub.dart';
+import '../../../screens/ai_chat/ai_chat_screen.dart';
+import '../../mascot/mascot_context_builder.dart';
+import '../../mascot/mascot_dharma_guard.dart';
+import '../../mascot/widgets/mascot_chat_sheet.dart';
+
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
@@ -256,7 +267,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         languageOptions.contains(language) ? language : 'pi';
     showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
@@ -666,7 +677,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
   Future<void> _openSettings() async {
     await showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -823,11 +834,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(context.uiText('Hiện màu độ khó từ Pāli')),
+                      title: Text(context.uiText('Hiện màu độ khó mọi ngôn ngữ')),
                       subtitle: Text(
-                        context.uiText(
-                          'Nhấn vào một từ Pāli để đánh giá dễ/khó.',
-                        ),
+                        context.uiText('Nhấn vào một từ (Pāli/bản dịch/English) để đánh giá — đồng bộ tab Đọc và wordlist.'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       value: _appearance.wordDifficultyEnabled,
@@ -1145,7 +1154,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
       final isWord = !selectedText.trim().contains(RegExp(r'\s'));
       final action = await showAppGlassModalSheet<String>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
         context: context,
         showDragHandle: true,
         builder: (context) => SafeArea(
@@ -1310,11 +1319,109 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     );
   }
 
-  Future<void> _learnWholeSegment(TipitakaSegment segment) async {
+  bool _openingRecall = false;
+
+  Future<void> _consultSegment(TipitakaSegment segment) async {
     try {
+      final language = _showPrimaryTranslation
+          ? _segmentTranslationLanguage(segment)
+          : 'pi';
+      final raw = language == 'pi'
+          ? segment.canonicalPaliText
+          : segment.translationFor(language);
+      final text = raw.trim();
+      if (text.isEmpty) return;
+      final capture = await const TipitakaWorklistService().capture(
+        book: _worklistBook,
+        segment: segment,
+        selectedText: text,
+        startOffset: raw.indexOf(text),
+        endOffset: raw.indexOf(text) + text.length,
+        translationLanguage: language == 'pi'
+            ? _segmentTranslationLanguage(segment)
+            : language,
+      );
+      if (!mounted) return;
+      context.read<MascotController>().beginSession(MascotContextData(
+        surface: 'Tipiṭaka',
+        documentTitle: widget.bookName,
+      ));
+      await showMascotChatSheet(
+        context,
+        initialDharmaSource: MascotDharmaSource(
+          title: widget.bookName.isEmpty ? widget.bookCode : widget.bookName,
+          anchor: capture.anchor,
+          snapshot: capture.snapshot,
+        ),
+        onOpenPalette: () {
+          final action = MascotIntentRegistry.byId('mascot_palette')!;
+          unawaited(ShellActionHub.instance.execute(action));
+        },
+        onOpenFullChat: () {
+          if (!mounted) return;
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const AiChatScreen(),
+          ));
+        },
+        onHideBubble: () =>
+            unawaited(MascotBubbleVisibility.instance.setVisible(false)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(context.uiText(
+            'Chưa mở được nguồn để cùng tra. Hãy thử lại.')),
+      ));
+    }
+  }
+
+  Future<void> _learnWholeSegment(TipitakaSegment segment) async {
+    if (_openingRecall) return;
+    _openingRecall = true;
+    try {
+      final languages = <String>{
+        if (segment.canonicalPaliText.trim().isNotEmpty) 'pi',
+        for (final code in ['vi', 'en', 'my', 'th', ...segment.translations.keys])
+          if (code != 'pi' && segment.translationFor(code).trim().isNotEmpty) code,
+      };
+      if (languages.isEmpty) return;
+      final preferred = _showPrimaryTranslation
+          ? _segmentTranslationLanguage(segment) : 'pi';
+      final ordered = languages.toList()
+        ..sort((a, b) {
+          if (a == b) return 0;
+          if (a == preferred) return -1;
+          if (b == preferred) return 1;
+          return a.compareTo(b);
+        });
+      final language = ordered.length == 1 ? ordered.single
+          : await showAppGlassModalSheet<String>(
+              context: context,
+              showDragHandle: true,
+              builder: (sheetContext) => SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(context.uiText('Chọn ngôn ngữ để ôn ngay')),
+                    ),
+                    for (final code in ordered)
+                      ListTile(
+                        title: Text(code.toUpperCase()),
+                        onTap: () => Navigator.pop(sheetContext, code),
+                      ),
+                  ]),
+                ),
+              ),
+            );
+      if (language == null || !mounted) return;
+      await _stopTts();
+      if (!mounted) return;
       final index = _segments.indexWhere((item) => item.id == segment.id);
-      await const TipitakaLearnByHeartService().savePassage(
+      final item = await const TipitakaLearnByHeartService().savePassage(
         provider: context.read<LearnByHeartProvider>(),
+        studyLanguage: language,
         book: _worklistBook,
         segment: segment,
         bookName: widget.bookName.trim().isEmpty
@@ -1327,14 +1434,16 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             : '',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.uiText('Đã thêm đoạn vào Học thuộc lòng.'))),
-      );
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ActiveRecallScreen(item: item),
+      ));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.uiText('Không thể thêm vào Học thuộc lòng: $error'))),
       );
+    } finally {
+      _openingRecall = false;
     }
   }
 
@@ -1535,6 +1644,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
               _clearKaraoke();
               return;
             }
+            // TPI-LEARN-002 F8 — barrier: chờ cụm này phát XONG rồi mới
+            // speak cụm kế; nếu không, lệnh sau cắt âm lệnh trước (lướt cụm).
+            await _tts.awaitLineFinished();
           }
         } else {
           // TPI-LEARN-002 F6 (mặc định) — đọc TRỌN chunk một lượt, TTS trơn
@@ -1552,6 +1664,11 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             _clearKaraoke();
             return;
           }
+          // TPI-LEARN-002 F8 — barrier: `speak()` trả về khi âm mới BẮT ĐẦU
+          // phát (play() bất đồng bộ). Phải chờ chunk này hết hẳn rồi mới
+          // speak chunk kế (Pāli → bản dịch → EN) — nếu không bị cắt giữa
+          // chừng, "chưa đọc hết đoạn đã nhảy sang câu khác".
+          await _tts.awaitLineFinished();
         }
       }
       if (generation != _globalTtsGeneration) return;
@@ -1701,6 +1818,9 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
             matchVoiceLanguage: true,
           );
           if (_tts.playbackUnavailable) return;
+          // TPI-LEARN-002 F8 — barrier: chờ từ này đọc xong rồi mới lặp/từ
+          // kế (không thì các lần speak cắt nhau).
+          await _tts.awaitLineFinished();
           if (i < level.repeatCount - 1) {
             await Future.delayed(const Duration(milliseconds: 500));
           }
@@ -1738,7 +1858,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     if (!mounted) return;
     final selected = await showAppGlassModalSheet<TipitakaSegment>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -1834,7 +1954,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
     final index = _worklistBook.catalogIndex;
     showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -2155,6 +2275,7 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
         onPaliSelection: _onPaliSelection,
         onSaveSegment: _saveWholeSegment,
         onLearnSegment: _learnWholeSegment,
+        onConsultSegment: _consultSegment,
         wordStore: _appearance.wordDifficultyEnabled
             ? TipitakaWordDifficultyStore.instance
             : null,
@@ -2404,6 +2525,7 @@ class _SectionBlock extends StatelessWidget {
       onPaliSelection;
   final Future<void> Function(TipitakaSegment segment)? onSaveSegment;
   final Future<void> Function(TipitakaSegment segment)? onLearnSegment;
+  final Future<void> Function(TipitakaSegment segment)? onConsultSegment;
   final TipitakaWordDifficultyStore? wordStore;
   final bool fadeKnownWords;
   final void Function(String word, String language)? onRateWord;
@@ -2429,6 +2551,7 @@ class _SectionBlock extends StatelessWidget {
     this.onPaliSelection,
     this.onSaveSegment,
     this.onLearnSegment,
+    this.onConsultSegment,
     this.wordStore,
     this.fadeKnownWords = false,
     this.onRateWord,
@@ -2521,6 +2644,7 @@ class _SectionBlock extends StatelessWidget {
             onSpeakSegment: onSpeakSegment,
             onSaveSegment: onSaveSegment,
             onLearnSegment: onLearnSegment,
+            onConsultSegment: onConsultSegment,
             onEditHighlight: onEditHighlight,
             onShareSegment: onShareSegment,
           ),
@@ -2543,6 +2667,9 @@ class _SectionBlock extends StatelessWidget {
                   : (selection) => onPaliSelection!(segment, selection),
             ),
           ],
+          // TPI-LEARN-002 F8 — wordStore cho MỌI khối (bản dịch/EN như Pāli):
+          // màu độ khó đã chấm ở tab Đọc/wordlist hiện ra khi bật cài đặt,
+          // và chạm từ trong khối này chấm được tại chỗ (F7 đã nối onRateWord).
           if (visibleTranslation) ...[
             const SizedBox(height: 12),
             _TextBlock(
@@ -2553,6 +2680,8 @@ class _SectionBlock extends StatelessWidget {
               fontSize: 16 * fontScale,
               color: scheme.onSurface,
               tinted: true,
+              wordStore: wordStore,
+              fadeKnownWords: fadeKnownWords,
               karaoke: karaokeOnTranslation ? activeKaraoke : null,
               language: translation.language ?? primaryLanguage,
               onRateWord: onRateWord,
@@ -2566,6 +2695,8 @@ class _SectionBlock extends StatelessWidget {
               fontSize: 16 * fontScale,
               color: scheme.onSurface,
               tinted: true,
+              wordStore: wordStore,
+              fadeKnownWords: fadeKnownWords,
               karaoke: karaokeOnEnglish ? activeKaraoke : null,
               language: 'en',
               onRateWord: onRateWord,
@@ -2591,7 +2722,7 @@ class _SectionBlock extends StatelessWidget {
                     label: Text(context.uiText('Chú thích dị bản')),
                     onPressed: () => showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
                       context: context,
                       showDragHandle: true,
                       builder: (context) => SafeArea(
@@ -2640,6 +2771,7 @@ class _SegmentMetaBar extends StatelessWidget {
   final Future<void> Function(TipitakaSegment segment)? onSpeakSegment;
   final Future<void> Function(TipitakaSegment segment)? onSaveSegment;
   final Future<void> Function(TipitakaSegment segment)? onLearnSegment;
+  final Future<void> Function(TipitakaSegment segment)? onConsultSegment;
   final Future<void> Function(TipitakaSegment segment)? onEditHighlight;
   final Future<void> Function(TipitakaSegment segment)? onShareSegment;
 
@@ -2650,6 +2782,7 @@ class _SegmentMetaBar extends StatelessWidget {
     this.onSpeakSegment,
     this.onSaveSegment,
     this.onLearnSegment,
+    this.onConsultSegment,
     this.onEditHighlight,
     this.onShareSegment,
   });
@@ -2662,6 +2795,12 @@ class _SegmentMetaBar extends StatelessWidget {
         final compact = constraints.maxWidth < 430;
         final tight = constraints.maxWidth < 330;
         final menuItems = <PopupMenuEntry<String>>[
+          if (onConsultSegment != null)
+            PopupMenuItem<String>(
+              value: 'consult',
+              child: _menuRow(context, Icons.eco_outlined,
+                  context.uiText('Cùng Sara tra đoạn này')),
+            ),
           if (tight && onSpeakSegment != null)
             PopupMenuItem<String>(
               value: 'speak',
@@ -2706,11 +2845,11 @@ class _SegmentMetaBar extends StatelessWidget {
               child: _menuRow(
                 context,
                 Icons.school_outlined,
-                context.uiText('Học thuộc đoạn này'),
+                context.uiText('Ôn đoạn này ngay'),
               ),
             ),
         ];
-        final useOverflowMenu = tight ||
+        final useOverflowMenu = onConsultSegment != null || tight ||
             (compact && (onSaveSegment != null || onLearnSegment != null ||
                 onEditHighlight != null || onShareSegment != null));
         return Row(
@@ -2776,7 +2915,9 @@ class _SegmentMetaBar extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
                 onSelected: (value) {
-                  if (value == 'speak') {
+                  if (value == 'consult') {
+                    onConsultSegment?.call(segment);
+                  } else if (value == 'speak') {
                     onSpeakSegment?.call(segment);
                   } else if (value == 'save') {
                     onSaveSegment?.call(segment);
@@ -2817,7 +2958,7 @@ class _SegmentMetaBar extends StatelessWidget {
                 ),
               if (onLearnSegment != null)
                 IconButton(
-                  tooltip: context.uiText('Học thuộc đoạn này'),
+                  tooltip: context.uiText('Ôn đoạn này ngay'),
                   visualDensity: VisualDensity.compact,
                   color: scheme.onSurfaceVariant,
                   onPressed: () => onLearnSegment!(segment),
@@ -2850,7 +2991,7 @@ Color _highlightColor(String value) => switch (value) {
       'green' => const Color(0xFF81C784),
       'blue' => const Color(0xFF64B5F6),
       'pink' => const Color(0xFFF48FB1),
-      _ => const Color(0xFFFFD54F),
+      _ => AppColors.warning,
     };
 
 String _highlightColorLabel(String value) => switch (value) {

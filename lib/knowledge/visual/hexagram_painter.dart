@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../models/learning_state.dart' show SkillDimension;
 import 'mastery_geometry.dart';
+import '../../core/theme/app_colors.dart';
 
 /// Painter vẽ hexagram mastery cho 1 từ.
 class HexagramPainter extends CustomPainter {
@@ -38,7 +39,7 @@ class HexagramPainter extends CustomPainter {
     this.showGaps = true,
     this.inputColor = const Color(0xFF42A5F5),
     this.outputColor = const Color(0xFF66BB6A),
-    this.gapColor = const Color(0xFFFFD54F),
+    this.gapColor = AppColors.warning,
     this.dotRadius = 5.0,
     this.labels = const ['1', '2', '3', '4', '5', '6'],
   });

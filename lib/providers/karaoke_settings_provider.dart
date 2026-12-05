@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
+import '../core/theme/app_colors.dart';
 /// Shared by Listen and Understand; the existing contextual list remains the
 /// default for installations without a stored preference.
 enum KaraokeDisplayMode { context, currentLineOnly }
@@ -35,7 +35,7 @@ class KaraokeStyle {
     this.inactiveFontSize = 13.5,
     this.activeColor = Colors.white,
     this.inactiveColor = const Color(0xFF8A8A9E),
-    this.highlightBackground = const Color(0xFF6C63FF),
+    this.highlightBackground = AppColors.jade,
     this.textAlign = TextAlign.center,
     // Phím tương thích kiểu cũ: `KaraokeStyle(showTranslation: true)` của
     // test/code cũ → translationVisibility = clear, false → hidden.

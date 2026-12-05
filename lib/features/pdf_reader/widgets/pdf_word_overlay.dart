@@ -9,6 +9,7 @@ import '../../../features/grammar/services/grammar_style_mapper.dart';
 import '../../../models/color_mode.dart';
 import '../models/pdf_word_info.dart';
 import '../services/pdf_geometry.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// CustomPaint overlay vẽ highlight màu từng từ lên PDF page.
 class PdfWordOverlay extends StatelessWidget {
@@ -218,7 +219,7 @@ class _WordHighlightPainter extends CustomPainter {
           canvas.drawRRect(
             RRect.fromRectAndRadius(screenRect.inflate(1), const Radius.circular(3)),
             Paint()
-              ..color = const Color(0xFF4CAF50).withValues(alpha: 0.45)
+              ..color = AppColors.success.withValues(alpha: 0.45)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1,
           );
@@ -253,7 +254,7 @@ class _WordHighlightPainter extends CustomPainter {
             const Radius.circular(3),
           ),
           Paint()
-            ..color = const Color(0xFFFFEB3B).withValues(alpha: 0.6)
+            ..color = AppColors.warning.withValues(alpha: 0.6)
             ..style = PaintingStyle.fill,
         );
         canvas.drawRRect(
@@ -262,7 +263,7 @@ class _WordHighlightPainter extends CustomPainter {
             const Radius.circular(3),
           ),
           Paint()
-            ..color = const Color(0xFFFFEB3B)
+            ..color = AppColors.warning
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5,
         );
@@ -309,9 +310,9 @@ class _WordHighlightPainter extends CustomPainter {
   void _drawTtsCue(Canvas canvas) {
     if (ttsCueRects.isEmpty) return;
     final fill = Paint()
-      ..color = const Color(0xFFFFEB3B).withValues(alpha: 0.16);
+      ..color = AppColors.warning.withValues(alpha: 0.16);
     final line = Paint()
-      ..color = const Color(0xFFFFEB3B).withValues(alpha: 0.85)
+      ..color = AppColors.warning.withValues(alpha: 0.85)
       ..strokeWidth = 1.6
       ..style = PaintingStyle.stroke;
     for (final rect in ttsCueRects) {

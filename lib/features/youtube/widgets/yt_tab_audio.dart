@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' show AudioOnlyStreamInfo;
@@ -16,7 +17,7 @@ import '../models/yt_video.dart';
 import '../services/yt_downloader.dart';
 import 'yt_media_library_sheet.dart';
 import 'yt_video_card.dart';
-
+import '../../../core/theme/tab_palette.dart';
 enum _DlState { idle, fetchingQualities, fetching, downloading, done, failed }
 
 class YtTabAudio extends StatefulWidget {
@@ -109,7 +110,7 @@ class _YtTabAudioState extends State<YtTabAudio>
   void _showQualitySheet() {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -312,7 +313,7 @@ class _YtTabAudioState extends State<YtTabAudio>
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 13, color: Color(0xFF2196F3)),
+          Icon(Icons.info_outline, size: 13, color: TabPalette.listen.color),
           const SizedBox(width: 6),
           Text(
             context.uiText(label),
@@ -360,7 +361,7 @@ class _YtTabAudioState extends State<YtTabAudio>
                     icon: const Icon(Icons.high_quality, size: 16),
                     label: const Text('Chọn chất lượng'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6C63FF),
+                      backgroundColor: TabPalette.listen.color,
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
@@ -373,14 +374,14 @@ class _YtTabAudioState extends State<YtTabAudio>
         );
 
       case _DlState.fetchingQualities:
-        return const Center(
+        return Center(
           child: Padding(
             padding: EdgeInsets.all(16),
             child: Column(
               children: [
                 CircularProgressIndicator(
                     valueColor:
-                        AlwaysStoppedAnimation(Color(0xFF6C63FF))),
+                        AlwaysStoppedAnimation(TabPalette.listen.color)),
                 SizedBox(height: 8),
                 Text('Đang lấy danh sách chất lượng...',
                     style: TextStyle(color: Colors.grey, fontSize: 12)),
@@ -390,14 +391,14 @@ class _YtTabAudioState extends State<YtTabAudio>
         );
 
       case _DlState.fetching:
-        return const Center(
+        return Center(
           child: Padding(
             padding: EdgeInsets.all(16),
             child: Column(
               children: [
                 CircularProgressIndicator(
                     valueColor:
-                        AlwaysStoppedAnimation(Color(0xFF6C63FF))),
+                        AlwaysStoppedAnimation(TabPalette.listen.color)),
                 SizedBox(height: 8),
                 Text('Đang chuẩn bị...',
                     style: TextStyle(color: Colors.grey)),
@@ -415,7 +416,7 @@ class _YtTabAudioState extends State<YtTabAudio>
                 value: _dlProgress,
                 backgroundColor: Colors.white12,
                 valueColor:
-                    const AlwaysStoppedAnimation(Color(0xFF6C63FF)),
+                    AlwaysStoppedAnimation(TabPalette.listen.color),
                 minHeight: 8,
               ),
             ),
@@ -427,8 +428,8 @@ class _YtTabAudioState extends State<YtTabAudio>
                     style:
                         const TextStyle(color: Colors.grey, fontSize: 12)),
                 Text(context.uiText('${(_dlProgress * 100).toStringAsFixed(0)}%'),
-                    style: const TextStyle(
-                        color: Color(0xFF6C63FF),
+                    style: TextStyle(
+                        color: TabPalette.listen.color,
                         fontSize: 12,
                         fontWeight: FontWeight.bold)),
               ],
@@ -454,15 +455,15 @@ class _YtTabAudioState extends State<YtTabAudio>
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Color(0xFF4CAF50).withValues(alpha: 0.12),
+                color: AppColors.success.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                    color: Color(0xFF4CAF50).withValues(alpha: 0.3)),
+                    color: AppColors.success.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle,
-                      color: Color(0xFF4CAF50), size: 24),
+                  Icon(Icons.check_circle,
+                      color: AppColors.success, size: 24),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -470,7 +471,7 @@ class _YtTabAudioState extends State<YtTabAudio>
                       children: [
                         const Text('Tải xong! Đang phát...',
                             style: TextStyle(
-                                color: Color(0xFF4CAF50),
+                                color: AppColors.success,
                                 fontWeight: FontWeight.bold)),
                         if (_savedQuality.isNotEmpty)
                           Text(context.uiText('Chất lượng: $_savedQuality'),
@@ -525,7 +526,7 @@ class _YtTabAudioState extends State<YtTabAudio>
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4CAF50),
+                      backgroundColor: AppColors.success,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
                     ),
@@ -568,7 +569,7 @@ class _YtTabAudioState extends State<YtTabAudio>
         child: Column(
           children: [
             CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation(Color(0xFFFF0000))),
+                valueColor: AlwaysStoppedAnimation(AppColors.danger)),
             SizedBox(height: 12),
             Text('Đang lấy thông tin...',
                 style: TextStyle(color: Colors.white70)),
@@ -627,10 +628,10 @@ class _QualityBadge extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: Color(0xFF6C63FF).withValues(alpha: 0.15),
+          color: TabPalette.listen.color.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-              color: Color(0xFF6C63FF).withValues(alpha: 0.4)),
+              color: TabPalette.listen.color.withValues(alpha: 0.4)),
         ),
         child: Text(_label,
             style: const TextStyle(
@@ -704,12 +705,12 @@ class _QualitySheet extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? Color(0xFF6C63FF).withValues(alpha: 0.2)
+                      ? TabPalette.listen.color.withValues(alpha: 0.2)
                       : Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(12),
                   border: isSelected
                       ? Border.all(
-                          color: Color(0xFF6C63FF).withValues(alpha: 0.5))
+                          color: TabPalette.listen.color.withValues(alpha: 0.5))
                       : Border.all(
                           color: Colors.white.withValues(alpha: 0.08)),
                 ),
@@ -796,12 +797,12 @@ class _QualitySheet extends StatelessWidget {
                         horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? Color(0xFF6C63FF).withValues(alpha: 0.2)
+                          ? TabPalette.listen.color.withValues(alpha: 0.2)
                           : Colors.white.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isSelected
-                            ? Color(0xFF6C63FF).withValues(alpha: 0.5)
+                            ? TabPalette.listen.color.withValues(alpha: 0.5)
                             : Colors.white.withValues(alpha: 0.08),
                       ),
                     ),

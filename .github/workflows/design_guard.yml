@@ -1,0 +1,179 @@
+name: Design guard
+
+# Vì sao workflow này tồn tại
+# ─────────────────────────────────────────────────────────────────────────────
+# Bảng màu 5 tab + bảng phụ ba bậc (GLASS-TAB) được bảo vệ bởi design_lint và
+# các script sinh. Nhưng trước workflow này, KHÔNG cổng nào chạy trong CI:
+# `grep -r design_lint .github/workflows/` ra rỗng. Nghĩa là một nhánh khác viết
+# lại `#6C63FF` hay thêm hex lam lạc vào vẫn merge được, và bảng màu trôi dần.
+#
+# Tầng máy móc: mọi PR đụng `lib/**` hoặc file theme phải qua cổng này. Không
+# phụ thuộc việc agent có nhớ đọc tài liệu hay không.
+#
+# Lưu ý: chỉ cần python3 — không cần Flutter SDK. Chạy ~2 giây.
+
+on:
+  push:
+    paths:
+      - 'lib/**'
+      - 'test/theme/**'
+      - 'tool/design_lint.py'
+      - 'tool/design_lint_baseline.json'
+      - 'tool/gen_tab_palette.py'
+      - 'tool/gen_design_preview.py'
+      - 'tool/refresh_readme_stats.py'
+      - 'tool/migrate_tab_colors.py'
+      - 'docs/design/**'
+      - 'docs/skills/design-tokens/**'
+      - 'README.md'
+      - 'README.vi.md'
+      - '.github/workflows/design_guard.yml'
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'test/theme/**'
+      - 'tool/design_lint.py'
+      - 'tool/design_lint_baseline.json'
+      - 'tool/gen_tab_palette.py'
+      - 'tool/gen_design_preview.py'
+      - 'tool/refresh_readme_stats.py'
+      - 'tool/migrate_tab_colors.py'
+      - 'docs/design/**'
+      - 'docs/skills/design-tokens/**'
+      - 'README.md'
+      - 'README.vi.md'
+      - '.github/workflows/design_guard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-guard-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Bảng màu & token
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # ── Cổng 1: lint màu / token / import / lỗi const biên dịch ────────────
+      # design_lint fail (exit 1) khi:
+      #   · có chỗ "màu gào" vượt baseline (ratchet — đã dọn 130/766)
+      #   · có cặp màu không đạt tương phản
+      #   · có file dùng TabPalette/AppColors mà không import token
+      #   · có `const` bọc TabPalette.x.color (lỗi BIÊN DỊCH ở 6 dạng)
+      #   · symbol màu không tồn tại
+      - name: design_lint — màu, token, import, const
+        run: |
+          set +e
+          python3 tool/design_lint.py > design_lint.log 2>&1
+          code=$?
+          cat design_lint.log
+          if [ "$code" -ne 0 ]; then
+            {
+              echo "### ✗ design_lint đỏ"
+              echo ""
+              echo "Bảng màu đã bị chạm. Đọc \`docs/skills/design-tokens/SKILL.md\`"
+              echo "quy tắc #7 (bốn cơ chế trỗi) trước khi sửa."
+              echo ""
+              echo '```'
+              grep -E '^[✗]' design_lint.log | head -20
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          fi
+
+      # ── Cổng 2: bảng tab sinh ra phải khớp code ────────────────────────────
+      - name: gen_tab_palette --check
+        run: python3 tool/gen_tab_palette.py --check
+
+      # ── Cổng 3: preview thiết kế phải khớp code ────────────────────────────
+      # Nếu preview cũ, người thiết kế nhìn màu SAI so với app thật.
+      - name: gen_design_preview --check
+        run: python3 tool/gen_design_preview.py --check
+
+      # ── Cổng 4: số liệu README phải khớp ──────────────────────────────────
+      - name: README stats --check
+        run: python3 tool/refresh_readme_stats.py --check
+
+      # ── Cổng 5: chạy thẳng hai test hoà sắc (không cần Flutter) ────────────
+      # Hai test này là Dart, chạy được bằng flutter test; ở đây ta kiểm tra
+      # chúng TỒN TẠI và không bị ai xoá/vô hiệu — chạy thật nằm ở job
+      # `flutter-theme-tests` bên dưới.
+      - name: Hai test bảo vệ bảng màu còn nguyên vẹn
+        run: |
+          set -e
+          for f in test/theme/tab_harmony_no_shout_test.dart \
+                   test/theme/glass_tab_harmony_test.dart \
+                   test/theme/design_tokens_test.dart \
+                   test/theme/background_darkness_test.dart; do
+            if [ ! -f "$f" ]; then
+              echo "::error title=Thiếu test bảo vệ màu::$f đã bị xoá — bảng màu mất phòng vệ"
+              exit 1
+            fi
+            # test rỗng hoặc bị comment hết cũng là mất phòng vệ
+            if [ "$(grep -c 'test(' "$f")" -lt 1 ]; then
+              echo "::error title=Test bảo vệ màu rỗng::$f không còn test() nào"
+              exit 1
+            fi
+            echo "✓ $f — $(grep -c 'test(' "$f") test"
+          done
+
+  flutter-theme-tests:
+    # Chạy THẬT ba test bảo vệ màu. Tách job riêng để nó không bị chôn trong
+    # matrix 30+ file test của listen_queue_tests.yml — ở đó một test theme đỏ
+    # trông giống "test nghe nhạc flaky" và người ta rerun cho qua.
+    name: Test hoà sắc (flutter)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          # PHẢI pin đúng bản repo dùng (build.yml + app_analyze.yml +
+          # listen_queue_tests.yml đều 3.44.1). Để trống thì lấy bản mới nhất,
+          # dependency giải ra khác, `flutter pub get` đỏ — đúng lỗi đã gặp ở
+          # lần chạy đầu của workflow này.
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: Test bảo vệ bảng màu
+        run: |
+          set +e
+          flutter test \
+            test/theme/tab_harmony_no_shout_test.dart \
+            test/theme/glass_tab_harmony_test.dart \
+            test/theme/design_tokens_test.dart \
+            test/theme/background_darkness_test.dart \
+            --reporter expanded > theme_test.log 2>&1
+          code=$?
+          tail -80 theme_test.log
+          if [ "$code" -ne 0 ]; then
+            {
+              echo "### ✗ Test hoà sắc đỏ"
+              echo ""
+              echo "Một trong bốn cơ chế trỗi đã tái phát, hoặc một màu phụ đã"
+              echo "rời khỏi dải an toàn. Chi tiết trong log của job này."
+              echo ""
+              echo "Đọc \`docs/skills/design-tokens/SKILL.md\` quy tắc #7 trước khi sửa."
+              echo ""
+              echo '```'
+              grep -E 'Expected:|Actual:|reason|[0-9]+:[0-9]+ \+[0-9]+ -[0-9]+' theme_test.log | head -30
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          fi
+          echo "✓ Cả ba bộ test hoà sắc xanh"

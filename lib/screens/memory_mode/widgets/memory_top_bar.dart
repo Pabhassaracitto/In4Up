@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../widgets/sync_status_badge.dart';
@@ -23,7 +24,7 @@ class MemoryTopBar extends StatelessWidget {
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(color: AppColors.borderSubtle),
         ),
@@ -43,7 +44,7 @@ class MemoryTopBar extends StatelessWidget {
                   _ReviewChip(
                     icon: Icons.water_drop,
                     label: 'SRS',
-                    color: const Color(0xFF4CAF50),
+                    color: AppColors.success,
                     count: stats.dueToday,
                     onTap: () {
                       HapticFeedback.mediumImpact();
@@ -54,7 +55,7 @@ class MemoryTopBar extends StatelessWidget {
                   _ReviewChip(
                     icon: Icons.local_fire_department,
                     label: 'Ôn nhanh',
-                    color: const Color(0xFFFF9800),
+                    color: AppColors.warning,
                     onTap: () {
                       HapticFeedback.mediumImpact();
                       controller.startReview(
@@ -67,7 +68,7 @@ class MemoryTopBar extends StatelessWidget {
                   _ReviewChip(
                     icon: Icons.warning_amber,
                     label: 'Khó',
-                    color: const Color(0xFFF44336),
+                    color: AppColors.danger,
                     onTap: () {
                       HapticFeedback.mediumImpact();
                       controller.startReview(mode: ReviewMode.difficult);
@@ -154,7 +155,7 @@ class MemoryTopBar extends StatelessWidget {
   void _showSortMenu(BuildContext context, MemoryController controller) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -179,18 +180,18 @@ class MemoryTopBar extends StatelessWidget {
               return ListTile(
                 leading: Icon(
                   _sortIcon(mode),
-                  color: isSelected ? const Color(0xFF4CAF50) : Colors.grey,
+                  color: isSelected ? AppColors.success : Colors.grey,
                 ),
                 title: Text(
                   _sortLabel(mode),
                   style: TextStyle(
                     color:
-                        isSelected ? const Color(0xFF4CAF50) : Colors.white70,
+                        isSelected ? AppColors.success : Colors.white70,
                   ),
                 ),
                 trailing: isSelected
-                    ? const Icon(Icons.check,
-                        color: Color(0xFF4CAF50), size: 20)
+                    ? Icon(Icons.check,
+                        color: AppColors.success, size: 20)
                     : null,
                 onTap: () {
                   controller.setSortMode(mode);
@@ -303,14 +304,14 @@ class _ToggleBtn extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: isSelected
-                  ? const Color(0xFF4CAF50).withValues(alpha: 0.2)
+                  ? AppColors.success.withValues(alpha: 0.2)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Icon(
               icon,
               size: 16,
-              color: isSelected ? const Color(0xFF4CAF50) : Colors.grey,
+              color: isSelected ? AppColors.success : Colors.grey,
             ),
           ),
         ),
@@ -346,12 +347,12 @@ class _TopBarIconBtn extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: active
-                  ? const Color(0xFF4CAF50).withValues(alpha: 0.20)
+                  ? AppColors.success.withValues(alpha: 0.20)
                   : Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
               border: active
                   ? Border.all(
-                      color: const Color(0xFF4CAF50).withValues(alpha: 0.45),
+                      color: AppColors.success.withValues(alpha: 0.45),
                     )
                   : null,
             ),

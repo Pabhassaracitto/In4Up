@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:provider/provider.dart';
 import '../../memory_mode/controllers/memory_controller.dart';
@@ -20,10 +21,10 @@ class MemoryGardenCard extends StatelessWidget {
         return AppleGlassSurface(
           layer: AppGlassLayer.card,
           solidColor: Color.alphaBlend(
-            const Color(0xFF4CAF50).withValues(alpha: 0.10),
-            AppColors.glassCard,
+            AppColors.success.withValues(alpha: 0.10),
+            AppSurfaceTone.glassCard,
           ),
-          accentTint: const Color(0xFF4CAF50),
+          accentTint: AppColors.success,
           glassAlpha: 0.86,
           padding: const EdgeInsets.all(20),
           borderRadius: BorderRadius.circular(24),
@@ -90,7 +91,7 @@ class MemoryGardenCard extends StatelessWidget {
                   icon: const Icon(Icons.auto_fix_high),
                   label: Text(context.uiText('TƯỚI NƯỚC (${stats.dueToday} TỪ)')),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4CAF50),
+                    backgroundColor: AppColors.success,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),

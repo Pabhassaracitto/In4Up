@@ -1,4 +1,5 @@
 import 'package:in4up/core/language/localized_material.dart';
+import '../core/theme/app_colors.dart';
 
 /// ═══════════════════════════════════════════════════════════════
 ///  SKILL SLIDERS
@@ -83,7 +84,7 @@ class _SkillSlidersState extends State<SkillSliders> {
         _slider(
           label: context.uiText('🔴 ĐỌC'),
           value: _r,
-          color: const Color(0xFFEF5350),
+          color: AppColors.danger,
           onChanged: (v) {
             setState(() => _r = v);
             widget.onChanged(_u, _l, _r);
@@ -108,7 +109,7 @@ class _SkillSlidersState extends State<SkillSliders> {
           widget.onChanged(_u, _l, _r);
         }),
         const SizedBox(width: 8),
-        _compactSlider(_r, const Color(0xFFEF5350), (v) {
+        _compactSlider(_r, AppColors.danger, (v) {
           setState(() => _r = v);
           widget.onChanged(_u, _l, _r);
         }),
@@ -225,7 +226,7 @@ class _SkillSlidersState extends State<SkillSliders> {
             _r = 0.8;
           });
           widget.onChanged(_u, _l, _r);
-        }, const Color(0xFFEF5350)),
+        }, AppColors.danger),
         _quickBtn('Thành thạo', () {
           setState(() {
             _u = 0.95;
@@ -233,7 +234,7 @@ class _SkillSlidersState extends State<SkillSliders> {
             _r = 0.95;
           });
           widget.onChanged(_u, _l, _r);
-        }, const Color(0xFFFFD54F)),
+        }, AppColors.warning),
       ],
     );
   }

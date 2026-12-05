@@ -39,6 +39,15 @@ void main() {
     expect(keys, ['pic.png', 'p.jpg', 'b.jpeg', 'c.png']);
   });
 
+  test('encoded image references resolve only to safe MDD keys', () {
+    expect(DictImagePolicy.extract('<img src="images/my%20photo.png">'),
+        ['images/my photo.png']);
+    expect(DictImagePolicy.extract('<img src="%2e%2e%2fsecret.png">'), isEmpty);
+    expect(DictImagePolicy.extract('<img src="%252e%252e/a.png">'), isEmpty);
+    expect(DictImagePolicy.extract('<img src="https%3a%2f%2fevil/a.png">'), isEmpty);
+    expect(DictImagePolicy.extract('<img src="broken%xx.png">'), isEmpty);
+  });
+
   test('checks image bytes, dimensions, animation and malformed headers', () {
     final size = DictImagePolicy.inspect(png);
     expect(size?.width, 1);
@@ -63,10 +72,10 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('dict-image-mdd-');
     addTearDown(() => dir.delete(recursive: true));
     final mdd = MdxTestBuilder(mdd: true, utf16: true,
-      entries: {'\\pic.png': String.fromCharCodes(png)}).writeToFile('${dir.path}/dict.mdd');
+      entries: {'\\my pic.png': String.fromCharCodes(png)}).writeToFile('${dir.path}/dict.mdd');
     final info = DictInfo(id: 'd', name: 'd', entryCount: 1, dbPath: '/unused',
       importedAt: DateTime.utc(2026), mddPaths: [mdd]);
-    final keys = DictImagePolicy.extract('<img src="pic.png">');
+    final keys = DictImagePolicy.extract('<img src="my%20pic.png">');
     final results = await MddWorkerPool().startBatch(info, keys,
       maxItemBytes: DictImagePolicy.maxBytes).results;
     expect(results.single, png);

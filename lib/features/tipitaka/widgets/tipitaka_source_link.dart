@@ -9,15 +9,19 @@ import 'package:in4up/models/tipitaka_source_anchor.dart';
 class TipitakaSourceLink extends StatelessWidget {
   final TipitakaSourceAnchor anchor;
   final bool compact;
+  final Future<void> Function()? beforeOpen;
 
   const TipitakaSourceLink({
     super.key,
     required this.anchor,
     this.compact = false,
+    this.beforeOpen,
   });
 
   Future<void> _open(BuildContext context) async {
     try {
+      await beforeOpen?.call();
+      if (!context.mounted) return;
       final location = await const TipitakaSourceResolver().resolve(anchor);
       if (!context.mounted) return;
       if (location == null) {

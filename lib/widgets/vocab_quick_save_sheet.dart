@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
@@ -7,16 +8,23 @@ import '../features/dictionary/services/dictionary_service.dart';
 import '../features/shadowing/services/cmu_dictionary_service.dart';
 import '../services/ipa_resolver.dart';
 import '../services/syntax_highlighter_service.dart';
+import '../services/vocabulary/english_lemma_resolver.dart';
+import '../services/vocabulary/vocab_phrase_analyzer.dart';
+import '../providers/vocabulary_bridge.dart';
+import '../features/grammar/models/phrase_info.dart';
+import 'local_expression_suggestions.dart';
 
 class VocabQuickSaveData {
   final String meaning;
   final String phonetic;
   final String example;
+  final String? canonicalText;
 
   const VocabQuickSaveData({
     required this.meaning,
     required this.phonetic,
     required this.example,
+    this.canonicalText,
   });
 }
 
@@ -31,6 +39,7 @@ class VocabQuickSaveSheet extends StatefulWidget {
   final String phonetic;
   final String example;
   final String sourceContext;
+  final String language;
 
   const VocabQuickSaveSheet({
     super.key,
@@ -39,6 +48,7 @@ class VocabQuickSaveSheet extends StatefulWidget {
     this.phonetic = '',
     this.example = '',
     this.sourceContext = '',
+    this.language = 'en',
   });
 
   static Future<VocabQuickSaveData?> show(
@@ -48,12 +58,13 @@ class VocabQuickSaveSheet extends StatefulWidget {
     String phonetic = '',
     String example = '',
     String sourceContext = '',
+    String language = 'en',
   }) {
     return showAppGlassModalSheet<VocabQuickSaveData>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -65,6 +76,7 @@ class VocabQuickSaveSheet extends StatefulWidget {
           phonetic: phonetic,
           example: example,
           sourceContext: sourceContext,
+          language: language,
         ),
       ),
     );
@@ -75,6 +87,10 @@ class VocabQuickSaveSheet extends StatefulWidget {
 }
 
 class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
+  late final TextEditingController _canonicalCtrl;
+  late String _lastTarget;
+  late final List<String> _lemmaSuggestions;
+  late final PhraseInfo? _phrase;
   late final TextEditingController _meaningCtrl;
   late final TextEditingController _phoneticCtrl;
   late final TextEditingController _exampleCtrl;
@@ -89,10 +105,38 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
         ? widget.example
         : widget.sourceContext;
     _exampleCtrl = TextEditingController(text: example);
+    _phrase = VocabPhraseAnalyzer.classify(widget.word, language: widget.language);
+    final parts = widget.word.trim().split(RegExp(r'\s+'));
+    _lemmaSuggestions = _phrase?.kind == PhraseKind.phrasalV && parts.length == 2
+        ? EnglishLemmaResolver.suggest(parts.first, language: widget.language)
+            .map((lemma) => '$lemma ${parts.last}').toList()
+        : EnglishLemmaResolver.suggest(widget.word, language: widget.language);
+    final linked = VocabularyBridge.resolveSurfaceForm(widget.word, language: widget.language);
+    _lastTarget = linked?.word ?? widget.word;
+    _canonicalCtrl = TextEditingController(text: _lastTarget);
+    if (_lastTarget.toLowerCase() != widget.word.trim().toLowerCase()) {
+      _meaningCtrl.text = linked?.meaning ?? '';
+      _phoneticCtrl.text = linked?.phonetic ?? '';
+    }
+    _canonicalCtrl.addListener(_targetChanged);
+  }
+
+  void _targetChanged() {
+    final target = _canonicalCtrl.text.trim();
+    if (target == _lastTarget) return;
+    _lastTarget = target;
+    // IPA/definition belong to a form/sense. Never carry the source IPA over
+    // when the user chooses a different lemma. Keep the original example.
+    final exact = VocabularyBridge.findExactForm(target, language: widget.language);
+    final isSource = target.toLowerCase() == widget.word.trim().toLowerCase();
+    _meaningCtrl.text = exact?.meaning ?? (isSource ? widget.meaning : '');
+    _phoneticCtrl.text = exact?.phonetic ?? (isSource ? widget.phonetic : '');
+    setState(() {});
   }
 
   @override
   void dispose() {
+    _canonicalCtrl.dispose();
     _meaningCtrl.dispose();
     _phoneticCtrl.dispose();
     _exampleCtrl.dispose();
@@ -101,6 +145,8 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
 
   Future<void> _suggestMissingFields() async {
     if (_isSuggesting) return;
+    final target = _canonicalCtrl.text.trim();
+    if (target.isEmpty) return;
     setState(() => _isSuggesting = true);
 
     var meaning = _meaningCtrl.text.trim();
@@ -108,7 +154,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
     var example = _exampleCtrl.text.trim();
 
     try {
-      final local = SyntaxHighlighterService.instance.analyzeWord(widget.word);
+      final local = SyntaxHighlighterService.instance.analyzeWord(target);
       if (meaning.isEmpty) meaning = (local.meaning ?? '').trim();
       if (phonetic.isEmpty) phonetic = (local.phonetic ?? '').trim();
       if (example.isEmpty) {
@@ -118,7 +164,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
       }
       if (meaning.isEmpty) {
         try {
-          final entries = await DictionaryService.instance.lookup(widget.word);
+          final entries = await DictionaryService.instance.lookup(target);
           for (final entry in entries) {
             final definition = entry.compactDefinition.trim();
             if (definition.isEmpty) continue;
@@ -137,7 +183,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
       if (phonetic.isEmpty) {
         try {
           final resolution = await IpaResolver.resolve(
-            widget.word,
+            target,
             mode: IpaSaveMode.dict,
           );
           phonetic = resolution?.ipa ?? '';
@@ -150,7 +196,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
         final facade = context.read<AiServiceFacade>();
         if (facade.hasModel) {
           await facade.analyzeWord(
-            word: widget.word,
+            word: target,
             sentenceContext: widget.sourceContext,
             localDictLookup: (word) =>
                 SyntaxHighlighterService.instance.analyzeWord(word).meaning,
@@ -162,7 +208,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
           if (phonetic.isEmpty) phonetic = (detail?.phonetic ?? '').trim();
           if (example.isEmpty) {
             final examples = analysis?.contextExamples ?? const <String>[];
-            example = _bestExample(examples, widget.word) ??
+            example = _bestExample(examples, target) ??
                 (detail?.memoryHook ?? '').trim();
           }
         }
@@ -174,13 +220,13 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
     } finally {
       if (mounted) {
         setState(() {
-          if (_meaningCtrl.text.trim().isEmpty && meaning.isNotEmpty) {
+          if (_canonicalCtrl.text.trim() == target && _meaningCtrl.text.trim().isEmpty && meaning.isNotEmpty) {
             _meaningCtrl.text = meaning;
           }
-          if (_phoneticCtrl.text.trim().isEmpty && phonetic.isNotEmpty) {
+          if (_canonicalCtrl.text.trim() == target && _phoneticCtrl.text.trim().isEmpty && phonetic.isNotEmpty) {
             _phoneticCtrl.text = phonetic;
           }
-          if (_exampleCtrl.text.trim().isEmpty && example.isNotEmpty) {
+          if (_canonicalCtrl.text.trim() == target && _exampleCtrl.text.trim().isEmpty && example.isNotEmpty) {
             _exampleCtrl.text = example;
           }
           _isSuggesting = false;
@@ -204,9 +250,11 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
   }
 
   void _save() {
+    if (_canonicalCtrl.text.trim().isEmpty) return;
     Navigator.pop(
       context,
       VocabQuickSaveData(
+        canonicalText: _canonicalCtrl.text.trim(),
         meaning: _meaningCtrl.text.trim(),
         phonetic: _phoneticCtrl.text.trim(),
         example: _exampleCtrl.text.trim(),
@@ -293,6 +341,31 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
             Expanded(
               child: ListView(
                 children: [
+                  LocalExpressionSuggestions(text: widget.word, language: widget.language),
+                  _field(
+                    controller: _canonicalCtrl,
+                    label: 'Dạng gốc / mục từ lưu',
+                    hint: 'Giữ nguyên hoặc chọn dạng gốc phù hợp ngữ cảnh',
+                  ),
+                  const SizedBox(height: 8),
+                  Text(context.uiText('Chỉ dùng chung đánh giá sau khi bạn xác nhận. Nguồn và lịch sử ôn được giữ nguyên.')),
+                  if (_phrase != null)
+                    Text(context.uiText(_phrase!.kind.labelKey)),
+                  if (_lemmaSuggestions.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      children: _lemmaSuggestions.map((lemma) => ActionChip(
+                        label: Text(lemma),
+                        onPressed: () => _canonicalCtrl.text = lemma,
+                      )).toList(),
+                    ),
+                  TextButton(
+                    onPressed: () => _canonicalCtrl.text = widget.word,
+                    child: Text(context.uiText('Giữ dạng đã chọn thành mục riêng')),
+                  ),
+                  if (VocabularyBridge.findExactForm(_canonicalCtrl.text, language: widget.language) != null)
+                    Text(context.uiText('Mục từ đã có: chỉ bổ sung chỗ trống và ngữ cảnh, không gộp điểm ôn.')),
+                  const SizedBox(height: 12),
                   _field(
                     controller: _meaningCtrl,
                     label: 'Nghĩa / định nghĩa',
@@ -328,7 +401,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
                 Expanded(
                   flex: 2,
                   child: FilledButton.icon(
-                    onPressed: _save,
+                    onPressed: _canonicalCtrl.text.trim().isEmpty ? null : _save,
                     icon: const Icon(Icons.check),
                     label: Text(context.uiText('Lưu vào WordList')),
                     style: FilledButton.styleFrom(

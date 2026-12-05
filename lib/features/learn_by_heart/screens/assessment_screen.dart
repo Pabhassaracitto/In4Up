@@ -2,13 +2,14 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../controllers/learn_by_heart_provider.dart';
 import '../models/fsrs_models.dart';
 import '../models/learn_by_heart_item.dart';
 import '../widgets/assessment_rating_bar.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class AssessmentScreen extends StatefulWidget {
   final LearnByHeartItem item;
 
@@ -40,7 +41,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     switch (rating) {
       case AssessmentRating.heavyMistake:
         message = 'Đã ghi nhận củng cố lại. FSRS sẽ đưa vào lịch ôn tập sớm.';
-        snackColor = const Color(0xFFE53935);
+        snackColor = AppColors.danger;
         break;
       case AssessmentRating.nearCorrect:
         message = 'Rất tốt! Giữ vững tiến độ để đạt chuẩn thuộc lòng 100%.';
@@ -69,9 +70,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     final item = widget.item;
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         elevation: 0,
         title: const Text(
           'Kiểm tra thực chất (Assessment)',
@@ -95,7 +96,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            const Color(0xFF4CAF50).withValues(alpha: 0.15),
+                            TabPalette.remember.color.withValues(alpha: 0.15),
                             const Color(0xFF1E293B),
                           ],
                           begin: Alignment.topLeft,
@@ -103,7 +104,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                         ),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: const Color(0xFF4CAF50).withValues(alpha: 0.3),
+                          color: TabPalette.remember.color.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Column(
@@ -111,7 +112,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4CAF50).withValues(alpha: 0.25),
+                              color: TabPalette.remember.color.withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Text(
@@ -196,7 +197,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF4CAF50),
+                                backgroundColor: TabPalette.remember.color,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -221,7 +222,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.compare_arrows_rounded, color: Color(0xFF4CAF50), size: 18),
+                                Icon(Icons.compare_arrows_rounded, color: TabPalette.remember.color, size: 18),
                                 const SizedBox(width: 8),
                                 Text(
                                   'ĐỐI CHIẾU TOÀN VĂN',
@@ -240,7 +241,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                               Text(
                                 context.uiText('Nguyên văn (${item.sourceLanguage.displayName('vi')}):'),
                                 style: TextStyle(
-                                  color: const Color(0xFFFFD54F),
+                                  color: AppColors.warning,
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                 ),

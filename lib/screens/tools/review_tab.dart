@@ -19,6 +19,7 @@ import '../../widgets/skill_triangle.dart';
 import '../../features/tts/tts_service.dart';
 import '../../features/word_lookup/widgets/word_pronunciation_row.dart';
 import 'widgets/review_speech_practice.dart';
+import '../../core/theme/app_colors.dart';
 
 class ReviewTab extends StatefulWidget {
   const ReviewTab({super.key});
@@ -101,8 +102,8 @@ class _ReviewTabState extends State<ReviewTab>
             // Tab bar với badge
             TabBar(
               controller: _tabCtrl,
-              indicatorColor: const Color(0xFFEF5350),
-              labelColor: const Color(0xFFEF5350),
+              indicatorColor: AppColors.danger,
+              labelColor: AppColors.danger,
               unselectedLabelColor: Colors.grey,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
@@ -539,7 +540,7 @@ class _ReviewTabState extends State<ReviewTab>
       case Skill.listen:
         return const Color(0xFF66BB6A);
       case Skill.read:
-        return const Color(0xFFEF5350);
+        return AppColors.danger;
     }
   }
 

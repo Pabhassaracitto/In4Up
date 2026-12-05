@@ -2,6 +2,9 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import '../i18n/learn_by_heart_l10n.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/tab_palette.dart';
+
 class ElaborativeCard extends StatelessWidget {
   final String shortMeaning;
   final List<String> keywords;
@@ -47,16 +50,16 @@ class ElaborativeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.lightbulb_outline_rounded,
-                color: Color(0xFFFFD54F),
+                color: AppColors.warning,
                 size: 20,
               ),
               const SizedBox(width: 8),
               Text(
                 l10n.elaborativeAnchor,
                 style: const TextStyle(
-                  color: Color(0xFFFFD54F),
+                  color: AppColors.warning,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
@@ -99,16 +102,16 @@ class ElaborativeCard extends StatelessWidget {
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                    color: TabPalette.remember.color.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: const Color(0xFF6C63FF).withValues(alpha: 0.35),
+                      color: TabPalette.remember.color.withValues(alpha: 0.35),
                     ),
                   ),
                   child: Text(
                     context.uiText('#$kw'),
-                    style: const TextStyle(
-                      color: Color(0xFFB388FF),
+                    style: TextStyle(
+                      color: TabPalette.remember.color,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -131,9 +134,9 @@ class ElaborativeCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.favorite_outline_rounded,
-                    color: Color(0xFF4CAF50),
+                    color: TabPalette.remember.color,
                     size: 16,
                   ),
                   const SizedBox(width: 8),

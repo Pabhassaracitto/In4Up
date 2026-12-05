@@ -1,10 +1,11 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../../../models/vocabulary_type.dart';
 import '../../../providers/vocabulary_provider.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class StatsDashboard extends StatelessWidget {
   const StatsDashboard({super.key});
 
@@ -12,9 +13,9 @@ class StatsDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<VocabularyProvider>(
       builder: (_, p, __) => Scaffold(
-        backgroundColor: AppColors.bgBase,
+        backgroundColor: AppSurfaceTone.base,
         appBar: AppBar(
-          backgroundColor: AppColors.surfaceElevated,
+          backgroundColor: AppSurfaceTone.elevated,
           title: const Text('📊 Wordlist Stats',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           leading: IconButton(
@@ -66,7 +67,7 @@ class _SummaryRow extends StatelessWidget {
         _SummaryCard(
             value: '${provider.total}',
             label: 'Tổng',
-            color: const Color(0xFF6C63FF)),
+            color: TabPalette.read.color),
         const SizedBox(width: 8),
         _SummaryCard(
             value: '${provider.wordCount}',
@@ -152,7 +153,7 @@ class _ProgressSection extends StatelessWidget {
               value: provider.progress,
               minHeight: 8,
               backgroundColor: Colors.white.withValues(alpha: 0.06),
-              valueColor: const AlwaysStoppedAnimation(Color(0xFF6C63FF)),
+              valueColor: AlwaysStoppedAnimation(TabPalette.read.color),
             ),
           ),
           const SizedBox(height: 8),
@@ -161,12 +162,12 @@ class _ProgressSection extends StatelessWidget {
               _MiniStat(
                   icon: Icons.alarm,
                   label: '${provider.dueCount} cần ôn',
-                  color: const Color(0xFFFF5722)),
+                  color: AppColors.danger),
               const SizedBox(width: 16),
               _MiniStat(
                   icon: Icons.star,
                   label: '${provider.masteredCount} thành thạo',
-                  color: const Color(0xFFFFD54F)),
+                  color: AppColors.warning),
               const SizedBox(width: 16),
               _MiniStat(
                   icon: Icons.visibility_off,
@@ -198,18 +199,18 @@ class _ActivitySection extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Color(0xFF4CAF50).withValues(alpha: 0.08),
+                color: AppColors.success.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
                 children: [
                   Text(context.uiText('+$thisWeekAdded'),
                       style: const TextStyle(
-                          color: Color(0xFF4CAF50),
+                          color: AppColors.success,
                           fontSize: 20,
                           fontWeight: FontWeight.w800)),
                   const Text('từ mới',
-                      style: TextStyle(color: Color(0xFF4CAF50), fontSize: 11)),
+                      style: TextStyle(color: AppColors.success, fontSize: 11)),
                 ],
               ),
             ),
@@ -219,18 +220,18 @@ class _ActivitySection extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Color(0xFF2196F3).withValues(alpha: 0.08),
+                color: TabPalette.read.color.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
                 children: [
                   Text(context.uiText('$thisWeekReviewed'),
-                      style: const TextStyle(
-                          color: Color(0xFF2196F3),
+                      style: TextStyle(
+                          color: TabPalette.read.color,
                           fontSize: 20,
                           fontWeight: FontWeight.w800)),
-                  const Text('lượt ôn',
-                      style: TextStyle(color: Color(0xFF2196F3), fontSize: 11)),
+                  Text('lượt ôn',
+                      style: TextStyle(color: TabPalette.read.color, fontSize: 11)),
                 ],
               ),
             ),
@@ -240,18 +241,18 @@ class _ActivitySection extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Color(0xFFFF9800).withValues(alpha: 0.08),
+                color: AppColors.warning.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
                 children: [
                   Text(context.uiText('${(provider.avgAccuracy * 100).toInt()}%'),
                       style: const TextStyle(
-                          color: Color(0xFFFF9800),
+                          color: AppColors.warning,
                           fontSize: 20,
                           fontWeight: FontWeight.w800)),
                   const Text('chính xác',
-                      style: TextStyle(color: Color(0xFFFF9800), fontSize: 11)),
+                      style: TextStyle(color: AppColors.warning, fontSize: 11)),
                 ],
               ),
             ),
@@ -286,7 +287,7 @@ class _SkillBreakdown extends StatelessWidget {
           _SkillGauge(
               label: 'Đọc',
               value: provider.avgRead,
-              color: const Color(0xFFEF5350)),
+              color: AppColors.danger),
         ],
       ),
     );
@@ -365,12 +366,12 @@ class _MostForgotten extends StatelessWidget {
                   height: 22,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: Color(0xFFEF5350).withValues(alpha: 0.15),
+                    color: AppColors.danger.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(context.uiText('${i + 1}'),
                       style: const TextStyle(
-                          color: Color(0xFFEF5350),
+                          color: AppColors.danger,
                           fontSize: 11,
                           fontWeight: FontWeight.w700)),
                 ),
@@ -417,12 +418,12 @@ class _FrequentSection extends StatelessWidget {
                         height: 22,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Color(0xFFFFB300).withValues(alpha: 0.15),
+                          color: AppColors.warning.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(context.uiText('${w.encounterCount}×'),
                             style: const TextStyle(
-                                color: Color(0xFFFFB300),
+                                color: AppColors.warning,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700)),
                       ),

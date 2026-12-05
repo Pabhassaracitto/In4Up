@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/language/app_language.dart';
@@ -29,7 +30,7 @@ class TranslationLanguagePickerButton extends StatelessWidget {
     this.onSelected,
     this.onPressed,
     this.sourceIsAuto = true,
-    this.accentColor = const Color(0xFF6C63FF),
+    this.accentColor = AppColors.jade,
     this.compact = true,
   }) : assert(onSelected != null || onPressed != null);
 
@@ -154,7 +155,7 @@ Future<AppLanguage?> showTranslationLanguagePicker(
   BuildContext context, {
   required AppLanguage sourceLanguage,
   required AppLanguage currentTarget,
-  Color accentColor = const Color(0xFF6C63FF),
+  Color accentColor = AppColors.jade,
 }) async {
   final choice = await showAppGlassModalSheet<TranslationPairChoice>(
     context: context,
@@ -188,7 +189,7 @@ Future<TranslationPairChoice?> showTranslationPairPicker(
   required AppLanguage detectedSource,
   required String? pinnedSourceCode,
   required AppLanguage currentTarget,
-  Color accentColor = const Color(0xFF6C63FF),
+  Color accentColor = AppColors.jade,
 }) =>
     showAppGlassModalSheet<TranslationPairChoice>(
       context: context,
@@ -347,7 +348,7 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
       expand: false,
       builder: (context, scrollController) => Container(
         decoration: BoxDecoration(
-          color: AppColors.surfaceModal,
+          color: AppSurfaceTone.modal,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(color: Colors.white10),
           boxShadow: const [
@@ -694,7 +695,7 @@ class _SamePairBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const amber = Color(0xFFFFC107);
+    const amber = AppColors.warning;
     return Container(
       key: const Key('translation-same-pair-banner'),
       width: double.infinity,

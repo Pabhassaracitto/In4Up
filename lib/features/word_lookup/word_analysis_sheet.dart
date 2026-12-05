@@ -10,7 +10,7 @@ import '../dictionary/widgets/dict_lookup_notice.dart';
 import '../dictionary/widgets/dictionary_screen.dart';
 import '../../features/translation/data/offline_dictionary.dart';
 import '../shadowing/services/cmu_dictionary_service.dart';
-
+import '../../core/theme/app_colors.dart';
 class WordAnalysisSheet extends StatefulWidget {
   final String selectedWord;
   final String? sentenceContext;
@@ -234,7 +234,7 @@ class _WordAnalysisSheetState extends State<WordAnalysisSheet> {
         ),
     ]);
     return Card(
-      color: const Color(0xFF2196F3).withValues(alpha: 0.08),
+      color: AppColors.jade.withValues(alpha: 0.08),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -242,14 +242,14 @@ class _WordAnalysisSheetState extends State<WordAnalysisSheet> {
           children: [
             Row(
               children: [
-                const Icon(Icons.menu_book,
-                    size: 16, color: Color(0xFF2196F3)),
+                Icon(Icons.menu_book,
+                    size: 16, color: AppColors.jade),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     context.uiText('Từ điển MDX (${_mdxEntries.length})'),
                     style: const TextStyle(
-                      color: Color(0xFF2196F3),
+                      color: AppColors.jade,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),

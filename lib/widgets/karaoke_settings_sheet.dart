@@ -6,6 +6,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/models/subtitle_visibility.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/providers/karaoke_settings_provider.dart';
@@ -16,7 +17,7 @@ class KaraokeSettingsSheet extends StatefulWidget {
   static Future<void> show(BuildContext context) {
     return showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -195,7 +196,7 @@ class _KaraokeSettingsSheetState extends State<KaraokeSettingsSheet> {
               icon: const Icon(Icons.check),
               label: const Text('Áp dụng'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C63FF),
+                backgroundColor: AppColors.jade,
                 foregroundColor: Colors.white,
               ),
             ),

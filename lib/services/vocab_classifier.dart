@@ -1,4 +1,5 @@
 import '../models/vocabulary_type.dart';
+import 'vocabulary/vocab_phrase_analyzer.dart';
 
 class VocabClassifier {
   static VocabularyType classify(String text) {
@@ -61,19 +62,11 @@ class VocabClassifier {
       }
     }
 
-    if (type == VocabularyType.sentence && tokens.length >= 3) {
-      for (int i = 0; i < tokens.length - 1; i++) {
-        final a = tokens[i].toLowerCase();
-        final b = tokens[i + 1].toLowerCase();
-        if (!_stopWords.contains(a) || !_stopWords.contains(b)) {
-          final bigram = '$a $b';
-          if (!_isAllStopWords(bigram)) phrases.add(bigram);
-        }
-      }
-      for (int i = 0; i < tokens.length - 2; i++) {
-        final trigram =
-            '${tokens[i]} ${tokens[i + 1]} ${tokens[i + 2]}'.toLowerCase();
-        if (!_isAllStopWords(trigram)) phrases.add(trigram);
+    // Suggest syntactic chunks instead of every arbitrary bigram/trigram.
+    // Detection is English-only and never changes the original source.
+    if (type == VocabularyType.sentence || type == VocabularyType.paragraph) {
+      for (final phrase in VocabPhraseAnalyzer.detect(text)) {
+        phrases.add(phrase.textIn(text));
       }
     }
 
@@ -83,10 +76,6 @@ class VocabClassifier {
       originalText: text,
       originalType: type,
     );
-  }
-
-  static bool _isAllStopWords(String phrase) {
-    return phrase.split(' ').every((w) => _stopWords.contains(w.toLowerCase()));
   }
 
   static const _commonVerbs = {

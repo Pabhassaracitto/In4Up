@@ -1,0 +1,90 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:in4up/models/word_entry.dart';
+import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/widgets/vocabulary_review_screen.dart';
+import 'package:in4up/widgets/local_expression_suggestions.dart';
+import 'package:in4up/core/language/app_ui_translations.dart';
+
+void main() {
+  late Directory root;
+  late VocabularyProvider provider;
+  setUpAll(() async {
+    root = await Directory.systemTemp.createTemp('vocab-advanced-ui-');
+    Hive.init(root.path);
+    await Hive.openBox<String>('vocabulary_v2');
+    await Hive.openBox('settings');
+  });
+  tearDownAll(() async { await Hive.close(); await root.delete(recursive: true); });
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    provider = VocabularyProvider();
+  });
+  tearDown(() async {
+    provider.dispose();
+    await Hive.box<String>('vocabulary_v2').clear();
+  });
+  testWidgets('review is opt-in, confirms and undoes on a small viewport', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final base = WordEntry(id: 'base', word: 'study', meaning: 'learn');
+    final surface = WordEntry(id: 'surface', word: 'studied', meaning: 'learned');
+    provider.allWords.addAll([base, surface]);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: provider,
+      child: const MaterialApp(home: VocabularyReviewScreen())));
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(base.surfaceForms, isEmpty);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.byType(FilledButton));
+      await Hive.box<String>('vocabulary_v2').flush();
+    });
+    await tester.pumpAndSettle();
+    expect(base.surfaceForms, ['studied']);
+    expect(provider.resolveSurfaceForm('studied'), same(surface));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Undo last batch'));
+      await Hive.box<String>('vocabulary_v2').flush();
+    });
+    await tester.pumpAndSettle();
+    expect(base.surfaceForms, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('expression dictionary is collapsed and never writes on preview', (tester) async {
+    var choices = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: LocalExpressionSuggestions(text: 'a piece of cake', language: 'en',
+        onSelected: (_) => choices++),
+    ))));
+    expect(choices, 0);
+    await tester.tap(find.text('Local expression readings'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('In4Up editorial lexicon v1'), findsOneWidget);
+    await tester.tap(find.byTooltip('Choose this reading'));
+    expect(choices, 1);
+    expect(tester.takeException(), isNull);
+  });
+  test('advanced chrome has native priority translations and English fallback', () {
+    for (final key in ['Rà soát từ vựng cục bộ', 'Từ loại', 'Nhãn nghĩa',
+      'Tạo mục nghĩa riêng', 'Xác nhận liên kết đã chọn', 'Hoàn tác đợt cuối',
+      'Nghĩa cụm từ từ dữ liệu cục bộ']) {
+      final en = AppUITranslations.translate(key, 'en');
+      expect(en, isNot(key));
+      for (final locale in ['hi', 'zh', 'zh-TW', 'si', 'my', 'th', 'ja']) {
+        final translated = AppUITranslations.translate(key, locale);
+        expect(translated, isNot(key), reason: '$locale: $key');
+        expect(translated, isNot(en), reason: '$locale: $key');
+      }
+      expect(AppUITranslations.translate(key, 'bn'), isNot(key));
+    }
+  });
+}

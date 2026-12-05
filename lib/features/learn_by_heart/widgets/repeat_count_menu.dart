@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 /// Compact popup to pick how many times to play a verse or a line.
 ///
@@ -27,7 +28,7 @@ Future<void> showRepeatCountMenu(
   final selected = await showMenu<int>(
     context: context,
     position: rect,
-    color: AppColors.surfaceModal,
+    color: AppSurfaceTone.modal,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     items: [
       if (allowInfinite)
@@ -68,7 +69,7 @@ Future<void> showRepeatCountMenu(
     final custom = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: Text(
           title,
           style: const TextStyle(color: Colors.white),
@@ -128,7 +129,7 @@ class _RepeatMenuItem extends StatelessWidget {
         if (selected)
           const Padding(
             padding: EdgeInsets.only(right: 8),
-            child: Icon(Icons.check, size: 14, color: Color(0xFFFFB300)),
+            child: Icon(Icons.check, size: 14, color: AppColors.warning),
           )
         else
           const SizedBox(width: 22),

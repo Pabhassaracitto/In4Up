@@ -11,6 +11,7 @@
 // ignore_for_file: use_key_in_widget_constructors, prefer_const_constructors, prefer_const_constructors_in_immutables, prefer_const_literals_to_create_immutables, sort_child_properties_last, use_build_context_synchronously, avoid_unnecessary_containers, sized_box_for_whitespace, avoid_print
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -22,7 +23,7 @@ import '../../../providers/player_provider.dart';
 import '../../../providers/soundlist_provider.dart';
 import '../../../widgets/sound_auto_toc_dialog.dart';
 import '../../../widgets/sound_mark_edit_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 enum _SoundFilter {
   all('Tất cả', null),
   important('⭐ Quan trọng', SoundMarkKind.important),
@@ -139,7 +140,7 @@ class _SoundListScreenState extends State<SoundListScreen> {
               hintText: context.uiText('Tìm tên file, nhãn, ghi chú, tag…'),
               hintStyle: const TextStyle(color: Colors.white30, fontSize: 13),
               filled: true,
-              fillColor: AppColors.surfaceElevated,
+              fillColor: AppSurfaceTone.elevated,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -172,8 +173,8 @@ class _SoundListScreenState extends State<SoundListScreen> {
               return ChoiceChip(
                 selected: selected,
                 label: Text(f.label, style: const TextStyle(fontSize: 12)),
-                selectedColor: const Color(0xFF6C63FF),
-                backgroundColor: AppColors.surfaceElevated,
+                selectedColor: TabPalette.listen.color,
+                backgroundColor: AppSurfaceTone.elevated,
                 labelStyle: TextStyle(
                   color: selected ? Colors.white : Colors.white54,
                   fontSize: 12,
@@ -190,8 +191,8 @@ class _SoundListScreenState extends State<SoundListScreen> {
         // ── Danh sách file ──
         Expanded(
           child: !_loaded
-              ? const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF6C63FF)),
+              ? Center(
+                  child: CircularProgressIndicator(color: TabPalette.listen.color),
                 )
               : files.isEmpty
                   ? const _EmptyLibrary()
@@ -211,15 +212,15 @@ class _SoundListScreenState extends State<SoundListScreen> {
     if (widget.embedded) {
       return ColoredBox(
         key: const Key('remember-embedded-sound-list'),
-        color: AppColors.bgBase,
+        color: AppSurfaceTone.base,
         child: bodyContent,
       );
     }
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         title: const Text(
           'Âm mục — Thư viện âm thanh',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
@@ -299,12 +300,12 @@ class _StatChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF6C63FF)),
+          Icon(icon, size: 14, color: TabPalette.listen.color),
           const SizedBox(width: 4),
           Text(
             context.uiText('$count'),
@@ -354,10 +355,10 @@ class _FileCardState extends State<_FileCard> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isCurrent ? const Color(0xFF6C63FF).withValues(alpha: 0.6) : AppColors.borderSubtle,
+          color: isCurrent ? TabPalette.listen.color.withValues(alpha: 0.6) : AppColors.borderSubtle,
         ),
       ),
       child: Column(
@@ -372,10 +373,10 @@ class _FileCardState extends State<_FileCard> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF26C6DA).withValues(alpha: 0.15),
+                      color: TabPalette.listen.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF26C6DA), size: 20),
+                    child: Icon(Icons.graphic_eq_rounded, color: TabPalette.listen.color, size: 20),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -403,9 +404,9 @@ class _FileCardState extends State<_FileCard> {
                     ),
                   ),
                   if (isCurrent)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(right: 4),
-                      child: Icon(Icons.play_circle_fill, color: Color(0xFF6C63FF), size: 18),
+                      child: Icon(Icons.play_circle_fill, color: TabPalette.listen.color, size: 18),
                     ),
                   Icon(
                     _expanded ? Icons.expand_less : Icons.expand_more,
@@ -460,7 +461,7 @@ class _FileContents extends StatelessWidget {
               _FileAction(
                 icon: Icons.push_pin_outlined,
                 label: 'Đánh dấu',
-                color: const Color(0xFFFFB300),
+                color: AppColors.warning,
                 onTap: () async {
                   final pos = player.state.position;
                   final mark = await showCreateMarkSheet(
@@ -479,7 +480,7 @@ class _FileContents extends StatelessWidget {
               _FileAction(
                 icon: Icons.menu_book_outlined,
                 label: 'Thêm mục',
-                color: const Color(0xFF26C6DA),
+                color: TabPalette.listen.color,
                 onTap: () => _addChapter(context),
               ),
               const SizedBox(width: 6),
@@ -499,7 +500,7 @@ class _FileContents extends StatelessWidget {
 
           // ── Mục lục ──
           if (file.chapters.isNotEmpty) ...[
-            const _SectionTitle('Mục lục', Icons.menu_book_outlined, Color(0xFF26C6DA)),
+            _SectionTitle('Mục lục', Icons.menu_book_outlined, TabPalette.listen.color),
             for (final chapter in file.chapters)
               _LibraryChapterTile(
                 chapter: chapter,
@@ -513,7 +514,7 @@ class _FileContents extends StatelessWidget {
 
           // ── Điểm ──
           if (file.marks.isNotEmpty) ...[
-            const _SectionTitle('Điểm', Icons.push_pin_outlined, Color(0xFFFFB300)),
+            const _SectionTitle('Điểm', Icons.push_pin_outlined, AppColors.warning),
             for (final mark in file.marks)
               _LibraryMarkTile(mark: mark, file: file, player: player, soundlist: soundlist),
             const SizedBox(height: 6),
@@ -521,14 +522,14 @@ class _FileContents extends StatelessWidget {
 
           // ── Đoạn ──
           if (file.segments.isNotEmpty) ...[
-            const _SectionTitle('Đoạn', Icons.vertical_align_bottom, Color(0xFF6C63FF)),
+            _SectionTitle('Đoạn', Icons.vertical_align_bottom, TabPalette.listen.color),
             for (final segment in file.segments)
               _LibrarySegmentTile(segment: segment, file: file, player: player, soundlist: soundlist),
           ],
 
           // ── Nội dung (transcript) ──
           if (file.transcriptLines.isNotEmpty) ...[
-            const _SectionTitle('Nội dung', Icons.notes_rounded, Color(0xFF26C6DA)),
+            _SectionTitle('Nội dung', Icons.notes_rounded, TabPalette.listen.color),
             for (final line in file.transcriptLines.take(5))
               _LibraryTranscriptLine(line: line, file: file, player: player),
             if (file.transcriptLines.length > 5)
@@ -592,7 +593,7 @@ class _FileContents extends StatelessWidget {
     final title = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: const Text('Thêm mục cho file', style: TextStyle(color: Colors.white, fontSize: 15)),
         content: TextField(
           controller: controller,
@@ -609,7 +610,7 @@ class _FileContents extends StatelessWidget {
             child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6C63FF)),
+            style: FilledButton.styleFrom(backgroundColor: TabPalette.listen.color),
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
             child: const Text('Thêm'),
           ),
@@ -740,7 +741,7 @@ class _LibraryChapterTile extends StatelessWidget {
             Icon(
               depth == 0 ? Icons.menu_book_rounded : Icons.subdirectory_arrow_right,
               size: depth == 0 ? 15 : 13,
-              color: const Color(0xFF26C6DA).withValues(alpha: depth == 0 ? 1 : 0.7),
+              color: TabPalette.listen.color.withValues(alpha: depth == 0 ? 1 : 0.7),
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -847,7 +848,7 @@ class _LibrarySegmentTile extends StatelessWidget {
         final confirm = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.surfaceModal,
+            backgroundColor: AppSurfaceTone.modal,
             title: const Text('Xóa đoạn?', style: TextStyle(color: Colors.white, fontSize: 15)),
             content: Text(
               context.uiText('"${segment.title}"'),
@@ -859,7 +860,7 @@ class _LibrarySegmentTile extends StatelessWidget {
                 child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF5350)),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('Xóa'),
               ),
@@ -875,7 +876,7 @@ class _LibrarySegmentTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           children: [
-            const Icon(Icons.vertical_align_bottom, size: 14, color: Color(0xFF6C63FF)),
+            Icon(Icons.vertical_align_bottom, size: 14, color: TabPalette.listen.color),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -927,7 +928,7 @@ class _LibraryTranscriptLine extends StatelessWidget {
           children: [
             Text(
               SoundMark.formatTime(line.start),
-              style: const TextStyle(color: Color(0xFF26C6DA), fontSize: 11, fontWeight: FontWeight.w700),
+              style: TextStyle(color: TabPalette.listen.color, fontSize: 11, fontWeight: FontWeight.w700),
             ),
             const SizedBox(width: 6),
             Expanded(

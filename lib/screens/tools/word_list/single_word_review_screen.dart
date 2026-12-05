@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +14,7 @@ import '../../../models/sm2_algorithm.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../widgets/skill_triangle.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class SingleWordReviewScreen extends StatefulWidget {
   // ← FIX: bỏ dấu _
   final WordEntry word;
@@ -37,9 +38,9 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
         final word = provider.findByWord(widget.word.word) ?? widget.word;
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceElevated,
+        backgroundColor: AppSurfaceTone.elevated,
         elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.close, color: Colors.white70, size: 20),
@@ -98,7 +99,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
       children: [
           // ── Skill tabs ──
           Container(
-            color: AppColors.surfaceElevated,
+            color: AppSurfaceTone.elevated,
             child: Row(
             children: Skill.values.map((s) {
               final rated = _ratings[s];
@@ -395,7 +396,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),
@@ -538,7 +539,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C63FF),
+                backgroundColor: TabPalette.read.color,
                 minimumSize: const Size(160, 48),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
@@ -563,7 +564,7 @@ class _SingleWordReviewScreenState extends State<SingleWordReviewScreen> {
   Color _skillColor(Skill s) => switch (s) {
         Skill.understand => const Color(0xFF42A5F5),
         Skill.listen => const Color(0xFF66BB6A),
-        Skill.read => const Color(0xFFEF5350),
+        Skill.read => AppColors.danger,
       };
 
   IconData _skillIcon(Skill s) => switch (s) {

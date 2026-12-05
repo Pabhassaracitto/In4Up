@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -21,7 +22,7 @@ import '../services/cabin_session_settings.dart';
 import '../services/cabin_session_store.dart';
 import '../widgets/cabin_save_sheet.dart';
 import 'cabin_sessions_screen.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class LiveCabinScreen extends StatefulWidget {
   const LiveCabinScreen({super.key});
 
@@ -139,7 +140,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       );
     }
     final audio = rec.hasAudio;
-    final color = audio ? const Color(0xFFFF5252) : Colors.white70;
+    final color = audio ? AppColors.danger : Colors.white70;
     return Tooltip(
       message: audio
           ? context.uiText('Đang ghi âm')
@@ -271,7 +272,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         (_service.isListening || _service.isStartingSystemAudio)) return;
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -319,7 +320,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                     return ListTile(
                       leading: Icon(
                         selected ? Icons.check_circle : Icons.circle_outlined,
-                        color: selected ? const Color(0xFF00E676) : Colors.grey,
+                        color: selected ? AppColors.success : Colors.grey,
                       ),
                       title: Text(
                         entry.value,
@@ -423,9 +424,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             ? Colors.transparent
             : const Color(0xFF141A32),
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )
@@ -433,7 +434,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         elevation: 0,
         title: Row(
           children: [
-            const Icon(Icons.interpreter_mode_rounded, color: Color(0xFF00E676), size: 22),
+            Icon(Icons.interpreter_mode_rounded, color: AppColors.success, size: 22),
             const SizedBox(width: 8),
             Text(
               context.uiText('Dịch Live Cabin'),
@@ -554,7 +555,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: IconButton(
-                  icon: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF00E676)),
+                  icon: Icon(Icons.swap_horiz_rounded, color: AppColors.success),
                   onPressed: _service.audioSource == CabinAudioSource.systemAudio &&
                           (_service.isListening || _service.isStartingSystemAudio)
                       ? null : () {
@@ -801,7 +802,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         HapticFeedback.selectionClick();
         showAppGlassModalSheet(
           context: context,
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           isScrollControlled: true,
           useSafeArea: true,
           shape: const RoundedRectangleBorder(
@@ -811,7 +812,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             top: false,
             child: TranslationEngineSettingsSheet(
               service: transService,
-              accentColor: const Color(0xFF00E676),
+              accentColor: AppColors.success,
             ),
           ),
         ).then((_) {
@@ -822,19 +823,19 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF00E676).withValues(alpha: 0.12),
+          color: AppColors.success.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: const Color(0xFF00E676).withValues(alpha: 0.5),
+            color: AppColors.success.withValues(alpha: 0.5),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.tune_rounded,
               size: 14,
-              color: Color(0xFF00E676),
+              color: AppColors.success,
             ),
             const SizedBox(width: 4),
             Text(
@@ -842,7 +843,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF00E676),
+                color: AppColors.success,
               ),
             ),
           ],
@@ -864,12 +865,12 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
           decoration: BoxDecoration(
             color: isSelected
-                ? const Color(0xFF6C63FF).withValues(alpha: 0.22)
+                ? TabPalette.listen.color.withValues(alpha: 0.22)
                 : Colors.white.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: isSelected
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.7)
+                  ? TabPalette.listen.color.withValues(alpha: 0.7)
                   : Colors.white10,
             ),
           ),
@@ -915,10 +916,10 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF00E676).withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.04),
+            color: isSelected ? AppColors.success.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isSelected ? const Color(0xFF00E676).withValues(alpha: 0.6) : Colors.white10,
+              color: isSelected ? AppColors.success.withValues(alpha: 0.6) : Colors.white10,
             ),
           ),
           child: Text(
@@ -927,7 +928,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             style: TextStyle(
               fontSize: 12,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected ? const Color(0xFF00E676) : Colors.white70,
+              color: isSelected ? AppColors.success : Colors.white70,
             ),
           ),
         ),
@@ -942,18 +943,18 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
       decoration: BoxDecoration(
         color: const Color(0xFF2E1C0C),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFF9800).withValues(alpha: 0.5)),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.headphones_rounded, color: Color(0xFFFF9800), size: 20),
+          Icon(Icons.headphones_rounded, color: AppColors.warning, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               context.uiText(_service.audioSource == CabinAudioSource.systemAudio
                   ? 'Một số ứng dụng có thể chặn thu âm. Khi đọc bản dịch, nhận diện và ghi âm nguồn tạm dừng.'
                   : 'Khuyên dùng tai nghe khi bật phát âm để tránh tiếng dịch lọt ngược vào micro!'),
-              style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 11, height: 1.3),
+              style: const TextStyle(color: AppColors.warning, fontSize: 11, height: 1.3),
             ),
           ),
         ],
@@ -1096,15 +1097,15 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF00E676).withValues(alpha: 0.15),
+                    color: AppColors.success.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.mic, color: Color(0xFF00E676), size: 16),
+                      Icon(Icons.mic, color: AppColors.success, size: 16),
                       const SizedBox(width: 6),
-                      Text(context.uiText('Đang nghe trực tiếp...'), style: const TextStyle(color: Color(0xFF00E676), fontSize: 12)),
+                      Text(context.uiText('Đang nghe trực tiếp...'), style: const TextStyle(color: AppColors.success, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -1127,13 +1128,13 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 decoration: BoxDecoration(
                   color: const Color(0xFF141A32),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.3)),
+                  border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
                 ),
                 child: Text(
                   translated,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Color(0xFF00E676),
+                    color: AppColors.success,
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1163,7 +1164,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: _service.isListening
-                    ? const Color(0xFF6C63FF).withValues(alpha: 0.6)
+                    ? TabPalette.listen.color.withValues(alpha: 0.6)
                     : Colors.white12,
               ),
             ),
@@ -1175,11 +1176,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.record_voice_over_rounded, color: Color(0xFF6C63FF), size: 18),
+                        Icon(Icons.record_voice_over_rounded, color: TabPalette.listen.color, size: 18),
                         const SizedBox(width: 6),
                       Text(
                         '${context.uiText('GỐC')} (${_service.sourceLanguage.toUpperCase()})',
-                        style: const TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold, fontSize: 11),
+                        style: TextStyle(color: TabPalette.listen.color, fontWeight: FontWeight.bold, fontSize: 11),
                       ),
                     ],
                   ),
@@ -1188,9 +1189,9 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                       opacity: Tween(begin: 0.3, end: 1.0).animate(_pulseController),
                       child: const Row(
                         children: [
-                          Icon(Icons.circle, color: Color(0xFF00E676), size: 8),
+                          Icon(Icons.circle, color: AppColors.success, size: 8),
                           SizedBox(width: 4),
-                          Text('Live', style: TextStyle(color: Color(0xFF00E676), fontSize: 11, fontWeight: FontWeight.bold)),
+                          Text('Live', style: TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -1223,7 +1224,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             color: const Color(0xFF13222E),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: const Color(0xFF00E676).withValues(alpha: 0.4),
+              color: AppColors.success.withValues(alpha: 0.4),
               width: 1.2,
             ),
           ),
@@ -1235,17 +1236,17 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.translate_rounded, color: Color(0xFF00E676), size: 18),
+                      Icon(Icons.translate_rounded, color: AppColors.success, size: 18),
                       const SizedBox(width: 6),
                       Text(
                         '${context.uiText('BẢN DỊCH')} (${_service.targetLanguage.toUpperCase()})',
-                        style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.bold, fontSize: 11),
+                        style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold, fontSize: 11),
                       ),
                     ],
                   ),
                   if (active?.translatedText.isNotEmpty == true)
                     IconButton(
-                      icon: const Icon(Icons.volume_up_rounded, color: Color(0xFF00E676), size: 20),
+                      icon: Icon(Icons.volume_up_rounded, color: AppColors.success, size: 20),
                       onPressed: () => _service.replayCaption(active!),
                     ),
                 ],
@@ -1370,10 +1371,10 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             ? context.uiText('ĐÃ CHỐT')
             : context.uiText('ĐANG NHẬN');
     final stageColor = caption.translatedText.trim().isNotEmpty
-        ? const Color(0xFF00E676)
+        ? AppColors.success
         : caption.isFinal
             ? const Color(0xFF64B5F6)
-            : const Color(0xFFFFC107);
+            : AppColors.warning;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1382,7 +1383,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
         color: const Color(0xFF141A32),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: caption.isFinal ? Colors.white10 : const Color(0xFF00E676).withValues(alpha: 0.4),
+          color: caption.isFinal ? Colors.white10 : AppColors.success.withValues(alpha: 0.4),
         ),
       ),
       child: Column(
@@ -1443,7 +1444,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                   ],
                   if (caption.translatedText.isNotEmpty)
                     IconButton(
-                      icon: const Icon(Icons.volume_up_rounded, size: 16, color: Color(0xFF00E676)),
+                      icon: Icon(Icons.volume_up_rounded, size: 16, color: AppColors.success),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: () => _service.replayCaption(caption),
@@ -1474,7 +1475,7 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
             Text(
               caption.translatedText,
               style: const TextStyle(
-                color: Color(0xFF00E676),
+                color: AppColors.success,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -1505,11 +1506,11 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: _service.isDubbingEnabled
-                    ? const Color(0xFF00E676).withValues(alpha: 0.18)
+                    ? AppColors.success.withValues(alpha: 0.18)
                     : Colors.white.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: _service.isDubbingEnabled ? const Color(0xFF00E676) : Colors.white12,
+                  color: _service.isDubbingEnabled ? AppColors.success : Colors.white12,
                 ),
               ),
               child: Row(
@@ -1517,14 +1518,14 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
                 children: [
                   Icon(
                     _service.isDubbingEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                    color: _service.isDubbingEnabled ? const Color(0xFF00E676) : Colors.grey,
+                    color: _service.isDubbingEnabled ? AppColors.success : Colors.grey,
                     size: 18,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     context.uiText('Đọc dịch'),
                     style: TextStyle(
-                      color: _service.isDubbingEnabled ? const Color(0xFF00E676) : Colors.grey,
+                      color: _service.isDubbingEnabled ? AppColors.success : Colors.grey,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1551,10 +1552,10 @@ class _LiveCabinScreenState extends State<LiveCabinScreen>
               height: 64,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isListening ? const Color(0xFFFF5252) : const Color(0xFF00E676),
+                color: isListening ? AppColors.danger : AppColors.success,
                 boxShadow: [
                   BoxShadow(
-                    color: (isListening ? const Color(0xFFFF5252) : const Color(0xFF00E676)).withValues(alpha: 0.4),
+                    color: (isListening ? AppColors.danger : AppColors.success).withValues(alpha: 0.4),
                     blurRadius: 18,
                     spreadRadius: 2,
                   ),

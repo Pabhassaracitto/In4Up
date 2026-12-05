@@ -9,6 +9,7 @@ import '../models/learning_state.dart' show SkillDimension;
 import 'collection_scatter_painter.dart';
 import 'hexagram_painter.dart';
 import 'mastery_geometry.dart';
+import '../../core/theme/app_colors.dart';
 
 enum MasteryViewMode { word, collection }
 
@@ -98,7 +99,7 @@ class _MasteryViewWidgetState extends State<MasteryViewWidget> {
         final second = context.uiText(_names[pair[1]]!);
         gaps.add(material.Text(
           '$first ↔ $second: ${(gap * 100).round()}%',
-          style: const TextStyle(color: Color(0xFFFFD54F), fontSize: 12),
+          style: const TextStyle(color: AppColors.warning, fontSize: 12),
         ));
       }
     }

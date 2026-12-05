@@ -1,4 +1,5 @@
 // lib/features/pdf_reader/models/pdf_annotation.dart
+import '../../../core/theme/app_colors.dart';
 import 'dart:ui' show Color, Rect;
 
 /// loại annotation người dùng tạo trên PDF.
@@ -18,7 +19,7 @@ class PdfAnnotation {
     required this.selectedText,
     required this.createdAt,
     this.note,
-    this.color = const Color(0xFFFFD54F),
+    this.color = AppColors.warning,
     this.type = AnnotationType.highlight,
     this.lineRects = const [],
     this.textStartOffset,

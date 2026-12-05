@@ -20,6 +20,8 @@ import 'widgets/yt_tab_captions.dart';
 import 'widgets/yt_video_card.dart';
 import 'youtube_explorer_screen.dart';
 import 'yt_player_screen.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/tab_palette.dart';
 
 class YoutubeSheet extends StatefulWidget {
   final bool captionsFirst;
@@ -207,11 +209,11 @@ class _YoutubeSheetState extends State<YoutubeSheet>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Color(0xFFFF0000).withValues(alpha: 0.15),
+                color: AppColors.danger.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.play_circle_fill,
-                  color: Color(0xFFFF0000), size: 22),
+              child: Icon(Icons.play_circle_fill,
+                  color: AppColors.danger, size: 22),
             ),
             const SizedBox(width: 12),
             const Expanded(
@@ -322,7 +324,7 @@ class _YoutubeSheetState extends State<YoutubeSheet>
                 decoration: BoxDecoration(
                   color: _isFetchingVideo
                       ? Colors.grey.withValues(alpha: 0.2)
-                      : Color(0xFFFF0000).withValues(alpha: 0.85),
+                      : AppColors.danger.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: _isFetchingVideo
@@ -367,7 +369,7 @@ class _YoutubeSheetState extends State<YoutubeSheet>
           icon: const Icon(Icons.school, size: 18),
           label: const Text('Học video (phụ đề + bấm từ)'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF9C27B0),
+            backgroundColor: TabPalette.forMode(TabPalette.listen, 2),
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 12),
             shape: RoundedRectangleBorder(
@@ -381,9 +383,9 @@ class _YoutubeSheetState extends State<YoutubeSheet>
 
   Widget _buildTabBar() => TabBar(
         controller: _tabCtrl,
-        labelColor: const Color(0xFFFF0000),
+        labelColor: AppColors.danger,
         unselectedLabelColor: Colors.grey,
-        indicatorColor: const Color(0xFFFF0000),
+        indicatorColor: AppColors.danger,
         indicatorSize: TabBarIndicatorSize.label,
         labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         tabs: [

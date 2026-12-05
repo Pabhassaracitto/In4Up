@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:flutter/material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/core/theme/app_typography.dart';
@@ -60,7 +61,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
   void _showFullCaption(String source, String target) {
     showAppGlassModalSheet<void>(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -125,7 +126,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
           width: bubbleWidth,
           radius: BorderRadius.circular(16),
           accent: AppColors.jade,
-          solidColor: AppColors.surfaceModal,
+          solidColor: AppSurfaceTone.modal,
           // Giữ nguyên chiều cao tối thiểu cũ (bong bóng không nhảy cỡ khi
           // phụ đề trống rồi có chữ).
           minHeight: 78,
@@ -179,7 +180,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
                     ),
                     if (_service.isDubbingEnabled) ...[
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         Icons.volume_up_rounded,
                         color: AppColors.jade,
                         size: 12,
@@ -217,7 +218,7 @@ class _LiveCaptionBubbleState extends State<LiveCaptionBubble> {
             padding: EdgeInsets.zero,
             tooltip: context.uiText('Xem toàn bộ phụ đề'),
             onPressed: () => _showFullCaption(source, target),
-            icon: const Icon(Icons.open_in_full, size: 18, color: AppColors.jade),
+            icon: Icon(Icons.open_in_full, size: 18, color: AppColors.jade),
           ),
           Tooltip(
             message: context.uiText('Đóng cabin'),

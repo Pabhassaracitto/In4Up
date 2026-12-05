@@ -16,6 +16,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -25,7 +26,7 @@ import '../../../providers/audio_library_provider.dart';
 import '../../../providers/player_provider.dart';
 import '../../../services/audio_library_service.dart';
 import 'audio_playlists_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class AudioLibraryView extends StatefulWidget {
   const AudioLibraryView({super.key});
 
@@ -43,7 +44,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
   String? _artist;
   String? _folder;
 
-  static const _accent = Color(0xFF6C63FF);
+  static final _accent = TabPalette.listen.color;
 
   @override
   void initState() {
@@ -94,7 +95,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
   ) async {
     final chosen = await showAppGlassModalSheet<String?>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -141,7 +142,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
   Future<void> _addToPlaylist(AudioLibraryEntry entry) async {
     await showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -187,8 +188,8 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
                       borderSide: BorderSide.none,
                     ),
                     suffixIcon: provider.isScanning
-                        ? const Padding(
-                            padding: EdgeInsets.all(12),
+                        ? Padding(
+                            padding: const EdgeInsets.all(12),
                             child: SizedBox(
                               width: 16,
                               height: 16,
@@ -208,7 +209,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
                 tooltip: context.uiText('Playlist'),
                 onTap: () => showAppGlassModalSheet(
                   context: context,
-                  backgroundColor: AppColors.surfaceModal,
+                  backgroundColor: AppSurfaceTone.modal,
                   isScrollControlled: true,
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -352,7 +353,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(color: _accent, strokeWidth: 2),
+            CircularProgressIndicator(color: _accent, strokeWidth: 2),
             const SizedBox(height: 12),
             Text(
               context.uiText('Đang quét thư viện âm thanh…'),
@@ -370,7 +371,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
           child: Text(
             context.uiText('⚠️ Lỗi quét: ${provider.error}'),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFFEF5350), fontSize: 13),
+            style: const TextStyle(color: AppColors.danger, fontSize: 13),
           ),
         ),
       );
@@ -410,7 +411,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
                 label: Text(context.uiText('Quét lại')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _accent,
-                  side: const BorderSide(color: _accent),
+                  side: BorderSide(color: _accent),
                 ),
               ),
             ],
@@ -457,7 +458,7 @@ class _AudioLibraryViewState extends State<AudioLibraryView> {
                         color: _accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.music_note,
+                      child: Icon(Icons.music_note,
                           color: _accent, size: 17),
                     ),
                     const SizedBox(width: 10),
@@ -536,7 +537,7 @@ class _IconPill extends StatelessWidget {
             color: const Color(0xFF1A2235),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, color: const Color(0xFF6C63FF), size: 20),
+          child: Icon(icon, color: TabPalette.listen.color, size: 20),
         ),
       ),
     );
@@ -586,7 +587,7 @@ class _PermissionGate extends StatelessWidget {
                     color: Colors.white, fontWeight: FontWeight.w700),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C63FF),
+                backgroundColor: TabPalette.listen.color,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(

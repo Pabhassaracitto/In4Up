@@ -13,6 +13,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../models/pdf_page_translation.dart';
@@ -41,7 +42,7 @@ class PdfPageTranslatePanel extends StatelessWidget {
       constraints: const BoxConstraints(maxHeight: 300),
           margin: const EdgeInsets.only(left: 8, right: 8, bottom: 6),
           decoration: BoxDecoration(
-            color: AppColors.surfaceElevated.withValues(alpha: 0.97),
+            color: AppSurfaceTone.elevated.withValues(alpha: 0.97),
             borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: const Color(0xFF66BB6A).withValues(alpha: 0.25),

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -19,7 +20,7 @@ import 'google_drive_browser.dart';
 import 'playback_problem_snack.dart';
 import 'playback_queue_sheet.dart';
 import 'recent_audio_card.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class ListenLibraryScreen extends StatefulWidget {
   const ListenLibraryScreen({super.key, this.showBackButton});
 
@@ -148,7 +149,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
                   ),
                 ],
               ),
-              backgroundColor: const Color(0xFF6C63FF),
+              backgroundColor: TabPalette.listen.color,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -205,7 +206,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     showAppGlassDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           context.uiText('File không còn tồn tại'),
@@ -240,7 +241,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
               _pickAudioFile();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6C63FF),
+              backgroundColor: TabPalette.listen.color,
             ),
             child: Text(
               context.uiText('Chọn lại file'),
@@ -256,7 +257,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   void _showAudioOptions(RecentAudio audio) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -305,8 +306,8 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
               endIndent: 20,
             ),
             ListTile(
-              leading: const Icon(Icons.play_circle_outline,
-                  color: Color(0xFF6C63FF)),
+              leading: Icon(Icons.play_circle_outline,
+                  color: TabPalette.listen.color),
               title: Text(context.uiText('Phát audio'),
                   style: const TextStyle(color: Colors.white)),
               onTap: () {
@@ -316,9 +317,9 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
             ),
             if (HomeWidgetBridge.instance.isAndroidHost)
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.add_to_home_screen_rounded,
-                  color: Color(0xFF00E676),
+                  color: AppColors.success,
                 ),
                 title: Text(
                   context.uiText('Đưa ra màn hình chính'),
@@ -352,8 +353,8 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
             // AVTOOL-003 (PLAN-047 P2) — chuyển định dạng / lấy âm thanh từ
             // chính file đang có trong "Gần đây" (không cần mở player trước).
             ListTile(
-              leading: const Icon(Icons.sync_alt_rounded,
-                  color: Color(0xFF26C6DA)),
+              leading: Icon(Icons.sync_alt_rounded,
+                  color: TabPalette.listen.color),
               title: Text(context.uiText('Chuyển định dạng / xuất bản sao'),
                   style: const TextStyle(color: Colors.white)),
               subtitle: Text(
@@ -425,7 +426,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   Widget build(BuildContext context) {
     final showBack = widget.showBackButton ?? Navigator.of(context).canPop();
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: Column(
         children: [
           _buildHeader(),
@@ -477,7 +478,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
             scale: _fabScale,
             child: FloatingActionButton.extended(
               onPressed: isRecentTab ? _pickAudioFile : _scanLibrary,
-              backgroundColor: const Color(0xFF6C63FF),
+              backgroundColor: TabPalette.listen.color,
               elevation: 4,
               icon: Icon(
                 isRecentTab ? Icons.add_rounded : Icons.refresh_rounded,
@@ -521,10 +522,10 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.14),
+                    color: TabPalette.listen.color.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: const Color(0xFF6C63FF).withValues(alpha: 0.38),
+                      color: TabPalette.listen.color.withValues(alpha: 0.38),
                     ),
                   ),
                   child: Row(
@@ -534,7 +535,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
                         height: 36,
                         decoration: BoxDecoration(
                           color:
-                              const Color(0xFF6C63FF).withValues(alpha: 0.24),
+                              TabPalette.listen.color.withValues(alpha: 0.24),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(
@@ -592,7 +593,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   Widget _buildSourceChipsBar() {
     return Container(
       width: double.infinity,
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -608,7 +609,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
             _SourceShortcutChip(
               icon: Icons.play_circle_outline_rounded,
               label: context.uiText('YouTube'),
-              color: const Color(0xFFEF5350),
+              color: AppColors.danger,
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -633,7 +634,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   void _openDriveSheet() {
     showAppGlassModalSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -686,9 +687,9 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (pageCtx) => Scaffold(
-          backgroundColor: AppColors.bgBase,
+          backgroundColor: AppSurfaceTone.base,
           appBar: AppBar(
-            backgroundColor: AppColors.surfaceElevated,
+            backgroundColor: AppSurfaceTone.elevated,
             title: Text(pageCtx.uiText('Pháp thoại')),
           ),
           body: const DharmaLibraryScreen(),
@@ -705,11 +706,11 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   // ── Tab bar (Gần đây / Thư viện) ─────────────────────────────
   Widget _buildTabBar() {
     return Container(
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: TabBar(
         controller: _tabController,
-        indicatorColor: const Color(0xFF6C63FF),
+        indicatorColor: TabPalette.listen.color,
         indicatorWeight: 2.5,
         labelColor: Colors.white,
         unselectedLabelColor: Colors.white38,
@@ -730,7 +731,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(
             color: Colors.white.withValues(alpha: 0.07),
@@ -780,9 +781,9 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
           IconButton(
             tooltip: context.uiText('Thêm audio'),
             onPressed: _pickAudioFile,
-            icon: const Icon(
+            icon: Icon(
               Icons.library_add_rounded,
-              color: Color(0xFF6C63FF),
+              color: TabPalette.listen.color,
             ),
           ),
         ],
@@ -793,9 +794,9 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
   // ── Body tab "Gần đây" ───────────────────────────────────────
   Widget _buildRecentBody() {
     if (_isLoading) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(
-          color: Color(0xFF6C63FF),
+          color: TabPalette.listen.color,
           strokeWidth: 2,
         ),
       );
@@ -805,8 +806,8 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
 
     return RefreshIndicator(
       onRefresh: _load,
-      color: const Color(0xFF6C63FF),
-      backgroundColor: AppColors.glassCard,
+      color: TabPalette.listen.color,
+      backgroundColor: AppSurfaceTone.glassCard,
       child: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 120),
         children: [
@@ -932,7 +933,7 @@ class _ListenLibraryScreenState extends State<ListenLibraryScreen>
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF6C63FF),
+                            backgroundColor: TabPalette.listen.color,
                             padding: EdgeInsets.symmetric(
                               horizontal: isVerySmall ? 20 : 28,
                               vertical: 14,

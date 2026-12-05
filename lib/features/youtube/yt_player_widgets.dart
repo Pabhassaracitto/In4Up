@@ -8,6 +8,8 @@
 import 'package:in4up/core/language/localized_material.dart';
 
 import 'models/yt_subtitle.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/tab_palette.dart';
 
 class WordChip extends StatelessWidget {
   final LrWord word;
@@ -54,8 +56,8 @@ class WordChip extends StatelessWidget {
             _ => TextDecorationStyle.dashed,
           },
           decorationColor: switch (word.state) {
-            WordState.learning => const Color(0xFF9C27B0),
-            WordState.known => const Color(0xFF4CAF50).withValues(alpha: 0.6),
+            WordState.learning => TabPalette.forMode(TabPalette.listen, 2),
+            WordState.known => AppColors.success.withValues(alpha: 0.6),
             _ => const Color(0xFF53D6BD).withValues(alpha: 0.5),
           },
         ),
@@ -88,7 +90,7 @@ class _WordStatsRowState extends State<WordStatsRow> {
           children: [
             StatChip(
               label: '✓ ${widget.known}',
-              color: const Color(0xFF4CAF50),
+              color: AppColors.success,
               bgColor: const Color(0xFF1B5E20),
               onTap: () => setState(
                   () => _tooltip = _tooltip == 'known' ? null : 'known'),
@@ -96,7 +98,7 @@ class _WordStatsRowState extends State<WordStatsRow> {
             const SizedBox(width: 6),
             StatChip(
               label: '📖 ${widget.learning}',
-              color: const Color(0xFF9C27B0),
+              color: TabPalette.forMode(TabPalette.listen, 2),
               bgColor: const Color(0xFF4A148C),
               onTap: () => setState(
                   () => _tooltip = _tooltip == 'learning' ? null : 'learning'),

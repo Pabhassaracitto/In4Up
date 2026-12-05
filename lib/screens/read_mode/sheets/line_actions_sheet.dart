@@ -2,6 +2,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
@@ -11,7 +12,7 @@ import '../../../providers/text_provider.dart';
 import '../controllers/read_mode_controller.dart';
 import 'create_segment_sheet.dart';
 import 'line_edit_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class LineActionsSheet {
   LineActionsSheet._();
 
@@ -24,7 +25,7 @@ class LineActionsSheet {
 
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -51,20 +52,20 @@ class LineActionsSheet {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Color(0xFF2196F3).withValues(alpha: 0.1),
+                color: TabPalette.read.color.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                    color: Color(0xFF2196F3).withValues(alpha: 0.2)),
+                    color: TabPalette.read.color.withValues(alpha: 0.2)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     context.uiText('Dòng ${lineIndex + 1}'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF2196F3),
+                      color: TabPalette.read.color,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -84,7 +85,7 @@ class LineActionsSheet {
               icon: Icons.volume_up,
               label: 'Đọc TTS',
               subtitle: 'Text-to-Speech đọc dòng này',
-              color: const Color(0xFF2196F3),
+              color: TabPalette.read.color,
               onTap: () {
                 Navigator.pop(sheetContext);
                 tp.setCurrentLine(lineIndex);
@@ -98,7 +99,7 @@ class LineActionsSheet {
                 label: 'Phát audio tại vị trí này',
                 subtitle:
                     'Nhảy tới ${_formatDuration(line.startTime!)} trong audio',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 onTap: () {
                   Navigator.pop(sheetContext);
                   player.seek(line.startTime!);
@@ -142,7 +143,7 @@ class LineActionsSheet {
                 icon: Icons.translate,
                 label: 'Sao chép bản dịch',
                 subtitle: line.translation!,
-                color: const Color(0xFF9C27B0),
+                color: TabPalette.read.color,
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: line.translation!));
                   Navigator.pop(sheetContext);

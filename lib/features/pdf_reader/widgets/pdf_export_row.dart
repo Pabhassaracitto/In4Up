@@ -5,6 +5,7 @@
 // một boolean là cái giá không đáng.
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../pdf_reader_controller.dart';
 import '../services/pdf_annotation_sidecar.dart' show PdfAnnotationSidecar;
@@ -87,7 +88,7 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AppColors.surfaceModal,
+          backgroundColor: AppSurfaceTone.modal,
           title: Text(
             dialogContext.uiText('Nhập chú thích'),
             style: const TextStyle(color: Colors.white, fontSize: 16),
@@ -122,7 +123,7 @@ class _PdfReaderExportRowState extends State<PdfReaderExportRow> {
               Text(
                 dialogContext.uiText(matchKey),
                 style: TextStyle(
-                  color: const Color(0xFFFFB74D),
+                  color: AppColors.warning,
                   fontSize: 12.5,
                   height: 1.35,
                 ),

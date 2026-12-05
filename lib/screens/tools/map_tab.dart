@@ -7,6 +7,7 @@ import '../../models/word_entry.dart';
 import '../../providers/vocabulary_provider.dart';
 import '../../widgets/word_detail_sheet.dart';
 import 'vocabulary_map_clusters.dart';
+import '../../core/theme/app_colors.dart';
 
 class MapTab extends StatefulWidget {
   const MapTab({super.key});
@@ -163,7 +164,7 @@ class _MapTabState extends State<MapTab> {
                 Wrap(spacing: 10, children: [
                   _mini(context.uiText('Hiểu'), word.understand, const Color(0xFF42A5F5)),
                   _mini(context.uiText('Nghe'), word.listen, const Color(0xFF66BB6A)),
-                  _mini(context.uiText('Đọc'), word.read, const Color(0xFFEF5350)),
+                  _mini(context.uiText('Đọc'), word.read, AppColors.danger),
                 ]),
               ],
             ),

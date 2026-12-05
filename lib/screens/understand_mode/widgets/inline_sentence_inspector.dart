@@ -17,6 +17,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
@@ -40,6 +41,7 @@ class InlineSentenceInspector extends StatefulWidget {
     this.onPreviousSentence,
     this.onNextSentence,
     this.onOpenFullAiCoach,
+    this.maxHeight,
     this.wordResolver,
     this.sentenceAnalyzer,
   });
@@ -54,6 +56,10 @@ class InlineSentenceInspector extends StatefulWidget {
   final VoidCallback? onPreviousSentence;
   final VoidCallback? onNextSentence;
   final VoidCallback? onOpenFullAiCoach;
+
+  /// Giới hạn chiều cao theo viewport thực tế của vùng lời thoại để không đẩy
+  /// hoặc che khuất thanh điều khiển đáy trên màn hình nhỏ.
+  final double? maxHeight;
 
   /// Seam cho kiểm thử widget định hướng tra từ / phân tích câu không chạm mạng.
   final Future<WordInsight> Function(String word)? wordResolver;
@@ -292,7 +298,8 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final maxInspectorHeight = math.min(256.0, math.max(180.0, screenHeight * 0.36));
+    final maxInspectorHeight = widget.maxHeight ??
+        math.min(256.0, math.max(180.0, screenHeight * 0.36));
     final s = widget.sentence;
     final clipLabel = formatAudioClipRange(s.audioStart, s.audioEnd);
 
@@ -302,7 +309,7 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
         constraints: BoxConstraints(maxHeight: maxInspectorHeight),
         child: Material(
           key: const Key('understand-inline-inspector'),
-          color: AppColors.surfaceElevated,
+          color: AppSurfaceTone.elevated,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -318,7 +325,7 @@ class _InlineSentenceInspectorState extends State<InlineSentenceInspector> {
             padding: const EdgeInsets.fromLTRB(12, 4, 4, 2),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.biotech_rounded,
                   size: 16,
                   color: AppColors.accentUnderstand,

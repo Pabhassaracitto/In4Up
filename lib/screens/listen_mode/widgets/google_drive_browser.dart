@@ -6,12 +6,13 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../providers/player_provider.dart';
 import '../../../services/google_drive_service.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class GoogleDriveBrowser extends StatefulWidget {
   const GoogleDriveBrowser({super.key});
 
@@ -107,7 +108,7 @@ class _GoogleDriveBrowserState extends State<GoogleDriveBrowser>
   Future<String?> _showPlayDialog(DriveItem item) async {
     return showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -135,11 +136,11 @@ class _GoogleDriveBrowserState extends State<GoogleDriveBrowser>
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Color(0xFF4CAF50).withValues(alpha: 0.15),
+                    color: AppColors.success.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.audio_file,
-                      color: Color(0xFF4CAF50), size: 22),
+                  child: Icon(Icons.audio_file,
+                      color: AppColors.success, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -169,7 +170,7 @@ class _GoogleDriveBrowserState extends State<GoogleDriveBrowser>
               icon: Icons.stream,
               title: 'Stream trực tiếp',
               subtitle: 'Phát ngay, cần mạng',
-              color: const Color(0xFF2196F3),
+              color: TabPalette.listen.color,
               onTap: () => Navigator.pop(context, 'stream'),
             ),
             const SizedBox(height: 10),
@@ -177,7 +178,7 @@ class _GoogleDriveBrowserState extends State<GoogleDriveBrowser>
               icon: Icons.download_for_offline,
               title: 'Tải về & phát',
               subtitle: 'Chất lượng tốt hơn, cần thời gian tải',
-              color: const Color(0xFF6C63FF),
+              color: TabPalette.listen.color,
               onTap: () => Navigator.pop(context, 'download'),
             ),
             const SizedBox(height: 8),
@@ -568,11 +569,11 @@ class _DriveItemTile extends StatelessWidget {
   Color get _iconColor {
     if (item.isFolder) return const Color(0xFF4285F4);
     final ext = item.extension;
-    if (ext == 'mp3') return const Color(0xFFFF5722);
-    if ({'m4a', 'mp4', 'm4b'}.contains(ext)) return const Color(0xFF9C27B0);
-    if (ext == 'flac') return const Color(0xFF4CAF50);
-    if (ext == 'wav') return const Color(0xFF2196F3);
-    return const Color(0xFF4CAF50);
+    if (ext == 'mp3') return AppColors.danger;
+    if ({'m4a', 'mp4', 'm4b'}.contains(ext)) return TabPalette.listen.color;
+    if (ext == 'flac') return AppColors.success;
+    if (ext == 'wav') return TabPalette.listen.color;
+    return AppColors.success;
   }
 
   IconData get _icon {
@@ -592,7 +593,7 @@ class _DriveItemTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isDownloading
-                ? Color(0xFF6C63FF).withValues(alpha: 0.4)
+                ? TabPalette.listen.color.withValues(alpha: 0.4)
                 : Colors.white.withValues(alpha: 0.07),
           ),
         ),
@@ -665,7 +666,7 @@ class _DriveItemTile extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: downloadProgress,
                   backgroundColor: Colors.white12,
-                  valueColor: const AlwaysStoppedAnimation(Color(0xFF6C63FF)),
+                  valueColor: AlwaysStoppedAnimation(TabPalette.listen.color),
                   minHeight: 3,
                 ),
               ),

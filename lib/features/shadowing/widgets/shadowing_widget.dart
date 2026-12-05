@@ -17,7 +17,8 @@ import 'shadowing_prompt_card.dart';
 import 'shadowing_sentence_picker.dart';
 import 'waveform_comparison_painter.dart';
 import 'word_feedback_view.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 /// Widget chính cho Shadowing Mode
 class ShadowingWidget extends StatefulWidget {
   const ShadowingWidget({super.key});
@@ -137,7 +138,7 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: Color(0xFF2196F3).withValues(alpha: 0.3),
+              color: TabPalette.listen.color.withValues(alpha: 0.3),
             ),
           ),
           child: Column(
@@ -168,12 +169,12 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Color(0xFF2196F3).withValues(alpha: 0.2),
+            color: TabPalette.listen.color.withValues(alpha: 0.2),
             shape: BoxShape.circle,
           ),
-          child: const Icon(
+          child: Icon(
             Icons.mic,
-            color: Color(0xFF2196F3),
+            color: TabPalette.listen.color,
             size: 24,
           ),
         ),
@@ -361,7 +362,7 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Color(0xFF9C27B0).withValues(alpha: 0.18),
+                  color: AppColors.categoryPhoneme.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -733,10 +734,10 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.play_circle_outline,
             size: 48,
-            color: Color(0xFF2196F3),
+            color: TabPalette.listen.color,
           ),
           const SizedBox(height: 16),
           const Text(
@@ -747,8 +748,8 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
           const SizedBox(height: 16),
           Text(
             context.uiText('Đoạn: ${_formatDuration(shadowing.segmentStart ?? Duration.zero)} - ${_formatDuration(shadowing.segmentEnd ?? Duration.zero)}'),
-            style: const TextStyle(
-              color: Color(0xFF2196F3),
+            style: TextStyle(
+              color: TabPalette.listen.color,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -781,14 +782,14 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
                   value: shadowing.gapProgress,
                   strokeWidth: 6,
                   backgroundColor: Colors.white12,
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                    Color(0xFF2196F3),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    TabPalette.listen.color,
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.hearing_rounded,
                   size: 26,
-                  color: Color(0xFF2196F3),
+                  color: TabPalette.listen.color,
                 ),
               ],
             ),
@@ -826,9 +827,9 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
                   height: 100,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color(0xFF2196F3).withValues(alpha: 0.2),
+                    color: TabPalette.listen.color.withValues(alpha: 0.2),
                     border: Border.all(
-                      color: const Color(0xFF2196F3),
+                      color: TabPalette.listen.color,
                       width: 3,
                     ),
                   ),
@@ -913,10 +914,10 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
   Widget _buildProcessingState() {
     return Container(
       padding: const EdgeInsets.all(40),
-      child: const Column(
+      child: Column(
         children: [
           CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2196F3)),
+            valueColor: AlwaysStoppedAnimation<Color>(TabPalette.listen.color),
           ),
           SizedBox(height: 20),
           Text(
@@ -1179,7 +1180,7 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
                 icon: const Icon(Icons.headphones, size: 18),
                 label: const Text('Nghe mẫu'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2196F3),
+                  backgroundColor: TabPalette.listen.color,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
@@ -1198,7 +1199,7 @@ class _ShadowingWidgetState extends State<ShadowingWidget>
                 icon: const Icon(Icons.mic, size: 18),
                 label: const Text('Ghi âm'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF9C27B0),
+                  backgroundColor: AppColors.categoryPhoneme,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),

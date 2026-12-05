@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import '../../models/word_entry.dart';
 
 /// A plotted word keeps its true position. Only overlapping markers are grouped;
@@ -92,7 +93,7 @@ class VocabularyClusterMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     final multiple = cluster.words.length > 1;
     final selected = cluster.words.any((word) => word.id == selectedWordId);
-    final color = multiple ? const Color(0xFF6C63FF) : cluster.words.first.visualColor;
+    final color = multiple ? AppColors.jade : cluster.words.first.visualColor;
     final foreground = color.computeLuminance() > 0.4 ? Colors.black87 : Colors.white;
     return Semantics(
       button: true,
@@ -137,7 +138,7 @@ Future<WordEntry?> showVocabularyClusterSheet(
   return showAppGlassModalSheet<WordEntry>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),

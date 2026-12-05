@@ -1798,3 +1798,46 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | bắt đầu P2a bằng command exact VI/EN và executor có cancellation/receipt; không tuyên bố đã xong toàn bộ P2.
 
   - 2026-12-04 | 03:36 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara P2a / SARA-DOC-001: `19a2758`, app run 47258674697 xanh 6/6, Docs 47258674582 xanh; named-book/page/selected-text và native/device gates vẫn mở.
+
+### Sara P2b — Tên sách và trang PDF có xác thực (SARA-DOC-001)
+- Nguồn: owner 2026-12-03 yêu cầu tiếp tục các phần còn lại sau PR #283.
+- Trạng thái: doing — code/test; chờ CI, review và native/device QA.
+- ADR-0078: tên exact duy nhất hoặc chọn trong danh sách khớp, không đoán path;
+  page N one-based được kiểm tra với page count thật rồi đổi N-1 ở viewer.
+- Model/tutor text không có quyền tạo args/path; lệnh chỉ nhận trực tiếp từ user.
+- P2c thao tác đoạn chọn và lệnh trang trần có live binding vẫn mở; preview ML Kit
+  không trở thành dependency bắt buộc; không thay DSP/FFI/SRS/identity PDF.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | triển khai P2b + test page-zero/bookmark precedence; chưa tuyên bố native rendering đã QA.
+
+  - 2026-12-04 | 03:58 UTC | doing→doing | agent `arena/2e233497-in4up` | Sara P2b `70f6854`: app CI 47261715721 xanh 6/6, Docs 47261715720 xanh; không đóng native/thiết bị hoặc thao tác nguồn đang chọn.
+
+
+### Sara P2c — Thao tác trên nguồn PDF đang mở (SARA-DOC-001)
+- Nguồn: owner yêu cầu rebase/merge 251e tuyến tính rồi hoàn thiện phần còn lại.
+- Trạng thái: doing — ADR-0079, code/host tests mới; chờ CI/review/native QA.
+- #284 đã rebase-merge 251e (`bc7d9d7` + `0ad0e7b`), app 47351328846 xanh 6/6.
+- Session-scoped source capability: trang có xác thực viewer, bản dịch đoạn chọn,
+  OCR trang có nhãn nháp, editor lưu từ vựng có receipt/guard, tutor theo nguồn.
+- Chưa hứa hỗ trợ text-mode selection khi chưa map global offset; không tự nhập
+  nháp OCR; preview backend vẫn optional, không thêm dependency bắt buộc.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | bắt đầu P2c trên tree đã tích hợp #284; tests mới chưa có kết quả CI, chưa QA native/thiết bị.
+
+
+- 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | Sara P2c / SARA-DOC-001: #285 rebase-merge 251e `b887940` sau app 47356719807 + 47356736814 success 6/6, docs 47356719595 + 47356736938 xanh và toàn bộ PR checks xanh. #284/#285 đã tích hợp tuyến tính; vẫn mở review/QA Android/iOS, nguồn chọn text mode, promotion OCR nháp và backend preview optional; không release/bump version.
+
+
+### Sara — Dẫn nguồn và phiên học ngắn có duyệt (tiếp SARA-DOC-001)
+- Nguồn: owner 2026-12-03 chấp thuận khuyến nghị ưu tiên 1 rồi 2.
+- Trạng thái: doing — ADR-0081 code/test; chờ CI/review/native QA.
+- App-owned per-reply provenance + live PDF reveal; review local cloze drafts,
+  attempt/reveal và editor từ vựng explicit. Không tự lưu/chấm SRS/đổi schema.
+- Chưa bao gồm durable citations, text-mode source mapping hoặc semantic question
+  generation bằng AI. Không thêm preview dependency hoặc release mới.
+- Lịch sử:
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | triển khai trên 251e `8fd6f2e`, giữ tab palette mới; tests mới và bằng chứng CI sẽ cập nhật sau khi chạy.
+
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | source/study app 47414126533 + 47414163285 success 6/6 trên `088ee08`; refresh lên 251e `caa7e8b` (`7346a42`), giữ Design guard và bảng màu. App/test tree giống bản xanh; chờ fresh integrated checks/review/native QA, không release.
+
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | `b71d175` fresh app 47416595846/47416604189 success 6/6 và docs/design guards xanh; tiếp tục refresh 251e `54a5d2e` để giữ dictionary media mới. ADR Sara chuyển 0081 (0080 đã thuộc từ điển), pack 4456×8; combined CI/review/native QA còn mở.

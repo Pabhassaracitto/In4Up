@@ -12,6 +12,7 @@ import 'dart:math';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../../../features/tts/tts_service.dart';
@@ -30,7 +31,7 @@ class QuickSuggestionSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -194,7 +195,7 @@ class _QuickSuggestionSheetState extends State<QuickSuggestionSheet> {
                     ? context.uiText('Đến kỳ ôn')
                     : context.uiText('Từ WordList'),
                 suggestion.dueForReview
-                    ? const Color(0xFFFFB74D)
+                    ? AppColors.warning
                     : const Color(0xFF81C784),
               ),
               for (final lang in languages) _chip(lang.toUpperCase(), _accent),
@@ -324,13 +325,13 @@ class _QuickSuggestionSheetState extends State<QuickSuggestionSheet> {
           FilledButton.icon(
             onPressed: () => QuickCaptureSheet.show(context),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFF4848).withValues(alpha: 0.16),
-              foregroundColor: const Color(0xFFFF4848),
+              backgroundColor: AppColors.danger.withValues(alpha: 0.16),
+              foregroundColor: AppColors.danger,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(
-                  color: const Color(0xFFFF4848).withValues(alpha: 0.3),
+                  color: AppColors.danger.withValues(alpha: 0.3),
                 ),
               ),
             ),
@@ -352,8 +353,8 @@ class _QuickSuggestionSheetState extends State<QuickSuggestionSheet> {
                 ? () => setState(() => _repick(provider.allWords))
                 : null,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF6C63FF).withValues(alpha: 0.18),
-              foregroundColor: const Color(0xFF6C63FF),
+              backgroundColor: AppColors.jade.withValues(alpha: 0.18),
+              foregroundColor: AppColors.jade,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

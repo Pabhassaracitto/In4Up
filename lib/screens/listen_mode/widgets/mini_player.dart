@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:flutter/services.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/glass_scaffold_surface.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
@@ -13,7 +14,7 @@ import 'package:provider/provider.dart';
 
 import '../../../providers/player_provider.dart';
 import 'playback_queue_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 // =============================================================================
 // CONSTANTS & THEME DEFINITIONS
 // =============================================================================
@@ -39,33 +40,33 @@ class MiniPlayerTheme {
   });
 
   static const buddhism = MiniPlayerTheme(
-    primaryColor: Color(0xFFFFB300),
+    primaryColor: AppColors.warning,
     secondaryColor: Color(0xFFFF8F00),
     accentColor: Color(0xFFFFE082),
     modeIcon: Icons.self_improvement,
     modeName: 'Phật Pháp',
     modeSubtitle: 'Lắng nghe · Suy ngẫm · Thấm nhuần',
-    gradientColors: [Color(0xFFFFB300), Color(0xFFFF8F00), Color(0xFFE65100)],
+    gradientColors: [AppColors.warning, Color(0xFFFF8F00), Color(0xFFE65100)],
   );
 
-  static const english = MiniPlayerTheme(
-    primaryColor: Color(0xFF2196F3),
+  static final english = MiniPlayerTheme(
+    primaryColor: TabPalette.listen.color,
     secondaryColor: Color(0xFF1976D2),
     accentColor: Color(0xFF90CAF9),
     modeIcon: Icons.school,
     modeName: 'Tiếng Anh',
     modeSubtitle: 'Nghe · Nói · Ghi nhớ',
-    gradientColors: [Color(0xFF2196F3), Color(0xFF1976D2), Color(0xFF0D47A1)],
+    gradientColors: [TabPalette.listen.color, Color(0xFF1976D2), Color(0xFF0D47A1)],
   );
 
-  static const music = MiniPlayerTheme(
-    primaryColor: Color(0xFF6C63FF),
+  static final music = MiniPlayerTheme(
+    primaryColor: TabPalette.listen.color,
     secondaryColor: Color(0xFF5B52CC),
     accentColor: Color(0xFFB39DDB),
     modeIcon: Icons.music_note,
     modeName: 'Âm Nhạc',
     modeSubtitle: 'Thưởng thức âm thanh',
-    gradientColors: [Color(0xFF6C63FF), Color(0xFF5B52CC), Color(0xFF311B92)],
+    gradientColors: [TabPalette.listen.color, Color(0xFF5B52CC), Color(0xFF311B92)],
   );
 
   static MiniPlayerTheme forMode(VipMode mode) {
@@ -877,7 +878,7 @@ class _MediumInfo extends StatelessWidget {
                 label: player.maxLoopCount > 0
                     ? '${player.loopCount}/${player.maxLoopCount}'
                     : '∞',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 icon: Icons.loop,
               ),
             ],
@@ -1109,13 +1110,13 @@ class _ProgressBarWidget extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Color(0xFF4CAF50).withValues(alpha: 0.2),
+                  color: AppColors.success.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   context.uiText('Loop: ${_formatDuration(loopEnd! - loopStart!)}'),
                   style: const TextStyle(
-                    color: Color(0xFF4CAF50),
+                    color: AppColors.success,
                     fontSize: AppTypography.captionSize,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1149,10 +1150,10 @@ class _ProgressBarWidget extends StatelessWidget {
           bottom: 0,
           child: Container(
             decoration: BoxDecoration(
-              color: Color(0xFF4CAF50).withValues(alpha: 0.3),
+              color: AppColors.success.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(2),
               border: Border.all(
-                color: Color(0xFF4CAF50).withValues(alpha: 0.5),
+                color: AppColors.success.withValues(alpha: 0.5),
                 width: 1,
               ),
             ),
@@ -1297,7 +1298,7 @@ class _GapControlWidget extends StatelessWidget {
               Icons.hourglass_empty,
               size: 16,
               color: gapDuration > 0
-                  ? const Color(0xFFFF9800)
+                  ? AppColors.warning
                   : Colors.white.withValues(alpha: 0.7),
             ),
             const SizedBox(width: 8),
@@ -1313,7 +1314,7 @@ class _GapControlWidget extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: gapDuration > 0
-                    ? Color(0xFFFF9800).withValues(alpha: 0.2)
+                    ? AppColors.warning.withValues(alpha: 0.2)
                     : Colors.white.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -1321,7 +1322,7 @@ class _GapControlWidget extends StatelessWidget {
                 gapDuration > 0 ? '${gapDuration.toStringAsFixed(1)}s' : 'Off',
                 style: TextStyle(
                   color:
-                      gapDuration > 0 ? const Color(0xFFFF9800) : Colors.white,
+                      gapDuration > 0 ? AppColors.warning : Colors.white,
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1334,7 +1335,7 @@ class _GapControlWidget extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: presets.map((preset) {
             final isActive = (gapDuration - preset).abs() < 0.01;
-            final color = preset > 0 ? const Color(0xFFFF9800) : Colors.white;
+            final color = preset > 0 ? AppColors.warning : Colors.white;
 
             return GestureDetector(
               onTap: () {
@@ -1386,17 +1387,17 @@ class _GapControlWidget extends StatelessWidget {
       case Icons.self_improvement:
         tip = 'Gap helps you contemplate the teachings';
         icon = Icons.self_improvement;
-        color = const Color(0xFFFFB300);
+        color = AppColors.warning;
         break;
       case Icons.school:
         tip = 'Gap gives you time to repeat (Shadowing)';
         icon = Icons.record_voice_over;
-        color = const Color(0xFF2196F3);
+        color = TabPalette.listen.color;
         break;
       default:
         tip = 'Gap creates rhythm between sections';
         icon = Icons.music_note;
-        color = const Color(0xFF9C27B0);
+        color = TabPalette.listen.color;
     }
 
     return Container(
@@ -1447,7 +1448,7 @@ class _QuickActionsWidget extends StatelessWidget {
           icon: Icons.loop,
           label: player.isLooping ? 'Stop Loop' : 'Loop',
           isActive: player.isLooping,
-          activeThumbColor: const Color(0xFF4CAF50),
+          activeThumbColor: AppColors.success,
           onTap: () {
             if (player.isLooping) {
               player.clearLoop();
@@ -1464,7 +1465,7 @@ class _QuickActionsWidget extends StatelessWidget {
               ? _formatRemaining(player.sleepRemaining)
               : 'Sleep',
           isActive: player.hasSleepTimer,
-          activeThumbColor: const Color(0xFF9C27B0),
+          activeThumbColor: TabPalette.listen.color,
           onTap: () => _showSleepTimerSheet(context, player),
         ),
         _QuickActionButton(
@@ -1491,7 +1492,7 @@ class _QuickActionsWidget extends StatelessWidget {
 
     showAppGlassModalSheet(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (context) => _SleepTimerSheet(player: player));
   }
@@ -1501,7 +1502,7 @@ class _QuickActionsWidget extends StatelessWidget {
 
     showAppGlassModalSheet(
       // GLASS-SYNC-001: nền đặc khi TẮT gương (giữ hành vi cũ).
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       context: context,
       builder: (context) => _ModeSelectionSheet(player: player));
   }
@@ -1583,8 +1584,8 @@ class _SleepTimerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceModal,
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.modal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
@@ -1676,7 +1677,7 @@ class _TimerOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final buttonColor = color ?? const Color(0xFF6C63FF);
+    final buttonColor = color ?? TabPalette.listen.color;
 
     return GestureDetector(
       onTap: () {
@@ -1729,8 +1730,8 @@ class _ModeSelectionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceModal,
+      decoration: BoxDecoration(
+        color: AppSurfaceTone.modal,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(

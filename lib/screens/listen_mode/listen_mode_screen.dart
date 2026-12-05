@@ -13,6 +13,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:in4up_stt/models/stt_config.dart';
@@ -60,7 +61,7 @@ import 'widgets/soundlist_panel.dart';
 import '../../features/voice_command/voice_command_service.dart';
 import '../../features/voice_command/voice_command_parser.dart';
 import '../../features/voice_command/voice_command_localizations.dart';
-
+import '../../core/theme/tab_palette.dart';
 enum _InlinePanel { repeat, speed, sleep, ab }
 
 double _inlinePanelMaxHeight(double viewportHeight) {
@@ -173,7 +174,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
           content: Text(context.uiText('⚠️ Không tạo được mục lục: $err')),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 170),
-          backgroundColor: const Color(0xFFEF5350),
+          backgroundColor: AppColors.danger,
         ));
       } else if (result != null && result.chapters.isNotEmpty) {
         messenger.showSnackBar(SnackBar(
@@ -182,14 +183,14 @@ class _ListenModeScreenState extends State<ListenModeScreen>
               '${result.usedWhisper ? ' (Whisper tự đặt tên)' : ''}')),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 170),
-          backgroundColor: const Color(0xFF26C6DA),
+          backgroundColor: TabPalette.listen.color,
         ));
       } else {
         messenger.showSnackBar(SnackBar(
           content: Text(context.uiText(
               '⚠️ Không tạo được mục lục (không rõ nguyên nhân)')),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: Color(0xFFEF5350),
+          backgroundColor: AppColors.danger,
         ));
       }
     });
@@ -648,7 +649,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
 
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (ctx) => SafeArea(
@@ -737,7 +738,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
           content: Text(context.uiText(message)),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 170),
-          backgroundColor: const Color(0xFF6C63FF),
+          backgroundColor: TabPalette.listen.color,
           duration: const Duration(milliseconds: 1200),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
@@ -1049,9 +1050,9 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.lyrics_outlined,
+                                    Icon(Icons.lyrics_outlined,
                                         size: 14,
-                                        color: Color(0xFF6C63FF)),
+                                        color: TabPalette.listen.color),
                                     const SizedBox(width: 5),
                                     Flexible(
                                       child: Text(
@@ -1082,7 +1083,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                             horizontal: 6, vertical: 3),
                                         decoration: BoxDecoration(
                                           color: _autoScroll
-                                              ? const Color(0xFF4CAF50)
+                                              ? AppColors.success
                                                   .withValues(alpha: 0.15)
                                               : Colors.white
                                                   .withValues(alpha: 0.05),
@@ -1099,7 +1100,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                                       .auto_awesome_mosaic_outlined,
                                               size: 10,
                                               color: _autoScroll
-                                                  ? const Color(0xFF4CAF50)
+                                                  ? AppColors.success
                                                   : Colors.grey,
                                             ),
                                             const SizedBox(width: 2),
@@ -1107,7 +1108,7 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                                               _autoScroll ? "Auto" : "Off",
                                               style: TextStyle(
                                                 color: _autoScroll
-                                                    ? const Color(0xFF4CAF50)
+                                                    ? AppColors.success
                                                     : Colors.grey,
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
@@ -1429,12 +1430,12 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                 _normalizePath(p.currentSongPath ?? '');
 
         if (isLoading || (isEmpty && hasPath && pathMismatch)) {
-          return const Center(
+          return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 CircularProgressIndicator(
-                    color: Color(0xFF6C63FF), strokeWidth: 2),
+                    color: TabPalette.listen.color, strokeWidth: 2),
                 SizedBox(height: 12),
                 Text('Đang phân tích âm thanh...',
                     style: TextStyle(color: Colors.grey, fontSize: 12)),
@@ -1532,11 +1533,11 @@ class _ListenModeScreenState extends State<ListenModeScreen>
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(8)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const SizedBox(
+                    SizedBox(
                       width: 10,
                       height: 10,
                       child: CircularProgressIndicator(
-                          color: Color(0xFF6C63FF), strokeWidth: 1.5),
+                          color: TabPalette.listen.color, strokeWidth: 1.5),
                     ),
                     const SizedBox(width: 6),
                     Text('Đang phân tích...',
@@ -1632,8 +1633,8 @@ class _AutoHideZoomControlsState extends State<_AutoHideZoomControls> {
                             const RoundSliderThumbShape(enabledThumbRadius: 5),
                         overlayShape:
                             const RoundSliderOverlayShape(overlayRadius: 8),
-                        thumbColor: const Color(0xFF6C63FF),
-                        activeTrackColor: const Color(0xFF6C63FF),
+                        thumbColor: TabPalette.listen.color,
+                        activeTrackColor: TabPalette.listen.color,
                         inactiveTrackColor: Colors.white24,
                       ),
                       child: Slider(
@@ -1752,8 +1753,8 @@ class _SongInfoBar extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                        colors: [Color(0xFF6C63FF), Color(0xFF5B52CC)]),
+                    gradient: LinearGradient(
+                        colors: [TabPalette.listen.color, Color(0xFF5B52CC)]),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
@@ -1780,8 +1781,8 @@ class _SongInfoBar extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(Icons.keyboard_arrow_down_rounded,
-                            size: 16, color: Color(0xFF6C63FF)),
+                        Icon(Icons.keyboard_arrow_down_rounded,
+                            size: 16, color: TabPalette.listen.color),
                       ]),
                       const SizedBox(height: 2),
                       material.Text(
@@ -2015,9 +2016,9 @@ class _LoopOptionChip extends StatelessWidget {
       selected: isSelected,
       onSelected: (_) => player.setLoopCount(value),
       backgroundColor: Colors.white.withValues(alpha: 0.05),
-      selectedColor: const Color(0xFF4CAF50).withValues(alpha: 0.2),
+      selectedColor: AppColors.success.withValues(alpha: 0.2),
       labelStyle: TextStyle(
-          color: isSelected ? const Color(0xFF4CAF50) : Colors.white70),
+          color: isSelected ? AppColors.success : Colors.white70),
     );
   }
 }
@@ -2028,11 +2029,9 @@ class _SpeedPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.35),
-      child: const SingleChildScrollView(child: SpeedControlWidget()),
-    );
+    // Khung _buildInlinePanel bên ngoài đã có vùng cuộn riêng; không bọc thêm
+    // lớp cuộn thứ hai để không kẹt thao tác vuốt ở 2 nhóm tốc độ cuối (1.5x–10.0x).
+    return const SpeedControlWidget();
   }
 }
 
@@ -2055,14 +2054,14 @@ class _SleepPanel extends StatelessWidget {
           max: 120,
           divisions: 23,
           label: context.uiText('$minutes phút'),
-          activeColor: const Color(0xFF6C63FF),
+          activeColor: TabPalette.listen.color,
           onChanged: (v) => player.setSleepTimerMinutes(v.round()),
         ),
         Row(children: [
           ElevatedButton(
             onPressed: () => player.setSleepTimerMinutes(minutes),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6C63FF),
+              backgroundColor: TabPalette.listen.color,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             ),
             child:
@@ -2128,12 +2127,12 @@ class _ABLoopWithSilencePanelState extends State<_ABLoopWithSilencePanel> {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: _showSilenceOptions
-                      ? const Color(0xFFFF9800).withValues(alpha: 0.15)
+                      ? AppColors.warning.withValues(alpha: 0.15)
                       : Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(8),
                   border: _showSilenceOptions
                       ? Border.all(
-                          color: const Color(0xFFFF9800).withValues(alpha: 0.3))
+                          color: AppColors.warning.withValues(alpha: 0.3))
                       : null,
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2143,7 +2142,7 @@ class _ABLoopWithSilencePanelState extends State<_ABLoopWithSilencePanel> {
                         : Icons.volume_off_outlined,
                     size: 14,
                     color: active
-                        ? const Color(0xFFFF9800)
+                        ? AppColors.warning
                         : Colors.grey[500],
                   ),
                   const SizedBox(width: 6),
@@ -2151,7 +2150,7 @@ class _ABLoopWithSilencePanelState extends State<_ABLoopWithSilencePanel> {
                       style: TextStyle(
                         fontSize: 11,
                         color: active
-                            ? const Color(0xFFFF9800)
+                            ? AppColors.warning
                             : Colors.grey[500],
                         fontWeight: _showSilenceOptions
                             ? FontWeight.w600
@@ -2166,7 +2165,7 @@ class _ABLoopWithSilencePanelState extends State<_ABLoopWithSilencePanel> {
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       color: gap > 0
-                          ? const Color(0xFFFF9800)
+                          ? AppColors.warning
                           : Colors.grey[600],
                     ),
                   ),
@@ -2228,11 +2227,11 @@ class _SilenceOptionsBox extends StatelessWidget {
                     onSelected: (_) => player.setGapDuration(sec.toDouble()),
                     backgroundColor: Colors.white.withValues(alpha: 0.05),
                     selectedColor:
-                        const Color(0xFFFF9800).withValues(alpha: 0.2),
+                        AppColors.warning.withValues(alpha: 0.2),
                     labelStyle: TextStyle(
                       fontSize: 11,
                       color:
-                          isSelected ? const Color(0xFFFF9800) : Colors.white70,
+                          isSelected ? AppColors.warning : Colors.white70,
                     ),
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -2263,7 +2262,7 @@ class _AiDraggableSheet extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         border: Border(
           top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
@@ -2502,7 +2501,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
                           ? Icons.straighten_rounded
                           : Icons.repeat_rounded,
                       label: _smartLoopLabel(player),
-                      color: const Color(0xFF6C63FF),
+                      color: TabPalette.listen.color,
                       isActive: loopActive,
                       badge: player.pendingLoopA != null &&
                               !player.hasCompletedLoop
@@ -2527,7 +2526,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
                             widgetKey: const Key('listen-studio-lyrics'),
                             icon: Icons.lyrics_outlined,
                             label: 'Lời thoại',
-                            color: const Color(0xFF2196F3),
+                            color: TabPalette.listen.color,
                             isActive:
                                 widget.lyricsVisible || widget.aiPanelOpen,
                             onTap: widget.onToggleLyricsVisibility,
@@ -2537,7 +2536,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
                             widgetKey: const Key('listen-studio-lyrics'),
                             icon: Icons.subtitles_outlined,
                             label: 'Tạo lời',
-                            color: const Color(0xFF2196F3),
+                            color: TabPalette.listen.color,
                             isActive: widget.aiPanelOpen ||
                                 player.isGeneratingLrc,
                             onTap: _toggleAiPanel,
@@ -2552,7 +2551,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
                       widgetKey: const Key('listen-studio-soundlist'),
                       icon: Icons.bookmarks_outlined,
                       label: 'Âm mục',
-                      color: const Color(0xFF26C6DA),
+                      color: TabPalette.listen.color,
                       isActive: false,
                       onTap: () => showSoundlistPanel(context),
                       onLongPress: () => _saveMark(player),
@@ -2569,7 +2568,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
                           ? Icons.bedtime_rounded
                           : Icons.more_horiz_rounded,
                       label: 'Thêm',
-                      color: const Color(0xFF9C27B0),
+                      color: TabPalette.listen.color,
                       isActive: player.hasSleepTimer ||
                           _openPanel == _InlinePanel.sleep,
                       onTap: () {
@@ -2599,7 +2598,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
       margin: const EdgeInsets.fromLTRB(8, 0, 8, 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
@@ -2670,7 +2669,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
               context.uiText('📌 Đã đánh dấu ${_fmt(player.state.position)}')),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 170),
-          backgroundColor: const Color(0xFFFFB300),
+          backgroundColor: AppColors.warning,
           duration: const Duration(milliseconds: 2600),
           action: SnackBarAction(
             label: 'Ghi chú',
@@ -2697,7 +2696,7 @@ class _SmartActionBarState extends State<_SmartActionBar>
           content: Text(context.uiText(msg)),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 170),
-          backgroundColor: const Color(0xFF6C63FF),
+          backgroundColor: TabPalette.listen.color,
           duration: const Duration(milliseconds: 1200),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
@@ -3448,7 +3447,7 @@ class _AdvancedSheet extends StatelessWidget {
             context.uiText('📌 Đã đánh dấu ${_fmtPos(player.state.position)}'),
           ),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFFFFB300),
+          backgroundColor: AppColors.warning,
           action: SnackBarAction(
             label: context.uiText('Ghi chú'),
             textColor: Colors.black,
@@ -3468,7 +3467,7 @@ class _AdvancedSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         border: Border(
           top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
@@ -3547,10 +3546,10 @@ class _AdvancedSheet extends StatelessWidget {
                       children: [
                         ActionChip(
                           key: const Key('listen-more-add-mark'),
-                          avatar: const Icon(
+                          avatar: Icon(
                             Icons.bookmark_add_outlined,
                             size: 15,
-                            color: Color(0xFFFFB300),
+                            color: AppColors.warning,
                           ),
                           label: Text(context.uiText('Đánh dấu mốc hiện tại')),
                           onPressed: () => _quickMark(context),
@@ -3586,7 +3585,7 @@ class _AdvancedSheet extends StatelessWidget {
                   _SheetSection(
                     title: context.uiText('Lặp lại bài nghe'),
                     icon: Icons.repeat_rounded,
-                    iconColor: const Color(0xFF4CAF50),
+                    iconColor: AppColors.success,
                     child: Consumer<PlayerProvider>(
                       builder: (_, p, __) => _RepeatPanel(player: p),
                     ),
@@ -3597,7 +3596,7 @@ class _AdvancedSheet extends StatelessWidget {
                   _SheetSection(
                     title: context.uiText('Hẹn giờ ngủ'),
                     icon: Icons.bedtime_outlined,
-                    iconColor: const Color(0xFF9C27B0),
+                    iconColor: TabPalette.listen.color,
                     child: Consumer<PlayerProvider>(
                       builder: (_, p, __) => _SleepPanel(player: p),
                     ),
@@ -3608,7 +3607,7 @@ class _AdvancedSheet extends StatelessWidget {
                   _SheetSection(
                     title: context.uiText('Điều khiển bằng giọng nói'),
                     icon: Icons.mic_none_rounded,
-                    iconColor: const Color(0xFF26C6DA),
+                    iconColor: TabPalette.listen.color,
                     child: voiceControl,
                   ),
                   const _SheetDivider(),
@@ -3717,18 +3716,18 @@ class _AutoTocBubble extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: const Color(0xFF26C6DA).withValues(alpha: 0.6),
+                    color: TabPalette.listen.color.withValues(alpha: 0.6),
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: 12,
                       height: 12,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Color(0xFF26C6DA),
+                        color: TabPalette.listen.color,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -3744,15 +3743,15 @@ class _AutoTocBubble extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         context.uiText('${(progress * 100).round()}%'),
-                        style: const TextStyle(
-                          color: Color(0xFF26C6DA),
+                        style: TextStyle(
+                          color: TabPalette.listen.color,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                     const SizedBox(width: 6),
-                    const Icon(Icons.menu_book, color: Color(0xFF26C6DA), size: 14),
+                    Icon(Icons.menu_book, color: TabPalette.listen.color, size: 14),
                   ],
                 ),
               ),

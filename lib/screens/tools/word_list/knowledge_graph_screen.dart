@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' as material;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -12,7 +13,7 @@ import '../../../models/vocabulary_type.dart';
 import '../../../models/word_entry.dart';
 import '../../../providers/vocabulary_provider.dart';
 import 'knowledge_graph_layout.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class KnowledgeGraphScreen extends StatefulWidget {
   const KnowledgeGraphScreen({super.key});
 
@@ -63,7 +64,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
         final layout = KnowledgeGraphLayout.build(visible, arrangement: _arrangement);
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: SafeArea(
             child: Column(
               children: [
@@ -84,14 +85,14 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
   Widget _buildAppBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       child: Row(
         children: [
           IconButton(
             icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
             onPressed: () => Navigator.pop(context),
           ),
-          const Icon(Icons.hub_outlined, color: Color(0xFF6C63FF), size: 20),
+          Icon(Icons.hub_outlined, color: TabPalette.read.color, size: 20),
           const SizedBox(width: 8),
           const Expanded(
             child: Text('Knowledge Graph',
@@ -379,7 +380,7 @@ class _KnowledgeGraphScreenState extends State<KnowledgeGraphScreen> {
   void _showWordDetail(WordEntry word) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -741,7 +742,7 @@ class _WordDetailSheet extends StatelessWidget {
                 child: _ActionButton(
                   icon: Icons.school,
                   label: 'Ôn tập',
-                  color: const Color(0xFF4CAF50),
+                  color: AppColors.success,
                   onTap: () {
                     Navigator.pop(context);
                     // Navigate to ReviewTab

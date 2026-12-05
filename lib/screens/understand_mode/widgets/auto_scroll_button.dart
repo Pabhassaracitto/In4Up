@@ -1,6 +1,7 @@
 // lib/screens/understand_mode/widgets/auto_scroll_button.dart
 
 import 'package:in4up/core/language/localized_material.dart';
+import '../../../core/theme/app_colors.dart';
 
 class AutoScrollButton extends StatelessWidget {
   final bool isActive;
@@ -24,12 +25,12 @@ class AutoScrollButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: isActive
-              ? Color(0xFFFFB300).withValues(alpha: 0.2)
+              ? AppColors.warning.withValues(alpha: 0.2)
               : Colors.black45,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isActive
-                ? Color(0xFFFFB300).withValues(alpha: 0.5)
+                ? AppColors.warning.withValues(alpha: 0.5)
                 : Colors.white24,
           ),
         ),
@@ -39,14 +40,14 @@ class AutoScrollButton extends StatelessWidget {
             Icon(
               Icons.vertical_align_center,
               size: 14,
-              color: isActive ? const Color(0xFFFFB300) : Colors.grey,
+              color: isActive ? AppColors.warning : Colors.grey,
             ),
             const SizedBox(width: 4),
             Text(
               'Auto',
               style: TextStyle(
                 fontSize: 11,
-                color: isActive ? const Color(0xFFFFB300) : Colors.grey,
+                color: isActive ? AppColors.warning : Colors.grey,
                 fontWeight: FontWeight.w600,
               ),
             ),

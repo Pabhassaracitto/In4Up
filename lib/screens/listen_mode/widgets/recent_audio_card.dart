@@ -1,9 +1,10 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../models/recent_audio.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class RecentAudioCard extends StatelessWidget {
   final RecentAudio audio;
   final VoidCallback onTap;
@@ -30,7 +31,7 @@ class RecentAudioCard extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         decoration: BoxDecoration(
-          color: AppColors.surfaceElevated,
+          color: AppSurfaceTone.elevated,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _borderColor, width: 1),
           boxShadow: [
@@ -183,23 +184,23 @@ class RecentAudioCard extends StatelessWidget {
       case RecentAudioType.youtube:
         return [const Color(0xFF8B0000), const Color(0xFFCC0000)];
       case RecentAudioType.local:
-        return [const Color(0xFF1A0D3F), const Color(0xFF6C63FF)];
+        return [const Color(0xFF1A0D3F), TabPalette.listen.color];
     }
   }
 
   Color get _typeColor {
     switch (audio.type) {
       case RecentAudioType.youtube:
-        return const Color(0xFFFF5252);
+        return AppColors.danger;
       case RecentAudioType.local:
-        return const Color(0xFF6C63FF);
+        return TabPalette.listen.color;
     }
   }
 
   Color get _progressColor {
     if (audio.isCompleted) return Colors.green;
-    if (audio.listenProgress > 0.5) return const Color(0xFF6C63FF);
-    if (audio.listenProgress > 0) return const Color(0xFFFF9800);
+    if (audio.listenProgress > 0.5) return TabPalette.listen.color;
+    if (audio.listenProgress > 0) return AppColors.warning;
     return Colors.white.withValues(alpha: 0.35);
   }
 }

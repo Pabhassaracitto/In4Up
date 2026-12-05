@@ -67,9 +67,9 @@ class CabinVocabBridge {
   /// Reuse the provider's additive, non-rating save path. Existing definitions,
   /// IPA, examples and the three independent skill histories remain intact.
   WordEntry save({required VocabularyProvider provider, required CabinVocabCapture capture,
-      String meaning = '', String phonetic = '', String example = ''}) {
+      String meaning = '', String phonetic = '', String example = '', String? canonicalText}) {
     if (provider.isLoading) throw StateError('Vocabulary is still loading');
-    final word = provider.addWithAutoClassify(text: capture.text,
+    final word = provider.addWithAutoClassify(text: capture.text, canonicalText: canonicalText,
         meaning: meaning.trim(), phonetic: phonetic.trim().isEmpty ? null : phonetic.trim(),
         context: capture.context, language: capture.language);
     if ((word.example ?? '').trim().isEmpty && example.trim().isNotEmpty) {

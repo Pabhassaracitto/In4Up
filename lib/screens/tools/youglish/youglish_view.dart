@@ -31,6 +31,7 @@ import 'package:flutter/gestures.dart';
 // KHÔNG import thẳng flutter/material: `Text` sẽ xung đột giữa 2 nguồn.
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 // Mobile: webview_flutter. Windows: webview_win_floating (cùng API, khác tên class).
 import 'package:webview_flutter/webview_flutter.dart';
 // PRON-002: `WKWebViewPlatform` + `WKWebViewParams` (inline playback iOS).
@@ -39,9 +40,9 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 import 'package:webview_win_floating/webview_win_floating.dart';
 
 import 'youglish_config.dart';
-
+import '../../../core/theme/tab_palette.dart';
 class YouGlishView extends StatefulWidget {
-  const YouGlishView({
+  YouGlishView({
     super.key,
     required this.word,
     this.language = YouGlishLanguage.english,
@@ -50,13 +51,13 @@ class YouGlishView extends StatefulWidget {
     this.height,
     this.radius = 16,
     this.webBackgroundColor = Colors.transparent,
-    this.indicatorColor = const Color(0xFF6C63FF),
+    Color? indicatorColor,
     this.loadingMessage,
     this.claimGestures = false,
     this.reloadToken = 0,
     this.onLoadError,
     this.onLoaded,
-  });
+  }) : indicatorColor = indicatorColor ?? TabPalette.read.color;
 
   final String word;
   final YouGlishLanguage language;
@@ -256,7 +257,7 @@ class YouGlishViewState extends State<YouGlishView> {
   Widget _buildLoading(BuildContext context) {
     final message = widget.loadingMessage;
     return Container(
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       child: Center(
         child: message == null
             ? CircularProgressIndicator(

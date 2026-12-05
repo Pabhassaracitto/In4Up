@@ -8,6 +8,7 @@
 //   3. Nạp lại vào tab Đọc (phụ đề + âm thanh cùng lúc nếu có đủ cặp).
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/surface_tone.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -26,7 +27,7 @@ Future<void> showYtMediaLibrarySheet(BuildContext context) {
   return showAppGlassModalSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
@@ -203,7 +204,7 @@ class _YtMediaLibrarySheetState extends State<_YtMediaLibrarySheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceModal,
+        backgroundColor: AppSurfaceTone.modal,
         title: Text(context.uiText('Xoá tất cả file đã tải?')),
         content: Text(
           context.uiText(

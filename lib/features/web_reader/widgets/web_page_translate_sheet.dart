@@ -5,6 +5,7 @@ import 'package:in4up/core/language/localized_material.dart';
 
 import '../../translation/translation_service.dart';
 import '../services/web_page_translation.dart';
+import '../../../core/theme/app_colors.dart';
 
 /// Partial, bilingual translation of the Web Reader page's main content.
 /// Text is translated in small sequential batches so a long page never becomes
@@ -309,10 +310,10 @@ class _WebPageTranslateSheetState extends State<WebPageTranslateSheet> {
                 margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFB74D).withValues(alpha: 0.1),
+                  color: AppColors.warning.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: const Color(0xFFFFB74D).withValues(alpha: 0.25),
+                    color: AppColors.warning.withValues(alpha: 0.25),
                   ),
                 ),
                 child: Text(

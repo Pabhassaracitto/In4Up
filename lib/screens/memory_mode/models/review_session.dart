@@ -1,5 +1,6 @@
 // lib/screens/memory_mode/models/review_session.dart
 
+import '../../../core/theme/app_colors.dart';
 enum ReviewGrade {
   forgot,
   hard,
@@ -51,7 +52,7 @@ extension ReviewGradeExtension on ReviewGrade {
       case ReviewGrade.hard:
         return 0xFFFF9800;
       case ReviewGrade.good:
-        return 0xFF4CAF50;
+        return AppColors.success.toARGB32();
       case ReviewGrade.easy:
         return 0xFF2196F3;
       case ReviewGrade.retired:

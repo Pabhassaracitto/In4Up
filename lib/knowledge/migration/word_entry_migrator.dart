@@ -147,9 +147,10 @@ class WordEntryMigrator {
         unitId: unitId,
         kind: _mapKind(entry.vocabType),
         canonicalForm: entry.word,
-        surfaceForms: entry.word.trim().isEmpty
-            ? const <String>[]
-            : <String>[entry.word],
+        surfaceForms: <String>{
+          if (entry.word.trim().isNotEmpty) entry.word,
+          ...entry.surfaceForms,
+        }.toList(),
         language: entry.language,
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt,
@@ -333,6 +334,10 @@ class WordEntryMigrator {
   /// âm thầm): dữ liệu vẫn nằm nguyên trong store cũ.
   static void _collectUnmappedFields(WordEntry entry, Set<String> into) {
     if (entry.meaning.trim().isNotEmpty) into.add('meaning');
+    if (entry.phraseKind != null) into.add('phraseKind');
+    if (entry.partOfSpeech != null) into.add('partOfSpeech');
+    if (entry.senseLabel != null) into.add('senseLabel');
+    if (entry.expressionId != null) into.add('expressionId');
     if ((entry.phonetic ?? '').isNotEmpty) into.add('phonetic');
     if ((entry.example ?? '').isNotEmpty) into.add('example');
     if ((entry.imageUrl ?? '').isNotEmpty) into.add('imageUrl');

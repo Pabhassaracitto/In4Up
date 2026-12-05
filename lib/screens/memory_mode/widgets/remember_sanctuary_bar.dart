@@ -7,6 +7,7 @@
 import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 
 enum RememberSanctuarySegment {
   words,
@@ -41,7 +42,7 @@ class RememberSanctuaryBar extends StatelessWidget {
       key: rememberSanctuaryBarKey,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
           bottom: BorderSide(color: AppColors.borderSubtle),
         ),

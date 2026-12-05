@@ -1,7 +1,9 @@
+import '../../tipitaka/widgets/tipitaka_source_link.dart';
 // lib/features/learn_by_heart/screens/active_recall_screen.dart
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +20,7 @@ import '../widgets/fsrs_rating_bar.dart';
 import '../widgets/voice_recitation_sheet.dart';
 import 'assessment_screen.dart';
 import '../../cabin/widgets/cabin_source_button.dart';
-
+import '../../../core/theme/tab_palette.dart';
 enum RecallModeType {
   cloze, // Dạng 1: Điền khuyết (Cloze Deletion 4 tầng)
   firstLetterChain, // Dạng 2: Nối xích câu kệ liên hoàn
@@ -122,7 +124,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
-            Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD54F), size: 28),
+            Icon(Icons.workspace_premium_rounded, color: AppColors.warning, size: 28),
             SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -155,7 +157,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4CAF50),
+              backgroundColor: TabPalette.remember.color,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -176,15 +178,15 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
     final glassOn = AppGlassSettings.activeIn(context);
 
     return Scaffold(
-      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
+      backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.base,
       appBar: AppBar(
         backgroundColor: glassOn
             ? Colors.transparent
-            : AppColors.surfaceElevated,
+            : AppSurfaceTone.elevated,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )
@@ -198,18 +200,21 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         actions: [
+          if (item.sourceAnchor != null)
+            TipitakaSourceLink(anchor: item.sourceAnchor!,
+                beforeOpen: () => _audioService.stop()),
           if (item.cabinSource != null)
             CabinSourceButton(source: item.cabinSource!,
                 beforeOpen: () async { await _audioService.stop(); }),
           // Voice Recall Button
           IconButton(
-            icon: const Icon(Icons.mic_rounded, color: Color(0xFF6C63FF)),
+            icon: Icon(Icons.mic_rounded, color: TabPalette.remember.color),
             tooltip: context.uiText('Đọc bằng giọng nói (Voice Recall)'),
             onPressed: _openVoiceRecitation,
           ),
           if (item.isReadyForAssessment)
             IconButton(
-              icon: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD54F)),
+              icon: Icon(Icons.workspace_premium_rounded, color: AppColors.warning),
               tooltip: l10n.assessmentTitle,
               onPressed: () {
                 Navigator.push(
@@ -334,19 +339,19 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF6C63FF).withValues(alpha: 0.3)),
+            border: Border.all(color: TabPalette.remember.color.withValues(alpha: 0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.psychology_rounded, color: Color(0xFFFFD54F), size: 20),
+                  Icon(Icons.psychology_rounded, color: AppColors.warning, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     l10n.coreMeaning,
                     style: const TextStyle(
-                      color: Color(0xFFFFD54F),
+                      color: AppColors.warning,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.0,
@@ -392,7 +397,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
               icon: const Icon(Icons.visibility_rounded, size: 18),
               label: const Text('Xem đáp án để đối chiếu'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C63FF),
+                backgroundColor: TabPalette.remember.color,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -419,7 +424,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
           ),
           child: Column(
             children: [
-              const Icon(Icons.headphones_rounded, size: 40, color: Color(0xFF6C63FF)),
+              Icon(Icons.headphones_rounded, size: 40, color: TabPalette.remember.color),
               const SizedBox(height: 10),
               Text(
                 l10n.modeAudio,
@@ -437,7 +442,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
                 icon: const Icon(Icons.play_arrow_rounded, size: 20),
                 label: const Text('Phát nửa câu đầu'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6C63FF),
+                  backgroundColor: TabPalette.remember.color,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -476,20 +481,20 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.4)),
+        border: Border.all(color: TabPalette.remember.color.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.check_circle_outline, color: Color(0xFF4CAF50), size: 16),
+              Icon(Icons.check_circle_outline, color: TabPalette.remember.color, size: 16),
               SizedBox(width: 6),
               Text(
                 'TOÀN VĂN ĐỐI CHIẾU',
-                style: TextStyle(color: Color(0xFF4CAF50), fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(color: TabPalette.remember.color, fontSize: 11, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -498,7 +503,7 @@ class _ActiveRecallScreenState extends State<ActiveRecallScreen> {
             Text(
               widget.item.supportText,
               style: const TextStyle(
-                color: Color(0xFFFFD54F),
+                color: AppColors.warning,
                 fontSize: 14,
                 fontStyle: FontStyle.italic,
                 height: 1.4,
@@ -541,10 +546,10 @@ class _ModeChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6C63FF).withValues(alpha: 0.25) : Colors.transparent,
+          color: isSelected ? TabPalette.remember.color.withValues(alpha: 0.25) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? const Color(0xFF6C63FF) : Colors.white.withValues(alpha: 0.08),
+            color: isSelected ? TabPalette.remember.color : Colors.white.withValues(alpha: 0.08),
           ),
         ),
         child: Row(
@@ -553,7 +558,7 @@ class _ModeChip extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: isSelected ? const Color(0xFFB388FF) : Colors.grey[400],
+              color: isSelected ? TabPalette.remember.color : Colors.grey[400],
             ),
             const SizedBox(width: 5),
             Text(

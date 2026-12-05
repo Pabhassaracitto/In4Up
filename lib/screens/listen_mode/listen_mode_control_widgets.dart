@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/player_provider.dart';
-
+import '../../core/theme/tab_palette.dart';
 class SlimProgress extends StatelessWidget {
   const SlimProgress();
 
@@ -35,8 +35,8 @@ class SlimProgress extends StatelessWidget {
                 trackHeight: 2,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-                thumbColor: const Color(0xFF6C63FF),
-                activeTrackColor: const Color(0xFF6C63FF),
+                thumbColor: TabPalette.listen.color,
+                activeTrackColor: TabPalette.listen.color,
                 inactiveTrackColor: Colors.white12,
               ),
               child: Slider(
@@ -146,11 +146,11 @@ class PlayButton extends StatelessWidget {
             height: 60,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                  colors: [Color(0xFF6C63FF), Color(0xFF9C27B0)]),
+              gradient: LinearGradient(
+                  colors: [TabPalette.listen.color, TabPalette.listen.color]),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF6C63FF).withValues(alpha: 0.4),
+                  color: TabPalette.listen.color.withValues(alpha: 0.4),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
                 ),

@@ -23,6 +23,16 @@ const int kPiperTtsChunkChars = 280;
 /// engine khác.
 const int kOnlineTtsChunkChars = 600;
 
+/// Số ký tự tối đa mỗi đoạn khi đọc bằng VieNeu-TTS (PSRC-VIENEU-SPEED).
+///
+/// VieNeu v3 Turbo sinh âm thanh TỰ HỒI QUY (12,5 khung/giây, mỗi khung còn
+/// chạy bộ dự đoán mã) — chậm hơn Piper nhiều lần. Trước đây engine khai
+/// `maxCharsPerRequest = 3000` ⇒ cả dòng/đoạn văn thành MỘT đoạn: phải tổng
+/// hợp xong toàn bộ mới có tiếng đầu tiên và cơ chế "chuẩn bị sẵn đoạn kế"
+/// không có gì để làm. 200 = đúng `text_chunk_size` mặc định mà audio.cpp tự
+/// chia bên trong ⇒ mỗi lượt ≈ một câu, tiếng đầu tiên đến sau một câu.
+const int kVieneuTtsChunkChars = 200;
+
 // Hết câu: dấu chấm câu Latin phải ĐỨNG TRƯỚC khoảng trắng (hoặc hết chuỗi)
 // — nếu không "3.5 km" hay "v1.27.0" sẽ bị cắt giữa con số; dấu câu CJK và
 // xuống dòng thì luôn là điểm cắt.

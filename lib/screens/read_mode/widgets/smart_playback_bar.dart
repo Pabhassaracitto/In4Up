@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 import 'package:in4up/core/platform/safe_haptics.dart';
 
@@ -17,7 +18,7 @@ import '../models/playback_anchor.dart';
 import '../models/playback_recipe.dart';
 import '../models/playback_snapshot.dart';
 import '../services/playback_controller.dart';
-
+import '../../../core/theme/tab_palette.dart';
 // ══════════════════════════════════════════════════════════════
 // READ-UI-120 — API công khai cho dock đáy tab Đọc (audit v1.20.0)
 // ══════════════════════════════════════════════════════════════
@@ -155,7 +156,7 @@ void showPlaybackPresetSheet(BuildContext context) {
   final tp = context.read<TextProvider>();
   showAppGlassModalSheet<void>(
     context: context,
-    backgroundColor: AppColors.surfaceModal,
+    backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -298,7 +299,7 @@ class _SmartPlaybackBarContentState extends State<_SmartPlaybackBarContent> {
 
         // ── Main bar / panel nhúng trong dock ─────────────────
         Container(
-          color: AppColors.surfaceElevated,
+          color: AppSurfaceTone.elevated,
           padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -376,7 +377,7 @@ class _DockHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
               color: sliderVisible
-                  ? const Color(0xFF6C63FF).withValues(alpha: 0.2)
+                  ? TabPalette.read.color.withValues(alpha: 0.2)
                   : Colors.white.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(6),
             ),
@@ -556,7 +557,7 @@ class _MainRow extends StatelessWidget {
                     icon: expanded
                         ? Icons.keyboard_arrow_down_rounded
                         : Icons.keyboard_arrow_up_rounded,
-                    color: expanded ? const Color(0xFF6C63FF) : Colors.grey,
+                    color: expanded ? TabPalette.read.color : Colors.grey,
                     onTap: onToggleExpand,
                   ),
                 ],
@@ -691,7 +692,7 @@ class _MainRow extends StatelessWidget {
                   icon: expanded
                       ? Icons.keyboard_arrow_down_rounded
                       : Icons.keyboard_arrow_up_rounded,
-                  color: expanded ? const Color(0xFF6C63FF) : Colors.grey,
+                  color: expanded ? TabPalette.read.color : Colors.grey,
                   onTap: onToggleExpand,
                 ),
               ],
@@ -904,7 +905,7 @@ class _PatternVisual extends StatelessWidget {
     }
 
     for (int i = 0; i < recipe.viRepeats.clamp(0, 3); i++) {
-      dots.add(_Dot(color: const Color(0xFFEF4444)));
+      dots.add(_Dot(color: AppColors.danger));
       dots.add(const SizedBox(width: 3));
     }
 
@@ -987,7 +988,7 @@ class _LiveStatusBar extends StatelessWidget {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
-        color: AppColors.bgBase,
+        color: AppSurfaceTone.base,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1001,7 +1002,7 @@ class _LiveStatusBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: snapshot.isSource
                         ? Color(0xFF3B82F6).withValues(alpha: 0.2)
-                        : Color(0xFFEF4444).withValues(alpha: 0.2),
+                        : AppColors.danger.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -1035,7 +1036,7 @@ class _LiveStatusBar extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: (speed - 1.0).abs() > 0.01
-                          ? Color(0xFF6C63FF).withValues(alpha: 0.2)
+                          ? TabPalette.read.color.withValues(alpha: 0.2)
                           : Colors.white.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(4),
                     ),
@@ -1061,7 +1062,7 @@ class _LiveStatusBar extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation(
                 snapshot.isSource
                     ? const Color(0xFF3B82F6)
-                    : const Color(0xFFEF4444),
+                    : AppColors.danger,
               ),
             ),
           ],
@@ -1159,7 +1160,7 @@ class _PresetSheet extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Color(0xFF6C63FF).withValues(alpha: 0.15),
+                  color: TabPalette.read.color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Text(
@@ -1186,12 +1187,12 @@ class _PresetSheet extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? Color(0xFF6C63FF).withValues(alpha: 0.15)
+                      ? TabPalette.read.color.withValues(alpha: 0.15)
                       : Colors.white.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color:
-                        isActive ? const Color(0xFF6C63FF) : Colors.transparent,
+                        isActive ? TabPalette.read.color : Colors.transparent,
                   ),
                 ),
                 child: Row(
@@ -1221,8 +1222,8 @@ class _PresetSheet extends StatelessWidget {
                       ),
                     ),
                     if (isActive)
-                      const Icon(Icons.check_circle,
-                          color: Color(0xFF6C63FF), size: 18),
+                      Icon(Icons.check_circle,
+                          color: TabPalette.read.color, size: 18),
                   ],
                 ),
               ),
@@ -1275,8 +1276,8 @@ class _ResumeDialog extends StatelessWidget {
             Navigator.pop(context);
             onResume();
           },
-          child: const Text('Tiếp tục',
-              style: TextStyle(color: Color(0xFF6C63FF))),
+          child: Text('Tiếp tục',
+              style: TextStyle(color: TabPalette.read.color)),
         ),
       ],
     );
@@ -1311,13 +1312,13 @@ class _PlayBtn extends StatelessWidget {
         width: 50,
         height: 50,
         decoration: BoxDecoration(
-          color: isRunning ? const Color(0xFFEF4444) : const Color(0xFF6C63FF),
+          color: isRunning ? AppColors.danger : TabPalette.read.color,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
               color: (isRunning
-                      ? const Color(0xFFEF4444)
-                      : const Color(0xFF6C63FF))
+                      ? AppColors.danger
+                      : TabPalette.read.color)
                   .withValues(alpha: isRunning ? 0.55 : 0.4),
               blurRadius: isRunning ? 14 : 10,
               spreadRadius: isRunning ? 2 : 1,
@@ -1369,11 +1370,11 @@ class _ModeBtn extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: active
-                ? Color(0xFF6C63FF).withValues(alpha: 0.25)
+                ? TabPalette.read.color.withValues(alpha: 0.25)
                 : Colors.white.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: active ? const Color(0xFF6C63FF) : Colors.transparent,
+              color: active ? TabPalette.read.color : Colors.transparent,
               width: 1.5,
             ),
           ),
@@ -1410,11 +1411,11 @@ class _SpeedChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: modified
-              ? Color(0xFF6C63FF).withValues(alpha: 0.2)
+              ? TabPalette.read.color.withValues(alpha: 0.2)
               : Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: modified ? const Color(0xFF6C63FF) : Colors.transparent,
+            color: modified ? TabPalette.read.color : Colors.transparent,
           ),
         ),
         child: Text(
@@ -1463,7 +1464,7 @@ class _SpeedSliderRow extends StatelessWidget {
                 max: 2.0,
                 divisions: 6,
                 label: '${speed.toStringAsFixed(2)}x',
-                activeColor: const Color(0xFF6C63FF),
+                activeColor: TabPalette.read.color,
                 onChanged: onChanged,
               ),
             ),
@@ -1505,12 +1506,12 @@ class _ToggleChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: active
-              ? const Color(0xFF6C63FF)
+              ? TabPalette.read.color
               : Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(5),
           border: Border.all(
             color: active
-                ? const Color(0xFF6C63FF)
+                ? TabPalette.read.color
                 : Colors.white.withValues(alpha: 0.1),
           ),
         ),
@@ -1615,7 +1616,7 @@ class _StepBtn extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        splashColor: Color(0xFF6C63FF).withValues(alpha: 0.3),
+        splashColor: TabPalette.read.color.withValues(alpha: 0.3),
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Icon(

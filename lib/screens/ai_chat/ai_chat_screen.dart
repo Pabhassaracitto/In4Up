@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/app_radius.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
@@ -186,7 +187,7 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
     // GLASS-SYNC-001: bật gương ⇒ AppBar + nền thủy triều Sara.
     final glassOn = AppGlassSettings.activeIn(context);
     return Scaffold(
-      backgroundColor: glassOn ? Colors.transparent : AppColors.bgBase,
+      backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.base,
       appBar: AppBar(
         title: Text(
           coachContext != null
@@ -195,11 +196,11 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         // GLASS-SYNC-001: AppBar cùng chất kính jade với shell.
-        backgroundColor: glassOn ? Colors.transparent : AppColors.surfaceElevated,
+        backgroundColor: glassOn ? Colors.transparent : AppSurfaceTone.elevated,
         flexibleSpace: glassOn
-            ? const AppleGlassSurface(
+            ? AppleGlassSurface(
                 layer: AppGlassLayer.bar,
-                solidColor: AppColors.surfaceElevated,
+                solidColor: AppSurfaceTone.elevated,
                 accentTint: AppColors.jade,
                 child: SizedBox.expand(),
               )
@@ -269,7 +270,7 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (dialogContext) => AlertDialog(
-                  backgroundColor: AppColors.surfaceModal,
+                  backgroundColor: AppSurfaceTone.modal,
                   title: Text(
                     context.uiText('Xóa cuộc trò chuyện'),
                   ),
@@ -360,8 +361,8 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
             ),
             Consumer<AiServiceFacade>(
               builder: (context, facade, _) => Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.surfaceElevated,
+                decoration: BoxDecoration(
+                  color: AppSurfaceTone.elevated,
                   border: Border(top: BorderSide(color: AppColors.borderSubtle)),
                 ),
                 child: SafeArea(
@@ -383,7 +384,7 @@ Các câu xung quanh: ${coach.surroundingText ?? 'Không có'}
                                 'Hỏi I4U về từ vựng, ngữ pháp...',
                               ),
                               filled: true,
-                              fillColor: AppColors.bgBase,
+                              fillColor: AppSurfaceTone.base,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 11,
@@ -476,7 +477,7 @@ class ThinkingIndicator extends StatelessWidget {
     if (!isLoading || hasAnswer) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       child: Row(children: [
         const SizedBox(
           width: 14,
@@ -835,7 +836,7 @@ class _EmptyChat extends StatelessWidget {
                   return ActionChip(
                     visualDensity: VisualDensity.compact,
                     onPressed: () => showMascotSkinPickerSheet(context),
-                    backgroundColor: AppColors.surfaceElevated,
+                    backgroundColor: AppSurfaceTone.elevated,
                     side: BorderSide(
                       color: skin.idleBorderColor.withValues(alpha: 0.45),
                     ),
@@ -880,7 +881,7 @@ class _EmptyChat extends StatelessWidget {
                   for (final suggestion in _suggestions)
                     ActionChip(
                       onPressed: () => onPick(suggestion),
-                      backgroundColor: AppColors.surfaceElevated,
+                      backgroundColor: AppSurfaceTone.elevated,
                       side: const BorderSide(color: AppColors.borderStrong),
                       shape: RoundedRectangleBorder(
                         borderRadius: AppRadius.controlBorder,
@@ -930,10 +931,10 @@ class _UnderstandCoachBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.psychology_outlined,
                 size: 14,
-                color: Color(0xFFB388FF),
+                color: AppColors.jade,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -1080,7 +1081,7 @@ class _MessageBubble extends StatelessWidget {
             ? AppColors.accentPrimary
             : message.isError
                 ? const Color(0xFF572B35)
-                : AppColors.surfaceElevated,
+                : AppSurfaceTone.elevated,
         borderRadius: BorderRadius.circular(16),
         border: isUser
             ? null

@@ -3,7 +3,8 @@
 // lib/models/phoneme_models.dart
 
 import 'package:flutter/material.dart';
-
+import '../../../core/theme/tab_palette.dart';
+import '../../../core/theme/app_colors.dart';
 /// Nguồn dữ liệu IPA
 enum PhonemeSource {
   cmuDictionary, // Từ CMU Dict (chính xác 100%)
@@ -54,11 +55,11 @@ class PhonemeInfo {
   Color get typeColor {
     switch (type) {
       case PhonemeType.vowel:
-        return const Color(0xFFFF5722);
+        return AppColors.danger;
       case PhonemeType.consonant:
-        return const Color(0xFF2196F3);
+        return TabPalette.listen.color;
       case PhonemeType.diphthong:
-        return const Color(0xFF9C27B0);
+        return AppColors.categoryPhoneme;
     }
   }
 
@@ -117,10 +118,10 @@ class PhonemeScore {
   int get scorePercent => (score * 100).round();
 
   Color get scoreColor {
-    if (score >= 0.85) return const Color(0xFF4CAF50);
-    if (score >= 0.70) return const Color(0xFFFFB300);
-    if (score >= 0.50) return const Color(0xFFFF9800);
-    return const Color(0xFFF44336);
+    if (score >= 0.85) return AppColors.success;
+    if (score >= 0.70) return AppColors.warning;
+    if (score >= 0.50) return AppColors.warning;
+    return AppColors.danger;
   }
 
   String get grade {

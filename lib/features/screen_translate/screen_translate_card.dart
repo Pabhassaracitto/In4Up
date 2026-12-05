@@ -27,6 +27,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/language/app_language.dart';
@@ -212,7 +213,7 @@ class _ScreenTranslateCardState extends State<ScreenTranslateCard>
   Future<void> _pickSource() async {
     final selected = await showAppGlassModalSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(

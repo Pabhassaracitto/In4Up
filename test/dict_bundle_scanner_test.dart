@@ -24,6 +24,7 @@ void main() {
       expect(DictBundleScanner.isMddName('Dict.1.mdd'), isTrue);
       expect(DictBundleScanner.isMddName('Dict.12.MDD'), isTrue);
       expect(DictBundleScanner.isMddName('Dict.mdd.txt'), isFalse);
+      expect(DictBundleScanner.isMddName('Dict.1.mdd.txt'), isFalse);
       expect(DictBundleScanner.mddStem('Dict.2.mdd'), 'dict');
       expect(DictBundleScanner.mddStem('Dict.mdd'), 'dict');
     });
@@ -73,6 +74,15 @@ void main() {
         f('bvudict/data.mdd', 90 * 1024 * 1024),
       ]);
       expect(report.sets.single.mddFiles.single.name, 'data.mdd');
+    });
+
+    test('one MDX keeps both matching and renamed MDD companions', () {
+      final report = DictBundleScanner.scan([
+        f('dict/dict.mdx'), f('dict/dict.mdd'), f('dict/audio.mdd'),
+      ]);
+      expect(report.sets.single.mddFiles.map((f) => f.name),
+          containsAll(['dict.mdd', 'audio.mdd']));
+      expect(report.strayCompanions, isEmpty);
     });
 
     test('multi-part MDD (.mdd/.1.mdd/.2.mdd) gom đủ vào 1 set', () {

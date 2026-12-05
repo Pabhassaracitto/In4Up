@@ -6,6 +6,7 @@
 
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -21,6 +22,8 @@ import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/vocab_classifier.dart';
 import '../../../widgets/sync_status_badge.dart';
+import '../../../widgets/vocabulary_review_screen.dart';
+import '../../../widgets/vocab_entry_meta.dart';
 import '../../memory_mode/controllers/memory_controller.dart';
 import '../../../features/vocab_image/vocab_image_picker.dart';
 import '../../../features/vocab_image/vocab_image_quick_add.dart';
@@ -35,7 +38,7 @@ import 'word_list_widgets.dart';
 import 'wordlist_playback_service.dart';
 import 'wordlist_read_settings_sheet.dart';
 import '../youglish/youglish_mini_sheet.dart';
-
+import '../../../core/theme/tab_palette.dart';
 // ══════════════════════════════════════════════════════════
 // MAIN SCREEN
 // ══════════════════════════════════════════════════════════
@@ -129,7 +132,7 @@ class _WordListScreenState extends State<WordListScreen> {
       builder: (_, provider, __) {
     final items = _getDisplayList(provider);
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppSurfaceTone.base,
       body: SafeArea(
             child: Column(
               children: [
@@ -142,7 +145,7 @@ class _WordListScreenState extends State<WordListScreen> {
             ),
           ),
           floatingActionButton: FloatingActionButton(
-            backgroundColor: const Color(0xFF6C63FF),
+            backgroundColor: TabPalette.read.color,
             onPressed: () => _showAddMenu(provider),
             child: const Icon(Icons.add, color: Colors.white),
           ),
@@ -159,7 +162,7 @@ class _WordListScreenState extends State<WordListScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
             bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
       ),
@@ -192,11 +195,11 @@ class _WordListScreenState extends State<WordListScreen> {
                               spacing: 6,
                               runSpacing: 4,
                               children: [
-                                CountBadge(count: p.total, color: const Color(0xFF6C63FF)),
+                                CountBadge(count: p.total, color: TabPalette.read.color),
                                 if (sm2Due > 0)
                                   CountBadge(
                                     count: sm2Due,
-                                    color: const Color(0xFFFF5722),
+                                    color: AppColors.danger,
                                     icon: Icons.alarm,
                                     label: 'ôn',
                                     onTap: () => setState(() => _sortMode = WordListSortMode.sm2Due),
@@ -216,12 +219,12 @@ class _WordListScreenState extends State<WordListScreen> {
                                       fontWeight: FontWeight.w800)),
                             ),
                             const SizedBox(width: 8),
-                            CountBadge(count: p.total, color: const Color(0xFF6C63FF)),
+                            CountBadge(count: p.total, color: TabPalette.read.color),
                             if (sm2Due > 0) ...[
                               const SizedBox(width: 8),
                               CountBadge(
                                 count: sm2Due,
-                                color: const Color(0xFFFF5722),
+                                color: AppColors.danger,
                                 icon: Icons.alarm,
                                 label: 'ôn',
                                 onTap: () => setState(() => _sortMode = WordListSortMode.sm2Due),
@@ -324,6 +327,9 @@ class _WordListScreenState extends State<WordListScreen> {
                 showShortDefinition: !any, showFullDefinition: false));
           case 'settings':
             _showSettingsSheet();
+          case 'review_forms':
+            Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const VocabularyReviewScreen()));
         }
       },
       itemBuilder: (_) => [
@@ -337,6 +343,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 : Icons.visibility_outlined,
             _settings.showShortDefinition ? 'Ẩn nghĩa' : 'Hiện nghĩa'),
         const PopupMenuDivider(height: 1),
+        _menuItem('review_forms', Icons.fact_check_outlined, 'Rà soát từ vựng cục bộ'),
         _menuItem('settings', Icons.tune, 'Tùy chọn'),
       ],
     );
@@ -384,7 +391,7 @@ class _WordListScreenState extends State<WordListScreen> {
                       Icons.filter_list,
                       size: 14,
                       color: hasActiveFilter
-                          ? const Color(0xFF6C63FF)
+                          ? TabPalette.read.color
                           : Colors.grey[600],
                     ),
                     const SizedBox(width: 8),
@@ -417,7 +424,7 @@ class _WordListScreenState extends State<WordListScreen> {
                                   if (p.filterTopic != null)
                                     ActiveFilterBadge(
                                       label: p.filterTopic!,
-                                      color: const Color(0xFF9C27B0),
+                                      color: TabPalette.read.color,
                                       onRemove: () => p.setFilterTopic(null),
                                     ),
                                   if (p.filterDifficulty != null)
@@ -528,7 +535,7 @@ class _WordListScreenState extends State<WordListScreen> {
                     const SizedBox(width: 6),
                     FilterSegmentChip(
                       label: 'Cần ôn',
-                      color: const Color(0xFFFF5722),
+                      color: AppColors.danger,
                       isSelected: p.filterLearningStatus == 'due',
                       onTap: () {
                         p.setFilterLearningStatus('due');
@@ -537,7 +544,7 @@ class _WordListScreenState extends State<WordListScreen> {
                     const SizedBox(width: 6),
                     FilterSegmentChip(
                       label: 'Đang học',
-                      color: const Color(0xFF2196F3),
+                      color: TabPalette.read.color,
                       isSelected: p.filterLearningStatus == 'learning',
                       onTap: () {
                         p.setFilterLearningStatus('learning');
@@ -546,7 +553,7 @@ class _WordListScreenState extends State<WordListScreen> {
                     const SizedBox(width: 6),
                     FilterSegmentChip(
                       label: 'Thành thạo',
-                      color: const Color(0xFFFFD54F),
+                      color: AppColors.warning,
                       isSelected: p.filterLearningStatus == 'mastered',
                       onTap: () {
                         p.setFilterLearningStatus('mastered');
@@ -620,9 +627,9 @@ class _WordListScreenState extends State<WordListScreen> {
       };
 
   Color _statusColor(String s) => switch (s) {
-        'due' => const Color(0xFFFF5722),
-        'learning' => const Color(0xFF2196F3),
-        'mastered' => const Color(0xFFFFD54F),
+        'due' => AppColors.danger,
+        'learning' => TabPalette.read.color,
+        'mastered' => AppColors.warning,
         'blindSpot' => const Color(0xFF616161),
         _ => Colors.grey,
       };
@@ -739,7 +746,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         title: const Text('Thêm ngôn ngữ mới', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
         content: TextField(
           controller: textC,
@@ -778,7 +785,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.glassCard,
+        backgroundColor: AppSurfaceTone.glassCard,
         title: const Text('Thêm chủ đề mới', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
         content: TextField(
           controller: textC,
@@ -830,10 +837,10 @@ class _WordListScreenState extends State<WordListScreen> {
             icon: _sortMode.icon,
             label: _sortMode.label,
             color: _sortMode == WordListSortMode.sm2Due
-                ? const Color(0xFFFF5722)
+                ? AppColors.danger
                 : _sortMode == WordListSortMode.hardFirst
-                    ? const Color(0xFFEF5350)
-                    : const Color(0xFF6C63FF),
+                    ? AppColors.danger
+                    : TabPalette.read.color,
             onTap: () => _showSortSheet(),
           ),
           const Spacer(),
@@ -914,7 +921,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 },
                 onRepeatChanged: (v) =>
                     _playbackService.setRepeatCount(entry.id, v),
-                onEdit: () => _showEditSheet(entry, p),
+                onEdit: () => _showEntryEditors(entry, p),
                 onSpeak: () => _speakWord(entry),
               );
             },
@@ -936,7 +943,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 value: p.progress,
                 minHeight: 3,
                 backgroundColor: Colors.white.withValues(alpha: 0.06),
-                valueColor: const AlwaysStoppedAnimation(Color(0xFF6C63FF)),
+                valueColor: AlwaysStoppedAnimation(TabPalette.read.color),
               ),
             ),
           ),
@@ -954,7 +961,7 @@ class _WordListScreenState extends State<WordListScreen> {
   Widget _buildSelectionBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: AppColors.surfaceElevated,
+      color: AppSurfaceTone.elevated,
       child: Row(
         children: [
           Text(context.uiText('${_selectedIds.length} đã chọn'),
@@ -968,11 +975,11 @@ class _WordListScreenState extends State<WordListScreen> {
             onPressed: _selectedIds.isEmpty
                 ? null
                 : () => _confirmBulkDelete(),
-            icon: const Icon(Icons.delete_outline,
-                color: Color(0xFFEF5350), size: 18),
+            icon: Icon(Icons.delete_outline,
+                color: AppColors.danger, size: 18),
             label: Text(context.uiText('Xoá'),
                 style: const TextStyle(
-                    color: Color(0xFFEF5350), fontSize: 12)),
+                    color: AppColors.danger, fontSize: 12)),
           ),
           TextButton(
             onPressed: () => setState(() {
@@ -980,8 +987,8 @@ class _WordListScreenState extends State<WordListScreen> {
                   _getDisplayList(context.read<VocabularyProvider>())
                       .map((e) => e.id));
             }),
-            child: const Text('Tất cả',
-                style: TextStyle(color: Color(0xFF6C63FF), fontSize: 12)),
+            child: Text('Tất cả',
+                style: TextStyle(color: TabPalette.read.color, fontSize: 12)),
           ),
           TextButton(
             onPressed: () => setState(() {
@@ -1016,7 +1023,7 @@ class _WordListScreenState extends State<WordListScreen> {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFFEF5350),
+              foregroundColor: AppColors.danger,
             ),
             child: Text(context.uiText('Xoá')),
           ),
@@ -1066,7 +1073,7 @@ class _WordListScreenState extends State<WordListScreen> {
               icon: const Icon(Icons.add),
               label: const Text('Lưu ngay từ này'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C63FF),
+                backgroundColor: TabPalette.read.color,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
                 padding:
@@ -1166,7 +1173,7 @@ class _WordListScreenState extends State<WordListScreen> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF4CAF50),
+        backgroundColor: AppColors.success,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: ui.uiText('SỬA'),
@@ -1184,7 +1191,7 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showAddMenu(VocabularyProvider provider) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
@@ -1206,7 +1213,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 icon: Icons.add_circle_outline,
                 title: 'Thêm thủ công',
                 subtitle: 'Nhập từ vựng, nghĩa và ví dụ bằng tay',
-                color: const Color(0xFF6C63FF),
+                color: TabPalette.read.color,
                 onTap: () {
                   Navigator.pop(ctx);
                   _showAddSheet(provider);
@@ -1217,7 +1224,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 icon: Icons.download_outlined,
                 title: 'Nhập hàng loạt',
                 subtitle: 'Import từ Clipboard, Text Provider hoặc File',
-                color: const Color(0xFF4CAF50),
+                color: AppColors.success,
                 onTap: () {
                   Navigator.pop(ctx);
                   WordImportSheet.show(context);
@@ -1289,7 +1296,7 @@ class _WordListScreenState extends State<WordListScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppSurfaceTone.elevated,
         border: Border(
             top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
       ),
@@ -1311,7 +1318,7 @@ class _WordListScreenState extends State<WordListScreen> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.2),
+                color: TabPalette.read.color.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(10)),
             child: const Icon(Icons.volume_up,
                 color: Color(0xFF9C8FFF), size: 18)),
@@ -1363,8 +1370,8 @@ class _WordListScreenState extends State<WordListScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [Color(0xFF6C63FF), Color(0xFF9C27B0)]),
+                gradient: LinearGradient(
+                    colors: [TabPalette.read.color, TabPalette.read.color]),
                 borderRadius: BorderRadius.circular(10)),
             child: const Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.play_arrow, color: Colors.white, size: 16),
@@ -1420,7 +1427,7 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showSmartGroupsSheet(VocabularyProvider p) {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -1434,7 +1441,7 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showSortSheet() {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
@@ -1453,7 +1460,7 @@ class _WordListScreenState extends State<WordListScreen> {
   void _showSettingsSheet() {
     showAppGlassModalSheet(
       context: context,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -1478,7 +1485,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetCtx) => SafeArea(
@@ -1532,13 +1539,13 @@ class _WordListScreenState extends State<WordListScreen> {
                         controller: meaningCtrl,
                         style: const TextStyle(color: Colors.white, fontSize: 14),
                         decoration: _inputDeco('Nghĩa *', 'VD: bước đột phá',
-                            const Color(0xFFFFB300))),
+                            AppColors.warning)),
                     const SizedBox(height: 10),
                     TextField(
                         controller: topicCtrl,
                         style: const TextStyle(color: Colors.white, fontSize: 14),
                         decoration: _inputDeco('Chủ đề / Thư mục', 'VD: Phật Pháp hoặc Phật Pháp/Đời Sống',
-                            const Color(0xFF9C27B0))),
+                            TabPalette.read.color)),
                     const SizedBox(height: 12),
                     Center(
                       child: VocabImagePicker(
@@ -1639,7 +1646,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
@@ -1652,7 +1659,7 @@ class _WordListScreenState extends State<WordListScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(children: [
-                  Icon(Icons.auto_awesome, color: Color(0xFFFFB300), size: 20),
+                  Icon(Icons.auto_awesome, color: AppColors.warning, size: 20),
                   SizedBox(width: 10),
                   Text('Gợi ý tách thành phần',
                       style: TextStyle(
@@ -1738,11 +1745,11 @@ class _WordListScreenState extends State<WordListScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                             content: Text(
                                 context.uiText('✅ Đã tạo ${selWords.length + selPhrases.length} entry con')),
-                            backgroundColor: const Color(0xFF4CAF50),
+                            backgroundColor: AppColors.success,
                             behavior: SnackBarBehavior.floating));
                       },
                       style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6C63FF)),
+                          backgroundColor: TabPalette.read.color),
                       child: Text(
                           context.uiText('Lưu ${selWords.length + selPhrases.length} mục')),
                     ),
@@ -1752,6 +1759,27 @@ class _WordListScreenState extends State<WordListScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showEntryEditors(WordEntry entry, VocabularyProvider provider) async {
+    final advanced = await showAppGlassModalSheet<bool>(
+      context: context,
+      builder: (sheetContext) => SafeArea(top: false, child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: const Text('Sửa chi tiết'),
+            onTap: () => Navigator.pop(sheetContext, false)),
+          ListTile(title: const Text('Kiểm tra nghĩa và từ loại'),
+            onTap: () => Navigator.pop(sheetContext, true)),
+        ],
+      )),
+    );
+    if (!mounted || advanced == null) return;
+    if (advanced) {
+      await VocabEntryEditSheet.show(context, entry);
+    } else {
+      _showEditSheet(entry, provider);
+    }
   }
 
   void _showEditSheet(WordEntry entry, VocabularyProvider p) {
@@ -1775,7 +1803,7 @@ class _WordListScreenState extends State<WordListScreen> {
     showAppGlassModalSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceModal,
+      backgroundColor: AppSurfaceTone.modal,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
@@ -1801,8 +1829,8 @@ class _WordListScreenState extends State<WordListScreen> {
                               fontWeight: FontWeight.bold)),
                       const Spacer(),
                       IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              color: Color(0xFFEF5350), size: 20),
+                          icon: Icon(Icons.delete_outline,
+                              color: AppColors.danger, size: 20),
                           onPressed: () {
                             p.removeWord(entry.id);
                             Navigator.pop(ctx);
@@ -1844,11 +1872,11 @@ class _WordListScreenState extends State<WordListScreen> {
                             avatar: const Icon(Icons.close, size: 12),
                             label: Text(t,
                                 style: const TextStyle(
-                                    color: Color(0xFFFFB74D), fontSize: 11)),
+                                    color: AppColors.warning, fontSize: 11)),
                             backgroundColor:
-                                const Color(0xFFFFB74D).withValues(alpha: 0.14),
+                                AppColors.warning.withValues(alpha: 0.14),
                             side: BorderSide(
-                                color: const Color(0xFFFFB74D).withValues(alpha: 0.35)),
+                                color: AppColors.warning.withValues(alpha: 0.35)),
                             onPressed: () =>
                                 setS(() => extraTopics.remove(t)),
                           ),
@@ -2038,24 +2066,24 @@ class _CompactListItem extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 4),
         decoration: BoxDecoration(
           color: isPlaying
-              ? Color(0xFF6C63FF).withValues(alpha: 0.12)
+              ? TabPalette.read.color.withValues(alpha: 0.12)
               : isSelected
-                  ? Color(0xFF2196F3).withValues(alpha: 0.10)
+                  ? TabPalette.read.color.withValues(alpha: 0.10)
                   : isExpanded
                       ? const Color(0xFF111827)
                       : isDue
-                          ? Color(0xFFFF5722).withValues(alpha: 0.04)
+                          ? AppColors.danger.withValues(alpha: 0.04)
                           : Colors.white.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isPlaying
-                ? Color(0xFF6C63FF).withValues(alpha: 0.4)
+                ? TabPalette.read.color.withValues(alpha: 0.4)
                 : isSelected
-                    ? Color(0xFF2196F3).withValues(alpha: 0.35)
+                    ? TabPalette.read.color.withValues(alpha: 0.35)
                     : isExpanded
                         ? typeColor.withValues(alpha: 0.3)
                         : isDue
-                            ? Color(0xFFFF5722).withValues(alpha: 0.15)
+                            ? AppColors.danger.withValues(alpha: 0.15)
                             : Colors.white.withValues(alpha: 0.06),
             width: isPlaying ? 1.5 : 1,
           ),
@@ -2075,11 +2103,11 @@ class _CompactListItem extends StatelessWidget {
                         height: 20,
                         decoration: BoxDecoration(
                             color: isSelected
-                                ? const Color(0xFF2196F3)
+                                ? TabPalette.read.color
                                 : Colors.transparent,
                             border: Border.all(
                                 color: isSelected
-                                    ? const Color(0xFF2196F3)
+                                    ? TabPalette.read.color
                                     : Colors.grey),
                             borderRadius: BorderRadius.circular(6)),
                         child: isSelected
@@ -2197,22 +2225,22 @@ class _CompactListItem extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                     decoration: BoxDecoration(
-                        color: const Color(0xFFFFB300).withValues(alpha: 0.15),
+                        color: AppColors.warning.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.push_pin_rounded,
                           size: 11,
-                          color: Color(0xFFFFB300),
+                          color: AppColors.warning,
                         ),
                         const SizedBox(width: 2),
                         Text(
                           '${entry.encounterCount}',
                           style: const TextStyle(
                             fontSize: AppTypography.captionSize,
-                            color: Color(0xFFFFB300),
+                            color: AppColors.warning,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -2237,7 +2265,7 @@ class _CompactListItem extends StatelessWidget {
                       SnackBar(
                         content: Text(
                             context.uiText('🌱 "${entry.word}" đã được gieo trong vườn nhớ rồi!')),
-                        backgroundColor: const Color(0xFF4CAF50),
+                        backgroundColor: AppColors.success,
                         behavior: SnackBarBehavior.floating,
                         duration: const Duration(seconds: 2),
                       ),
@@ -2256,7 +2284,7 @@ class _CompactListItem extends StatelessWidget {
                         SnackBar(
                           content: Text(
                               context.uiText('🌱 Đã gieo mầm "${entry.word}" vào vườn trí nhớ!')),
-                          backgroundColor: const Color(0xFF4CAF50),
+                          backgroundColor: AppColors.success,
                           behavior: SnackBarBehavior.floating,
                           duration: const Duration(seconds: 2),
                         ),
@@ -2270,12 +2298,12 @@ class _CompactListItem extends StatelessWidget {
                   height: 28,
                   decoration: BoxDecoration(
                     color: isAlreadySown
-                        ? const Color(0xFF4CAF50).withValues(alpha: 0.2)
+                        ? AppColors.success.withValues(alpha: 0.2)
                         : Colors.white.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(7),
                     border: Border.all(
                       color: isAlreadySown
-                          ? const Color(0xFF4CAF50).withValues(alpha: 0.4)
+                          ? AppColors.success.withValues(alpha: 0.4)
                           : Colors.transparent,
                     ),
                   ),
@@ -2283,7 +2311,7 @@ class _CompactListItem extends StatelessWidget {
                     isAlreadySown ? Icons.spa : Icons.spa_outlined,
                     size: 13,
                     color: isAlreadySown
-                        ? const Color(0xFF4CAF50)
+                        ? AppColors.success
                         : Colors.grey[500],
                   ),
                 ),
@@ -2312,7 +2340,7 @@ class _CompactListItem extends StatelessWidget {
                     height: 28,
                     decoration: BoxDecoration(
                         color: isPlaying
-                            ? Color(0xFF6C63FF).withValues(alpha: 0.25)
+                            ? TabPalette.read.color.withValues(alpha: 0.25)
                             : Colors.white.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(7)),
                     child: Icon(Icons.volume_up_outlined,
@@ -2341,11 +2369,11 @@ class _CompactListItem extends StatelessWidget {
       height: 24,
       margin: const EdgeInsets.only(right: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFB300).withValues(alpha: 0.2),
+        color: AppColors.warning.withValues(alpha: 0.2),
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
-      child: const Icon(Icons.star, color: Color(0xFFFFB300), size: 14),
+      child: Icon(Icons.star, color: AppColors.warning, size: 14),
     )
         .animate(onPlay: (controller) => controller.repeat())
         .scale(
@@ -2511,7 +2539,7 @@ class _CompactListItem extends StatelessWidget {
               color: const Color(0xFF66BB6A)),
           const SizedBox(width: 8),
           SkillBar(
-              label: 'Đọc', value: entry.read, color: const Color(0xFFEF5350)),
+              label: 'Đọc', value: entry.read, color: AppColors.danger),
         ]),
         if (entry.nextReview != null) ...[
           const SizedBox(height: 4),
@@ -2521,7 +2549,7 @@ class _CompactListItem extends StatelessWidget {
                   : '📅 Lần tới: ${entry.daysUntilDue} ngày nữa'),
               style: TextStyle(
                   color:
-                      entry.isDue ? const Color(0xFFFF5722) : Colors.grey[600],
+                      entry.isDue ? AppColors.danger : Colors.grey[600],
                   fontSize: 11)),
         ],
 
@@ -2537,14 +2565,14 @@ class _CompactListItem extends StatelessWidget {
           ActionBtn(
             icon: Icons.play_arrow,
             label: 'Ôn',
-            color: const Color(0xFF4CAF50),
+            color: AppColors.success,
             onTap: () => _navigateToReview(ctx, entry),
           ),
           const Spacer(),
           ActionBtn(
               icon: Icons.delete_outline,
               label: 'Xóa',
-              color: const Color(0xFFEF5350),
+              color: AppColors.danger,
               onTap: () => provider.removeWord(entry.id)),
         ]),
       ]),

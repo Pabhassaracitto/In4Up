@@ -37,6 +37,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
 import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/features/web_core/web_audio_playback.dart';
 import 'package:in4up/features/web_core/web_cloud_service.dart';
 import 'package:in4up/features/web_core/web_content_fetcher.dart';
@@ -135,7 +136,7 @@ class In4UpWebApp extends StatelessWidget {
                   right: 0,
                   bottom: 0,
                   child: Material(
-                    color: const Color(0xFFEF4444),
+                    color: AppColors.danger,
                     child: Padding(
                       padding: const EdgeInsets.all(10),
                       child: SelectableText(
@@ -158,10 +159,10 @@ class In4UpWebApp extends StatelessWidget {
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6C63FF),
+        seedColor: AppColors.jade,
         brightness: Brightness.dark,
-        surface: AppColors.bgBase,
-        surfaceTint: const Color(0xFF6C63FF).withValues(alpha: 0.1),
+        surface: AppSurfaceTone.base,
+        surfaceTint: AppColors.jade.withValues(alpha: 0.1),
       ),
       appBarTheme: const AppBarTheme(
         elevation: 0,
@@ -837,15 +838,15 @@ class _WebHomeScreenState extends State<WebHomeScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+        color: AppColors.danger.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFEF4444).withValues(alpha: 0.4),
+          color: AppColors.danger.withValues(alpha: 0.4),
         ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 18),
+          Icon(Icons.error_outline, color: AppColors.danger, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

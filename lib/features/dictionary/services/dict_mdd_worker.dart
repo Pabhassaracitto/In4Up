@@ -214,12 +214,14 @@ class MddReadTask {
 
 List<Object> _packError(Object error) {
   if (error is RandomAccessSourceException) return ['source', error.code, error.message];
+  if (error is MddFormatException) return ['mdd', error.code, error.message];
   if (error is FormatException) return ['format', error.message];
   return ['other', error.toString()];
 }
 
 Object _unpackError(List error) {
   if (error[0] == 'source') return RandomAccessSourceException(error[1] as String, error[2] as String);
+  if (error[0] == 'mdd') return MddFormatException(error[1] as String, error[2] as String);
   if (error[0] == 'format') return FormatException(error[1] as String);
   return StateError(error[1] as String);
 }

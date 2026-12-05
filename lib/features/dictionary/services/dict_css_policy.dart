@@ -228,7 +228,7 @@ class _Rule {
 /// Only inert presentation declarations. Never interpret URLs, escapes,
 /// scripts, colours with alpha syntax, custom fonts, layout or positioning.
 TextStyle safeDictionaryInlineStyle(String? css) =>
-    _parseDeclarations(css ?? '').text;
+    _parseDeclarations(css ?? '', maxLength: 1024).text;
 
 class _ParsedStyle {
   final TextStyle text;
@@ -238,8 +238,8 @@ class _ParsedStyle {
 
 const _emptyParsed = _ParsedStyle(TextStyle(), DictBlockStyle.empty);
 
-_ParsedStyle _parseDeclarations(String css) {
-  if (css.isEmpty || css.length > 4096) return _emptyParsed;
+_ParsedStyle _parseDeclarations(String css, {int maxLength = 4096}) {
+  if (css.isEmpty || css.length > maxLength) return _emptyParsed;
   FontWeight? weight;
   FontStyle? fontStyle;
   TextDecoration? decoration;

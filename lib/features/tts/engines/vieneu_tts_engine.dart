@@ -86,8 +86,12 @@ class VieneuEngineProbe {
   bool get ready => blocker == null;
 
   /// Câu nguồn cho UI (rỗng khi sẵn sàng).
-  String get message =>
-      blocker == null ? '' : vieneuEngineBlockerMessage(blocker!);
+  String get message => blocker == null
+      ? ''
+      : vieneuEngineBlockerMessage(
+          blocker!,
+          engineShipsOnPlatform: VieneuTtsCore.engineShipsOnThisPlatform,
+        );
 }
 
 /// Đường dẫn dữ liệu của một giọng đã quét được từ đĩa.
@@ -574,7 +578,9 @@ class VieneuTtsEngine implements TtsEngine {
       _initialized = false;
       _workerVoiceId = null;
       _blockingReason = vieneuEngineBlockerMessage(
-          VieneuEngineBlocker.noNativeLibrary);
+        VieneuEngineBlocker.noNativeLibrary,
+        engineShipsOnPlatform: VieneuTtsCore.engineShipsOnThisPlatform,
+      );
       return;
     }
 

@@ -1,11 +1,15 @@
 // lib/features/tts/vieneu_render/vieneu_render_screen.dart
 //
-// PSRC-VIENEU-RENDER · ADR-0083 — màn "Tạo bản đọc": tạo trước cả văn bản bằng
-// VieNeu-TTS thành file nghe + phụ đề theo câu, tự thêm vào tab Nghe, chia sẻ
-// hoặc lưu ra thư mục xuất.
+// PSRC-VIENEU-RENDER · ADR-0083 — màn "Tạo bản đọc": tạo trước cả văn bản
+// thành file nghe + phụ đề theo câu, tự thêm vào tab Nghe, chia sẻ hoặc lưu ra
+// thư mục xuất.
 //
-// Mở từ: thanh công cụ tab Đọc (văn bản đang mở) và thẻ VieNeu trong Cài đặt
-// giọng đọc.
+// PSRC-RENDER-ANY · ADR-0091:
+//   * Engine: VieNeu (tiếng Việt, giọng clone) HOẶC Piper (mọi ngôn ngữ có
+//     giọng đã cài). Mặc định theo ngôn ngữ của văn bản + lựa chọn lần trước.
+//   * Lối vào (không còn "giấu" trong Cài đặt): ngăn «Đọc» của dock tab Đọc,
+//     thanh công cụ trên của tab Đọc, chip «Tạo bản đọc» ở tab Nghe (văn bản
+//     đang mở hoặc dán văn bản). Cài đặt › VieNeu chỉ còn một liên kết.
 
 import 'dart:io';
 
@@ -15,18 +19,26 @@ import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up_stt/utils/src/ffmpeg_runner.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/files/export_destination_service.dart';
+import '../../../core/language/app_language.dart';
+import '../engines/piper_tts_engine.dart';
+import '../engines/tts_engine.dart';
+import '../engines/vieneu_tts_engine.dart';
+import '../language_detector.dart';
 import '../tts_text_chunker.dart';
 import '../vieneu_speed_stats.dart';
+import '../widgets/vieneu_pack_card.dart';
 import 'vieneu_render_keep_alive.dart';
 import 'vieneu_render_service.dart';
 import 'vieneu_render_timeline.dart';
 
-/// Mở màn "Tạo bản đọc" cho [text]. [title] gợi ý tên file.
+/// Mở màn "Tạo bản đọc" cho [text]. [title] gợi ý tên file. [text] rỗng ⇒
+/// màn cho dán văn bản (lối vào từ tab Nghe khi chưa mở văn bản nào).
 Future<void> openVieneuRenderScreen(
   BuildContext context, {
-  required String text,
+  String text = '',
   String? title,
 }) {
   return Navigator.of(context).push(
@@ -43,8 +55,67 @@ String _formatDuration(Duration d) {
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
+/// Khoá SharedPreferences: engine dùng lần trước ('vieneu' | 'piper').
+const String kRenderEnginePrefKey = 'read_render_engine_v1';
+
+/// Engine mặc định cho một văn bản (thuần, để test).
+///
+/// * Lần trước người dùng chọn engine nào và engine đó vẫn dùng được cho
+///   ngôn ngữ này ⇒ giữ.
+/// * Văn bản tiếng Việt + VieNeu sẵn sàng ⇒ VieNeu (giọng đẹp nhất cho tiếng
+///   Việt — đúng vai "phòng thu").
+/// * Còn lại ⇒ Piper nếu có giọng; không có gì ⇒ VieNeu với tiếng Việt, Piper
+///   với ngôn ngữ khác (màn sẽ báo cần tải giọng/model).
+@visibleForTesting
+RenderEngine defaultRenderEngine({
+  required String textLanguage,
+  required bool vieneuReady,
+  required bool piperHasLanguage,
+  RenderEngine? previous,
+}) {
+  final isVietnamese = textLanguage.toLowerCase().startsWith('vi');
+  bool usable(RenderEngine e) => e == RenderEngine.vieneu
+      ? isVietnamese && vieneuReady
+      : piperHasLanguage;
+  if (previous != null && usable(previous)) return previous;
+  if (isVietnamese && vieneuReady) return RenderEngine.vieneu;
+  if (piperHasLanguage) return RenderEngine.piper;
+  return isVietnamese ? RenderEngine.vieneu : RenderEngine.piper;
+}
+
+/// Ngôn ngữ (ttsLocale) của các giọng Piper, giữ thứ tự xuất hiện, bỏ trùng.
+@visibleForTesting
+List<String> piperRenderLanguages(List<TtsVoice> voices) {
+  final seen = <String>{};
+  final out = <String>[];
+  for (final voice in voices) {
+    final lang = voice.language.trim();
+    if (lang.isEmpty || !seen.add(lang)) continue;
+    out.add(lang);
+  }
+  return out;
+}
+
+/// Ngôn ngữ Piper khớp nhất với [textLanguage]: trùng locale, rồi trùng mã 2
+/// ký tự (trừ `zh` — giản/phồn thể khác chữ), rồi ngôn ngữ đầu tiên.
+@visibleForTesting
+String? matchPiperRenderLanguage(String textLanguage, List<String> languages) {
+  if (languages.isEmpty) return null;
+  final want = textLanguage.toLowerCase();
+  for (final lang in languages) {
+    if (lang.toLowerCase() == want) return lang;
+  }
+  final short = want.split('-').first;
+  if (short != 'zh') {
+    for (final lang in languages) {
+      if (lang.toLowerCase().split('-').first == short) return lang;
+    }
+  }
+  return null;
+}
+
 class VieneuRenderScreen extends StatefulWidget {
-  const VieneuRenderScreen({super.key, required this.text, this.initialTitle});
+  const VieneuRenderScreen({super.key, this.text = '', this.initialTitle});
 
   final String text;
   final String? initialTitle;
@@ -55,7 +126,7 @@ class VieneuRenderScreen extends StatefulWidget {
 
 class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
   late final TextEditingController _title;
-  late final List<String> _chunks;
+  late final TextEditingController _source;
   final VieneuRenderKeepAlive _keepAlive = VieneuRenderKeepAlive();
   VieneuRenderFormat _format = VieneuRenderFormat.mp3;
   FfmpegCancelToken? _cancel;
@@ -66,7 +137,35 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
   String? _notice;
   bool _addedToListen = false;
 
+  // Engine / giọng (PSRC-RENDER-ANY).
+  bool _enginesLoaded = false;
+  RenderEngine _engine = RenderEngine.vieneu;
+  bool _vieneuReady = false;
+  List<TtsVoice> _piperVoices = const [];
+  String? _piperLanguage;
+  String? _piperVoice;
+
   bool get _running => _cancel != null;
+
+  /// Văn bản có từ nơi mở (tab Đọc) — không cho sửa; rỗng ⇒ ô dán văn bản.
+  bool get _hasGivenText => widget.text.trim().isNotEmpty;
+
+  String get _text => _hasGivenText ? widget.text.trim() : _source.text.trim();
+
+  RenderVoiceChoice get _choice => _engine == RenderEngine.piper
+      ? RenderVoiceChoice.piper(
+          language: _piperLanguage ?? 'en-US',
+          voiceId: _piperVoice,
+        )
+      : const RenderVoiceChoice.vieneu();
+
+  List<String> get _chunks => chunkTextForTts(_text, _choice.chunkChars);
+
+  List<String> get _piperLanguages => piperRenderLanguages(_piperVoices);
+
+  List<TtsVoice> get _voicesForLanguage => _piperVoices
+      .where((v) => v.language == _piperLanguage)
+      .toList(growable: false);
 
   @override
   void initState() {
@@ -75,9 +174,68 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
     _title = TextEditingController(
       text: (initial != null && initial.isNotEmpty)
           ? initial
-          : suggestRenderTitle(widget.text),
+          : (_hasGivenText ? suggestRenderTitle(widget.text) : ''),
     );
-    _chunks = chunkTextForTts(widget.text.trim(), kVieneuTtsChunkChars);
+    _source = TextEditingController();
+    _source.addListener(_onSourceChanged);
+    _loadEngines();
+  }
+
+  void _onSourceChanged() {
+    if (mounted) setState(() {});
+  }
+
+  String _detectLanguage() {
+    final text = _text;
+    if (text.isEmpty) return 'vi-VN';
+    return LanguageDetector.detect(
+        text.length > 2000 ? text.substring(0, 2000) : text);
+  }
+
+  Future<void> _loadEngines() async {
+    var vieneuReady = false;
+    var piperVoices = const <TtsVoice>[];
+    RenderEngine? previous;
+    try {
+      vieneuReady = await VieneuTtsEngine.instance.isAvailable();
+    } catch (_) {}
+    try {
+      if (await PiperTtsEngine.instance.isAvailable()) {
+        piperVoices = await PiperTtsEngine.instance.getAvailableVoices('');
+      }
+    } catch (_) {}
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(kRenderEnginePrefKey);
+      for (final e in RenderEngine.values) {
+        if (e.name == raw) previous = e;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    final textLanguage = _detectLanguage();
+    final languages = piperRenderLanguages(piperVoices);
+    final matched = matchPiperRenderLanguage(textLanguage, languages);
+    setState(() {
+      _enginesLoaded = true;
+      _vieneuReady = vieneuReady;
+      _piperVoices = piperVoices;
+      _piperLanguage = matched ?? (languages.isEmpty ? null : languages.first);
+      _piperVoice = null;
+      _engine = defaultRenderEngine(
+        textLanguage: textLanguage,
+        vieneuReady: vieneuReady,
+        piperHasLanguage: matched != null,
+        previous: previous,
+      );
+    });
+  }
+
+  Future<void> _selectEngine(RenderEngine engine) async {
+    setState(() => _engine = engine);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kRenderEnginePrefKey, engine.name);
+    } catch (_) {}
   }
 
   @override
@@ -86,13 +244,15 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
     _cancel?.cancel();
     _keepAlive.stop();
     _title.dispose();
+    _source.removeListener(_onSourceChanged);
+    _source.dispose();
     super.dispose();
   }
 
   String _progressText(BuildContext context, VieneuRenderProgress progress) {
     switch (progress.phase) {
       case VieneuRenderPhase.preparing:
-        return context.uiText('Đang khởi động VieNeu-TTS…');
+        return context.uiText('Đang khởi động engine đọc…');
       case VieneuRenderPhase.synthesizing:
         final base = context
             .uiText('Đang tạo đoạn {value0}/{value1}')
@@ -122,9 +282,9 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
       _addedToListen = false;
       _progress = null;
     });
-    final title = _title.text.trim().isEmpty
-        ? suggestRenderTitle(widget.text)
-        : _title.text.trim();
+    final text = _text;
+    final title =
+        _title.text.trim().isEmpty ? suggestRenderTitle(text) : _title.text.trim();
     await _keepAlive.start(
       title: context.uiText('Tạo bản đọc'),
       text: title,
@@ -133,9 +293,10 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
     );
     try {
       final output = await VieneuRenderService.instance.render(
-        text: widget.text,
+        text: text,
         title: title,
         format: _format,
+        voice: _choice,
         cancel: token,
         onProgress: (progress) {
           if (!mounted) return;
@@ -152,7 +313,7 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
         await VieneuRenderService.instance.addToListenLibrary(output);
         added = true;
       } catch (e) {
-        debugPrint('⚠️ VieNeu render → Nghe: $e');
+        debugPrint('⚠️ Render → Nghe: $e');
       }
       if (!mounted) return;
       setState(() {
@@ -224,9 +385,131 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
         child: child,
       );
 
+  Widget _engineSection(BuildContext context) {
+    const label = TextStyle(fontSize: 12, color: AppColors.textSecondary);
+    const hint = TextStyle(fontSize: 11, color: AppColors.textMuted);
+    final languages = _piperLanguages;
+    final voices = _voicesForLanguage;
+    String languageLabel(String code) =>
+        AppLanguageCatalog.maybeFromCode(code)?.pickerLabel ?? code;
+    return _section(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.uiText('Giọng tạo bản đọc'), style: label),
+          const SizedBox(height: 8),
+          SegmentedButton<RenderEngine>(
+            key: const Key('render-engine-picker'),
+            segments: [
+              ButtonSegment(
+                value: RenderEngine.vieneu,
+                icon: const Icon(Icons.record_voice_over_rounded, size: 16),
+                label: Text(context.uiText('VieNeu · Tiếng Việt')),
+              ),
+              ButtonSegment(
+                value: RenderEngine.piper,
+                icon: const Icon(Icons.translate_rounded, size: 16),
+                label: Text(context.uiText('Piper · Đa ngôn ngữ')),
+              ),
+            ],
+            selected: <RenderEngine>{_engine},
+            onSelectionChanged:
+                _running ? null : (value) => _selectEngine(value.first),
+          ),
+          const SizedBox(height: 8),
+          if (!_enginesLoaded)
+            const LinearProgressIndicator(minHeight: 2)
+          else if (_engine == RenderEngine.vieneu) ...[
+            Text(
+              _vieneuReady
+                  ? context.uiText('Giọng VieNeu đang chọn trong Cài đặt. Đẹp và tự nhiên nhất cho tiếng Việt, nhưng tạo chậm trên CPU.')
+                  : context.uiText('VieNeu chưa sẵn sàng trên máy này — cài gói tiếng Việt bên dưới, hoặc chọn Piper.'),
+              style: _vieneuReady ? hint : hint.copyWith(color: AppColors.warning),
+            ),
+            if (!_vieneuReady)
+              VieneuPackCard(onInstalled: () async {
+                await VieneuTtsEngine.instance.invalidate();
+                if (mounted) await _loadEngines();
+              }),
+            if (_detectLanguage().toLowerCase().split('-').first != 'vi')
+              Text(
+                context.uiText('Văn bản có vẻ không phải tiếng Việt — VieNeu chỉ đọc tiếng Việt.'),
+                style: hint.copyWith(color: AppColors.warning),
+              ),
+          ] else if (languages.isEmpty)
+            Text(
+              context.uiText('Chưa có giọng Piper nào — tải giọng trong Cài đặt › Giọng đọc.'),
+              style: hint.copyWith(color: AppColors.warning),
+            )
+          else ...[
+            DropdownButtonFormField<String>(
+              key: const Key('render-piper-language'),
+              initialValue: _piperLanguage,
+              isExpanded: true,
+              dropdownColor: AppColors.surfaceElevated,
+              decoration: InputDecoration(
+                labelText: context.uiText('Ngôn ngữ'),
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                for (final code in languages)
+                  DropdownMenuItem(
+                    value: code,
+                    child: material.Text(languageLabel(code),
+                        style: const TextStyle(color: AppColors.textPrimary)),
+                  ),
+              ],
+              onChanged: _running
+                  ? null
+                  : (value) => setState(() {
+                        _piperLanguage = value;
+                        _piperVoice = null;
+                      }),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String?>(
+              key: ValueKey<String>('render-piper-voice-$_piperLanguage'),
+              initialValue: _piperVoice,
+              isExpanded: true,
+              dropdownColor: AppColors.surfaceElevated,
+              decoration: InputDecoration(
+                labelText: context.uiText('Giọng'),
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text(context.uiText('Giọng mặc định của ngôn ngữ này'),
+                      style: const TextStyle(color: AppColors.textPrimary)),
+                ),
+                for (final voice in voices)
+                  DropdownMenuItem<String?>(
+                    value: voice.id,
+                    child: material.Text(voice.name,
+                        style: const TextStyle(color: AppColors.textPrimary)),
+                  ),
+              ],
+              onChanged:
+                  _running ? null : (value) => setState(() => _piperVoice = value),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              context.uiText('Piper tạo nhanh, chạy offline; mỗi bản đọc dùng một giọng cho cả bài.'),
+              style: hint,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final estimate = VieneuSpeedStats.instance.estimateSynthesis(widget.text.trim().length);
+    final text = _text;
+    final chunks = _chunks;
+    final estimate = _engine == RenderEngine.vieneu
+        ? VieneuSpeedStats.instance.estimateSynthesis(text.length)
+        : null;
     final progress = _progress;
     final output = _output;
     return Scaffold(
@@ -239,6 +522,26 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (!_hasGivenText) ...[
+              _section(
+                child: TextField(
+                  key: const Key('render-source-text'),
+                  controller: _source,
+                  enabled: !_running,
+                  minLines: 4,
+                  maxLines: 10,
+                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                  decoration: InputDecoration(
+                    labelText: context.uiText('Văn bản cần tạo bản đọc'),
+                    hintText: context.uiText('Dán hoặc gõ văn bản — hoặc mở một văn bản ở tab Đọc rồi bấm Tạo bản đọc.'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            _engineSection(context),
+            const SizedBox(height: 12),
             _section(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,11 +549,12 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
                   Text(
                     context
                         .uiText('{value0} ký tự · {value1} đoạn')
-                        .replaceAll('{value0}', '${widget.text.trim().length}')
-                        .replaceAll('{value1}', '${_chunks.length}'),
+                        .replaceAll('{value0}', '${text.length}')
+                        .replaceAll('{value1}', '${chunks.length}'),
                     style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 4),
+                  if (_engine == RenderEngine.vieneu)
                   Text(
                     estimate == null
                         ? context.uiText('Thời gian tạo: chưa ước lượng được — đọc thử vài câu bằng VieNeu để đo tốc độ máy.')
@@ -306,7 +610,7 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
                     const SizedBox(height: 8),
                     Text(
                       progress == null
-                          ? context.uiText('Đang khởi động VieNeu-TTS…')
+                          ? context.uiText('Đang khởi động engine đọc…')
                           : _progressText(context, progress),
                       style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                     ),
@@ -440,7 +744,7 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
                         backgroundColor: AppColors.jade,
                         foregroundColor: AppColors.bgBase,
                       ),
-                      onPressed: _chunks.isEmpty ? null : _start,
+                      onPressed: chunks.isEmpty || !_enginesLoaded ? null : _start,
                       icon: const Icon(Icons.graphic_eq_rounded),
                       label: Text(
                         output == null && _error == null

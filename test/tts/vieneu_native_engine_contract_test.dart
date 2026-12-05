@@ -70,7 +70,7 @@ void main() {
         isTrue,
       );
       expect(
-        wrapper.contains('if (file_exists(g2p_dict_path.u8string().c_str()))'),
+        wrapper.contains('if (file_exists(path_utf8(g2p_dict_path).c_str()))'),
         isTrue,
         reason: 'Thiếu từ điển thì audio.cpp ném lỗi cần sea_g2p.bin',
       );

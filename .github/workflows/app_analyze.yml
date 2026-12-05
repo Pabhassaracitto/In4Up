@@ -1866,7 +1866,9 @@ jobs:
           code=$?
           cat vieneu_psrc_test.log
           if [ "$code" -ne 0 ]; then
-            msg=$(head -c 60000 vieneu_psrc_test.log | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
+            # Annotation chỉ hiện ~4 KB đầu: bỏ dòng ✅ (test đạt) để phần
+            # còn lại là test HỎNG + lỗi biên dịch, không bị cắt mất.
+            msg=$(grep -v '^✅' vieneu_psrc_test.log | head -c 60000 | sed 's/%/%25/g; :a;N;$!ba;s/\n/%0A/g')
             echo "::error title=VieNeu PSRC-183..186 full log::$msg"
           fi
           exit $code

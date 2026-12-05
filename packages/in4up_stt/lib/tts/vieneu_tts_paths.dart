@@ -475,15 +475,36 @@ VieneuEngineBlocker? firstVieneuEngineBlocker({
   return null;
 }
 
+/// PSRC-VIENEU-WIN · ADR-0091 — thiếu engine native trên nền tảng CÓ đóng gói
+/// engine (Android arm64, Windows x64: CI dựng + chặn phát hành thiếu lib) ⇒
+/// bản cài hỏng/không chính thức, việc cần làm là cài lại.
+const String kVieneuEngineMissingFromInstall =
+    'Bản cài thiếu hoặc hỏng engine VieNeu-TTS đi kèm (vieneu_tts) — cài lại bản phát hành chính thức';
+
+/// Nền tảng KHÔNG đóng gói engine (Linux, macOS, iOS) ⇒ nói
+/// thẳng là chưa hỗ trợ và chỉ engine thay thế, thay vì câu cũ "bản cài này
+/// chưa kèm…" khiến người dùng Windows tưởng tải nhầm bản.
+const String kVieneuEngineUnsupportedPlatform =
+    'VieNeu-TTS chưa hỗ trợ trên nền tảng này (chỉ Android arm64 và Windows x64) — dùng Piper hoặc Edge';
+
 /// Câu nguồn cho từng chặn (key dịch 8 locale; không nội suy giá trị).
-String vieneuEngineBlockerMessage(VieneuEngineBlocker blocker) {
+///
+/// [engineShipsOnPlatform]: nền tảng hiện tại có đóng gói engine native không
+/// (xem `VieneuTtsCore.engineShipsOnThisPlatform`). File này thuần Dart
+/// (không `dart:io`) nên caller truyền vào.
+String vieneuEngineBlockerMessage(
+  VieneuEngineBlocker blocker, {
+  bool engineShipsOnPlatform = true,
+}) {
   switch (blocker) {
     case VieneuEngineBlocker.noModel:
       return 'Chưa import model VieNeu-TTS (.gguf)';
     case VieneuEngineBlocker.modelUnreadable:
       return 'File model .gguf không dùng được (hỏng hoặc không phải GGUF) — import lại';
     case VieneuEngineBlocker.noNativeLibrary:
-      return 'Bản cài này chưa kèm engine VieNeu-TTS (libvieneu_tts) nên model đã import chưa đọc được';
+      return engineShipsOnPlatform
+          ? kVieneuEngineMissingFromInstall
+          : kVieneuEngineUnsupportedPlatform;
     case VieneuEngineBlocker.noPhonemeDictionary:
       return 'Thiếu từ điển phát âm sea_g2p.bin — tải trong Cài đặt › Giọng đọc';
     case VieneuEngineBlocker.modelSpecMissing:

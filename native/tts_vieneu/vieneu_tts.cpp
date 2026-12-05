@@ -20,7 +20,15 @@
 #include <sstream>
 #include <vector>
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX  // std::min/std::max bên dưới
+#endif
+#include <windows.h>  // GetModuleHandleExW/LoadLibraryW — dò sea_g2p_rs.dll (PSRC-VIENEU-WIN)
+#else
 #include <dlfcn.h>  // dladdr/dlopen/dlerror — dò libsea_g2p_rs.so (PSRC-G2P-LOAD)
 #endif
 
@@ -33,18 +41,81 @@ namespace {
 /// thread-local là đủ và không cần khóa.
 thread_local std::string g_last_error;
 
+/// Đường dẫn từ chuỗi UTF-8 của Dart (`toNativeUtf8`).
+///
+/// PSRC-VIENEU-WIN (ADR-0091): `fs::path(const char *)` trên Windows/MSVC
+/// hiểu chuỗi theo code page ANSI ⇒ thư mục người dùng có dấu (vd.
+/// `C:\Users\Nguyễn\Documents`) thành đường dẫn sai. `u8path` giải đúng
+/// UTF-8 trên mọi nền tảng (POSIX: giữ nguyên byte).
+fs::path utf8_path(const std::string & path) {
+#if defined(__cpp_char8_t)
+    // C++20: `u8path` bị deprecate; dựng từ `std::u8string` cho cùng kết quả.
+    return fs::path(std::u8string(path.begin(), path.end()));
+#else
+    return fs::u8path(path);
+#endif
+}
+
+fs::path utf8_path(const char * path) {
+    if (!path || !*path) return {};
+    return utf8_path(std::string(path));
+}
+
+/// Chuỗi UTF-8 (`std::string`) của một đường dẫn — chiều ngược của
+/// [utf8_path]. C++17: `u8string()` trả `std::string`; C++20 trả
+/// `std::u8string` (không cộng/so sánh được với `std::string`, không truyền
+/// được cho `const char *`) ⇒ gom về MỘT chỗ để wrapper biên dịch được ở cả
+/// hai chuẩn và trên MSVC (nơi `string()` là code page ANSI, không phải UTF-8).
+std::string path_utf8(const fs::path & path) {
+#if defined(__cpp_char8_t)
+    const auto u8 = path.u8string();
+    return std::string(u8.begin(), u8.end());
+#else
+    return path.u8string();
+#endif
+}
+
+/// Đường dẫn để ĐƯA CHO audio.cpp (chuỗi hẹp).
+///
+/// PSRC-VIENEU-WIN: audio.cpp mở file qua `std::filesystem::path::string()` /
+/// `LoadLibraryA` — trên Windows nghĩa là code page ANSI, nên đường dẫn UTF-8
+/// có dấu (thư mục người dùng tiếng Việt) bị hiểu sai. Với đường dẫn không
+/// thuần ASCII, đổi sang tên ngắn 8.3 (`GetShortPathNameW`, luôn ASCII khi ổ
+/// đĩa bật 8.3 — mặc định trên ổ hệ thống). POSIX: giữ nguyên (UTF-8 là byte).
+std::string engine_path(const std::string & utf8) {
+#if defined(_WIN32)
+    const bool ascii = std::all_of(utf8.begin(), utf8.end(), [](char c) {
+        return static_cast<unsigned char>(c) < 0x80;
+    });
+    if (ascii || utf8.empty()) return utf8;
+    const std::wstring wide = utf8_path(utf8).wstring();
+    const DWORD need = GetShortPathNameW(wide.c_str(), nullptr, 0);
+    if (need == 0) return utf8;
+    std::wstring shortened(need, L'\0');
+    const DWORD len = GetShortPathNameW(wide.c_str(), shortened.data(), need);
+    if (len == 0 || len >= need) return utf8;
+    shortened.resize(len);
+    const bool short_ascii = std::all_of(
+        shortened.begin(), shortened.end(), [](wchar_t c) { return c < 0x80; });
+    if (!short_ascii) return utf8;
+    return std::string(shortened.begin(), shortened.end());
+#else
+    return utf8;
+#endif
+}
+
 bool file_exists(const char * path) {
     if (!path || !*path) return false;
     std::error_code ec;
-    return fs::exists(fs::path(path), ec);
+    return fs::exists(utf8_path(path), ec);
 }
 
 /// Thư mục chứa file model.
 fs::path model_folder(const char * model_path) {
     if (!model_path || !*model_path) return {};
     std::error_code ec;
-    auto p = fs::weakly_canonical(fs::path(model_path), ec);
-    if (ec) p = fs::path(model_path);
+    auto p = fs::weakly_canonical(utf8_path(model_path), ec);
+    if (ec) p = utf8_path(model_path);
     return p.has_filename() ? p.parent_path() : p;
 }
 
@@ -66,7 +137,9 @@ const char * kG2pLibCandidates[] = {"libsea_g2p_rs.so", "libsea_g2p.so", nullptr
 const char * find_g2p_library(const fs::path & folder) {
     if (folder.empty()) return nullptr;
     for (const char * const * name = kG2pLibCandidates; *name; ++name) {
-        if (file_exists((folder / *name).c_str())) return *name;
+        // `path_utf8()` (không phải `.c_str()`): trên Windows `c_str()` là
+        // `const wchar_t *` ⇒ MSVC không biên dịch được.
+        if (file_exists(path_utf8(folder / *name).c_str())) return *name;
     }
     return nullptr;
 }
@@ -77,6 +150,28 @@ const char * find_g2p_library(const fs::path & folder) {
 /// (`base.apk!/lib/...`) hoặc không xác định được.
 fs::path own_library_dir() {
 #if defined(_WIN32)
+    // PSRC-VIENEU-WIN: thư mục chứa CHÍNH vieneu_tts.dll (= cạnh in4up.exe
+    // trong bản phát hành) — nơi CI đặt sea_g2p_rs.dll.
+    HMODULE self = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&own_library_dir), &self) ||
+        self == nullptr) {
+        return {};
+    }
+    std::wstring buffer(MAX_PATH, L'\0');
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        const DWORD len = GetModuleFileNameW(self, buffer.data(),
+                                             static_cast<DWORD>(buffer.size()));
+        if (len == 0) return {};
+        if (len < buffer.size()) {
+            buffer.resize(len);
+            fs::path dir = fs::path(buffer).parent_path();
+            std::error_code ec;
+            return fs::is_directory(dir, ec) ? dir : fs::path{};
+        }
+        buffer.resize(buffer.size() * 2);  // đường dẫn dài > MAX_PATH
+    }
     return {};
 #else
     Dl_info info{};
@@ -116,17 +211,39 @@ G2pLibraryResolution resolve_g2p_library(const fs::path & model_dir) {
     std::vector<std::string> candidates;
     for (const fs::path & dir : {model_dir, own_library_dir()}) {
         if (const char * name = find_g2p_library(dir)) {
-            candidates.push_back((dir / name).u8string());
+            candidates.push_back(path_utf8(dir / name));
         }
     }
     for (const char * const * name = kG2pLibCandidates; *name; ++name) {
         candidates.emplace_back(*name);
     }
 #if defined(_WIN32)
-    // Windows: giữ hành vi cũ — chỉ override khi có .so/.dll cạnh model.
-    result.ok = true;
-    if (const char * name = find_g2p_library(model_dir)) {
-        result.path = (model_dir / name).u8string();
+    // PSRC-VIENEU-WIN: cùng thứ tự dò như POSIX; nạp THỬ bằng LoadLibraryW
+    // (đường dẫn UTF-16 — thư mục có dấu vẫn đúng) để báo lỗi rõ thay vì
+    // "could not load the sea-g2p library by name".
+    for (const std::string & candidate : candidates) {
+        const fs::path candidate_path = utf8_path(candidate);
+        HMODULE handle = LoadLibraryW(candidate_path.c_str());
+        if (handle == nullptr) {
+            if (!result.error.empty()) result.error += " | ";
+            result.error += candidate + ": LoadLibrary lỗi " +
+                            std::to_string(static_cast<unsigned long>(GetLastError()));
+            continue;
+        }
+        if (GetProcAddress(handle, "sea_g2p_abi_version") == nullptr) {
+            if (!result.error.empty()) result.error += " | ";
+            result.error += candidate +
+                            ": thiếu symbol sea_g2p_abi_version (phải build "
+                            "--no-default-features --features capi)";
+            FreeLibrary(handle);
+            continue;
+        }
+        result.ok = true;
+        // Truyền TÊN module (không phải đường dẫn): DLL đã nạp sẵn ở trên nên
+        // `LoadLibraryA("sea_g2p_rs.dll")` của audio.cpp trả đúng handle này,
+        // kể cả khi thư mục cài có dấu (LoadLibraryA hiểu chuỗi theo ANSI).
+        result.path = path_utf8(utf8_path(candidate).filename());
+        return result;  // giữ handle mở (cố ý)
     }
     return result;
 #else
@@ -171,9 +288,9 @@ bool is_valid_voice_file(const char * path) {
     if (!path || !*path) return false;
     if (!file_exists(path)) return false;
     std::error_code ec;
-    auto sz = fs::file_size(fs::path(path), ec);
+    auto sz = fs::file_size(utf8_path(path), ec);
     if (ec || sz < 8) return false; // placeholder `# ...` chỉ ~30 bytes; file thật vài KB
-    std::ifstream in(path);
+    std::ifstream in(utf8_path(path));
     if (!in.is_open()) return false;
     std::string line;
     int nonCommentLines = 0;
@@ -201,7 +318,7 @@ bool is_valid_voice_file(const char * path) {
 // Conversely old 256-zero placeholders must still be rejected.
 bool is_valid_speaker_embedding_file(const char * path) {
     if (!path || !*path) return false;
-    std::ifstream in(path);
+    std::ifstream in(utf8_path(path));
     std::string line;
     if (!std::getline(in, line)) return false;
     std::istringstream stream(line);
@@ -260,7 +377,7 @@ std::string materialize_embedded_model_spec(const fs::path & folder) {
                 if (content.size() == spec_size &&
                     std::memcmp(content.data(), in4up_vieneu_spec::kJson,
                                 spec_size) == 0) {
-                    return spec_path.u8string();
+                    return path_utf8(spec_path);
                 }
             }
         }
@@ -274,7 +391,7 @@ std::string materialize_embedded_model_spec(const fs::path & folder) {
               static_cast<std::streamsize>(spec_size));
     out.close();
     if (!out.good()) return {};
-    return spec_path.u8string();
+    return path_utf8(spec_path);
 }
 
 // ============================================================================
@@ -523,7 +640,7 @@ extern "C" VIENEU_TTS_API vieneu_tts_handle vieneu_tts_create(
     // của linker động), không buộc người dùng chép .so cạnh model. Chỉ cần
     // file từ điển `sea_g2p.bin` nằm cạnh model. Nếu người dùng vẫn đặt lib
     // cạnh model (cách cũ) thì ưu tiên đường dẫn tuyệt đối đó.
-    if (file_exists(g2p_dict_path.u8string().c_str())) {
+    if (file_exists(path_utf8(g2p_dict_path).c_str())) {
         // PSRC-G2P-LOAD: dò + `dlopen` thử TRƯỚC, truyền đường dẫn tuyệt đối;
         // hỏng thì báo nguyên văn `dlerror()` thay cho "by name" mơ hồ.
         const G2pLibraryResolution g2p = resolve_g2p_library(folder);
@@ -543,9 +660,11 @@ extern "C" VIENEU_TTS_API vieneu_tts_handle vieneu_tts_create(
                                  "vieneu_v3_turbo.g2p_library",
                                  g2p.path.c_str());
         }
+        const std::string g2p_dict_engine_path =
+            engine_path(path_utf8(g2p_dict_path));
         audiocpp_options_set(session_options,
                              "vieneu_v3_turbo.g2p_dict_file",
-                             g2p_dict_path.u8string().c_str());
+                             g2p_dict_engine_path.c_str());
     }
 
     audiocpp_backend_config backend{};
@@ -559,9 +678,10 @@ extern "C" VIENEU_TTS_API vieneu_tts_handle vieneu_tts_create(
     // Sống tới hết hàm: `audiocpp_model_load` chỉ đọc con trỏ, không copy.
     std::string spec_override_path;
 
+    const std::string model_engine_path = engine_path(model_path);
     auto try_load_model = [&]() -> audiocpp_status {
-        return audiocpp_model_load(ctx->registry, model_path, &model_config,
-                                   nullptr, &ctx->model);
+        return audiocpp_model_load(ctx->registry, model_engine_path.c_str(),
+                                   &model_config, nullptr, &ctx->model);
     };
 
     audiocpp_status load_status = try_load_model();
@@ -576,7 +696,8 @@ extern "C" VIENEU_TTS_API vieneu_tts_handle vieneu_tts_create(
         // family 'vietneu_tts'"). File hỏng / hết RAM thì không thử lại (nạp
         // lại 188 MB chỉ tốn thời gian và pin).
         if (first_error.find("model spec") != std::string::npos) {
-            spec_override_path = materialize_embedded_model_spec(folder);
+            spec_override_path =
+                engine_path(materialize_embedded_model_spec(folder));
             if (!spec_override_path.empty()) {
                 model_config.model_spec_override = spec_override_path.c_str();
                 load_status = try_load_model();
@@ -589,8 +710,8 @@ extern "C" VIENEU_TTS_API vieneu_tts_handle vieneu_tts_create(
                 if (embedded_model_spec_available()) {
                     ctx->last_error +=
                         " (không ghi được model spec cạnh model: " +
-                        (folder / kModelSpecDirName / kModelSpecFileName)
-                            .u8string() +
+                        path_utf8(folder / kModelSpecDirName /
+                                  kModelSpecFileName) +
                         ")";
                 }
             } else {
@@ -734,8 +855,10 @@ extern "C" VIENEU_TTS_API vieneu_tts_status vieneu_tts_synthesize(
     const bool has_ref_codes = !ctx->ref_codes_file.empty() &&
                                is_valid_voice_file(ctx->ref_codes_file.c_str());
     if (has_ref_codes) {
+        const std::string ref_codes_engine_path =
+            engine_path(ctx->ref_codes_file);
         if (audiocpp_request_set_option(request, "reference_codes_file",
-                                        ctx->ref_codes_file.c_str()) !=
+                                        ref_codes_engine_path.c_str()) !=
             AUDIOCPP_OK) {
             ctx->last_error =
                 "vieneu_tts_synthesize: đặt reference_codes_file thất bại: " +
@@ -748,8 +871,10 @@ extern "C" VIENEU_TTS_API vieneu_tts_status vieneu_tts_synthesize(
     const bool has_embedding = is_valid_speaker_embedding_file(
         ctx->speaker_embedding_file.c_str());
     if (has_embedding) {
+        const std::string embedding_engine_path =
+            engine_path(ctx->speaker_embedding_file);
         if (audiocpp_request_set_option(request, "speaker_embedding_file",
-                                        ctx->speaker_embedding_file.c_str()) !=
+                                        embedding_engine_path.c_str()) !=
             AUDIOCPP_OK) {
             ctx->last_error =
                 "vieneu_tts_synthesize: đặt speaker_embedding_file thất bại: " +
@@ -765,14 +890,14 @@ extern "C" VIENEU_TTS_API vieneu_tts_status vieneu_tts_synthesize(
     // empty buffer. The prompt cache avoids repeated encoder work.
     DecodedWav reference;
     if (has_ref_codes && !has_embedding) {
-        const auto voice_folder = fs::path(ctx->ref_codes_file).parent_path();
+        const auto voice_folder = utf8_path(ctx->ref_codes_file).parent_path();
         for (const auto & folder : {voice_folder / "samples", voice_folder}) {
             std::error_code ec;
             if (!fs::is_directory(folder, ec)) continue;
             std::vector<fs::path> candidates;
             for (const auto & entry : fs::directory_iterator(folder, ec)) {
                 if (!entry.is_regular_file(ec)) continue;
-                auto ext = entry.path().extension().string();
+                auto ext = path_utf8(entry.path().extension());
                 std::transform(ext.begin(), ext.end(), ext.begin(),
                     [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                 if (ext == ".wav") candidates.push_back(entry.path());
@@ -899,7 +1024,7 @@ extern "C" VIENEU_TTS_API int vieneu_tts_clone_voice(
     }
 
     std::error_code ec;
-    const fs::path samples_path(samples_dir);
+    const fs::path samples_path = utf8_path(samples_dir);
     if (!fs::exists(samples_path, ec) || !fs::is_directory(samples_path, ec)) {
         g_last_error = "vieneu_tts_clone_voice: thư mục mẫu không tồn tại: " +
                        std::string(samples_dir);
@@ -914,7 +1039,7 @@ extern "C" VIENEU_TTS_API int vieneu_tts_clone_voice(
     for (const auto & entry : fs::directory_iterator(samples_path, ec)) {
         if (ec) break;
         if (!entry.is_regular_file()) continue;
-        std::string ext = entry.path().extension().string();
+        std::string ext = path_utf8(entry.path().extension());
         std::transform(ext.begin(), ext.end(), ext.begin(),
                        [](unsigned char c) { return std::tolower(c); });
         if (ext == ".wav") sample_files.push_back(entry.path());
@@ -937,13 +1062,13 @@ extern "C" VIENEU_TTS_API int vieneu_tts_clone_voice(
         DecodedWav wav;
         std::string decode_error;
         if (!decode_wav_mono(file, wav, decode_error)) {
-            skipped += "\n  - " + file.filename().string() + ": " +
+            skipped += "\n  - " + path_utf8(file.filename()) + ": " +
                        decode_error;
             continue;
         }
         if (reference_rate == 0) reference_rate = wav.sample_rate;
         if (wav.sample_rate != reference_rate) {
-            skipped += "\n  - " + file.filename().string() +
+            skipped += "\n  - " + path_utf8(file.filename()) +
                        ": sample rate " + std::to_string(wav.sample_rate) +
                        " Hz khác " + std::to_string(reference_rate) + " Hz";
             continue;
@@ -1044,7 +1169,7 @@ extern "C" VIENEU_TTS_API int vieneu_tts_clone_voice(
     }
 
     // --------------------------------------------------------- ghi ref codes
-    const fs::path output_path(output_ref_codes_path);
+    const fs::path output_path = utf8_path(output_ref_codes_path);
     const fs::path voice_dir = output_path.parent_path();
     if (!voice_dir.empty() && !fs::exists(voice_dir, ec)) {
         fs::create_directories(voice_dir, ec);

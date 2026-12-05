@@ -8,6 +8,12 @@
 # Kết quả build: libvieneu_tts.so (wrapper FFI cho Dart) + libaudiocpp.so
 # (runtime C API của audio.cpp). Cả hai được AGP đóng gói vào APK nhờ :app phụ
 # thuộc module này.
+#
+# PSRC-VIENEU-WIN (ADR-0091): CÙNG project này dựng bản Windows x64
+# (vieneu_tts.dll + audiocpp.dll) — xem scripts/build_vieneu_windows.ps1.
+# Project vẫn phải tách khỏi windows/CMakeLists.txt vì lý do y hệt Android:
+# llama.cpp (Gemma) đã khai báo target `ggml` ở đó. ggml của audio.cpp được
+# link TĨNH vào audiocpp.dll nên không đụng ggml*.dll của Whisper cạnh .exe.
 cmake_minimum_required(VERSION 3.14)
 project(in4up_vieneu_engine LANGUAGES C CXX)
 
@@ -122,6 +128,13 @@ target_include_directories(vieneu_tts PRIVATE
 )
 target_link_libraries(vieneu_tts PRIVATE audiocpp)
 
+if(MSVC)
+    # Nguồn wrapper có chuỗi tiếng Việt (UTF-8): thiếu /utf-8 thì MSVC đọc
+    # theo code page hệ thống ⇒ C4819 và thông báo lỗi bị hỏng chữ. /EHsc:
+    # wrapper dùng ngoại lệ C++ (std::filesystem, std::stof).
+    target_compile_options(vieneu_tts PRIVATE /utf-8 /EHsc)
+endif()
+
 set_target_properties(vieneu_tts PROPERTIES
     OUTPUT_NAME "vieneu_tts"
     C_VISIBILITY_PRESET hidden
@@ -129,4 +142,8 @@ set_target_properties(vieneu_tts PROPERTIES
     VISIBILITY_INLINES_HIDDEN ON
 )
 
-message(STATUS "[in4up-tts] target: libvieneu_tts.so (links libaudiocpp.so)")
+if(WIN32)
+    message(STATUS "[in4up-tts] target: vieneu_tts.dll (links audiocpp.dll)")
+else()
+    message(STATUS "[in4up-tts] target: libvieneu_tts.so (links libaudiocpp.so)")
+endif()

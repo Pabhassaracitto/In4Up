@@ -16,6 +16,15 @@ void main() {
     expect(text, contains('• example 0'));
   });
 
+  test('block elements are separated and list items stay indented', () {
+    final text = dictionaryTextSpans(
+      '<p>one</p><p>two</p><ul><li>first</li><li>second</li></ul>',
+    ).toPlainText();
+    expect(text, contains('one\n\ntwo'));
+    expect(text, contains('• first'));
+    expect(text, contains('• second'));
+  });
+
   test('ordered meanings are numbered and nested bullets remain separate', () {
     final text = dictionaryTextSpans(
       '<ol><li>first<ul><li>example</li></ul></li><li>second</li></ol>',

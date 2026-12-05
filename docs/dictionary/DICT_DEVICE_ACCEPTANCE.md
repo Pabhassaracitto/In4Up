@@ -27,10 +27,15 @@ thiết bị, Android, RAM, vùng lưu trữ và ID commit; che đường dẫn/
    ở Đọc, PDF và nơi có WordAnalysisSheet. Đối chiếu xem kết quả nhanh, nút mở
    đầy đủ, mục theo từng bộ và các ví dụ có nhất quán. So hai bộ bật đồng thời,
    đổi thứ tự và lọc riêng; thử từ không có và tra nhanh hai từ liên tiếp.
-3. Mở từng nguồn trong chi tiết. Ảnh phải bấm tải, tối đa bốn ảnh PNG/JPEG được
-   hỗ trợ; hiện sau văn bản. Chỉ một số kiểu chữ nội tuyến được hỗ trợ; tệp
-   CSS, âm thanh, ảnh inline chưa hỗ trợ nên ghi là giới hạn đã biết, không đánh dấu đạt fidelity gốc. Thử thiếu MDD/phần phụ,
-   nhập lại/liên kết lại, đóng sheet hoặc đổi mục khi ảnh đang tải.
+3. Mở từng nguồn trong chi tiết. Ảnh phải bấm tải, tối đa bốn ảnh PNG/JPEG;
+   hiện inline trong văn bản. CSS chỉ được nạp khi bấm và chỉ áp dụng tập con
+   an toàn (màu/cỡ/font generic/canh lề/lề nhỏ), không phải renderer trình duyệt.
+   Trên Android/iOS thử thêm nút **Mở bản gốc (CSS đầy đủ)**: WebView offline,
+   JavaScript tắt, chỉ ảnh data URI từ MDD; ghi rõ khác biệt so với Eudic/MDict
+   nếu có, không đánh dấu đạt fidelity gốc. Âm thanh PCM WAV/MP3 được hỗ trợ;
+   LZO, MDD có mật khẩu và định dạng khác vẫn là giới hạn đã biết. Thử thiếu
+   MDD/phần phụ, nhập lại/liên kết lại, đóng sheet hoặc đổi mục khi ảnh đang tải.
+   Khi lỗi, ghi mã hiển thị (`MDD_PROTECTED`, `MDD_COMPRESSION`, ...) và thiết bị.
 4. Với DB nhập bằng bản parser cũ: so sánh bộ cũ với một bản nhập **mới riêng**
    từ nguồn đã sao lưu. Nếu khác, ghi phiên bản và từ ví dụ; không tự xóa DB cũ,
    không khẳng định reimport sẽ sửa mọi lỗi. Kiểm tra từ có >10 record/một bộ:

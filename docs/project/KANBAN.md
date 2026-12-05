@@ -10324,6 +10324,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   - 2026-11-09 | 19:18 UTC | doing→doing | agent arena/9af26b9b-in4up | thử phát WAV PCM/MP3 MDD do user chọn, chặn key không an toàn, giới hạn bytes/thời gian và hủy/cleanup; test worker + mock, ADR-0043; chờ CI và QA thật, bong bóng chưa hoàn tất.
   - 2026-11-09 | 19:30 UTC | doing→doing | agent arena/9af26b9b-in4up | tránh phát chồng giữa entry trong cùng isolate, chấp nhận audioPath chỉ như key MDD an toàn; test hủy khi chuẩn bị, ADR-0044; chờ CI và thiết bị.
   - 2026-11-09 | doing→doing | agent arena/acb0a601-in4up | sửa scanner bỏ MDD đổi tên khi đã có phần trùng stem; hỗ trợ key mã hoá an toàn, CSS selector tổ hợp/descendant và chẩn đoán media; ADR-0080, test synthetic; chờ CI, LAAD3 và máy thật.
+  - 2026-11-09 | doing→doing | agent arena/acb0a601-in4up | giải mã chỉ mục MDD Encrypted=2, đọc lười key-block, mã lỗi có phân loại, CSS màu/cỡ/font/block và WebView bản gốc offline trên Android/iOS; ADR-0089; chưa có LZO/QA LAAD3.
   - 2026-11-09 | 20:00 UTC | doing→doing | agent arena/104c70e4-in4up | đồng bộ 251e fe2f41a; xây tra cứu chỉ đọc có giới hạn cho isolate bong bóng, test SQLite synthetic; ADR-0045. UI/native, CI và QA máy thật còn tiếp tục.
   - 2026-11-09 | 20:20 UTC | doing→doing | agent arena/104c70e4-in4up | nối service Android bong bóng theo opt-in, ô nhập, tra read-only, mở đầy đủ, i18n, test contract/widget; ADR-0046, checklist thiết bị. Chờ CI/APK/review/QA thật.
 
@@ -11640,16 +11641,16 @@ rename class công khai vì private identifier là library-scoped:
 
 
 #### SARA-DOC-001 — Dẫn nguồn có thể kiểm tra + học ngắn từ đoạn chọn
-- **Trạng thái:** doing — ADR-0081 code/test; chờ CI/review/native QA.
+- **Trạng thái:** doing — ADR-0089 code/test; chờ CI/review/native QA.
 - Nguồn: owner chấp thuận khuyến nghị làm dẫn nguồn trước, phiên học ngắn sau.
 - Giải thích explicit gắn quote/locator đúng reply; mở nguồn bằng live PDF host,
   không biến dẫn nguồn thành tuyên bố AI đã xác minh toàn bộ câu trả lời.
 - Review bản nháp cloze local → tự thử → hiện đáp án → tùy chọn editor lưu từ;
   không tự lưu, không AI chấm SRS. Câu hỏi không thêm schema lưu trữ.
 - Lịch sử:
-  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | tiếp nhận owner, triển khai ADR-0081 + source/review guards, UI native chrome 8 locale và host/widget/controller tests; CI mới pending, chưa QA thiết bị.
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | tiếp nhận owner, triển khai ADR-0089 + source/review guards, UI native chrome 8 locale và host/widget/controller tests; CI mới pending, chưa QA thiết bị.
 
-  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | ADR-0081 source/study `088ee08`: app 47414126533/47414163285 success 6/6, docs 47414126580/47414163421 xanh. Rebase lên 251e `caa7e8b` → feature `7346a42`, giữ Design guard mới/16 workflow; app/test tree không đổi. Fresh integrated CI/review/device QA vẫn mở; PR #289.
+  - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | ADR-0089 source/study `088ee08`: app 47414126533/47414163285 success 6/6, docs 47414126580/47414163421 xanh. Rebase lên 251e `caa7e8b` → feature `7346a42`, giữ Design guard mới/16 workflow; app/test tree không đổi. Fresh integrated CI/review/device QA vẫn mở; PR #289.
 
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | source/study `b71d175`: app 47416595846/47416604189 success 6/6 + docs/design guards xanh. Target thêm dictionary media → rebase `54a5d2e`, giữ cả hai pack (4456×8), đổi ADR Sara 0080→0081 để không trùng ADR từ điển; chờ combined checks/native QA/review.
 

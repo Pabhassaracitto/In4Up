@@ -87,9 +87,9 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Thẻ việc trên bảng | **282** dòng — ✅ **142** xong · 🔨 **114** đang làm · 📋 **22** đề xuất · 🚫 **4** nghẽn · ⏳ **98** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.36.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.0)** — **pre-release** (đã gỡ asset Windows: lỗi bố cục shell, xem `WIN-SHELL-001`); bản sửa là **1.36.1** |
 | Phiên bản trong `pubspec.yaml` | `1.36.1+41` (`versionCode 41` ⇒ cài đè được lên 1.36.0 / 1.35.0 / 1.34.0) |
-| Quyết định kiến trúc | **109** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0088 |
+| Quyết định kiến trúc | **110** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0089 |
 | Kế hoạch đã tiếp nhận | **58** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1079** file Dart · **441.612** dòng trong `lib/` · **529** file `*_test.dart` |
+| Quy mô mã nguồn | **1082** file Dart · **442.833** dòng trong `lib/` · **531** file `*_test.dart` |
 | Mã native tự viết | **429.302** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (17 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release) |
@@ -449,8 +449,8 @@ flowchart TB
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **58** kế hoạch, **109** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **529** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **58** kế hoạch, **110** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `test/`, `tool/`, `scripts/` | **531** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

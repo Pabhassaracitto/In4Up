@@ -42,7 +42,15 @@ class DictCssPolicy {
   bool get hasRules => _rules.isNotEmpty;
 
   /// Only registered CSS paths; never resolve a path from HTML or CSS.
-  static Future<DictCssPolicy> load(DictInfo info) async {
+  static Future<DictCssPolicy> load(DictInfo info) async =>
+      parse(await _readSheets(info));
+
+  /// Raw registered stylesheets for the sandboxed original-HTML reader. The
+  /// result is filtered (no imports, urls, scripts or bindings), not parsed.
+  static Future<String> loadText(DictInfo info) async =>
+      sanitizeStylesheet((await _readSheets(info)).join('\n'));
+
+  static Future<List<String>> _readSheets(DictInfo info) async {
     if (info.cssPaths.length > maxFiles) {
       throw const FormatException('Too many dictionary stylesheets');
     }
@@ -55,13 +63,34 @@ class DictCssPolicy {
           throw const FormatException('Dictionary stylesheet too large');
         }
         final bytes = await source.read(length);
-        if (bytes.length != length) throw const FormatException('Truncated stylesheet');
+        if (bytes.length != length) {
+          throw const FormatException('Truncated stylesheet');
+        }
         sheets.add(utf8.decode(bytes).replaceFirst('\uFEFF', ''));
       } finally {
         await source.close();
       }
     }
-    return parse(sheets);
+    return sheets;
+  }
+
+  /// Remove anything that can fetch, execute or escape the local document.
+  /// WebView's own CSS engine still handles the remaining bounded sheet.
+  static String sanitizeStylesheet(String css) {
+    if (css.length > 1024 * 1024) css = css.substring(0, 1024 * 1024);
+    var value = css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+    value = value.replaceAll(
+        RegExp(r'@(?:import|charset|namespace)\s[^;]*;', caseSensitive: false), '');
+    value = value.replaceAll(
+        RegExp(r'@font-face\s*\{[^}]*\}', caseSensitive: false), '');
+    value = value.replaceAll(
+        RegExp(r'url\s*\([^)]*\)', caseSensitive: false), 'none');
+    value = value.replaceAll(
+        RegExp(r'expression\s*\([^)]*\)', caseSensitive: false), 'none');
+    value = value.replaceAll(RegExp(r'javascript\s*:', caseSensitive: false), '');
+    value = value.replaceAll(RegExp(r'-moz-binding\s*:[^;]*;?', caseSensitive: false), '');
+    value = value.replaceAll(RegExp(r'behavior\s*:[^;]*;?', caseSensitive: false), '');
+    return value;
   }
 
   /// Bounded type/class/id compound and descendant selectors; no executable

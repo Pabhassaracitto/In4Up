@@ -12,6 +12,7 @@ export '../services/dict_css_policy.dart' show safeDictionaryInlineStyle;
 import '../services/mdd_reader.dart';
 import 'dict_source_images.dart';
 import 'dict_source_styles.dart';
+import 'dict_source_original.dart';
 import 'dict_source_audio.dart';
 
 /// Separate source entries, without the lossy sense limits of the quick view.
@@ -95,6 +96,19 @@ class DictSourceEntries extends StatelessWidget {
               const SizedBox(height: 8),
               DictSourceAudio(dictId: entry.dictId, definition: entry.definition,
                 audioPath: entry.audioPath),
+              if (DictSourceOriginal.supported)
+                TextButton.icon(
+                  onPressed: () => material.Navigator.of(context).push(
+                    material.MaterialPageRoute<void>(
+                      builder: (_) => DictSourceOriginalPage(
+                        entry: entry,
+                        dictionaryName: names[entry.dictId] ?? entry.dictId,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.open_in_full, size: 16),
+                  label: Text(context.uiText('Mở bản gốc (CSS đầy đủ)')),
+                ),
               if (onLookupWord != null &&
                   DictEntryLinks.extract(entry.definition).isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),

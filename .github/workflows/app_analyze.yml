@@ -450,6 +450,8 @@ jobs:
                    test/dictionary/dict_audio_test.dart \
                    test/dictionary/mdx_parser_test.dart \
                    test/dictionary/mdd_reader_test.dart \
+                   test/dictionary/ripemd128_test.dart \
+                   test/dictionary/dict_original_html_test.dart \
                    test/dictionary/dict_mdd_resources_test.dart \
                    test/dictionary/dict_mdd_worker_test.dart \
                    test/dictionary/dict_text_cleaner_test.dart \

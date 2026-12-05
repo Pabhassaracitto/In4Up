@@ -29,7 +29,7 @@ void main() {
   }
 
   group('Trộn 80/20 — hiển thị dòng trộn', () {
-    test('chèn từ mới vào nền và hiện dòng trộn', (tester) async {
+    testWidgets('chèn từ mới vào nền và hiện dòng trộn', (tester) async {
       await tester.pumpWidget(buildDisplay(
         mode: TranslationDisplayMode.mixed8020,
         translation: 'The boy still steps out of the warm blanket.',
@@ -42,7 +42,7 @@ void main() {
       expect(find.text('ORIGINAL'), findsNothing);
     });
 
-    test('chạm dòng trộn hiện nguyên bản + bản dịch, chạm lại thu lại',
+    testWidgets('chạm dòng trộn hiện nguyên bản + bản dịch, chạm lại thu lại',
         (tester) async {
       await tester.pumpWidget(buildDisplay(
         mode: TranslationDisplayMode.mixed8020,
@@ -62,7 +62,7 @@ void main() {
       expect(find.text('ORIGINAL'), findsNothing);
     });
 
-    test('chiều inverse: nền là bản dịch, chèn từ văn bản gốc',
+    testWidgets('chiều inverse: nền là bản dịch, chèn từ văn bản gốc',
         (tester) async {
       await tester.pumpWidget(buildDisplay(
         mode: TranslationDisplayMode.mixed8020,
@@ -79,7 +79,7 @@ void main() {
       expect(find.text('ORIGINAL'), findsOneWidget);
     });
 
-    test('không có bản dịch ⇒ chỉ hiện nguyên bản (không chèn bậy)',
+    testWidgets('không có bản dịch ⇒ chỉ hiện nguyên bản (không chèn bậy)',
         (tester) async {
       await tester.pumpWidget(buildDisplay(
         mode: TranslationDisplayMode.mixed8020,
@@ -89,7 +89,7 @@ void main() {
       expect(find.text('ORIGINAL'), findsOneWidget);
     });
 
-    test('làm mờ ⇒ từ chèn mờ, chạm hiện lại từ chèn', (tester) async {
+    testWidgets('làm mờ ⇒ từ chèn mờ, chạm hiện lại từ chèn', (tester) async {
       await tester.pumpWidget(buildDisplay(
         mode: TranslationDisplayMode.mixed8020,
         translation: 'The boy still steps out of the warm blanket.',

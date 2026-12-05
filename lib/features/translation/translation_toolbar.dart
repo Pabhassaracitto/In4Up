@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use
 // lib/features/translation/translation_toolbar.dart
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' as material;
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
@@ -1711,7 +1712,7 @@ class _LayoutSelector extends StatelessWidget {
             'Trộn 80/20: nền 80% + từ chèn 20%',
           ),
           child: _ModeChip(
-            icon: Icons.mixture_light_outlined,
+            icon: Icons.blur_on_outlined,
             label: context.uiText('Trộn'),
             isSelected: displayMode == TranslationDisplayMode.mixed8020,
             color: primaryColor,
@@ -1738,7 +1739,7 @@ class Mixed8020DirectionButton extends StatelessWidget {
       tooltip: context.uiText('Đổi chiều nền và từ chèn'),
       isSelected: tp.mixed8020Inverse,
       onPressed: () => tp.setMixed8020Inverse(!tp.mixed8020Inverse),
-      icon: const Icon(Icons.arrow_left_right),
+      icon: const Icon(Icons.swap_horiz),
       color: tp.mixed8020Inverse ? primaryColor : Colors.grey,
       visualDensity: VisualDensity.compact,
     );
@@ -2081,7 +2082,7 @@ class _MixedTranslationTextState extends State<_MixedTranslationText> {
 
     final mixedView = InkWell(
       onTap: () => setState(() => _revealed = !_revealed),
-      child: Text.rich(
+      child: material.Text.rich(
         TextSpan(children: children, style: baseStyle),
         textAlign: widget.textAlign,
       ),

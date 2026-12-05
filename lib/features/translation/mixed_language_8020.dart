@@ -92,7 +92,7 @@ List<String> _selectKeywords(
   final stopwords = _englishStopwords..addAll(_vietnameseStopwords);
   final filtered = <String>[];
   for (final match in _word.allMatches(insertText)) {
-    final word = match.group(0);
+    final word = match.group(0)!;
     if (word.length < 2) continue;
     final lower = word.toLowerCase();
     if (stopwords.contains(lower)) continue;
@@ -133,7 +133,7 @@ MixedLanguage8020Result buildMixed8020(
 
   final backgroundWords = <String>[];
   for (final match in _word.allMatches(background)) {
-    backgroundWords.add(match.group(0));
+    backgroundWords.add(match.group(0)!);
   }
   final backgroundWordsLower =
       backgroundWords.map((w) => w.toLowerCase()).toSet();

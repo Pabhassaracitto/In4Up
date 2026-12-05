@@ -4553,5 +4553,8 @@
   "Ghi nhớ": "Remember",
   "Chọn một đoạn ngắn để đọc và tự nói lại ý chính.": "Read a short passage and restate its main idea yourself.",
   "Chọn một bài nghe và nghe lại một đoạn vừa sức.": "Choose audio and replay a manageable passage.",
-  "Chọn một bài để thử nhớ trước khi xem đáp án.": "Choose an item and try recalling it before revealing the answer."
+  "Chọn một bài để thử nhớ trước khi xem đáp án.": "Choose an item and try recalling it before revealing the answer.",
+  "Trang muốn mở bằng trình duyệt": "This page wants to open in a browser",
+  "Trang này yêu cầu mở bằng trình duyệt — thường là để đăng nhập bằng Google, việc khung đọc nhúng không làm được. Mở bằng trình duyệt trong app để tiếp tục.": "This page asks to be opened in a browser — usually to sign in with Google, which the embedded reader can't do. Open it in the in-app browser to continue.",
+  "Không mở được liên kết này": "Couldn't open this link"
 }

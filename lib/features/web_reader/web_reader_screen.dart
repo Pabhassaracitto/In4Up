@@ -105,7 +105,8 @@ class _EmbeddedWebReaderScreen extends StatefulWidget {
   State<_EmbeddedWebReaderScreen> createState() => _WebReaderScreenState();
 }
 
-class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
+class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
+    with WidgetsBindingObserver {
   late final WebReaderController _controller;
 
   WebViewController? _mobileCtrl;
@@ -136,6 +137,9 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     // WEB-AUTH-HANDOFF-001: nạp sẵn danh sách "luôn mở bằng trình duyệt" để
     // `onNavigationRequest` (đồng bộ) kiểm tra được ngay.
     unawaited(WebExternalSitesStore.instance.load());
+    // WEB-AUTH-HANDOFF-002: quay về từ trình duyệt ⇒ nạp lại trang để site
+    // không đứng mãi ở "Đang chuyển sang trang Google…".
+    WidgetsBinding.instance.addObserver(this);
 
     if (Platform.isWindows) {
       _initWindows();
@@ -232,6 +236,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
       )
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (url) {
+          _rememberSitePage(url);
           _controller.onPageStarted(url);
           if (mounted) {
             setState(() {
@@ -285,6 +290,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
       )
       ..setNavigationDelegate(WinNavigationDelegate(
         onPageStarted: (url) {
+          _rememberSitePage(url);
           _controller.onPageStarted(url);
           if (mounted) {
             setState(() {
@@ -389,12 +395,73 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
 
   bool _authSheetOpen = false;
 
+  /// Trang SITE gần nhất (không phải trang Google/IdP). Popup đăng nhập nạp đè
+  /// vào reader làm `currentUrl` thành trang Google — handoff phải mở lại
+  /// trang này chứ không phải trang Google (WEB-AUTH-HANDOFF-002).
+  String? _lastSiteUrl;
+
+  /// Đã chuyển sang trình duyệt để đăng nhập ⇒ khi app quay lại thì nạp lại
+  /// trang (site đang đứng ở trạng thái "đang chuyển hướng").
+  bool _reloadOnResume = false;
+
+  void _rememberSitePage(String url) {
+    if (_bundleMode) return;
+    if (WebAuthHandoff.isSitePage(Uri.tryParse(url))) _lastSiteUrl = url;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_reloadOnResume) return;
+    _reloadOnResume = false;
+    unawaited(_recoverStuckPage());
+  }
+
+  String? _lastRecoverUrl;
+  DateTime? _lastRecoverAt;
+
+  /// Nạp lại trang site gần nhất trong khung đọc — gỡ trạng thái treo sau khi
+  /// bước đăng nhập / mở trình duyệt bị chặn khỏi WebView.
+  ///
+  /// Mỗi URL tối đa một lần / 15 giây: trang TỰ chuyển sang đăng nhập ngay khi
+  /// nạp sẽ không thành vòng lặp nạp lại → sheet → nạp lại.
+  Future<void> _recoverStuckPage() async {
+    if (!mounted || _bundleMode) return;
+    final url = _lastSiteUrl ?? _controller.currentUrl;
+    final uri = Uri.tryParse(url);
+    if (!WebAuthHandoff.isSitePage(uri)) return;
+    final now = DateTime.now();
+    final last = _lastRecoverAt;
+    if (_lastRecoverUrl == url &&
+        last != null &&
+        now.difference(last) < const Duration(seconds: 15)) {
+      return;
+    }
+    _lastRecoverUrl = url;
+    _lastRecoverAt = now;
+    // Tên miền "luôn mở bằng trình duyệt" thì đừng bật trình duyệt lần nữa.
+    if (WebAuthHandoff.hostMatches(
+      uri!.host,
+      WebExternalSitesStore.instance.cached,
+    )) {
+      return;
+    }
+    await _mobileCtrl?.loadRequest(uri);
+    await _winCtrl?.loadRequest(uri);
+  }
+
   NavigationDecision _decideNavigation(String url, {required bool isMainFrame}) {
     final uri = Uri.tryParse(url);
     if (_bundleMode) {
       return isMainFrame && uri != null && _isBundleOrigin(uri)
           ? NavigationDecision.navigate
           : NavigationDecision.prevent;
+    }
+    // WEB-AUTH-HANDOFF-002: `intent://`, `googlechrome://`, `mailto:`, … —
+    // WebView không nạp được ⇒ trước đây lỗi im lặng, trang đứng mãi.
+    final schemeAction = WebAuthHandoff.classifyNonWebScheme(url);
+    if (schemeAction != null) {
+      if (isMainFrame) unawaited(_handleSchemeAction(schemeAction));
+      return NavigationDecision.prevent;
     }
     if (uri == null) {
       return isMainFrame
@@ -420,6 +487,33 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     return WebAuthHandoff.isAuthSupportFrame(uri)
         ? NavigationDecision.navigate
         : NavigationDecision.prevent;
+  }
+
+  Future<void> _handleSchemeAction(WebSchemeAction action) async {
+    switch (action.kind) {
+      case WebSchemeActionKind.openInBrowser:
+        // Trang tự yêu cầu rời WebView (thường để đăng nhập Google).
+        await _offerAuthHandoff(action.target, siteRequested: true);
+      case WebSchemeActionKind.loadFallback:
+        await _loadOrHandoff(action.target);
+      case WebSchemeActionKind.launchExternal:
+        var opened = false;
+        try {
+          opened = await launchUrl(
+            action.target,
+            mode: LaunchMode.externalApplication,
+          );
+        } catch (e) {
+          debugPrint('WebReader external scheme error: $e');
+        }
+        if (opened) return;
+        final fallback = action.fallback;
+        if (fallback != null) {
+          await _loadOrHandoff(fallback);
+        } else {
+          _showSnack('Không mở được liên kết này');
+        }
+    }
   }
 
   /// Nạp URL vào WebView, trừ khi tên miền đã được ghi nhớ "mở bằng trình duyệt".
@@ -500,13 +594,21 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     );
   }
 
-  Future<void> _offerAuthHandoff(Uri loginUri) async {
+  /// [siteRequested]: trang tự đòi mở bằng trình duyệt (`intent://…`) — mở
+  /// đúng [loginUri] trang đưa ra thay vì đoán trang gốc.
+  Future<void> _offerAuthHandoff(
+    Uri loginUri, {
+    bool siteRequested = false,
+  }) async {
     if (_authSheetOpen || !mounted) return;
-    final target = WebAuthHandoff.originToReopen(
-          currentUrl: _controller.currentUrl,
-          loginUri: loginUri,
-        ) ??
-        loginUri;
+    final target = siteRequested
+        ? loginUri
+        : WebAuthHandoff.originToReopen(
+              currentUrl: _controller.currentUrl,
+              loginUri: loginUri,
+              lastSiteUrl: _lastSiteUrl,
+            ) ??
+            loginUri;
     final host = WebAuthHandoff.normalizeHost(target.host);
     _authSheetOpen = true;
     String? choice;
@@ -523,15 +625,17 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.lock_person_outlined,
+                    const Icon(Icons.lock_person_outlined,
                         color: AppColors.accentRead, size: 24),
-                    SizedBox(width: 10),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Trang này cần đăng nhập',
-                        style: TextStyle(
+                        siteRequested
+                            ? 'Trang muốn mở bằng trình duyệt'
+                            : 'Trang này cần đăng nhập',
+                        style: const TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -550,9 +654,11 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Google không cho đăng nhập bên trong khung đọc nhúng của ứng dụng. Hãy mở trang bằng trình duyệt trong app để đăng nhập — phiên đăng nhập được giữ cho lần sau.',
-                  style: TextStyle(
+                Text(
+                  siteRequested
+                      ? 'Trang này yêu cầu mở bằng trình duyệt — thường là để đăng nhập bằng Google, việc khung đọc nhúng không làm được. Mở bằng trình duyệt trong app để tiếp tục.'
+                      : 'Google không cho đăng nhập bên trong khung đọc nhúng của ứng dụng. Hãy mở trang bằng trình duyệt trong app để đăng nhập — phiên đăng nhập được giữ cho lần sau.',
+                  style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 15,
                     height: 1.5,
@@ -597,11 +703,17 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
     } finally {
       _authSheetOpen = false;
     }
-    if (!mounted || choice == null || choice == 'stay') return;
+    if (!mounted) return;
+    if (choice == null || choice == 'stay') {
+      // Bước đăng nhập đã bị chặn ⇒ site đang đứng ở "đang chuyển hướng".
+      // Nạp lại để người dùng dùng tiếp phần không cần đăng nhập.
+      await _recoverStuckPage();
+      return;
+    }
     if (choice == 'always' && host.isNotEmpty) {
       await WebExternalSitesStore.instance.add(host);
     }
-    await _openInBrowser(target);
+    if (await _openInBrowser(target)) _reloadOnResume = true;
   }
 
   Future<void> _runJS(String script) async {
@@ -1574,6 +1686,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_onStateChanged);
     _controller.dispose();
     final server = _bundleServer;

@@ -145,6 +145,128 @@ void main() {
     });
   });
 
+  // WEB-AUTH-HANDOFF-002 — audit 1.36.0 trên máy thật.
+  group('spage.vn: popup Google Identity Services nạp đè vào reader', () {
+    test('mọi trang accounts.google.com ở khung chính là bước đăng nhập', () {
+      for (final url in const [
+        'https://accounts.google.com/gsi/select?client_id=1.apps.googleusercontent.com&ux_mode=popup',
+        'https://accounts.google.com/gsi/transform',
+        'https://accounts.google.com/signin/oauth/id?authuser=0',
+        'https://accounts.google.com/InteractiveLogin?continue=x',
+        'https://accounts.google.com/',
+      ]) {
+        expect(WebAuthHandoff.isLoginNavigation(Uri.parse(url)), isTrue,
+            reason: url);
+      }
+    });
+
+    test('không mở lại trang Google — dùng trang spage.vn gần nhất', () {
+      final target = WebAuthHandoff.originToReopen(
+        currentUrl:
+            'https://accounts.google.com/gsi/select?client_id=1&ux_mode=popup',
+        loginUri: Uri.parse('https://accounts.google.com/v3/signin/identifier'),
+        lastSiteUrl: 'https://spage.vn/login',
+      );
+      expect(target, Uri.parse('https://spage.vn/login'));
+    });
+
+    test('trang IdP / trang đăng nhập không phải "trang site"', () {
+      expect(WebAuthHandoff.isSitePage(Uri.parse('https://spage.vn/login')),
+          isTrue);
+      expect(
+          WebAuthHandoff.isSitePage(
+              Uri.parse('https://accounts.google.com/gsi/select')),
+          isFalse);
+      expect(
+          WebAuthHandoff.isSitePage(
+              Uri.parse('https://class.vicasa.org/__/auth/handler?x=1')),
+          isFalse);
+      expect(WebAuthHandoff.isSitePage(Uri.parse('about:blank')), isFalse);
+      expect(WebAuthHandoff.isSitePage(null), isFalse);
+    });
+
+    test('continue= trỏ về trang Google thì bỏ qua', () {
+      expect(
+        WebAuthHandoff.originToReopen(
+          currentUrl: '',
+          loginUri: Uri.parse(
+              'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Faccounts.google.com%2Fgsi%2Fselect'),
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('class.vicasa.org: trang tự thoát WebView bằng scheme lạ', () {
+    test('http/https/about/data/blob/javascript ⇒ WebView tự nạp (null)', () {
+      for (final url in const [
+        'https://class.vicasa.org/',
+        'http://example.com',
+        'about:blank',
+        'data:text/html,hi',
+        'blob:https://class.vicasa.org/1234',
+        'javascript:void(0)',
+        '',
+        'class.vicasa.org',
+      ]) {
+        expect(WebAuthHandoff.classifyNonWebScheme(url), isNull, reason: url);
+      }
+    });
+
+    test('intent://…;scheme=https;package=com.android.chrome ⇒ mở trình duyệt',
+        () {
+      final a = WebAuthHandoff.classifyNonWebScheme(
+          'intent://class.vicasa.org/login?next=%2F#Intent;scheme=https;package=com.android.chrome;end');
+      expect(a?.kind, WebSchemeActionKind.openInBrowser);
+      expect(a?.target, Uri.parse('https://class.vicasa.org/login?next=%2F'));
+    });
+
+    test('googlechrome:// và x-safari-https:// ⇒ mở trình duyệt', () {
+      final a = WebAuthHandoff.classifyNonWebScheme(
+          'googlechrome://navigate?url=https%3A%2F%2Fspage.vn%2Flogin');
+      expect(a?.kind, WebSchemeActionKind.openInBrowser);
+      expect(a?.target, Uri.parse('https://spage.vn/login'));
+
+      final b = WebAuthHandoff.classifyNonWebScheme(
+          'googlechromes://class.vicasa.org/');
+      expect(b?.kind, WebSchemeActionKind.openInBrowser);
+      expect(b?.target, Uri.parse('https://class.vicasa.org/'));
+
+      final c = WebAuthHandoff.classifyNonWebScheme(
+          'x-safari-https://class.vicasa.org/');
+      expect(c?.kind, WebSchemeActionKind.openInBrowser);
+      expect(c?.target, Uri.parse('https://class.vicasa.org/'));
+    });
+
+    test('intent tới app khác: mở app, lùi về browser_fallback_url', () {
+      final a = WebAuthHandoff.classifyNonWebScheme(
+          'intent://chat/123#Intent;scheme=zalo;package=com.zing.zalo;'
+          'S.browser_fallback_url=https%3A%2F%2Fzalo.me%2F123;end');
+      expect(a?.kind, WebSchemeActionKind.launchExternal);
+      expect(a?.target.scheme, 'zalo');
+      expect(a?.fallback, Uri.parse('https://zalo.me/123'));
+
+      final b = WebAuthHandoff.classifyNonWebScheme(
+          'intent:#Intent;action=x;S.browser_fallback_url=https%3A%2F%2Fexample.com%2Fp;end');
+      expect(b?.kind, WebSchemeActionKind.loadFallback);
+      expect(b?.target, Uri.parse('https://example.com/p'));
+
+      expect(WebAuthHandoff.classifyNonWebScheme('intent:#Intent;end'), isNull);
+    });
+
+    test('mailto:, tel:, market: ⇒ mở app ngoài', () {
+      for (final url in const [
+        'mailto:hello@vicasa.org',
+        'tel:+84123456789',
+        'market://details?id=com.android.chrome',
+      ]) {
+        final a = WebAuthHandoff.classifyNonWebScheme(url);
+        expect(a?.kind, WebSchemeActionKind.launchExternal, reason: url);
+        expect(a?.target, Uri.parse(url), reason: url);
+      }
+    });
+  });
+
   group('hostMatches / normalizeHost', () {
     test('bỏ www., khớp subdomain, không khớp nhầm hậu tố', () {
       expect(WebAuthHandoff.normalizeHost('WWW.Spage.VN'), 'spage.vn');

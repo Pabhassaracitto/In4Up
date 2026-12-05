@@ -76,3 +76,14 @@ mới. Đồng bộ Hive/cloud hiện có của ứng dụng vẫn hoạt độn
   word-family graph, mô hình thống kê, migration gộp từ cũ hay hoàn tác xuyên
   phiên. Những phần này cần dataset/đánh giá riêng, không thuộc nền tảng an
   toàn cục bộ đã chọn. Không sửa KANBAN/PLAN/version của hub.
+
+## Tích hợp lại với 251e
+
+- Theo yêu cầu owner, PR #300 rebase lên `d0fe455` của
+  `arena/01a0251e-in4up`, giữ cả ba commit Screen Translate mới của nhánh đích.
+- Xung đột chỉ ở số liệu README; giải bằng đo lại: 1079 lib Dart,
+  441579 dòng lib, 528 test, 107 ADR. Không sửa KANBAN/PLAN của hub.
+- CI xanh trước rebase tại `18dd059` (run 47476710189) là checkpoint lịch sử;
+  phải chạy lại CI trên HEAD đã rebase trước khi rebase-merge PR #300.
+- Hình thức tích hợp: rebase-merge, không tạo merge commit, không force-push
+  nhánh đích. QA thiết bị và sync nhiều máy vẫn chưa nghiệm thu.

@@ -198,6 +198,19 @@ void main() {
       expect(await provider.undoFormLinks(receipt), 2);
       expect(base.understand, .8);
     });
+    test('one batch cannot create two alias owners for the same spelling', () async {
+      provider.allWords.addAll([
+        word('base-a', 'study', sense: 'learn'),
+        word('base-b', 'study', sense: 'room'),
+        word('form-a', 'studied', sense: 'learn'),
+        word('form-b', 'studied', sense: 'room'),
+      ]);
+      final plan = VocabularyReconciliation.preview(provider.allWords);
+      expect(plan, hasLength(2));
+      final receipt = await provider.confirmFormLinks(plan);
+      expect(receipt.count, 1);
+      expect(provider.allWords.where((w) => w.surfaceForms.contains('studied')), hasLength(1));
+    });
     test('separate sense has fresh reviews; original evidence/identity unchanged', () async {
       final original = word('original', 'bank', pos: 'noun', sense: 'finance')
         ..understand = .9 ..listen = .5 ..read = .7

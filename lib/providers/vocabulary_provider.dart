@@ -75,15 +75,19 @@ class VocabularyProvider extends ChangeNotifier {
       final current = {for (final p in VocabularyReconciliation.preview(
         _words, limit: 1 << 30)) p.key: p};
       final entries = {for (final word in _words) word.id: word};
+      final claimedForms = <String, String>{};
       for (final proposal in selected) {
         final fresh = current[proposal.key];
         if (fresh == null || fresh.sourceStamp != proposal.sourceStamp ||
             fresh.targetStamp != proposal.targetStamp) continue;
         final target = entries[proposal.targetId]!;
+        final formKey = VocabularyFormIndex.key(proposal.surface);
+        if (claimedForms[formKey] != null && claimedForms[formKey] != target.id) continue;
         if (target.surfaceForms.any((form) => VocabularyFormIndex.key(form) ==
             VocabularyFormIndex.key(proposal.surface))) continue;
         previousTimes.putIfAbsent(target.id, () => target.updatedAt);
         target.surfaceForms.add(proposal.surface);
+        claimedForms[formKey] = target.id;
         target.updatedAt = DateTime.now();
         changed.putIfAbsent(target.id, () => []).add(proposal.surface);
       }

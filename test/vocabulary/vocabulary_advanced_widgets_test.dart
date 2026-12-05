@@ -43,11 +43,17 @@ void main() {
     await tester.ensureVisible(find.byType(CheckboxListTile));
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
-    await tester.tap(find.byType(FilledButton));
+    await tester.runAsync(() async {
+      await tester.tap(find.byType(FilledButton));
+      await Hive.box<String>('vocabulary_v2').flush();
+    });
     await tester.pumpAndSettle();
     expect(base.surfaceForms, ['studied']);
     expect(provider.resolveSurfaceForm('studied'), same(surface));
-    await tester.tap(find.text('Undo last batch'));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Undo last batch'));
+      await Hive.box<String>('vocabulary_v2').flush();
+    });
     await tester.pumpAndSettle();
     expect(base.surfaceForms, isEmpty);
     expect(tester.takeException(), isNull);

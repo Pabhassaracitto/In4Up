@@ -22,6 +22,8 @@ import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/vocab_classifier.dart';
 import '../../../widgets/sync_status_badge.dart';
+import '../../../widgets/vocabulary_review_screen.dart';
+import '../../../widgets/vocab_entry_meta.dart';
 import '../../memory_mode/controllers/memory_controller.dart';
 import '../../../features/vocab_image/vocab_image_picker.dart';
 import '../../../features/vocab_image/vocab_image_quick_add.dart';
@@ -325,6 +327,9 @@ class _WordListScreenState extends State<WordListScreen> {
                 showShortDefinition: !any, showFullDefinition: false));
           case 'settings':
             _showSettingsSheet();
+          case 'review_forms':
+            Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const VocabularyReviewScreen()));
         }
       },
       itemBuilder: (_) => [
@@ -338,6 +343,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 : Icons.visibility_outlined,
             _settings.showShortDefinition ? 'Ẩn nghĩa' : 'Hiện nghĩa'),
         const PopupMenuDivider(height: 1),
+        _menuItem('review_forms', Icons.fact_check_outlined, 'Rà soát từ vựng cục bộ'),
         _menuItem('settings', Icons.tune, 'Tùy chọn'),
       ],
     );
@@ -915,7 +921,7 @@ class _WordListScreenState extends State<WordListScreen> {
                 },
                 onRepeatChanged: (v) =>
                     _playbackService.setRepeatCount(entry.id, v),
-                onEdit: () => _showEditSheet(entry, p),
+                onEdit: () => _showEntryEditors(entry, p),
                 onSpeak: () => _speakWord(entry),
               );
             },
@@ -1753,6 +1759,27 @@ class _WordListScreenState extends State<WordListScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showEntryEditors(WordEntry entry, VocabularyProvider provider) async {
+    final advanced = await showAppGlassModalSheet<bool>(
+      context: context,
+      builder: (sheetContext) => SafeArea(top: false, child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: const Text('Sửa chi tiết'),
+            onTap: () => Navigator.pop(sheetContext, false)),
+          ListTile(title: const Text('Kiểm tra nghĩa và từ loại'),
+            onTap: () => Navigator.pop(sheetContext, true)),
+        ],
+      )),
+    );
+    if (!mounted || advanced == null) return;
+    if (advanced) {
+      await VocabEntryEditSheet.show(context, entry);
+    } else {
+      _showEditSheet(entry, provider);
+    }
   }
 
   void _showEditSheet(WordEntry entry, VocabularyProvider p) {

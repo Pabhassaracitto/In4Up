@@ -130,6 +130,12 @@ class WordEntry {
   /// Optional grammar subtype (NP/VP/PP/...), independent of VocabularyType.
   String? phraseKind;
 
+  /// ADR-0086: user-confirmed sense/POS; never inferred from spelling.
+  String? partOfSpeech;
+  String? senseLabel;
+  /// Stable ID of an explicitly chosen local expression reading.
+  String? expressionId;
+
   /// IPA của từ — invariant: resolver KHÔNG ghi đè khi đã có giá trị.
   String? phonetic;
 
@@ -266,6 +272,9 @@ class WordEntry {
     required this.meaning,
     List<String>? surfaceForms,
     this.phraseKind,
+    this.partOfSpeech,
+    this.senseLabel,
+    this.expressionId,
     this.phonetic,
     this.phoneticSource,
     this.example,
@@ -694,6 +703,9 @@ class WordEntry {
         'meaning': meaning,
         if (surfaceForms.isNotEmpty) 'surfaceForms': surfaceForms,
         if (phraseKind != null) 'phraseKind': phraseKind,
+        if (partOfSpeech != null) 'partOfSpeech': partOfSpeech,
+        if (senseLabel != null) 'senseLabel': senseLabel,
+        if (expressionId != null) 'expressionId': expressionId,
         'phonetic': phonetic,
         'phoneticSource': phoneticSource,
         'example': example,
@@ -814,6 +826,9 @@ class WordEntry {
         conceptId: (json['conceptId'] as String?)?.trim(),
         surfaceForms: (json['surfaceForms'] as List?)?.whereType<String>().toList(),
         phraseKind: json['phraseKind'] as String?,
+        partOfSpeech: json['partOfSpeech'] as String?,
+        senseLabel: json['senseLabel'] as String?,
+        expressionId: json['expressionId'] as String?,
         tags: (json['tags'] as List?)?.cast<String>() ?? [],
         understand: (json['understand'] as num?)?.toDouble() ?? 0.0,
         listen: (json['listen'] as num?)?.toDouble() ?? 0.0,
@@ -863,6 +878,9 @@ class WordEntry {
       conceptId: (json['conceptId'] as String?)?.trim(),
       surfaceForms: (json['surfaceForms'] as List?)?.whereType<String>().toList(),
       phraseKind: json['phraseKind'] as String?,
+      partOfSpeech: json['partOfSpeech'] as String?,
+      senseLabel: json['senseLabel'] as String?,
+      expressionId: json['expressionId'] as String?,
       tags: (json['tags'] as List?)?.cast<String>() ?? [],
       understandData: json['understandData'] != null
           ? SkillReviewData.fromJson(json['understandData'])
@@ -931,6 +949,9 @@ class WordEntry {
         imageUrl2: imageUrl2 ?? this.imageUrl2,
         surfaceForms: List.of(surfaceForms),
         phraseKind: phraseKind,
+        partOfSpeech: partOfSpeech,
+        senseLabel: senseLabel,
+        expressionId: expressionId,
         // ADR-0023 — copyWith không được đánh rơi móc nối khái niệm.
         conceptId: conceptId,
         tags: tags,

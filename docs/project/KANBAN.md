@@ -11381,3 +11381,38 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | ADR-0081 source/study `088ee08`: app 47414126533/47414163285 success 6/6, docs 47414126580/47414163421 xanh. Rebase lên 251e `caa7e8b` → feature `7346a42`, giữ Design guard mới/16 workflow; app/test tree không đổi. Fresh integrated CI/review/device QA vẫn mở; PR #289.
 
   - 2026-12-03 | doing→doing | agent `arena/2e233497-in4up` | source/study `b71d175`: app 47416595846/47416604189 success 6/6 + docs/design guards xanh. Target thêm dictionary media → rebase `54a5d2e`, giữ cả hai pack (4456×8), đổi ADR Sara 0080→0081 để không trùng ADR từ điển; chờ combined checks/native QA/review.
+
+### REL-1.36.0 — (2026-12-05) Release **1.36.0 stable** — OKLCH 5 tab · Design guard CI · Sara live PDF · CURATED-001 · VieNeu speed
+- **Trạng thái:** ✅ done (5/5 job 🟢, đủ 5 asset) — **chờ nghiệm thu máy thật**
+- **Nguồn:** owner 2026-12-05 — *"Tốt, hãy tạo bản release với version phù hợp"*.
+- **Version: `1.36.0+40` (MINOR)** — **31 commit** kể từ tag `1.35.0` có **11 `feat`** ⇒ tăng minor. `versionCode 39 → 40`.
+- **Commit bump = commit được tag: `eccc7e1d`** (tag annotated `1.36.0` object `bed0388f` trỏ đúng `eccc7e1d`). **0 merge commit** từ tag `1.33.0` ✅
+- **Nội dung chính:**
+  * **Design — OKLCH** (`8fd6f2e3`) phân màu 5 tab theo hệ **OKLCH** — hết "màu trỗi", hết xanh lạc quẻ; **`25c0a4c6` phòng vệ ba tầng — cổng bảng màu chạy TỰ ĐỘNG trong CI** (workflow **`Design guard` MỚI**, đã xanh trên `c1331275`). Test dùng **OKLCH thay vì HSV** (`3f020410`), ẩn `Text` của Material để giữ Rule #5 (`5c4f4d00`).
+  * **GLASS-TAB-003** (`ecec4006`) — ba mức đậm nền, màu 5 tab giữ nguyên.
+  * **Sara live PDF** (`b887940e`, `bc7d9d79`, `bd5ff4b6`) — bind page + study actions vào **live PDF source session**; resolve named PDF với choices tường minh + validated page targets; attach source citations + reviewed passage drafts.
+  * **CURATED-001 / ADR-0082** (`fb695a5c`) — quản trị viên đăng **thư mục web, kênh & playlist YouTube**.
+  * **WEB-AUTH-HANDOFF-001** (`ab29514c`) — mở trang đăng nhập Google/Firebase **bằng trình duyệt** (tránh WebView bị chặn OAuth).
+  * **PSRC-VIENEU-SPEED/RENDER / ADR-0083** (`aada2816`) — VieNeu đọc **theo câu**, đo **tốc độ thật** và «Tạo bản đọc».
+  * **Vocab** (`1b34fd5b`, `16962e0b`) — offline inventory review, independent senses, expression readings, confirmed base forms, shared ratings, phrase classification.
+  * **XLAT-SCR-005** (`08e68b5f` + `7c236b78`) — overlay hiện kết quả **DẦN** ngay khi worker đẩy, **song song 6**, nhận diện nguồn **1 lần/lượt**.
+  * **Design 2** (`aec15e52`) — source-first Sara, immediate Tipitaka recall, local goals; fix UX (`04c95a93`) unclip Listen speed presets, pad Understand bottom, surface Sara bubble.
+  * **TPI-LEARN-002 F8** (`b5e1ea5d`) — TTS đọc hết đoạn + màu độ khó **mọi ngôn ngữ** trong reader.
+  * Dictionary media bundle compatibility + diagnostics (`4330c914`).
+- **Cổng HIG trước khi bump:** `fontSize < 11` = **0** · màu nền tím-đen cũ = **0** · Rule #5 = **0 vi phạm** · `generate_priority_native_pack --check` **OK — 4596 entry** · `refresh_readme_stats --check` **OK** · cổng import `AppSurfaceTone` (mới) hoạt động.
+- **CI trên `eccc7e1d`:** **32 success + 1 skipped, 0 đỏ** 🟢 · `Design guard` 🟢 · `Read translation` 🟢 · `Listen queue` 🟢 · `Docs stats guard` 🟢 · `Android screen-translate Kotlin compile` 🟢.
+- **Build `build_final_complete.yml` run `47516679591` — 5/5 job success** ✅
+- **Release `1.36.0`** — `isDraft:false`, `isPrerelease:false`, published `2026-12-05T11:55:15Z`:
+
+| asset | size |
+|---|---|
+| `in4up-Android-arm64-v8a-1.36.0-eccc7.apk` | 209.443.287 B |
+| `in4up-iOS-1.36.0.ipa` | 102.325.514 B |
+| `in4up-Linux-1.36.0.tar.gz` | 53.176.138 B |
+| `in4up-Windows-1.36.0.zip` | 55.804.144 B |
+| `SHA256SUMS.txt` | 828 B |
+
+- **Dung lượng so với 1.35.0:** APK 209,20 → **209,44 MB** (+0,24) · IPA 102,04 → **102,33 MB** (+0,28) · Linux 52,93 → **53,18 MB** (+0,25) · Windows 55,54 → **55,80 MB** (+0,27).
+- **Chưa kiểm (máy thật):** màu 5 tab OKLCH + ba mức đậm nền · cổng `Design guard` · Sara live PDF session + named PDF choices · CURATED-001 đăng thư mục/kênh/playlist · WEB-AUTH-HANDOFF (OAuth qua trình duyệt) · VieNeu đọc theo câu + đo tốc độ · XLAT overlay hiện dần · vocab offline inventory · TPI-LEARN F8 · cài đè 1.35.0 (39) → 1.36.0 (40).
+- **Lịch sử:**
+  - 2026-12-05 | created→done | agent `arena/01a0251e-in4up` | tip `c1331275` (31 commit từ 1.35.0, 11 feat, **0 merge**) → bump `1.36.0+40` (`eccc7e1d`) → CI 32/32 🟢 → tag `1.36.0` → build **47516679591** 5/5 🟢

@@ -270,7 +270,7 @@ TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| ISSUE-TRACKER-001 | Bỏ Linear khỏi đường găng: **GitHub Issues là cửa vào, KANBAN.md là sổ cái** + mục lục trạng thái tự sinh có cổng CI | 🔨 doing — ADR-0087/0088 + nhãn + issue template + `tool/kanban_index.py` xong; chờ CI và owner nghiệm thu cách dùng | ADR-0087, ADR-0088; `tool/kanban_index.py`; `.github/ISSUE_TEMPLATE/`; Linear chặn 7 lần *usage limit exceeded* (250 issue free / 2 team) |
+| ISSUE-TRACKER-001 | Bỏ Linear khỏi đường găng: **GitHub Issues là cửa vào, KANBAN.md là sổ cái** + mục lục trạng thái tự sinh có cổng CI | 🔨 doing — ADR-0087/0088 + nhãn + issue template + `tool/kanban_index.py` xong; CI 🟢 `47522591208` (bước `Check KANBAN status index` success); chờ owner nghiệm thu cách dùng | ADR-0087, ADR-0088; `tool/kanban_index.py`; `.github/ISSUE_TEMPLATE/`; Linear chặn 7 lần *usage limit exceeded* (250 issue free / 2 team) |
 | ISSUE-TRACKER-002 | Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối `GitHub #n` hai chiều | 🔨 doing — đóng + nối xong 2026-08-21; chờ owner xác nhận không còn issue mồ côi | `gh issue close` kèm link card; không tạo card trùng |
 | SARA-DOC-001 | Sara: PDF gần nhất, tên sách và trang có xác thực | 🔨 doing — P2a/P2b/P2c đã tích hợp, CI xanh; chờ review/native QA | ADR-0077/0078 |
 | SARA-ACTION-001 | Sara: action receipts, PDF thật, hủy và playback | 🔨 doing — CI 6/6 xanh, chờ review và QA thiết bị | ADR-0076 |
@@ -11695,8 +11695,10 @@ rename class công khai vì private identifier là library-scoped:
   * Nhãn mới (16): `prio:P0..P3`, `area:read/pdf/tts/dict/glib/i18n/ui/ci/release`, `needs-device`, `needs-review`, `agent-handoff`.
   * `docs/project/ISSUE-TRACKING-GITHUB-VS-LINEAR.md` — thêm mục §0 **đo lại 2026-08-21**; **số đo cũ giữ nguyên**, không xoá.
 - **Chưa làm (chờ owner):** nghiệm thu cách dùng hằng ngày (issue → card → `Fixes #n`); quyết định có archive issue Linear cũ hay để nguyên làm lịch sử; script export KANBAN → Notion/Drive (chỉ khi owner cần).
+- **CI:** `Docs stats guard` run **`47522591208`** 🟢 trên `ac43cf3d` — **4/4 bước success**, gồm bước MỚI `Check KANBAN status index`; `Design guard` 🟢; `Deploy web` 🟢. Đã thử phá: đổi 1 ID trong bảng mà không sinh lại mục lục ⇒ `--check` exit 1 (cổng bắt được), khôi phục ⇒ exit 0.
 - **Lịch sử:**
   - 2026-08-21 | created→doing | agent `arena/01a0251e-in4up` | Linear chặn 7 lần → ADR-0087/0088 + `tool/kanban_index.py` + 16 nhãn + 3 issue template; mục lục 279 card khớp `Docs stats guard`
+  - 2026-08-21 | doing (giữ nguyên) | agent `arena/01a0251e-in4up` | CI 🟢 `47522591208` trên `ac43cf3d`, bước `Check KANBAN status index` success — cổng mục lục chạy thật trên CI
 
 ### ISSUE-TRACKER-002 — (2026-08-21) Dọn issue mồ côi: đóng #209–#211 và #212–#219, nối `GitHub #n` hai chiều
 - **Trạng thái:** ✅ done (việc dọn dẹp) — **chờ owner xác nhận không còn issue mồ côi**

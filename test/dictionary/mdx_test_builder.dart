@@ -298,8 +298,8 @@ class MdxTestBuilder {
     var previous = 0x36;
     for (var i = 8; i < block.length; i++) {
       final plain = block[i];
-      final swapped = ((plain >> 4) | (plain << 4)) & 0xff;
-      final cipher = swapped ^ previous ^ (i - 8) ^ key[(i - 8) % key.length];
+      final mixed = plain ^ previous ^ (i - 8) ^ key[(i - 8) % key.length];
+      final cipher = ((mixed >> 4) | (mixed << 4)) & 0xff;
       out[i] = cipher;
       previous = cipher;
     }

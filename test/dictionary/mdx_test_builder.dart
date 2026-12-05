@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:in4up/features/dictionary/services/ripemd128.dart';
+
 /// Builder file MDX tổng hợp cho test DICT-001 §8 ("Unit test: MdxParser —
 /// mock binary data").
 ///
@@ -38,6 +40,9 @@ class MdxTestBuilder {
   /// Optional byte boundary inside the uncompressed record stream.
   final int? recordSplitAt;
 
+  /// Obfuscate the compressed key index (MDict Encrypted="2").
+  final bool encryptKeyIndex;
+
   /// Alias key -> earlier target key, both point to the same record offset.
   final Map<String, String> aliases;
 
@@ -50,6 +55,7 @@ class MdxTestBuilder {
     this.compressType = 2,
     this.forceCompressedKeyIndexV12 = false,
     this.recordSplitAt,
+    this.encryptKeyIndex = false,
     this.aliases = const {},
   });
 
@@ -130,6 +136,7 @@ class MdxTestBuilder {
     final Uint8List indexStored;
     if (wide || forceCompressedKeyIndexV12) {
       indexStored = compressBlock(indexDecomp);
+      if (encryptKeyIndex) indexStored = encryptIndexPayload(indexStored);
     } else {
       indexStored = indexDecomp; // v1.2: RAW
     }
@@ -280,5 +287,22 @@ class MdxTestBuilder {
       b = (b + a) % 65521;
     }
     return ((b << 16) | a) & 0xFFFFFFFF;
+  }
+
+  /// Inverse of MDict's nibble obfuscation, for producing Encrypted="2" tests.
+  static Uint8List encryptIndexPayload(Uint8List block) {
+    final key = ripemd128(<int>[
+      block[4], block[5], block[6], block[7], 0x95, 0x36, 0x00, 0x00,
+    ]);
+    final out = Uint8List.fromList(block);
+    var previous = 0x36;
+    for (var i = 8; i < block.length; i++) {
+      final plain = block[i];
+      final swapped = ((plain >> 4) | (plain << 4)) & 0xff;
+      final cipher = swapped ^ previous ^ (i - 8) ^ key[(i - 8) % key.length];
+      out[i] = cipher;
+      previous = cipher;
+    }
+    return out;
   }
 }

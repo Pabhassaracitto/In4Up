@@ -6,6 +6,31 @@ import 'package:html/dom.dart' as dom;
 import '../models/dict_info.dart';
 import 'dict_mdd_resources.dart';
 
+/// Bounded block-level presentation. Only alignment and small spacing are
+/// accepted; no layout, positioning, visibility or external resources.
+class DictBlockStyle {
+  final TextAlign? align;
+  final double marginTop;
+  final double marginBottom;
+  final double paddingLeft;
+  const DictBlockStyle({
+    this.align,
+    this.marginTop = 0,
+    this.marginBottom = 0,
+    this.paddingLeft = 0,
+  });
+  static const empty = DictBlockStyle();
+  bool get isEmpty =>
+      align == null && marginTop == 0 && marginBottom == 0 && paddingLeft == 0;
+  DictBlockStyle merge(DictBlockStyle other) => DictBlockStyle(
+        align: other.align ?? align,
+        marginTop: other.marginTop != 0 ? other.marginTop : marginTop,
+        marginBottom:
+            other.marginBottom != 0 ? other.marginBottom : marginBottom,
+        paddingLeft: other.paddingLeft != 0 ? other.paddingLeft : paddingLeft,
+      );
+}
+
 /// A deliberately small subset, not a browser or a general CSS parser.
 class DictCssPolicy {
   static const maxFiles = 4;
@@ -69,12 +94,12 @@ class DictCssPolicy {
         final lastStatement = selectors.lastIndexOf(';');
         if (lastStatement >= 0) selectors = selectors.substring(lastStatement + 1).trim();
         if (selectors.contains('@') || declarations.contains('{')) continue;
-        final style = safeDictionaryInlineStyle(declarations);
-        if (style == const TextStyle()) continue;
+        final parsed = _parseDeclarations(declarations);
+        if (parsed.text == const TextStyle() && parsed.block.isEmpty) continue;
         for (final item in selectors.split(',')) {
           final selector = _Selector.parse(item.trim());
           if (selector == null) continue;
-          rules.add(_Rule(selector, style, rules.length));
+          rules.add(_Rule(selector, parsed.text, parsed.block, rules.length));
           if (rules.length >= maxRules) break;
         }
       }
@@ -90,6 +115,14 @@ class DictCssPolicy {
     var style = const TextStyle();
     for (final rule in _rules) {
       if (rule.selector.matches(element)) style = style.merge(rule.style);
+    }
+    return style;
+  }
+
+  DictBlockStyle blockStyleFor(dom.Element element) {
+    var style = DictBlockStyle.empty;
+    for (final rule in _rules) {
+      if (rule.selector.matches(element)) style = style.merge(rule.block);
     }
     return style;
   }
@@ -156,37 +189,228 @@ class _Selector {
 class _Rule {
   final _Selector selector;
   final TextStyle style;
+  final DictBlockStyle block;
   final int order;
-  const _Rule(this.selector, this.style, this.order);
+  const _Rule(this.selector, this.style, this.block, this.order);
 }
 
-/// Only inert typography declarations. Never interpret URLs, escapes,
-/// colors, fonts, sizing, layout, visibility or external resources.
-TextStyle safeDictionaryInlineStyle(String? css) {
-  if (css == null || css.length > 1024) return const TextStyle();
+/// Only inert presentation declarations. Never interpret URLs, escapes,
+/// scripts, colours with alpha syntax, custom fonts, layout or positioning.
+TextStyle safeDictionaryInlineStyle(String? css) =>
+    _parseDeclarations(css ?? '').text;
+
+class _ParsedStyle {
+  final TextStyle text;
+  final DictBlockStyle block;
+  const _ParsedStyle(this.text, this.block);
+}
+
+const _emptyParsed = _ParsedStyle(TextStyle(), DictBlockStyle.empty);
+
+_ParsedStyle _parseDeclarations(String css) {
+  if (css.isEmpty || css.length > 4096) return _emptyParsed;
   FontWeight? weight;
   FontStyle? fontStyle;
   TextDecoration? decoration;
-  for (final declaration in css.split(';').take(32)) {
+  Color? color;
+  Color? background;
+  double? fontSize;
+  String? fontFamily;
+  double? lineHeight;
+  TextAlign? align;
+  var marginTop = 0.0, marginBottom = 0.0, paddingLeft = 0.0;
+  for (final raw in css.split(';').take(64)) {
+    var declaration = raw.trim();
+    final important = declaration.indexOf('!');
+    if (important >= 0) declaration = declaration.substring(0, important).trim();
     final split = declaration.indexOf(':');
     if (split < 1) continue;
     final key = declaration.substring(0, split).trim().toLowerCase();
     final value = declaration.substring(split + 1).trim().toLowerCase();
+    if (value.isEmpty || value.contains('url(') || value.contains('expression') ||
+        value.contains('var(') || value.contains('\\')) continue;
     switch (key) {
       case 'font-weight':
-        if (value == 'bold' || value == '700') weight = FontWeight.bold;
-        if (value == 'normal' || value == '400') weight = FontWeight.normal;
+        final numeric = int.tryParse(value);
+        if (value == 'bold') {
+          weight = FontWeight.bold;
+        } else if (value == 'normal') {
+          weight = FontWeight.normal;
+        } else if (numeric != null && numeric >= 100 && numeric <= 900) {
+          weight = FontWeight.values[(numeric ~/ 100).clamp(1, 9).toInt() - 1];
+        }
         break;
       case 'font-style':
-        if (value == 'italic') fontStyle = FontStyle.italic;
-        if (value == 'normal') fontStyle = FontStyle.normal;
+        if (value == 'italic' || value == 'oblique') {
+          fontStyle = FontStyle.italic;
+        } else if (value == 'normal') {
+          fontStyle = FontStyle.normal;
+        }
         break;
       case 'text-decoration':
-        if (value == 'underline') decoration = TextDecoration.underline;
-        if (value == 'line-through') decoration = TextDecoration.lineThrough;
-        if (value == 'none') decoration = TextDecoration.none;
+        final first = value.split(RegExp(r'\s+')).first;
+        if (first == 'underline') decoration = TextDecoration.underline;
+        if (first == 'line-through') decoration = TextDecoration.lineThrough;
+        if (first == 'none') decoration = TextDecoration.none;
+        break;
+      case 'color':
+        final parsed = _cssColor(value);
+        if (parsed != null) color = _readableOnDark(parsed);
+        break;
+      case 'background-color':
+        final parsed = _cssColor(value);
+        // A full opaque CSS background would hide text or replace the app
+        // surface; keep only a low-alpha highlight.
+        if (parsed != null) background = parsed.withAlpha(56);
+        break;
+      case 'font-size':
+        final parsed = _cssLength(value, base: 14, min: 9, max: 30);
+        if (parsed != null) fontSize = parsed;
+        break;
+      case 'font-family':
+        final family = _genericFont(value);
+        if (family != null) fontFamily = family;
+        break;
+      case 'line-height':
+        final parsed = _cssLineHeight(value);
+        if (parsed != null) lineHeight = parsed;
+        break;
+      case 'text-align':
+        if (value == 'left' || value == 'start') align = TextAlign.left;
+        if (value == 'center') align = TextAlign.center;
+        if (value == 'right' || value == 'end') align = TextAlign.right;
+        if (value == 'justify') align = TextAlign.justify;
+        break;
+      case 'margin':
+        final parts = value.split(RegExp(r'\s+'));
+        if (parts.isNotEmpty) {
+          marginTop = _cssLength(parts.first, base: 14, min: 0, max: 24) ?? 0;
+          marginBottom = _cssLength(parts.length > 2 ? parts[2] : parts.first,
+                  base: 14, min: 0, max: 24) ??
+              0;
+        }
+        break;
+      case 'margin-top':
+        marginTop = _cssLength(value, base: 14, min: 0, max: 24) ?? 0;
+        break;
+      case 'margin-bottom':
+        marginBottom = _cssLength(value, base: 14, min: 0, max: 24) ?? 0;
+        break;
+      case 'padding-left':
+        paddingLeft = _cssLength(value, base: 14, min: 0, max: 48) ?? 0;
         break;
     }
   }
-  return TextStyle(fontWeight: weight, fontStyle: fontStyle, decoration: decoration);
+  return _ParsedStyle(
+    TextStyle(
+      fontWeight: weight,
+      fontStyle: fontStyle,
+      decoration: decoration,
+      color: color,
+      backgroundColor: background,
+      fontSize: fontSize,
+      fontFamily: fontFamily,
+      height: lineHeight,
+    ),
+    DictBlockStyle(
+      align: align,
+      marginTop: marginTop,
+      marginBottom: marginBottom,
+      paddingLeft: paddingLeft,
+    ),
+  );
+}
+
+double? _cssLength(String value, {required double base, required double min, required double max}) {
+  final match = RegExp(r'^(-?\d+(?:\.\d+)?)(px|pt|em|rem|%)?$').firstMatch(value);
+  if (match == null) return null;
+  final number = double.tryParse(match.group(1)!);
+  if (number == null || number < 0) return null;
+  final unit = match.group(2) ?? 'px';
+  final double result;
+  switch (unit) {
+    case 'pt':
+      result = number * 4 / 3;
+      break;
+    case 'em':
+      result = number * base;
+      break;
+    case 'rem':
+      result = number * 16;
+      break;
+    case '%':
+      result = number * base / 100;
+      break;
+    default:
+      result = number;
+  }
+  if (result.isNaN || result.isInfinite) return null;
+  return result.clamp(min, max).toDouble();
+}
+
+double? _cssLineHeight(String value) {
+  final number = double.tryParse(value);
+  if (number != null && number >= 0.9 && number <= 2.4) return number;
+  final px = _cssLength(value, base: 14, min: 12, max: 48);
+  if (px == null) return null;
+  return (px / 14).clamp(0.9, 2.4).toDouble();
+}
+
+Color? _cssColor(String value) {
+  const named = <String, int>{
+    'black': 0x000000,
+    'white': 0xffffff,
+    'gray': 0x808080,
+    'grey': 0x808080,
+    'silver': 0xc0c0c0,
+    'red': 0xff0000,
+    'maroon': 0x800000,
+    'orange': 0xffa500,
+    'yellow': 0xffff00,
+    'green': 0x008000,
+    'teal': 0x008080,
+    'blue': 0x0000ff,
+    'navy': 0x000080,
+    'purple': 0x800080,
+    'pink': 0xffc0cb,
+    'brown': 0xa52a2a,
+  };
+  final name = named[value];
+  if (name != null) return Color(0xff000000 | name);
+  final hex = RegExp(r'^#([0-9a-f]{3}|[0-9a-f]{6})$').firstMatch(value);
+  if (hex != null) {
+    var digits = hex.group(1)!;
+    if (digits.length == 3) {
+      digits = digits.split('').map((c) => '$c$c').join();
+    }
+    return Color(0xff000000 | int.parse(digits, radix: 16));
+  }
+  final rgb = RegExp(r'^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$')
+      .firstMatch(value);
+  if (rgb != null) {
+    final channels = [for (var i = 1; i <= 3; i++) int.parse(rgb.group(i)!)];
+    if (channels.any((c) => c > 255)) return null;
+    return Color.fromARGB(255, channels[0], channels[1], channels[2]);
+  }
+  return null;
+}
+
+Color _readableOnDark(Color color) {
+  if (color.computeLuminance() >= 0.35) return color;
+  return Color.lerp(color, const Color(0xffffffff), 0.55) ?? color;
+}
+
+String? _genericFont(String value) {
+  final first = value.split(',').first.replaceAll(RegExp(r'''["']'''), '').trim();
+  if (first.isEmpty || first.length > 48) return null;
+  if (first.contains('mono') || first.contains('courier') || first == 'consolas') {
+    return 'monospace';
+  }
+  if (first.contains('serif') || first.contains('times') || first.contains('georgia')) {
+    return 'serif';
+  }
+  if (first.contains('sans') || first.contains('arial') || first.contains('helvetica')) {
+    return 'sans-serif';
+  }
+  return null;
 }

@@ -83,6 +83,39 @@ void main() {
     expect(await reader.readResource('c'), 'next'.codeUnits);
   });
 
+  test('reads an obfuscated keyword index (Encrypted="2")', () async {
+    final data = MdxTestBuilder(mdd: true, utf16: true, encryptKeyIndex: true,
+      headerOverrides: {'Encrypted': '2'},
+      entries: {'\\a.png': 'encoded-image', '\\b.wav': 'encoded-audio'},
+    ).build();
+    final reader = await MddReader.open(MemorySource(data));
+    expect(reader.hasEncryptedIndex, isTrue);
+    expect(await reader.readResource('a.png'), 'encoded-image'.codeUnits);
+    expect(await reader.readResource('b.wav'), 'encoded-audio'.codeUnits);
+  });
+
+  test('refuses a password-protected key header with a typed code', () async {
+    final data = MdxTestBuilder(mdd: true, utf16: true,
+      headerOverrides: {'Encrypted': '1'},
+      entries: {'\\a': 'x'},
+    ).build();
+    await expectLater(
+      MddReader.open(MemorySource(data)),
+      throwsA(isA<MddFormatException>()
+          .having((e) => e.code, 'code', 'MDD_PROTECTED')),
+    );
+  });
+
+  test('opens without decoding key blocks and reports block count', () async {
+    final source = MemorySource(MdxTestBuilder(mdd: true, utf16: true,
+      entries: {for (var i = 0; i < 12; i++) '\\k$i': 'v$i'},
+    ).build());
+    final reader = await MddReader.open(source);
+    expect(reader.keyBlockCount, 2);
+    expect(source.bytesRead, lessThan(source.data.length));
+    expect(await reader.readResource('k11'), 'v11'.codeUnits);
+  });
+
   test('supports uncompressed blocks and a reusable index', () async {
     final source = MemorySource(fixture(compression: 0));
     final reader = await MddReader.open(source);

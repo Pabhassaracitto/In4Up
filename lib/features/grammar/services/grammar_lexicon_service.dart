@@ -57,6 +57,9 @@ class GrammarLexiconService {
     _seedBuiltins();
   }
 
+  /// Dictionary evidence only; unlike [lookup], never strips suffixes.
+  GrammarLexiconEntry? lookupExact(String token) => _entries[_normalize(token)];
+
   GrammarLexiconEntry? lookup(String token) {
     final normalized = _normalize(token);
     if (normalized.isEmpty) return null;

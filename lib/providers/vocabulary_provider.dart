@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 
 import '../features/translation/glossary/glossary_store.dart';
+import '../features/grammar/models/phrase_info.dart';
 import '../models/concept_node.dart';
 import '../models/learning_activity.dart';
 import '../models/tipitaka_source_anchor.dart';
@@ -17,7 +18,10 @@ import '../services/ipa_resolver.dart';
 import '../services/learning_activity_service.dart';
 import '../services/storage_service.dart';
 import '../services/vocab_classifier.dart';
+import '../services/vocabulary/vocabulary_form_index.dart';
+import '../services/vocabulary/vocab_phrase_analyzer.dart';
 import '../services/vocab_sync_service.dart';
+import 'vocabulary_bridge.dart';
 
 class VocabularyProvider extends ChangeNotifier {
   static const String _boxName = 'vocabulary_v2';
@@ -30,6 +34,30 @@ class VocabularyProvider extends ChangeNotifier {
   static const String _customTopicsKey = 'custom_topics';
 
   final List<WordEntry> _words = [];
+  VocabularyFormIndex? _formIndex;
+  VocabularyFormIndex get formIndex => _formIndex ??= VocabularyFormIndex(_words);
+
+  @override
+  void notifyListeners() {
+    _formIndex = null;
+    super.notifyListeners();
+  }
+
+  /// Confirmed identity only: never derive a stem or merge review histories.
+  WordEntry? resolveSurfaceForm(String text, {String? language}) =>
+      formIndex.resolve(text, language: language);
+
+  /// Removing a mistaken relation never removes its source contexts/reviews.
+  void unlinkSurfaceForm(String id, String form) {
+    final entry = _words.where((word) => word.id == id).firstOrNull;
+    if (entry == null) return;
+    entry.surfaceForms.removeWhere((item) =>
+        VocabularyFormIndex.key(item) == VocabularyFormIndex.key(form));
+    entry.updatedAt = DateTime.now();
+    _saveWord(entry);
+    notifyListeners();
+  }
+
 
   /// Danh sách Nút Khái niệm (ADR-0023) — rỗng với dữ liệu cũ.
   final List<ConceptNode> _concepts = [];
@@ -194,6 +222,7 @@ class VocabularyProvider extends ChangeNotifier {
           .where((w) =>
               w.word.toLowerCase().contains(q) ||
               w.meaning.toLowerCase().contains(q) ||
+              w.surfaceForms.any((form) => form.toLowerCase().contains(q)) ||
               w.contexts
                   .any((c) => c.surroundingText.toLowerCase().contains(q)))
           .toList();
@@ -800,24 +829,46 @@ class VocabularyProvider extends ChangeNotifier {
     VocabularyType? forceType,
     String language = 'en',
     String? topic,
+    String? canonicalText,
   }) {
-    final normalized = text.trim();
+    final normalized = (canonicalText ?? text).trim();
+    if (normalized.isEmpty) throw ArgumentError.value(canonicalText ?? text, 'text');
+    // Explicit canonical saves are scoped to a language. Old write callers
+    // retain exact-only behavior; guesses never silently redirect writes.
+    final existing = canonicalText == null
+        ? resolveSurfaceForm(normalized)
+        : formIndex.exact(normalized, language: language);
+    final analysis = VocabPhraseAnalyzer.classify(normalized, language: language);
+    final surface = text.trim();
 
-    final existing = findByWord(normalized);
     if (existing != null) {
       bool changed = false;
+      if (canonicalText != null && surface.isNotEmpty &&
+          VocabularyFormIndex.key(surface) != VocabularyFormIndex.key(existing.word) &&
+          !existing.surfaceForms.contains(surface)) {
+        existing.surfaceForms.add(surface);
+        changed = true;
+      }
+      if (existing.vocabType == VocabularyType.phrase && existing.phraseKind == null && analysis != null) {
+        existing.phraseKind = analysis.kind.wireName;
+        changed = true;
+      }
       if (context != null) {
         existing.addContext(context);
         changed = true;
       }
+      // A quick-save of a linked spelling must not fill the lemma's IPA or
+      // definition from the surface form. Explicit forms carry target metadata.
+      final canFillDetails = canonicalText != null ||
+          VocabularyFormIndex.key(surface) == VocabularyFormIndex.key(existing.word);
       // Smart-fill: chỉ BỔ SUNG chỗ trống / tag mới — không ghi đè dữ liệu cũ
-      if ((phonetic ?? '').trim().isNotEmpty &&
+      if (canFillDetails && (phonetic ?? '').trim().isNotEmpty &&
           (existing.phonetic ?? '').trim().isEmpty) {
         existing.phonetic = phonetic!.trim();
         existing.phoneticSource = phoneticSource;
         changed = true;
       }
-      if (meaning.trim().isNotEmpty && existing.meaning.trim().isEmpty) {
+      if (canFillDetails && meaning.trim().isNotEmpty && existing.meaning.trim().isEmpty) {
         existing.meaning = meaning.trim();
         existing.isUnborn = false;
         changed = true;
@@ -826,11 +877,12 @@ class VocabularyProvider extends ChangeNotifier {
         existing.addTopic(topic!.trim());
         changed = true;
       }
-      if (language.trim().isNotEmpty) {
+      if (canFillDetails && language.trim().isNotEmpty) {
         existing.addLanguage(language.trim());
         changed = true;
       }
       if (changed) {
+        existing.updatedAt = DateTime.now();
         _saveWord(existing);
         notifyListeners();
         if ((existing.phonetic ?? '').trim().isEmpty) {
@@ -840,12 +892,17 @@ class VocabularyProvider extends ChangeNotifier {
       return existing;
     }
 
-    final type = forceType ?? VocabClassifier.classify(normalized);
+    final type = forceType ?? (analysis != null
+        ? VocabularyType.phrase : VocabClassifier.classify(normalized));
 
     final entry = WordEntry(
       id: 'v_${DateTime.now().millisecondsSinceEpoch}_${_words.length}',
       word: normalized,
       meaning: meaning,
+      surfaceForms: canonicalText != null && surface.isNotEmpty &&
+          VocabularyFormIndex.key(surface) != VocabularyFormIndex.key(normalized)
+          ? [surface] : [],
+      phraseKind: type == VocabularyType.phrase ? analysis?.kind.wireName : null,
       phonetic: phonetic,
       phoneticSource: phoneticSource,
       vocabType: type,
@@ -988,6 +1045,7 @@ class VocabularyProvider extends ChangeNotifier {
       if (languages != null) w.setLanguages(languages);
       if (vocabType != null) {
         w.vocabType = vocabType;
+        if (vocabType != VocabularyType.phrase) w.phraseKind = null;
       }
       w.updatedAt = DateTime.now();
       _saveWord(w);
@@ -1358,6 +1416,7 @@ class VocabularyProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    VocabularyBridge.detach(this);
     _authSub?.cancel();
     _sync.dispose();
     super.dispose();

@@ -22,10 +22,11 @@ class _Vocabulary extends VocabularyProvider {
     VocabularyType? forceType,
     String language = 'en',
     String? topic,
+    String? canonicalText,
   }) {
     writes++;
     savedContext = context;
-    return WordEntry(id: 'saved', word: text, meaning: meaning, example: text);
+    return WordEntry(id: 'saved', word: canonicalText ?? text, meaning: meaning, example: text);
   }
 }
 

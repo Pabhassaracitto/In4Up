@@ -34,8 +34,6 @@ class WebWordTapSheet extends StatelessWidget {
     String? existingMeaning,
     String? existingPhonetic,
     String? existingExample,
-    VocabularyProvider provider,
-    String? existingId,
   ) async {
     final sourceContext = controller.suggestedExampleForWord();
     final details = await VocabQuickSaveSheet.show(
@@ -61,15 +59,8 @@ class WebWordTapSheet extends StatelessWidget {
       meaningOverride: details.meaning,
       phoneticOverride: details.phonetic,
       exampleOverride: details.example,
+      canonicalText: details.canonicalText,
     );
-    if (existingId != null) {
-      provider.updateWord(
-        existingId,
-        meaning: details.meaning,
-        phonetic: details.phonetic.trim(),
-        example: details.example,
-      );
-    }
     final message = context.uiText(added
         ? '📚 Đã thêm "$cleanWord" vào WordList'
         : '📚 Đã bổ sung ngữ cảnh cho "$cleanWord" trong WordList');
@@ -112,7 +103,7 @@ class WebWordTapSheet extends StatelessWidget {
 
     return Consumer<VocabularyProvider>(
       builder: (context, provider, _) {
-        final existing = provider.findByWord(cleanWord);
+        final existing = provider.resolveSurfaceForm(cleanWord);
         return Padding(
           padding: EdgeInsets.only(
             left: 20,
@@ -346,6 +337,7 @@ class WebWordTapSheet extends StatelessWidget {
               ),
               child: VocabEntryMetaInfo(
                 entry: existing,
+                sourceWord: word,
                 onEdit: () => VocabEntryEditSheet.show(context, existing),
               ),
             ),
@@ -560,8 +552,6 @@ class WebWordTapSheet extends StatelessWidget {
                 existing?.meaning,
                 existing?.phonetic,
                 existing?.example,
-                provider,
-                existing?.id,
               ),
               icon: const Icon(Icons.edit_note, size: 17),
               label: Text(context.uiText(existing == null

@@ -5,6 +5,7 @@ import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:provider/provider.dart';
 
 import '../models/vocabulary_type.dart';
+import '../features/grammar/models/phrase_info.dart';
 import '../models/word_entry.dart';
 import '../providers/vocabulary_provider.dart';
 import 'ipa_source_chip.dart';
@@ -68,9 +69,10 @@ String labelForLanguage(String code) {
 /// Hàng thông tin đầy đủ cho entry đã lưu (hiện trong tap sheet).
 class VocabEntryMetaInfo extends StatelessWidget {
   final WordEntry entry;
+  final String? sourceWord;
   final VoidCallback? onEdit;
 
-  const VocabEntryMetaInfo({super.key, required this.entry, this.onEdit});
+  const VocabEntryMetaInfo({super.key, required this.entry, this.sourceWord, this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +80,27 @@ class VocabEntryMetaInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (sourceWord != null && sourceWord!.trim().toLowerCase() != entry.word.trim().toLowerCase()) ...[
+          Text('${context.uiText('Đánh giá dùng chung với mục từ')}: ${entry.word}'),
+          const SizedBox(height: 8),
+        ],
+        if (entry.phraseKind != null)
+          Text(context.uiText(PhraseKind.values
+              .where((kind) => kind.wireName == entry.phraseKind)
+              .firstOrNull?.labelKey ?? 'Cụm từ')),
+        if (entry.surfaceForms.isNotEmpty) ...[
+          Text(context.uiText('Biến thể đã xác nhận (bấm × để bỏ liên kết)')),
+          Wrap(
+            spacing: 8,
+            children: entry.surfaceForms.map((form) => InputChip(
+              label: Text(form),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              deleteButtonTooltipMessage: context.uiText('Bỏ liên kết biến thể'),
+              onDeleted: () => context.read<VocabularyProvider>()
+                  .unlinkSurfaceForm(entry.id, form),
+            )).toList(),
+          ),
+        ],
         Row(
           children: [
             const Icon(Icons.info_outline, size: 14, color: Colors.white54),

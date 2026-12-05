@@ -377,10 +377,32 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   // ==================== CONSTRUCTOR ====================
 
+  Listenable? _vocabularyNotifier;
+
   TextProvider() {
+    VocabularyBridge.addReadyListener(_attachVocabularySignals);
     _restoreFromStorage();
     unawaited(_restoreGrammarPresetLibrary());
     unawaited(_restoreGrammarSettings());
+  }
+
+  void _attachVocabularySignals() {
+    _vocabularyNotifier?.removeListener(_refreshVocabularySignals);
+    _vocabularyNotifier = VocabularyBridge.notifier;
+    _vocabularyNotifier?.addListener(_refreshVocabularySignals);
+    _refreshVocabularySignals();
+  }
+
+  void _refreshVocabularySignals() {
+    var changed = false;
+    final refreshed = _analyzedLines.map((line) => line.map((word) {
+      final next = SyntaxHighlighterService.refreshSavedSignals(word);
+      if (next != word) changed = true;
+      return next;
+    }).toList()).toList();
+    if (!changed) return;
+    _analyzedLines = refreshed;
+    notifyListeners();
   }
 
   // ★ THÊM: Restore settings
@@ -2234,6 +2256,8 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
   @override
   void dispose() {
+    VocabularyBridge.removeReadyListener(_attachVocabularySignals);
+    _vocabularyNotifier?.removeListener(_refreshVocabularySignals);
     _ttsService.stop();
     super.dispose();
   }

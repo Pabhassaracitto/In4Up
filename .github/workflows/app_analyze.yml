@@ -1953,3 +1953,34 @@ jobs:
           name: mlkit-language-test-log
           path: mlkit_language_test.log
           if-no-files-found: ignore
+
+  vocabulary-form-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+      - name: Confirmed forms, phrase classification and save UI
+        run: |
+          set +e
+          timeout -k 10s 4m flutter test --no-pub test/vocabulary/ \
+            test/cabin/cabin_vocab_bridge_test.dart \
+            test/sentence_structure_golden_test.dart \
+            --timeout 45s -r expanded > vocabulary_forms_test.log 2>&1
+          code=$?
+          cat vocabulary_forms_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py vocabulary_forms_test.log "Vocabulary forms" 8
+          fi
+          exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vocabulary-forms-test-log
+          path: vocabulary_forms_test.log
+          if-no-files-found: ignore

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/dictionary/models/dict_info.dart';
 import 'package:in4up/features/dictionary/services/dict_device_channel.dart';
 import 'package:in4up/features/dictionary/services/dict_mdd_worker.dart';
+import 'package:in4up/features/dictionary/services/mdd_reader.dart';
 import 'package:in4up/features/dictionary/services/random_access_source.dart';
 
 import 'mdx_test_builder.dart';
@@ -37,6 +38,19 @@ void main() {
     second.deleteSync();
     await expectLater(pool.start(dict, 'a').result,
       throwsA(isA<RandomAccessSourceException>().having((e) => e.needsReselect, 'needsReselect', isTrue)));
+  });
+
+  test('preserves a typed MDD format code across the worker isolate', () async {
+    final dir = await Directory.systemTemp.createTemp('mdd-worker-format-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/locked.mdd')..writeAsBytesSync(
+      MdxTestBuilder(mdd: true, utf16: true,
+        headerOverrides: {'Encrypted': '1'}, entries: {'\\a': 'x'}).build());
+    await expectLater(
+      MddWorkerPool().start(dictionary([file.path]), 'a').result,
+      throwsA(isA<MddFormatException>()
+          .having((e) => e.code, 'code', 'MDD_PROTECTED')),
+    );
   });
 
   test('SAF RPC closes resources and propagates permission loss', () async {

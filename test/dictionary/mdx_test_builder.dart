@@ -133,7 +133,7 @@ class MdxTestBuilder {
       indexContent.add(num_(keyBlockDecompLengths[bi]));
     }
     final indexDecomp = indexContent.toBytes();
-    final Uint8List indexStored;
+    Uint8List indexStored;
     if (wide || forceCompressedKeyIndexV12) {
       indexStored = compressBlock(indexDecomp);
       if (encryptKeyIndex) indexStored = encryptIndexPayload(indexStored);

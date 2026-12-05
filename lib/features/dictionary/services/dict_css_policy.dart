@@ -79,6 +79,8 @@ class DictCssPolicy {
   static String sanitizeStylesheet(String css) {
     if (css.length > 1024 * 1024) css = css.substring(0, 1024 * 1024);
     var value = css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+    // Keep the stylesheet inside its <style> element.
+    value = value.replaceAll('<', '').replaceAll('>', '');
     value = value.replaceAll(
         RegExp(r'@(?:import|charset|namespace)\s[^;]*;', caseSensitive: false), '');
     value = value.replaceAll(

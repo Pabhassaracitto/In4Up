@@ -51,7 +51,8 @@ void main() {
       '@font-face{src:url(https://evil/font.woff)} '
       '.x{color:#ffcc00; background:url(https://evil/a.png); '
       'behavior:url(#default#time2)} '
-      'body{background-image:expression(alert(1))}',
+      'body{background-image:expression(alert(1))}'
+      '/* </style><script>alert(2)</script> */',
     );
     expect(css, isNot(contains('@import')));
     expect(css, isNot(contains('@font-face')));
@@ -59,5 +60,7 @@ void main() {
     expect(css, isNot(contains('behavior')));
     expect(css, isNot(contains('expression')));
     expect(css, contains('color:#ffcc00'));
+    expect(css, isNot(contains('<')));
+    expect(css, isNot(contains('>')));
   });
 }

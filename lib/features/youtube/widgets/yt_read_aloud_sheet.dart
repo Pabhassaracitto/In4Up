@@ -10,6 +10,7 @@
 // `YtReadAloudController`. Nhờ vậy đóng bảng vẫn đọc tiếp được.
 
 import '../../../core/theme/app_colors.dart';
+import 'yt_labelled_switch.dart';
 import '../../../core/theme/surface_tone.dart';
 import 'package:flutter/material.dart';
 import 'package:in4up/core/language/localized_material.dart' hide Text;
@@ -146,7 +147,7 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
             Row(
               children: [
                 const Icon(Icons.record_voice_over,
-                    size: 18, color: Color(0xFF53D6BD)),
+                    size: 18, color: AppColors.jade),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -249,7 +250,7 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
               max: 2.0,
               divisions: 15,
               label: '${_speed.toStringAsFixed(1)}x',
-              activeColor: const Color(0xFF53D6BD),
+              activeColor: AppColors.jade,
               onChanged: (v) => setState(() => _speed = v),
             ),
 
@@ -273,7 +274,12 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
             SwitchListTile(
               value: _syncVideo,
               contentPadding: EdgeInsets.zero,
-              activeColor: const Color(0xFF53D6BD),
+              // YT-SWITCH-01: rãnh ĐẶC khi bật (1.27× → 5.07× tương phản
+              // với rãnh tắt). `activeColor` một mình chỉ đổi núm.
+              activeTrackColor: AppColors.jade,
+              activeColor: Colors.white,
+              inactiveTrackColor: YtLabelledSwitch.trackWhenOff,
+              inactiveThumbColor: AppColors.textMuted,
               title: Text(
                 context.uiText('Tua video tới đúng dòng đang đọc'),
                 style: const TextStyle(fontSize: 13),
@@ -288,7 +294,12 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
             SwitchListTile(
               value: _playVideoAudio && _syncVideo,
               contentPadding: EdgeInsets.zero,
-              activeColor: const Color(0xFF53D6BD),
+              // YT-SWITCH-01: rãnh ĐẶC khi bật (1.27× → 5.07× tương phản
+              // với rãnh tắt). `activeColor` một mình chỉ đổi núm.
+              activeTrackColor: AppColors.jade,
+              activeColor: Colors.white,
+              inactiveTrackColor: YtLabelledSwitch.trackWhenOff,
+              inactiveThumbColor: AppColors.textMuted,
               title: Opacity(
                 opacity: _syncVideo ? 1 : 0.4,
                 child: Text(
@@ -312,7 +323,12 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
             SwitchListTile(
               value: _fromCurrent,
               contentPadding: EdgeInsets.zero,
-              activeColor: const Color(0xFF53D6BD),
+              // YT-SWITCH-01: rãnh ĐẶC khi bật (1.27× → 5.07× tương phản
+              // với rãnh tắt). `activeColor` một mình chỉ đổi núm.
+              activeTrackColor: AppColors.jade,
+              activeColor: Colors.white,
+              inactiveTrackColor: YtLabelledSwitch.trackWhenOff,
+              inactiveThumbColor: AppColors.textMuted,
               title: Text(
                 context.uiText('Từ dòng đang phát'),
                 style: const TextStyle(fontSize: 13),
@@ -361,7 +377,7 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
                   flex: 2,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF53D6BD),
+                      backgroundColor: AppColors.jade,
                       foregroundColor: Colors.black,
                     ),
                     onPressed: () => Navigator.pop(
@@ -401,7 +417,7 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
         style: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.bold,
-          color: Color(0xFF53D6BD),
+          color: AppColors.jade,
           letterSpacing: 0.3,
         ),
       );
@@ -442,11 +458,11 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: selected
-                ? const Color(0xFF53D6BD).withValues(alpha: 0.14)
+                ? AppColors.jade.withValues(alpha: 0.14)
                 : Colors.white.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? const Color(0xFF53D6BD) : Colors.white12,
+              color: selected ? AppColors.jade : Colors.white12,
             ),
           ),
           child: Row(
@@ -456,7 +472,7 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
                 size: 16,
-                color: selected ? const Color(0xFF53D6BD) : Colors.white38,
+                color: selected ? AppColors.jade : Colors.white38,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -538,7 +554,7 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
               style: const TextStyle(fontSize: 11),
             ),
             selected: _passes == p,
-            selectedColor: const Color(0xFF53D6BD).withValues(alpha: 0.2),
+            selectedColor: AppColors.jade.withValues(alpha: 0.2),
             onSelected: (_) => setState(() => _passes = p),
           ),
       ],
@@ -550,7 +566,7 @@ class _YtReadAloudSheetState extends State<_YtReadAloudSheet> {
     return ChoiceChip(
       label: Text(label, style: const TextStyle(fontSize: 11)),
       selected: selected,
-      selectedColor: const Color(0xFF53D6BD).withValues(alpha: 0.2),
+      selectedColor: AppColors.jade.withValues(alpha: 0.2),
       onSelected: (_) => setState(() => _gapMs = ms),
     );
   }

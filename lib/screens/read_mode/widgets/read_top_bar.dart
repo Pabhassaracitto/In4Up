@@ -15,6 +15,7 @@ import '../../../widgets/collapsible_action_bar.dart';
 import '../../../features/tts/vieneu_render/vieneu_render_screen.dart';
 import '../controllers/read_mode_controller.dart';
 import '../sheets/auto_split_sheet.dart';
+import '../sheets/read_word_stats_sheet.dart';
 import '../sheets/read_settings_sheet.dart';
 import 'read_display_controls.dart';
 import 'read_line_hint.dart';
@@ -44,6 +45,20 @@ class ReadTopBar extends StatelessWidget {
             tp.grammarSettings.enabled;
 
         final actions = <CollapsibleAction>[
+          // READ-WORD-STATS-01 (audit v1.37.0) — "thêm thống kê từ như tab
+          // từ của youtube nơi người dùng thấy và quản lý từ đang học - khó,
+          // từ đã học - dễ". Đặt ở ĐẦU thanh vì đây là cái người dùng cần
+          // thấy trước khi bắt đầu đọc: mình đã xử lý bao nhiêu phần văn bản.
+          CollapsibleAction(
+            label: context.uiText('Từ vựng'),
+            icon: Icons.insights_rounded,
+            active: false,
+            activeColor: AppColors.accentRemember,
+            onPressed: () {
+              SafeHaptics.selectionClick();
+              showReadWordStatsSheet(context);
+            },
+          ),
           // 1) Chế độ tô màu (chạm để đổi chế độ)
           CollapsibleAction(
             label: context.uiText(tp.colorMode.label),

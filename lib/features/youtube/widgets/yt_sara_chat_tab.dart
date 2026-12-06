@@ -1,4 +1,4 @@
-// YT-LR-002 / IN4-87 — Tab `Lexa AI Chat` trong màn học video YouTube.
+// YT-LR-002 / IN4-87 — Tab `Sara AI Chat` trong màn học video YouTube.
 //
 // Người dùng hỏi đáp về từ vựng / cấu trúc câu / ngữ pháp của video đang xem
 // mà không rời màn học.
@@ -18,7 +18,7 @@ import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/tab_palette.dart';
 
-class YtLexaChatTab extends StatefulWidget {
+class YtSaraChatTab extends StatefulWidget {
   final String videoTitle;
   final String videoId;
 
@@ -28,7 +28,7 @@ class YtLexaChatTab extends StatefulWidget {
   /// Từ người dùng vừa bấm (nếu có).
   final String? selectedWord;
 
-  const YtLexaChatTab({
+  const YtSaraChatTab({
     super.key,
     required this.videoTitle,
     required this.videoId,
@@ -37,7 +37,7 @@ class YtLexaChatTab extends StatefulWidget {
   });
 
   @override
-  State<YtLexaChatTab> createState() => _YtLexaChatTabState();
+  State<YtSaraChatTab> createState() => _YtSaraChatTabState();
 }
 
 /// Một lượt hỏi–đáp: câu hỏi gốc + vị trí câu trả lời trong lịch sử facade.
@@ -47,7 +47,7 @@ class _Turn {
   const _Turn(this.question, this.answerIndex);
 }
 
-class _YtLexaChatTabState extends State<YtLexaChatTab> {
+class _YtSaraChatTabState extends State<YtSaraChatTab> {
   final TextEditingController _ctrl = TextEditingController();
   final ScrollController _scroll = ScrollController();
   final List<_Turn> _turns = [];
@@ -64,9 +64,15 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
   /// (mọi literal có dấu trong file presentation phải được phân loại) và để
   /// model local xử lý ổn định hơn. Model được yêu cầu trả lời cùng ngôn ngữ
   /// với câu hỏi.
-  String _buildPrompt(String question) {
+  ///
+  /// Ngữ cảnh video cho MỘT lượt hỏi (đi qua `oneShotContext`).
+  ///
+  /// Tách khỏi câu hỏi có chủ đích — xem ghi chú ở `_send`. `question` chỉ
+  /// còn để tương thích chỗ gọi cũ; ngữ cảnh luôn dựng độc lập.
+  String _buildPrompt(String? question) {
     final buffer = StringBuffer();
-    buffer.writeln('You are Lexa, an offline language-learning assistant inside the In4Up app.');
+    buffer.writeln('You are Sara, the language-learning assistant inside the In4Up app.');
+    buffer.writeln('You are helping the user study a YouTube video they are watching.');
     buffer.writeln('The user is watching this YouTube video:');
     buffer.writeln('Title: ${widget.videoTitle}');
     buffer.writeln('Video id: ${widget.videoId}');
@@ -83,7 +89,6 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
       'subtitle line above as the main context; give the Vietnamese meaning '
       'when explaining a word or phrase.',
     );
-    buffer.writeln('Question: $question');
     return buffer.toString();
   }
 
@@ -100,7 +105,13 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
     _scrollToEnd();
 
     try {
-      await facade.sendMessage(_buildPrompt(text));
+      // KẾ THỪA KHUNG CHAT SARA: dùng `oneShotContext` đúng như
+      // `ai_chat_screen.dart` làm với «trợ lý hiểu bài» — ngữ cảnh của video
+      // đi đường một-lần, KHÔNG nhét vào câu hỏi. Nhờ vậy:
+      //   · lịch sử chat giữ nguyên câu hỏi người dùng gõ (không rác ngữ cảnh)
+      //   · model online nhận cùng định dạng ngữ cảnh như khung chat chính
+      //   · đổi video không làm bẩn lịch sử (ngữ cảnh là của lượt đó)
+      await facade.sendMessage(text, oneShotContext: _buildPrompt(null));
     } finally {
       if (mounted) setState(() => _busy = false);
       _scrollToEnd();
@@ -136,7 +147,14 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
       builder: (context, facade, _) {
         final messages = facade.chatMessages;
 
-        if (!facade.hasModel) return _buildNoModel(facade);
+        // SỬA GỐC (bug người dùng báo): trước đây `if (!facade.hasModel)`
+        // chặn NGAY khi chưa cài model offline — dù API online đã cấu hình
+        // và dùng được. Người dùng thấy «Chưa cài model AI» rồi bỏ đi, dù
+        // chỉ cần bật provider là hỏi được. Nay chỉ chặn khi CẢ HAI đường
+        // đều không có.
+        final canAsk = facade.hasModel ||
+            (facade.isRemoteChatConfigured && facade.chatRouteAllowsRemote);
+        if (!canAsk) return _buildNoModel(facade);
 
         return Column(
           children: [
@@ -186,7 +204,7 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Text(
-          context.uiText('Hỏi Lexa về từ vựng, cấu trúc câu hoặc ngữ pháp của video này.'),
+          context.uiText('Hỏi Sara về từ vựng, cấu trúc câu hoặc ngữ pháp của video này.'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.grey, fontSize: 13),
         ),
@@ -314,7 +332,7 @@ class _YtLexaChatTabState extends State<YtLexaChatTab> {
                 maxLines: 4,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: context.uiText('Hỏi Lexa về video này…'),
+                  hintText: context.uiText('Hỏi Sara về video này…'),
                   hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
                   isDense: true,
                   filled: true,

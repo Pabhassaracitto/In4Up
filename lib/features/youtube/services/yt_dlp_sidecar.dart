@@ -41,6 +41,25 @@ class YtDlpDone extends YtDlpEvent {
 class YtDlpFailed extends YtDlpEvent {
   final String message;
   const YtDlpFailed(this.message);
+
+  /// URL TẢI TRỰC TIẾP yt-dlp.exe — `releases/latest` redirect về bản mới
+  /// nhất (kiểm tra 2026-12-05: 302 → 2026.12.06/yt-dlp.exe, S3
+  /// `filename=yt-dlp.exe`). Vừa cài mới vừa cập nhật bằng một URL.
+  static const String windowsExeUrl =
+      'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe';
+
+  /// Trang hướng dẫn cài đặt chính thức (Windows/Linux/macOS) — HTTP 200
+  /// kiểm tra 2026-12-05.
+  static const String installGuideUrl =
+      'https://github.com/yt-dlp/yt-dlp#installation';
+
+  /// Lỗi kèm URL tải + hướng dẫn cài. YtDownloader surface nguyên chuỗi này
+  /// cho người dùng khi sidecar thất bại — trước đây chỉ debugPrint rồi rơi
+  /// về lỗi explode gốc, không ai biết yt-dlp tải ở đâu.
+  String get withInstallHint =>
+      '$message\n'
+      'Cài/cập nhật yt-dlp (Windows): $windowsExeUrl\n'
+      'Hướng dẫn (Windows/Linux/macOS): $installGuideUrl';
 }
 
 // ─── Sidecar ──────────────────────────────────────────────

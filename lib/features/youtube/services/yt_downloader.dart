@@ -499,7 +499,8 @@ class YtDownloader {
       };
 
   /// Tầng 2: tải bằng yt-dlp sidecar. Trả về true nếu đã có kết quả
-  /// (thành công hoặc tự xử lý sự kiện hủy).
+  /// (thành công, tự xử lý sự kiện hủy, hoặc ĐÃ báo lỗi sidecar kèm URL
+  /// tải + hướng dẫn cài qua [YtDownloadFailed]).
   Future<bool> _trySidecarDownload(
     StreamController<YtDownloadEvent> ctrl,
     YtVideo video,
@@ -531,7 +532,12 @@ class YtDownloader {
           return true;
         } else if (ev is YtDlpFailed) {
           debugPrint('yt-dlp sidecar fail: ${ev.message}');
-          break;
+          // Surface lỗi sidecar KÈM URL tải + hướng dẫn cài (Windows .exe
+          // trực tiếp) — trước đây chỉ debugPrint rồi rơi về lỗi explode
+          // gốc; người dùng không biết yt-dlp là gì hay tải nó ở đâu.
+          ctrl.add(YtDownloadFailed(ev.withInstallHint));
+          if (!ctrl.isClosed) ctrl.close();
+          return true;
         }
       }
       if (_cancelled) {

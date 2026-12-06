@@ -136,4 +136,28 @@ Hello
       expect(lines.single.text, 'Hello');
     });
   });
+
+  group('YtDlpFailed — URL cài đặt (2026-12-05)', () {
+    test('URL tải trực tiếp và hướng dẫn là URL thật, https', () {
+      expect(
+        YtDlpFailed.windowsExeUrl,
+        'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe',
+      );
+      expect(
+        YtDlpFailed.installGuideUrl,
+        'https://github.com/yt-dlp/yt-dlp#installation',
+      );
+      expect(YtDlpFailed.windowsExeUrl, startsWith('https://'));
+      expect(YtDlpFailed.windowsExeUrl, endsWith('yt-dlp.exe'));
+      // releases/latest = cài mới CẬP NHẬT bằng một URL (302 → bản mới nhất).
+      expect(YtDlpFailed.windowsExeUrl, contains('/releases/latest/download/'));
+    });
+
+    test('withInstallHint giữ message gốc và kèm cả hai URL', () {
+      const ev = YtDlpFailed('yt-dlp không tải được video này');
+      expect(ev.withInstallHint, contains('yt-dlp không tải được video này'));
+      expect(ev.withInstallHint, contains(YtDlpFailed.windowsExeUrl));
+      expect(ev.withInstallHint, contains(YtDlpFailed.installGuideUrl));
+    });
+  });
 }

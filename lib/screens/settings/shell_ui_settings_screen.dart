@@ -1,8 +1,11 @@
+import 'dart:io' show Platform;
+
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/core/theme/tab_palette.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/home_widgets/screens/home_widgets_settings_screen.dart';
 import '../../features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
@@ -1226,17 +1229,73 @@ class _YtDlpInfoCardState extends State<_YtDlpInfoCard> {
       title: context.uiText('yt-dlp (dự phòng YouTube)'),
       subtitle: context.uiText(
           'Tùy chọn: app tự phát hiện và dùng khi tải audio/phụ đề YouTube gặp lỗi. Không bắt buộc, không thu thập dữ liệu.'),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                  color: Colors.white70, fontSize: 12, height: 1.4),
-            ),
+          Row(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  text,
+                  style: const TextStyle(
+                      color: Colors.white70, fontSize: 12, height: 1.4),
+                ),
+              ),
+            ],
           ),
+          // Chưa có yt-dlp ⇒ hiện URL tải TRỰC TIẾP + hướng dẫn Windows
+          // (nút mở bằng url_launcher) — không để người dùng tự mò.
+          if (_available == false) ...[
+            const SizedBox(height: 8),
+            if (Platform.isWindows) ...[
+              Text(
+                YtDlpFailed.windowsExeUrl,
+                style: const TextStyle(
+                    color: Colors.white54, fontSize: 11, height: 1.4),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                context.uiText(
+                    'Windows: đặt yt-dlp.exe vào thư mục có trong PATH (vd C:\\Windows) rồi mở lại app — hướng dẫn đầy đủ link bên dưới.'),
+                style: const TextStyle(
+                    color: Colors.white54, fontSize: 11, height: 1.4),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                YtDlpFailed.installGuideUrl,
+                style: const TextStyle(
+                    color: Colors.white54, fontSize: 11, height: 1.4),
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.download_for_offline_outlined,
+                      size: 16),
+                  label: const Text('Tải yt-dlp.exe'),
+                  onPressed: () => launchUrl(
+                    Uri.parse(YtDlpFailed.windowsExeUrl),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+              ),
+            ] else ...[
+              Text(
+                context.uiText(
+                    'Cài yt-dlp theo hướng dẫn chính thức (Linux/macOS):'),
+                style: const TextStyle(
+                    color: Colors.white54, fontSize: 11, height: 1.4),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                YtDlpFailed.installGuideUrl,
+                style: const TextStyle(
+                    color: Colors.white54, fontSize: 11, height: 1.4),
+              ),
+            ],
+          ],
         ],
       ),
     );

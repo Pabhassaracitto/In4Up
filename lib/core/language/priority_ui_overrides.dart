@@ -1092,6 +1092,25 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'si':
         'ලැයිස්තුවේ ප්‍රමාණ සත්‍යාපිතයි; බාගැනීමට පෙර යෙදුම සැබෑ ප්‍රමාණය පරීක්ෂා කර RAM පරීක්ෂා කරයි.',
   },
+  'Windows: đặt yt-dlp.exe vào thư mục có trong PATH (vd C:\\Windows) rồi mở lại app — hướng dẫn đầy đủ link bên dưới.': {
+    'en':
+        'Windows: put yt-dlp.exe in a folder on PATH (e.g. C:\\Windows) then reopen the app — full guide at the link below.',
+    'hi':
+        'Windows: yt-dlp.exe को PATH वाले फ़ोल्डर (जैसे C:\\Windows) में रखें फिर ऐप दोबारा खोलें — पूरी गाइड नीचे दिए लिंक पर।',
+    'zh':
+        'Windows：把 yt-dlp.exe 放入 PATH 中的文件夹（如 C:\\Windows）后重新打开应用——完整指南见下方链接。',
+    'zh_TW':
+        'Windows：將 yt-dlp.exe 放入 PATH 中的資料夾（如 C\\Windows）後重新開啟應用——完整指南見下方連結。',
+    'si':
+        'Windows: yt-dlp.exe PATH ඇති පිටුවකට (C:\\Windows වැනි) දමා යෙදුම නැවත විවෘත කරන්න — සම්පූර්ණ මාර්ගෝපදේශය පහළ සබැඳියේ ඇත.',
+  },
+  'Cài yt-dlp theo hướng dẫn chính thức (Linux/macOS):': {
+    'en': 'Install yt-dlp following the official guide (Linux/macOS):',
+    'hi': 'आधिकारिक मार्गदर्शिका के अनुसार yt-dlp इंस्टॉल करें (Linux/macOS):',
+    'zh': '按照官方指南安装 yt-dlp（Linux/macOS）：',
+    'zh_TW': '依照官方指南安裝 yt-dlp（Linux/macOS）：',
+    'si': 'නිල මාර්ගෝපදේශය අනුව yt-dlp ස්ථාපනය කරන්න (Linux/macOS):',
+  },
   'Xóa model Gemma?': {
     'en': 'Delete the Gemma model?',
     'hi': 'Gemma मॉडल हटाएँ?',

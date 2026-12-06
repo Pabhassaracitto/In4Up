@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**283 card** — 🔨 **115** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **142** đã xong.
+**284 card** — 🔨 **116** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **142** đã xong.
 Cờ ⏳ **98** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (98) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -110,8 +110,9 @@ Cờ ⏳ **98** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **MASCOT-LIPSYNC-001** — Khẩu hình Linh vật Sara P0 & P1 (PLAN-062, ADR-0065..0068) — i4u.viseme.v1 15 Viseme × 7 kênh, định thời…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (115)
+### 🔨 Đang làm (116)
 
+- **REL-1.37.0** — Release 1.37.0 (1.37.0+42, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows…
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
 - **SARA-DOC-001** — Sara: PDF gần nhất, tên sách và trang có xác thực
@@ -276,6 +277,7 @@ WIN-SHELL-001 · REL-1.36.1 · TPI-LEARN-002 · API-001 · API-004 · API-005 ·
 |---|---|---|---|
 | NARROW-OVERFLOW-001 | Khung hẹp 400 dp: shell **tràn ngang 108 px** (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học shell | 📋 proposed — đo được bằng `test/theme/shell_side_rail_layout_test.dart` (test compact); chưa xác định widget nào | Đo 2026-12-05 trong CI `App Analyze` run `47524937180` job `analyze-and-locale-test`; nghi `WorkspaceModeBar` (`menuBreakpoint: 360`) hoặc header Home |
 | WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | ✅ done (release **1.36.1** — build `47526239262` **5/5** 🟢, 5 asset, `Latest`); **chờ nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
+| REL-1.37.0 | Release **1.37.0** (`1.37.0+42`, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows · Streamer Cam PiP · karaoke F9 · Piper tiếng Việt · PSRC-UPDATE-001 | 🔨 doing — bump `1.37.0+42`; chờ CI + build 4 nền tảng | tag `1.37.0` · 25 commit từ `1.36.1` (**7 feat / 0 merge**) |
 | REL-1.36.1 | Release **1.36.1** (`1.36.1+41`, PATCH) — sửa rail dọc 5 tab trên desktop, thay bản 1.36.0 bị lỗi | ✅ done (5/5 job 🟢 — build **47526239262**; 5 asset; `Latest`; chờ nghiệm thu máy Windows) | tag [`1.36.1`](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.1) (`d503f640`, `versionCode 40 → 41`), card `WIN-SHELL-001` |
 | ISSUE-TRACKER-001 | Bỏ Linear khỏi đường găng: **GitHub Issues là cửa vào, KANBAN.md là sổ cái** + mục lục trạng thái tự sinh có cổng CI | 🔨 doing — ADR-0087/0088 + nhãn + issue template + `tool/kanban_index.py` xong; CI 🟢 `47522591208` (bước `Check KANBAN status index` success); chờ owner nghiệm thu cách dùng | ADR-0087, ADR-0088; `tool/kanban_index.py`; `.github/ISSUE_TEMPLATE/`; Linear chặn 7 lần *usage limit exceeded* (250 issue free / 2 team) |
 | ISSUE-TRACKER-002 | Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối `GitHub #n` hai chiều | 🔨 doing — đóng + nối xong 2026-08-21; chờ owner xác nhận không còn issue mồ côi | `gh issue close` kèm link card; không tạo card trùng |
@@ -11808,3 +11810,27 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-05 | proposed→doing | agent `arena/b6e60f65-in4up` | owner đề xuất
     I4U - 20/80, thống nhất đặt ở Tab Đọc (không ở tab phụ Viết); implement
     mixer + UI + i18n + test + ADR-0087.
+
+### REL-1.37.0 — (2026-12-05) Release **1.37.0** stable — Trộn 80/20 · 6-skill lab · VieNeu «Tạo bản đọc» · Streamer Cam · karaoke F9 · Piper VI
+- **Trạng thái:** 🔨 doing — bump `1.37.0+42`; **chờ CI + build 4 nền tảng**
+- **Nguồn:** owner 2026-12-05 — *"Tạo bản release với version phù hợp."*
+- **Version: `1.37.0+42` (MINOR)** — **25 commit** kể từ tag `1.36.1`, trong đó **7 `feat`**, **0 merge** ⇒ tăng minor. `versionCode 41 → 42` ⇒ cài đè được 1.36.1 / 1.36.0 / 1.35.0, dữ liệu giữ nguyên.
+- **Nội dung chính:**
+  * **Trộn 80/20** (`c90de3b6`, `c9670cbc`) — chế độ trộn từ khoá ngôn ngữ mới vào nền quen ở Tab Đọc, kèm unit + widget test + ADR-0087 + card KANBAN.
+  * **Khôi phục từ điển gốc** (`36f18f87`, `9c150521`, `733a123b`, `0560fd7d`) — trình đọc MDD gốc chạy trong sandbox, giải mã index MDD bị làm rối, render CSS có giới hạn, giữ nguyên lỗi MDD đã gõ tới worker.
+  * **F9 karaoke** (`882b7dc3`) — mượt theo tiến trình, chọn cụm để chấm từ, popup chọn sạch dấu câu.
+  * **6-skill output lab** (`ff4031b8`, ADR-0090) — nối sản phẩm 6 kỹ năng, đồng bộ ngược vườn nhớ, balance spine + mastery atlas.
+  * **Piper tiếng Việt** (`22154ce5`, `a1cf7af8`) — thêm giọng cộng đồng `laonama/viet-pipertts` vào catalog tải, có test xác minh đa kho + ghi công.
+  * **VieNeu** (`6763cca6`, `52df1794`, `d9126eb1` ADR-0091) — «Tạo bản đọc» cho **mọi engine**, gói VieNeu tải theo nhu cầu, **engine VieNeu trên Windows**, một id/tên/nguồn cho giọng mặc định.
+  * **Mascot / Sara** (`57883a79`, PLAN-065 + ADR-0092) — Streamer Cam PiP, sân khấu Windows XL, prosody sync tự nhiên, bộ rig offline.
+  * **WEB-AUTH-HANDOFF-002** (`6e5eb3fa`) — đăng nhập Google trên `spage.vn` / `class.vicasa.org` không còn lạc trang hay treo.
+  * **GLASS-TAB-003 + 5 lỗi nền tảng** (`b7dba394`) — nền 3 mức thực chất, accent về Sara.
+  * **UI/UX Group 2** (`598c4072`) — shell mini-player, defaults, bubble kéo-để-tắt, tương phản, khám phá công cụ, tay nắm kéo TTS (#14,#15,#16,#24,#25,#26,#27,#31).
+  * **PSRC-UPDATE-001** (`36ba0b54`) — báo có bản mới khi phát hành ngoài store + 3 lựa chọn.
+  * **i18n** (`f94d1374`, `07dd8d2a`) — điền key locale 80/20 còn thiếu, sửa lỗi biên dịch kế thừa từ nhánh nền.
+- **Cổng trước khi bump (đo lại trên tip `36ba0b54`):** `generate_priority_native_pack --check` **OK — 4752 entry** · `refresh_readme_stats --check` **OK** · `kanban_index --check` **OK (283 card)** · `fontSize < 11` = **0** · màu nền tím-đen cũ = **0** · tiếng Việt trong `tooltip/labelText/hintText` = **0** · `design_lint` không tái phát.
+- **CI trên `36ba0b54` (trước bump):** **29 success / 1 skipped / 0 đỏ** — `App Analyze` 🟢 7/7 job, `Design guard` 🟢, `Docs stats guard` 🟢, `Read translation` 🟢, `Listen queue` 🟢, `Deploy web` 🟢.
+- **Số liệu README đo lại:** 1099 file Dart · 454.643 dòng `lib/` · 546 test · 656 key · 114 ADR · 60 PLAN · 18 workflow · 31 module features (649 file).
+- **Chưa kiểm (máy thật):** mọi mục ở trên đều **chưa ai bấm thử** — đặc biệt: Trộn 80/20, trình đọc MDD gốc, karaoke F9, 6-skill lab, Piper VI, «Tạo bản đọc» + engine VieNeu Windows, Streamer Cam PiP, PSRC-UPDATE-001, và cài đè 1.36.1 (41) → 1.37.0 (42).
+- **Lịch sử:**
+  - 2026-12-05 | created→doing | agent `arena/01a0251e-in4up` | 25 commit (7 feat, 0 merge) từ `1.36.1` → bump `1.37.0+42`; 6 cổng OK; CI tip 29 🟢

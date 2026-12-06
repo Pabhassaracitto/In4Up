@@ -9,11 +9,11 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **283** dòng; **142** xong, **115** đang làm, **22** đề xuất, **4** nghẽn (**98** thẻ chờ nghiệm thu máy).
+- Kanban: **284** dòng; **142** xong, **116** đang làm, **22** đề xuất, **4** nghẽn (**98** thẻ chờ nghiệm thu máy).
 - **1099** file Dart; **454.643** dòng trong `lib/`; **546** file `*_test.dart`.
 - **114** file ADR; **60** mục trong PLAN; **26** bộ ARB; **656** key.
 - **31** module nghiệp vụ; **649 file** trong features; **7.822** dòng native; 18 workflow.
-- Lộ trình: **115** thẻ đang làm; CI/review/QA theo từng thẻ.
+- Lộ trình: **116** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
 Lộ trình ML Kit: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto ngôn ngữ đã code/CI xanh; còn QA thiết bị và các đợt OCR kế tiếp.
@@ -26,7 +26,7 @@ Lộ trình ML Kit: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) �
 native **UltraTimeStretch V2** — tốc độ **0.05× đến 10×** mà giọng nói vẫn tự nhiên.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![Phiên bản app](https://img.shields.io/badge/pubspec-1.36.0%2B40-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![Phiên bản app](https://img.shields.io/badge/pubspec-1.37.0%2B42-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Nền tảng](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#hỗ-trợ-nền-tảng)
 [![Ngôn ngữ](https://img.shields.io/badge/giao%20diện-26%20ngôn%20ngữ-F4C95D?style=flat-square&labelColor=06121E)](#bức-tranh-tiến-độ)
@@ -84,10 +84,10 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 
 | Chỉ dấu | Giá trị |
 |---|---|
-| Thẻ việc trên bảng | **283** dòng — ✅ **142** xong · 🔨 **115** đang làm · 📋 **22** đề xuất · 🚫 **4** nghẽn · ⏳ **98** chờ nghiệm thu máy |
-| Bản phát hành mới nhất | **[1.36.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.0)** — **pre-release** (đã gỡ asset Windows: lỗi bố cục shell, xem `WIN-SHELL-001`); bản sửa là **1.36.1** |
-| Phiên bản trong `pubspec.yaml` | `1.36.1+41` (`versionCode 41` ⇒ cài đè được lên 1.36.0 / 1.35.0 / 1.34.0) |
-| Quyết định kiến trúc | **114** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0091 |
+| Thẻ việc trên bảng | **284** dòng — ✅ **142** xong · 🔨 **116** đang làm · 📋 **22** đề xuất · 🚫 **4** nghẽn · ⏳ **98** chờ nghiệm thu máy |
+| Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
+| Phiên bản trong `pubspec.yaml` | `1.37.0+42` (`versionCode 42` ⇒ cài đè được lên 1.36.1 / 1.36.0 / 1.35.0) |
+| Quyết định kiến trúc | **114** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0092 |
 | Kế hoạch đã tiếp nhận | **58** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Quy mô mã nguồn | **1099** file Dart · **454.643** dòng trong `lib/` · **546** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
@@ -402,7 +402,7 @@ flowchart TB
     Remember["Nhớ"]
   end
 
-  subgraph Features["lib/features · 29 module nghiệp vụ"]
+  subgraph Features["lib/features · 31 module nghiệp vụ"]
     F1["pdf_reader · web_reader · tipitaka · dictionary · video · youtube"]
     F2["shadowing · cabin · vad · voice_command · tts · translation"]
     F3["learn_by_heart · writing · grammar · word_lookup · vocab_image · canon · text"]
@@ -438,7 +438,7 @@ flowchart TB
 | Đường dẫn | Chứa gì |
 |---|---|
 | `lib/screens/` | Vỏ app, năm tab, các chế độ Studio, tools, cài đặt — **646 file** |
-| `lib/features/` | **31** module nghiệp vụ độc lập — **646 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **31** module nghiệp vụ độc lập — **649 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Model tri thức MVA + sáu trục, kho ôn tập, điểm chú ý, grounding — **646 file** |
 | `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **646 file** |
 | `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **646 file** |
@@ -449,7 +449,7 @@ flowchart TB
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **58** kế hoạch, **114** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **60** kế hoạch, **114** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
 | `test/`, `tool/`, `scripts/` | **546** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
@@ -587,7 +587,7 @@ In4Up không phát hành qua các chợ ứng dụng.
 
 ## Lộ trình
 
-Theo dõi trực tiếp trên bảng Kanban (**114** thẻ đang làm, **22** đề xuất, **98** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
+Theo dõi trực tiếp trên bảng Kanban (**116** thẻ đang làm, **22** đề xuất, **98** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
 
 **Đang làm (code thường đã xanh — chờ nghiệm thu máy hoặc chủ dự án review)**
 

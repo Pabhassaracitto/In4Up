@@ -325,3 +325,112 @@ class AiLocalModelCatalog {
 /// hệ số RAM ở tầng hiển thị.
 String formatAiEstimatedPeakGb(int estimatedPeakBytes) =>
     (estimatedPeakBytes / (1024 * 1024 * 1024)).toStringAsFixed(1);
+
+// ──────────────────────────────────────────────────────────────────────
+// PHẦN SONG SONG — giữ nguyên cam kết của commit item-4 (rebase 251e):
+// `kAiLocalModelCatalog` là danh sách URL tải TRỰC TIẾP (resolve/main,
+// size đo thật 2026-12-05) dùng bởi dialog chọn URL trong
+// stt_model_settings_screen (luồng HEAD-probe + preflight, KHÔNG bypass).
+// `AiLocalModelCatalog.models` phía trên là AI-MODEL-002 (trang nguồn,
+// app không tự tải). Hai API cùng tồn tại tới khi hợp nhất có chủ đích.
+// ──────────────────────────────────────────────────────────────────────
+// packages/in4up_ai/lib/src/model/ai_local_model_catalog.dart
+//
+// Catalog model AI local "curated" — URL THẬT và kích thước THẬT (byte).
+//
+// Số liệu đo từ HuggingFace API (`GET /api/models/<repo>/tree/main`) ngày
+// 2026-12-05: mỗi entry ghi đúng file .gguf và `sizeBytes` lúc soạn catalog.
+//
+// Nguyên tắc chọn entry (để khỏi phải bịa URL "giống thật"):
+//  * Chỉ file .gguf THUẦN một mảnh — downloader tải MỘT URL, không gộp
+//    shard `-0000N-of-0000M` (vd Qwen2.5-7B Q4_K_M bị chia 2 file ⇒ loại).
+//  * Chỉ quant Q4_K_M — cân bằng chất lượng/kích thước cho điện thoại.
+//  * Repo ungated, còn sống đã kiểm tra qua API cùng ngày (repo mặc định cũ
+//    `cognitivecomputations/Gemma-2-2b-it-GGUF` đã bị xoá ⇒ thay bằng bản
+//    bartowski cùng quant — `AiModelConfig.defaultDownloadUrl` trỏ theo).
+//
+// `sizeBytes` chỉ là số đo lúc soạn catalog — KHÔNG phải cam kết thời gian
+// tải hay RAM chạy: trước khi tải app vẫn HEAD-probe bằng
+// `probeModelDownloadFit` rồi chạy preflight `assessAiLocalModelFit`
+// (cùng bộ ngưỡng với file import tay) — catalog không bypass bước nào.
+
+
+/// Một model trong danh sách chọn sẵn.
+class AiCatalogModelEntry {
+  const AiCatalogModelEntry({
+    required this.id,
+    required this.label,
+    required this.repo,
+    required this.fileName,
+    required this.sizeBytes,
+  });
+
+  /// id ổn định cho test pin — không dịch, không đổi (nếu đổi thì đổi test).
+  final String id;
+
+  /// Tên hiển thị — giữ nguyên tên model gốc (ASCII, không cần dịch).
+  final String label;
+
+  /// `<org>/<repo>` trên HuggingFace.
+  final String repo;
+
+  /// Tên file .gguf trong repo (một mảnh, quant Q4_K_M).
+  final String fileName;
+
+  /// Kích thước file đo được lúc soạn catalog (byte).
+  final int sizeBytes;
+
+  /// URL tải trực tiếp (`resolve/main` — không cần JS/redirection).
+  String get url => 'https://huggingface.co/$repo/resolve/main/$fileName';
+
+  /// Profile gợi ý theo CÙNG ngưỡng của preflight RAM — để UI đặt nhãn
+  /// lite/balanced/full cạnh size, không tự bịa ngưỡng mới.
+  AiLocalProfile get suggestedProfile => profileForFileBytes(sizeBytes);
+}
+
+/// Sắp theo kích thước tăng dần — máy yếu thấy model nhẹ trước.
+/// Thứ tự này là một phần của API test pin (đổi thứ tự = đổi test).
+const List<AiCatalogModelEntry> kAiLocalModelCatalog = <AiCatalogModelEntry>[
+  AiCatalogModelEntry(
+    id: 'qwen2.5-0.5b-it-q4km',
+    label: 'Qwen2.5 0.5B Instruct',
+    repo: 'Qwen/Qwen2.5-0.5B-Instruct-GGUF',
+    fileName: 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
+    sizeBytes: 491400032,
+  ),
+  AiCatalogModelEntry(
+    id: 'qwen2.5-1.5b-it-q4km',
+    label: 'Qwen2.5 1.5B Instruct',
+    repo: 'Qwen/Qwen2.5-1.5B-Instruct-GGUF',
+    fileName: 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+    sizeBytes: 1117320736,
+  ),
+  AiCatalogModelEntry(
+    id: 'gemma-2-2b-it-q4km',
+    label: 'Gemma 2 2B it',
+    repo: 'bartowski/gemma-2-2b-it-GGUF',
+    fileName: 'gemma-2-2b-it-Q4_K_M.gguf',
+    sizeBytes: 1708582752,
+  ),
+  AiCatalogModelEntry(
+    id: 'llama-3.2-3b-it-q4km',
+    label: 'Llama 3.2 3B Instruct',
+    repo: 'bartowski/Llama-3.2-3B-Instruct-GGUF',
+    fileName: 'Llama-3.2-3B-Instruct-Q4_K_M.gguf',
+    sizeBytes: 2019377696,
+  ),
+  AiCatalogModelEntry(
+    id: 'phi-3.5-mini-it-q4km',
+    label: 'Phi 3.5 mini Instruct',
+    repo: 'bartowski/Phi-3.5-mini-instruct-GGUF',
+    fileName: 'Phi-3.5-mini-instruct-Q4_K_M.gguf',
+    sizeBytes: 2393232672,
+  ),
+  AiCatalogModelEntry(
+    id: 'llama-3.1-8b-it-q4km',
+    label: 'Llama 3.1 8B Instruct',
+    repo: 'bartowski/Meta-Llama-3.1-8B-Instruct-GGUF',
+    fileName: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf',
+    sizeBytes: 4920739232,
+  ),
+];

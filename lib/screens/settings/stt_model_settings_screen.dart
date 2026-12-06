@@ -2010,6 +2010,129 @@ class _PiperVoiceRow extends StatelessWidget {
   }
 }
 
+/// Dialog chọn model tải: danh sách curated `kAiLocalModelCatalog` (URL +
+/// size thật đã xác minh) hoặc URL tuỳ chỉnh. Trả về URL đã chọn; huỷ trả
+/// null. Mọi URL đi tiếp luồng HEAD-probe + preflight RAM ở
+/// `_showDownloadUrlDialog` — dialog này chỉ CHỌN, không tải.
+class _ModelDownloadPickDialog extends StatefulWidget {
+  const _ModelDownloadPickDialog();
+
+  @override
+  State<_ModelDownloadPickDialog> createState() =>
+      _ModelDownloadPickDialogState();
+}
+
+class _ModelDownloadPickDialogState extends State<_ModelDownloadPickDialog> {
+  /// Entry đang chọn; null = chế độ URL tuỳ chỉnh.
+  AiCatalogModelEntry? _entry;
+  late final TextEditingController _customController;
+
+  @override
+  void initState() {
+    super.initState();
+    // Mặc định = entry trùng URL mẫu (Gemma) — giữ hành vi quen thuộc;
+    // không trùng thì lấy entry đầu (nhỏ nhất).
+    _entry = kAiLocalModelCatalog.firstWhere(
+      (e) => e.url == AiModelConfig.defaultDownloadUrl,
+      orElse: () => kAiLocalModelCatalog.first,
+    );
+    _customController =
+        TextEditingController(text: AiModelConfig.defaultDownloadUrl);
+  }
+
+  @override
+  void dispose() {
+    _customController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final url = _entry?.url ?? _customController.text.trim();
+    Navigator.pop(context, url.isEmpty ? null : url);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.uiText('Tải model AI local từ danh sách')),
+      content: SizedBox(
+        width: 420,
+        child: StatefulBuilder(
+          builder: (context, setDialogState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 300),
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final entry in kAiLocalModelCatalog)
+                      RadioListTile<AiCatalogModelEntry?>(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: entry,
+                        groupValue: _entry,
+                        onChanged: (v) => setDialogState(() => _entry = v),
+                        title: Text(entry.label),
+                        // Size = số đo thật từ catalog; profile = cùng ngưỡng
+                        // preflight RAM (lite/balanced/full), không bịa mới.
+                        subtitle: Text(
+                          '${formatAiDownloadSize(entry.sizeBytes)} · '
+                          '${entry.suggestedProfile.id}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    const Divider(height: 1),
+                    RadioListTile<AiCatalogModelEntry?>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: null,
+                      groupValue: _entry,
+                      onChanged: (v) => setDialogState(() => _entry = v),
+                      title: Text(context.uiText('URL tuỳ chỉnh')),
+                    ),
+                    if (_entry == null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                        child: TextField(
+                          controller: _customController,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'https://.../*.gguf',
+                            helperText: context.uiText(
+                              'Mặc định: Gemma-2-2B-it Q4_K_M từ HuggingFace (~1.5GB). Chỉ tải trên WiFi.',
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                context.uiText('Danh sách ghi kích thước đã xác minh; trước khi tải app vẫn dò dung lượng thật và kiểm tra RAM.'),
+                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Huỷ'),
+        ),
+        ElevatedButton(
+          onPressed: _confirm,
+          child: const Text('Tải về'),
+        ),
+      ],
+    );
+  }
+}
+
 /// Model Gemma GGUF cho AI Chat (LLM offline).
 /// Reuse AiServiceFacade + AiModelLoader (import .gguf / tải từ URL / xóa)
 /// — cùng 1 nơi quản lý model với STT/VAD/TTS ở trên.
@@ -2217,38 +2340,15 @@ class _GemmaChatModelCard extends StatelessWidget {
 
   Future<void> _showDownloadUrlDialog(
       BuildContext context, AiServiceFacade facade) async {
-    final controller =
-        TextEditingController(text: AiModelConfig.defaultDownloadUrl);
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
+    // Chọn URL từ catalog curated (URL + size thật đã xác minh) hoặc nhập
+    // URL tuỳ chỉnh — MỌI lựa chọn đều đi cùng một luồng HEAD-probe +
+    // preflight RAM bên dưới; catalog không bypass bước nào.
+    final url = await showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Tải model Gemma từ URL'),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            hintText: 'https://.../*.gguf',
-            helperText: context.uiText(
-              'Mặc định: Gemma-2-2B-it Q4_K_M từ HuggingFace (~1.5GB). Chỉ tải trên WiFi.',
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Huỷ'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Tải về'),
-          ),
-        ],
-      ),
+      builder: (_) => const _ModelDownloadPickDialog(),
     );
-    // Lấy URL TRƯỚC khi dispose — controller đã dispose thì không đọc tiếp.
-    final url = controller.text.trim();
-    controller.dispose();
-    if (confirmed != true || url.isEmpty || !context.mounted) return;
+    if (url == null || url.isEmpty || !context.mounted) return;
 
     // PSRC-253 bổ sung: hỏi máy chủ dung lượng FILE trước khi tải. Đây là số
     // do HEAD báo, không phải RAM cần để chạy; nếu máy chủ không trả thì vẫn

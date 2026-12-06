@@ -19,6 +19,9 @@ export 'src/model/ai_local_model_fit.dart';
 export 'src/model/ai_download_preflight.dart';
 // AI-MODEL-002 — catalog model GGUF cụ thể theo AiLocalProfile (Dart thuần;
 // user tự tải từ trang nguồn đã kiểm rồi import, app không tự tải).
+// Song song, `kAiLocalModelCatalog` (curated URL + size thật HuggingFace)
+// nuôi dialog chọn URL tải trực tiếp; HEAD-probe/preflight giữ nguyên vai
+// trò chặn trước khi tải.
 export 'src/model/ai_local_model_catalog.dart';
 
 // Loader - cho UI hiển thị trạng thái model

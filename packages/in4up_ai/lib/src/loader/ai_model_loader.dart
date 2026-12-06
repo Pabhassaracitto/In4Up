@@ -45,10 +45,14 @@ class AiModelConfig {
   /// Không dùng Firebase Storage
   static const String downloadUrl = defaultDownloadUrl;
 
-  /// URL mẫu (HuggingFace) cho Gemma-2-2B-it Q4_K_M (~1.5GB) — dùng cho nút
-  /// "Tải về" trong trung tâm model; người dùng sửa được trong dialog.
+  /// URL mẫu (HuggingFace) cho Gemma-2-2B-it Q4_K_M — dùng cho ô URL tuỳ
+  /// chỉnh trong dialog tải model; người dùng sửa được.
+  /// Nguồn cũ `cognitivecomputations/Gemma-2-2b-it-GGUF` ĐÃ BỊ XOÁ khỏi
+  /// HuggingFace (kiểm tra qua API 2026-12-05, search trả []) ⇒ trỏ sang
+  /// bản bartowski cùng tên file/quant (1.708.582.752 byte). Danh sách chọn
+  /// sẵn (6 model, size thật): `kAiLocalModelCatalog`.
   static const String defaultDownloadUrl =
-      'https://huggingface.co/cognitivecomputations/Gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf';
+      'https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf';
 
   /// MD5 hash để verify sau download (optional)
   static const String? expectedMd5 = null;

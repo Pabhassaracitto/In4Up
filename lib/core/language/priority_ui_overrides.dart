@@ -1068,6 +1068,30 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '預設：HuggingFace 上的 Gemma-2-2B-it Q4_K_M（約 1.5GB）。請只用 Wi-Fi。',
     'si': 'පෙරනිමි: HuggingFace Gemma-2-2B-it Q4_K_M (~1.5GB). Wi-Fi පමණි.',
   },
+  'Tải model AI local từ danh sách': {
+    'en': 'Download a local AI model from the list',
+    'hi': 'सूची से स्थानीय AI मॉडल डाउनलोड करें',
+    'zh': '从列表下载本地 AI 模型',
+    'zh_TW': '從列表下載本地 AI 模型',
+    'si': 'ලැයිස්තුවෙන් ප්‍රාදේශීය AI මාදිලිය බාගන්න',
+  },
+  'URL tuỳ chỉnh': {
+    'en': 'Custom URL',
+    'hi': 'कस्टम URL',
+    'zh': '自定义网址',
+    'zh_TW': '自訂網址',
+    'si': 'අභිරුචි URL',
+  },
+  'Danh sách ghi kích thước đã xác minh; trước khi tải app vẫn dò dung lượng thật và kiểm tra RAM.': {
+    'en':
+        'Listed sizes are verified; before downloading, the app still probes the real size and checks RAM.',
+    'hi':
+        'सूची में आकार सत्यापित हैं; डाउनलोड से पहले ऐप वास्तविक आकार जाँचता है और RAM जाँचता है।',
+    'zh': '列表中的大小已核实；下载前应用仍会探测实际大小并检查内存。',
+    'zh_TW': '列表中的大小已核實；下載前應用仍會探測實際大小並檢查記憶體。',
+    'si':
+        'ලැයිස්තුවේ ප්‍රමාණ සත්‍යාපිතයි; බාගැනීමට පෙර යෙදුම සැබෑ ප්‍රමාණය පරීක්ෂා කර RAM පරීක්ෂා කරයි.',
+  },
   'Xóa model Gemma?': {
     'en': 'Delete the Gemma model?',
     'hi': 'Gemma मॉडल हटाएँ?',

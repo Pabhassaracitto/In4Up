@@ -6,12 +6,13 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**284 card** — 🔨 **116** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **142** đã xong.
-Cờ ⏳ **98** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+**284 card** — 🔨 **115** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **143** đã xong.
+Cờ ⏳ **99** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
-### ⏳ Chờ nghiệm thu máy thật (98) — code/CI xong, **chưa ai bấm thử trên máy thật**
+### ⏳ Chờ nghiệm thu máy thật (99) — code/CI xong, **chưa ai bấm thử trên máy thật**
 
 - **WIN-SHELL-001** — Bản Windows/Linux vỡ bố cục: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab…
+- **REL-1.37.0** — Release 1.37.0 (1.37.0+42, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows…
 - **REL-1.36.1** — Release 1.36.1 (1.36.1+41, PATCH) — sửa rail dọc 5 tab trên desktop, thay bản 1.36.0 bị lỗi
 - **CONCEPT-001** — Nút Khái niệm đa ngữ (PLAN-043 mục 1, ADR-0023)
 - **WORDLIST-TTS-001** — WordList đọc Từ + Nghĩa (PLAN-043 mục 2)
@@ -110,9 +111,8 @@ Cờ ⏳ **98** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **MASCOT-LIPSYNC-001** — Khẩu hình Linh vật Sara P0 & P1 (PLAN-062, ADR-0065..0068) — i4u.viseme.v1 15 Viseme × 7 kênh, định thời…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (116)
+### 🔨 Đang làm (115)
 
-- **REL-1.37.0** — Release 1.37.0 (1.37.0+42, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows…
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
 - **SARA-DOC-001** — Sara: PDF gần nhất, tên sách và trang có xác thực
@@ -261,9 +261,9 @@ Cờ ⏳ **98** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **CI-WINDOWS-01** — Release Windows zip chỉ ~9-10 KB (rỗng) từ nhiều bản gần đây
 - **PRON-004** — Widget YouGlish chính thức (public/emb/widget.js + wrapper HTML) + Điều khoản/Privacy theo Developer Policy
 
-<details><summary>✅ <b>Đã xong</b> (142)</summary>
+<details><summary>✅ <b>Đã xong</b> (143)</summary>
 
-WIN-SHELL-001 · REL-1.36.1 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
+WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
 
 </details>
 
@@ -277,7 +277,7 @@ WIN-SHELL-001 · REL-1.36.1 · TPI-LEARN-002 · API-001 · API-004 · API-005 ·
 |---|---|---|---|
 | NARROW-OVERFLOW-001 | Khung hẹp 400 dp: shell **tràn ngang 108 px** (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học shell | 📋 proposed — đo được bằng `test/theme/shell_side_rail_layout_test.dart` (test compact); chưa xác định widget nào | Đo 2026-12-05 trong CI `App Analyze` run `47524937180` job `analyze-and-locale-test`; nghi `WorkspaceModeBar` (`menuBreakpoint: 360`) hoặc header Home |
 | WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | ✅ done (release **1.36.1** — build `47526239262` **5/5** 🟢, 5 asset, `Latest`); **chờ nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
-| REL-1.37.0 | Release **1.37.0** (`1.37.0+42`, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows · Streamer Cam PiP · karaoke F9 · Piper tiếng Việt · PSRC-UPDATE-001 | 🔨 doing — bump `1.37.0+42`; chờ CI + build 4 nền tảng | tag `1.37.0` · 25 commit từ `1.36.1` (**7 feat / 0 merge**) |
+| REL-1.37.0 | Release **1.37.0** (`1.37.0+42`, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows · Streamer Cam PiP · karaoke F9 · Piper tiếng Việt · PSRC-UPDATE-001 | ✅ done (5/5 job 🟢 — build **47605303974**; đủ 5 asset, `Latest`); **chờ nghiệm thu máy thật** | tag `1.37.0` · 25 commit từ `1.36.1` (**7 feat / 0 merge**) |
 | REL-1.36.1 | Release **1.36.1** (`1.36.1+41`, PATCH) — sửa rail dọc 5 tab trên desktop, thay bản 1.36.0 bị lỗi | ✅ done (5/5 job 🟢 — build **47526239262**; 5 asset; `Latest`; chờ nghiệm thu máy Windows) | tag [`1.36.1`](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.36.1) (`d503f640`, `versionCode 40 → 41`), card `WIN-SHELL-001` |
 | ISSUE-TRACKER-001 | Bỏ Linear khỏi đường găng: **GitHub Issues là cửa vào, KANBAN.md là sổ cái** + mục lục trạng thái tự sinh có cổng CI | 🔨 doing — ADR-0087/0088 + nhãn + issue template + `tool/kanban_index.py` xong; CI 🟢 `47522591208` (bước `Check KANBAN status index` success); chờ owner nghiệm thu cách dùng | ADR-0087, ADR-0088; `tool/kanban_index.py`; `.github/ISSUE_TEMPLATE/`; Linear chặn 7 lần *usage limit exceeded* (250 issue free / 2 team) |
 | ISSUE-TRACKER-002 | Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối `GitHub #n` hai chiều | 🔨 doing — đóng + nối xong 2026-08-21; chờ owner xác nhận không còn issue mồ côi | `gh issue close` kèm link card; không tạo card trùng |
@@ -11832,5 +11832,19 @@ rename class công khai vì private identifier là library-scoped:
 - **CI trên `36ba0b54` (trước bump):** **29 success / 1 skipped / 0 đỏ** — `App Analyze` 🟢 7/7 job, `Design guard` 🟢, `Docs stats guard` 🟢, `Read translation` 🟢, `Listen queue` 🟢, `Deploy web` 🟢.
 - **Số liệu README đo lại:** 1099 file Dart · 454.643 dòng `lib/` · 546 test · 656 key · 114 ADR · 60 PLAN · 18 workflow · 31 module features (649 file).
 - **Chưa kiểm (máy thật):** mọi mục ở trên đều **chưa ai bấm thử** — đặc biệt: Trộn 80/20, trình đọc MDD gốc, karaoke F9, 6-skill lab, Piper VI, «Tạo bản đọc» + engine VieNeu Windows, Streamer Cam PiP, PSRC-UPDATE-001, và cài đè 1.36.1 (41) → 1.37.0 (42).
+- **Commit bump = commit được tag: `eac5d8fd`** (tag annotated `1.37.0`). CI trên `eac5d8fd`: **29 🟢 / 1 skip / 0 🔴**.
+- **Build `build_final_complete.yml` run `47605303974` — 5/5 job success** ✅ (Linux → Android → iOS → Windows → SHA256SUMS; **không rerun lần nào**).
+- **Release `1.37.0`** — `isDraft:false`, `isPrerelease:false` (workflow chỉ đặt prerelease khi tag chứa `beta`), published `2026-12-06T03:54:40Z`, nhãn **Latest**:
+
+| asset | size | so với 1.36.1 |
+|---|---|---|
+| `in4up-Android-arm64-v8a-1.37.0-eac5d.apk` | 209.677.631 B | **+234.728 B** (+0,23 MB) |
+| `in4up-iOS-1.37.0.ipa` | 102.580.410 B | **+255.242 B** (+0,26 MB) |
+| `in4up-Linux-1.37.0.tar.gz` | 53.403.411 B | **+227.309 B** (+0,23 MB) |
+| `in4up-Windows-1.37.0.zip` | 59.267.302 B | **+3.462.344 B** (+3,46 MB) |
+| `SHA256SUMS.txt` | 828 B | — |
+
+- **⚠️ Windows tăng 3,46 MB — gấp ~15 lần 3 nền tảng còn lại (+0,23…0,26 MB).** Chưa giải thích được; nghi do engine **VieNeu Windows** (`6763cca6`) và **Piper tiếng Việt** (`22154ce5`) đóng gói riêng cho Windows. Chưa kiểm chứng — cần xem `size_guard` và nội dung zip. Ghi ở card riêng nếu lặp lại ở bản sau.
 - **Lịch sử:**
   - 2026-12-05 | created→doing | agent `arena/01a0251e-in4up` | 25 commit (7 feat, 0 merge) từ `1.36.1` → bump `1.37.0+42`; 6 cổng OK; CI tip 29 🟢
+  - 2026-12-06 | doing→done | agent `arena/01a0251e-in4up` | CI `eac5d8fd` 29 🟢 → tag `1.37.0` → build `47605303974` **5/5** → release 5 asset, `Latest`

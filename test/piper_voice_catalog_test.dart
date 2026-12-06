@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up_stt/tts/piper_voice_catalog.dart';
 
-/// Bản sao NHỎ của `voices.json` (huggingface.co/rhasspy/piper-voices, kiểm
-/// lại 2026-12-09) để test offline: mọi id trong catalog phải có thật. Các id
-/// từng có trong catalog cũ nhưng KHÔNG còn: ja_JP-tsuida-medium,
-/// th_TH-thai_female-medium, vi_VN-25hours_single-medium.
+/// Bản sao NHỎ của `voices.json` (huggingface.co/rhasspy/piper-voices, khảo
+/// sát 2026-11-19; MỞ RỘNG 2026-12-05: +7 giọng en_GB/en_US — mỗi id verify
+/// bằng HF tree API, có đúng file .onnx trong ngày; kiểm lại 2026-12-09) để
+/// test offline: mọi id trong catalog phải có thật. Các id từng có trong
+/// catalog cũ nhưng KHÔNG còn: ja_JP-tsuida-medium, th_TH-thai_female-medium,
+/// vi_VN-25hours_single-medium.
 ///
 /// 2026-12-09 (PIPER-SRC-001): thêm `si_LK-google-medium` — HF commit
 /// `7d19129` (2026-11-28), file thật
@@ -17,9 +19,16 @@ const Set<String> _rhasspyVoiceIds = {
   'en_US-libritts_r-medium',
   'en_US-amy-medium',
   'en_US-ryan-medium',
+  'en_US-amy-low',
+  'en_US-lessac-low',
+  'en_US-ryan-low',
   'en_GB-alan-medium',
   'en_GB-alba-medium',
   'en_GB-cori-medium',
+  'en_GB-alan-low',
+  'en_GB-southern_english_female-low',
+  'en_GB-northern_english_male-medium',
+  'en_GB-aru-medium',
   'zh_CN-huayan-medium',
   'zh_CN-chaowen-medium',
   'zh_CN-xiao_ya-medium',

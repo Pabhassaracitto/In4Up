@@ -1,8 +1,11 @@
 // Curated Piper voices for in-app download.
 //
 // PSRC-252 — danh sách này được đối chiếu với `voices.json` của
-// https://huggingface.co/rhasspy/piper-voices (nhánh `main`). Mọi `id` ở đây
-// PHẢI là một key có thật trong voices.json:
+// https://huggingface.co/rhasspy/piper-voices (nhánh `main`, khảo sát
+// 2026-11-19; MỞ RỘNG 2026-12-05: +7 giọng en_GB/en_US verify qua HF
+// tree API — mỗi entry có đúng file .onnx + size byte trong ngày; kiểm lại
+// 2026-12-09 cho PIPER-SRC-001 si_LK).
+// Mọi `id` ở đây PHẢI là một key có thật trong voices.json:
 //   ├── file ONNX:  <hfOnnxRel>
 //   └── file config: <hfOnnxRel>.json
 // Không thêm model "nghe tên giống có".
@@ -340,6 +343,35 @@ class PiperVoiceCatalog {
       hfOnnxRel: 'en/en_US/ryan/medium/en_US-ryan-medium.onnx',
       approxSizeMB: 60,
     ),
+    // Mở rộng 2026-12-05 — bản `low` cùng speaker (size đo từ HF tree API:
+    // 63.104.526 / 63.201.294 / 63.104.526 byte).
+    PiperVoiceOffer(
+      id: 'en_US-amy-low',
+      languageCode: 'en_US',
+      languageLabelEn: 'English (US)',
+      quality: 'low',
+      speaker: 'amy',
+      hfOnnxRel: 'en/en_US/amy/low/en_US-amy-low.onnx',
+      approxSizeMB: 60,
+    ),
+    PiperVoiceOffer(
+      id: 'en_US-lessac-low',
+      languageCode: 'en_US',
+      languageLabelEn: 'English (US)',
+      quality: 'low',
+      speaker: 'lessac',
+      hfOnnxRel: 'en/en_US/lessac/low/en_US-lessac-low.onnx',
+      approxSizeMB: 60,
+    ),
+    PiperVoiceOffer(
+      id: 'en_US-ryan-low',
+      languageCode: 'en_US',
+      languageLabelEn: 'English (US)',
+      quality: 'low',
+      speaker: 'ryan',
+      hfOnnxRel: 'en/en_US/ryan/low/en_US-ryan-low.onnx',
+      approxSizeMB: 60,
+    ),
     PiperVoiceOffer(
       id: 'en_GB-alan-medium',
       languageCode: 'en_GB',
@@ -366,6 +398,46 @@ class PiperVoiceCatalog {
       speaker: 'cori',
       hfOnnxRel: 'en/en_GB/cori/medium/en_GB-cori-medium.onnx',
       approxSizeMB: 60,
+    ),
+    // Mở rộng 2026-12-05 — verify qua HF tree API (size byte trong ngày:
+    // 63.104.526 / 63.104.526 / 63.221.984 / 76.774.323).
+    PiperVoiceOffer(
+      id: 'en_GB-alan-low',
+      languageCode: 'en_GB',
+      languageLabelEn: 'English (UK)',
+      quality: 'low',
+      speaker: 'alan',
+      hfOnnxRel: 'en/en_GB/alan/low/en_GB-alan-low.onnx',
+      approxSizeMB: 60,
+    ),
+    PiperVoiceOffer(
+      id: 'en_GB-southern_english_female-low',
+      languageCode: 'en_GB',
+      languageLabelEn: 'English (UK)',
+      quality: 'low',
+      speaker: 'southern_english_female',
+      hfOnnxRel:
+          'en/en_GB/southern_english_female/low/en_GB-southern_english_female-low.onnx',
+      approxSizeMB: 60,
+    ),
+    PiperVoiceOffer(
+      id: 'en_GB-northern_english_male-medium',
+      languageCode: 'en_GB',
+      languageLabelEn: 'English (UK)',
+      quality: 'medium',
+      speaker: 'northern_english_male',
+      hfOnnxRel:
+          'en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx',
+      approxSizeMB: 60,
+    ),
+    PiperVoiceOffer(
+      id: 'en_GB-aru-medium',
+      languageCode: 'en_GB',
+      languageLabelEn: 'English (UK)',
+      quality: 'medium',
+      speaker: 'aru',
+      hfOnnxRel: 'en/en_GB/aru/medium/en_GB-aru-medium.onnx',
+      approxSizeMB: 73,
     ),
     // ── Tiếng Trung (giản thể) ────────────────────────────────────────────
     PiperVoiceOffer(

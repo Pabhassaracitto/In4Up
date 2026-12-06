@@ -46,6 +46,7 @@ import 'screens/read_mode/services/playback_controller.dart';
 import 'screens/read_mode/services/playback_engine.dart';
 import 'screens/read_mode/services/tts_notification_service.dart';
 import 'screens/read_mode/services/tts_service.dart';
+import 'features/updates/auto_update_prompt.dart';
 import 'services/ai_settings_cloud_sync.dart';
 import 'services/auth_service.dart';
 import 'services/firebase_rest_auth.dart';
@@ -183,6 +184,17 @@ Future<void> main(List<String> args) async {
 
   // ★ runApp ngay - không block
   runApp(const MyApp());
+
+  // PSRC-UPDATE-001 — báo bản mới. KHÔNG await, KHÔNG chặn khởi động: mạng
+  // chậm hay GitHub sập cũng không được làm app mở chậm một giây nào.
+  // Bên trong tự giãn cách 6 giờ và tự bỏ qua nếu người dùng đã chọn «Bỏ
+  // qua bản này», nên gọi ở đây là an toàn mỗi lần mở app.
+  //
+  // Dùng CHUNG navigatorKey với deep link: MaterialApp chỉ nhận một key, và
+  // tạo key thứ hai sẽ không bao giờ có Navigator gắn vào ⇒ sheet không mở
+  // được. Đây là lỗi dễ mắc nên test `auto_update_prompt_test` khoá lại.
+  AutoUpdatePrompt.install(DictDeepLinkRouter.instance.navigatorKey);
+  unawaited(AutoUpdatePrompt.scheduleIfDue());
 
   // ADR-0018 P1 — link/tệp từ ngoài app. KHÔNG await: link đến muộn (app đã
   // chạy) đi qua `onLink` của MethodChannel, còn link khởi động chỉ xếp hàng

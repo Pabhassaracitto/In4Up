@@ -82,6 +82,10 @@ dependencies:
   record_windows: ^1.0.1 # ★ BẮT BUỘC cho Windows
   oauth2: ^2.0.2
   url_launcher: ^6.2.5               # cho word_actions_sheet tra từ online
+  # PSRC-UPDATE-001 — đọc versionName/versionCode để so với bản phát hành.
+  # Trước đây chỉ là dependency bắc cầu; nay dùng trực tiếp nên phải khai
+  # báo rõ: dựa vào bắc cầu là mời lỗi biên dịch vào ngày ai đó gỡ gói kia.
+  package_info_plus: ^9.0.1
 
   http: ^1.2.2
   connectivity_plus: ^6.1.4 #7.1.0    # Check network

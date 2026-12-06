@@ -23,3 +23,4 @@ export 'widgets/sara_3d_webview_stage.dart';
 export 'widgets/sara_articulatory_painter.dart';
 export 'widgets/sara_lip_sync_stage.dart';
 export 'widgets/sara_mic_vad_cue.dart';
+export 'widgets/sara_portrait_mesh.dart';

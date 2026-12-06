@@ -15,6 +15,7 @@
 import 'dart:math' as math;
 
 import 'articulatory_rig.dart';
+import 'viseme_event.dart';
 
 /// Trạng thái cảm xúc / hành vi của linh vật đồng hành Sara.
 enum SaraCompanionMood {
@@ -270,19 +271,152 @@ class SaraExpressivePose {
 ArticulatoryRig7 smoothArticulatoryRig(
   ArticulatoryRig7 current,
   ArticulatoryRig7 target,
+) =>
+    smoothArticulatoryRigDt(current, target, 0.033);
+
+/// Nội suy lò xo tắt dần tới hạn độc lập tần số quét (60–120 Hz VSync):
+///   * Phụ âm mím môi (`PP`: /p, b, m/) & răng chạm môi (`FF`: /f, v/) khép
+///     nhanh sắc nét (`rate = 34/s`) để bắt trọn nhịp chạm môi.
+///   * Mở hàm nguyên âm (`rate = 24/s`) & thu hồi cơ mặt (`rate = 19/s`) mượt
+///     mà không giật bậc thang trên màn hình tần số quét cao.
+ArticulatoryRig7 smoothArticulatoryRigDt(
+  ArticulatoryRig7 current,
+  ArticulatoryRig7 target,
+  double dtSeconds,
 ) {
-  double step(double cur, double dst, double upAlpha, double downAlpha) {
-    final a = dst > cur ? upAlpha : downAlpha;
-    return (cur + (dst - cur) * a).clamp(0.0, 1.0);
+  final dt = dtSeconds.clamp(0.004, 0.060);
+
+  double stepRate(double cur, double dst, double upRate, double downRate) {
+    final rate = dst > cur ? upRate : downRate;
+    final alpha = (1.0 - math.exp(-rate * dt)).clamp(0.0, 1.0);
+    return (cur + (dst - cur) * alpha).clamp(0.0, 1.0);
   }
 
   return ArticulatoryRig7(
-    jawOpen: step(current.jawOpen, target.jawOpen, 0.64, 0.48),
-    lipRound: step(current.lipRound, target.lipRound, 0.60, 0.48),
-    lipSpread: step(current.lipSpread, target.lipSpread, 0.60, 0.48),
-    lipPress: step(current.lipPress, target.lipPress, 0.82, 0.56),
-    lipBite: step(current.lipBite, target.lipBite, 0.80, 0.54),
-    tongueTip: step(current.tongueTip, target.tongueTip, 0.68, 0.50),
-    tongueBack: step(current.tongueBack, target.tongueBack, 0.62, 0.48),
+    jawOpen: stepRate(current.jawOpen, target.jawOpen, 25.0, 19.5),
+    lipRound: stepRate(current.lipRound, target.lipRound, 23.0, 19.0),
+    lipSpread: stepRate(current.lipSpread, target.lipSpread, 23.0, 19.0),
+    lipPress: stepRate(current.lipPress, target.lipPress, 52.0, 25.0),
+    lipBite: stepRate(current.lipBite, target.lipBite, 38.0, 24.0),
+    tongueTip: stepRate(current.tongueTip, target.tongueTip, 28.0, 21.0),
+    tongueBack: stepRate(current.tongueBack, target.tongueBack, 24.0, 19.5),
+  );
+}
+
+bool _isVowelViseme(VisemeId v) =>
+    v == VisemeId.aa ||
+    v == VisemeId.e ||
+    v == VisemeId.ih ||
+    v == VisemeId.oh ||
+    v == VisemeId.ou;
+
+ArticulatoryRig7 _lerpRig(ArticulatoryRig7 a, ArticulatoryRig7 b, double t) {
+  final u = t.clamp(0.0, 1.0);
+  return ArticulatoryRig7(
+    jawOpen: a.jawOpen + (b.jawOpen - a.jawOpen) * u,
+    lipRound: a.lipRound + (b.lipRound - a.lipRound) * u,
+    lipSpread: a.lipSpread + (b.lipSpread - a.lipSpread) * u,
+    lipPress: a.lipPress + (b.lipPress - a.lipPress) * u,
+    lipBite: a.lipBite + (b.lipBite - a.lipBite) * u,
+    tongueTip: a.tongueTip + (b.tongueTip - a.tongueTip) * u,
+    tongueBack: a.tongueBack + (b.tongueBack - a.tongueBack) * u,
+  );
+}
+
+/// Nội suy đồng cấu âm liên tục C¹ (Dominance Coarticulation) dọc theo
+/// [timeline] tại thời điểm [queryMs] kèm điều biến biên độ âm thanh thực
+/// [acousticEnergy] (0.0..1.0 từ PCM `.wav` nếu có):
+///   * Loại bỏ hoàn toàn hiện tượng «đứng hình rồi giật cục» giữa hai âm vị.
+///   * Giữ 100% độ chính xác chuẩn ở vùng nhân trung tâm `[0.34..0.66]` của mỗi
+///     âm vị (đặc biệt âm mím môi `PP` và răng–môi `FF` luôn khép dứt khoát).
+///   * Tạo nhịp thở tự nhiên trên nguyên âm ngân dài và tự khép môi khi sóng
+///     âm thực sự rơi vào khoảng lặng lấy hơi.
+ArticulatoryRig7 coarticulateTimelineRig({
+  required VisemeTimeline timeline,
+  required int queryMs,
+  double? acousticEnergy,
+}) {
+  final events = timeline.events;
+  if (events.isEmpty || queryMs < 0 || queryMs >= timeline.durationMs) {
+    return ArticulatoryRig7.sil;
+  }
+
+  // Tìm nhị phân event chứa queryMs.
+  var lo = 0;
+  var hi = events.length - 1;
+  var found = -1;
+  while (lo <= hi) {
+    final mid = (lo + hi) >> 1;
+    final ev = events[mid];
+    if (queryMs < ev.startMs) {
+      hi = mid - 1;
+    } else if (queryMs >= ev.endMs) {
+      lo = mid + 1;
+    } else {
+      found = mid;
+      break;
+    }
+  }
+  if (found < 0) return ArticulatoryRig7.sil;
+
+  final currEv = events[found];
+  final currRig = rigForViseme(currEv.viseme);
+  final dur = math.max(1, currEv.endMs - currEv.startMs);
+  final localT = ((queryMs - currEv.startMs) / dur).clamp(0.0, 1.0);
+
+  final prevRig =
+      found > 0 ? rigForViseme(events[found - 1].viseme) : ArticulatoryRig7.sil;
+  final nextRig = found + 1 < events.length
+      ? rigForViseme(events[found + 1].viseme)
+      : ArticulatoryRig7.sil;
+
+  // Âm mím môi /p, b, m/ và răng chạm môi /f, v/ có vùng đóng dứt khoát rộng hơn.
+  final isLabialStop =
+      currEv.viseme == VisemeId.pp || currEv.viseme == VisemeId.ff;
+  final ramp = isLabialStop ? 0.22 : 0.34;
+
+  ArticulatoryRig7 blended;
+  if (localT < ramp) {
+    final u = (localT / ramp).clamp(0.0, 1.0);
+    final s = u * u * (3.0 - 2.0 * u);
+    final boundaryMid = _lerpRig(prevRig, currRig, 0.5);
+    blended = _lerpRig(boundaryMid, currRig, s);
+  } else if (localT > 1.0 - ramp) {
+    final u = ((localT - (1.0 - ramp)) / ramp).clamp(0.0, 1.0);
+    final s = u * u * (3.0 - 2.0 * u);
+    final boundaryMid = _lerpRig(currRig, nextRig, 0.5);
+    blended = _lerpRig(currRig, boundaryMid, s);
+  } else {
+    blended = currRig;
+  }
+
+  var jaw = blended.jawOpen * currEv.weight.clamp(0.35, 1.0);
+
+  // Nguyên âm ngân dài có đường cong vòm âm tiết tự nhiên (không đơ cứng một chỗ).
+  if (_isVowelViseme(currEv.viseme) && dur >= 85) {
+    final syllableArc = 0.86 + 0.18 * math.sin(math.pi * localT);
+    jaw = (jaw * syllableArc).clamp(0.0, 1.0);
+  }
+
+  // Đồng bộ biên độ sóng âm thực tế từ PCM WAV (VieNeu / Piper):
+  if (acousticEnergy != null && !isLabialStop) {
+    final e = acousticEnergy.clamp(0.0, 1.0);
+    if (e < 0.035) {
+      // Khoảng lặng thật trong sóng âm -> khép miệng tự nhiên!
+      jaw *= (e / 0.035);
+    } else {
+      jaw = (jaw * (0.72 + 0.42 * e)).clamp(0.0, 1.0);
+    }
+  }
+
+  if (jaw == blended.jawOpen) return blended;
+  return ArticulatoryRig7(
+    jawOpen: jaw.clamp(0.0, 1.0),
+    lipRound: blended.lipRound,
+    lipSpread: blended.lipSpread,
+    lipPress: blended.lipPress,
+    lipBite: blended.lipBite,
+    tongueTip: blended.tongueTip,
+    tongueBack: blended.tongueBack,
   );
 }

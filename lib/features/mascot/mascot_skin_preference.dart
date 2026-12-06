@@ -94,13 +94,82 @@ enum MascotSkin {
           'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen',
       };
 
-  /// Tọa độ Y chuẩn hóa (0..1) của khe miệng trên khung 512×512 để khớp khẩu hình.
+  /// Tọa độ X chuẩn hóa (0..1) khóe trong môi trái (giữ nguyên nếp lúm má ngoài).
+  double get mouthLeftX => switch (this) {
+        MascotSkin.originLotusBoy => 0.428,
+        MascotSkin.waterLotusBoy => 0.440,
+        MascotSkin.saraBodhiGirl => 0.416,
+        MascotSkin.sunnyBodhiSprout => 0.447,
+        MascotSkin.kalyanaLotusKid => 0.399,
+      };
+
+  /// Tọa độ X chuẩn hóa (0..1) khóe trong môi phải (giữ nguyên nếp lúm má ngoài).
+  double get mouthRightX => switch (this) {
+        MascotSkin.originLotusBoy => 0.574,
+        MascotSkin.waterLotusBoy => 0.564,
+        MascotSkin.saraBodhiGirl => 0.604,
+        MascotSkin.sunnyBodhiSprout => 0.553,
+        MascotSkin.kalyanaLotusKid => 0.601,
+      };
+
+  /// Tọa độ X tâm khe miệng chuẩn hóa.
+  double get mouthCenterX => (mouthLeftX + mouthRightX) * 0.5;
+
+  /// Bề rộng thực tế chuẩn hóa của khe miệng trên chân dung 3D.
+  double get realMouthWidthRatio => mouthRightX - mouthLeftX;
+
+  /// Tọa độ Y chuẩn hóa (0..1) của tâm khe miệng trên khung 512×512.
   double get mouthCenterY => switch (this) {
-        MascotSkin.originLotusBoy => 0.6761,
-        MascotSkin.waterLotusBoy => 0.6330,
-        MascotSkin.saraBodhiGirl => 0.7227,
+        MascotSkin.originLotusBoy => 0.6795,
+        MascotSkin.waterLotusBoy => 0.6289,
+        MascotSkin.saraBodhiGirl => 0.7215,
         MascotSkin.sunnyBodhiSprout => 0.6562,
         MascotSkin.kalyanaLotusKid => 0.7832,
+      };
+
+  /// Độ cong nhếch lên của hai khóe cười so với tâm môi trên ảnh 512×512.
+  double get mouthCornerLiftY => switch (this) {
+        MascotSkin.originLotusBoy => 0.0190,
+        MascotSkin.waterLotusBoy => 0.0145,
+        MascotSkin.saraBodhiGirl => 0.0210,
+        MascotSkin.sunnyBodhiSprout => 0.0205,
+        MascotSkin.kalyanaLotusKid => 0.0235,
+      };
+
+  /// Tọa độ Y khóa chân mũi / gò má trên (lưới Live2D không biến dạng phía trên mốc này).
+  double get noseLockY => switch (this) {
+        MascotSkin.originLotusBoy => 0.585,
+        MascotSkin.waterLotusBoy => 0.545,
+        MascotSkin.saraBodhiGirl => 0.648,
+        MascotSkin.sunnyBodhiSprout => 0.592,
+        MascotSkin.kalyanaLotusKid => 0.710,
+      };
+
+  /// Tọa độ Y đáy cằm 3D thực tế trên ảnh 512×512 (hạ xuống tự nhiên theo jawOpen).
+  double get chinBottomY => switch (this) {
+        MascotSkin.originLotusBoy => 0.846,
+        MascotSkin.waterLotusBoy => 0.772,
+        MascotSkin.saraBodhiGirl => 0.852,
+        MascotSkin.sunnyBodhiSprout => 0.892,
+        MascotSkin.kalyanaLotusKid => 0.902,
+      };
+
+  /// Biên dưới khóa lưới dưới cằm (giữ nguyên bóng đổ sàn / gợn nước phía dưới đầu).
+  double get jawBottomLockY => switch (this) {
+        MascotSkin.originLotusBoy => 0.885,
+        MascotSkin.waterLotusBoy => 0.806,
+        MascotSkin.saraBodhiGirl => 0.915,
+        MascotSkin.sunnyBodhiSprout => 0.945,
+        MascotSkin.kalyanaLotusKid => 0.955,
+      };
+
+  /// Bán kính ngang vùng má–hàm chịu ảnh hưởng khi mở miệng / chu môi.
+  double get jawCheekRx => switch (this) {
+        MascotSkin.originLotusBoy => 0.155,
+        MascotSkin.waterLotusBoy => 0.145,
+        MascotSkin.saraBodhiGirl => 0.185,
+        MascotSkin.sunnyBodhiSprout => 0.140,
+        MascotSkin.kalyanaLotusKid => 0.190,
       };
 
   /// Bề rộng miếng vá mờ chuẩn hóa để phủ trọn khóe cười gốc khi mở khẩu hình.

@@ -2337,11 +2337,22 @@ class TtsService extends ChangeNotifier {
   /// karaoke (`karaokeClusterForProgress`) để highlight nhảy đúng vị trí
   /// đang đọc. Engine flutter_tts offline KHÔNG có timeline ⇒ stream im
   /// lặng; kiểm [playbackHasTimeline] sau `speak()` trước khi tin event.
+  ///
+  /// F9.1 — POLL getter `.position`/`.duration` bằng Timer thay vì bám
+  /// `positionStream`: subject của just_audio có `onCancel → recreate`,
+  /// đua với lip-sync, và cancel generator `async*` trên stream đó phải
+  /// chờ event kế tiếp — có thể KHÔNG thoát kịp, chặn reader sau khi âm
+  /// đoạn vừa xong (dấu phát sáng nhưng không chuyển đoạn). Getter
+  /// `.position` tính từ `playbackEvent` — đồng bộ, không đụng subject.
+  /// Generator thoát trong ≤120 ms sau cancel (dừng ở tick kế).
   Stream<double> get playbackProgress async* {
-    await for (final position in _audioPlayer.positionStream) {
+    while (true) {
       final total = _audioPlayer.duration;
-      if (total == null || total.inMilliseconds <= 0) continue;
-      yield (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
+      if (total != null && total.inMilliseconds > 0) {
+        final position = _audioPlayer.position;
+        yield (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
+      }
+      await Future.delayed(const Duration(milliseconds: 120));
     }
   }
 

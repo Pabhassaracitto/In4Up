@@ -185,6 +185,31 @@ void main() {
       expect(source, contains('await _tts.awaitLineFinished()'));
     });
 
+    test('F9.1: progress poll Timer + không await cancel chặn chuyển đoạn', () {
+      // F9.1 — playbackProgress poll getter `.position` bằng Timer, KHÔNG
+      // bám positionStream (BehaviorSubject của just_audio recreate + cancel
+      // async* có thể không thoát kịp → reader treo ở cuối đoạn).
+      final tts = File('lib/features/tts/tts_service.dart').readAsStringSync();
+      expect(
+        tts,
+        isNot(contains('await for (final position in _audioPlayer.positionStream)')),
+        reason: 'không được await for trên positionStream của just_audio',
+      );
+      expect(
+        tts,
+        contains('await Future.delayed(const Duration(milliseconds: 120))'),
+      );
+      expect(tts, contains('_audioPlayer.position'));
+      // Reader: không BAO GIỜ await cancel (chỉ unawaited), nuốt lỗi stream,
+      // và có chốt tiến trình ≥0.995 race với awaitLineFinished.
+      expect(source, contains('unawaited(progressSub?.cancel())'));
+      expect(source, isNot(contains('await progressSub?.cancel()')));
+      expect(source, contains('onError: (Object _) {}'));
+      expect(source, contains('if (progress >= 0.995'));
+      expect(source, contains('await Future.any(waits)'));
+      expect(source, contains('await _tts.awaitLineFinished()'));
+    });
+
     test('F9 (#21): Pāli đã chuẩn hoá trong chunk.text — một lệnh speak', () {
       // chunk.text đã qua `preparePaliForTts` (pinned ở nhóm tipitaka_tts)
       // nên speak cả chunk là đúng giọng — không cần tách cụm để chuẩn hoá.

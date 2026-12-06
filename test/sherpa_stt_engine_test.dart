@@ -96,9 +96,11 @@ void main() {
       expect(paths, isNull);
     });
 
-    test('Predefined ASR profiles contain VI, EN and Parakeet configurations', () {
+    test(
+        'Predefined ASR profiles contain VI, EN, Parakeet + ASR-CATALOG '
+        'configurations', () {
       final profiles = SherpaModelManager.predefinedAsrProfiles;
-      expect(profiles.length, 6);
+      expect(profiles.length, 17);
 
       final vi = profiles.firstWhere((p) => p.language == 'vi');
       expect(vi.id, 'asr-vi-30M-int8');

@@ -51,7 +51,9 @@ void main() {
       expect(AsrModelRouter.languageDisplayName('fr'), contains('French'));
       expect(AsrModelRouter.languageDisplayName(' FR '), contains('French'));
       expect(AsrModelRouter.languageDisplayName('zh'), contains('Chinese'));
-      expect(AsrModelRouter.languageDisplayName('th'), 'TH');
+      // 'th' đã có tên hiển thị (ASR-CATALOG) — dùng mã CHƯA có profile
+      // (pi = Pali, chỉ có trong dropdown nền) để test fallback mã viết hoa.
+      expect(AsrModelRouter.languageDisplayName('pi'), 'PI');
     });
   });
 
@@ -71,8 +73,9 @@ void main() {
         expect(options.containsKey(language), isTrue,
             reason: 'dropdown Cabin thiếu ngôn ngữ Parakeet "$language"');
       }
-      // 12 ngôn ngữ nền + 22 ngôn ngữ Parakeet mới (fr/de đã có sẵn).
-      expect(options.length, kCabinBaseLanguages.length + 22);
+      // 12 ngôn ngữ nền + 25 ngôn ngữ extras: 22 Parakeet (fr/de/zh/ja/ko/th
+      // đã có sẵn ở nền) + 3 mới của ASR-CATALOG (yue/ar/id).
+      expect(options.length, kCabinBaseLanguages.length + 25);
     });
 
     test('không có mã trùng và mọi giá trị đều không rỗng', () {
@@ -167,7 +170,7 @@ void main() {
       expect(plan.fallbackLanguage, isNull);
     });
 
-    test('chưa cài Parakeet + chọn tiếng Tây Ban Nha ⇒ báo thiếu đúng profile',
+    test('chưa cài model + chọn tiếng Tây Ban Nha ⇒ báo thiếu đúng profile',
         () {
       final plan = planCabinAsr(
         engine: CabinSttEngineType.sherpaOffline,
@@ -176,7 +179,9 @@ void main() {
       );
       expect(plan.canStart, isFalse);
       expect(plan.issue, AsrModelIssue.profileNotInstalled);
-      expect(plan.profile?.id, kParakeetProfileId);
+      // ASR-CATALOG: ES có profile Zipformer streaming riêng — báo đúng
+      // profile đó (không còn route sang Parakeet).
+      expect(plan.profile?.id, 'asr-es-streaming');
     });
 
     test('EN streaming không dùng được cho file nhưng vẫn live được', () {

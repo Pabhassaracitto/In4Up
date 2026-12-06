@@ -22,8 +22,9 @@ bool Function(String) installedOnly(Set<String> profileIds) =>
 
 void main() {
   group('AsrModelRouter — mapping ngôn ngữ ↔ profile', () {
-    test('6 profile đã verify (Zipformer + Parakeet đa ngữ)', () {
-      expect(kSherpaAsrProfiles.length, 6);
+    test('17 profile đã verify (3 gốc + 3 ZIPFORMER-LANG-001 + '
+        '11 Zipformer ASR-CATALOG)', () {
+      expect(kSherpaAsrProfiles.length, 17);
       final vi = AsrModelRouter.profileForLanguage('vi')!;
       expect(vi.id, 'asr-vi-30M-int8');
       expect(vi.isStreaming, isFalse);
@@ -41,6 +42,30 @@ void main() {
       expect(parakeet.isMultilingual, isTrue);
       // Parakeet offline-only: live STT đi đường OfflineRecognizer + VAD.
       expect(parakeet.isOffline, isTrue);
+
+      // ASR-CATALOG: fr/de/es/ko/th/yue có profile Zipformer riêng.
+      expect(AsrModelRouter.profileForLanguage('fr')?.id, 'asr-fr-streaming');
+      expect(AsrModelRouter.profileForLanguage('de')?.id, 'asr-de-streaming');
+      expect(AsrModelRouter.profileForLanguage('es')?.id, 'asr-es-streaming');
+      expect(AsrModelRouter.profileForLanguage('ko')?.id, 'asr-ko-streaming');
+      expect(AsrModelRouter.profileForLanguage('th')?.id, 'asr-th-offline');
+      expect(AsrModelRouter.profileForLanguage('yue')?.id, 'asr-yue-offline');
+      // ZIPFORMER-LANG-001 đứng TRƯỚC ASR-CATALOG trong catalog ⇒ thắng
+      // khi cùng ngôn ngữ (zh/ja/ru).
+      expect(AsrModelRouter.profileForLanguage('zh')?.id, 'asr-zh-small-int8');
+      expect(AsrModelRouter.profileForLanguage('ja')?.id, 'asr-ja-en');
+      // ru có 3 profile — profileForLanguage trả cái đứng trước trong catalog.
+      expect(AsrModelRouter.profileForLanguage('ru')?.id, 'asr-ru-int8');
+      expect(AsrModelRouter.profileById('asr-ru-small-offline')?.isStreaming,
+          isFalse);
+      // Đa ngữ streaming: phần tử ĐẦU 'en' để resolveDefaultLanguage /
+      // quick-capture không rơi sang 'ar' khi máy chỉ cài model này.
+      final multilang = AsrModelRouter.profileById('asr-multiling-streaming')!;
+      expect(multilang.isMultilingual, isTrue);
+      expect(multilang.language, 'en');
+      expect(multilang.languages,
+          containsAll(['en', 'vi', 'zh', 'ja', 'ru', 'th', 'ar', 'id']));
+      expect(multilang.isStreaming, isTrue);
     });
 
     test('ZIPFORMER-LANG-001: thông số asset và ngôn ngữ', () {
@@ -92,10 +117,16 @@ void main() {
     });
 
     test('ngôn ngữ châu Âu chưa có profile riêng → Parakeet', () {
-      for (final lang in ['fr', 'de', 'es', 'it', 'pl', 'uk']) {
+      for (final lang in ['it', 'pl', 'uk']) {
         expect(AsrModelRouter.profileForLanguage(lang)?.id, kParakeetProfileId,
             reason: 'ngôn ngữ $lang phải route về Parakeet');
         expect(AsrModelRouter.isMultilingualOnly(lang), isTrue);
+      }
+      // ASR-CATALOG: fr/de/es đã có profile Zipformer riêng ⇒ không còn
+      // "chỉ model đa ngữ" (giống EN trước đây).
+      for (final lang in ['fr', 'de', 'es']) {
+        expect(AsrModelRouter.isMultilingualOnly(lang), isFalse,
+            reason: 'ngôn ngữ $lang đã có profile chuyên dụng');
       }
       // EN có profile chuyên dụng ⇒ KHÔNG phải "chỉ model đa ngữ".
       expect(AsrModelRouter.isMultilingualOnly('en'), isFalse);
@@ -106,7 +137,8 @@ void main() {
           'asr-vi-30M-int8');
       expect(AsrModelRouter.profileForIdOrLanguage(kParakeetProfileId)?.id,
           kParakeetProfileId);
-      expect(AsrModelRouter.profileForIdOrLanguage('fr')?.id, kParakeetProfileId);
+      // ASR-CATALOG: fr có profile Zipformer riêng (không còn route Parakeet).
+      expect(AsrModelRouter.profileForIdOrLanguage('fr')?.id, 'asr-fr-streaming');
     });
 
     test('normalize mã ngôn ngữ có vùng/hoa thường', () {
@@ -117,17 +149,25 @@ void main() {
     });
 
     test('ngôn ngữ không có profile → null (KHÔNG bịa về profile đầu tiên)', () {
+      // hi/pi không có profile Zipformer nào (Parakeet lẫn ASR-CATALOG).
+      expect(AsrModelRouter.profileForLanguage('hi'), isNull);
+      expect(AsrModelRouter.profileForLanguage('hi-JP'), isNull);
+      // ZIPFORMER-LANG-001: profile chuyên đứng TRƯỚC trong catalog thắng.
       expect(AsrModelRouter.profileForLanguage('zh')?.id, 'asr-zh-small-int8');
       expect(AsrModelRouter.profileForLanguage('ja-JP')?.id, 'asr-ja-en');
       expect(AsrModelRouter.profileForLanguage('ru')?.id, 'asr-ru-int8');
-      expect(AsrModelRouter.profileForLanguage('th'), isNull);
       expect(AsrModelRouter.supportsLanguage('vi'), isTrue);
       expect(AsrModelRouter.supportsLanguage('fr'), isTrue);
-      expect(AsrModelRouter.supportsLanguage('th'), isFalse);
-      // VI + 25 ngôn ngữ Parakeet + ZH và JA.
-      expect(AsrModelRouter.supportedLanguages.length, 28);
+      // ASR-CATALOG: th đã có asr-th-offline; pi (Pali) vẫn chưa model nào.
+      expect(AsrModelRouter.supportsLanguage('th'), isTrue);
+      expect(AsrModelRouter.supportsLanguage('pi'), isFalse);
+      // 2 Zipformer gốc + 24 ngôn ngữ Parakeet (en trùng) + 7 ngôn ngữ mới
+      // của ASR-CATALOG (ko/zh/ja/th/yue/ar/id) = 33 — 3 profile của
+      // ZIPFORMER-LANG-001 không thêm ngôn ngữ mới.
+      expect(AsrModelRouter.supportedLanguages.length, 33);
       expect(AsrModelRouter.supportedLanguages.take(2), ['vi', 'en']);
-      expect(AsrModelRouter.supportedLanguages, containsAll(['fr', 'de', 'es']));
+      expect(AsrModelRouter.supportedLanguages,
+          containsAll(['fr', 'de', 'es', 'ko', 'yue']));
     });
 
     test('cabin KHÔNG còn hardcode EN: máy đã cài VI → mặc định VI', () {
@@ -160,15 +200,26 @@ void main() {
       expect(selection.requestedLanguage, 'en');
     });
 
-    test('chọn ngôn ngữ chưa hỗ trợ offline (th) → noProfileForLanguage', () {
+    test('chọn ngôn ngữ chưa có profile (hi) → noProfileForLanguage', () {
       final installed = installedOnly({'asr-vi-30M-int8'});
-      final selection = AsrModelRouter.resolve('th-TH', isInstalled: installed);
+      final selection = AsrModelRouter.resolve('hi-IN', isInstalled: installed);
       expect(selection.isReady, isFalse);
       expect(selection.issue, AsrModelIssue.noProfileForLanguage);
       expect(selection.profile, isNull);
-      // Model VI không phải là "fallback" cho th — phải dùng engine Hệ thống.
+      // Model VI không phải là "fallback" cho hi — phải dùng engine Hệ thống.
       expect(selection.hasInstalledFallback, isFalse);
       expect(selection.fallbackLanguage, isNull);
+    });
+
+    test('ASR-CATALOG: zh giờ CÓ profile → profileNotInstalled (gợi ý tải)', () {
+      final installed = installedOnly({'asr-vi-30M-int8'});
+      final selection = AsrModelRouter.resolve('zh-CN', isInstalled: installed);
+      expect(selection.isReady, isFalse);
+      expect(selection.issue, AsrModelIssue.profileNotInstalled);
+      expect(selection.profile?.id, 'asr-zh-small-int8');
+      // Vẫn không tự nhận bằng model VI sau lưng user — chỉ gợi ý fallback.
+      expect(selection.hasInstalledFallback, isTrue);
+      expect(selection.fallbackLanguage, 'vi');
     });
 
     test('máy chỉ cài Parakeet + chọn DE → ready (dùng model đa ngữ)', () {
@@ -182,12 +233,14 @@ void main() {
       expect(selection.profile?.isOffline, isTrue);
     });
 
-    test('chưa cài Parakeet + chọn FR → profileNotInstalled, không mượn VI', () {
+    test('chưa cài FR + chọn FR → profileNotInstalled, không mượn VI', () {
       final installed = installedOnly({'asr-vi-30M-int8'});
       final selection = AsrModelRouter.resolve('fr', isInstalled: installed);
       expect(selection.isReady, isFalse);
       expect(selection.issue, AsrModelIssue.profileNotInstalled);
-      expect(selection.profile?.id, kParakeetProfileId);
+      // ASR-CATALOG: FR có profile Zipformer riêng — báo đúng profile đó
+      // (không còn route sang Parakeet, càng không mượn VI).
+      expect(selection.profile?.id, 'asr-fr-streaming');
       expect(selection.hasInstalledFallback, isTrue);
       expect(selection.fallbackLanguage, 'vi');
     });
@@ -279,8 +332,9 @@ void main() {
 
     test('streaming không rõ hoặc khác ngôn ngữ không tự nhận là EN', () {
       for (final folder in [
+        // Tên KHÔNG khớp archive verify nào của ASR-CATALOG (zh-14M cũ
+        // ≠ zh-2025-06-30) ⇒ vẫn phải rơi nhánh thận trọng, không đoán.
         'sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23',
-        'sherpa-onnx-streaming-zipformer-fr-2023-04-14',
         'unknown-streaming-model',
         'streaming-zipformer-en-zh',
         'streaming-nemo-parakeet-zh',
@@ -292,6 +346,36 @@ void main() {
         );
         expect(profile, isNull, reason: folder);
       }
+      // ASR-CATALOG: đúng TÊN ARCHIVE verify → đúng profile (không đoán
+      // theo token ngôn ngữ); tên cũ vẫn không bị nhận nhầm.
+      expect(
+        SherpaModelManager.matchAsrProfile(
+          isStreaming: true,
+          encoderPath:
+              '/models/sherpa-onnx-streaming-zipformer-fr-2023-04-14/encoder.onnx',
+          folderName: 'sherpa-onnx-streaming-zipformer-fr-2023-04-14',
+        )?.id,
+        'asr-fr-streaming',
+      );
+      expect(
+        SherpaModelManager.matchAsrProfile(
+          isStreaming: true,
+          encoderPath:
+              '/models/sherpa-onnx-streaming-zipformer-zh-2025-06-30/encoder.onnx',
+          folderName: 'sherpa-onnx-streaming-zipformer-zh-2025-06-30',
+        )?.id,
+        'asr-zh-streaming',
+      );
+      expect(
+        SherpaModelManager.matchAsrProfile(
+          isStreaming: false,
+          encoderPath:
+              '/models/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/encoder.onnx',
+          folderName: 'sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01',
+        )?.id,
+        'asr-ja-offline',
+        reason: 'offline archive verify cũng khớp theo tên',
+      );
       expect(
         SherpaModelManager.matchAsrProfile(
           isStreaming: true,

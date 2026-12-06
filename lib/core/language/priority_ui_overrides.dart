@@ -2006,6 +2006,22 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '離線辨識（配合 VAD）— Zipformer 30M int8',
     'si': 'VAD සහිත ඕෆ්ලයින් හඳුනාගැනීම — Zipformer 30M int8',
   },
+  // ASR-CATALOG: phụ đề card theo profile — size thật thay "20M/30M int8"
+  // cố định (11 Zipformer mới có size khác nhau).
+  'Nhận diện trực tiếp (streaming)': {
+    'en': 'Direct recognition (streaming)',
+    'hi': 'सीधी पहचान (स्ट्रीमिंग)',
+    'zh': '实时流式识别',
+    'zh_TW': '即時串流辨識',
+    'si': 'සෘජු හඳුනාගැනීම (streaming)',
+  },
+  'Nhận diện offline kèm VAD': {
+    'en': 'Offline recognition with VAD',
+    'hi': 'VAD सहित ऑफ़लाइन पहचान',
+    'zh': '离线识别（配合 VAD）',
+    'zh_TW': '離線辨識（配合 VAD）',
+    'si': 'VAD සහිත ඕෆ්ලයින් හඳුනාගැනීම',
+  },
   'Tải model Zipformer {value0}?': {
     'en': 'Download Zipformer model {value0}?',
     'hi': 'Zipformer मॉडल {value0} डाउनलोड करें?',

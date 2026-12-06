@@ -1034,6 +1034,13 @@ class SherpaModelManager {
       return parakeet;
     }
 
+    // ASR-CATALOG: khớp ĐÚNG tên archive đã verify (11 Zipformer mới) — so
+    // substring chữ ký chính xác nên tên cũ (vd streaming-zipformer-zh-14M)
+    // vẫn rơi xuống nhánh thận trọng bên dưới, không bị nhận nhầm.
+    final byArchive =
+        _profileByArchiveName(leafHaystack, streaming: isStreaming);
+    if (byArchive != null) return byArchive;
+
     if (isStreaming) {
       // Streaming alone says nothing about language. In particular upstream
       // also publishes streaming ZH/FR. Unknown or contradictory bundles
@@ -1065,6 +1072,26 @@ class SherpaModelManager {
     ];
     for (final code in codes) {
       if (_nameLooksLanguage(text, code)) return code;
+    }
+    return null;
+  }
+
+  /// ASR-CATALOG: khớp tên archive đã verify của profile Zipformer
+  /// (`sherpa-onnx-….tar.bz2` bỏ đuôi) trong tên lá bundle/thư mục.
+  ///
+  /// So substring chữ ký CHÍNH XÁC — không đoán theo token ngôn ngữ để
+  /// không nhận nhầm bundle cũ (vd `streaming-zipformer-zh-14M`) vào
+  /// profile mới; tên không khớp vẫn rơi xuống nhánh thận trọng.
+  static SherpaAsrProfile? _profileByArchiveName(
+    String leafHaystack, {
+    required bool streaming,
+  }) {
+    for (final profile in AsrModelRouter.kSherpaAsrProfiles) {
+      if (profile.isStreaming != streaming) continue;
+      final base = profile.archiveName
+          .replaceFirst(RegExp(r'\.tar\.(bz2|gz|zip)$'), '')
+          .toLowerCase();
+      if (base.isNotEmpty && leafHaystack.contains(base)) return profile;
     }
     return null;
   }
@@ -1703,13 +1730,19 @@ class SherpaModelManager {
     // Explicitly selecting English cannot override a clearly named ZH/FR/…
     // streaming model. With unnamed files keep the existing explicit-import
     // escape hatch, but do not infer a language from the streaming flag.
+    // ASR-CATALOG: chấp nhận khi foreign language CHÍNH LÀ ngôn ngữ của
+    // target (auto-detect bundle fr → profile fr) — chỉ chặn khi mâu thuẫn
+    // (vd bundle fr nhưng target EN).
     final streamingLeafNames = [
       if (encoderPath != null) p.basename(encoderPath),
       if (sourceLabel.isNotEmpty) _leafName(sourceLabel),
       if (report.zipformerDir != null) _leafName(report.zipformerDir!),
     ].join(' ').toLowerCase();
     final foreignLanguage = _nonEnglishStreamingHint(streamingLeafNames);
-    if (streamingEvidence && target.isStreaming && foreignLanguage != null) {
+    if (streamingEvidence &&
+        target.isStreaming &&
+        foreignLanguage != null &&
+        !target.languages.contains(foreignLanguage)) {
       return SherpaAsrImportResult(
         status: SherpaAsrImportStatus.profileMismatch,
         profile: target,

@@ -209,9 +209,22 @@ class SttModelSettingsScreen extends StatelessWidget {
                 _SherpaAsrCard(profileIds: [
                   'asr-vi-30M-int8',
                   'asr-en-20M-streaming-int8',
+                  // ZIPFORMER-LANG-001: 3 profile verify (k2-fsa asr-models).
                   'asr-zh-small-int8',
                   'asr-ru-int8',
                   'asr-ja-en',
+                  // ASR-CATALOG: 11 Zipformer verify (k2-fsa asr-models).
+                  'asr-fr-streaming',
+                  'asr-de-streaming',
+                  'asr-es-streaming',
+                  'asr-ru-streaming',
+                  'asr-ko-streaming',
+                  'asr-zh-streaming',
+                  'asr-multiling-streaming',
+                  'asr-ja-offline',
+                  'asr-th-offline',
+                  'asr-yue-offline',
+                  'asr-ru-small-offline',
                 ]),
               ],
             ),
@@ -2434,13 +2447,13 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                                 ),
                               ),
                               Text(
-                                context.uiText(
-                                  isParakeet
-                                      ? 'Offline đa ngữ — Parakeet TDT 0.6B v3 int8 (NVIDIA)'
-                                      : profile.isStreaming
-                                          ? 'Nhận diện trực tiếp (streaming) — Zipformer 20M int8'
-                                          : 'Nhận diện offline kèm VAD — Zipformer 30M int8',
-                                ),
+                                // ASR-CATALOG: bỏ "20M/30M int8" cố định —
+                                // 11 profile mới có size khác nhau; hiện size
+                                // thật từ profile (nhãn đã đăng override).
+                                isParakeet
+                                    ? context.uiText(
+                                        'Offline đa ngữ — Parakeet TDT 0.6B v3 int8 (NVIDIA)')
+                                    : '${context.uiText(profile.isStreaming ? 'Nhận diện trực tiếp (streaming)' : 'Nhận diện offline kèm VAD')} · ~${profile.approxSizeMB}MB',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],

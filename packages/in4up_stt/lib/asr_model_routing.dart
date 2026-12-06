@@ -102,7 +102,8 @@ class SherpaAsrProfile {
   bool get isLargeDownload => approxSizeMB >= 300;
 }
 
-/// Danh sách profile ASR được hỗ trợ sẵn (6 profile đã verify).
+/// Danh sách profile ASR được hỗ trợ sẵn (17 profile đã verify — 3 gốc +
+/// 3 ZIPFORMER-LANG-001 + 11 Zipformer ASR-CATALOG).
 ///
 /// URL/size lấy từ release asset thật của k2-fsa (`asr-models`) — không thêm
 /// URL mới khi chưa verify tên archive bằng lệnh `gh api` ghi trên từng
@@ -231,6 +232,144 @@ const List<SherpaAsrProfile> kSherpaAsrProfiles = [
     archiveName: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2',
     family: SherpaAsrFamily.parakeet,
   ),
+
+  // ── ASR-CATALOG — 11 Zipformer verify từ k2-fsa release `asr-models`
+  // (463 asset tar.bz2, đo size thật 2026-12-05). URL/size lấy đúng tên
+  // asset trên GitHub release; `matchAsrProfile` khớp theo TÊN ARCHIVE này
+  // (xem `_profileByArchiveName`) nên import/detect không đoán bừa.
+  // Ngoại lệ có chủ ý: `zipformer-ctc-en-2023-10-02` KHÔNG thêm — CTC không
+  // có decoder/joiner nên layout không nạp được bằng recognizer hiện tại;
+  // `streaming-zipformer-bilingual-zh-en` KHÔNG thêm — zh/en đã có profile.
+  //
+  // Streaming (OnlineRecognizer — live token-by-token):
+  SherpaAsrProfile(
+    id: 'asr-fr-streaming',
+    name: 'French (Zipformer streaming fr)',
+    languages: ['fr'],
+    isStreaming: true,
+    approxSizeMB: 380,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-streaming-zipformer-fr-2023-04-14.tar.bz2',
+    archiveName: 'sherpa-onnx-streaming-zipformer-fr-2023-04-14.tar.bz2',
+  ),
+  SherpaAsrProfile(
+    id: 'asr-de-streaming',
+    name: 'German (Zipformer streaming de-kroko)',
+    languages: ['de'],
+    isStreaming: true,
+    approxSizeMB: 55,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06.tar.bz2',
+    archiveName: 'sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06.tar.bz2',
+  ),
+  SherpaAsrProfile(
+    id: 'asr-es-streaming',
+    name: 'Spanish (Zipformer streaming es-kroko)',
+    languages: ['es'],
+    isStreaming: true,
+    approxSizeMB: 119,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06.tar.bz2',
+    archiveName: 'sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06.tar.bz2',
+  ),
+  SherpaAsrProfile(
+    id: 'asr-ru-streaming',
+    name: 'Russian (Zipformer streaming small-ru)',
+    languages: ['ru'],
+    isStreaming: true,
+    approxSizeMB: 85,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-streaming-zipformer-small-ru-vosk-2025-08-16.tar.bz2',
+    archiveName:
+        'sherpa-onnx-streaming-zipformer-small-ru-vosk-2025-08-16.tar.bz2',
+  ),
+  SherpaAsrProfile(
+    id: 'asr-ko-streaming',
+    name: 'Korean (Zipformer streaming)',
+    languages: ['ko'],
+    isStreaming: true,
+    approxSizeMB: 399,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-streaming-zipformer-korean-2024-06-16.tar.bz2',
+    archiveName: 'sherpa-onnx-streaming-zipformer-korean-2024-06-16.tar.bz2',
+  ),
+  SherpaAsrProfile(
+    id: 'asr-zh-streaming',
+    name: 'Chinese Mandarin (Zipformer streaming)',
+    languages: ['zh'],
+    isStreaming: true,
+    approxSizeMB: 567,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-streaming-zipformer-zh-2025-06-30.tar.bz2',
+    archiveName: 'sherpa-onnx-streaming-zipformer-zh-2025-06-30.tar.bz2',
+  ),
+  // Đa ngữ 8 ngôn ngữ — phần tử ĐẦU 'en' để resolveDefaultLanguage /
+  // quick-capture fallback không rơi sang 'ar' khi máy chỉ cài model này.
+  SherpaAsrProfile(
+    id: 'asr-multiling-streaming',
+    name: 'Multilingual Zipformer streaming (8 lang)',
+    languages: ['en', 'vi', 'zh', 'ja', 'ru', 'th', 'ar', 'id'],
+    isStreaming: true,
+    approxSizeMB: 247,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-streaming-zipformer-ar_en_id_ja_ru_th_vi_zh-2025-02-10'
+        '.tar.bz2',
+    archiveName:
+        'sherpa-onnx-streaming-zipformer-ar_en_id_ja_ru_th_vi_zh-2025-02-10'
+        '.tar.bz2',
+  ),
+  // Offline (OfflineRecognizer + VAD — dùng được cho file/LRC):
+  SherpaAsrProfile(
+    id: 'asr-ja-offline',
+    name: 'Japanese (Zipformer ReazonSpeech offline)',
+    languages: ['ja'],
+    isStreaming: false,
+    approxSizeMB: 680,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01.tar.bz2',
+    archiveName: 'sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01.tar.bz2',
+  ),
+  SherpaAsrProfile(
+    id: 'asr-th-offline',
+    name: 'Thai (Zipformer offline)',
+    languages: ['th'],
+    isStreaming: false,
+    approxSizeMB: 663,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-zipformer-thai-2024-06-20.tar.bz2',
+    archiveName: 'sherpa-onnx-zipformer-thai-2024-06-20.tar.bz2',
+  ),
+  SherpaAsrProfile(
+    id: 'asr-yue-offline',
+    name: 'Cantonese (Zipformer offline)',
+    languages: ['yue'],
+    isStreaming: false,
+    approxSizeMB: 315,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-zipformer-cantonese-2024-03-13.tar.bz2',
+    archiveName: 'sherpa-onnx-zipformer-cantonese-2024-03-13.tar.bz2',
+  ),
+  SherpaAsrProfile(
+    id: 'asr-ru-small-offline',
+    name: 'Russian (Zipformer small offline)',
+    languages: ['ru'],
+    isStreaming: false,
+    approxSizeMB: 105,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-small-zipformer-ru-2024-09-18.tar.bz2',
+    archiveName: 'sherpa-onnx-small-zipformer-ru-2024-09-18.tar.bz2',
+  ),
 ];
 
 /// Tên hiển thị của MỌI ngôn ngữ có model offline (VI/EN/ZH/JA + các ngôn
@@ -272,6 +411,16 @@ const Map<String, String> kAsrLanguageDisplayNames = {
   'es': 'Español (Spanish)',
   'sv': 'Svenska (Swedish)',
   'uk': 'Українська (Ukrainian)',
+  // ASR-CATALOG: 7 ngôn ngữ mới có profile Zipformer riêng (ko/zh/ja/th base
+  // đã có nhãn trong kCabinBaseLanguages — thêm ở đây để test "mọi ngôn ngữ
+  // có profile đều có tên hiển thị" (PARAKEET-002) luôn xanh).
+  'ko': '한국어 (Korean)',
+  'zh': '中文 (Chinese)',
+  'ja': '日本語 (Japanese)',
+  'th': 'ไทย (Thai)',
+  'yue': '粵語 (Cantonese)',
+  'ar': 'العربية (Arabic)',
+  'id': 'Bahasa Indonesia (Indonesian)',
 };
 
 /// Các profile ASR đa ngữ (ngôn ngữ chưa có model chuyên dụng dùng chung).
@@ -467,8 +616,11 @@ class AsrModelRouter {
     // ngôn ngữ, không phải "đoán mò").
     SherpaAsrProfile? profile = profileForLanguage(norm);
     if (profile != null && !isInstalled(profile.id)) {
+      // ASR-CATALOG: nhận BẤT KỲ profile nào của ngôn ngữ đã cài (không chỉ
+      // đa ngữ) — ru có 2 profile (streaming + small offline) nên máy cài
+      // bản offline vẫn resolve được thay vì báo profileNotInstalled oan.
       for (final candidate in profilesForLanguage(norm)) {
-        if (candidate.isMultilingual && isInstalled(candidate.id)) {
+        if (isInstalled(candidate.id)) {
           profile = candidate;
           break;
         }

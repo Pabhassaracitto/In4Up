@@ -32,7 +32,8 @@ import 'package:in4up/features/cabin/services/cabin_windows_overlay.dart';
 // test được không cần thiết bị). Re-export để call-site cũ không phải sửa.
 export 'package:in4up/features/cabin/services/cabin_audio_source.dart';
 export 'package:in4up/features/cabin/services/cabin_asr_plan.dart'
-    show CabinSttEngineType, CabinAsrPlan, planCabinAsr;
+    show CabinSttEngineType, CabinAsrPlan, planCabinAsr,
+          defaultCabinSttEngineType;
 
 /// Service điều phối toàn bộ Pipeline Dịch Cabin Trực tiếp (Speech Translation - STS).
 ///
@@ -67,7 +68,11 @@ class SttsCabinService extends ChangeNotifier {
   bool _starting = false;
 
   CabinState _state = CabinState.idle;
-  CabinSttEngineType _sttEngineType = CabinSttEngineType.system;
+  // WIN-STT-LOCALE: Windows/Linux system STT không đủ ngôn ngữ nguồn
+  // (Windows hardcode locales() = [en-US, en-GB] + bỏ qua localeId) ⇒
+  // mặc định Offline; các nền tảng khác giữ System như cũ.
+  CabinSttEngineType _sttEngineType =
+      defaultCabinSttEngineType(defaultTargetPlatform);
   CabinAudioSource _audioSource = CabinAudioSource.microphone;
   bool _systemOverlay = false;
   bool _systemStarting = false;
@@ -564,6 +569,57 @@ class SttsCabinService extends ChangeNotifier {
     if (!current()) { await _endSession(); return false; }
 
     // 2. Chạy theo engine được chọn
+    // WIN-STT-LOCALE: engine Hệ thống CHỈ dùng khi system STT thật sự có
+    // ngôn ngữ nguồn — Windows plugin hardcode `locales()` = [en-US, en-GB]
+    // và `Listen()` bỏ qua `localeId` ⇒ ngôn ngữ ngoài danh sách sẽ bị
+    // nhận diện bằng ngôn ngữ hệ thống (thường là tiếng Anh) dù kết quả
+    // vẫn gắn nhãn đúng nguồn. Thiếu ⇒ fallback Offline nếu có model,
+    // không thì báo lỗi rõ ràng.
+    if (_sttEngineType == CabinSttEngineType.system) {
+      final systemSupported = await _systemSupportsSourceLanguage();
+      if (!current()) return false;
+      if (!systemSupported) {
+        // Model có thể vừa được import/tải ⇒ quét lại trước khi kết luận thiếu.
+        try {
+          await _modelManager.ensureFresh();
+        } catch (e) {
+          debugPrint('⚠️ SttsCabinService ensureFresh error: $e');
+        }
+        if (!current()) return false;
+        final plan = planCabinAsr(
+          engine: CabinSttEngineType.sherpaOffline,
+          language: sourceLanguage,
+          isInstalled: _modelManager.isAsrProfileInstalled,
+        );
+        if (plan.canStart) {
+          debugPrint('🔁 SttsCabinService: system STT không hỗ trợ '
+              '${_mapToSttLocale(sourceLanguage)} — fallback Offline');
+          _sttEngineType = CabinSttEngineType.sherpaOffline;
+          notifyListeners();
+        } else {
+          _state = CabinState.error;
+          // Lỗi hiển thị THÔ từ banner (không có modelPlan) — mirror
+          // `_buildStartFailureMessage`: không có pack key.
+          _lastError = plan.issue == AsrModelIssue.noProfileForLanguage
+              ? 'Không khởi động được nhận diện '
+                  '"${plan.requestedLanguage.toUpperCase()}" — engine '
+                  'Hệ thống trên máy này không hỗ trợ ngôn ngữ này, và '
+                  'app chưa có model offline cho ngôn ngữ đó. '
+                  'Hãy đổi ngôn ngữ nguồn.'
+              : 'Không khởi động được nhận diện '
+                  '"${plan.requestedLanguage.toUpperCase()}" — engine '
+                  'Hệ thống trên máy này không hỗ trợ ngôn ngữ này, và '
+                  'chưa có model Offline. Hãy tải model Offline hoặc '
+                  'đổi ngôn ngữ nguồn.';
+          if (systemGeneration != null) await _endSession();
+          notifyListeners();
+          debugPrint('⛔ SttsCabinService: system STT thiếu '
+              '${_mapToSttLocale(sourceLanguage)} — $plan');
+          return false;
+        }
+      }
+    }
+
     if (_sttEngineType == CabinSttEngineType.sherpaOffline) {
       // Model có thể vừa được import/tải ⇒ quét lại trước khi kết luận thiếu.
       try {
@@ -920,6 +976,22 @@ class SttsCabinService extends ChangeNotifier {
           _windowsOverlay?.setCaption(text);
         }
       } catch (_) {}
+    }
+  }
+
+  /// WIN-STT-LOCALE: system STT (`SpeechToText.locales()`) có hỗ trợ ngôn
+  /// ngữ nguồn cabin không?
+  ///
+  /// Danh sách rỗng / lỗi init ⇒ `true` (fail-open) — start sẽ tự báo lỗi
+  /// nếu system STT thật sự không chạy được.
+  Future<bool> _systemSupportsSourceLanguage() async {
+    try {
+      await _stt.initialize();
+      final locales = await _stt.getSupportedLocales();
+      return systemSttSupportsLocale(locales, _mapToSttLocale(sourceLanguage));
+    } catch (e) {
+      debugPrint('⚠️ SttsCabinService system locale check note: $e');
+      return true;
     }
   }
 

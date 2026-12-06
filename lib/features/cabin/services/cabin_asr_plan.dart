@@ -6,6 +6,8 @@
 // máy chỉ import VI, và KHÔNG được âm thầm nhận tiếng Anh bằng model tiếng
 // Việt. Mọi quyết định “dùng model nào cho ngôn ngữ nào” đi qua đây.
 
+import 'package:flutter/foundation.dart' show TargetPlatform, kIsWeb;
+
 import 'package:in4up_stt/asr_model_routing.dart';
 
 /// Lựa chọn Engine STT cho Dịch Live Cabin.
@@ -16,6 +18,24 @@ enum CabinSttEngineType {
   /// Sherpa Zipformer offline (VI = OfflineRecognizer + VAD,
   /// EN = OnlineRecognizer streaming).
   sherpaOffline,
+}
+
+/// Engine STT mặc định cho phiên Cabin theo nền tảng (WIN-STT-LOCALE).
+///
+/// Windows/Linux: system STT không đủ ngôn ngữ — Windows plugin hardcode
+/// `locales()` = [en-US, en-GB] và `Listen()` bỏ qua `localeId` (nhận diện
+/// luôn bằng ngôn ngữ hệ thống), Linux chưa có implementation — nên mặc
+/// định Offline. Các nền tảng khác giữ System (hành vi cũ). Web giữ System
+/// (sherpa FFI không chạy trên web).
+CabinSttEngineType defaultCabinSttEngineType(TargetPlatform platform) {
+  if (kIsWeb) return CabinSttEngineType.system;
+  switch (platform) {
+    case TargetPlatform.windows:
+    case TargetPlatform.linux:
+      return CabinSttEngineType.sherpaOffline;
+    default:
+      return CabinSttEngineType.system;
+  }
 }
 
 /// Kế hoạch chạy STT cabin cho 1 ngôn ngữ nguồn + engine đang chọn.
@@ -85,6 +105,23 @@ String defaultCabinSourceLanguage({
   required bool Function(String profileId) isInstalled,
 }) =>
     AsrModelRouter.resolveDefaultLanguage(isInstalled: isInstalled);
+
+/// System STT (`SpeechToText.locales()`) có hỗ trợ [sttLocale] không?
+///
+/// WIN-STT-LOCALE: mô phỏng đúng cách `SttEngineNative.startListening` chọn
+/// locale — exact sau normalize (`_`→`-`), sau đó prefix ngôn ngữ. Danh sách
+/// rỗng = không tra được (chưa init / platform không hỗ trợ) ⇒ `true` (fail-open
+/// để không chặn oan engine hệ thống chạy được).
+bool systemSttSupportsLocale(List<String> availableLocales, String sttLocale) {
+  if (availableLocales.isEmpty) return true;
+  final want = sttLocale.toLowerCase().replaceAll('_', '-');
+  final prefix = sttLocale.split(RegExp(r'[-_]')).first.toLowerCase();
+  for (final raw in availableLocales) {
+    final locale = raw.toLowerCase().replaceAll('_', '-');
+    if (locale == want || locale.startsWith(prefix)) return true;
+  }
+  return false;
+}
 
 /// Ngôn ngữ đích mặc định: VI nguồn → EN, còn lại → VI.
 String defaultCabinTargetLanguageFor(String sourceLanguage) =>

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/cabin/models/cabin_caption.dart';
 import 'package:in4up/features/cabin/services/stts_cabin_service.dart';
@@ -31,7 +32,10 @@ void main() {
 
     test('SttsCabinService supports engine type selection', () {
       final service = SttsCabinService.instance;
-      expect(service.sttEngineType, CabinSttEngineType.system);
+      // WIN-STT-LOCALE: mặc định theo nền tảng — Windows/Linux = Offline,
+      // các nền tảng khác = System.
+      expect(service.sttEngineType,
+          defaultCabinSttEngineType(defaultTargetPlatform));
 
       service.setSttEngineType(CabinSttEngineType.sherpaOffline);
       expect(service.sttEngineType, CabinSttEngineType.sherpaOffline);

@@ -1425,6 +1425,17 @@ class SttServiceFacade extends ChangeNotifier {
   Future<bool> checkLiveMicPermission() =>
       _nativeEngine.checkAvailability();
 
+  /// Danh sách locale mà STT hệ thống hỗ trợ (`SpeechToText.locales()`).
+  ///
+  /// Rỗng khi facade chưa init / engine file-only / lỗi — caller coi như
+  /// "không tra được" và cho start như cũ (fail-open). WIN-STT-LOCALE:
+  /// cabin kiểm tra TRƯỚC khi start engine Hệ thống — Windows plugin hardcode
+  /// `locales()` = [en-US, en-GB] và `Listen()` bỏ qua `localeId`.
+  Future<List<String>> getSupportedLocales() async {
+    if (!_nativeEngineCreated || _disposed) return const [];
+    return _nativeEngine.getSupportedLocales();
+  }
+
   // ── Config & Cache ────────────────────────────────────────────────────────
 
   void updateConfig(SttConfig config) {

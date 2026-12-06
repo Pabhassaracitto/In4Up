@@ -18,6 +18,7 @@ import '../../models/read_content_source.dart';
 import '../../models/shell_content_order.dart';
 import '../../services/read_chrome_layout_store.dart';
 import '../../services/storage_service.dart';
+import '../../features/updates/update_check_card.dart';
 import 'widgets/background_darkness_card.dart';
 
 class ShellUiSettingsScreen extends StatefulWidget {
@@ -380,6 +381,12 @@ class _ShellUiSettingsScreenState extends State<ShellUiSettingsScreen> {
           ],
           const SizedBox(height: 16),
           const _YtDlpInfoCard(),
+          const SizedBox(height: 12),
+          // PSRC-UPDATE-001 — kiểm tra bản mới. Đặt CUỐI danh sách có chủ ý:
+          // đây là việc thỉnh thoảng mới làm, không phải cài đặt hằng ngày;
+          // để trên đầu sẽ chiếm chỗ của những thứ người dùng đổi thường
+          // xuyên hơn (mức nền, widget, giọng đọc).
+          const UpdateCheckCard(),
             ],
           ),
         ],

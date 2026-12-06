@@ -68,8 +68,8 @@ class MascotAvatar extends StatefulWidget {
 
 class _MascotAvatarState extends State<MascotAvatar>
     with SingleTickerProviderStateMixin {
-  static const Duration _kFrameStep = Duration(milliseconds: 33);
-  static const int _kPreviewCycleMs = 760;
+  static const Duration _kFrameStep = Duration(milliseconds: 8);
+  static const int _kPreviewCycleMs = 880;
 
   static final List<ArticulatoryRig7> _kPreviewKeyframes = <ArticulatoryRig7>[
     rigForViseme(VisemeId.pp),
@@ -151,10 +151,17 @@ class _MascotAvatarState extends State<MascotAvatar>
     if (_lastTick != null && elapsed - _lastTick! < _kFrameStep) {
       return;
     }
+    final dtSec = _lastTick == null
+        ? 0.016
+        : (elapsed - _lastTick!).inMicroseconds / 1000000.0;
     _lastTick = elapsed;
 
     if (_ttsSpeaking) {
-      _displayRig = smoothArticulatoryRig(_displayRig, _coord.targetRig);
+      _displayRig = smoothArticulatoryRigDt(
+        _displayRig,
+        _coord.targetRig,
+        dtSec,
+      );
     } else if (widget.speaking) {
       final phase =
           (elapsed.inMilliseconds % _kPreviewCycleMs) / _kPreviewCycleMs;
@@ -167,7 +174,11 @@ class _MascotAvatarState extends State<MascotAvatar>
       _displayRig =
           _kPreviewKeyframes[index].lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
     } else if (widget.listening) {
-      _displayRig = smoothArticulatoryRig(_displayRig, ArticulatoryRig7.sil);
+      _displayRig = smoothArticulatoryRigDt(
+        _displayRig,
+        ArticulatoryRig7.sil,
+        dtSec,
+      );
     } else {
       _displayRig = ArticulatoryRig7.sil;
       _displayPose = SaraExpressivePose.rest;

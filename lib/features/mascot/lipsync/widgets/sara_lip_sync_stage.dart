@@ -91,7 +91,7 @@ class SaraLipSyncStage extends StatefulWidget {
 
 class SaraLipSyncStageState extends State<SaraLipSyncStage>
     with SingleTickerProviderStateMixin {
-  static const Duration _kFrameStep = Duration(milliseconds: 33); // ~30 FPS
+  static const Duration _kFrameStep = Duration(milliseconds: 8); // 60–120 FPS VSync
 
   late SaraArticulatoryMode _mode = widget.initialMode;
   ArticulatoryRig7 _displayRig = ArticulatoryRig7.sil;
@@ -235,6 +235,9 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
     if (_lastTick != null && elapsed - _lastTick! < _kFrameStep) {
       return;
     }
+    final dtSec = _lastTick == null
+        ? 0.016
+        : (elapsed - _lastTick!).inMicroseconds / 1000000.0;
     _lastTick = elapsed;
 
     final target = _desiredRig();
@@ -248,7 +251,7 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
       return;
     }
 
-    _displayRig = smoothArticulatoryRig(_displayRig, target);
+    _displayRig = smoothArticulatoryRigDt(_displayRig, target, dtSec);
 
     final mood = _isLiveSpeaking
         ? SaraCompanionMood.speaking

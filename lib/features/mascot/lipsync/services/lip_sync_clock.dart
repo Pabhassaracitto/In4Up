@@ -65,6 +65,17 @@ class LipSyncClock {
   /// Vị trí hiện tại (ms, theo timebase của timeline).
   int get positionMs => _positionMs;
 
+  /// Vị trí nội suy con (ms) theo đồng hồ phần cứng giữa hai mốc stream.
+  int get effectivePositionMs => _effectivePositionMs;
+
+  /// Vị trí tra cứu đã cộng `visualLeadMs` (kẹp an toàn trong timeline).
+  int get effectiveQueryPositionMs {
+    final pos = _effectivePositionMs;
+    return _timeline.durationMs > 0
+        ? (pos + visualLeadMs).clamp(0, _timeline.durationMs - 1)
+        : pos + visualLeadMs;
+  }
+
   int get _effectivePositionMs {
     if (!_subFrameInterpolation || !_running || !_subFrameStopwatch.isRunning) {
       return _positionMs;

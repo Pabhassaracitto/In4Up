@@ -18,10 +18,13 @@
 //     → trả rig về `sil` tức thì (0 ms ≤ 60 ms DoD).
 
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
 import '../domain/articulatory_rig.dart';
+import '../domain/sara_expressive_rig.dart';
 import '../domain/viseme_event.dart';
 import 'lip_sync_clock.dart';
 import 'phoneme_viseme.dart';
@@ -54,6 +57,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   bool _isPaused = false;
   int _sessionGen = 0;
   int _activeEpoch = -1;
+  Float32List? _acousticEnvelope20ms;
+  final Stopwatch _offlineWallStopwatch = Stopwatch();
 
   VisemeTimeline? get timeline => _timeline;
   List<PhonemeViseme> get phonemes => _phonemes;
@@ -65,7 +70,20 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     return _currentEvent;
   }
 
-  ArticulatoryRig7 get targetRig => rigForViseme(currentEvent.viseme);
+  ArticulatoryRig7 get targetRig {
+    if (_isActive &&
+        !_isPaused &&
+        _clock != null &&
+        _clock!.isRunning &&
+        _timeline != null) {
+      return coarticulateTimelineRig(
+        timeline: _timeline!,
+        queryMs: _clock!.effectiveQueryPositionMs,
+        acousticEnergy: _sampleAcousticEnergy(_clock!.effectivePositionMs),
+      );
+    }
+    return rigForViseme(currentEvent.viseme);
+  }
   String get currentSpokenText => _currentSpokenText;
   String get currentWord => _currentWord;
   int get currentPositionMs => _clock?.positionMs ?? 0;
@@ -144,6 +162,11 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
         anchors = prosodic.wordAnchors;
       }
 
+      _acousticEnvelope20ms =
+          wav != null ? _extractAcousticEnvelope20ms(wav) : null;
+      _offlineWallStopwatch
+        ..stop()
+        ..reset();
       _currentSpokenText = text.trim();
       _activateClock(
         timeline: timeline,
@@ -219,6 +242,10 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
       );
       if (prosodic.phonemes.isEmpty || !isEpochValid()) return;
 
+      _acousticEnvelope20ms = null;
+      _offlineWallStopwatch
+        ..reset()
+        ..start();
       _currentSpokenText = text.trim();
       _activateClock(
         timeline: prosodic.timeline,
@@ -228,7 +255,10 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
         visualLeadMs: 0,
         playbackSpeed: 1.0, // duration đã chia theo `speed` ở buildNaturalProsody
         configure: (clock) {
-          clock.startTimerClock(isEpochStillValid: isEpochValid);
+          clock.startTimerClock(
+            interval: const Duration(milliseconds: 16),
+            isEpochStillValid: isEpochValid,
+          );
         },
       );
     } catch (e) {
@@ -266,6 +296,13 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
       return;
     }
     _currentWord = best.word;
+    // Tự hiệu chỉnh tốc độ đồng hồ theo tốc độ đọc thực tế của giọng OS
+    // (Windows SAPI5 / Android / iOS) để các âm vị giữa hai từ không trôi lệch!
+    final wallMs = _offlineWallStopwatch.elapsedMilliseconds;
+    if (wallMs >= 160 && best.timelineStartMs >= 100) {
+      final measuredRatio = (best.timelineStartMs / wallMs).clamp(0.55, 1.85);
+      clock.playbackSpeed = 0.62 * clock.playbackSpeed + 0.38 * measuredRatio;
+    }
     clock.jumpToPositionMs(best.timelineStartMs);
   }
 
@@ -276,6 +313,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   void onPaused() {
     if (!_isActive || _isPaused) return;
     _isPaused = true;
+    _offlineWallStopwatch.stop();
     _clock?.pause();
     _currentEvent = _kSilEvent;
     notifyListeners();
@@ -284,6 +322,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   void onResumed() {
     if (!_isActive || !_isPaused) return;
     _isPaused = false;
+    _offlineWallStopwatch.start();
     _clock?.resume();
     _syncFromClock();
     notifyListeners();
@@ -294,6 +333,10 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     ++_sessionGen;
     _durationSub?.cancel();
     _durationSub = null;
+    _acousticEnvelope20ms = null;
+    _offlineWallStopwatch
+      ..stop()
+      ..reset();
     final old = _clock;
     _clock = null;
     old?.dispose();
@@ -383,6 +426,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   }) {
     _durationSub?.cancel();
     _durationSub = null;
+    _acousticEnvelope20ms = null;
     _clock?.dispose();
     _clock = null;
     _timeline = timeline;
@@ -393,6 +437,56 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     _currentEvent =
         timeline.events.isNotEmpty ? timeline.events.first : _kSilEvent;
     notifyListeners();
+  }
+
+  /// Trích xuất đường bao năng lượng RMS mỗi 20 ms (chuẩn hóa 0..1 theo đỉnh
+  /// phân vị cao của câu nói) từ file PCM `.wav` (VieNeu / Piper).
+  static Float32List? _extractAcousticEnvelope20ms(DecodedWavPcm wav) {
+    final samples = wav.samples;
+    if (samples.isEmpty || wav.sampleRate <= 0) return null;
+    final winSamples = math.max(1, (wav.sampleRate * 20) ~/ 1000);
+    final frameCount = (samples.length + winSamples - 1) ~/ winSamples;
+    if (frameCount <= 0) return null;
+
+    final rawRms = Float32List(frameCount);
+    final sorted = <double>[];
+    for (var f = 0; f < frameCount; f++) {
+      final start = f * winSamples;
+      final end = math.min(samples.length, start + winSamples);
+      var sumSq = 0.0;
+      for (var i = start; i < end; i++) {
+        final v = samples[i];
+        sumSq += v * v;
+      }
+      final rms = math.sqrt(sumSq / math.max(1, end - start));
+      rawRms[f] = rms;
+      if (rms > 0.004) sorted.add(rms);
+    }
+
+    final refPeak = sorted.isEmpty
+        ? 0.12
+        : (() {
+            sorted.sort();
+            return math.max(0.02, sorted[(sorted.length * 92) ~/ 100]);
+          })();
+
+    final out = Float32List(frameCount);
+    for (var f = 0; f < frameCount; f++) {
+      // Nén động nhẹ căn bậc hai để âm nhỏ vẫn có chuyển động môi tinh tế.
+      final norm = (rawRms[f] / refPeak).clamp(0.0, 1.25);
+      out[f] = math.sqrt(norm / 1.25).clamp(0.0, 1.0);
+    }
+    return out;
+  }
+
+  double? _sampleAcousticEnergy(int positionMs) {
+    final env = _acousticEnvelope20ms;
+    if (env == null || env.isEmpty || positionMs < 0) return null;
+    final exactIdx = positionMs / 20.0;
+    final i0 = exactIdx.floor().clamp(0, env.length - 1);
+    final i1 = (i0 + 1).clamp(0, env.length - 1);
+    final frac = (exactIdx - i0).clamp(0.0, 1.0);
+    return env[i0] + (env[i1] - env[i0]) * frac;
   }
 
   @override

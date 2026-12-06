@@ -264,8 +264,9 @@ void main() {
       expect('fadeKnownWords: fadeKnownWords,'.allMatches(reader).length,
           greaterThanOrEqualTo(4));
       // Barrier ở vòng chunk (F9 (#21) gộp karaoke + đọc trọn chunk vào
-      // CÙNG một lệnh speak và một barrier) và ở vòng ôn từ khó.
-      expect('await _tts.awaitLineFinished()'.allMatches(reader).length,
+      // CÙNG một lệnh speak và một barrier — F9.1: barrier nằm trong
+      // Future.any với mốc tiến trình) và ở vòng ôn từ khó.
+      expect('_tts.awaitLineFinished()'.allMatches(reader).length,
           greaterThanOrEqualTo(2));
       // Barrier công khai trên TtsService (reader không gọi hàm private).
       final tts = File('lib/features/tts/tts_service.dart').readAsStringSync();

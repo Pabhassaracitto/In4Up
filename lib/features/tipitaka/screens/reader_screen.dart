@@ -1709,35 +1709,56 @@ class _TipitakaReaderScreenState extends State<TipitakaReaderScreen> {
           return;
         }
         StreamSubscription<double>? progressSub;
+        Completer<void>? progressDone;
         if (wordByWord && _tts.playbackHasTimeline) {
           // Speak trả về khi âm mới BẮT ĐẦU (play() bất đồng bộ) — subscribe
           // ngay, event đầu tiên đã là vị trí hiện tại của chunk NÀY.
-          progressSub = _tts.playbackProgress.listen((progress) {
-            if (!mounted ||
-                generation != _globalTtsGeneration ||
-                _speakingSegmentId != segment.id) {
-              return;
-            }
-            final index = karaokeClusterForProgress(progress, clusters);
-            final current = _karaoke;
-            if (current == null || current.activeIndex == index) return;
-            setState(() {
-              _karaoke = TipitakaKaraoke(
-                clusters: current.clusters,
-                activeIndex: index,
-                isPali: current.isPali,
-                languageCode: current.languageCode,
-              );
-            });
-          });
+          progressDone = Completer<void>();
+          progressSub = _tts.playbackProgress.listen(
+            (progress) {
+              final done = progressDone;
+              if (progress >= 0.995 && done != null && !done.isCompleted) {
+                // F9.1 — gần hết chunk ⇒ chốt "xong" thứ hai, phòng
+                // awaitLineFinished không thấy completed (backend không
+                // kịp báo) khiến reader treo ở cuối đoạn.
+                done.complete();
+              }
+              if (!mounted ||
+                  generation != _globalTtsGeneration ||
+                  _speakingSegmentId != segment.id) {
+                return;
+              }
+              final index = karaokeClusterForProgress(progress, clusters);
+              final current = _karaoke;
+              if (current == null || current.activeIndex == index) return;
+              setState(() {
+                _karaoke = TipitakaKaraoke(
+                  clusters: current.clusters,
+                  activeIndex: index,
+                  isPali: current.isPali,
+                  languageCode: current.languageCode,
+                );
+              });
+            },
+            // F9.1 — nuốt lỗi stream (lifecycle positionStream/…) — một lỗi
+            // không được làm chết vòng lặp chuyển đoạn.
+            onError: (Object _) {},
+            cancelOnError: false,
+          );
         }
         try {
           // TPI-LEARN-002 F8 — barrier: chờ chunk này hết hẳn rồi mới chunk
           // kế (Pāli → bản dịch → EN) — nếu không bị cắt giữa chừng,
-          // "chưa đọc hết đoạn đã nhảy sang câu khác".
-          await _tts.awaitLineFinished();
+          // "chưa đọc hết đoạn đã nhảy sang câu khác". F9.1: race với mốc
+          // tiến trình ≥0.995 — lần nào tới trước cũng coi là chunk xong.
+          final waits = <Future<void>>[_tts.awaitLineFinished()];
+          final doneWait = progressDone;
+          if (doneWait != null) waits.add(doneWait.future);
+          await Future.any(waits);
         } finally {
-          await progressSub?.cancel();
+          // F9.1 — KHÔNG await cancel(): cancel generator chỉ được tối đa
+          // ~120 ms (poll) và tuyệt đối không được chặn vòng chuyển đoạn.
+          unawaited(progressSub?.cancel());
         }
       }
       if (generation != _globalTtsGeneration) return;

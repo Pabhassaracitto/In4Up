@@ -231,7 +231,7 @@
     ],
     "features/youtube/widgets/yt_lexa_chat_tab.dart": [
       "The user is watching this YouTube video:",
-      "You are Lexa, an offline language-learning assistant inside the In4Up app."
+      "You are Sara, the language-learning assistant inside the In4Up app."
     ],
     "features/translation/engines/deeplx_engine.dart": [
       "Content-Type",

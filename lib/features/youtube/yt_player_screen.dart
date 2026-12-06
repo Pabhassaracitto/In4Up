@@ -43,10 +43,11 @@ import 'services/yt_read_aloud_sequence.dart';
 import 'services/yt_sentence_segmenter.dart';
 import 'services/yt_word_state_store.dart';
 import 'services/yt_service.dart';
-import 'widgets/yt_lexa_chat_tab.dart';
+import 'widgets/yt_sara_chat_tab.dart';
 import 'widgets/yt_media_library_sheet.dart';
 import 'widgets/yt_read_aloud_sheet.dart';
 import 'widgets/yt_subtitle_settings_sheet.dart';
+import 'widgets/yt_labelled_switch.dart';
 import 'widgets/yt_word_panel.dart';
 import 'youtube_explorer_screen.dart';
 import '../../core/theme/tab_palette.dart';
@@ -175,6 +176,23 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
 
   /// (IN4-78) 0 = wrapper GitHub Pages, 1 = seed→embed trực tiếp.
   int _attempt = 0;
+
+  /// YT-153-AUTORETRY — số lần đã tự thử lại (không tính lần đầu).
+  int _autoRetries = 0;
+
+  /// Chờ giữa các lần tự thử: 1.2s rồi 3s. Đo từ phản hồi người dùng
+  /// ("ấn thử lại thì vô được") — YouTube cần một nhịp để gán cấu hình
+  /// phiên, nên chờ quá ngắn thì hỏng lại, chờ quá lâu thì người dùng
+  /// tưởng app treo.
+  static const List<Duration> _kAutoRetryDelays = [
+    Duration(milliseconds: 1200),
+    Duration(seconds: 3),
+  ];
+  static const int _kMaxAutoRetries = 2;
+
+  /// Đang tự thử lại (ẩn sau một dòng trạng thái nhỏ, không phải màn lỗi).
+  bool _retryingQuietly = false;
+  Timer? _autoRetryTimer;
   bool _pageFinished = false;
   bool _gotReady = false;
   bool _embedRequested = false;
@@ -269,7 +287,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
   /// Chế độ `Làm mờ bản dịch`: người dùng bấm để hiện tạm rồi mờ lại.
   bool _translationRevealed = false;
 
-  /// Từ người dùng vừa mở bảng tra (làm ngữ cảnh cho tab Lexa).
+  /// Từ người dùng vừa mở bảng tra (làm ngữ cảnh cho tab Sara).
   String? _selectedWord;
 
   @override
@@ -511,6 +529,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
 
   @override
   void dispose() {
+    _autoRetryTimer?.cancel();
     YtWordStateStore.instance.removeListener(_onWordStatesChanged);
     _timer?.cancel();
     _errWatchdog?.cancel();
@@ -637,15 +656,44 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
   /// còn attempt thì fallback; hết thì overlay + "Mở ngoài".
   void _onPlayerError(String code) {
     if (!mounted) return;
-    debugPrint('[in4up-yt] player error code=$code attempt=$_attempt (IN4-78)');
+    debugPrint('[in4up-yt] player error code=$code attempt=$_attempt '
+        'autoRetries=$_autoRetries (IN4-78)');
     if (_attempt == 0 && !_kNoFallbackCodes.contains(code)) {
       _fallbackToDirect();
       return;
     }
+
+    // YT-153-AUTORETRY (audit v1.37.0) — người dùng báo: "ấn thử lại thì lại
+    // vô được". Tức là lỗi này PHẦN LỚN là tạm thời (YouTube chưa kịp gán
+    // cấu hình cho phiên nhúng), và lần thử sau thành công. Bắt người dùng
+    // tự bấm là để họ nhìn thấy chữ "lỗi" rồi tưởng app hỏng — đúng cái
+    // người dùng mô tả: "nghĩ lỗi xong tắt luôn thì rất tiếc".
+    //
+    // Nên tự thử lại 2 lần với khoảng chờ tăng dần, KHÔNG hiện gì trên màn
+    // trong lúc đó (chỉ một dòng trạng thái nhỏ). Chỉ hiện overlay khi đã
+    // cạn lượt thật.
+    if (_autoRetries < _kMaxAutoRetries) {
+      _autoRetries++;
+      final delay = _kAutoRetryDelays[_autoRetries - 1];
+      debugPrint('[in4up-yt] tự thử lại #$_autoRetries sau '
+          '${delay.inMilliseconds}ms');
+      setState(() => _retryingQuietly = true);
+      _autoRetryTimer?.cancel();
+      _autoRetryTimer = Timer(delay, () {
+        if (!mounted) return;
+        setState(() => _retryingQuietly = false);
+        _reloadPlayer(keepRetryCount: true);
+      });
+      return;
+    }
+
     if (_playerError == null) {
-      setState(() => _playerError =
-          'YouTube từ chối phát video này (lỗi cấu hình trình phát, '
-          'mã $code). Bấm Thử lại, hoặc Mở ngoài để xem trong trình duyệt.');
+      setState(() {
+        _retryingQuietly = false;
+        _playerError =
+            'YouTube từ chối phát video này (lỗi cấu hình trình phát, '
+            'mã $code). Bấm Thử lại, hoặc Mở ngoài để xem trong trình duyệt.';
+      });
     }
   }
 
@@ -679,17 +727,22 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
   }
 
   /// (IN4-78) Nút "Thử lại" trên overlay: chạy lại từ đầu (wrapper).
-  void _reloadPlayer() {
+  void _reloadPlayer({bool keepRetryCount = false}) {
     debugPrint('[in4up-yt] reload player (IN4-78)');
     _errWatchdog?.cancel();
     _loadWatchdog?.cancel();
+    _autoRetryTimer?.cancel();
+    if (!keepRetryCount) _autoRetries = 0;
     _attempt = 0;
     _pageFinished = false;
     _gotReady = false;
     _embedRequested = false;
     _videoReady = false;
     _errTicks = 0;
-    setState(() => _playerError = null);
+    setState(() {
+      _playerError = null;
+      _retryingQuietly = false;
+    });
     _ytCtrl.loadRequest(Uri.parse(buildYtWrapperUrl(widget.video.id)));
     _startLoadWatchdog();
   }
@@ -1347,7 +1400,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                       ? Icons.stop_circle
                       : Icons.record_voice_over,
                   color: _readAloud?.isRunning == true
-                      ? const Color(0xFF53D6BD)
+                      ? AppColors.jade
                       : Colors.white70,
                   size: 20,
                 ),
@@ -1427,7 +1480,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                       ? Icons.stop_circle
                       : Icons.record_voice_over,
                   color: _readAloud?.isRunning == true
-                      ? const Color(0xFF53D6BD)
+                      ? AppColors.jade
                       : Colors.white70,
                   size: 18,
                 ),
@@ -1510,6 +1563,29 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               ),
             ),
           ),
+        // YT-153-AUTORETRY — trong lúc tự thử lại, chỉ một dòng nhỏ nói
+        // "đang kết nối lại", KHÔNG phải màn lỗi đỏ. Người dùng thấy app
+        // đang làm việc, không phải app hỏng.
+        if (_retryingQuietly && _playerError == null)
+          Container(
+            color: const Color(0x99000000),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  context.uiText('Đang kết nối lại…'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
         // (IN4-78) Không để màn lỗi YouTube chết im lặng: overlay + Thử lại.
         if (_playerError != null)
           Container(
@@ -1532,7 +1608,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                   children: [
                     FilledButton(
                       onPressed: _reloadPlayer,
-                      child: const Text('Thử lại'),
+                      child: Text(context.uiText('Thử lại')),
                     ),
                     const SizedBox(width: 10),
                     OutlinedButton(
@@ -1540,7 +1616,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
                       ),
-                      child: const Text('Mở ngoài'),
+                      child: Text(context.uiText('Mở ngoài')),
                     ),
                   ],
                 ),
@@ -1619,7 +1695,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                 icon: Icons.palette_outlined,
                 label: _paintTrayOpen ? 'Đóng khay màu' : 'Khay màu',
                 color: _paintTrayOpen
-                    ? const Color(0xFF53D6BD)
+                    ? AppColors.jade
                     : AppColors.categoryPhoneme,
                 active: _paintTrayOpen,
                 onTap: () => setState(() {
@@ -1737,7 +1813,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
       decoration: BoxDecoration(
         color: const Color(0xFF161B22),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF53D6BD).withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.jade.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1980,7 +2056,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
   /// và tab Giải thích & Ngữ pháp.
   ///
   /// Vẫn **pause video** khi mở (giữ nguyên hành vi cũ) và ghi nhớ từ đang mở
-  /// để tab Lexa dùng làm ngữ cảnh.
+  /// để tab Sara dùng làm ngữ cảnh.
   /// YT-BATCH-LINE-001 (#5 owner: "nút Học cả câu nhấn vô chưa có phản hồi")
   ///
   /// Ba nguyên nhân, sửa cả ba:
@@ -2266,18 +2342,18 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
         _buildTranscriptTab(),
         _buildWordTab(),
         _buildPrepareTab(),
-        _buildLexaTab(),
+        _buildSaraTab(),
       ],
     );
   }
 
-  /// YT-LR-002 (IN4-87) — tab `Lexa AI Chat`: hỏi đáp về từ vựng / cấu trúc
+  /// YT-LR-002 (IN4-87) — tab `Sara AI Chat`: hỏi đáp về từ vựng / cấu trúc
   /// câu / ngữ pháp của video đang xem. Local-first, không gọi server.
-  Widget _buildLexaTab() {
+  Widget _buildSaraTab() {
     final sentence = _lines.isEmpty
         ? null
         : _lines[_currentLineIdx.clamp(0, _lines.length - 1)].text;
-    return YtLexaChatTab(
+    return YtSaraChatTab(
       videoTitle: widget.video.title,
       videoId: widget.video.id,
       currentSentence: sentence,
@@ -2879,7 +2955,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
               child: Text(
                 context.uiText('Xem trong Thư viện đã tải'),
                 style: const TextStyle(
-                    fontSize: 11, color: Color(0xFF53D6BD)),
+                    fontSize: 11, color: AppColors.jade),
               ),
             ),
           ],
@@ -2919,7 +2995,13 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
       onChanged: _preparing ? null : onChanged,
       contentPadding: EdgeInsets.zero,
       dense: true,
-      activeColor: const Color(0xFF53D6BD),
+      // YT-SWITCH-01 — `activeColor` chỉ đổi NÚM, rãnh vẫn pha 32% alpha
+      // nên chỉ khác rãnh tắt 1.27× (dưới ngưỡng 3:1 ⇒ mắt không thấy).
+      // Tô rãnh ĐẶC khi bật: 5.07× — đọc được bằng mắt và bằng máy đo.
+      activeTrackColor: AppColors.jade,
+      activeColor: Colors.white,
+      inactiveTrackColor: YtLabelledSwitch.trackWhenOff,
+      inactiveThumbColor: AppColors.textMuted,
       secondary: Icon(icon, size: 18, color: Colors.grey[400]),
       title: Text(label,
           style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
@@ -3101,7 +3183,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                   padding: EdgeInsets.zero,
                   iconSize: 18,
                   color: _tsPaintOpen
-                      ? const Color(0xFF53D6BD)
+                      ? AppColors.jade
                       : Colors.grey,
                   icon: const Icon(Icons.palette_outlined),
                   tooltip: _tsPaintOpen
@@ -3113,13 +3195,14 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                   }),
                 ),
               ),
-              SizedBox(
-                height: 26,
-                child: Switch(
-                  value: follow,
-                  activeColor: TabPalette.forMode(TabPalette.listen, 2),
-                  onChanged: _onAutoFollowChanged,
-                ),
+              // YT-SWITCH-01: thay `Switch(activeColor:)` bằng widget có
+              // rãnh đặc + chữ «Bật/Tắt». Công tắc này điều khiển việc chữ
+              // tự chạy theo lời — người dùng PHẢI biết nó đang bật hay
+              // không, nếu không họ ngồi chờ một tính năng đang tắt.
+              YtLabelledSwitch(
+                value: follow,
+                onChanged: _onAutoFollowChanged,
+                accent: AppColors.jade,
               ),
             ],
           ),
@@ -3252,7 +3335,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
         color: const Color(0xFF161B22),
         borderRadius: BorderRadius.circular(10),
         border:
-            Border.all(color: const Color(0xFF53D6BD).withValues(alpha: 0.3)),
+            Border.all(color: AppColors.jade.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

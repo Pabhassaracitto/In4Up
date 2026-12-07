@@ -274,7 +274,8 @@ bool _sameProviders(List<AiProviderConfig> a, List<AiProviderConfig> b) {
         other.sttModel != p.sttModel ||
         other.ttsModel != p.ttsModel ||
         other.enabled != p.enabled ||
-        other.isShared != p.isShared) {
+        other.isShared != p.isShared ||
+        other.authMode != p.authMode) {
       return false;
     }
   }

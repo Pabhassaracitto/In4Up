@@ -47,6 +47,17 @@ enum AiRouteMode {
   offlineOnly,
 }
 
+/// Cách xác thực tới provider — AI-BYOK-001 (2026-12-07).
+enum AiProviderAuthMode {
+  /// BYOK: key API tĩnh do user nhập, gửi thẳng `Authorization: Bearer <key>`.
+  apiKey,
+
+  /// Kho API dùng chung qua relay của owner: client dùng **ID token Firebase
+  /// của chính mình** để chứng minh danh tính với relay; key thật của admin
+  /// nằm trong Secret Manager phía server và KHÔNG BAO GIỜ xuống máy client.
+  firebaseIdToken,
+}
+
 /// 1 nhà cung cấp AI — cloud (Groq/Gemini/OpenAI/OpenRouter…) hoặc
 /// server nhà (Ollama/LM Studio/llama-server/Speaches/Kokoro…).
 ///
@@ -78,6 +89,11 @@ class AiProviderConfig {
   /// (`resolveProvider`), còn provider shared làm lớp DỰ PHÒNG cuối.
   final bool isShared;
 
+  /// AI-BYOK-001 — cách xác thực. Mặc định [AiProviderAuthMode.apiKey] (BYOK).
+  /// Provider dùng chung (qua relay của owner) dùng
+  /// [AiProviderAuthMode.firebaseIdToken] ⇒ KHÔNG có key API trong config.
+  final AiProviderAuthMode authMode;
+
   const AiProviderConfig({
     required this.id,
     required this.label,
@@ -89,6 +105,7 @@ class AiProviderConfig {
     this.ttsModel,
     this.enabled = true,
     this.isShared = false,
+    this.authMode = AiProviderAuthMode.apiKey,
   });
 
   AiProviderConfig copyWith({
@@ -106,6 +123,7 @@ class AiProviderConfig {
     bool clearTtsModel = false,
     bool? enabled,
     bool? isShared,
+    AiProviderAuthMode? authMode,
   }) {
     return AiProviderConfig(
       id: id,
@@ -120,6 +138,7 @@ class AiProviderConfig {
       ttsModel: clearTtsModel ? null : (ttsModel ?? this.ttsModel),
       enabled: enabled ?? this.enabled,
       isShared: isShared ?? this.isShared,
+      authMode: authMode ?? this.authMode,
     );
   }
 
@@ -134,6 +153,7 @@ class AiProviderConfig {
         if (ttsModel != null) 'ttsModel': ttsModel,
         'enabled': enabled,
         if (isShared) 'isShared': true,
+        if (authMode != AiProviderAuthMode.apiKey) 'authMode': authMode.name,
       };
 
   static AiProviderConfig fromJson(Map<String, dynamic> json) {
@@ -148,7 +168,16 @@ class AiProviderConfig {
       ttsModel: json['ttsModel'] as String?,
       enabled: json['enabled'] as bool? ?? true,
       isShared: json['isShared'] as bool? ?? false,
+      authMode: _authModeFromJson(json['authMode']),
     );
+  }
+
+  static AiProviderAuthMode _authModeFromJson(Object? raw) {
+    if (raw is! String) return AiProviderAuthMode.apiKey;
+    for (final mode in AiProviderAuthMode.values) {
+      if (mode.name == raw) return mode;
+    }
+    return AiProviderAuthMode.apiKey;
   }
 
   /// Model THẬT sẽ dùng khi dịch: `translationModel` nếu có, ngược lại

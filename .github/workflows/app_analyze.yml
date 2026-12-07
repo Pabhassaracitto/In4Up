@@ -828,6 +828,40 @@ jobs:
           path: api_settings_test.log
           if-no-files-found: ignore
 
+      # AI-BYOK-001 (owner 2026-12-07): dẫn đường lấy API key + failover theo
+      # hạn mức (429 ⇒ nghỉ 5' + tự chuyển provider kế) + kho API dùng chung
+      # qua relay của owner (KHÔNG phát tán key của admin). Test thuần —
+      # không mạng, không plugin, không Firebase ⇒ chạy được trên CI.
+      - name: "AI-BYOK-001 — preset lấy key + quota failover + kho dùng chung"
+        id: ai-byok-tests
+        if: always() && steps.analyze.outcome != 'cancelled'
+        run: |-
+          set +e
+          files="test/ai_byok_presets_test.dart \
+            test/ai_provider_quota_failover_test.dart \
+            test/ai_shared_key_pool_test.dart \
+            test/ai_identity_token_test.dart"
+          run=""
+          for f in $files; do
+            if [ -f "$f" ]; then run="$run $f"; fi
+          done
+          if [ -z "$run" ]; then
+            echo "Không có test AI-BYOK-001 trên nhánh này — bỏ qua."
+            exit 0
+          fi
+          flutter test $run > ai_byok_test.log 2>&1
+          code=$?
+          cat ai_byok_test.log
+          exit $code
+
+      - name: Upload AI-BYOK-001 test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-ai-byok-test-log
+          path: ai_byok_test.log
+          if-no-files-found: ignore
+
       # HYMT-003/004 (2026-11-06): Hy-MT trả rỗng / không load được đã lọt qua
       # vì KHÔNG workflow nào chạy test Hy-MT. Bước này là máy bắt cho 3 lỗi
       # đã sửa: khung lượt <｜hy_User｜>/<｜hy_Assistant｜> (prompt), chẩn đoán

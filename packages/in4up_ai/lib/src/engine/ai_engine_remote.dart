@@ -38,6 +38,10 @@ class AiEngineRemote implements AiEngine {
     _client = OpenAiCompatClient(
       baseUrl: provider.baseUrl,
       apiKey: provider.apiKey,
+      // AI-BYOK-001 — kho API dùng chung qua relay của owner: dùng ID token
+      // Firebase của user thay cho key tĩnh (key thật nằm ở server).
+      useIdentityToken:
+          provider.authMode == AiProviderAuthMode.firebaseIdToken,
       httpClient: httpClient,
     );
   }

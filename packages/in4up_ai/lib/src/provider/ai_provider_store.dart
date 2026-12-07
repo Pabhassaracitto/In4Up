@@ -381,6 +381,14 @@ class AiProviderStore extends ChangeNotifier {
   /// API có được phép dùng cho năng lực này không (mode + còn provider).
   bool apiAllowed(AiRouteCapability c) => resolveProvider(c) != null;
 
+  /// Báo UI biết trạng thái "lạnh" của provider vừa đổi (vừa 429, vừa lỗi
+  /// mạng…) — để thẻ provider hiện ngay "đang tạm nghỉ, sẽ tự chuyển sang
+  /// provider kế" thay vì im lặng (AI-BYOK-001).
+  ///
+  /// KHÔNG bump `updatedAtMs` / không đánh thức cloud sync — đây là trạng
+  /// thái runtime, không phải thay đổi cấu hình.
+  void notifyFallbackChanged() => notifyListeners();
+
   static dynamic _decodeMap(String raw) {
     return jsonDecode(raw) as Map<String, dynamic>;
   }

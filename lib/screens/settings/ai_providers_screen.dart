@@ -23,7 +23,9 @@ import 'package:in4up/core/theme/app_radius.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/services/ai_settings_cloud_sync.dart';
+import 'package:in4up/services/ai_shared_key_pool.dart';
 import 'package:in4up_ai/in4up_ai.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Preset nhà cung cấp — chỉ là gợi ý điền nhanh form (KHÔNG kèm key).
 class _Preset {
@@ -65,6 +67,30 @@ const _kPresets = <_Preset>[
     Icons.desktop_windows_rounded,
   ),
 ];
+
+/// AI-BYOK-001 — mở trang tạo API key của nhà cung cấp trong trình duyệt.
+///
+/// Trả false khi không mở được (không có trình duyệt) — UI báo cho user
+/// biết đường dẫn để tự mở, không im lặng.
+Future<bool> openAiSignupPage(BuildContext context, String url) async {
+  try {
+    final uri = Uri.parse(url);
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (ok) return true;
+  } catch (e) {
+    debugPrint('AiProvidersScreen: không mở được trang lấy key ($e)');
+  }
+  if (!context.mounted) return false;
+  // Template `{value0}` ⇒ catalog dịch được (rule #5: locale ≠ vi không được
+  // để sót tiếng Việt); URL thay sau khi dịch.
+  final message = context
+      .uiText('Không mở được trình duyệt — hãy tự mở đường dẫn này: {value0}')
+      .replaceAll('{value0}', url);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(message)),
+  );
+  return false;
+}
 
 class AiProvidersScreen extends StatefulWidget {
   const AiProvidersScreen({super.key});
@@ -202,6 +228,12 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
               _RuntimeReportSection(store: _store),
               const SizedBox(height: 20),
 
+              // ── 1b. DẪN ĐƯỜNG LẤY API KEY MIỄN PHÍ (AI-BYOK-001) ───────
+              _QuickStartSection(
+                onUsePreset: (preset) => _openForm(null, preset: preset),
+              ),
+              const SizedBox(height: 18),
+
               // ── 2. DANH SÁCH NHÀ CUNG CẤP AI ───────────────────────────
               Row(
                 children: [
@@ -324,6 +356,10 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
 
               const SizedBox(height: 18),
 
+              // ── 3b. KHO API DÙNG CHUNG QUA RELAY (AI-BYOK-001) ─────────
+              const _SharedPoolSection(),
+              const SizedBox(height: 18),
+
               // ── 4. ĐỒNG BỘ FIREBASE (Gập gọn theo Calm Bento) ──────────
               _CloudSyncSection(
                 expanded: _cloudAdvancedExpanded,
@@ -339,14 +375,16 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
     );
   }
 
-  Future<void> _openForm(AiProviderConfig? existing) async {
+  Future<void> _openForm(AiProviderConfig? existing,
+      {AiProviderPreset? preset}) async {
     final saved = await showAppGlassModalSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppSurfaceTone.modal,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTopBorder),
-      builder: (_) => _ProviderFormDialog(existing: existing),
+      builder: (_) =>
+          _ProviderFormDialog(existing: existing, preset: preset),
     );
     if (saved == true && mounted) {
       await _store.ensureLoaded();
@@ -380,6 +418,143 @@ class _AiProvidersScreenState extends State<AiProvidersScreen> {
     if (ok == true) {
       await _store.remove(config.id);
     }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// AI-BYOK-001 — "Lấy API key miễn phí": dẫn đường 3 bước, không cần mò web
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Khối "dẫn đường lấy key" — 3 hãng dễ lấy key nhất, mỗi hãng kèm:
+/// nút mở thẳng trang tạo key + hướng dẫn 3 bước ngắn + nút điền sẵn form.
+class _QuickStartSection extends StatelessWidget {
+  final ValueChanged<AiProviderPreset> onUsePreset;
+
+  const _QuickStartSection({required this.onUsePreset});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppleBentoCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.accentPrimary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.key_rounded,
+                  color: AppColors.accentPrimary,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.uiText('Lấy API key miễn phí'),
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.uiText(
+                          'Mỗi provider dưới đây có key miễn phí, không cần thẻ tín dụng. Key chỉ lưu trên máy bạn.'),
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 11.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final preset in aiProviderPresets)
+            _PresetTile(preset: preset, onUse: () => onUsePreset(preset)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 1 ô của hãng: tên + nút lấy key + 3 bước + nút dùng luôn.
+class _PresetTile extends StatelessWidget {
+  final AiProviderPreset preset;
+  final VoidCallback onUse;
+
+  const _PresetTile({required this.preset, required this.onUse});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  preset.label,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  foregroundColor: AppColors.accentRead,
+                ),
+                onPressed: () => openAiSignupPage(context, preset.signupUrl),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: Text(context.uiText('Mở trang lấy API key')),
+              ),
+            ],
+          ),
+          Text(
+            '1. ${context.uiText('Đăng nhập vào trang của nhà cung cấp')}\n'
+            '2. ${context.uiText('Bấm Create API Key (miễn phí)')}\n'
+            '3. ${context.uiText('Dán key vào ô bên dưới rồi bấm Kiểm tra kết nối')}',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11.5,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                foregroundColor: AppColors.accentPrimary,
+              ),
+              onPressed: onUse,
+              icon: const Icon(Icons.add_circle_outline, size: 16),
+              label: Text(context.uiText('Dùng nhà cung cấp này')),
+            ),
+          ),
+          const Divider(height: 16, color: AppColors.borderSubtle),
+        ],
+      ),
+    );
   }
 }
 
@@ -464,6 +639,14 @@ class _ProviderCardState extends State<_ProviderCard> {
   bool _testing = false;
 
   AiProviderConfig get _config => widget.config;
+
+  /// Provider đang "nghỉ" (hết hạn quota 429 hoặc lỗi mạng gần đây) —
+  /// AI-BYOK-001: UI nói rõ để user không tưởng app hỏng.
+  bool get _cooling {
+    final fallback = AiProviderStore.instance.fallback;
+    return fallback.isCooling(_config.id,
+        nowMs: DateTime.now().millisecondsSinceEpoch);
+  }
 
   Widget _buildModelBadge(
     BuildContext context, {
@@ -626,6 +809,50 @@ class _ProviderCardState extends State<_ProviderCard> {
             const SizedBox(height: 10),
             Wrap(spacing: 6, runSpacing: 6, children: modelBadges),
           ],
+          // AI-BYOK-001 — provider dùng chung (kho API của admin) + trạng
+          // thái "đang tạm nghỉ" (hết hạn quota 429 / lỗi mạng).
+          if (_config.isShared) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppColors.accentRead.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.borderSubtle),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.public, size: 13, color: AppColors.accentRead),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      context.uiText('Provider dùng chung (kho API của admin)'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_cooling) ...[
+            const SizedBox(height: 8),
+            Text(
+              context.uiText(
+                  'Provider này đã hết hạn mức (429) — đang tạm nghỉ và sẽ tự chuyển sang provider kế tiếp.'),
+              style: const TextStyle(
+                color: AppColors.warning,
+                fontSize: 11.5,
+                height: 1.35,
+              ),
+            ),
+          ],
           if (_health != null) ...[
             const SizedBox(height: 10),
             Container(
@@ -741,9 +968,16 @@ class _ProviderCardState extends State<_ProviderCard> {
 
   Future<void> _testConnection() async {
     setState(() => _testing = true);
+    // AI-BYOK-001: provider dùng chung xác thực bằng ID token của user
+    // (không có key trong máy) — làm mới token trước khi gọi relay.
+    if (_config.authMode == AiProviderAuthMode.firebaseIdToken) {
+      await AiIdentityTokenStore.instance.ensureFresh();
+    }
     final client = OpenAiCompatClient(
       baseUrl: _config.baseUrl,
       apiKey: _config.apiKey,
+      useIdentityToken:
+          _config.authMode == AiProviderAuthMode.firebaseIdToken,
     );
     final health = await client.healthCheck();
     if (!mounted) return;
@@ -760,7 +994,12 @@ class _ProviderCardState extends State<_ProviderCard> {
 
 class _ProviderFormDialog extends StatefulWidget {
   final AiProviderConfig? existing;
-  const _ProviderFormDialog({this.existing});
+
+  /// AI-BYOK-001 — preset được chọn từ khối "Lấy API key miễn phí" ⇒ điền
+  /// sẵn baseUrl + model mặc định + gợi ý 3 bước + nút mở trang lấy key.
+  final AiProviderPreset? preset;
+
+  const _ProviderFormDialog({this.existing, this.preset});
 
   @override
   State<_ProviderFormDialog> createState() => _ProviderFormDialogState();
@@ -788,13 +1027,16 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _label = TextEditingController(text: e?.label ?? _kPresets.first.name);
-    _baseUrl =
-        TextEditingController(text: e?.baseUrl ?? _kPresets.first.baseUrl);
+    final preset = widget.preset;
+    _label = TextEditingController(
+        text: e?.label ?? (preset != null ? preset.label : _kPresets.first.name));
+    _baseUrl = TextEditingController(
+        text: e?.baseUrl ??
+            (preset != null ? preset.baseUrl : _kPresets.first.baseUrl));
     _apiKey = TextEditingController(text: e?.apiKey ?? '');
-    _chatModel = e?.chatModel;
+    _chatModel = e?.chatModel ?? (preset != null ? preset.defaultChatModel : null);
     _translationModel = e?.translationModel;
-    _sttModel = e?.sttModel;
+    _sttModel = e?.sttModel ?? (preset != null ? preset.defaultSttModel : null);
     _ttsModel = e?.ttsModel;
   }
 
@@ -806,9 +1048,26 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
     super.dispose();
   }
 
+  /// Preset khớp với baseUrl đang gõ (để hiện nút mở trang lấy key + cảnh
+  /// báo định dạng key đúng hãng).
+  AiProviderPreset? get _activePreset =>
+      widget.preset ?? aiProviderPresetForUrl(_baseUrl.text);
+
+  /// Key đã chuẩn hoá (bỏ khoảng trắng/dấu nháy khi dán từ điện thoại).
+  String get _normalizedKey => normalizeApiKey(_apiKey.text);
+
+  /// Vấn đề định dạng key hiện tại (null ⇒ không có vấn đề).
+  AiKeyFormatIssue? get _keyIssue {
+    final issue = classifyApiKey(_apiKey.text, preset: _activePreset);
+    if (issue == AiKeyFormatIssue.ok || issue == AiKeyFormatIssue.empty) {
+      return null;
+    }
+    return issue;
+  }
+
   OpenAiCompatClient _clientFromFields() => OpenAiCompatClient(
         baseUrl: _baseUrl.text,
-        apiKey: _apiKey.text.isEmpty ? null : _apiKey.text,
+        apiKey: _normalizedKey.isEmpty ? null : _normalizedKey,
       );
 
   void _applyPreset(_Preset p) {
@@ -996,6 +1255,45 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
                                 ),
                               ),
                             ),
+                            // AI-BYOK-001 — nút mở thẳng trang tạo key + cảnh
+                            // báo nhận diện key sai định dạng (dán nhầm URL,
+                            // sai tiền tố hãng).
+                            if (_activePreset != null) ...[
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: () => openAiSignupPage(
+                                      context, _activePreset!.signupUrl),
+                                  icon: const Icon(Icons.open_in_new, size: 16),
+                                  label: Text(context.uiText('Mở trang lấy API key')),
+                                ),
+                              ),
+                            ],
+                            if (_keyIssue != null) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.warning_amber_rounded,
+                                      size: 15, color: AppColors.warning),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      _keyIssue == AiKeyFormatIssue.looksLikeUrl
+                                          ? context.uiText(
+                                              'Bạn đã dán đường dẫn web thay vì API key.')
+                                          : context.uiText(
+                                              'Định dạng key không khớp với nhà cung cấp đã chọn — hãy kiểm tra lại key vừa dán.'),
+                                      style: const TextStyle(
+                                          color: AppColors.warning,
+                                          fontSize: 11.5,
+                                          height: 1.35),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                             if (_isBuiltinOpenRouterWithoutKey) ...[
                               const SizedBox(height: 8),
                               Container(
@@ -1261,16 +1559,24 @@ class _ProviderFormDialogState extends State<_ProviderFormDialog> {
       return;
     }
     final existing = widget.existing;
+    final key = _normalizedKey;
     final config = AiProviderConfig(
       id: existing?.id ?? 'provider-${DateTime.now().microsecondsSinceEpoch}',
       label: label,
       baseUrl: baseUrl,
-      apiKey: _apiKey.text.isEmpty ? null : _apiKey.text,
+      // AI-BYOK-001: lưu key ĐÃ CHUẨN HOÁ (bỏ khoảng trắng/dấu nháy khi
+      // dán từ điện thoại) — key thô gây lỗi 401 khó hiểu.
+      apiKey: key.isEmpty ? null : key,
       chatModel: _chatModel,
       translationModel: _translationModel,
       sttModel: _sttModel,
       ttsModel: _ttsModel,
       enabled: existing?.enabled ?? true,
+      isShared: existing?.isShared ?? false,
+      // AI-BYOK-001: provider dùng chung xác thực bằng ID token (không có
+      // key trong máy) — phải giữ nguyên khi sửa cấu hình, nếu không sẽ
+      // biến thành provider BYOK với key rỗng ⇒ gọi relay không xác thực được.
+      authMode: existing?.authMode ?? AiProviderAuthMode.apiKey,
     );
     AiProviderStore.instance.upsert(config);
     Navigator.pop(context, true);
@@ -1742,6 +2048,351 @@ String _localEngineLabelOf(BuildContext context, AiLocalEngineHint hint) {
       return context.uiText('Whisper / sherpa (Parakeet) trên máy');
     case AiLocalEngineHint.deviceTts:
       return context.uiText('TTS trên máy (Piper / Edge / Zalo / FPT…)');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// AI-BYOK-001 — Kho API dùng chung (admin phát hành MÔ TẢ, mọi tài khoản
+// dùng qua relay của owner — key thật KHÔNG bao giờ rời máy chủ)
+// ═══════════════════════════════════════════════════════════════════════════
+
+class _SharedPoolSection extends StatefulWidget {
+  const _SharedPoolSection();
+
+  @override
+  State<_SharedPoolSection> createState() => _SharedPoolSectionState();
+}
+
+class _SharedPoolSectionState extends State<_SharedPoolSection> {
+  final _pool = AiSharedKeyPool.instance;
+  final _store = AiProviderStore.instance;
+
+  final _relay = TextEditingController();
+  final _model = TextEditingController();
+  final _label = TextEditingController();
+
+  bool _busy = false;
+  int _ttlSeconds = 7 * 24 * 3600;
+
+  @override
+  void initState() {
+    super.initState();
+    _pool.addListener(_onPoolChanged);
+    _relay.text = defaultAiSharedRelayUrl;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _pool.removeListener(_onPoolChanged);
+    _relay.dispose();
+    _model.dispose();
+    _label.dispose();
+    super.dispose();
+  }
+
+  void _onPoolChanged() {
+    if (!mounted) return;
+    final current = _pool.current;
+    // Điền sẵn từ bản đang chia sẻ (admin sửa lại cho nhanh).
+    if (current != null) {
+      if (_relay.text.trim().isEmpty) _relay.text = current.relayBaseUrl;
+      if (_model.text.trim().isEmpty &&
+          (current.chatModel ?? '').isNotEmpty) {
+        _model.text = current.chatModel!;
+      }
+    }
+    setState(() {});
+  }
+
+  Future<void> _load() async {
+    if (!_pool.isSignedIn) return;
+    await _pool.fetch();
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _applyShared() async {
+    setState(() => _busy = true);
+    final ok = await _pool.applyToDevice();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _toast(ok
+        ? context.uiText('Đã thêm provider dùng chung vào máy này.')
+        : context.uiText('Không thể dùng provider dùng chung lúc này.'));
+  }
+
+  Future<void> _removeShared() async {
+    setState(() => _busy = true);
+    await _pool.removeFromDevice();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _toast(context.uiText('Đã gỡ provider dùng chung khỏi máy này.'));
+  }
+
+  Future<void> _publish() async {
+    final relay = _relay.text.trim();
+    final model = _model.text.trim();
+    final label = _label.text.trim().isEmpty
+        ? context.uiText('API dùng chung')
+        : _label.text.trim();
+    setState(() => _busy = true);
+    final ok = await _pool.publish(
+      AiSharedProvider(
+        label: label,
+        relayBaseUrl: relay,
+        chatModel: model,
+      ),
+      ttl: _ttlSeconds == 0 ? null : Duration(seconds: _ttlSeconds),
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _toast(ok
+        ? context.uiText('Đã chia sẻ provider cho toàn bộ tài khoản.')
+        : context.uiText(
+            'Không chia sẻ được — kiểm tra quyền admin và kết nối.'));
+  }
+
+  Future<void> _revoke() async {
+    setState(() => _busy = true);
+    final ok = await _pool.revoke();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _toast(ok
+        ? context.uiText('Đã thu hồi bản chia sẻ.')
+        : context.uiText(
+            'Không thu hồi được — kiểm tra quyền admin và kết nối.'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shared = _pool.current;
+    final localHasShared = _store.byId(kAiSharedProviderId) != null;
+
+    return AppleBentoCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.accentRead.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.public,
+                  color: AppColors.accentRead,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  context.uiText('Kho API dùng chung'),
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (_pool.isLoading)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    foregroundColor: AppColors.textSecondary,
+                  ),
+                  onPressed: _busy ? null : _load,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: Text(context.uiText('Tải kho API dùng chung')),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (!_pool.isSignedIn)
+            Text(
+              context.uiText(
+                  'Đăng nhập để dùng API dùng chung do quản trị viên cung cấp.'),
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            )
+          else if (shared == null)
+            Text(
+              context.uiText(
+                  'Chưa có API nào được chia sẻ cho tài khoản khác.'),
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            )
+          else ...[
+            Text(
+              shared.label,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              shared.relayBaseUrl,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11.5,
+              ),
+            ),
+            if (shared.chatModel != null)
+              Text(
+                shared.chatModel!,
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 11.5,
+                ),
+              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: _busy || localHasShared ? null : _applyShared,
+                  icon: const Icon(Icons.download_outlined, size: 16),
+                  label: Text(context.uiText('Dùng ngay')),
+                ),
+                const SizedBox(width: 8),
+                if (localHasShared)
+                  TextButton.icon(
+                    onPressed: _busy ? null : _removeShared,
+                    icon: const Icon(Icons.delete_outline, size: 16),
+                    label: Text(context.uiText('Gỡ khỏi máy này')),
+                  ),
+              ],
+            ),
+          ],
+          // ── Phần admin ────────────────────────────────────────────────
+          if (_pool.isAdmin) ...[
+            const Divider(height: 24, color: AppColors.borderSubtle),
+            Text(
+              context.uiText('Chia sẻ API của tôi cho mọi tài khoản'),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              context.uiText(
+                  'Key của bạn KHÔNG được gửi cho máy khác: mỗi tài khoản gọi relay (proxy) của bạn bằng ID token của chính họ, relay mới thêm key và áp hạn mức.'),
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 11.5,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _relay,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: context.uiText('Địa chỉ relay (proxy) của bạn'),
+                hintText: 'https://...cloudfunctions.net/aiSharedRelay',
+                border: OutlineInputBorder(
+                  borderRadius: AppRadius.controlBorder,
+                ),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _model,
+              decoration: InputDecoration(
+                labelText: context.uiText('Model dùng chung'),
+                hintText: 'openrouter/free',
+                border: OutlineInputBorder(
+                  borderRadius: AppRadius.controlBorder,
+                ),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _label,
+              decoration: InputDecoration(
+                labelText: context.uiText('Tên hiển thị cho người dùng'),
+                border: OutlineInputBorder(
+                  borderRadius: AppRadius.controlBorder,
+                ),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              value: _ttlSeconds,
+              decoration: InputDecoration(
+                labelText: context.uiText('Thời hạn chia sẻ'),
+                border: OutlineInputBorder(
+                  borderRadius: AppRadius.controlBorder,
+                ),
+                isDense: true,
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: 24 * 3600,
+                  child: Text(context.uiText('1 ngày')),
+                ),
+                DropdownMenuItem(
+                  value: 7 * 24 * 3600,
+                  child: Text(context.uiText('7 ngày')),
+                ),
+                DropdownMenuItem(
+                  value: 30 * 24 * 3600,
+                  child: Text(context.uiText('30 ngày')),
+                ),
+                DropdownMenuItem(
+                  value: 0,
+                  child: Text(context.uiText('Không hạn')),
+                ),
+              ],
+              onChanged: (v) => setState(() => _ttlSeconds = v ?? _ttlSeconds),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _publish,
+                  icon: const Icon(Icons.share_outlined, size: 16),
+                  label: Text(context.uiText('Chia sẻ')),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: _busy || shared == null ? null : _revoke,
+                  icon: const Icon(Icons.undo, size: 16),
+                  label: Text(context.uiText('Thu hồi bản chia sẻ')),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

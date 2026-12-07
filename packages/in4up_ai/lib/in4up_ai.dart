@@ -57,6 +57,9 @@ export 'src/engine/ai_connectivity_routing.dart';
 // WP3 (API-004) thêm chatCompletion + OpenAiChatMessage (dịch bằng LLM).
 export 'src/provider/ai_provider_config.dart';
 export 'src/provider/ai_provider_fallback.dart';
+// AI-BYOK-001 — kho API dùng chung qua relay của owner: client dùng ID token
+// Firebase của chính mình (key thật của admin nằm ở server, không xuống máy).
+export 'src/provider/ai_identity_token.dart';
 // AI-BYOK-001 — preset dẫn đường tự lấy API key + chuẩn hoá/kiểm tra key.
 export 'src/provider/ai_provider_presets.dart';
 export 'src/provider/builtin_ai_providers.dart';

@@ -852,6 +852,16 @@ jobs:
           flutter test $run > ai_byok_test.log 2>&1
           code=$?
           cat ai_byok_test.log
+          if [ "$code" -ne 0 ]; then
+            # Surface lỗi test qua annotations (artifact log có thể không đọc
+            # được với GitHub App token) — giống các bước test khác.
+            grep -E -m 12 -A9 'EXCEPTION CAUGHT|Failed to load|Error:|\[E\]$|Expected:|Actual:' \
+              ai_byok_test.log | sed 's/%/%25/g' \
+              | awk '{printf "%s%0A", $0}' | fold -w 3500 \
+              | while IFS= read -r part || [ -n "$part" ]; do
+                echo "::error title=AI-BYOK-001 tests::$part"
+              done
+          fi
           exit $code
 
       - name: Upload AI-BYOK-001 test log

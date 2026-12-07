@@ -1,4 +1,4 @@
-# ADR-0094 — Chiến lược render linh vật: 2D mặc định + 3D on-demand phân lớp (không bundle)
+# ADR-0096 — Chiến lược render linh vật: 2D mặc định + 3D on-demand phân lớp (không bundle)
 
 - **Trạng thái:** 🔨 proposed (draft — agent lập theo chỉ thị owner 2026-12-06; chờ owner ratify)
 - **Nguồn:** owner (2026-12-06, qua agent `arena/4be98a94-in4up`); bàn luận từ so sánh

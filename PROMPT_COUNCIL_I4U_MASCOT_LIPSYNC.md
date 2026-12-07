@@ -387,7 +387,7 @@ Vòng: __ | Điểm: __/100 | Độ dài: V1:___ → Vn:___ | Mode: DEV/PROD
 ### A.7.4 Đưa vào đâu
 - Lỗi 1–3 thuộc P0 (TTS/audio lip-sync, khung 2D mesh `sara_portrait_mesh.dart`). Fix A+B+C là **additive, không phá FFI**,
   khớp ràng buộc Golden Rule #1. Cần test đo khẩu hình (sync offset / viseme confusion) như rubric TC4.
-- Lỗi 4 (ảnh gốc) liên quan trực tiếp ADR-0094 D1 (2D default giữ Lottie) — nếu nhân vật mới dùng mesh portrait,
+- Lỗi 4 (ảnh gốc) liên quan trực tiếp ADR-0096 D1 (2D default giữ Lottie) — nếu nhân vật mới dùng mesh portrait,
   vẽ ảnh gốc trung tính theo E.
 - ⚠️ Agent kia **không chạy được Flutter** (sim Python) và **chưa vẽ răng/lưỡi** ⇒ hệ số (0.30, 0.085…) là điểm khởi đầu,
   **phải chỉnh bằng mắt trên thiết bị thật** trước khi lock.

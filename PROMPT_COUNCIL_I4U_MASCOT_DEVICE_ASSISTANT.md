@@ -13,7 +13,7 @@
 > (đội hình 4 vai, V0→V4, rubric, evidence bắt buộc). Đọc file đó để biết luật chơi chi tiết.
 >
 > 📌 **Quyết định render linh vật đã lock riêng tại
-> `docs/adr/0094-linh-vat-render-2d-default-3d-ondemand.md`** (2D mặc định giữ Lottie;
+> `docs/adr/0096-linh-vat-render-2d-default-3d-ondemand.md`** (2D mặc định giữ Lottie;
 > 3D on-demand phân lớp, không bundle; Rive / TalkingHead chưa chốt). Hội đồng device-wide
 > **KHÔNG** cần quyết lại render — chỉ tập trung **Context Bus + phạm vi nền tảng + privacy**.
 

@@ -47698,5 +47698,45 @@
     "my": "ဝေါဟာရ",
     "th": "คำศัพท์",
     "ja": "語彙"
+  },
+  "Đăng nhập ngay trong app": {
+    "en": "Sign in inside the app",
+    "hi": "ऐप के अंदर ही साइन इन करें",
+    "zh": "直接在应用内登录",
+    "zh_TW": "直接在應用程式內登入",
+    "si": "යෙදුම තුළම පුරනය වන්න",
+    "my": "အက်ပ်ထဲမှာပဲ ဝင်ရောက်မည်",
+    "th": "ลงชื่อเข้าใช้ในแอปเลย",
+    "ja": "アプリ内でログイン"
+  },
+  "Chế độ tương thích đăng nhập Google": {
+    "en": "Google sign-in compatibility mode",
+    "hi": "Google साइन-इन संगतता मोड",
+    "zh": "Google 登录兼容模式",
+    "zh_TW": "Google 登入相容模式",
+    "si": "Google පුරනය ගැළපුම් ප්‍රකාරය",
+    "my": "Google ဝင်ရောက်မှု လိုက်ဖက်မုဒ်",
+    "th": "โหมดความเข้ากันได้สำหรับการลงชื่อเข้าใช้ Google",
+    "ja": "Google ログイン互換モード"
+  },
+  "Đăng nhập ngay trong app để giữ phiên trong khung đọc — tra từ điển, đọc to, lưu từ vẫn dùng được trên trang đã đăng nhập.": {
+    "en": "Sign in inside the app to keep the session in the reader — dictionary lookup, read-aloud and word saving keep working on signed-in pages.",
+    "hi": "रीडर में सत्र बनाए रखने के लिए ऐप के अंदर ही साइन इन करें — साइन-इन किए गए पेजों पर शब्दकोश, ज़ोर से पढ़ना और शब्द सहेजना काम करते रहेंगे।",
+    "zh": "直接在应用内登录，让登录状态保留在阅读器中——已登录页面上仍可查词典、朗读和保存单词。",
+    "zh_TW": "直接在應用程式內登入，讓登入狀態保留在閱讀器中——已登入頁面上仍可查字典、朗讀和儲存單字。",
+    "si": "කියවනය තුළ සැසිය තබා ගැනීමට යෙදුම තුළම පුරනය වන්න — පුරනය වූ පිටුවල ශබ්දකෝෂය, හඬ නගා කියවීම සහ වචන සුරැකීම දිගටම ක්‍රියා කරයි.",
+    "my": "စာဖတ်ကွက်ထဲတွင် ဝင်ရောက်ထားမှုကို ဆက်ထိန်းရန် အက်ပ်ထဲမှာပဲ ဝင်ရောက်ပါ — ဝင်ရောက်ထားသော စာမျက်နှာများတွင် အဘိဓာန်၊ အသံထွက်ဖတ်ခြင်းနှင့် စကားလုံးသိမ်းခြင်း ဆက်အလုပ်လုပ်မည်။",
+    "th": "ลงชื่อเข้าใช้ในแอปเพื่อเก็บเซสชันไว้ในตัวอ่าน — ค้นพจนานุกรม อ่านออกเสียง และบันทึกคำยังใช้ได้บนหน้าที่ลงชื่อเข้าใช้แล้ว",
+    "ja": "アプリ内でログインするとリーダーにセッションが保持され、ログイン後のページでも辞書・読み上げ・単語保存がそのまま使えます。"
+  },
+  "Google thường chặn đăng nhập trong ứng dụng (lỗi 403 disallowed_useragent). Bật để app tự nhận là trình duyệt Chrome trên trang đăng nhập. Trái chính sách của Google — có thể bị chặn bất cứ lúc nào.": {
+    "en": "Google often blocks sign-in inside apps (error 403 disallowed_useragent). Turn this on to make the app identify itself as the Chrome browser on sign-in pages. This goes against Google's policy — it may be blocked at any time.",
+    "hi": "Google अक्सर ऐप के अंदर साइन-इन रोक देता है (त्रुटि 403 disallowed_useragent)। इसे चालू करने पर ऐप साइन-इन पेजों पर ख़ुद को Chrome ब्राउज़र बताता है। यह Google की नीति के विरुद्ध है — इसे कभी भी रोका जा सकता है।",
+    "zh": "Google 经常阻止在应用内登录（错误 403 disallowed_useragent）。开启后，应用会在登录页面上自称为 Chrome 浏览器。这违反 Google 的政策——随时可能被阻止。",
+    "zh_TW": "Google 經常阻擋在應用程式內登入（錯誤 403 disallowed_useragent）。開啟後，應用程式會在登入頁面上自稱為 Chrome 瀏覽器。這違反 Google 的政策——隨時可能被阻擋。",
+    "si": "Google බොහෝ විට යෙදුම් තුළ පුරනය අවහිර කරයි (දෝෂය 403 disallowed_useragent). මෙය සක්‍රිය කළ විට පුරනය පිටුවලදී යෙදුම තමන් Chrome බ්‍රවුසරය ලෙස හඳුන්වයි. මෙය Google ප්‍රතිපත්තියට පටහැනියි — ඕනෑම වේලාවක අවහිර විය හැක.",
+    "my": "Google သည် အက်ပ်ထဲတွင် ဝင်ရောက်ခြင်းကို မကြာခဏ ပိတ်ဆို့သည် (အမှား 403 disallowed_useragent)။ ဖွင့်ထားပါက ဝင်ရောက်ရေး စာမျက်နှာများတွင် အက်ပ်က မိမိကိုယ်ကို Chrome ဘရောက်ဇာဟု ဖော်ပြမည်။ ၎င်းသည် Google ၏ မူဝါဒနှင့် ဆန့်ကျင်သည် — အချိန်မရွေး ပိတ်ဆို့ခံရနိုင်သည်။",
+    "th": "Google มักบล็อกการลงชื่อเข้าใช้ภายในแอป (ข้อผิดพลาด 403 disallowed_useragent) เปิดเพื่อให้แอประบุตัวเป็นเบราว์เซอร์ Chrome บนหน้าลงชื่อเข้าใช้ ซึ่งขัดต่อนโยบายของ Google — อาจถูกบล็อกได้ทุกเมื่อ",
+    "ja": "Google はアプリ内でのログインをよくブロックします（エラー 403 disallowed_useragent）。オンにすると、ログインページでアプリが Chrome ブラウザとして名乗ります。Google のポリシーに反するため、いつでもブロックされる可能性があります。"
   }
 }

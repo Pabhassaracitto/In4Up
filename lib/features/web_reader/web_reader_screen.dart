@@ -35,6 +35,8 @@ import '../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import '../web_core/linux_external_browser_screen.dart';
 import 'js/web_reader_js.dart';
 import 'services/web_auth_handoff.dart';
+import 'services/web_inapp_login.dart';
+import 'services/web_popup_bridge.dart';
 import 'services/web_bundle.dart';
 import 'services/web_bundle_server.dart';
 import 'web_reader_controller.dart';
@@ -106,7 +108,8 @@ class _EmbeddedWebReaderScreen extends StatefulWidget {
 }
 
 class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver
+    implements WebPopupHost {
   late final WebReaderController _controller;
 
   WebViewController? _mobileCtrl;
@@ -137,6 +140,9 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
     // WEB-AUTH-HANDOFF-001: nạp sẵn danh sách "luôn mở bằng trình duyệt" để
     // `onNavigationRequest` (đồng bộ) kiểm tra được ngay.
     unawaited(WebExternalSitesStore.instance.load());
+    // WEB-LOGIN-INAPP-001: cài đặt đăng nhập trong app (chế độ tương thích
+    // Google mặc định TẮT + tên miền đã chọn đăng nhập trong app).
+    unawaited(WebInAppLoginStore.instance.load());
     // WEB-AUTH-HANDOFF-002: quay về từ trình duyệt ⇒ nạp lại trang để site
     // không đứng mãi ở "Đang chuyển sang trang Google…".
     WidgetsBinding.instance.addObserver(this);
@@ -256,6 +262,10 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
         onNavigationRequest: (req) =>
             _decideNavigation(req.url, isMainFrame: req.isMainFrame),
       ));
+    // WEB-LOGIN-INAPP-001: gắn popup đăng nhập thật sau frame đầu (nhãn cần
+    // Localizations — không đọc được trong initState).
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => unawaited(_attachPopupBridge()));
 
     if (_bundleMode && _bundleServer != null) {
       final url = _bundleServer!.entryUrl(_bundleEntry ?? 'index.html');
@@ -470,6 +480,8 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
     }
     if (isMainFrame) {
       if (WebAuthHandoff.isLoginNavigation(uri)) {
+        // WEB-LOGIN-INAPP-001: người dùng đã chọn đăng nhập trong app.
+        if (_loginAllowedInApp()) return _navigateWithCompat(uri);
         unawaited(_offerAuthHandoff(uri));
         return NavigationDecision.prevent;
       }
@@ -480,7 +492,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
         unawaited(_openRememberedSite(uri));
         return NavigationDecision.prevent;
       }
-      return NavigationDecision.navigate;
+      return _navigateWithCompat(uri);
     }
     // Subframe: vẫn chặn mặc định (quảng cáo/tracker), chỉ mở cho iframe hỗ
     // trợ đăng nhập (Firebase `/__/auth/iframe`, reCAPTCHA, Google Sign-In).
@@ -521,6 +533,22 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
     if (await WebExternalSitesStore.instance.contains(uri.host)) {
       await _openRememberedSite(uri);
       return;
+    }
+    // WEB-LOGIN-INAPP-001: vào tên miền "đăng nhập trong app" (chế độ tương
+    // thích bật) ⇒ đặt UA trước khi nạp.
+    if (_inAppLoginAvailable) {
+      final store = WebInAppLoginStore.instance;
+      final want = WebInAppLogin.wantsCompat(
+        uri: uri,
+        enabled: store.compatEnabled,
+        hosts: store.hosts,
+        siteHost: _siteHost,
+      );
+      _lastMainHost = uri.host;
+      if (want != _mainCompatActive) {
+        await _switchMainCompat(want, uri);
+        return;
+      }
     }
     await _mobileCtrl?.loadRequest(uri);
     await _winCtrl?.loadRequest(uri);
@@ -594,6 +622,206 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
     );
   }
 
+  // ── WEB-LOGIN-INAPP-001: đăng nhập ngay trong khung đọc (ADR-0094) ──────
+
+  /// Định danh native của WebView Android (null ⇒ không hỗ trợ / chưa gắn).
+  int? _popupWebViewId;
+
+  /// Đã bọc WebChromeClient (popup đăng nhập thật) thành công.
+  bool _popupAttached = false;
+  bool _popupAttaching = false;
+
+  /// User-Agent mặc định của WebView — gốc để dựng UA tương thích.
+  String? _defaultUserAgent;
+
+  /// Khung chính đang dùng UA tương thích.
+  bool _mainCompatActive = false;
+
+  /// Host khung chính gần nhất (đổi UA chỉ khi VÀO / RA tên miền).
+  String? _lastMainHost;
+
+  /// Đăng nhập một lần trong app (chế độ tương thích tắt) — cho phép điều
+  /// hướng đăng nhập khung chính tới hạn này.
+  DateTime? _allowLoginUntil;
+
+  bool get _inAppLoginAvailable =>
+      Platform.isAndroid &&
+      !_bundleMode &&
+      _popupAttached &&
+      _popupWebViewId != null;
+
+  String? get _siteHost {
+    final site = Uri.tryParse(_lastSiteUrl ?? _controller.currentUrl);
+    return WebAuthHandoff.isSitePage(site) ? site!.host : null;
+  }
+
+  Future<void> _attachPopupBridge() async {
+    final ctrl = _mobileCtrl;
+    if (!mounted || ctrl == null || _popupAttached || _popupAttaching) return;
+    if (!WebPopupBridge.isSupported || _bundleMode) return;
+    final id = WebPopupBridge.webViewIdOf(ctrl);
+    if (id == null) return;
+    _popupWebViewId = id;
+    final labels = <String, String>{
+      'close': context.uiText('Đóng'),
+      'openInBrowser': context.uiText('Mở trong trình duyệt'),
+    };
+    _popupAttaching = true;
+    try {
+      if (!_mainCompatActive) {
+        _defaultUserAgent ??= await ctrl.getUserAgent().catchError((_) => null);
+      }
+      _popupAttached = await WebPopupBridge.attach(id, this, labels: labels);
+    } finally {
+      _popupAttaching = false;
+    }
+  }
+
+  bool _loginAllowedInApp() {
+    if (!_inAppLoginAvailable) return false;
+    final until = _allowLoginUntil;
+    if (until != null && DateTime.now().isBefore(until)) return true;
+    final store = WebInAppLoginStore.instance;
+    return WebInAppLogin.skipPrompt(
+      siteHost: _siteHost,
+      enabled: store.compatEnabled,
+      hosts: store.hosts,
+    );
+  }
+
+  /// Cho điều hướng khung chính đi tiếp; khi cần ĐỔI User-Agent (vào / ra tên
+  /// miền đăng nhập trong app, hoặc bước đăng nhập) thì chặn, đổi UA rồi nạp
+  /// lại đúng URL đó — UA phải đổi TRƯỚC khi request đi.
+  NavigationDecision _navigateWithCompat(Uri uri) {
+    final previousHost = _lastMainHost;
+    _lastMainHost = uri.host;
+    if (!_inAppLoginAvailable) return NavigationDecision.navigate;
+    final store = WebInAppLoginStore.instance;
+    final want = WebInAppLogin.wantsCompat(
+      uri: uri,
+      enabled: store.compatEnabled,
+      hosts: store.hosts,
+      siteHost: _siteHost,
+    );
+    if (want == _mainCompatActive) return NavigationDecision.navigate;
+    final crossing = WebAuthHandoff.isLoginNavigation(uri) ||
+        previousHost == null ||
+        WebAuthHandoff.normalizeHost(previousHost) !=
+            WebAuthHandoff.normalizeHost(uri.host);
+    if (!crossing) return NavigationDecision.navigate;
+    unawaited(_switchMainCompat(want, uri));
+    return NavigationDecision.prevent;
+  }
+
+  Future<void> _switchMainCompat(bool want, Uri target) async {
+    final id = _popupWebViewId;
+    _mainCompatActive = want;
+    if (id != null) {
+      final ua =
+          want ? WebInAppLogin.chromeLikeUserAgent(_defaultUserAgent) : null;
+      await WebPopupBridge.setMainCompat(id, ua);
+    }
+    await _mobileCtrl?.loadRequest(target);
+  }
+
+  @override
+  String? get compatUserAgent =>
+      WebInAppLogin.chromeLikeUserAgent(_defaultUserAgent);
+
+  @override
+  Future<WebPopupMode> onAuthPopup(Uri url) async {
+    if (!mounted) return WebPopupMode.cancel;
+    final store = WebInAppLoginStore.instance;
+    await store.load();
+    if (_loginAllowedInApp()) {
+      return WebInAppLogin.popupModeFor(compatEnabled: store.compatEnabled);
+    }
+    final target = WebAuthHandoff.originToReopen(
+          currentUrl: _controller.currentUrl,
+          loginUri: url,
+          lastSiteUrl: _lastSiteUrl,
+        ) ??
+        url;
+    final choice = await _showLoginSheet(
+      host: WebAuthHandoff.normalizeHost(target.host),
+      siteRequested: false,
+    );
+    if (!mounted) return WebPopupMode.cancel;
+    switch (choice) {
+      case 'inapp':
+        await _rememberInAppChoice(target.host);
+        return WebInAppLogin.popupModeFor(
+          compatEnabled: WebInAppLoginStore.instance.compatEnabled,
+        );
+      case 'open':
+      case 'always':
+        await _handoffToBrowser(target, remember: choice == 'always');
+        return WebPopupMode.browser;
+    }
+    return WebPopupMode.cancel;
+  }
+
+  @override
+  Future<void> onPopupFallback(Uri? url) async {
+    if (!mounted) return;
+    final target = WebAuthHandoff.originToReopen(
+          currentUrl: _controller.currentUrl,
+          loginUri: url ?? Uri(),
+          lastSiteUrl: _lastSiteUrl,
+        ) ??
+        url;
+    if (target == null || target.host.isEmpty) return;
+    await _handoffToBrowser(target, remember: false);
+  }
+
+  /// Ghi nhớ lựa chọn "đăng nhập trong app" cho [host].
+  ///
+  /// Chế độ tương thích BẬT ⇒ lần sau đăng nhập thẳng, không hỏi. TẮT ⇒ chỉ
+  /// cho phép lần này (Google có thể chặn — lần sau vẫn hỏi để người dùng
+  /// chọn trình duyệt hoặc bật chế độ tương thích).
+  Future<void> _rememberInAppChoice(String host) async {
+    final store = WebInAppLoginStore.instance;
+    if (store.compatEnabled && host.isNotEmpty) {
+      await store.addHost(host);
+    }
+    _allowLoginUntil = DateTime.now().add(const Duration(minutes: 3));
+  }
+
+  Future<void> _handoffToBrowser(Uri target, {required bool remember}) async {
+    final host = WebAuthHandoff.normalizeHost(target.host);
+    if (remember && host.isNotEmpty) {
+      await WebExternalSitesStore.instance.add(host);
+    }
+    if (host.isNotEmpty) await WebInAppLoginStore.instance.removeHost(host);
+    if (await _openInBrowser(target)) _reloadOnResume = true;
+  }
+
+  /// Đăng nhập trong khung đọc sau khi người dùng chọn ở sheet.
+  Future<void> _startInAppLogin(
+    Uri loginUri, {
+    required Uri siteTarget,
+    required bool siteRequested,
+  }) async {
+    await _rememberInAppChoice(siteTarget.host);
+    if (!mounted) return;
+    // Trang tự đòi rời WebView (`intent://…`): nạp lại trang site — với chế độ
+    // tương thích, site không còn thấy WebView nên đi tiếp luồng đăng nhập.
+    final target = siteRequested ? siteTarget : loginUri;
+    final store = WebInAppLoginStore.instance;
+    final want = WebInAppLogin.wantsCompat(
+      uri: target,
+      enabled: store.compatEnabled,
+      hosts: store.hosts,
+      siteHost: siteTarget.host,
+    );
+    _lastMainHost = target.host;
+    if (want != _mainCompatActive) {
+      await _switchMainCompat(want, target);
+    } else {
+      await _mobileCtrl?.loadRequest(target);
+    }
+  }
+
   /// [siteRequested]: trang tự đòi mở bằng trình duyệt (`intent://…`) — mở
   /// đúng [loginUri] trang đưa ra thay vì đoán trang gốc.
   Future<void> _offerAuthHandoff(
@@ -610,92 +838,208 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
             ) ??
             loginUri;
     final host = WebAuthHandoff.normalizeHost(target.host);
+    final choice = await _showLoginSheet(
+      host: host,
+      siteRequested: siteRequested,
+    );
+    if (!mounted) return;
+    if (choice == 'inapp') {
+      await _startInAppLogin(
+        loginUri,
+        siteTarget: target,
+        siteRequested: siteRequested,
+      );
+      return;
+    }
+    if (choice == null || choice == 'stay') {
+      // Bước đăng nhập đã bị chặn ⇒ site đang đứng ở "đang chuyển hướng".
+      // Nạp lại để người dùng dùng tiếp phần không cần đăng nhập.
+      await _recoverStuckPage();
+      return;
+    }
+    await _handoffToBrowser(target, remember: choice == 'always');
+  }
+
+  Widget _alwaysBrowserButton(
+    BuildContext sheetContext, {
+    required String host,
+    required bool outlined,
+  }) {
+    final label = Text(
+      sheetContext
+          .uiText('Luôn mở {value0} bằng trình duyệt')
+          .replaceAll('{value0}', host),
+      textAlign: TextAlign.center,
+    );
+    void onPressed() => Navigator.of(sheetContext).pop('always');
+    if (outlined) {
+      return OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+        onPressed: onPressed,
+        child: label,
+      );
+    }
+    return TextButton(
+      style: TextButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+      onPressed: onPressed,
+      child: label,
+    );
+  }
+
+  /// Sheet hỏi cách đăng nhập. Trả `inapp` / `open` / `always` / `stay`
+  /// (hoặc `null` khi đóng sheet).
+  ///
+  /// WEB-LOGIN-INAPP-001: Android có thêm "Đăng nhập ngay trong app" (giữ phiên
+  /// trong khung đọc) và công tắc "Chế độ tương thích đăng nhập Google" —
+  /// MẶC ĐỊNH TẮT, ghi rõ rủi ro, người dùng tự quyết.
+  Future<String?> _showLoginSheet({
+    required String host,
+    required bool siteRequested,
+  }) async {
+    if (_authSheetOpen || !mounted) return null;
+    final inApp = _inAppLoginAvailable;
+    final store = WebInAppLoginStore.instance;
+    await store.load();
+    if (!mounted) return null;
+    var compat = store.compatEnabled;
     _authSheetOpen = true;
-    String? choice;
     try {
-      choice = await showAppGlassModalSheet<String>(
+      return await showAppGlassModalSheet<String>(
         context: context,
         useSafeArea: true,
+        isScrollControlled: true,
         backgroundColor: AppColors.surfaceModal,
         builder: (sheetContext) => SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.lock_person_outlined,
-                        color: AppColors.accentRead, size: 24),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        siteRequested
-                            ? 'Trang muốn mở bằng trình duyệt'
-                            : 'Trang này cần đăng nhập',
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+          child: StatefulBuilder(
+            builder: (sheetContext, setSheetState) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.lock_person_outlined,
+                          color: AppColors.accentRead, size: 24),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          siteRequested
+                              ? 'Trang muốn mở bằng trình duyệt'
+                              : 'Trang này cần đăng nhập',
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    host,
+                    style: const TextStyle(
+                      color: AppColors.accentRead,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    inApp
+                        ? 'Đăng nhập ngay trong app để giữ phiên trong khung đọc — tra từ điển, đọc to, lưu từ vẫn dùng được trên trang đã đăng nhập.'
+                        : siteRequested
+                            ? 'Trang này yêu cầu mở bằng trình duyệt — thường là để đăng nhập bằng Google, việc khung đọc nhúng không làm được. Mở bằng trình duyệt trong app để tiếp tục.'
+                            : 'Google không cho đăng nhập bên trong khung đọc nhúng của ứng dụng. Hãy mở trang bằng trình duyệt trong app để đăng nhập — phiên đăng nhập được giữ cho lần sau.',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 15,
+                      height: 1.5,
+                    ),
+                  ),
+                  if (inApp) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.textPrimary.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: SwitchListTile(
+                        value: compat,
+                        activeThumbColor: AppColors.accentRead,
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 12),
+                        title: const Text(
+                          'Chế độ tương thích đăng nhập Google',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Google thường chặn đăng nhập trong ứng dụng (lỗi 403 disallowed_useragent). Bật để app tự nhận là trình duyệt Chrome trên trang đăng nhập. Trái chính sách của Google — có thể bị chặn bất cứ lúc nào.',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                        onChanged: (v) {
+                          setSheetState(() => compat = v);
+                          unawaited(store.setCompatEnabled(v));
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: AppColors.accentRead,
+                      ),
+                      onPressed: () => Navigator.of(sheetContext).pop('inapp'),
+                      icon: const Icon(Icons.login_rounded),
+                      label: const Text('Đăng nhập ngay trong app'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                      ),
+                      onPressed: () => Navigator.of(sheetContext).pop('open'),
+                      icon: const Icon(Icons.open_in_browser_rounded),
+                      label: const Text('Mở trong trình duyệt'),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: AppColors.accentRead,
+                      ),
+                      onPressed: () => Navigator.of(sheetContext).pop('open'),
+                      icon: const Icon(Icons.open_in_browser_rounded),
+                      label: const Text('Mở trong trình duyệt'),
                     ),
                   ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  host,
-                  style: const TextStyle(
-                    color: AppColors.accentRead,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                  const SizedBox(height: 8),
+                  _alwaysBrowserButton(
+                    sheetContext,
+                    host: host,
+                    outlined: !inApp,
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  siteRequested
-                      ? 'Trang này yêu cầu mở bằng trình duyệt — thường là để đăng nhập bằng Google, việc khung đọc nhúng không làm được. Mở bằng trình duyệt trong app để tiếp tục.'
-                      : 'Google không cho đăng nhập bên trong khung đọc nhúng của ứng dụng. Hãy mở trang bằng trình duyệt trong app để đăng nhập — phiên đăng nhập được giữ cho lần sau.',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 15,
-                    height: 1.5,
+                  const SizedBox(height: 4),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                    onPressed: () => Navigator.of(sheetContext).pop('stay'),
+                    child: const Text('Ở lại khung đọc'),
                   ),
-                ),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    backgroundColor: AppColors.accentRead,
-                  ),
-                  onPressed: () => Navigator.of(sheetContext).pop('open'),
-                  icon: const Icon(Icons.open_in_browser_rounded),
-                  label: const Text('Mở trong trình duyệt'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44),
-                  ),
-                  onPressed: () => Navigator.of(sheetContext).pop('always'),
-                  child: Text(
-                    sheetContext
-                        .uiText('Luôn mở {value0} bằng trình duyệt')
-                        .replaceAll('{value0}', host),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44),
-                  ),
-                  onPressed: () => Navigator.of(sheetContext).pop('stay'),
-                  child: const Text('Ở lại khung đọc'),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -703,17 +1047,6 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
     } finally {
       _authSheetOpen = false;
     }
-    if (!mounted) return;
-    if (choice == null || choice == 'stay') {
-      // Bước đăng nhập đã bị chặn ⇒ site đang đứng ở "đang chuyển hướng".
-      // Nạp lại để người dùng dùng tiếp phần không cần đăng nhập.
-      await _recoverStuckPage();
-      return;
-    }
-    if (choice == 'always' && host.isNotEmpty) {
-      await WebExternalSitesStore.instance.add(host);
-    }
-    if (await _openInBrowser(target)) _reloadOnResume = true;
   }
 
   Future<void> _runJS(String script) async {
@@ -739,6 +1072,7 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
   }
 
   Future<void> _onPageFinished(String url) async {
+    if (!_popupAttached) unawaited(_attachPopupBridge());
     final title = await _mobileCtrl
         ?.runJavaScriptReturningResult(WebReaderJS.getTitleScript)
         .then((v) => v.toString().replaceAll('"', ''))
@@ -1687,6 +2021,8 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    final popupId = _popupWebViewId;
+    if (popupId != null) WebPopupBridge.detach(popupId);
     _controller.removeListener(_onStateChanged);
     _controller.dispose();
     final server = _bundleServer;

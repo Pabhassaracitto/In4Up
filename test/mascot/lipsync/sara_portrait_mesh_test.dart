@@ -108,6 +108,40 @@ void main() {
   group('SaraPortraitMeshGeometry — lưới tách rãnh miệng 2.5D kiểu Live2D', () {
     const canvasSize = Size(288, 288);
 
+    test('dịch khóe giảm mượt ngoài miệng, không kéo mép ảnh', () {
+      for (final skin in MascotSkin.values) {
+        final left = skin.mouthLeftX;
+        final right = skin.mouthRightX;
+        double weight(double u) =>
+            SaraPortraitMeshGeometry.cornerDisplacementWeight(u, left, right);
+        expect(weight((left + right) / 2), closeTo(0, 1e-10));
+        for (final corner in [left, right]) {
+          expect(weight(corner), closeTo(1, 1e-10), reason: skin.name);
+        }
+        for (final u in [left - 0.030, right + 0.030]) {
+          expect(weight(u), inExclusiveRange(0, 1), reason: skin.name);
+        }
+        for (final u in [0.0, left - 0.072, right + 0.072, 1.0]) {
+          expect(weight(u), closeTo(0, 1e-10), reason: skin.name);
+        }
+
+        final rest = SaraPortraitMeshGeometry.build(
+          skin: skin, canvasSize: canvasSize, imageWidth: 512,
+          imageHeight: 512, rig: ArticulatoryRig7.sil,
+        );
+        final open = SaraPortraitMeshGeometry.build(
+          skin: skin, canvasSize: canvasSize, imageWidth: 512,
+          imageHeight: 512, rig: rigForViseme(VisemeId.aa),
+        );
+        for (final i in [0, open.upperLipPoints.length - 1]) {
+          expect(open.upperLipPoints[i].dy,
+              greaterThan(rest.upperLipPoints[i].dy), reason: skin.name);
+          expect((open.upperLipPoints[i] - open.lowerLipPoints[i]).distance,
+              lessThan(1e-4), reason: skin.name);
+        }
+      }
+    });
+
     test('trạng thái nghỉ (sil) khép khít 0.0 px và đúng bề rộng miệng thật cho cả 5 skin',
         () {
       for (final skin in MascotSkin.values) {

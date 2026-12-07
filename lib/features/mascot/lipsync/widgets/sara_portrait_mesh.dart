@@ -154,6 +154,18 @@ class SaraPortraitMeshGeometry {
   static const int _kVertexRows = 17;
   static const int _kStride = kCols + 1;
 
+  /// Trọng số dịch khóe: đạt 1 tại khóe, giảm mượt về 0 ngoài vùng má.
+  @visibleForTesting
+  static double cornerDisplacementWeight(double u, double left, double right) {
+    final center = (left + right) * 0.5;
+    final halfWidth = (right - left) * 0.5;
+    final t = ((u - center) / halfWidth).abs();
+    if (t <= 1.0) return math.pow(t, 3.2).toDouble();
+    // Hai cột kề khóe cách 0.030 và 0.072 trong texture chuẩn hóa.
+    final fade = ((t - 1.0) * halfWidth / 0.072).clamp(0.0, 1.0);
+    return 1.0 - fade * fade * (3.0 - 2.0 * fade);
+  }
+
   static final Uint16List _sharedIndices = _buildSharedTriangleIndices();
 
   static Uint16List _buildSharedTriangleIndices() {
@@ -326,7 +338,7 @@ class SaraPortraitMeshGeometry {
       // CÙNG LƯỢNG cả rãnh trên & rãnh dưới ⇒ khe tại khóe vẫn = 0 (không hở) nhưng
       // khóe trôi xuống theo hàm mở, đúng sinh học. cornerW=1 tại khóe, 0 tại tâm.
       // Hệ số 0.30 là điểm khởi đầu (theo phản biện); CHỈNH BẰNG MẮT trên máy thật.
-      final cornerW = math.pow(tSq, 1.6).toDouble();
+      final cornerW = cornerDisplacementWeight(u, mLeft, mRight);
       final dyCorner = apertureNorm * 0.30 * effectiveOpen * cornerW;
       final dyUpperSeam = -0.22 * apertureNorm * envUpper + dyCorner;
       final dyLowerSeam = 0.78 * apertureNorm * envLower + dyCorner;

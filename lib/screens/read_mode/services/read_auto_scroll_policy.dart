@@ -21,14 +21,24 @@ bool shouldAutoFollowPlayback({
   required bool manualScrollActive,
   required int lineIndex,
   required int lineCount,
+  bool wordLookupActive = false,
 }) {
   if (!autoSyncEnabled) return false;
   if (!isRunning) return false;
   if (singleLineMode) return false;
   if (manualScrollActive) return false;
+  if (wordLookupActive) return false;
   if (lineIndex < 0 || lineCount <= 0) return false;
   return lineIndex < lineCount;
 }
+
+/// Có đang hiển thị giao diện tra từ tại chỗ (popup từ hoặc bảng nghĩa từ)
+/// khiến vùng đọc phải đứng yên, không tự cuộn theo giọng đọc không.
+bool isWordLookupBlockingAutoScroll({
+  required bool hasFloatingMenu,
+  required bool isWordSheetOpen,
+}) =>
+    hasFloatingMenu || isWordSheetOpen;
 
 /// Khoảng thời gian nhường quyền cuộn cho người dùng sau một cú kéo tay.
 /// Đủ ngắn để bài đọc tiếp tục bám dòng, đủ dài để đọc lén vài dòng phía sau.

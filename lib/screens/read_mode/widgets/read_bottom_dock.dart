@@ -31,6 +31,7 @@ import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:in4up/core/theme/app_spacing.dart';
 import 'package:in4up/features/tts/reader_voice_preference.dart';
 import 'package:in4up/features/tts/vieneu_render/vieneu_render_screen.dart';
+import 'package:in4up/features/tts/widgets/read_quick_voice_bar.dart';
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'package:provider/provider.dart';
 
@@ -43,8 +44,11 @@ import '../controllers/read_mode_controller.dart';
 import '../services/playback_controller.dart';
 import '../services/read_text_action_runner.dart';
 import '../sheets/auto_split_sheet.dart';
+import '../sheets/read_voice_settings_page.dart';
+import '../sheets/read_word_stats_sheet.dart';
 import '../sheets/segments_list_sheet.dart';
 import 'read_display_controls.dart';
+import 'read_line_hint.dart';
 import 'read_text_action_hooks.dart';
 import 'read_top_bar.dart';
 import 'smart_playback_bar.dart';
@@ -104,7 +108,12 @@ class ReadBottomDock extends StatelessWidget {
     final playback = context.watch<PlaybackController>();
     final controller = context.watch<ReadModeController>();
     final playing = playback.isRunning || tp.isTtsActive;
-    final compactWidth = MediaQuery.sizeOf(context).width < 360;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final compactWidth = screenWidth < 360;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    // Bậc 2 (320dp + phóng chữ hệ thống > 1.2×): dời nút «Từ vựng» vào đầu
+    // ngăn ••• để chừa thêm bề ngang cho Split-Pill [▶ Đọc | ▴].
+    final collapseVocabIntoTools = screenWidth < 340 && textScale > 1.2;
     final toolsActive = (layout.toolsExpanded &&
             layout.lastPanel == ReadDockPanel.tools) ||
         showWordlistPanel;
@@ -144,28 +153,30 @@ class ReadBottomDock extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  // 1) Cụm Phát + Mở ngăn Âm thanh (Split Pill chuẩn Apple)
-                  _PlaySplitPill(
-                    playing: playing,
-                    layout: layout,
-                    compact: compactWidth,
-                    audioPanelOpen: layout.toolsExpanded &&
-                        layout.lastPanel == ReadDockPanel.audio,
-                    onExpandTap: () {
-                      SafeHaptics.selectionClick();
-                      if (layout.toolsExpanded &&
-                          layout.lastPanel == ReadDockPanel.audio) {
-                        onLayoutChanged(layout.collapsedTools(
-                          panel: ReadDockPanel.audio,
-                          open: false,
-                        ));
-                      } else {
-                        onLayoutChanged(layout.copyWith(
-                          toolsState: ReadChromeGroupState.expanded,
-                          lastPanel: ReadDockPanel.audio,
-                        ));
-                      }
-                    },
+                  // 1) Cụm Phát + Mở ngăn Âm thanh & Giọng đọc (Split Pill)
+                  Flexible(
+                    child: _PlaySplitPill(
+                      playing: playing,
+                      layout: layout,
+                      compact: compactWidth,
+                      audioPanelOpen: layout.toolsExpanded &&
+                          layout.lastPanel == ReadDockPanel.audio,
+                      onExpandTap: () {
+                        SafeHaptics.selectionClick();
+                        if (layout.toolsExpanded &&
+                            layout.lastPanel == ReadDockPanel.audio) {
+                          onLayoutChanged(layout.collapsedTools(
+                            panel: ReadDockPanel.audio,
+                            open: false,
+                          ));
+                        } else {
+                          onLayoutChanged(layout.copyWith(
+                            toolsState: ReadChromeGroupState.expanded,
+                            lastPanel: ReadDockPanel.audio,
+                          ));
+                        }
+                      },
+                    ),
                   ),
                   const Spacer(),
 
@@ -221,18 +232,34 @@ class ReadBottomDock extends StatelessWidget {
                   ),
                   SizedBox(width: compactWidth ? 2 : 6),
 
-                  // 3) Phiên âm IPA (READ-UI-121: giữ nhãn chữ 'IPA' rõ nghĩa)
-                  _DockIcon(
-                    widgetKey: const Key('read-bottom-dock-ipa'),
-                    icon: Icons.abc,
-                    textIcon: 'IPA',
-                    tooltip: context.uiText('Phiên âm / IPA'),
-                    active: tp.ipaDisplayMode != IpaDisplayMode.hidden,
-                    onTap: () => tp.cycleIpaDisplayMode(),
-                  ),
-                  SizedBox(width: compactWidth ? 2 : 6),
+                  // 3) Ô nút nhanh thứ 3 (Hướng C): mặc định «Từ vựng» (Phương án 2),
+                  //    hoặc «IPA» (Phương án 3), hoặc «Ẩn» (Phương án 1 — 4 ô gọn).
+                  //    Ở Bậc 2 (< 340dp & chữ hệ thống > 1.2×), tự động thu gọn vào
+                  //    ngăn [•••] / [Aa] để nhường bề ngang cho Split-Pill [▶ Đọc | ▴].
+                  if (!collapseVocabIntoTools &&
+                      layout.quickSlot == ReadQuickSlot.vocabulary) ...[
+                    _DockIcon(
+                      widgetKey: const Key('read-bottom-dock-vocab'),
+                      icon: Icons.insights_rounded,
+                      tooltip: context.uiText('Từ vựng'),
+                      onTap: () => showReadWordStatsSheet(context),
+                    ),
+                    SizedBox(width: compactWidth ? 2 : 6),
+                  ] else if (!collapseVocabIntoTools &&
+                      layout.quickSlot == ReadQuickSlot.ipa) ...[
+                    _DockIcon(
+                      widgetKey: const Key('read-bottom-dock-quick-ipa'),
+                      icon: Icons.abc,
+                      textIcon: 'IPA',
+                      tooltip: context.uiText('Phiên âm / IPA'),
+                      active: tp.ipaDisplayMode != IpaDisplayMode.hidden,
+                      underline: tp.ipaDisplayMode != IpaDisplayMode.hidden,
+                      onTap: () => tp.cycleIpaDisplayMode(),
+                    ),
+                    SizedBox(width: compactWidth ? 2 : 6),
+                  ],
 
-                  // 4) Aa — Giao diện chữ & Bố cục chuẩn Apple Books
+                  // 4) Aa — Tùy biến chữ, Chế độ màu, IPA & Bố cục
                   _DockIcon(
                     widgetKey: const Key('read-bottom-dock-display'),
                     icon: Icons.text_fields_rounded,
@@ -326,80 +353,86 @@ class _PlaySplitPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Tooltip(
-            message: context.uiText(
-              playing
-                  ? 'Đang đọc — chạm để dừng'
-                  : (layout.readsWholeDocument
-                      ? 'Cả bài'
-                      : 'Đọc dòng hiện tại'),
-            ),
-            child: InkWell(
-              key: const Key('read-bottom-dock-play'),
-              borderRadius: const BorderRadius.horizontal(
-                left: Radius.circular(22),
+          Flexible(
+            child: Tooltip(
+              message: context.uiText(
+                playing
+                    ? 'Đang đọc — chạm để dừng'
+                    : (layout.readsWholeDocument
+                        ? 'Cả bài'
+                        : 'Đọc dòng hiện tại'),
               ),
-              onTap: () async {
-                SafeHaptics.mediumImpact();
-                if (playing) {
-                  await toggleReadPlayback(context, layout: layout);
-                  return;
-                }
-                if (layout.readsWholeDocument) {
-                  await startReadPlayback(context, layout: layout);
-                } else {
-                  await tp.speakCurrentLine();
-                }
-              },
-              onLongPress: () => showPlaybackPresetSheet(context),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  compact ? 10 : 12,
-                  8,
-                  compact ? 6 : 8,
-                  8,
+              child: InkWell(
+                key: const Key('read-bottom-dock-play'),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(22),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      playing
-                          ? Icons.stop_circle_outlined
-                          : Icons.play_arrow_rounded,
-                      size: 18,
-                      color: const Color(0xFFB8B5FF),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      playLabel,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                onTap: () async {
+                  SafeHaptics.mediumImpact();
+                  if (playing) {
+                    await toggleReadPlayback(context, layout: layout);
+                    return;
+                  }
+                  if (layout.readsWholeDocument) {
+                    await startReadPlayback(context, layout: layout);
+                  } else {
+                    await tp.speakCurrentLine();
+                  }
+                },
+                onLongPress: () => showPlaybackPresetSheet(context),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 10 : 12,
+                    8,
+                    compact ? 6 : 8,
+                    8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        playing
+                            ? Icons.stop_circle_outlined
+                            : Icons.play_arrow_rounded,
+                        size: 18,
+                        color: const Color(0xFFB8B5FF),
                       ),
-                    ),
-                    if (!compact) ...[
-                      const SizedBox(width: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
+                      const SizedBox(width: 4),
+                      Flexible(
                         child: Text(
-                          scopeTag,
+                          playLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFFB8B5FF),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
+                      if (!compact) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            scopeTag,
+                            style: const TextStyle(
+                              color: Color(0xFFB8B5FF),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -637,10 +670,15 @@ class _AudioPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final playback = context.watch<PlaybackController>();
     final controller = context.watch<ReadModeController>();
+    final tp = context.watch<TextProvider>();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        ReadQuickVoiceBar(
+          onOpenFullSettings: () => ReadVoiceSettingsPage.open(context),
+        ),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 6,
           children: [
@@ -676,7 +714,7 @@ class _AudioPanel extends StatelessWidget {
             layout.copyWith(autoTranslateOnBilingual: v),
           ),
         ),
-        if (playback.isRunning)
+        if (playback.isRunning || tp.lines.isNotEmpty)
           SwitchListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
@@ -705,7 +743,9 @@ class _AudioPanel extends StatelessWidget {
   }
 }
 
-/// Lối vào «Tạo bản đọc» cho văn bản đang mở (dock ngăn «Đọc»).
+/// Lối vào «Tạo bản đọc» cho văn bản đang mở (dock ngăn «Đọc» & «Công cụ đọc»).
+/// Quyết định D3: luôn hiển thị rõ lý do và nút dẫn sang «Tách dòng tự động»
+/// khi chưa có dòng văn bản, thay vì ẩn mất hoặc khóa câm.
 class ReadRenderEntryTile extends StatelessWidget {
   const ReadRenderEntryTile({super.key});
 
@@ -718,32 +758,55 @@ class ReadRenderEntryTile extends StatelessWidget {
       dense: true,
       contentPadding: EdgeInsets.zero,
       minTileHeight: 44,
-      enabled: hasText,
       leading: Icon(
         Icons.library_music_outlined,
-        color: hasText ? TabPalette.read.color : Colors.white24,
+        color: hasText ? TabPalette.read.color : AppColors.textMuted,
         size: 22,
       ),
       title: Text(
         context.uiText('Tạo bản đọc'),
         style: const TextStyle(
-          color: Colors.white,
+          color: AppColors.ivory,
           fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
       ),
       subtitle: Text(
-        context.uiText('Cả bài thành file nghe + phụ đề (VieNeu hoặc Piper), tự thêm vào tab Nghe'),
-        style: const TextStyle(color: Colors.white54, fontSize: 11),
+        hasText
+            ? context.uiText(
+                'Cả bài thành file nghe + phụ đề (VieNeu hoặc Piper), tự thêm vào tab Nghe',
+              )
+            : context.uiText('Cần tách dòng văn bản trước khi tạo bản đọc.'),
+        style: TextStyle(
+          color: hasText ? AppColors.textMuted : AppColors.warning,
+          fontSize: 11,
+        ),
       ),
-      trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white38),
+      trailing: hasText
+          ? const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted)
+          : TextButton(
+              key: const Key('read-dock-render-split-cta'),
+              style: TextButton.styleFrom(
+                foregroundColor: TabPalette.read.glow,
+                minimumSize: const Size(44, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: () => showAutoSplitSheet(context),
+              child: Text(
+                context.uiText('Tách dòng tự động'),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
       onTap: hasText
           ? () => openVieneuRenderScreen(
                 context,
                 text: tp.lines.map((line) => line.content).join('\n'),
                 title: tp.currentDocument?.title,
               )
-          : null,
+          : () => showAutoSplitSheet(context),
     );
   }
 }
@@ -819,6 +882,16 @@ class _ToolsPanel extends StatelessWidget {
           runSpacing: 4,
           children: [
             ActionChip(
+              key: const Key('read-dock-word-stats'),
+              avatar: Icon(
+                Icons.insights_rounded,
+                size: 14,
+                color: TabPalette.read.glow,
+              ),
+              label: Text(context.uiText('Từ vựng')),
+              onPressed: () => showReadWordStatsSheet(context),
+            ),
+            ActionChip(
               key: const Key('read-dock-bookmarks'),
               avatar: Icon(
                 tp.segments.isEmpty
@@ -871,6 +944,13 @@ class _ToolsPanel extends StatelessWidget {
               label: Text(context.uiText('Tách dòng tự động')),
               onPressed: () => showAutoSplitSheet(context),
             ),
+            ActionChip(
+              key: const Key('read-dock-line-hint'),
+              avatar: const Icon(Icons.help_outline_rounded,
+                  size: 13, color: Colors.white70),
+              label: Text(context.uiText('Hướng dẫn đọc theo dòng')),
+              onPressed: () => ReadLineHint.showSheet(context),
+            ),
           ],
         ),
         if (target != null)
@@ -878,7 +958,9 @@ class _ToolsPanel extends StatelessWidget {
             selectedText: target.text,
             callbacks: textActionCallbacks,
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
+        const ReadRenderEntryTile(),
+        const SizedBox(height: 6),
         const TranslationToolbar(),
       ],
     );
@@ -1119,7 +1201,21 @@ class _DisplayPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _AppleBooksFontStepper(tp: tp),
+        Row(
+          children: [
+            Expanded(child: _AppleBooksFontStepper(tp: tp)),
+            const SizedBox(width: 6),
+            _DockIcon(
+              widgetKey: const Key('read-bottom-dock-ipa'),
+              icon: Icons.abc,
+              textIcon: 'IPA',
+              tooltip: context.uiText('Phiên âm / IPA'),
+              active: tp.ipaDisplayMode != IpaDisplayMode.hidden,
+              underline: tp.ipaDisplayMode != IpaDisplayMode.hidden,
+              onTap: () => tp.cycleIpaDisplayMode(),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         // READ-FONT-001 — chọn font vùng đọc. Chỉ 2 lựa chọn vì app chỉ đóng
         // gói 2 font; một lựa chọn "chết" trong menu còn tệ hơn không có menu.
@@ -1128,6 +1224,40 @@ class _DisplayPanel extends StatelessWidget {
         _ReadLayoutQuickChips(controller: controller),
         const SizedBox(height: 8),
         ReadDisplayControls(controller: controller),
+        if (tp.ipaDisplayMode == IpaDisplayMode.hidden) ...[
+          const SizedBox(height: 6),
+          Container(
+            key: const Key('read-dock-ipa-color-hint'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppSurfaceTone.base,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  size: 14,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    context.uiText(
+                      'Cần bật Phiên âm (IPA) ở trên để mở tùy chọn Màu IPA.',
+                    ),
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 11,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 6),
         Text(
           context.uiText('Vị trí công cụ'),

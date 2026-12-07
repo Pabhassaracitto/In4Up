@@ -159,11 +159,40 @@ void main() {
     });
   });
 
+  group('quickSlot (Hướng C)', () {
+    test('mặc định là vocabulary (Phương án 2 khuyến nghị)', () {
+      expect(ReadChromeLayout.defaults.quickSlot, ReadQuickSlot.vocabulary);
+      expect(ReadQuickSlot.vocabulary.label, 'Từ vựng');
+      expect(ReadQuickSlot.ipa.label, 'Phiên âm / IPA');
+      expect(ReadQuickSlot.none.label, 'Ẩn (4 ô gọn)');
+    });
+
+    test('copyWith và encode/decode giữ nguyên quickSlot', () {
+      final ipaLayout =
+          ReadChromeLayout.defaults.copyWith(quickSlot: ReadQuickSlot.ipa);
+      final noneLayout =
+          ReadChromeLayout.defaults.copyWith(quickSlot: ReadQuickSlot.none);
+
+      expect(ReadChromeLayout.decode(ipaLayout.encode()).quickSlot,
+          ReadQuickSlot.ipa);
+      expect(ReadChromeLayout.decode(noneLayout.encode()).quickSlot,
+          ReadQuickSlot.none);
+      expect(
+        ReadChromeLayout.decode('{"quickSlot":"khong_hop_le"}').quickSlot,
+        ReadQuickSlot.vocabulary,
+      );
+    });
+  });
+
   group('equality', () {
     test('hai instance cùng giá trị bằng nhau', () {
       expect(const ReadChromeLayout(), ReadChromeLayout.defaults);
       expect(
         const ReadChromeLayout(toolsState: ReadChromeGroupState.hidden),
+        isNot(ReadChromeLayout.defaults),
+      );
+      expect(
+        const ReadChromeLayout(quickSlot: ReadQuickSlot.ipa),
         isNot(ReadChromeLayout.defaults),
       );
     });

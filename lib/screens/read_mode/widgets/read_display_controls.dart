@@ -166,6 +166,7 @@ class ReadDisplayControlsView extends StatelessWidget {
             for (final mode in ColorMode.values)
               _Choice(
                 key: Key('read-display-color-${mode.name}'),
+                icon: mode.icon,
                 label: mode.label,
                 selected: colorMode == mode,
                 onSelected: () => onColorModeSelected(mode),
@@ -306,6 +307,7 @@ class _Choice extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onSelected,
+    this.icon,
     this.tooltip,
   });
 
@@ -315,6 +317,7 @@ class _Choice extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onSelected;
+  final IconData? icon;
 
   /// Đã dịch sẵn ở nơi gọi.
   final String? tooltip;
@@ -322,6 +325,13 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChoiceChip(
+      avatar: icon == null
+          ? null
+          : Icon(
+              icon,
+              size: 13,
+              color: selected ? Colors.white : Colors.white70,
+            ),
       label: Text(context.uiText(label)),
       labelStyle: TextStyle(
         fontSize: 11.5,

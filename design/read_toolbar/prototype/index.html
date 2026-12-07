@@ -1,621 +1,2259 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mô phỏng thanh chức năng — tab Đọc</title>
-<style>
-  :root{
-    --bg:#00040D; --surf:#0B1B2B; --surf-hi:#12283C; --stroke:#1E354A;
-    --text:#FFFFFF; --text2:#9AA8B8; --text3:#66788C;
-    --jade:#53D6BD; --amber:#C38D17; --green:#4BA964; --red:#E5534B; --violet:#A886E1; --blue:#419DE2;
-    --r:14px;
-  }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%}
-  body{
-    background:radial-gradient(1200px 600px at 50% -10%, #0A1524 0%, #050A12 55%, #03060C 100%);
-    color:var(--text);
-    font-family:-apple-system,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
-    min-height:100%;
-  }
-  /* ── thanh đầu trang ─────────────────────────────────────────── */
-  .head{
-    position:sticky;top:0;z-index:50;
-    backdrop-filter:blur(14px);
-    background:rgba(5,10,18,.82);
-    border-bottom:1px solid rgba(255,255,255,.06);
-    padding:14px 20px 12px;
-  }
-  .head h1{
-    margin:0 0 2px;font-size:15px;font-weight:700;letter-spacing:-.01em;
-  }
-  .head p{margin:0;font-size:12px;color:var(--text3)}
-  .segs{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
-  .seg{
-    border:1px solid var(--stroke);background:transparent;color:var(--text2);
-    padding:7px 13px;border-radius:999px;font-size:12px;font-weight:600;
-    cursor:pointer;transition:.18s;font-family:inherit;
-  }
-  .seg:hover{border-color:#2A4258;color:#cfe}
-  .seg[aria-selected="true"]{background:rgba(83,214,189,.16);border-color:var(--jade);color:var(--jade)}
-  .seg .k{opacity:.55;margin-right:5px;font-weight:800}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>In4Up · Tab Đọc — Đối chiếu Thiết kế Thanh Chức năng & Chọn nhanh Giọng đọc</title>
+  <style>
+    :root {
+      /* Exact tokens from lib/core/theme/app_colors.dart & tab_palette.dart */
+      --bg-base: #06121E;
+      --surface-elevated: #0B1B2B;
+      --surface-modal: #12283C;
+      --ocean-mid: #163148;
+      --read-accent: #419DE2;
+      --read-glow: #8ABEEA;
+      --sara-jade: #53D6BD;
+      --jade-soft: #8FE6D4;
+      --ivory: #F8F4EA;
+      --gold: #F4C95D;
+      --remember-green: #4BA964;
+      --understand-amber: #C38D17;
+      --listen-violet: #A886E1;
+      --danger: #EF6C6C;
+      --text-primary: #F8F4EA;
+      --text-secondary: #B9CAD8;
+      --text-muted: #7F97AB;
+      --border-subtle: rgba(248, 244, 234, 0.09);
+      --border-strong: rgba(248, 244, 234, 0.22);
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Sinhala", "Noto Sans Myanmar", "Noto Sans Thai", "Noto Sans JP", sans-serif;
+      --font-serif: Georgia, "Noto Serif", "Times New Roman", serif;
+    }
 
-  /* ── sân khấu ─────────────────────────────────────────────────── */
-  #stage{padding:26px 20px 60px;display:flex;justify-content:center}
-  #row{display:flex;gap:34px;align-items:flex-start;transition:.28s}
-  #row.compare .phoneWrap{width:273px;height:536px}
-  #row.compare .phone{transform:scale(.7);transform-origin:top left}
-  #row.compare .cap{width:273px}
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 15% 0%, rgba(83, 214, 189, 0.11), transparent 42%),
+                  radial-gradient(circle at 85% 10%, rgba(65, 157, 226, 0.14), transparent 45%),
+                  #040D16;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+    }
 
-  .col{display:flex;flex-direction:column;gap:12px;align-items:center}
-  .cap{width:390px;text-align:center;font-size:11.5px;color:var(--text3);line-height:1.5}
-  .cap b{color:var(--text2);font-weight:700}
-  #row.compare .cap{font-size:10.5px}
+    /* Top Studio Control Header */
+    .studio-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(11, 27, 43, 0.94);
+      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: blur(12px);
+      padding: 12px 20px;
+    }
+    .studio-header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      background: rgba(65, 157, 226, 0.2);
+      border: 1px solid rgba(65, 157, 226, 0.55);
+      color: var(--read-glow);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.3px;
+    }
+    .brand-title h1 {
+      font-size: 16px;
+      margin: 0;
+      font-weight: 700;
+      color: var(--ivory);
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
 
-  .phoneWrap{position:relative;width:390px;height:760px;flex:0 0 auto}
-  .phone{
-    position:absolute;top:0;left:0;width:390px;height:760px;
-    background:var(--bg);border-radius:34px;overflow:hidden;
-    border:1px solid #1B2C3E;
-    box-shadow:0 30px 70px -20px rgba(0,0,0,.9),0 0 0 8px #070C14;
-    display:flex;flex-direction:column;
-  }
-  #row.compare .phone{cursor:pointer}
-  #row.compare .phone:hover{outline:1.5px solid rgba(83,214,189,.5);outline-offset:-1px}
+    /* Variant Switcher */
+    .variant-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .vtab {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 38px;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .vtab:hover {
+      background: rgba(65, 157, 226, 0.12);
+      color: var(--ivory);
+    }
+    .vtab.active {
+      background: rgba(65, 157, 226, 0.24);
+      border-color: var(--read-accent);
+      color: var(--ivory);
+      box-shadow: 0 0 0 1px rgba(65, 157, 226, 0.35);
+    }
+    .vtab .rec-pill {
+      background: var(--sara-jade);
+      color: var(--bg-base);
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
 
-  /* trạng thái hệ thống */
-  .sysbar{
-    height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:space-between;
-    padding:0 22px;font-size:11px;font-weight:600;color:#dfe9f3;letter-spacing:.02em;
-  }
-  .sysbar .dots{display:flex;gap:3px;align-items:center}
-  .sysbar .dots i{display:block;width:3px;height:7px;background:#dfe9f3;border-radius:1px;opacity:.85}
-  .sysbar .dots i:nth-child(2){height:9px}.sysbar .dots i:nth-child(3){height:11px}
+    /* Control Strip */
+    .control-bar {
+      max-width: 1480px;
+      margin: 10px auto 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      align-items: center;
+    }
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .ctrl-group label {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .seg {
+      display: inline-flex;
+      background: rgba(6, 18, 30, 0.75);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg button, select.studio-select {
+      appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: rgba(65, 157, 226, 0.28);
+      color: var(--ivory);
+    }
+    select.studio-select {
+      background: rgba(6, 18, 30, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--ivory);
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
 
-  /* thanh tiêu đề app */
-  .appbar{
-    flex:0 0 46px;display:flex;align-items:center;gap:10px;padding:0 16px;
-  }
-  .appbar .back{width:26px;height:26px;display:grid;place-items:center;color:var(--text2)}
-  .appbar .ttl{font-size:13px;font-weight:700;color:var(--jade);letter-spacing:.02em}
-  .appbar .spacer{flex:1}
-  .appbar .act{font-size:11px;color:var(--text3)}
+    /* Workspace Layout */
+    .workspace {
+      max-width: 1480px;
+      margin: 18px auto 40px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 410px;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
 
-  /* nội dung đọc */
-  .reader{flex:1;overflow:hidden;padding:6px 22px 0;position:relative}
-  .arttitle{font-size:19px;font-weight:700;line-height:1.32;letter-spacing:-.01em;margin:2px 0 6px}
-  .artmeta{font-size:11px;color:var(--text3);margin-bottom:14px}
-  .para{font-size:14.5px;line-height:2.05;color:#C7D3DF;letter-spacing:.002em}
-  .para+.para{margin-top:12px}
-  .w{border-radius:5px;padding:1px 2px;margin:0 -1px;transition:background .2s,color .2s;cursor:default}
-  .para.can-tap .w{cursor:pointer}
-  .para.can-tap .w:active{background:rgba(83,214,189,.22)}
-  .tag{
-    font-size:8.5px;font-weight:700;vertical-align:super;margin-left:1px;
-    opacity:0;transition:opacity .2s;letter-spacing:.02em;
-  }
-  .show-tags .tag{opacity:.9}
+    .stage-area {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 22px;
+      align-items: flex-start;
+    }
 
-  /* ── dock đáy ─────────────────────────────────────────────────── */
-  .dock{
-    flex:0 0 auto;background:linear-gradient(180deg,rgba(11,27,43,.0) 0%,var(--surf) 18%);
-    padding:10px 14px 18px;border-top:1px solid rgba(255,255,255,.05);
-  }
-  .statuscard{
-    display:flex;align-items:center;gap:10px;background:var(--surf-hi);
-    border-radius:12px;padding:9px 11px;cursor:pointer;transition:.18s;
-    border:1px solid transparent;
-  }
-  .statuscard:hover{border-color:#24405A}
-  .statuscard .ico{width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center}
-  .statuscard .txt{flex:1;min-width:0}
-  .statuscard .l1{font-size:11.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .statuscard .l2{font-size:9.5px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .statuscard .chev{color:var(--text3)}
+    .device-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .device-caption {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--read-glow);
+    }
+    .device-caption .tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(83, 214, 189, 0.14);
+      color: var(--sara-jade);
+      border: 1px solid rgba(83, 214, 189, 0.35);
+    }
 
-  .grouplabel{font-size:8.5px;font-weight:700;letter-spacing:.09em;color:var(--text3);margin:12px 2px 6px}
+    /* Simulated Device Frame */
+    .phone-frame {
+      background: var(--bg-base);
+      border: 2px solid rgba(138, 190, 234, 0.24);
+      border-radius: 28px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.58), 0 0 0 6px rgba(11, 27, 43, 0.85);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 730px;
+      position: relative;
+      user-select: none;
+    }
+    .status-bar {
+      height: 24px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--surface-elevated);
+    }
+    .shell-appbar {
+      min-height: 46px;
+      padding: 4px 10px;
+      background: var(--surface-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .doc-title-btn {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 6px 10px;
+      color: var(--ivory);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .doc-title-btn span.t {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .appbar-icon {
+      min-width: 40px;
+      min-height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      padding: 0 8px;
+      gap: 4px;
+    }
 
-  .chips{display:flex;gap:0;background:var(--surf-hi);border-radius:12px;overflow:hidden}
-  .chip{
-    flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;
-    padding:9px 2px 8px;cursor:pointer;transition:.16s;border:none;background:transparent;
-    font-family:inherit;position:relative;
-  }
-  .chip .ci{color:var(--text2);display:grid;place-items:center;transition:.16s}
-  .chip .cl{font-size:9px;font-weight:600;color:var(--text2);transition:.16s;white-space:nowrap}
-  .chip.on .ci{color:var(--jade)}
-  .chip.on .cl{color:var(--text)}
-  .chip.on::before{content:"";position:absolute;inset:4px 3px;background:rgba(83,214,189,.18);border-radius:9px}
-  .chip.on::after{content:"";position:absolute;inset:4px 3px;border:1px solid var(--jade);border-radius:9px;pointer-events:none}
-  .chip:active{background:rgba(255,255,255,.03)}
+    /* Pinned Legend Strip */
+    .pinned-legend {
+      margin: 6px 10px 0;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(18, 40, 60, 0.85);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      font-size: 11px;
+    }
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--ivory);
+      font-weight: 600;
+    }
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
 
-  .more{
-    display:flex;align-items:center;gap:10px;margin-top:10px;
-    background:var(--surf-hi);border:1px solid rgba(83,214,189,.42);border-radius:12px;
-    padding:9px 11px;cursor:pointer;transition:.18s;
-  }
-  .more:hover{border-color:var(--jade)}
-  .more .ico{color:var(--text2);display:grid;place-items:center}
-  .more .txt{flex:1;min-width:0}
-  .more .l1{font-size:11.5px;font-weight:700}
-  .more .l2{font-size:9px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .more .chev{color:var(--text2)}
+    /* Auto-scroll paused banner */
+    .sync-pause-banner {
+      margin: 6px 10px 0;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(244, 201, 93, 0.14);
+      border: 1px solid rgba(244, 201, 93, 0.45);
+      color: var(--gold);
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sync-pause-banner button {
+      background: rgba(244, 201, 93, 0.2);
+      border: 1px solid rgba(244, 201, 93, 0.5);
+      color: var(--ivory);
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
 
-  /* ── sheet ───────────────────────────────────────────────────── */
-  .scrim{
-    position:absolute;inset:0;background:rgba(0,4,13,.55);opacity:0;pointer-events:none;
-    transition:opacity .24s;z-index:20;
-  }
-  .scrim.open{opacity:1;pointer-events:auto}
-  .sheet{
-    position:absolute;left:0;right:0;bottom:0;z-index:21;
-    background:var(--surf-hi);border-radius:22px 22px 0 0;
-    border-top:1px solid #22394F;padding:8px 16px 22px;
-    transform:translateY(105%);transition:transform .28s cubic-bezier(.22,1,.36,1);
-    max-height:82%;overflow:auto;
-  }
-  .sheet.open{transform:translateY(0)}
-  .handle{width:40px;height:4px;border-radius:2px;background:#2B4157;margin:0 auto 12px}
-  .srow{display:flex;align-items:center;gap:11px;padding:10px 4px;border-radius:10px;cursor:pointer}
-  .srow:hover{background:rgba(255,255,255,.03)}
-  .srow .si{width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:rgba(255,255,255,.05);display:grid;place-items:center;color:var(--text2)}
-  .srow .st{flex:1}
-  .srow .st1{font-size:12px;font-weight:600}
-  .srow .st2{font-size:9.5px;color:var(--text3);margin-top:1px}
-  .srow .chev{color:#3D5670}
+    /* Reader Content Body */
+    .reader-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .line-card {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(11, 27, 43, 0.55);
+      border: 1px solid transparent;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .line-card.active-line {
+      background: rgba(65, 157, 226, 0.13);
+      border-color: rgba(65, 157, 226, 0.55);
+    }
+    .line-words {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 5px;
+      line-height: 1.7;
+    }
+    .word-token {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .word-token:hover {
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .word-token.boxed {
+      background: rgba(18, 40, 60, 0.82);
+      border-color: rgba(138, 190, 234, 0.26);
+      padding: 3px 6px;
+    }
+    .word-token.selected-word {
+      outline: 2px solid var(--sara-jade);
+      background: rgba(83, 214, 189, 0.16);
+    }
+    .word-surface {
+      font-weight: 500;
+    }
+    .word-ipa {
+      font-size: 11px;
+      color: #80CBC4;
+      font-family: var(--font-sans);
+      line-height: 1.25;
+    }
+    .word-ipa.ipa-colored .v { color: #FFB74D; font-weight: 700; }
+    .word-ipa.ipa-colored .c { color: #80DEEA; }
+    .word-subtag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 0 4px;
+      border-radius: 4px;
+      margin-top: 1px;
+      line-height: 1.3;
+    }
+    .line-translation {
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(248, 244, 234, 0.12);
+      font-size: 13px;
+      color: var(--jade-soft);
+      line-height: 1.55;
+    }
+    .line-translation.blurred {
+      filter: blur(5px);
+      cursor: pointer;
+    }
 
-  /* ── nút nổi (B) ─────────────────────────────────────────────── */
-  .fab{
-    position:absolute;right:18px;bottom:26px;z-index:12;
-    display:flex;align-items:center;gap:7px;
-    background:var(--surf-hi);border:1.5px solid var(--jade);border-radius:999px;
-    padding:11px 17px;cursor:pointer;transition:.2s;
-    box-shadow:0 10px 26px -8px rgba(0,0,0,.8);
-  }
-  .fab:hover{transform:translateY(-2px)}
-  .fab .fa{font-size:15px;font-weight:800;color:var(--text);letter-spacing:-.02em}
-  .fab .fi{color:var(--jade);display:grid;place-items:center}
+    /* Word Context Popover (Local action at word, NOT replacing toolbar!) */
+    .word-popover {
+      margin: 0 10px 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--surface-modal);
+      border: 1px solid rgba(83, 214, 189, 0.45);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+    .word-popover-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .word-popover-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ivory);
+    }
+    .word-popover-ipa {
+      font-size: 12px;
+      color: var(--sara-jade);
+      margin-left: 6px;
+    }
+    .word-popover-meaning {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin: 4px 0 8px;
+    }
+    .word-popover-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mini-btn {
+      min-height: 36px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ivory);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mini-btn.primary {
+      background: rgba(83, 214, 189, 0.2);
+      border-color: var(--sara-jade);
+      color: var(--ivory);
+    }
 
-  /* ── C: thanh thích ứng ──────────────────────────────────────── */
-  .morph{position:relative;min-height:74px}
-  .layer{position:absolute;inset:0;transition:opacity .22s,transform .26s cubic-bezier(.22,1,.36,1)}
-  .layer[hidden]{display:none}
-  .layer.enter{opacity:0;transform:translateY(10px)}
-  .wordsel{
-    display:flex;align-items:center;gap:8px;margin-bottom:8px;
-    font-size:10px;color:var(--text3);letter-spacing:.06em;font-weight:700;
-  }
-  .wordsel .wtxt{
-    background:rgba(83,214,189,.18);border:1px solid rgba(83,214,189,.45);
-    color:var(--jade);font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 8px;
-    letter-spacing:0;text-transform:none;
-  }
-  .closeX{margin-left:auto;color:var(--text3);cursor:pointer;font-size:14px;padding:2px 6px}
+    /* Unified Read Action Dock (mounts Top OR Bottom — zero animation per READ-TOOLBAR-001!) */
+    .read-dock {
+      background: var(--surface-elevated);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+    }
+    .read-dock.pos-top {
+      border-top: none;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .progress-thin {
+      height: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      width: 100%;
+    }
+    .progress-thin > div {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, var(--read-accent), var(--remember-green));
+    }
+    .playback-provenance {
+      padding: 3px 10px;
+      font-size: 11px;
+      color: var(--jade-soft);
+      background: rgba(83, 214, 189, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .dock-main-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      min-height: 54px;
+    }
 
-  /* thẻ nghĩa */
-  .pop{
-    position:absolute;left:14px;right:14px;bottom:96px;z-index:18;
-    background:var(--surf-hi);border:1px solid #24405A;border-radius:14px;padding:12px 14px;
-    opacity:0;transform:translateY(8px);pointer-events:none;transition:.22s;
-    box-shadow:0 16px 40px -14px rgba(0,0,0,.9);
-  }
-  .pop.open{opacity:1;transform:none;pointer-events:auto}
-  .pop .ph{display:flex;align-items:baseline;gap:8px}
-  .pop .pw{font-size:15px;font-weight:700}
-  .pop .pi{font-size:11px;color:var(--jade)}
-  .pop .pm{font-size:12.5px;color:var(--text2);margin-top:6px;line-height:1.5}
+    /* Primary Split Pill (Play + Expand Audio/Voice OR Color Pill in Option 1) */
+    .split-pill {
+      display: inline-flex;
+      align-items: stretch;
+      min-height: 44px;
+      border-radius: 22px;
+      background: rgba(65, 157, 226, 0.16);
+      border: 1px solid rgba(65, 157, 226, 0.5);
+      overflow: hidden;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .split-pill.playing {
+      background: rgba(65, 157, 226, 0.28);
+      border-color: var(--read-glow);
+    }
+    .split-pill-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--ivory);
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      font-weight: 700;
+      text-align: left;
+    }
+    .split-pill-main .lbl {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.45;
+    }
+    .scope-chip {
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--read-glow);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .split-divider {
+      width: 1px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 9px 0;
+    }
+    .split-pill-sub {
+      min-width: 36px;
+      background: transparent;
+      border: none;
+      color: var(--ivory);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 7px;
+      font-size: 13px;
+    }
 
-  /* toast */
-  .toast{
-    position:absolute;left:50%;bottom:190px;transform:translate(-50%,8px);
-    background:rgba(18,40,60,.97);border:1px solid #2A4258;border-radius:10px;
-    padding:8px 14px;font-size:11px;color:#dbe7f2;white-space:nowrap;z-index:40;
-    opacity:0;pointer-events:none;transition:.2s;
-  }
-  .toast.show{opacity:1;transform:translate(-50%,0)}
+    /* 44x44 Dock Icon Slot */
+    .dock-slot {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 4px 6px;
+      border-radius: 12px;
+      border: 1px solid rgba(248, 244, 234, 0.08);
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--text-secondary);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      font-weight: 700;
+    }
+    .dock-slot:hover {
+      background: rgba(65, 157, 226, 0.12);
+      color: var(--ivory);
+    }
+    .dock-slot.active {
+      background: rgba(65, 157, 226, 0.22);
+      border-color: rgba(65, 157, 226, 0.65);
+      color: var(--ivory);
+    }
+    .dock-slot .slot-underline {
+      width: 14px;
+      height: 2px;
+      border-radius: 1px;
+      margin-top: 2px;
+      background: transparent;
+    }
+    .dock-slot.underlined .slot-underline {
+      background: var(--sara-jade);
+    }
+    .slot-badge {
+      position: absolute;
+      top: 2px;
+      right: 3px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--sara-jade);
+      color: var(--bg-base);
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-  .hintbox{
-    margin-top:14px;border:1px dashed #24405A;border-radius:10px;padding:8px 10px;
-    font-size:10.5px;color:var(--text3);line-height:1.5;text-align:left;
-  }
-  .hintbox b{color:var(--jade);font-weight:700}
-  #row.compare .hintbox{display:none}
-</style>
+    /* Legacy 12-button cramped bar (for Before/After comparison) */
+    .legacy-bar {
+      background: var(--surface-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 6px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .legacy-chip {
+      font-size: 10.5px;
+      padding: 5px 7px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .legacy-chip.active {
+      background: rgba(65, 157, 226, 0.22);
+      border-color: var(--read-accent);
+      color: var(--ivory);
+    }
+
+    /* Inline Expanded Sheet / Panel */
+    .dock-panel {
+      background: var(--surface-modal);
+      border-top: 1px solid var(--border-subtle);
+      max-height: 335px;
+      overflow-y: auto;
+      padding: 10px 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-header-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--read-glow);
+      letter-spacing: 0.2px;
+    }
+    .panel-close {
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    /* Quick Voice & Engine Priority Card */
+    .voice-quick-card {
+      background: rgba(6, 18, 30, 0.62);
+      border: 1px solid rgba(65, 157, 226, 0.32);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .voice-quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .voice-select {
+      flex: 1 1 135px;
+      min-height: 44px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--ivory);
+      border-radius: 10px;
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .voice-pick-btn {
+      flex: 1 1 125px;
+      min-height: 44px;
+      background: rgba(83, 214, 189, 0.14);
+      border: 1px solid rgba(83, 214, 189, 0.45);
+      color: var(--ivory);
+      border-radius: 10px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .priority-toggle-btn {
+      width: 100%;
+      min-height: 40px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .engine-order-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .engine-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(11, 27, 43, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 4px 8px;
+      min-height: 44px;
+    }
+    .engine-row.disabled {
+      opacity: 0.52;
+    }
+    .drag-grip {
+      width: 30px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      cursor: grab;
+      border-right: 1px solid var(--border-subtle);
+      font-size: 15px;
+    }
+    .rank-num {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--read-glow);
+      width: 16px;
+      text-align: center;
+    }
+    .engine-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .engine-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ivory);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .engine-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+    .step-arrow {
+      min-width: 30px;
+      min-height: 34px;
+      border-radius: 7px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ivory);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .step-arrow:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+    .switch-pill {
+      min-width: 44px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-base);
+      position: relative;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .switch-pill.on {
+      background: #1B517B;
+      border-color: var(--read-accent);
+    }
+    .switch-pill::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--ivory);
+      transition: transform 0.14s;
+    }
+    .switch-pill.on::after {
+      transform: translateX(18px);
+    }
+
+    /* Vertical / 2-Col Adaptive Tiles inside [Aa] and [•••] (Council Tier 3!) */
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .mode-tile {
+      min-height: 44px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(6, 18, 30, 0.6);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    .mode-tile.selected {
+      background: rgba(65, 157, 226, 0.24);
+      border-color: var(--read-accent);
+      color: var(--ivory);
+    }
+    .mode-tile .ico {
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .list-tile-row {
+      min-height: 46px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(6, 18, 30, 0.55);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .list-tile-row.conditional-locked {
+      border-style: dashed;
+      background: rgba(6, 18, 30, 0.35);
+    }
+    .tile-texts {
+      flex: 1;
+      min-width: 0;
+    }
+    .tile-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ivory);
+      line-height: 1.45;
+    }
+    .tile-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin-top: 2px;
+    }
+    .tile-sub.warn {
+      color: var(--gold);
+    }
+
+    /* Focus Exit Button (>= 44x44dp per Council #12!) */
+    .focus-exit-fab {
+      position: absolute;
+      bottom: 18px;
+      right: 14px;
+      min-width: 48px;
+      min-height: 46px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--surface-modal);
+      border: 1.5px solid var(--read-accent);
+      color: var(--ivory);
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Right Inspector Column */
+    .inspector {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .insp-card {
+      background: rgba(11, 27, 43, 0.88);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .insp-card h2 {
+      font-size: 13.5px;
+      margin: 0 0 10px;
+      color: var(--ivory);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ci-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+    }
+    .ci-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(6, 18, 30, 0.55);
+    }
+    .ci-badge {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(75, 169, 100, 0.22);
+      color: #91C79B;
+      flex-shrink: 0;
+    }
+    .ci-badge.warn {
+      background: rgba(195, 141, 23, 0.25);
+      color: var(--gold);
+    }
+
+    .map-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    .map-table th, .map-table td {
+      padding: 6px 6px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+      vertical-align: top;
+    }
+    .map-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .loc-pill {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(65, 157, 226, 0.18);
+      color: var(--read-glow);
+    }
+  </style>
 </head>
 <body>
-
-<div class="head">
-  <h1>Thanh chức năng tab Đọc — bản mô phỏng bấm được</h1>
-  <p>Không phải app thật. Chạm thử nút, chạm thử từ trong văn bản.</p>
-  <div class="segs" role="tablist">
-    <button class="seg" data-view="compare" aria-selected="true">Cả ba cạnh nhau</button>
-    <button class="seg" data-view="A"><span class="k">A</span>Ba tầng</button>
-    <button class="seg" data-view="B"><span class="k">B</span>Một nút + ngăn kéo</button>
-    <button class="seg" data-view="C"><span class="k">C</span>Thích ứng theo việc</button>
-  </div>
-</div>
-
-<div id="stage">
-<div id="row" class="compare">
-
-  <!-- ══════════════ A ══════════════ -->
-  <section class="col" data-opt="A">
-    <div class="phoneWrap">
-      <div class="phone" data-goto="A">
-        <div class="sysbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
-        <div class="appbar">
-          <span class="back">‹</span><span class="ttl">Đọc</span>
-          <span class="spacer"></span><span class="act">77%</span>
+  <header class="studio-header">
+    <div class="studio-header-top">
+      <div class="brand-title">
+        <span class="brand-badge">TAB ĐỌC · LIVE PREVIEW</span>
+        <div>
+          <h1>Đối chiếu Thiết kế Thanh Chức năng & Chọn nhanh Giọng đọc ưu tiên</h1>
+          <div class="brand-sub">Bấm trực tiếp trên máy mô phỏng để thử Phát câu, Chạm từ tạm dừng cuộn, Chọn giọng/Thứ tự TTS, 4 Chế độ màu, IPA & 9 Ngôn ngữ</div>
         </div>
-        <div class="reader">
-          <div class="arttitle">Resilience in the Fog</div>
-          <div class="artmeta">Bài 12 · 6 phút đọc · 148 từ</div>
-          <p class="para" id="txtA"></p>
-        </div>
+      </div>
 
-        <div class="dock">
-          <div class="statuscard" id="a-status">
-            <span class="ico" id="a-ico"></span>
-            <span class="txt">
-              <span class="l1" id="a-l1">Tô màu theo từ loại</span>
-              <span class="l2" id="a-l2">12 từ đã đánh giá · 3 đang học</span>
-            </span>
-            <span class="chev">›</span>
-          </div>
-
-          <div class="grouplabel">CÁCH CHỮ HIỆN RA</div>
-          <div class="chips">
-            <button class="chip on" data-a="mode"><span class="ci" data-i="palette"></span><span class="cl">Từ loại</span></button>
-            <button class="chip" data-a="tags"><span class="ci" data-i="type"></span><span class="cl">Nhãn</span></button>
-            <button class="chip" data-a="box"><span class="ci" data-i="grid"></span><span class="cl">Box từ</span></button>
-            <button class="chip" data-a="ipa"><span class="ci" data-i="ipa"></span><span class="cl">IPA</span></button>
-            <button class="chip" data-a="layout"><span class="ci" data-i="book"></span><span class="cl">Bố cục</span></button>
-          </div>
-
-          <div class="more" id="a-more">
-            <span class="ico" data-i="dots"></span>
-            <span class="txt">
-              <span class="l1">Tám nút còn lại</span>
-              <span class="l2">Từ vựng · Tách dòng · Đọc lên · Đồng bộ · Cài đặt</span>
-            </span>
-            <span class="chev">›</span>
-          </div>
-        </div>
-
-        <div class="scrim" data-close></div>
-        <div class="sheet" id="a-sheet">
-          <div class="handle"></div>
-          <div class="grouplabel" style="margin-top:0">VIỆC VỚI VĂN BẢN</div>
-          <div class="srow" data-toast="Mở bảng thống kê từ + đánh giá hàng loạt"><span class="si" data-i="book"></span><span class="st"><span class="st1">Từ vựng</span><span class="st2">Thống kê và đánh giá hàng loạt</span></span><span class="chev">›</span></div>
-          <div class="srow" data-toast="Mở bảng tách dòng tự động"><span class="si" data-i="grid"></span><span class="st"><span class="st1">Tách dòng tự động</span><span class="st2">Chia lại dòng theo câu</span></span><span class="chev">›</span></div>
-          <div class="srow" data-toast="Tạo bản đọc VieNeu (file + phụ đề)"><span class="si" data-i="type"></span><span class="st"><span class="st1">Tạo bản đọc</span><span class="st2">Sinh audio + phụ đề theo câu</span></span><span class="chev">›</span></div>
-          <div class="srow" data-toast="Bật/tắt đồng bộ dòng đang đọc"><span class="si" data-i="list"></span><span class="st"><span class="st1">Đồng bộ tự động</span><span class="st2">Nghe và đọc chạy cùng nhịp</span></span><span class="chev">›</span></div>
-          <div class="srow" data-toast="Mở hướng dẫn đọc theo dòng"><span class="si" data-i="dots"></span><span class="st"><span class="st1">Hướng dẫn đọc</span><span class="st2">Mẹo đọc và tra từ nhanh</span></span><span class="chev">›</span></div>
-          <div class="srow" data-toast="Mở cài đặt đọc (font, TTS, ngôn ngữ)"><span class="si" data-i="book"></span><span class="st"><span class="st1">Cài đặt</span><span class="st2">Cỡ chữ, giọng đọc, ngôn ngữ</span></span><span class="chev">›</span></div>
-        </div>
-
-        <div class="toast" data-toastbox></div>
+      <div class="variant-tabs" id="variantTabs">
+        <button class="vtab active" data-variant="opt2">
+          <span>Phương án 2</span>
+          <span class="rec-pill">Đang chọn · Khuyến nghị</span>
+        </button>
+        <button class="vtab" data-variant="opt1">Phương án 1 (Hội đồng 4 ô)</button>
+        <button class="vtab" data-variant="opt3">Phương án 3 (5 ô giữ IPA)</button>
+        <button class="vtab" data-variant="legacy">Bản cũ (12 nút ReadTopBar)</button>
+        <a class="vtab" href="options_abc.html" style="text-decoration:none">Bản phác A/B/C gốc ↗</a>
       </div>
     </div>
-    <div class="cap"><b>A — Ba tầng.</b> Trạng thái bằng chữ · 5 nút hiển thị nằm cạnh nhau · phần còn lại gom vào một cửa <i>tự giải thích nội dung</i>. Chạm "Tám nút còn lại" để mở.</div>
-    <div class="hintbox">Thử: chạm <b>Tô màu theo từ loại</b> để đổi cách tô · chạm <b>Nhãn</b> / <b>Box từ</b> · chạm <b>Tám nút còn lại</b>.</div>
-  </section>
 
-  <!-- ══════════════ B ══════════════ -->
-  <section class="col" data-opt="B">
-    <div class="phoneWrap">
-      <div class="phone" data-goto="B">
-        <div class="sysbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
-        <div class="appbar">
-          <span class="back">‹</span><span class="ttl">Đọc</span>
-          <span class="spacer"></span><span class="act">77%</span>
+    <div class="control-bar">
+      <div class="ctrl-group">
+        <label>Chế độ đối chiếu:</label>
+        <div class="seg" id="compareSeg">
+          <button class="active" data-compare="single">1 Máy</button>
+          <button data-compare="split-opt1">Song song vs PA 1 (Hội đồng)</button>
+          <button data-compare="split-legacy">Song song vs Bản cũ 12 nút</button>
         </div>
-        <div class="reader">
-          <div class="arttitle">Resilience in the Fog</div>
-          <div class="artmeta">Bài 12 · 6 phút đọc · 148 từ</div>
-          <p class="para" id="txtB"></p>
+      </div>
+
+      <div class="ctrl-group">
+        <label>Khổ ngang:</label>
+        <div class="seg" id="widthSeg">
+          <button data-width="320">320dp</button>
+          <button class="active" data-width="360">360dp</button>
+          <button data-width="390">390dp</button>
+          <button data-width="430">430dp</button>
         </div>
+      </div>
 
-        <button class="fab" id="b-fab"><span class="fi" data-i="palette"></span><span class="fa">Aa</span></button>
-
-        <div class="scrim" data-close></div>
-        <div class="sheet" id="b-sheet">
-          <div class="handle"></div>
-          <div class="grouplabel" style="margin-top:0">CÁCH CHỮ HIỆN RA</div>
-          <div class="chips" style="background:transparent;gap:8px;flex-wrap:wrap">
-            <button class="chip mini on" data-b="mode"><span class="cl">Từ loại</span></button>
-            <button class="chip mini" data-b="tags"><span class="cl">Nhãn</span></button>
-            <button class="chip mini" data-b="ipa"><span class="cl">IPA</span></button>
-            <button class="chip mini" data-b="box"><span class="cl">Box từ</span></button>
-          </div>
-          <div class="grouplabel">CÔNG CỤ &amp; HỆ THỐNG</div>
-          <div class="chips" style="background:transparent;gap:8px;flex-wrap:wrap">
-            <button class="chip mini" data-toast="Mở bảng thống kê từ"><span class="cl">Từ vựng</span></button>
-            <button class="chip mini" data-toast="Mở bảng bố cục đọc"><span class="cl">Bố cục</span></button>
-            <button class="chip mini" data-toast="Mở cài đặt đọc"><span class="cl">Cài đặt</span></button>
-          </div>
+      <div class="ctrl-group">
+        <label>Cỡ chữ hệ thống:</label>
+        <div class="seg" id="scaleSeg">
+          <button class="active" data-scale="1">1.0×</button>
+          <button data-scale="1.15">1.15×</button>
+          <button data-scale="1.3">1.3× (Bậc 2)</button>
         </div>
+      </div>
 
-        <div class="toast" data-toastbox></div>
+      <div class="ctrl-group">
+        <label>Ngôn ngữ (9):</label>
+        <select class="studio-select" id="localeSelect">
+          <option value="vi">🇻🇳 Tiếng Việt (vi)</option>
+          <option value="en">🇬🇧 English (en)</option>
+          <option value="hi">🇮🇳 हिन्दी Hindi (hi)</option>
+          <option value="zh">🇨🇳 简体中文 (zh)</option>
+          <option value="zh_TW">🇹🇼 繁體中文 (zh_TW)</option>
+          <option value="si">🇱🇰 සිංහල Sinhala (si)</option>
+          <option value="my">🇲🇲 မြန်မာ Myanmar (my)</option>
+          <option value="th">🇹🇭 ไทย Thai (th)</option>
+          <option value="ja">🇯🇵 日本語 (ja)</option>
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <label>Vị trí thanh (D6):</label>
+        <div class="seg" id="posSeg">
+          <button class="active" data-pos="bottom">Dưới (Dock)</button>
+          <button data-pos="top">Trên (Top)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <label>Dữ liệu bài:</label>
+        <div class="seg" id="linesSeg">
+          <button class="active" data-lines="ready">Đã tách 4 câu</button>
+          <button data-lines="empty">Chưa tách dòng (#10)</button>
+        </div>
       </div>
     </div>
-    <div class="cap"><b>B — Một nút + ngăn kéo.</b> Không còn hàng nút nào. Chỉ một nút <i>Aa</i> ở góc phải dưới, mở ra mọi thứ về cách hiển thị.</div>
-    <div class="hintbox">Thử: chạm <b>Aa</b> · chạm các chip trong ngăn kéo · chạm nền để đóng.</div>
-  </section>
+  </header>
 
-  <!-- ══════════════ C ══════════════ -->
-  <section class="col" data-opt="C">
-    <div class="phoneWrap">
-      <div class="phone" data-goto="C">
-        <div class="sysbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
-        <div class="appbar">
-          <span class="back">‹</span><span class="ttl">Đọc</span>
-          <span class="spacer"></span><span class="act">77%</span>
-        </div>
-        <div class="reader">
-          <div class="arttitle">Resilience in the Fog</div>
-          <div class="artmeta">Bài 12 · 6 phút đọc · 148 từ</div>
-          <p class="para can-tap" id="txtC"></p>
-        </div>
+  <main class="workspace">
+    <section class="stage-area" id="stageArea"></section>
 
-        <div class="pop" id="c-pop">
-          <div class="ph"><span class="pw" id="c-pop-w">resilience</span><span class="pi" id="c-pop-i"></span></div>
-          <div class="pm" id="c-pop-m"></div>
-        </div>
+    <aside class="inspector">
+      <div class="insp-card">
+        <h2>
+          <span>Kiểm toán 6 Ràng buộc CI & Toán học 320dp</span>
+          <span class="loc-pill" id="mathSummaryBadge">360dp · 1.0×</span>
+        </h2>
+        <div class="ci-list" id="ciChecklist"></div>
+      </div>
 
-        <div class="dock">
-          <div class="morph">
-            <!-- lớp 1: đang đọc -->
-            <div class="layer" id="c-read">
-              <div class="chips">
-                <button class="chip on" data-c="mode"><span class="ci" data-i="palette"></span><span class="cl">Từ loại</span></button>
-                <button class="chip" data-toast="Mở bảng cỡ chữ"><span class="ci" data-i="type"></span><span class="cl">Aa</span></button>
-                <button class="chip" data-toast="Mở thống kê từ"><span class="ci" data-i="list"></span><span class="cl">Từ vựng</span></button>
-              </div>
-              <div style="text-align:center;font-size:9px;color:#4C6274;margin-top:8px">chạm một từ trong bài để thử</div>
+      <div class="insp-card">
+        <h2>
+          <span>Quy hoạch 12 Nút + Cụm Giọng đọc mới</span>
+          <span class="loc-pill">1 Nguồn sự thật</span>
+        </h2>
+        <table class="map-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Chức năng</th>
+              <th>Vị trí ở Phương án 2</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><b>TTS</b></td><td><b>Giọng đọc & Thứ tự ưu tiên</b></td><td><span class="loc-pill">Đầu ngăn [▶ Đọc | ▴]</span> Chọn nhanh nguồn/giọng + kéo thứ tự ưu tiên kiểu Dịch</td></tr>
+            <tr><td><b>1</b></td><td>Từ vựng bài đọc</td><td><span class="loc-pill">Thanh chính</span> (Tự gộp vào đầu [•••] khi &lt;340dp &amp; chữ &gt;1.2×)</td></tr>
+            <tr><td><b>2</b></td><td>Chế độ màu (4 mức)</td><td><span class="loc-pill">Đầu ngăn [Aa]</span> Chọn trực tiếp 1 chạm + 4 icon hình học riêng</td></tr>
+            <tr><td><b>3</b></td><td>Thông tin / Chú giải màu</td><td><span class="loc-pill">Ngăn [Aa]</span> Bật nhãn dưới từ + Ghim dải chú giải</td></tr>
+            <tr><td><b>4</b></td><td>Box từng từ</td><td><span class="loc-pill">Ngăn [Aa]</span> 2 ô rõ tên: «Bôi nhiều chữ ⇄ Box từng từ»</td></tr>
+            <tr><td><b>5</b></td><td>Màu IPA (điều kiện)</td><td><span class="loc-pill">Ngăn [Aa]</span> Không ẩn; tắt IPA hiện lý do 11sp</td></tr>
+            <tr><td><b>6</b></td><td>Đồng bộ tự động</td><td><span class="loc-pill">Ngăn [▶ Đọc | ▴]</span> Tự tạm dừng khi chạm từ tra nghĩa</td></tr>
+            <tr><td><b>7</b></td><td>Hướng dẫn đọc dòng</td><td><span class="loc-pill">Ngăn [•••]</span> Cuối nhóm công cụ</td></tr>
+            <tr><td><b>8</b></td><td>Tách dòng tự động</td><td><span class="loc-pill">Ngăn [•••]</span> Xoá bản sao trùng lặp</td></tr>
+            <tr><td><b>9</b></td><td>Bố cục đọc & Cỡ chữ</td><td><span class="loc-pill">Ngăn [Aa]</span> Stepper A−/A+, Serif/Sans, vị trí thanh</td></tr>
+            <tr><td><b>10</b></td><td>Tạo bản đọc (điều kiện)</td><td><span class="loc-pill">Ngăn [▶ Đọc] &amp; [•••]</span> Luôn hiện; chưa có dòng có nút dẫn sang #8</td></tr>
+            <tr><td><b>11</b></td><td>Cài đặt (2.502 dòng)</td><td><span class="loc-pill">Chia về [Aa] &amp; [•••]</span> Tác vụ sâu mở trang riêng</td></tr>
+            <tr><td><b>12</b></td><td>Chế độ Focus</td><td><span class="loc-pill">Ngăn [Aa]</span> Khi bật luôn có nút «Thoát Focus» ≥44×44dp</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const I18N = {
+      vi: {
+        play: "Đọc", stop: "Dừng", whole: "Cả bài", oneLine: "1 dòng",
+        translate: "Dịch", vocab: "Từ vựng", customize: "Tùy biến", tools: "Công cụ đọc",
+        colorNone: "Không màu", colorPos: "Loại từ", colorCefr: "CEFR", colorDiff: "Độ khó",
+        wordBoxes: "Box từng từ", multiSelect: "Bôi nhiều chữ",
+        ipa: "Phiên âm (IPA)", ipaColor: "Màu IPA",
+        ipaNeedHint: "Cần bật Phiên âm (IPA) ở trên để tô màu nguyên âm / phụ âm.",
+        colorLegend: "Hiện nhãn dưới từ & dải chú giải",
+        focus: "Chế độ Focus", exitFocus: "Thoát Focus",
+        autoSync: "Đồng bộ tự cuộn theo câu",
+        renderAudio: "Tạo bản đọc",
+        renderReadySub: "Xuất cả bài thành file nghe + phụ đề câu (VieNeu / Piper)",
+        renderEmptyHint: "Cần tách dòng văn bản trước khi tạo bản đọc.",
+        autoSplit: "Tách dòng tự động",
+        lineGuide: "Hướng dẫn đọc theo dòng",
+        bookmarks: "Đánh dấu", savedWords: "Từ đã lưu",
+        voiceQuickTitle: "Giọng đọc & phương thức ưu tiên",
+        inheritOrder: "Tự động (theo thứ tự ưu tiên)",
+        pickVoice: "Giọng",
+        priorityOrder: "Thứ tự phương thức đọc ưu tiên",
+        syncPaused: "Đã tạm giữ tự cuộn khi bạn xem từ",
+        resumeSync: "Tiếp tục cuộn",
+        fontSize: "Cỡ chữ", serif: "Có chân (Serif)", sans: "Không chân (Sans)"
+      },
+      en: {
+        play: "Read", stop: "Stop", whole: "Full text", oneLine: "1 line",
+        translate: "Translate", vocab: "Vocab", customize: "Appearance", tools: "Tools",
+        colorNone: "No color", colorPos: "Part of speech", colorCefr: "CEFR", colorDiff: "Difficulty",
+        wordBoxes: "Word boxes", multiSelect: "Multi-word select",
+        ipa: "Phonetics (IPA)", ipaColor: "IPA colors",
+        ipaNeedHint: "Turn on Phonetics (IPA) above to color vowels & consonants.",
+        colorLegend: "Under-word tags & legend strip",
+        focus: "Focus mode", exitFocus: "Exit Focus",
+        autoSync: "Auto-scroll active sentence",
+        renderAudio: "Create audio track",
+        renderReadySub: "Render full passage to audio + synced captions",
+        renderEmptyHint: "Split text into lines first before rendering audio.",
+        autoSplit: "Auto-split lines",
+        lineGuide: "Line-by-line guide",
+        bookmarks: "Bookmarks", savedWords: "Saved words",
+        voiceQuickTitle: "Voice & preferred TTS order",
+        inheritOrder: "Auto (follow priority order)",
+        pickVoice: "Voice",
+        priorityOrder: "Preferred TTS engine order",
+        syncPaused: "Auto-scroll paused while inspecting word",
+        resumeSync: "Resume",
+        fontSize: "Font size", serif: "Serif", sans: "Sans"
+      },
+      hi: {
+        play: "पढ़ें", stop: "रोकें", whole: "पूरा पाठ", oneLine: "1 पंक्ति",
+        translate: "अनुवाद", vocab: "शब्दावली", customize: "दिखावट", tools: "उपकरण",
+        colorNone: "बिना रंग", colorPos: "शब्द भेद", colorCefr: "CEFR स्तर", colorDiff: "कठिनाई",
+        wordBoxes: "शब्द बॉक्स", multiSelect: "बहु-शब्द चयन",
+        ipa: "उच्चारण (IPA)", ipaColor: "IPA रंग",
+        ipaNeedHint: "स्वर/व्यंजन रंगने के लिए ऊपर IPA चालू करें।",
+        colorLegend: "शब्द टैग और रंग पट्टी",
+        focus: "फ़ोकस मोड", exitFocus: "फ़ोकस बंद करें",
+        autoSync: "ऑटो-स्क्रॉल सिंक",
+        renderAudio: "ऑडियो ट्रैक बनाएँ",
+        renderReadySub: "पूरे पाठ को ऑडियो और उपशीर्षक में बदलें",
+        renderEmptyHint: "ऑडियो बनाने से पहले पंक्तियाँ विभाजित करें।",
+        autoSplit: "ऑटो पंक्ति विभाजन",
+        lineGuide: "पठन मार्गदर्शिका",
+        bookmarks: "बुकमार्क", savedWords: "सहेजे गए शब्द",
+        voiceQuickTitle: "आवाज़ और प्राथमिकता क्रम",
+        inheritOrder: "स्वचालित (प्राथमिकता क्रम)",
+        pickVoice: "आवाज़",
+        priorityOrder: "पठन इंजन प्राथमिकता क्रम",
+        syncPaused: "शब्द देखते समय ऑटो-स्क्रॉल रुका है",
+        resumeSync: "जारी रखें",
+        fontSize: "फ़ॉन्ट आकार", serif: "सेरिफ़", sans: "सैंस"
+      },
+      zh: {
+        play: "朗读", stop: "停止", whole: "全文", oneLine: "单行",
+        translate: "翻译", vocab: "词汇", customize: "外观", tools: "工具",
+        colorNone: "无颜色", colorPos: "词性", colorCefr: "CEFR", colorDiff: "难度",
+        wordBoxes: "逐词方框", multiSelect: "多词连选",
+        ipa: "音标 (IPA)", ipaColor: "音标配色",
+        ipaNeedHint: "请先在上方开启音标 (IPA) 才能显示音标颜色。",
+        colorLegend: "词下标签与图例栏",
+        focus: "专注模式", exitFocus: "退出专注",
+        autoSync: "朗读自动跟随滚动",
+        renderAudio: "生成朗读音频",
+        renderReadySub: "整篇导出为音频与同步字幕",
+        renderEmptyHint: "请先自动分行后再生成朗读音频。",
+        autoSplit: "自动分行",
+        lineGuide: "逐行阅读指南",
+        bookmarks: "书签", savedWords: "已存生词",
+        voiceQuickTitle: "朗读音色与引擎优先级",
+        inheritOrder: "自动（按优先级顺序）",
+        pickVoice: "音色",
+        priorityOrder: "朗读引擎优先顺序",
+        syncPaused: "查词时已暂停自动滚动",
+        resumeSync: "恢复",
+        fontSize: "字号", serif: "衬线体", sans: "无衬线"
+      },
+      zh_TW: {
+        play: "朗讀", stop: "停止", whole: "全文", oneLine: "單行",
+        translate: "翻譯", vocab: "詞彙", customize: "外觀", tools: "工具",
+        colorNone: "無顏色", colorPos: "詞性", colorCefr: "CEFR", colorDiff: "難度",
+        wordBoxes: "逐詞方框", multiSelect: "多詞連選",
+        ipa: "音標 (IPA)", ipaColor: "音標配色",
+        ipaNeedHint: "請先在上方開啟音標 (IPA) 才能顯示音標顏色。",
+        colorLegend: "詞下標籤與圖例欄",
+        focus: "專注模式", exitFocus: "離開專注",
+        autoSync: "朗讀自動跟隨捲動",
+        renderAudio: "建立朗讀音訊",
+        renderReadySub: "整篇匯出為音訊與同步字幕",
+        renderEmptyHint: "請先自動分行後再建立朗讀音訊。",
+        autoSplit: "自動分行",
+        lineGuide: "逐行閱讀指南",
+        bookmarks: "書籤", savedWords: "已存生詞",
+        voiceQuickTitle: "朗讀語音與引擎優先順序",
+        inheritOrder: "自動（依優先順序）",
+        pickVoice: "語音",
+        priorityOrder: "朗讀引擎優先順序",
+        syncPaused: "查詞時已暫停自動捲動",
+        resumeSync: "恢復",
+        fontSize: "字級", serif: "襯線體", sans: "無襯線"
+      },
+      si: {
+        play: "කියවන්න", stop: "නවතන්න", whole: "සම්පූර්ණ", oneLine: "පේළි 1",
+        translate: "පරිවර්තනය", vocab: "වචන", customize: "පෙනුම", tools: "මෙවලම්",
+        colorNone: "වර්ණ නැත", colorPos: "පද වර්ගය", colorCefr: "CEFR", colorDiff: "අපහසුතාව",
+        wordBoxes: "වචන කොටු", multiSelect: "බහු-වචන",
+        ipa: "උච්චාරණය (IPA)", ipaColor: "IPA වර්ණ",
+        ipaNeedHint: "IPA වර්ණ සක්‍රිය කිරීමට පළමුව ඉහළින් IPA ක්‍රියාත්මක කරන්න.",
+        colorLegend: "වචන ලේබල සහ විස්තර තීරුව",
+        focus: "අවධාන ප්‍රකාරය", exitFocus: "අවධානයෙන් පිටවන්න",
+        autoSync: "ස්වයං අනුචලනය",
+        renderAudio: "හඬ පටය සාදන්න",
+        renderReadySub: "මුළු පාඨයම හඬ සහ උපසිරැසි බවට පත් කරන්න",
+        renderEmptyHint: "හඬ පටය සෑදීමට පෙර පේළි වෙන් කරන්න.",
+        autoSplit: "ස්වයං පේළි වෙන් කිරීම",
+        lineGuide: "පේළි කියවීමේ මාර්ගෝපදේශය",
+        bookmarks: "පිටු සලකුණු", savedWords: "සුරැකි වචන",
+        voiceQuickTitle: "හඬ සහ ප්‍රමුඛතා අනුපිළිවෙල",
+        inheritOrder: "ස්වයංක්‍රීය (ප්‍රමුඛතා පිළිවෙල)",
+        pickVoice: "හඬ",
+        priorityOrder: "කියවීමේ එන්ජින් ප්‍රමුඛතාව",
+        syncPaused: "වචනය බලන අතරතුර අනුචලනය නතර විය",
+        resumeSync: "නැවත",
+        fontSize: "අකුරු ප්‍රමාණය", serif: "සෙරිෆ්", sans: "සෑන්ස්"
+      },
+      my: {
+        play: "ဖတ်မည်", stop: "ရပ်မည်", whole: "တစ်ပုဒ်လုံး", oneLine: "၁ ကြောင်း",
+        translate: "ဘာသာပြန်", vocab: "ဝေါဟာရ", customize: "အပြင်အဆင်", tools: "ကိရိယာ",
+        colorNone: "အရောင်မဲ့", colorPos: "ဝါစင်္ဂ", colorCefr: "CEFR", colorDiff: "ခက်ခဲမှု",
+        wordBoxes: "စကားလုံးဘောင်", multiSelect: "စာသားရွေး",
+        ipa: "အသံထွက် (IPA)", ipaColor: "IPA အရောင်",
+        ipaNeedHint: "IPA အရောင်သုံးရန် အပေါ်တွင် IPA ကို အရင်ဖွင့်ပါ။",
+        colorLegend: "စကားလုံးအညွှန်းပြတန်း",
+        focus: "အာရုံစူးစိုက်မုဒ်", exitFocus: "Focus မှထွက်မည်",
+        autoSync: "အလိုအလျောက်လိုက်ရွှေ့မည်",
+        renderAudio: "အသံဖိုင်ထုတ်မည်",
+        renderReadySub: "စာသားတစ်ခုလုံးကို အသံဖိုင်နှင့် စာတန်းထိုးအဖြစ်ပြောင်းမည်",
+        renderEmptyHint: "အသံဖိုင်မထုတ်မီ စာကြောင်းများ အရင်ခွဲပါ။",
+        autoSplit: "စာကြောင်းအလိုအလျောက်ခွဲမည်",
+        lineGuide: "တစ်ကြောင်းချင်းဖတ်နည်း",
+        bookmarks: "မှတ်သားချက်", savedWords: "သိမ်းထားသောစာလုံး",
+        voiceQuickTitle: "အသံနှင့် ဦးစားပေးအစီအစဉ်",
+        inheritOrder: "အလိုအလျောက် (ဦးစားပေးအတိုင်း)",
+        pickVoice: "အသံ",
+        priorityOrder: "အသံအင်ဂျင် ဦးစားပေးအစီအစဉ်",
+        syncPaused: "စာလုံးကြည့်နေစဉ် အလိုအလျောက်ရွှေ့ခြင်း ခေတ္တရပ်ထားသည်",
+        resumeSync: "ပြန်စမည်",
+        fontSize: "စာလုံးအရွယ်", serif: "အခြေပါ", sans: "ရိုးရိုး"
+      },
+      th: {
+        play: "อ่าน", stop: "หยุด", whole: "ทั้งบท", oneLine: "1 บรรทัด",
+        translate: "แปล", vocab: "คำศัพท์", customize: "ปรับแต่ง", tools: "เครื่องมือ",
+        colorNone: "ไม่มีสี", colorPos: "ชนิดคำ", colorCefr: "CEFR", colorDiff: "ความยาก",
+        wordBoxes: "กรอบทีละคำ", multiSelect: "ลากหลายคำ",
+        ipa: "สัทอักษร (IPA)", ipaColor: "สี IPA",
+        ipaNeedHint: "เปิดสัทอักษร (IPA) ด้านบนก่อนเพื่อแสดงสีสระ/พยัญชนะ",
+        colorLegend: "ป้ายกำกับใต้คำและแถบคำอธิบาย",
+        focus: "โหมดโฟกัส", exitFocus: "ออกจากโฟกัส",
+        autoSync: "เลื่อนตามเสียงอ่านอัตโนมัติ",
+        renderAudio: "สร้างไฟล์เสียงอ่าน",
+        renderReadySub: "แปลงทั้งบทเป็นไฟล์เสียงพร้อมคำบรรยาย",
+        renderEmptyHint: "ต้องแบ่งบรรทัดข้อความก่อนสร้างไฟล์เสียงอ่าน",
+        autoSplit: "แบ่งบรรทัดอัตโนมัติ",
+        lineGuide: "คู่มืออ่านทีละบรรทัด",
+        bookmarks: "ที่คั่นหน้า", savedWords: "คำที่บันทึก",
+        voiceQuickTitle: "เสียงอ่านและลำดับความสำคัญ",
+        inheritOrder: "อัตโนมัติ (ตามลำดับที่ตั้งไว้)",
+        pickVoice: "เสียง",
+        priorityOrder: "ลำดับความสำคัญเอนจินเสียงอ่าน",
+        syncPaused: "พักการเลื่อนอัตโนมัติชั่วคราวขณะดูคำศัพท์",
+        resumeSync: "เลื่อนต่อ",
+        fontSize: "ขนาดอักษร", serif: "มีเชิง (Serif)", sans: "ไม่มีเชิง (Sans)"
+      },
+      ja: {
+        play: "読み上げ", stop: "停止", whole: "全文", oneLine: "1行",
+        translate: "翻訳", vocab: "語彙", customize: "表示設定", tools: "ツール",
+        colorNone: "色なし", colorPos: "品詞", colorCefr: "CEFR", colorDiff: "難易度",
+        wordBoxes: "単語ボックス", multiSelect: "複数選択",
+        ipa: "発音記号 (IPA)", ipaColor: "IPA配色",
+        ipaNeedHint: "IPA配色を使うには上で発音記号 (IPA) をオンにしてください。",
+        colorLegend: "単語ラベルと凡例バー",
+        focus: "集中モード", exitFocus: "集中を終了",
+        autoSync: "読み上げ行へ自動スクロール",
+        renderAudio: "音声トラック作成",
+        renderReadySub: "全文を音声ファイル＋字幕に変換",
+        renderEmptyHint: "音声を作成する前に自動行分割を実行してください。",
+        autoSplit: "自動行分割",
+        lineGuide: "行読みガイド",
+        bookmarks: "しおり", savedWords: "保存単語",
+        voiceQuickTitle: "音声と優先エンジン順",
+        inheritOrder: "自動（優先順に従う）",
+        pickVoice: "音声",
+        priorityOrder: "読み上げエンジンの優先順位",
+        syncPaused: "単語を確認中のため自動スクロールを一時停止中",
+        resumeSync: "再開",
+        fontSize: "文字サイズ", serif: "明朝 (Serif)", sans: "ゴシック (Sans)"
+      }
+    };
+
+    const PASSAGE = [
+      {
+        vi: "Chánh niệm giúp tâm sáng suốt và bình an giữa những biến động hằng ngày.",
+        words: [
+          { w: "Mindfulness", ipa: "ˈmaɪnd.fəl.nəs", pos: "N", cefr: "C1", diff: "hard", vi: "Chánh niệm, sự tỉnh thức trọn vẹn" },
+          { w: "keeps", ipa: "kiːps", pos: "V", cefr: "A2", diff: "easy", vi: "giữ cho, duy trì" },
+          { w: "the", ipa: "ðə", pos: "DET", cefr: "A1", diff: "easy", vi: "mạo từ xác định" },
+          { w: "mind", ipa: "maɪnd", pos: "N", cefr: "A2", diff: "easy", vi: "tâm trí, tinh thần" },
+          { w: "clear", ipa: "klɪə", pos: "ADJ", cefr: "A2", diff: "easy", vi: "sáng suốt, trong trẻo" },
+          { w: "and", ipa: "ænd", pos: "CONJ", cefr: "A1", diff: "easy", vi: "và" },
+          { w: "serene", ipa: "səˈriːn", pos: "ADJ", cefr: "C1", diff: "hard", vi: "bình lặng, thanh thản" },
+          { w: "amid", ipa: "əˈmɪd", pos: "PREP", cefr: "B2", diff: "learning", vi: "giữa lúc, ở giữa" },
+          { w: "daily", ipa: "ˈdeɪ.li", pos: "ADJ", cefr: "A2", diff: "easy", vi: "hằng ngày" },
+          { w: "changes.", ipa: "ˈtʃeɪn.dʒɪz", pos: "N", cefr: "A2", diff: "easy", vi: "những biến đổi" }
+        ]
+      },
+      {
+        vi: "Khi nghe từng câu chậm rãi, tai và mắt cùng ghi nhớ nhịp điệu tự nhiên.",
+        words: [
+          { w: "When", ipa: "wen", pos: "CONJ", cefr: "A1", diff: "easy", vi: "Khi" },
+          { w: "listening", ipa: "ˈlɪs.ən.ɪŋ", pos: "V", cefr: "A1", diff: "easy", vi: "lắng nghe" },
+          { w: "sentence", ipa: "ˈsen.təns", pos: "N", cefr: "A2", diff: "easy", vi: "câu văn" },
+          { w: "by", ipa: "baɪ", pos: "PREP", cefr: "A1", diff: "easy", vi: "từng / bởi" },
+          { w: "sentence,", ipa: "ˈsen.təns", pos: "N", cefr: "A2", diff: "easy", vi: "câu văn" },
+          { w: "natural", ipa: "ˈnætʃ.ər.əl", pos: "ADJ", cefr: "B1", diff: "learning", vi: "tự nhiên" },
+          { w: "prosody", ipa: "ˈprɒs.ə.di", pos: "N", cefr: "C2", diff: "hard", vi: "ngữ điệu, nhịp điệu lời nói" },
+          { w: "anchors", ipa: "ˈæŋ.kəz", pos: "V", cefr: "B2", diff: "learning", vi: "neo giữ, khắc sâu" },
+          { w: "memory.", ipa: "ˈmem.ər.i", pos: "N", cefr: "B1", diff: "easy", vi: "trí nhớ" }
+        ]
+      },
+      {
+        vi: "Chạm nhẹ một từ bất kỳ để tra nghĩa ngay tại chỗ mà không trôi mất dòng đang đọc.",
+        words: [
+          { w: "Tap", ipa: "tæp", pos: "V", cefr: "B1", diff: "easy", vi: "Chạm nhẹ" },
+          { w: "any", ipa: "ˈen.i", pos: "DET", cefr: "A1", diff: "easy", vi: "bất kỳ" },
+          { w: "unfamiliar", ipa: "ˌʌn.fəˈmɪl.i.ər", pos: "ADJ", cefr: "B2", diff: "learning", vi: "lạ, chưa quen" },
+          { w: "word", ipa: "wɜːd", pos: "N", cefr: "A1", diff: "easy", vi: "từ vựng" },
+          { w: "inline", ipa: "ˈɪn.laɪn", pos: "ADV", cefr: "B2", diff: "learning", vi: "ngay tại dòng" },
+          { w: "without", ipa: "wɪˈðaʊt", pos: "PREP", cefr: "A2", diff: "easy", vi: "mà không" },
+          { w: "losing", ipa: "ˈluː.zɪŋ", pos: "V", cefr: "A2", diff: "easy", vi: "đánh mất" },
+          { w: "your", ipa: "jɔːr", pos: "DET", cefr: "A1", diff: "easy", vi: "của bạn" },
+          { w: "place.", ipa: "pleɪs", pos: "N", cefr: "A1", diff: "easy", vi: "vị trí đang đọc" }
+        ]
+      },
+      {
+        vi: "Nếu mất mạng, trình đọc tự động chuyển sang giọng ngoại tuyến tiếp theo trong danh sách ưu tiên.",
+        words: [
+          { w: "If", ipa: "ɪf", pos: "CONJ", cefr: "A1", diff: "easy", vi: "Nếu" },
+          { w: "offline,", ipa: "ˌɒfˈlaɪn", pos: "ADJ", cefr: "B1", diff: "easy", vi: "ngoại tuyến / mất mạng" },
+          { w: "playback", ipa: "ˈpleɪ.bæk", pos: "N", cefr: "B2", diff: "learning", vi: "việc phát giọng đọc" },
+          { w: "seamlessly", ipa: "ˈsiːm.ləs.li", pos: "ADV", cefr: "C1", diff: "hard", vi: "mượt mà, liền mạch" },
+          { w: "falls", ipa: "fɔːlz", pos: "V", cefr: "A2", diff: "easy", vi: "chuyển xuống" },
+          { w: "back", ipa: "bæk", pos: "ADV", cefr: "A1", diff: "easy", vi: "dự phòng" },
+          { w: "to", ipa: "tuː", pos: "PREP", cefr: "A1", diff: "easy", vi: "sang" },
+          { w: "local", ipa: "ˈləʊ.kəl", pos: "ADJ", cefr: "B1", diff: "easy", vi: "nội bộ trên máy" },
+          { w: "voices.", ipa: "ˈvɔɪ.sɪz", pos: "N", cefr: "A2", diff: "easy", vi: "các giọng đọc" }
+        ]
+      }
+    ];
+
+    const state = {
+      variant: "opt2",
+      compare: "single",
+      width: 360,
+      scale: 1.0,
+      locale: "vi",
+      pos: "bottom",
+      hasLines: true,
+      playing: false,
+      wholeDoc: true,
+      activeLine: 0,
+      showTranslation: true,
+      hasTranslationCache: true,
+      blurTranslation: false,
+      showIpa: false,
+      ipaColored: false,
+      colorMode: "wordType", // none | wordType | cefrLevel | difficulty
+      showColorDetails: true,
+      wordBoxes: false,
+      fontFamily: "serif",
+      fontSize: 17,
+      focusMode: false,
+      autoSync: true,
+      syncPausedByWord: false,
+      openPanel: "audio", // null | "audio" | "display" | "tools" | "vocab" | "colorPop"
+      priorityExpanded: true,
+      selectedOverrideEngine: "", // "" = inherit
+      selectedWord: null,
+      engines: [
+        { id: "vieneu_tts", name: "VieNeu Neural", mode: "⚡ Offline", voice: "Ngọc Huyền (Nữ · Bắc)", voices: ["Ngọc Huyền (Nữ · Bắc)", "Bảo Quốc (Nam · Trầm)", "Mai Phương (Nữ · Nam)"], enabled: true },
+        { id: "piper_tts", name: "Piper VITS", mode: "⚡ Offline", voice: "Lessac (en_US · Clear)", voices: ["Lessac (en_US · Clear)", "Cori (en_GB · Warm)", "Ngọc (vi_VN · Nhẹ)"], enabled: true },
+        { id: "edge_tts", name: "Edge Neural", mode: "☁️ Online", voice: "AriaNeural (en_US)", voices: ["AriaNeural (en_US)", "HoaiMyNeural (vi_VN)", "SoniaNeural (en_GB)"], enabled: true },
+        { id: "offline_tts", name: "Giọng thiết bị", mode: "⚡ Offline", voice: "Mặc định hệ điều hành", voices: ["Mặc định hệ điều hành"], enabled: true }
+      ]
+    };
+
+    let playTimer = null;
+    function syncPlayTimer() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      if (state.playing && state.hasLines) {
+        playTimer = setInterval(() => {
+          if (!state.syncPausedByWord && state.autoSync) {
+            state.activeLine = (state.activeLine + 1) % PASSAGE.length;
+            renderAll();
+          }
+        }, 2800);
+      }
+    }
+
+    function t(key) {
+      return (I18N[state.locale] && I18N[state.locale][key]) || I18N.vi[key] || key;
+    }
+
+    function activeEngineObj() {
+      if (state.selectedOverrideEngine) {
+        const found = state.engines.find(e => e.id === state.selectedOverrideEngine && e.enabled);
+        if (found) return found;
+      }
+      return state.engines.find(e => e.enabled) || state.engines[0];
+    }
+
+    function colorForWord(word) {
+      if (state.colorMode === "none") return { fg: "var(--ivory)", tag: null, bg: "transparent" };
+      if (state.colorMode === "wordType") {
+        const map = {
+          N: ["#8ABEEA", "rgba(65,157,226,0.2)"],
+          V: ["#8FE6D4", "rgba(83,214,189,0.2)"],
+          ADJ: ["#F4C95D", "rgba(244,201,93,0.2)"],
+          ADV: ["#D4B279", "rgba(195,141,23,0.2)"],
+          PREP: ["#BFACE6", "rgba(168,134,225,0.18)"],
+          CONJ: ["#91C79B", "rgba(75,169,100,0.18)"],
+          DET: ["#9FB4C7", "rgba(159,180,199,0.14)"]
+        };
+        const pair = map[word.pos] || ["var(--ivory)", "transparent"];
+        return { fg: pair[0], tag: word.pos, bg: pair[1] };
+      }
+      if (state.colorMode === "cefrLevel") {
+        const map = {
+          A1: ["#91C79B", "rgba(75,169,100,0.2)"],
+          A2: ["#8FE6D4", "rgba(83,214,189,0.2)"],
+          B1: ["#8ABEEA", "rgba(65,157,226,0.2)"],
+          B2: ["#F4C95D", "rgba(244,201,93,0.22)"],
+          C1: ["#FFAB91", "rgba(255,138,101,0.22)"],
+          C2: ["#F48FB1", "rgba(240,98,146,0.24)"]
+        };
+        const pair = map[word.cefr] || ["var(--ivory)", "transparent"];
+        return { fg: pair[0], tag: word.cefr, bg: pair[1] };
+      }
+      const map = {
+        easy: ["#91C79B", "✓ Dễ", "rgba(75,169,100,0.2)"],
+        learning: ["#F4C95D", "• Đang học", "rgba(244,201,93,0.22)"],
+        hard: ["#FFAB91", "★ Khó", "rgba(239,108,108,0.24)"]
+      };
+      const triple = map[word.diff] || ["var(--ivory)", "", "transparent"];
+      return { fg: triple[0], tag: triple[1], bg: triple[2] };
+    }
+
+    function colorModeMeta(mode) {
+      switch (mode) {
+        case "none": return { icon: "⊘", label: t("colorNone") };
+        case "wordType": return { icon: "🏷️", label: t("colorPos") };
+        case "cefrLevel": return { icon: "📶", label: t("colorCefr") };
+        case "difficulty": return { icon: "★", label: t("colorDiff") };
+      }
+      return { icon: "⊘", label: t("colorNone") };
+    }
+
+    function formatIpaHtml(ipa) {
+      if (!state.ipaColored) return ipa;
+      return ipa.split("").map(ch => {
+        if ("aeiouɪʊəɒɔæɜːˈˌ".includes(ch)) return `<span class="v">${ch}</span>`;
+        return `<span class="c">${ch}</span>`;
+      }).join("");
+    }
+
+    function tier2CollapseVocab() {
+      return state.width < 340 && state.scale > 1.2;
+    }
+
+    function buildDockHtml(variant, instanceId) {
+      const eng = activeEngineObj();
+      const collapseVocab = tier2CollapseVocab();
+      const cm = colorModeMeta(state.colorMode);
+      const posClass = state.pos === "top" ? "pos-top" : "";
+      const fs = (px) => `font-size:${Math.max(11, Math.round(px * state.scale))}px`;
+
+      if (variant === "legacy") {
+        return `
+          <div class="legacy-bar">
+            <span class="legacy-chip" data-act="open-vocab">📊 ${t("vocab")}</span>
+            <span class="legacy-chip ${state.colorMode !== 'none' ? 'active' : ''}" data-act="cycle-color">${cm.icon} ${cm.label}</span>
+            <span class="legacy-chip ${state.showColorDetails ? 'active' : ''}" data-act="toggle-details">🏷️ Thông tin màu</span>
+            <span class="legacy-chip ${state.wordBoxes ? 'active' : ''}" data-act="toggle-boxes">▦ ${t("wordBoxes")}</span>
+            ${state.showIpa ? `<span class="legacy-chip ${state.ipaColored ? 'active' : ''}" data-act="toggle-ipa-color">🎨 ${t("ipaColor")}</span>` : ""}
+            <span class="legacy-chip ${state.autoSync ? 'active' : ''}" data-act="toggle-sync">🔄 Đồng bộ</span>
+            <span class="legacy-chip" data-act="guide">❓ Hướng dẫn</span>
+            <span class="legacy-chip" data-act="split-lines">✨ ${t("autoSplit")}</span>
+            <span class="legacy-chip" data-act="open-display">📐 Bố cục</span>
+            ${state.hasLines ? `<span class="legacy-chip" data-act="render-audio">🎵 ${t("renderAudio")}</span>` : ""}
+            <span class="legacy-chip" data-act="open-tools">⚙️ Cài đặt</span>
+            <span class="legacy-chip" data-act="toggle-focus">⛶ Focus</span>
+          </div>
+        `;
+      }
+
+      let mainRowButtons = "";
+      if (variant === "opt1") {
+        // Council 4-slot bar: [Color Pill] + [Vocab] + [Aa] + [•••]
+        mainRowButtons = `
+          <div class="split-pill ${state.colorMode !== 'none' ? 'playing' : ''}">
+            <button class="split-pill-main" data-act="panel-colorPop" style="${fs(12)}">
+              <span>${cm.icon}</span>
+              <span class="lbl">${cm.label}</span>
+              <span>▾</span>
+            </button>
+          </div>
+          ${!collapseVocab ? `
+            <button class="dock-slot ${state.openPanel === 'vocab' ? 'active' : ''}" data-act="open-vocab" title="${t('vocab')}">
+              <span style="font-size:16px">📊</span>
+              <span class="slot-badge">5</span>
+              <span class="slot-underline"></span>
+            </button>
+          ` : ""}
+          <button class="dock-slot ${state.openPanel === 'display' ? 'active' : ''}" data-act="panel-display" title="${t('customize')}">
+            <span style="${fs(13)}">Aa</span>
+            <span class="slot-underline"></span>
+          </button>
+          <button class="dock-slot ${state.openPanel === 'tools' ? 'active' : ''}" data-act="panel-tools" title="${t('tools')}">
+            <span style="font-size:17px">•••</span>
+            <span class="slot-underline"></span>
+          </button>
+        `;
+      } else if (variant === "opt3") {
+        // Option 3: [Play | ▴] + [Translate] + [IPA] + [Aa] + [•••]
+        mainRowButtons = `
+          <div class="split-pill ${state.playing ? 'playing' : ''}">
+            <button class="split-pill-main" data-act="toggle-play" style="${fs(12)}">
+              <span>${state.playing ? "⏹" : "▶"}</span>
+              <span class="lbl">${state.playing ? t("stop") : t("play")}</span>
+              ${state.width >= 355 ? `<span class="scope-chip">${state.wholeDoc ? t("whole") : t("oneLine")}</span>` : ""}
+            </button>
+            <span class="split-divider"></span>
+            <button class="split-pill-sub" data-act="panel-audio" title="${t('voiceQuickTitle')}">
+              ${state.openPanel === 'audio' ? "▾" : "▴"}
+            </button>
+          </div>
+          <button class="dock-slot ${state.showTranslation ? 'active underlined' : ''}" data-act="toggle-translate" title="${t('translate')}">
+            <span style="font-size:16px">文A</span>
+            ${(!state.showTranslation && state.hasTranslationCache) ? `<span class="slot-badge">•</span>` : ""}
+            <span class="slot-underline"></span>
+          </button>
+          <button class="dock-slot ${state.showIpa ? 'active underlined' : ''}" data-act="toggle-ipa" title="${t('ipa')}">
+            <span style="${fs(11)}">IPA</span>
+            <span class="slot-underline"></span>
+          </button>
+          <button class="dock-slot ${state.openPanel === 'display' ? 'active' : ''}" data-act="panel-display" title="${t('customize')}">
+            <span style="${fs(13)}">Aa</span>
+            <span class="slot-underline"></span>
+          </button>
+          <button class="dock-slot ${state.openPanel === 'tools' ? 'active' : ''}" data-act="panel-tools" title="${t('tools')}">
+            <span style="font-size:17px">•••</span>
+            <span class="slot-underline"></span>
+          </button>
+        `;
+      } else {
+        // ★ Option 2 (Recommended): [Play | ▴] + [Translate] + [Vocab (Tier-2 adaptive)] + [Aa] + [•••]
+        mainRowButtons = `
+          <div class="split-pill ${state.playing ? 'playing' : ''}">
+            <button class="split-pill-main" data-act="toggle-play" style="${fs(12)}">
+              <span>${state.playing ? "⏹" : "▶"}</span>
+              <span class="lbl">${state.playing ? t("stop") : t("play")}</span>
+              ${state.width >= 355 ? `<span class="scope-chip">${state.wholeDoc ? t("whole") : t("oneLine")}</span>` : ""}
+            </button>
+            <span class="split-divider"></span>
+            <button class="split-pill-sub" data-act="panel-audio" title="${t('voiceQuickTitle')}">
+              ${state.openPanel === 'audio' ? "▾" : "▴"}
+            </button>
+          </div>
+          <button class="dock-slot ${state.showTranslation ? 'active underlined' : ''}" data-act="toggle-translate" title="${t('translate')}">
+            <span style="font-size:16px">文A</span>
+            ${(!state.showTranslation && state.hasTranslationCache) ? `<span class="slot-badge">•</span>` : ""}
+            <span class="slot-underline"></span>
+          </button>
+          ${!collapseVocab ? `
+            <button class="dock-slot ${state.openPanel === 'vocab' ? 'active' : ''}" data-act="open-vocab" title="${t('vocab')}">
+              <span style="font-size:16px">📊</span>
+              <span class="slot-badge">5</span>
+              <span class="slot-underline"></span>
+            </button>
+          ` : ""}
+          <button class="dock-slot ${state.openPanel === 'display' ? 'active' : ''}" data-act="panel-display" title="${t('customize')}">
+            <span style="${fs(13)}">Aa</span>
+            <span class="slot-underline"></span>
+          </button>
+          <button class="dock-slot ${state.openPanel === 'tools' ? 'active' : ''}" data-act="panel-tools" title="${t('tools')}">
+            <span style="font-size:17px">•••</span>
+            ${collapseVocab ? `<span class="slot-badge">📊</span>` : ""}
+            <span class="slot-underline"></span>
+          </button>
+        `;
+      }
+
+      const panelHtml = buildOpenPanelHtml(variant, instanceId);
+
+      return `
+        <div class="read-dock ${posClass}">
+          <div class="progress-thin"><div></div></div>
+          ${state.playing ? `
+            <div class="playback-provenance">
+              <span>🔊 Đang phát qua: <b>${eng.name}</b> · ${eng.voice}</span>
+              <span>1.0×</span>
+            </div>
+          ` : ""}
+          ${variant === "opt1" ? `
+            <div class="playback-provenance" style="background:rgba(65,157,226,0.1);padding:5px 10px;">
+              <span>Thanh TTS tách riêng (PA 1 tốn thêm 1 tầng dọc):</span>
+              <button class="mini-btn primary" data-act="toggle-play">${state.playing ? "⏹ " + t("stop") : "▶ " + t("play")}</button>
+            </div>
+          ` : ""}
+          <div class="dock-main-row">
+            ${mainRowButtons}
+          </div>
+          ${panelHtml}
+        </div>
+      `;
+    }
+
+    function buildOpenPanelHtml(variant, instanceId) {
+      if (!state.openPanel || variant === "legacy") return "";
+      const eng = activeEngineObj();
+      const collapseVocab = tier2CollapseVocab();
+
+      if (state.openPanel === "audio") {
+        return `
+          <div class="dock-panel">
+            <div class="panel-header">
+              <span class="panel-header-title">🔊 ${t("voiceQuickTitle")}</span>
+              <button class="panel-close" data-act="close-panel">✕</button>
             </div>
 
-            <!-- lớp 2: đã chạm một từ -->
-            <div class="layer" id="c-word" hidden>
-              <div class="wordsel">ĐANG CHỌN <span class="wtxt" id="c-word-txt">resilience</span><span class="closeX" id="c-word-x">✕</span></div>
-              <div class="chips" style="border:1px solid rgba(83,214,189,.4)">
-                <button class="chip on" data-c="mean"><span class="ci" data-i="list"></span><span class="cl">Nghĩa</span></button>
-                <button class="chip" data-toast="Đã lưu vào bộ sưu tập"><span class="ci" data-i="book"></span><span class="cl">Lưu</span></button>
-                <button class="chip" data-toast="Chọn độ khó: dễ / vừa / khó"><span class="ci" data-i="palette"></span><span class="cl">Độ khó</span></button>
-                <button class="chip" data-toast="Đọc từ này"><span class="ci" data-i="ipa"></span><span class="cl">Đọc lên</span></button>
+            <div class="voice-quick-card">
+              <div class="voice-quick-row">
+                <select class="voice-select" data-act="select-override-engine">
+                  <option value="" ${state.selectedOverrideEngine === "" ? "selected" : ""}>⚡ ${t("inheritOrder")}</option>
+                  ${state.engines.map(e => `
+                    <option value="${e.id}" ${state.selectedOverrideEngine === e.id ? "selected" : ""} ${!e.enabled ? "disabled" : ""}>
+                      ${e.mode} · ${e.name}${!e.enabled ? " (Đang tắt)" : ""}
+                    </option>
+                  `).join("")}
+                </select>
+                <button class="voice-pick-btn" data-act="cycle-voice" title="Chạm để đổi nhanh giọng của ${eng.name}">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🎙️ ${eng.voice}</span>
+                  <span>▾</span>
+                </button>
               </div>
+
+              <button class="priority-toggle-btn" data-act="toggle-priority-list">
+                <span>⇅ ${t("priorityOrder")} (1 → ${state.engines.length})</span>
+                <span>${state.priorityExpanded ? "Thu gọn ▴" : "Mở ▾"}</span>
+              </button>
+
+              ${state.priorityExpanded ? `
+                <div class="engine-order-list">
+                  ${state.engines.map((e, idx) => `
+                    <div class="engine-row ${!e.enabled ? 'disabled' : ''}">
+                      <span class="drag-grip" title="Tay nắm kéo ≡ tách biệt hoàn toàn với Switch (#31)">≡</span>
+                      <span class="rank-num">${idx + 1}</span>
+                      <div class="engine-meta">
+                        <div class="engine-name">${e.name}</div>
+                        <div class="engine-sub">${e.mode} · ${e.voice}</div>
+                      </div>
+                      <button class="step-arrow" data-act="move-engine-up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Tăng ưu tiên">↑</button>
+                      <button class="step-arrow" data-act="move-engine-down" data-idx="${idx}" ${idx === state.engines.length - 1 ? "disabled" : ""} title="Giảm ưu tiên">↓</button>
+                      <button class="switch-pill ${e.enabled ? 'on' : ''}" data-act="toggle-engine-on" data-idx="${idx}" title="Bật/Tắt nguồn đọc"></button>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : ""}
+            </div>
+
+            <div class="voice-quick-row">
+              <button class="mini-btn ${!state.wholeDoc ? 'primary' : ''}" data-act="scope-line">${t("oneLine")}</button>
+              <button class="mini-btn ${state.wholeDoc ? 'primary' : ''}" data-act="scope-whole">${t("whole")}</button>
+              <button class="mini-btn ${state.blurTranslation ? 'primary' : ''}" data-act="toggle-blur">👁️ Làm mờ dịch</button>
+            </div>
+
+            <div class="list-tile-row">
+              <div class="tile-texts">
+                <div class="tile-title">🔄 ${t("autoSync")} (#6)</div>
+                <div class="tile-sub">Tự tạm dừng ngay khi bạn chạm vào từ để tra nghĩa</div>
+              </div>
+              <button class="switch-pill ${state.autoSync ? 'on' : ''}" data-act="toggle-sync"></button>
+            </div>
+
+            <div class="list-tile-row ${!state.hasLines ? 'conditional-locked' : ''}">
+              <div class="tile-texts">
+                <div class="tile-title">🎵 ${t("renderAudio")} (#10)</div>
+                <div class="tile-sub ${!state.hasLines ? 'warn' : ''}">
+                  ${state.hasLines ? t("renderReadySub") : "⚠️ " + t("renderEmptyHint")}
+                </div>
+              </div>
+              ${state.hasLines
+                ? `<button class="mini-btn primary" data-act="render-audio">Mở ›</button>`
+                : `<button class="mini-btn primary" data-act="make-lines">${t("autoSplit")}</button>`}
             </div>
           </div>
+        `;
+      }
+
+      if (state.openPanel === "display" || state.openPanel === "colorPop") {
+        return `
+          <div class="dock-panel">
+            <div class="panel-header">
+              <span class="panel-header-title">Aa · ${t("customize")} &amp; Chế độ màu</span>
+              <button class="panel-close" data-act="close-panel">✕</button>
+            </div>
+
+            <div class="list-tile-row">
+              <div class="tile-texts">
+                <div class="tile-title">${t("fontSize")} · ${state.fontSize}pt</div>
+                <div class="tile-sub">${state.fontFamily === "serif" ? t("serif") : t("sans")}</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button class="mini-btn" data-act="font-dec">A−</button>
+                <button class="mini-btn" data-act="font-inc">A+</button>
+                <button class="mini-btn primary" data-act="toggle-font">${state.fontFamily === "serif" ? "Serif" : "Sans"}</button>
+              </div>
+            </div>
+
+            <div class="color-grid">
+              ${["none", "wordType", "cefrLevel", "difficulty"].map(m => {
+                const meta = colorModeMeta(m);
+                return `
+                  <button class="mode-tile ${state.colorMode === m ? 'selected' : ''}" data-act="set-color" data-mode="${m}">
+                    <span class="ico">${meta.icon}</span>
+                    <span>${meta.label}</span>
+                    ${state.colorMode === m ? `<span style="margin-left:auto;color:var(--sara-jade)">✓</span>` : ""}
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            <div class="list-tile-row">
+              <div class="tile-texts">
+                <div class="tile-title">🏷️ ${t("colorLegend")} (#3)</div>
+                <div class="tile-sub">Hiện nhãn loại từ / CEFR dưới từ &amp; dải chú giải trên trang</div>
+              </div>
+              <button class="switch-pill ${state.showColorDetails ? 'on' : ''}" data-act="toggle-details"></button>
+            </div>
+
+            <div class="list-tile-row">
+              <div class="tile-texts">
+                <div class="tile-title">🔤 ${t("ipa")} (1 chạm)</div>
+                <div class="tile-sub">Hiển thị phiên âm quốc tế ngay dưới từng từ</div>
+              </div>
+              <button class="switch-pill ${state.showIpa ? 'on' : ''}" data-act="toggle-ipa"></button>
+            </div>
+
+            <div class="list-tile-row ${!state.showIpa ? 'conditional-locked' : ''}">
+              <div class="tile-texts">
+                <div class="tile-title">🎨 ${t("ipaColor")} (#5)</div>
+                <div class="tile-sub ${!state.showIpa ? 'warn' : ''}">
+                  ${state.showIpa ? "Tách màu nguyên âm và phụ âm trong phiên âm" : "ℹ️ " + t("ipaNeedHint")}
+                </div>
+              </div>
+              <button class="switch-pill ${state.showIpa && state.ipaColored ? 'on' : ''}" data-act="toggle-ipa-color" ${!state.showIpa ? "disabled" : ""}></button>
+            </div>
+
+            <div class="color-grid">
+              <button class="mode-tile ${!state.wordBoxes ? 'selected' : ''}" data-act="set-boxes-off">
+                <span class="ico">☰</span><span>${t("multiSelect")}</span>
+              </button>
+              <button class="mode-tile ${state.wordBoxes ? 'selected' : ''}" data-act="set-boxes-on">
+                <span class="ico">▦</span><span>${t("wordBoxes")} (#4)</span>
+              </button>
+            </div>
+
+            <div class="list-tile-row">
+              <div class="tile-texts">
+                <div class="tile-title">⛶ ${t("focus")} (#12)</div>
+                <div class="tile-sub">Ẩn toàn bộ thanh công cụ; luôn giữ nút «${t("exitFocus")}» ≥44dp</div>
+              </div>
+              <button class="mini-btn primary" data-act="toggle-focus">Bật Focus</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.openPanel === "vocab") {
+        return `
+          <div class="dock-panel">
+            <div class="panel-header">
+              <span class="panel-header-title">📊 ${t("vocab")} trong bài đọc (#1)</span>
+              <button class="panel-close" data-act="close-panel">✕</button>
+            </div>
+            <div class="color-grid">
+              <div class="list-tile-row"><div class="tile-texts"><div class="tile-title" style="color:#FFAB91">★ 3 Từ khó (C1–C2)</div><div class="tile-sub">Mindfulness, serene, prosody</div></div></div>
+              <div class="list-tile-row"><div class="tile-texts"><div class="tile-title" style="color:var(--gold)">• 5 Đang học (B2)</div><div class="tile-sub">amid, anchors, unfamiliar…</div></div></div>
+            </div>
+            <div class="list-tile-row">
+              <div class="tile-texts">
+                <div class="tile-title" style="color:#91C79B">✓ 28 Từ đã nắm vững (80% độ phủ bài)</div>
+                <div class="tile-sub">Đồng bộ tức thì với Vườn Nhớ &amp; Thống kê từ YouTube</div>
+              </div>
+              <button class="mini-btn primary" data-act="set-color" data-mode="difficulty">Tô theo Độ khó</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.openPanel === "tools") {
+        return `
+          <div class="dock-panel">
+            <div class="panel-header">
+              <span class="panel-header-title">••• · ${t("tools")}</span>
+              <button class="panel-close" data-act="close-panel">✕</button>
+            </div>
+            ${(collapseVocab || variant === "opt3") ? `
+              <div class="list-tile-row">
+                <div class="tile-texts">
+                  <div class="tile-title">📊 ${t("vocab")} bài đọc (#1)</div>
+                  <div class="tile-sub">${collapseVocab ? "Tự động chuyển từ thanh chính vào đây do màn <340dp & chữ >1.2×" : "Thống kê từ khó / đang học / đã biết"}</div>
+                </div>
+                <button class="mini-btn primary" data-act="open-vocab">Mở</button>
+              </div>
+            ` : ""}
+            <div class="color-grid">
+              <button class="mode-tile" data-act="make-lines"><span class="ico">✨</span><span>${t("autoSplit")} (#8)</span></button>
+              <button class="mode-tile" data-act=" close-panel"><span class="ico">🔖</span><span>${t("bookmarks")} (2)</span></button>
+              <button class="mode-tile" data-act="open-vocab"><span class="ico">🗂️</span><span>${t("savedWords")}</span></button>
+              <button class="mode-tile" data-act="guide"><span class="ico">❓</span><span>${t("lineGuide")} (#7)</span></button>
+            </div>
+            <div class="list-tile-row ${!state.hasLines ? 'conditional-locked' : ''}">
+              <div class="tile-texts">
+                <div class="tile-title">🎵 ${t("renderAudio")} (#10)</div>
+                <div class="tile-sub ${!state.hasLines ? 'warn' : ''}">
+                  ${state.hasLines ? t("renderReadySub") : "⚠️ " + t("renderEmptyHint")}
+                </div>
+              </div>
+              ${state.hasLines
+                ? `<button class="mini-btn primary" data-act="render-audio">Mở ›</button>`
+                : `<button class="mini-btn primary" data-act="make-lines">${t("autoSplit")}</button>`}
+            </div>
+          </div>
+        `;
+      }
+      return "";
+    }
+
+    function buildPhoneHtml(variant, titleLabel, tagLabel, instanceId) {
+      const dockHtml = !state.focusMode ? buildDockHtml(variant, instanceId) : "";
+      const bodyFont = state.fontFamily === "serif" ? "var(--font-serif)" : "var(--font-sans)";
+
+      const legendHtml = (!state.focusMode && state.colorMode !== "none" && state.showColorDetails) ? `
+        <div class="pinned-legend">
+          <span style="color:var(--text-muted);font-weight:700;">${colorModeMeta(state.colorMode).icon} ${colorModeMeta(state.colorMode).label}:</span>
+          ${state.colorMode === "wordType" ? `
+            <span class="legend-chip"><span class="swatch" style="background:#8ABEEA"></span>Danh từ (N)</span>
+            <span class="legend-chip"><span class="swatch" style="background:#8FE6D4"></span>Động từ (V)</span>
+            <span class="legend-chip"><span class="swatch" style="background:#F4C95D"></span>Tính từ (ADJ)</span>
+          ` : state.colorMode === "cefrLevel" ? `
+            <span class="legend-chip"><span class="swatch" style="background:#91C79B"></span>A1–A2</span>
+            <span class="legend-chip"><span class="swatch" style="background:#8ABEEA"></span>B1–B2</span>
+            <span class="legend-chip"><span class="swatch" style="background:#FFAB91"></span>C1–C2</span>
+          ` : `
+            <span class="legend-chip"><span class="swatch" style="background:#91C79B"></span>✓ Đã biết</span>
+            <span class="legend-chip"><span class="swatch" style="background:#F4C95D"></span>• Đang học</span>
+            <span class="legend-chip"><span class="swatch" style="background:#FFAB91"></span>★ Từ khó</span>
+          `}
         </div>
+      ` : "";
 
-        <div class="toast" data-toastbox></div>
-      </div>
-    </div>
-    <div class="cap"><b>C — Thích ứng theo việc.</b> Đang đọc: 3 nút. Chạm một từ: thanh đổi thành 4 việc làm được <i>với từ đó</i>. Luôn ≤ 4 nút.</div>
-    <div class="hintbox">Thử: chạm từ <b>resilience</b> hoặc <b>valley</b> trong bài · chạm <b>Nghĩa</b> · chạm ✕ để quay lại.</div>
-  </section>
+      const linesHtml = !state.hasLines ? `
+        <div class="list-tile-row conditional-locked" style="margin-top:24px;flex-direction:column;align-items:flex-start;">
+          <div class="tile-title">📄 Văn bản thô chưa tách câu</div>
+          <div class="tile-sub warn">Hãy mở ngăn [▶ Đọc | ▴] hoặc [•••] để kiểm chứng mục #10 «Tạo bản đọc»: nút KHÔNG bị ẩn mất mà giải thích rõ lý do và dẫn thẳng sang #8 «Tách dòng tự động».</div>
+          <button class="mini-btn primary" data-act="make-lines">✨ Tách thành 4 câu mẫu ngay</button>
+        </div>
+      ` : PASSAGE.map((line, lIdx) => `
+        <div class="line-card ${state.playing && state.activeLine === lIdx ? 'active-line' : ''}" data-act="select-line" data-line="${lIdx}">
+          <div class="line-words" style="font-family:${bodyFont};font-size:${state.fontSize}px;">
+            ${line.words.map((w, wIdx) => {
+              const c = colorForWord(w);
+              const isSel = state.selectedWord && state.selectedWord.l === lIdx && state.selectedWord.w === wIdx;
+              return `
+                <span class="word-token ${state.wordBoxes ? 'boxed' : ''} ${isSel ? 'selected-word' : ''}"
+                      data-act="tap-word" data-line="${lIdx}" data-word="${wIdx}">
+                  <span class="word-surface" style="color:${c.fg}">${w.w}</span>
+                  ${state.showIpa ? `<span class="word-ipa ${state.ipaColored ? 'ipa-colored' : ''}">/${formatIpaHtml(w.ipa)}/</span>` : ""}
+                  ${(state.colorMode !== 'none' && state.showColorDetails && c.tag) ? `
+                    <span class="word-subtag" style="color:${c.fg};background:${c.bg}">${c.tag}</span>
+                  ` : ""}
+                </span>
+              `;
+            }).join("")}
+          </div>
+          ${state.showTranslation ? `
+            <div class="line-translation ${state.blurTranslation ? 'blurred' : ''}" data-act="unblur">
+              ${line.vi}
+            </div>
+          ` : ""}
+        </div>
+      `).join("");
 
-</div>
-</div>
+      let selWordObj = null;
+      if (state.selectedWord && state.hasLines) {
+        selWordObj = PASSAGE[state.selectedWord.l]?.words[state.selectedWord.w] || null;
+      }
 
-<script>
-/* ─────────── icon (SVG inline, không font) ─────────── */
-const ICONS = {
-  palette:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="6" r="1.3" fill="currentColor"/><circle cx="10" cy="6" r="1.3" fill="currentColor"/><circle cx="8" cy="10.2" r="1.3" fill="currentColor"/></svg>',
-  type:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4.2h10M8 4.2V12.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  grid:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.6" y="2.6" width="4.4" height="4.4" rx="1.2" fill="currentColor"/><rect x="9" y="2.6" width="4.4" height="4.4" rx="1.2" fill="currentColor"/><rect x="2.6" y="9" width="4.4" height="4.4" rx="1.2" fill="currentColor"/><rect x="9" y="9" width="4.4" height="4.4" rx="1.2" fill="currentColor"/></svg>',
-  ipa:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 11.5L6 4.5l3.5 7M3.8 9.4h4.4M11 4v7.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  book:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="3" y="2.4" width="10" height="11.2" rx="1.6" stroke="currentColor" stroke-width="1.5"/><path d="M5.6 2.6v8" stroke="currentColor" stroke-width="1.2" opacity=".55"/></svg>',
-  list:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="4.2" cy="4.4" r="1.25" fill="currentColor"/><circle cx="4.2" cy="8" r="1.25" fill="currentColor"/><circle cx="4.2" cy="11.6" r="1.25" fill="currentColor"/><path d="M7 4.4h6M7 8h6M7 11.6h4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
-  dots:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="3.7" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="12.3" cy="8" r="1.5" fill="currentColor"/></svg>'
-};
-document.querySelectorAll('[data-i]').forEach(el=>{ el.innerHTML = ICONS[el.dataset.i] || ''; });
+      const wordPopoverHtml = selWordObj ? `
+        <div class="word-popover">
+          <div class="word-popover-head">
+            <div>
+              <span class="word-popover-title">${selWordObj.w}</span>
+              <span class="word-popover-ipa">/${selWordObj.ipa}/ · ${selWordObj.pos} · ${selWordObj.cefr}</span>
+            </div>
+            <button class="mini-btn" data-act="close-word">✕</button>
+          </div>
+          <div class="word-popover-meaning">${selWordObj.vi}</div>
+          <div class="word-popover-actions">
+            <button class="mini-btn primary" data-act="speak-word">🔊 Đọc từ</button>
+            <button class="mini-btn" data-act="close-word">⭐ Lưu vào Vườn Nhớ</button>
+            <button class="mini-btn" data-act="close-word">★ Đánh dấu Khó</button>
+          </div>
+        </div>
+      ` : "";
 
-/* ─────────── văn bản mẫu, có thể chạm ─────────── */
-const WORDS = [
-  {t:'Standing at the edge of the ', k:null},
-  {t:'cliff', k:'cliff', ipa:'/klɪf/', mean:'vách đá, bờ dốc đứng'},
-  {t:', Minh watched the fog move through the ', k:null},
-  {t:'valley', k:'valley', ipa:'/ˈvæl.i/', mean:'thung lũng'},
-  {t:' below. He had read about ', k:null},
-  {t:'resilience', k:'resilience', ipa:'/rɪˈzɪl.i.əns/', mean:'sự kiên cường — khả năng đứng dậy sau khi bị đẩy ngã'},
-  {t:' in books, but knowing the word and feeling it were different ', k:null},
-  {t:'things', k:'things', ipa:'/θɪŋz/', mean:'những điều, những thứ'},
-  {t:'.', k:null}
-];
+      return `
+        <div class="device-column">
+          <div class="device-caption">
+            <span>${titleLabel}</span>
+            <span class="tag">${tagLabel}</span>
+          </div>
+          <div class="phone-frame" style="width:${state.width}px;">
+            <div class="status-bar">
+              <span>09:41</span>
+              <span>In4Up · ${state.width}dp · ${state.locale.toUpperCase()}</span>
+            </div>
+            ${!state.focusMode ? `
+              <div class="shell-appbar">
+                <button class="doc-title-btn" data-act="open-vocab">
+                  <span>📖</span>
+                  <span class="t">Mindfulness &amp; Natural Prosody</span>
+                </button>
+                ${variant === "opt3" ? `<button class="appbar-icon" data-act="open-vocab" title="${t('vocab')}">📊 5</button>` : ""}
+                <button class="appbar-icon" data-act="panel-display" title="Cài đặt">⚙️</button>
+              </div>
+            ` : ""}
 
-function buildParagraph(target, withTags){
-  const p = document.getElementById(target);
-  p.innerHTML = WORDS.map(w=>{
-    if(!w.k) return w.t;
-    const tag = withTags ? `<span class="tag">A2</span>` : '';
-    return `<span class="w" data-w="${w.k}" data-ipa="${w.ipa}" data-mean="${w.mean}">${w.t}${tag}</span>`;
-  }).join('');
-}
+            ${(state.pos === "top" || variant === "legacy") ? dockHtml : ""}
+            ${legendHtml}
+            ${state.syncPausedByWord ? `
+              <div class="sync-pause-banner">
+                <span>⏸ ${t("syncPaused")}</span>
+                <button data-act="resume-sync">${t("resumeSync")}</button>
+              </div>
+            ` : ""}
 
-/* ─────────── tô màu theo từ loại / độ khó ─────────── */
-const MODES = ['type','diff','none'];
-const MODE_LABEL = {type:'Tô màu theo từ loại', diff:'Tô màu theo độ khó', none:'Không tô màu'};
-const TYPE_COLORS = ['#419DE2','#A886E1','#14A9CA','#C38D17','#4BA964'];
-const DIFF_COLORS = ['#4BA964','#C38D17','#E5534B'];
+            <div class="reader-body">
+              ${linesHtml}
+            </div>
 
-function paint(phone, mode){
-  const spans = phone.querySelectorAll('.w');
-  spans.forEach((s,i)=>{
-    if(mode==='none'){ s.style.color=''; s.style.background=''; return; }
-    const c = mode==='type' ? TYPE_COLORS[i % TYPE_COLORS.length] : DIFF_COLORS[i % DIFF_COLORS.length];
-    s.style.color = c;
-  });
-}
+            ${wordPopoverHtml}
+            ${(state.pos === "bottom" && variant !== "legacy") ? dockHtml : ""}
 
-/* ─────────── toast ─────────── */
-function toast(phone, msg){
-  const t = phone.querySelector('.toast');
-  if(!t) return;
-  t.textContent = msg; t.classList.add('show');
-  clearTimeout(t._id);
-  t._id = setTimeout(()=>t.classList.remove('show'), 1700);
-}
-document.querySelectorAll('[data-toast]').forEach(el=>{
-  el.addEventListener('click', e=>{
-    e.stopPropagation();
-    toast(el.closest('.phone'), el.dataset.toast);
-  });
-});
+            ${state.focusMode ? `
+              <button class="focus-exit-fab" data-act="toggle-focus">
+                <span>↙</span>
+                <span>${t("exitFocus")}</span>
+              </button>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    }
 
-/* ═══════════ A ═══════════ */
-(function(){
-  const phone = document.querySelector('.phone[data-goto="A"]');
-  buildParagraph('txtA', true);
-  let modeIdx = 0, tags = false, box = false;
-  paint(phone, MODES[modeIdx]);
+    function renderChecklist() {
+      const collapse = tier2CollapseVocab();
+      const fixedSlots = collapse ? 3 : 4;
+      const fixedPx = fixedSlots * 44 + fixedSlots * 5 + 16;
+      const pillRemaining = state.width - fixedPx;
 
-  function refresh(){
-    // NHÃN CHIP PHẢI NÓI ĐÚNG chế độ đang bật. Ban đầu chip ghi "Từ loại"
-    // nhưng bấm vào lại chuyển sang tô theo ĐỘ KHÓ — nhãn nói dối về trạng
-    // thái, đúng loại lỗi vừa sửa ở công tắc YouTube. Nhãn đổi theo chế độ.
-    const shortLabel = ['Từ loại','Độ khó','Không tô'][modeIdx];
-    phone.querySelector('[data-a="mode"] .cl').textContent = shortLabel;
-    phone.querySelector('#a-l1').textContent = MODE_LABEL[MODES[modeIdx]];
-    phone.querySelector('#a-ico').innerHTML = ICONS.palette;
-    phone.querySelector('[data-a="mode"]').classList.toggle('on', MODES[modeIdx]!=='none');
-    phone.querySelector('[data-a="tags"]').classList.toggle('on', tags);
-    phone.querySelector('[data-a="box"]').classList.toggle('on', box);
-    phone.querySelector('.para').classList.toggle('show-tags', tags);
-    phone.querySelectorAll('.w').forEach(s=>{
-      s.style.background = box ? 'rgba(255,255,255,.07)' : '';
-      s.style.borderRadius = box ? '6px' : '';
+      document.getElementById("mathSummaryBadge").textContent =
+        `${state.width}dp · ${state.scale}× · Pill=${pillRemaining}dp`;
+
+      const items = [
+        {
+          ok: true,
+          badge: "PASS ≥44dp",
+          text: `Mọi nút trên thanh chính & ngăn gập đạt tối thiểu 44×44dp (nút Thoát Focus 48×46dp).`
+        },
+        {
+          ok: pillRemaining >= 96,
+          badge: collapse ? "BẬC 2 AUTO" : `PILL ${pillRemaining}dp`,
+          text: collapse
+            ? `Màn ${state.width}dp < 340dp + chữ ${state.scale}× > 1.2×: Nút [Từ vựng] đã tự động dời vào đầu [•••], giữ ${pillRemaining}dp rộng rãi cho Pill chính.`
+            : `Toán học chiều ngang: ${state.width}dp − ${fixedPx}dp (${fixedSlots} ô icon + lề) = còn ${pillRemaining}dp cho Split-Pill [▶ Đọc | ▴].`
+        },
+        {
+          ok: true,
+          badge: "CI #3 ICON",
+          text: `Không chỉ dùng màu: 4 chế độ màu có icon riêng (⊘ / 🏷️ / 📶 / ★), nút Dịch có chấm ngọc • + gạch chân.`
+        },
+        {
+          ok: true,
+          badge: "9 LOCALES",
+          text: `Đang hiển thị locale «${state.locale}»: nhãn co giãn tự nhiên, không cắt dấu tiếng Việt / Hindi / Sinhala / Myanmar / Thái.`
+        },
+        {
+          ok: true,
+          badge: "GPU SAFE",
+          text: `Tuân thủ READ-TOOLBAR-001 v2: bung/đóng ngăn tức thời, 0 AnimatedSize / ClipRect / BackdropFilter trên dock.`
+        },
+        {
+          ok: true,
+          badge: "TTS QUICK",
+          text: `Chọn nhanh Nguồn & Giọng đọc + Kéo thứ tự ưu tiên (tay nắm ≡ trái tách khỏi Switch phải) ngay đầu ngăn [▶ Đọc | ▴].`
+        }
+      ];
+
+      document.getElementById("ciChecklist").innerHTML = items.map(it => `
+        <div class="ci-item">
+          <span class="ci-badge ${it.ok ? '' : 'warn'}">${it.badge}</span>
+          <span>${it.text}</span>
+        </div>
+      `).join("");
+    }
+
+    function labelForVariant(v) {
+      if (v === "opt2") return ["Phương án 2 (Khuyến nghị)", "5 ô: Đọc+Giọng · Dịch · Từ vựng · Aa · •••"];
+      if (v === "opt1") return ["Phương án 1 (Hội đồng Vòng 4)", "4 ô: Pill Màu · Từ vựng · Aa · •••"];
+      if (v === "opt3") return ["Phương án 3 (Giữ IPA thanh chính)", "5 ô: Đọc+Giọng · Dịch · IPA · Aa · •••"];
+      return ["Bản cũ (ReadTopBar)", "12 nút dàn trải + trùng lặp"];
+    }
+
+    function renderAll() {
+      const stage = document.getElementById("stageArea");
+      const [t1, g1] = labelForVariant(state.variant);
+      let html = buildPhoneHtml(state.variant, t1, g1, "primary");
+
+      if (state.compare === "split-opt1") {
+        const other = state.variant === "opt1" ? "opt2" : "opt1";
+        const [t2, g2] = labelForVariant(other);
+        html += buildPhoneHtml(other, t2, g2, "secondary");
+      } else if (state.compare === "split-legacy") {
+        const [t2, g2] = labelForVariant("legacy");
+        html += buildPhoneHtml("legacy", t2, g2, "secondary");
+      }
+
+      stage.innerHTML = html;
+      renderChecklist();
+    }
+
+    // Event Delegation for all interactive controls inside phones
+    document.getElementById("stageArea").addEventListener("click", (ev) => {
+      const el = ev.target.closest("[data-act]");
+      if (!el) return;
+      const act = el.dataset.act;
+
+      if (act === "toggle-play") {
+        state.playing = !state.playing;
+        if (!state.playing) state.syncPausedByWord = false;
+        syncPlayTimer();
+      } else if (act === "panel-audio") {
+        state.openPanel = state.openPanel === "audio" ? null : "audio";
+      } else if (act === "panel-display" || act === "open-display") {
+        state.openPanel = state.openPanel === "display" ? null : "display";
+      } else if (act === "panel-colorPop") {
+        state.openPanel = state.openPanel === "colorPop" ? null : "colorPop";
+      } else if (act === "panel-tools" || act === "open-tools") {
+        state.openPanel = state.openPanel === "tools" ? null : "tools";
+      } else if (act === "open-vocab") {
+        state.openPanel = state.openPanel === "vocab" ? null : "vocab";
+      } else if (act === "close-panel") {
+        state.openPanel = null;
+      } else if (act === "toggle-translate") {
+        state.showTranslation = !state.showTranslation;
+        state.hasTranslationCache = true;
+      } else if (act === "toggle-blur" || act === "unblur") {
+        state.blurTranslation = !state.blurTranslation;
+      } else if (act === "toggle-ipa") {
+        state.showIpa = !state.showIpa;
+      } else if (act === "toggle-ipa-color") {
+        if (state.showIpa) state.ipaColored = !state.ipaColored;
+      } else if (act === "cycle-color") {
+        const order = ["none", "wordType", "cefrLevel", "difficulty"];
+        state.colorMode = order[(order.indexOf(state.colorMode) + 1) % order.length];
+      } else if (act === "set-color") {
+        state.colorMode = el.dataset.mode;
+      } else if (act === "toggle-details") {
+        state.showColorDetails = !state.showColorDetails;
+      } else if (act === "toggle-boxes") {
+        state.wordBoxes = !state.wordBoxes;
+      } else if (act === "set-boxes-on") {
+        state.wordBoxes = true;
+      } else if (act === "set-boxes-off") {
+        state.wordBoxes = false;
+      } else if (act === "font-dec") {
+        state.fontSize = Math.max(13, state.fontSize - 2);
+      } else if (act === "font-inc") {
+        state.fontSize = Math.min(26, state.fontSize + 2);
+      } else if (act === "toggle-font") {
+        state.fontFamily = state.fontFamily === "serif" ? "sans" : "serif";
+      } else if (act === "toggle-focus") {
+        state.focusMode = !state.focusMode;
+        if (state.focusMode) state.openPanel = null;
+      } else if (act === "toggle-sync") {
+        state.autoSync = !state.autoSync;
+      } else if (act === "scope-line") {
+        state.wholeDoc = false;
+      } else if (act === "scope-whole") {
+        state.wholeDoc = true;
+      } else if (act === "toggle-priority-list") {
+        state.priorityExpanded = !state.priorityExpanded;
+      } else if (act === "cycle-voice") {
+        const eng = activeEngineObj();
+        const idx = eng.voices.indexOf(eng.voice);
+        eng.voice = eng.voices[(idx + 1) % eng.voices.length];
+      } else if (act === "move-engine-up") {
+        const idx = Number(el.dataset.idx);
+        if (idx > 0) {
+          const tmp = state.engines[idx - 1];
+          state.engines[idx - 1] = state.engines[idx];
+          state.engines[idx] = tmp;
+        }
+      } else if (act === "move-engine-down") {
+        const idx = Number(el.dataset.idx);
+        if (idx < state.engines.length - 1) {
+          const tmp = state.engines[idx + 1];
+          state.engines[idx + 1] = state.engines[idx];
+          state.engines[idx] = tmp;
+        }
+      } else if (act === "toggle-engine-on") {
+        const idx = Number(el.dataset.idx);
+        if (state.engines.filter(e => e.enabled).length > 1 || !state.engines[idx].enabled) {
+          state.engines[idx].enabled = !state.engines[idx].enabled;
+        }
+      } else if (act === "make-lines" || act === "split-lines") {
+        state.hasLines = true;
+        document.querySelectorAll("#linesSeg button").forEach(b => b.classList.toggle("active", b.dataset.lines === "ready"));
+      } else if (act === "tap-word") {
+        ev.stopPropagation();
+        state.selectedWord = { l: Number(el.dataset.line), w: Number(el.dataset.word) };
+        if (state.playing && state.autoSync) {
+          state.syncPausedByWord = true;
+        }
+      } else if (act === "close-word") {
+        state.selectedWord = null;
+        state.syncPausedByWord = false;
+      } else if (act === "resume-sync") {
+        state.syncPausedByWord = false;
+      }
+      renderAll();
     });
-    paint(phone, MODES[modeIdx]);
-  }
 
-  phone.querySelector('#a-status').addEventListener('click', ()=>{
-    modeIdx = (modeIdx+1) % MODES.length;
-    refresh();
-    toast(phone, '→ ' + MODE_LABEL[MODES[modeIdx]]);
-  });
-  phone.querySelector('[data-a="mode"]').addEventListener('click', ()=>{
-    modeIdx = (modeIdx+1) % MODES.length; refresh();
-    toast(phone, '→ ' + MODE_LABEL[MODES[modeIdx]]);
-  });
-  phone.querySelector('[data-a="tags"]').addEventListener('click', ()=>{ tags=!tags; refresh(); toast(phone, tags?'Hiện nhãn cấp độ dưới từ':'Ẩn nhãn'); });
-  phone.querySelector('[data-a="box"]').addEventListener('click', ()=>{ box=!box; refresh(); toast(phone, box?'Bọc từ trong ô':'Bỏ ô bọc từ'); });
-  phone.querySelector('[data-a="ipa"]').addEventListener('click', ()=>toast(phone,'Mở bảng màu IPA (bản thử chưa dựng)'));
-  phone.querySelector('[data-a="layout"]').addEventListener('click', ()=>toast(phone,'Mở bảng bố cục đọc (bản thử chưa dựng)'));
+    document.getElementById("stageArea").addEventListener("change", (ev) => {
+      if (ev.target.dataset.act === "select-override-engine") {
+        state.selectedOverrideEngine = ev.target.value;
+        renderAll();
+      }
+    });
 
-  const sheet = phone.querySelector('#a-sheet'), scrim = phone.querySelector('.scrim');
-  phone.querySelector('#a-more').addEventListener('click', ()=>{ sheet.classList.add('open'); scrim.classList.add('open'); });
-  scrim.addEventListener('click', ()=>{ sheet.classList.remove('open'); scrim.classList.remove('open'); });
-  refresh();
-})();
+    // Top Studio Header bindings
+    document.getElementById("variantTabs").addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-variant]");
+      if (!btn) return;
+      state.variant = btn.dataset.variant;
+      document.querySelectorAll("#variantTabs .vtab").forEach(b => b.classList.toggle("active", b === btn));
+      renderAll();
+    });
 
-/* ═══════════ B ═══════════ */
-(function(){
-  const phone = document.querySelector('.phone[data-goto="B"]');
-  buildParagraph('txtB', false);
-  let modeIdx = 0, tags = false, box = false;
-  paint(phone, MODES[modeIdx]);
+    function bindSeg(id, key, transform = v => v) {
+      document.getElementById(id).addEventListener("click", (ev) => {
+        const btn = ev.target.closest("button");
+        if (!btn) return;
+        const raw = Object.values(btn.dataset)[0];
+        state[key] = transform(raw);
+        document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle("active", b === btn));
+        renderAll();
+      });
+    }
 
-  const sheet = phone.querySelector('#b-sheet'), scrim = phone.querySelector('.scrim');
-  phone.querySelector('#b-fab').addEventListener('click', ()=>{ sheet.classList.add('open'); scrim.classList.add('open'); });
-  scrim.addEventListener('click', ()=>{ sheet.classList.remove('open'); scrim.classList.remove('open'); });
+    bindSeg("compareSeg", "compare");
+    bindSeg("widthSeg", "width", Number);
+    bindSeg("scaleSeg", "scale", Number);
+    bindSeg("posSeg", "pos");
+    bindSeg("linesSeg", "hasLines", v => v === "ready");
 
-  function refresh(){
-    // Nhãn đổi theo chế độ — xem ghi chú ở phương án A.
-    phone.querySelector('[data-b="mode"] .cl').textContent = ['Từ loại','Độ khó','Không tô'][modeIdx];
-    phone.querySelector('[data-b="mode"]').classList.toggle('on', MODES[modeIdx]!=='none');
-    phone.querySelector('[data-b="tags"]').classList.toggle('on', tags);
-    phone.querySelector('[data-b="box"]').classList.toggle('on', box);
-    phone.querySelector('.para').classList.toggle('show-tags', tags);
-    phone.querySelectorAll('.w').forEach(s=>{ s.style.background = box?'rgba(255,255,255,.07)':''; });
-    paint(phone, MODES[modeIdx]);
-  }
-  phone.querySelector('[data-b="mode"]').addEventListener('click', ()=>{ modeIdx=(modeIdx+1)%MODES.length; refresh(); toast(phone,'→ '+MODE_LABEL[MODES[modeIdx]]); });
-  phone.querySelector('[data-b="tags"]').addEventListener('click', ()=>{ tags=!tags; refresh(); toast(phone, tags?'Hiện nhãn':'Ẩn nhãn'); });
-  phone.querySelector('[data-b="box"]').addEventListener('click', ()=>{ box=!box; refresh(); toast(phone, box?'Bọc từ trong ô':'Bỏ ô bọc từ'); });
-  refresh();
-})();
+    document.getElementById("localeSelect").addEventListener("change", (ev) => {
+      state.locale = ev.target.value;
+      renderAll();
+    });
 
-/* ═══════════ C ═══════════ */
-(function(){
-  const phone = document.querySelector('.phone[data-goto="C"]');
-  buildParagraph('txtC', false);
-  paint(phone, 'type');
-
-  const readLayer = phone.querySelector('#c-read');
-  const wordLayer = phone.querySelector('#c-word');
-  const pop = phone.querySelector('#c-pop');
-  let current = null;
-
-  function toWord(w){
-    current = w;
-    phone.querySelector('#c-word-txt').textContent = w.dataset.w;
-    readLayer.hidden = true; wordLayer.hidden = false;
-    wordLayer.classList.add('enter');
-    requestAnimationFrame(()=>wordLayer.classList.remove('enter'));
-  }
-  function toRead(){
-    current = null;
-    wordLayer.hidden = true; readLayer.hidden = false;
-    readLayer.classList.add('enter');
-    requestAnimationFrame(()=>readLayer.classList.remove('enter'));
-    pop.classList.remove('open');
-  }
-
-  phone.querySelectorAll('.w').forEach(el=>{
-    el.addEventListener('click', e=>{ e.stopPropagation(); toWord(el); pop.classList.remove('open'); });
-  });
-
-  phone.querySelector('#c-word-x').addEventListener('click', e=>{ e.stopPropagation(); toRead(); });
-  phone.querySelector('#c-word').querySelector('[data-c="mean"]').addEventListener('click', ()=>{
-    if(!current) return;
-    phone.querySelector('#c-pop-w').textContent = current.dataset.w;
-    phone.querySelector('#c-pop-i').textContent = current.dataset.ipa;
-    phone.querySelector('#c-pop-m').textContent = current.dataset.mean;
-    pop.classList.add('open');
-  });
-  phone.querySelector('#c-word').querySelector('[data-c="mode"]');
-  phone.querySelector('[data-c="mode"]').addEventListener('click', ()=>{
-    const on = phone.querySelector('[data-c="mode"]').classList.contains('on');
-    phone.querySelector('[data-c="mode"]').classList.toggle('on', !on);
-    phone.querySelector('[data-c="mode"] .cl').textContent = on ? 'Không tô' : 'Từ loại';
-    paint(phone, on ? 'none' : 'type');
-    toast(phone, on?'Không tô màu':'Tô màu theo từ loại');
-  });
-  // chạm ra ngoài vùng chọn từ -> quay lại thanh đọc
-  phone.querySelector('.reader').addEventListener('click', ()=>{ if(!current) return; });
-  phone.addEventListener('click', e=>{
-    if(!current) return;
-    if(e.target.closest('#c-word') || e.target.closest('.w') || e.target.closest('#c-pop')) return;
-    toRead();
-  });
-})();
-
-/* ═══════════ chuyển chế độ xem ═══════════ */
-const row = document.getElementById('row');
-const segs = [...document.querySelectorAll('.seg')];
-const cols = [...document.querySelectorAll('.col')];
-
-function setView(v){
-  segs.forEach(s=>s.setAttribute('aria-selected', String(s.dataset.view===v)));
-  if(v==='compare'){
-    row.classList.add('compare');
-    cols.forEach(c=>c.style.display='');
-  } else {
-    row.classList.remove('compare');
-    cols.forEach(c=>c.style.display = (c.dataset.opt===v) ? '' : 'none');
-  }
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-segs.forEach(s=>s.addEventListener('click',()=>setView(s.dataset.view)));
-document.querySelectorAll('.phone[data-goto]').forEach(p=>{
-  p.addEventListener('click', ()=>{
-    if(row.classList.contains('compare')) setView(p.dataset.goto);
-  });
-});
-setView('compare');
-</script>
-<!-- ok -->
+    renderAll();
+  </script>
 </body>
 </html>

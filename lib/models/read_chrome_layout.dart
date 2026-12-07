@@ -41,6 +41,31 @@ enum ReadPlaybackScope {
 /// Panel đang mở trong dock (chỉ một panel tại một thời điểm).
 enum ReadDockPanel { audio, tools, display }
 
+/// Lựa chọn cho ô nút nhanh thứ 3 trên thanh dock đáy Tab Đọc (Hướng C).
+///
+/// * [vocabulary] — mặc định (Phương án 2 khuyến nghị): mở nhanh bảng thống kê
+///   từ vựng của bài đọc (`showReadWordStatsSheet`).
+/// * [ipa] — cho người chuyên luyện phát âm (Phương án 3): bật/tắt phiên âm IPA
+///   ngay ngoài mặt chính bằng 1 chạm.
+/// * [none] — cho người thích cực kỳ thoáng (Phương án 1): thu gọn về 4 ô trụ
+///   cột (`[▶ Đọc | ▴] · [Dịch] · [Aa] · [•••]`).
+///
+/// Trong mọi lựa chọn, «Từ vựng» vẫn luôn có sẵn ở đầu ngăn `•••` và «IPA» vẫn
+/// luôn có sẵn ở đầu ngăn `Aa` — không bao giờ mất lối vào tính năng.
+enum ReadQuickSlot {
+  vocabulary,
+  ipa,
+  none,
+}
+
+extension ReadQuickSlotX on ReadQuickSlot {
+  String get label => switch (this) {
+        ReadQuickSlot.vocabulary => 'Từ vựng',
+        ReadQuickSlot.ipa => 'Phiên âm / IPA',
+        ReadQuickSlot.none => 'Ẩn (4 ô gọn)',
+      };
+}
+
 /// Ba nhóm chrome của tab Đọc. Mỗi nhóm có key lưu riêng
 /// `read_chrome_group_<id>_v1` (xem `StorageService.readChromeGroupKey`) và
 /// khả năng ẩn riêng: Nguồn KHÔNG BAO GIỜ được ẩn, nếu không người dùng mất
@@ -149,6 +174,7 @@ class ReadChromeLayout {
     this.autoTranslateOnBilingual = true,
     this.playbackScope = ReadPlaybackScope.wholeDocument,
     this.lastPanel = ReadDockPanel.audio,
+    this.quickSlot = ReadQuickSlot.vocabulary,
   });
 
   /// Mặc định cho máy mới: tối giản, KHÔNG bắt dịch trước khi phát.
@@ -168,6 +194,10 @@ class ReadChromeLayout {
 
   final ReadPlaybackScope playbackScope;
   final ReadDockPanel lastPanel;
+
+  /// Ô nút nhanh thứ 3 trên dock đáy (mặc định: `ReadQuickSlot.vocabulary` =
+  /// Phương án 2). Chỉnh được trong «Tùy chỉnh giao diện shell».
+  final ReadQuickSlot quickSlot;
 
   bool get useBottomDock => toolsPlacement == ReadToolsPlacement.bottom;
   bool get sourceExpanded =>
@@ -193,6 +223,7 @@ class ReadChromeLayout {
     bool? autoTranslateOnBilingual,
     ReadPlaybackScope? playbackScope,
     ReadDockPanel? lastPanel,
+    ReadQuickSlot? quickSlot,
   }) =>
       ReadChromeLayout(
         sourceState: sourceState ?? this.sourceState,
@@ -204,6 +235,7 @@ class ReadChromeLayout {
             autoTranslateOnBilingual ?? this.autoTranslateOnBilingual,
         playbackScope: playbackScope ?? this.playbackScope,
         lastPanel: lastPanel ?? this.lastPanel,
+        quickSlot: quickSlot ?? this.quickSlot,
       );
 
   /// Trạng thái "đóng" khi người dùng thu gọn panel: nếu không ghi nhớ thì
@@ -230,6 +262,7 @@ class ReadChromeLayout {
         'autoTranslateOnBilingual': autoTranslateOnBilingual,
         'playbackScope': playbackScope.name,
         'lastPanel': lastPanel.name,
+        'quickSlot': quickSlot.name,
       };
 
   factory ReadChromeLayout.fromJson(Map<String, Object?> json) {
@@ -273,6 +306,12 @@ class ReadChromeLayout {
         ReadDockPanel.audio,
         nameOf: (v) => v.name,
       ),
+      quickSlot: readEnumFromName(
+        ReadQuickSlot.values,
+        json['quickSlot'],
+        ReadQuickSlot.vocabulary,
+        nameOf: (v) => v.name,
+      ),
     );
     // Nguồn không bao giờ được ẩn (allowHide = false).
     return ReadChromeGroupId.source.withState(layout, layout.sourceState);
@@ -306,7 +345,8 @@ class ReadChromeLayout {
       other.rememberExpanded == rememberExpanded &&
       other.autoTranslateOnBilingual == autoTranslateOnBilingual &&
       other.playbackScope == playbackScope &&
-      other.lastPanel == lastPanel;
+      other.lastPanel == lastPanel &&
+      other.quickSlot == quickSlot;
 
   @override
   int get hashCode => Object.hash(
@@ -318,5 +358,6 @@ class ReadChromeLayout {
         autoTranslateOnBilingual,
         playbackScope,
         lastPanel,
+        quickSlot,
       );
 }

@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**285 card** — 🔨 **116** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **143** đã xong.
+**286 card** — 🔨 **116** đang làm · 📋 **23** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **143** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -231,8 +231,9 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (22)
+### 📋 Đề xuất (chưa nhận) (23)
 
+- **MASCOT-RENDER-001** — Chiến lược render linh vật 2D mặc định, 3D tùy chọn on-demand: đối chiếu ADR và spike, quyết định renderer…
 - **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
 - **DHRM-002** — Pháp thoại Drive (P2/P3): tải bền vững (audio_imports/dharma/) + sync chỉ mục + stream bằng header, dọn 13…
@@ -277,6 +278,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · TPI-LEARN-002 · API-001 · API-004
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| MASCOT-RENDER-001 | Chiến lược render linh vật 2D mặc định, 3D tùy chọn on-demand: đối chiếu ADR và spike, quyết định renderer sau đánh giá | 📋 proposed — ADR-0096 draft chờ owner ratify; chưa chọn renderer hay thêm dependency | [ADR-0096](../adr/0096-linh-vat-render-2d-default-3d-ondemand.md), ADR-0066/0067, MASCOT-LIPSYNC-001 |
 | SARA-MESH-001 | Linh vật 2D mesh: sửa khẩu hình (A+B1+C) — khóe miệng dịch chuyển, bao hình mềm, đường bao bezier; không đổi asset/FFI | 🔨 doing — code xong trên arena/4be98a94-in4up; chờ nghiệm thu máy thật (sandbox không có Flutter SDK để chạy test) | ADR-0093 mesh + A.7 PROMPT_COUNCIL_I4U_MASCOT_LIPSYNC.md; lib/features/mascot/lipsync/widgets/sara_portrait_mesh.dart |
 | NARROW-OVERFLOW-001 | Khung hẹp 400 dp: shell **tràn ngang 108 px** (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học shell | 📋 proposed — đo được bằng `test/theme/shell_side_rail_layout_test.dart` (test compact); chưa xác định widget nào | Đo 2026-12-05 trong CI `App Analyze` run `47524937180` job `analyze-and-locale-test`; nghi `WorkspaceModeBar` (`menuBreakpoint: 360`) hoặc header Home |
 | WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | ✅ done (release **1.36.1** — build `47526239262` **5/5** 🟢, 5 asset, `Latest`); **chờ nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
@@ -11290,6 +11292,14 @@ rename class công khai vì private identifier là library-scoped:
 - **Chưa kiểm (máy thật):** cài đè 1.32.0 → 1.33.0 · Voice & Engine Studio HIG · review luyện phát âm + nghe thử giọng · memory flashcard + nghe lại · VieNeu import pack SAF · caption dài/trợ năng · giải phóng chunk Whisper.
 - **Lịch sử:**
   - 2026-11-30 | created→done | agent `arena/01a0251e-in4up` | tip `5c540006` (16 commit từ 1.32.0, **0 merge**) → bump `1.33.0+36` + job checksums (`40aa8002`) → CI 🟢 5 workflow → tag `1.33.0` → build **46534975491** 🟢 5/5
+
+### MASCOT-RENDER-001 — Chiến lược render 2D / 3D on-demand
+
+- **Trạng thái:** 📋 proposed; ADR-0096 là draft chờ owner ratify. Không coi việc tạo card là chấp thuận kiến trúc.
+- **Phạm vi:** đánh giá 2D mặc định và 3D opt-in, không bundle; không đổi renderer hoặc thêm dependency trong card này.
+- **Nền hiện có:** ADR-0066 đề xuất schema/timing V1 đã có code; ADR-0067 đề xuất R1. `MascotModelGate` và `Sara3dWebViewStage` là spike; HTML stage hiện vẽ Canvas 2D, chưa chứng minh render GLB 3D thật. Đối chiếu tài liệu với code trước khi chốt.
+- **Điều kiện tiếp theo:** owner xét ADR-0096; đánh giá Lottie/Rive và nếu thay D7 thì có ADR riêng; rà soát V1 schema/timing và lựa chọn renderer theo nền tảng, RAM/FPS và fallback; xác minh license/điều khoản asset/runtime; tải phải do người dùng yêu cầu, kể cả Wi-Fi.
+- **Phụ thuộc:** `MASCOT-LIPSYNC-001`, `SARA-MESH-001`; không tự khởi động P0 device-wide hay đụng FFI. Card còn ở nhánh session, chưa tích hợp 251e.
 
 ### MASCOT-LIPSYNC-001 — (2026-11-30) Khẩu hình Linh vật Sara P0 & P1 (`PLAN-062`, `ADR-0065..0068`)
 - **Trạng thái:** 🔨 doing (code S0 + P0 `LS-P0-1..LS-P0-6` + P1 `LS-P1-1..LS-P1-2` + 10 suite test + 8 locale i18n xong; chờ nghiệm thu máy thật)

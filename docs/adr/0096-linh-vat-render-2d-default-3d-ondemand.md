@@ -6,7 +6,8 @@
   «Tung hoành 4 phương» (Sara toàn thiết bị).
 - **Liên quan:** ADR-0041 (D7: Lottie, no new dep); `PROMPT_COUNCIL_I4U_MASCOT_LIPSYNC.md`
   (schema-first, P0 = TTS/audio, 3D sau, on-demand); `PROMPT_COUNCIL_I4U_MASCOT_DEVICE_ASSISTANT.md`
-  (Sara toàn thiết bị).
+  (Sara toàn thiết bị); ADR-0066 (schema/timing V1 đề xuất, đã có code),
+  ADR-0067 (R0 và spike R1, proposed).
 
 ## Bối cảnh
 
@@ -27,12 +28,20 @@ Hiện trạng liên quan (bằng chứng trong repo):
   nguyên khan hiếm trên máy tầm trung (6 GB). → Lớp render nặng (WebView 3D) tranh chấp
   trực tiếp với model AI.
 - **Đã có hạ tầng on-demand + size guard** — `lib/services/offline_model_gate.dart`,
-  `packages/in4up_stt/lib/sherpa_model_manager.dart`, `.github/workflows/size_guard.yml`
+  `packages/in4up_stt/lib/sherpa_model_manager.dart`, `MascotModelGate` và `.github/workflows/size_guard.yml`
   (ngân sách kích thước release). Luật: asset nặng **chỉ tải khi user bấm, KHÔNG bundle lúc
   bootstrap** (`SO_TAY_CHU.md` mục 5.1).
+- **Đã có nền lip-sync V1 và spike R1, không phải bắt đầu từ số 0** —
+  `docs/adr/0066-viseme-v1-schema-and-tiered-timing-contract.md` mô tả schema
+  `i4u.viseme.v1` và timing đã triển khai, trạng thái vẫn proposed. `MascotModelGate`
+  (`lib/features/mascot/lipsync/services/mascot_model_gate.dart`) và
+  `Sara3dWebViewStage` đã có code thử nghiệm: HTML hiện vẽ bằng Canvas 2D,
+  không chứng minh đã render GLB/Three.js thật. ADR-0067 mô tả R1 WebView +
+  Three.js; phải đối chiếu code, tài liệu và nghiệm thu trước khi coi đó là
+  renderer 3D hoàn chỉnh. Không tự ghi đè ADR-0066/0067 bằng draft này.
 - **Lip-sync council CHƯA lock renderer 3D** — `PROMPT_COUNCIL_I4U_MASCOT_LIPSYNC.md`
   A.1.1 claim #11: `flutter_3d_controller` vs `webview + Three.js` «CẦN ĐÁNH GIÁ»; P0 = TTS/audio,
-  3D = pha sau, on-demand qua `OfflineModelGate`.
+  3D = pha sau; rà soát `MascotModelGate` và chính sách tải trước khi chốt.
 - **Device-wide đòi hẹ mascot NHẸ + NATIVE** — bong bóng nổi khi app nền
   (`SYSTEM_ALERT_WINDOW` / overlay lifecycle trong `lib/features/cabin/services/`). WebView 3D
   (80–150 MB RAM, dễ bị OS giết khi background) **không hợp** làm floating / device-wide.
@@ -51,10 +60,11 @@ Ba lực đẩy xung đột cần cân: (1) khẩu hình chân thực cho luyệ
 ### D2 — 3D là CHẾ ĐỘ TÙY CHỌN, PHÂN LỚP, KHÔNG BUNDLE
 - 3D chỉ bật ở **chế độ toàn màn hình có chủ đích** (luyện nói / roleplay / gia sư phát âm),
   **không** dùng làm bong bóng nổi / device-wide overlay.
-- 3D **không bundle** vào APK/IPA. Tải **on-demand** qua `OfflineModelGate` (như GLB 3–5 MB
-  trong council lip-sync A.6), cache, **fallback về 2D** khi chưa tải / máy yếu / Web / Linux
+- 3D **không bundle** vào APK/IPA. Tải **on-demand** qua `MascotModelGate` (theo mẫu preflight
+  của `OfflineModelGate`), cache, **fallback về 2D** khi chưa tải / máy yếu / Web / Linux
   không GPU.
-- Cost-aware: WiFi auto / 4G hỏi user / offline dùng 2D.
+- Chỉ tải sau khi người dùng chủ động yêu cầu, kể cả Wi-Fi; dữ liệu di động cần
+  đồng ý riêng; offline dùng 2D. Không tự tải lúc bootstrap.
 
 ### D3 — Tác động dung lượng cơ sở ≈ 0
 - 2D (Lottie/Rive) + vài KB–vài trăm KB → không đáng kể.
@@ -92,6 +102,7 @@ Ba lực đẩy xung đột cần cân: (1) khẩu hình chân thực cho luyệ
 ## Theo dõi (open follow-ups)
 
 - [ ] ADR supersede D7: Lottie vs Rive (có hay không thêm `rive`).
-- [ ] Lip-sync council V1: lock renderer 3D + viseme set + timing strategy.
-- [ ] KANBAN card ghi sáng kiến (owner path-checkout lên `251e`).
+- [ ] Lip-sync council V1: rà soát schema/timing V1 đã có theo ADR-0066; đánh giá
+  spike R1 và chốt renderer 3D sau review + đo thực tế, không coi draft là phê duyệt.
+- [ ] Theo dõi qua card `MASCOT-RENDER-001`; đưa card lên `251e` theo quy trình tích hợp.
 - [ ] Verify license TalkingHead/HeadAudio + Rive commercial export terms.

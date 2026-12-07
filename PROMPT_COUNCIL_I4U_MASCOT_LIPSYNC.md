@@ -128,14 +128,14 @@ App **linh hoạt theo kết nối** (adaptive + quyền người dùng), không
 | 7 | VRoid Studio miễn phí, thương mại OK, có A/I/U/E/O | ⚠️ **KHÔNG ĐỦ cho khẩu hình chính xác** | VRoid free, nhưng output **VRM** (không phải GLB trực tiếp, cần convert), chỉ **5 vowel viseme** (thiếu P/B/M mím môi, F/V răng-cắn-môi…) ⇒ **không đủ** cho mục tiêu “nhìn rõ cấu tạo môi”. Cần thêm morph custom hoặc đổi nguồn. |
 | 8 | Avaturn / MetaPerson có ARKit 52 / Oculus, xuất GLB | ❓ **CẦN KIỂM CHỨNG** | Cần kiểm **ToS/license thương mại, watermark, account, watermark/attribution**. ARKit 52 morph = nặng, có thể thừa cho mascot nhẹ. |
 | 9 | Sketchfab CC-BY, 1–4 MB, “mascot blendshapes” | ❓ **CẦN KIỂM CHỨNG** | Cần kiểm **chất lượng morph, attribution, consistency** với brand Sara (lá bồ đề, Hidden Gift 04A). |
-| 10 | GLB 3–6 MB, texture 512px, tải on-demand như Whisper/TTS | ✅ **HỢP LÝ** | Khớp pattern `SherpaModelManager` + `OfflineModelGate`. Nhưng **chưa có renderer 3D** trong app ⇒ phải chọn renderer + đo RAM/FPS trên máy yếu. |
+| 10 | GLB 3–6 MB, texture 512px, tải on-demand như Whisper/TTS | ✅ **HỢP LÝ** | Khớp pattern `SherpaModelManager` + `OfflineModelGate`. Đã có spike WebView `Sara3dWebViewStage` + `MascotModelGate`, nhưng HTML hiện vẽ Canvas 2D, chưa chứng minh render GLB 3D thật ⇒ đánh giá renderer + đo RAM/FPS trên máy yếu (ADR-0096). |
 | 11 | `flutter_3d_controller` hoặc Three.js, 30 FPS lerp | ❓ **CẦN ĐÁNH GIÁ** | Cần đánh giá **maintenance, desktop (Win/Linux) support, offline asset, JS bridge overhead**. Lerp đơn không đủ — cần **coarticulation window** (blend giữa 2 phoneme). |
 | 12 | Mic: RMS/FFT nhấp nháy + Whisper đối chiếu | ⚠️ **CHỈ ĐÚNG 1 PHẦN** | Khớp VAD/STT có sẵn, hợp cho **P1**. Nhưng ADR-0047 đã cảnh báo: scoring từ transcript **không phải GOP thật** ⇒ mic lip-sync chỉ là “nhấp nháy”, không phải “đúng khẩu hình”. |
 
 **3 lỗ hổng lớn nhất gợi ý gốc chưa giải quyết (hội đồng PHẢI chốt):**
 1. **Timing** — phoneme không có timestamp thì lip-sync không đồng bộ (Piper/Vieneu/system TTS đều chưa có).
 2. **Viseme set không thống nhất** — gợi ý trộn 9 (Blair) / 15 (Oculus) / 52 (ARKit) / 5 (VRoid) ⇒ phải lock **1**.
-3. **Renderer + fallback** — chưa có 3D trong app; máy yếu/Web/Linux không GPU thì sao; ADR-0041 D7 (Lottie) có bị phá không.
+3. **Renderer + fallback** — spike R1 chưa chứng minh render GLB 3D thật; máy yếu/Web/Linux không GPU thì sao; ADR-0041 D7 (Lottie) có bị phá không.
 
 ### A.2 Vấn đề cốt lõi (theo người dùng + phân tích code)
 

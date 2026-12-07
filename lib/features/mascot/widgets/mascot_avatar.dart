@@ -324,10 +324,11 @@ class MascotSkinSelectorCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // Bốn mẫu ấm xếp lưới 2×2 thay vì một hàng 4 ô: ở thẻ rộng ~380 dp
-              // một hàng 4 ô chỉ còn ~65 dp chữ, đủ để cắt cụt mọi tên dài
-              // ("Tiểu đồng sen hồng" → "Tiểu đồ…"). Lưới 2×2 giữ ~170 dp mỗi ô
-              // nên tên hiển thị trọn ở cả 8 locale.
+              // Bốn mẫu ấm giữ NGUYÊN một hàng. Thử lưới 2×2 cho chữ rộng hơn thì
+              // thẻ cao thêm 121 dp và tràn khung 62 dp (CI bắt được:
+              // RenderFlex overflowed by 62 pixels). Thẻ chỉ còn ~59 dp dư nên
+              // không gánh nổi hàng thứ hai; hạ ảnh 48→44 để bốn ô thở hơn
+              // theo chiều ngang mà chiều cao lại giảm nhẹ.
               Row(
                 children: [
                   Expanded(
@@ -335,7 +336,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       key: const Key('mascot-skin-sara-bodhi'),
                       skin: MascotSkin.saraBodhiGirl,
                       selected: current == MascotSkin.saraBodhiGirl,
-                      avatarSize: 48,
+                      avatarSize: 44,
                       onTap: () => _select(MascotSkin.saraBodhiGirl),
                     ),
                   ),
@@ -345,21 +346,17 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       key: const Key('mascot-skin-mitta-bodhi'),
                       skin: MascotSkin.mittaBodhiBoy,
                       selected: current == MascotSkin.mittaBodhiBoy,
-                      avatarSize: 48,
+                      avatarSize: 44,
                       onTap: () => _select(MascotSkin.mittaBodhiBoy),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _SkinOptionTile(
                       key: const Key('mascot-skin-bodhi-sprout'),
                       skin: MascotSkin.sunnyBodhiSprout,
                       selected: current == MascotSkin.sunnyBodhiSprout,
-                      avatarSize: 48,
+                      avatarSize: 44,
                       onTap: () => _select(MascotSkin.sunnyBodhiSprout),
                     ),
                   ),
@@ -369,7 +366,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                       key: const Key('mascot-skin-kalyana-kid'),
                       skin: MascotSkin.kalyanaLotusKid,
                       selected: current == MascotSkin.kalyanaLotusKid,
-                      avatarSize: 48,
+                      avatarSize: 44,
                       onTap: () => _select(MascotSkin.kalyanaLotusKid),
                     ),
                   ),

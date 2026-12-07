@@ -345,7 +345,7 @@ void main() {
       'Sen hồng ấm',
       'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen',
       'Mitta Bồ Đề',
-      'Mic trò chuyện',
+      'Trò chuyện',
       'Bạn nam hoodie trắng · tai nghe có mic cần & lá Bồ Đề vàng',
       'Đang dùng',
     ];

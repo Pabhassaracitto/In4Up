@@ -91,7 +91,7 @@ enum MascotSkin {
         MascotSkin.saraBodhiGirl => 'Đời & Đạo',
         MascotSkin.sunnyBodhiSprout => 'Đại chúng',
         MascotSkin.kalyanaLotusKid => 'Sen hồng ấm',
-        MascotSkin.mittaBodhiBoy => 'Mic trò chuyện',
+        MascotSkin.mittaBodhiBoy => 'Trò chuyện',
       };
 
   /// Mô tả ngắn gốc tiếng Việt (dịch qua `context.uiText` / pack 8 locale).

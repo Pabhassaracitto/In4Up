@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/ai_connectivity_routing.dart'; // YT-AUDIT-06 (IN4-104)
 import 'ai_provider_config.dart';
+import 'ai_provider_fallback.dart';
 import 'ai_settings_sync.dart';
 import 'builtin_ai_providers.dart';
 
@@ -67,6 +68,12 @@ class AiProviderStore extends ChangeNotifier {
   List<AiProviderConfig> _providers = const [];
   AiRoutingPrefs _routing = const AiRoutingPrefs();
   bool _loaded = false;
+
+  /// AI-BYOK-001 — trạng thái "lạnh" của provider (lỗi tạm / hết hạn quota
+  /// 429). Nằm ở STORE (không ở facade) để MỌI nơi dùng provider — kể cả
+  /// dịch/TTS/STT và báo cáo "AI đang chạy" — cùng NHÌN thấy một provider
+  /// đã hết hạn ⇒ không gọi thử lại chỗ vừa 429.
+  final AiProviderFallbackTracker fallback = AiProviderFallbackTracker();
 
   List<AiProviderConfig> get providers => List.unmodifiable(_providers);
   AiRoutingPrefs get routing => _routing;
@@ -322,6 +329,16 @@ class AiProviderStore extends ChangeNotifier {
   /// [network] — API-DIAG-001: cho phép hỏi "nếu mạng là X thì dùng provider
   /// nào" (báo cáo "AI đang chạy" + test) mà KHÔNG phải đổi trạng thái
   /// router thật. Bỏ trống ⇒ dùng loại mạng hiện tại như cũ.
+  ///
+  /// AI-BYOK-001 — hai lớp ưu tiên mới (mục tiêu: user KHÔNG bị giới hạn
+  /// chat quá nhanh):
+  ///   1. **BỎ QUA provider đang "lạnh"** — provider vừa lỗi hoặc vừa hết
+  ///      hạn quota (429) bị loại khỏi danh sách ⇒ lượt chat/analysis kế
+  ///      tự chuyển sang provider kế tiếp thay vì đâm 429 lần nữa.
+  ///   2. **Ưu tiên key RIÊNG của user** — provider `isShared` (lấy từ kho
+  ///      API dùng chung của admin) là lớp DỰ PHÒNG cuối, không phải lựa
+  ///      chọn đầu tiên ⇒ hạn mức key chung không bị key riêng của user
+  ///      dùng mất.
   AiProviderConfig? resolveProvider(AiRouteCapability c,
       {AiNetworkKind? network, Set<String>? excludeIds}) {
     // YT-AUDIT-06 (IN4-104): so mode THẬT (đã resolve theo loại mạng). Không
@@ -337,13 +354,28 @@ class AiProviderStore extends ChangeNotifier {
     }
     if (candidates.isEmpty) return null;
     candidates = reorderAiProviders(candidates, _routing.providerOrder);
+
+    // Provider đang "lạnh" (lỗi tạm / hết hạn quota) bị loại — nhưng nếu
+    // TẤT CẢ đều lạnh thì vẫn trả 1 (để lớp trên quyết định có thử hay
+    // không) — không tự ý "chết" khiến app im lặng.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final cooling = fallback.coolingIds(nowMs: now);
+    if (cooling.isNotEmpty) {
+      final warm = candidates.where((p) => !cooling.contains(p.id)).toList();
+      if (warm.isNotEmpty) candidates = warm;
+    }
+
     final preferredId = _routing.preferredProviderOf(c);
     if (preferredId != null) {
       for (final p in candidates) {
         if (p.id == preferredId) return p;
       }
     }
-    return candidates.first;
+
+    // Key riêng của user trước, key dùng chung sau (lớp dự phòng cuối).
+    final own = candidates.where((p) => !p.isShared).toList();
+    final pool = own.isNotEmpty ? own : candidates;
+    return pool.first;
   }
 
   /// API có được phép dùng cho năng lực này không (mode + còn provider).

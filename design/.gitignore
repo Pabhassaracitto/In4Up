@@ -1,0 +1,5 @@
+# Thư mục đệm của Python — không đưa vào git
+__pycache__/
+*.pyc
+# Ảnh trung gian: dùng WebP, không commit PNG thô (nặng gấp ~9 lần)
+*.png

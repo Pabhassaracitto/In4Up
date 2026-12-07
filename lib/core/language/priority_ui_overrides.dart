@@ -10827,4 +10827,12 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '撤回分享的副本',
     'si': 'බෙදාගත් පිටපත ආපසු ගන්න',
   },
+  // ── Rule #5: nhãn UI mới phải có key dịch (STT model settings) ──
+  'Ngôn ngữ Piper chưa có giọng bản xứ': {
+    'en': 'The Piper voice has no regional variant yet',
+    'hi': 'Piper आवाज़ का अभी क्षेत्रीय रूप नहीं है',
+    'zh': 'Piper 语音暂不支持地区变体',
+    'zh_TW': 'Piper 語音暫不支援地區變體',
+    'si': 'Piper හඬට තවම ප්‍රාදේශික විචාරයක් නැත',
+  },
 };

@@ -62,19 +62,19 @@ void main() {
     var calls = 0;
     store.tokenProvider = () async {
       calls++;
-      return 'token-$calls';
+      return 'token-new-$calls';
     };
     // Token còn "fresh" ⇒ KHÔNG gọi provider.
-    store.set('token-1', ttl: const Duration(minutes: 40));
+    store.set('token-old', ttl: const Duration(minutes: 40));
     await store.ensureFresh();
     expect(calls, 0);
-    expect(store.token, 'token-1');
+    expect(store.token, 'token-old');
 
-    // Token sắp hết hạn ⇒ gọi provider.
-    store.set('token-1', ttl: const Duration(minutes: 1));
+    // Token sắp hết hạn ⇒ gọi provider và thay token.
+    store.set('token-old', ttl: const Duration(minutes: 1));
     await store.ensureFresh();
     expect(calls, 1);
-    expect(store.token, 'token-2');
+    expect(store.token, 'token-new-1');
   });
 
   test('ensureFresh() không có provider ⇒ không crash', () async {

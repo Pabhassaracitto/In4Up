@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2780" height="580" viewBox="0 0 2780 580">
+<rect x="0" y="0" width="2780" height="580" rx="0" fill="#050A12"/>
+<g id="phuong-an-A">
+<rect x="0" y="0" width="900" height="580" rx="18" fill="#00040D" stroke="#1E354A" stroke-width="1"/>
+<text x="26" y="30" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="600" fill="#53D6BD" letter-spacing="0.09em">PHƯƠNG ÁN A</text>
+<text x="26" y="52" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="19" font-weight="700" fill="#FFFFFF">Ba tầng</text>
+<text x="26" y="74" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11.5" font-weight="400" fill="#66788C">Trạng thái · 5 nút hiển thị · phần còn lại gom có nhãn</text>
+<rect x="26" y="116" width="360" height="402" rx="26" fill="#0B1B2B" stroke="#1E354A" stroke-width="1"/>
+<rect x="46" y="140" width="312" height="6" rx="3" fill="#16283C"/>
+<rect x="46" y="159" width="292" height="6" rx="3" fill="#16283C"/>
+<rect x="46" y="178" width="316" height="6" rx="3" fill="#53D6BD"/>
+<rect x="46" y="197" width="244" height="6" rx="3" fill="#16283C"/>
+<rect x="46" y="216" width="304" height="6" rx="3" fill="#16283C"/>
+<rect x="46" y="235" width="186" height="6" rx="3" fill="#16283C"/>
+<rect x="46" y="272" width="314" height="36" rx="11" fill="#12283C"/>
+<circle cx="64.0" cy="290.0" r="6.0" stroke="#53D6BD" stroke-width="1.7" fill="none"/><circle cx="62.0" cy="288.0" r="1.8" fill="#53D6BD"/><circle cx="66.0" cy="288.0" r="1.8" fill="#53D6BD"/><circle cx="64.0" cy="292.4" r="1.8" fill="#53D6BD"/>
+<text x="76" y="281" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">Tô màu theo từ loại</text>
+<text x="76" y="293" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9" font-weight="400" fill="#66788C">12 từ đã đánh giá · 3 đang học</text>
+<path d="M341.6 286.6L345.4 290.0L341.6 293.4" stroke="#66788C" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="46" y="326" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#66788C" letter-spacing="0.09em">CÁCH CHỮ HIỆN RA</text>
+<rect x="46" y="334" width="314" height="66" rx="14" fill="#12283C"/>
+<circle cx="77.4" cy="355.0" r="6.4" stroke="#9AA8B8" stroke-width="1.7" fill="none"/><circle cx="75.3" cy="352.9" r="1.8" fill="#9AA8B8"/><circle cx="79.5" cy="352.9" r="1.8" fill="#9AA8B8"/><circle cx="77.4" cy="357.6" r="1.8" fill="#9AA8B8"/>
+<text x="77.4" y="380" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="#9AA8B8" text-anchor="middle">Từ loại</text>
+<path d="M132.7 350.5H147.7M140.2 350.5V360.6" stroke="#9AA8B8" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+<text x="140.2" y="380" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="#9AA8B8" text-anchor="middle">Nhãn</text>
+<rect x="197.45" y="349.45000000000005" width="4.8" height="4.8" rx="1.5" fill="#9AA8B8"/><rect x="197.45" y="355.75" width="4.8" height="4.8" rx="1.5" fill="#9AA8B8"/><rect x="203.75" y="349.45000000000005" width="4.8" height="4.8" rx="1.5" fill="#9AA8B8"/><rect x="203.75" y="355.75" width="4.8" height="4.8" rx="1.5" fill="#9AA8B8"/>
+<text x="203.0" y="380" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="#9AA8B8" text-anchor="middle">Box từ</text>
+<circle cx="265.8" cy="355.0" r="6.4" stroke="#9AA8B8" stroke-width="1.7" fill="none"/><circle cx="263.7" cy="352.9" r="1.8" fill="#9AA8B8"/><circle cx="267.9" cy="352.9" r="1.8" fill="#9AA8B8"/><circle cx="265.8" cy="357.6" r="1.8" fill="#9AA8B8"/>
+<text x="265.79999999999995" y="380" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="#9AA8B8" text-anchor="middle">IPA</text>
+<rect x="322.2" y="349.8" width="12.8" height="10.9" rx="1.5" stroke="#9AA8B8" stroke-width="1.7" fill="none"/>
+<text x="328.6" y="380" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="#9AA8B8" text-anchor="middle">Bố cục</text>
+<rect x="46" y="412" width="314" height="46" rx="14" fill="#12283C" stroke="#53D6BD" stroke-width="1.3"/>
+<circle cx="64.2" cy="435.0" r="1.7" fill="#9AA8B8"/><circle cx="68.0" cy="435.0" r="1.7" fill="#9AA8B8"/><circle cx="71.8" cy="435.0" r="1.7" fill="#9AA8B8"/>
+<text x="82" y="424" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">Tám nút còn lại</text>
+<text x="82" y="438" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9" font-weight="400" fill="#66788C">Từ vựng · Tách dòng · Đọc lên · Đồng bộ · Cài đặt</text>
+<path d="M341.6 431.6L345.4 435.0L341.6 438.4" stroke="#9AA8B8" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="424" y="150" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Năm nút trả lời CÙNG một câu hỏi</text>
+<text x="424" y="167" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">Trong 12 nút, 5 nút đều nói về "chữ trông thế nào": tô màu,</text>
+<text x="424" y="182" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">nhãn, box, IPA, bố cục. Chúng nên nằm cạnh nhau — hiện nay</text>
+<text x="424" y="197" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">bị xen với "Đồng bộ" và "Hướng dẫn".</text>
+<text x="424" y="230" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Tầng 1 là CHỮ, không phải nút</text>
+<text x="424" y="247" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">Muốn biết đang đọc ở chế độ nào, hiện nay phải suy từ màu</text>
+<text x="424" y="262" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">icon. Một dòng chữ nói thẳng, và trả lời được câu "tôi đã</text>
+<text x="424" y="277" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">đánh giá bao nhiêu từ" mà không phải mở gì.</text>
+<text x="424" y="310" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Phần còn lại: cửa tự giải thích</text>
+<text x="424" y="327" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">Không giấu sau icon "⋯" trống nghĩa. Ngay trên mặt nút có</text>
+<text x="424" y="342" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">liệt kê nội dung bên trong — người mới biết có gì mà không</text>
+<text x="424" y="357" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">phải mở thử.</text>
+<rect x="424" y="390" width="452" height="74" rx="12" fill="#12283C"/>
+<text x="438" y="407" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#C38D17" letter-spacing="0.09em">ĐÁNH ĐỔI</text>
+<text x="438" y="424" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#9AA8B8">Thêm 1 lần bấm cho 8 nút ít dùng. Đổi lại hàng nút</text>
+<text x="438" y="439" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#9AA8B8">gọn một nửa, và 5 nút hiển thị nằm cạnh nhau.</text>
+<text x="424" y="482" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#66788C" letter-spacing="0.09em">HAI TRẠNG THÁI, CẠNH NHAU</text>
+<rect x="424" y="494" width="108" height="30" rx="15.0" fill="#53D6BD" fill-opacity="0.18" stroke="#53D6BD" stroke-width="1.2"/><circle cx="437.0" cy="509.0" r="5.1" stroke="#53D6BD" stroke-width="1.7" fill="none"/><circle cx="435.3" cy="507.3" r="1.8" fill="#53D6BD"/><circle cx="438.7" cy="507.3" r="1.8" fill="#53D6BD"/><circle cx="437.0" cy="511.1" r="1.8" fill="#53D6BD"/><text x="448" y="512.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#53D6BD">Đang bật</text>
+<rect x="542" y="494" width="104" height="30" rx="15.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><circle cx="555.0" cy="509.0" r="5.1" stroke="#9AA8B8" stroke-width="1.7" fill="none"/><circle cx="553.3" cy="507.3" r="1.8" fill="#9AA8B8"/><circle cx="556.7" cy="507.3" r="1.8" fill="#9AA8B8"/><circle cx="555.0" cy="511.1" r="1.8" fill="#9AA8B8"/><text x="566" y="512.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">Đang tắt</text>
+<text x="424" y="538" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="400" fill="#66788C">Bật: nền jade 18% + viền jade + chữ jade.</text>
+<text x="424" y="552" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="400" fill="#66788C">Tắt: nền chìm hơn, chữ xám. Khác nhau cả 3 tín hiệu, không chỉ màu.</text>
+</g>
+<g id="phuong-an-B">
+<rect x="940" y="0" width="900" height="580" rx="18" fill="#00040D" stroke="#1E354A" stroke-width="1"/>
+<text x="966" y="30" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="600" fill="#53D6BD" letter-spacing="0.09em">PHƯƠNG ÁN B</text>
+<text x="966" y="52" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="19" font-weight="700" fill="#FFFFFF">Một nút + ngăn kéo</text>
+<text x="966" y="74" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11.5" font-weight="400" fill="#66788C">Chữ là nhân vật chính; mọi nút sau một cửa</text>
+<rect x="966" y="116" width="360" height="402" rx="26" fill="#0B1B2B" stroke="#1E354A" stroke-width="1"/>
+<rect x="986" y="140" width="312" height="6" rx="3" fill="#16283C"/>
+<rect x="986" y="163" width="292" height="6" rx="3" fill="#16283C"/>
+<rect x="986" y="186" width="316" height="6" rx="3" fill="#16283C"/>
+<rect x="986" y="209" width="244" height="6" rx="3" fill="#16283C"/>
+<rect x="986" y="232" width="304" height="6" rx="3" fill="#16283C"/>
+<rect x="986" y="255" width="282" height="6" rx="3" fill="#16283C"/>
+<rect x="986" y="278" width="312" height="6" rx="3" fill="#16283C"/>
+<rect x="986" y="301" width="236" height="6" rx="3" fill="#16283C"/>
+<rect x="986" y="324" width="146" height="6" rx="3" fill="#16283C"/>
+<rect x="1224" y="286" width="76" height="44" rx="22" fill="#12283C" stroke="#53D6BD" stroke-width="1.5"/>
+<circle cx="1246.0" cy="308.0" r="6.4" stroke="#53D6BD" stroke-width="1.7" fill="none"/><circle cx="1243.9" cy="305.9" r="1.8" fill="#53D6BD"/><circle cx="1248.1" cy="305.9" r="1.8" fill="#53D6BD"/><circle cx="1246.0" cy="310.6" r="1.8" fill="#53D6BD"/>
+<text x="1260" y="301" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Aa</text>
+<rect x="972" y="344" width="348" height="146" rx="18" fill="#12283C" stroke="#1E354A" stroke-width="1"/>
+<rect x="1126" y="352" width="40" height="4" rx="2" fill="#2B4157"/>
+<text x="988" y="378" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#66788C" letter-spacing="0.09em">CÁCH CHỮ HIỆN RA</text>
+<rect x="988" y="386" width="74" height="26" rx="13.0" fill="#53D6BD" fill-opacity="0.18" stroke="#53D6BD" stroke-width="1.2"/><text x="999" y="402.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#53D6BD">Từ loại</text>
+<rect x="1070" y="386" width="74" height="26" rx="13.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><text x="1081" y="402.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">Nhãn</text>
+<rect x="1152" y="386" width="74" height="26" rx="13.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><text x="1163" y="402.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">IPA</text>
+<rect x="1234" y="386" width="74" height="26" rx="13.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><text x="1245" y="402.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">Box từ</text>
+<text x="988" y="428" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#66788C" letter-spacing="0.09em">CÔNG CỤ &amp; HỆ THỐNG</text>
+<rect x="988" y="436" width="92" height="26" rx="13.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><text x="999" y="452.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">Từ vựng</text>
+<rect x="1088" y="436" width="92" height="26" rx="13.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><text x="1099" y="452.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">Bố cục</text>
+<rect x="1188" y="436" width="92" height="26" rx="13.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><text x="1199" y="452.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">Cài đặt</text>
+<text x="1364" y="150" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Văn bản là nhân vật chính</text>
+<text x="1364" y="167" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">Không còn hàng nút chiếm chỗ. Người đọc sâu vào chương</text>
+<text x="1364" y="182" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">sách thấy gần như chỉ có chữ.</text>
+<text x="1364" y="215" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Một nút, luôn ở một chỗ</text>
+<text x="1364" y="232" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">Nút "Aa" ở góc phải dưới — nơi ngón cái với tới trên điện</text>
+<text x="1364" y="247" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">thoại. Nó mở ra mọi thứ về cách hiển thị.</text>
+<text x="1364" y="280" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Nhóm theo Ý ĐỊNH, không theo thứ tự cài đặt</text>
+<text x="1364" y="297" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">"Chữ trông thế nào" tách khỏi "làm được gì". Hai câu hỏi</text>
+<text x="1364" y="312" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">khác nhau, nên hai nhóm khác nhau.</text>
+<rect x="1364" y="345" width="452" height="74" rx="12" fill="#12283C"/>
+<text x="1378" y="362" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#C38D17" letter-spacing="0.09em">ĐÁNH ĐỔI</text>
+<text x="1378" y="379" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#9AA8B8">Mọi thứ phải mở ra mới thấy. Người mới chưa biết app</text>
+<text x="1378" y="394" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#9AA8B8">có gì sẽ không tự tìm ra tính năng.</text>
+<text x="1364" y="437" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#66788C" letter-spacing="0.09em">HAI TRẠNG THÁI, CẠNH NHAU</text>
+<rect x="1364" y="449" width="108" height="30" rx="15.0" fill="#53D6BD" fill-opacity="0.18" stroke="#53D6BD" stroke-width="1.2"/><circle cx="1377.0" cy="464.0" r="5.1" stroke="#53D6BD" stroke-width="1.7" fill="none"/><circle cx="1375.3" cy="462.3" r="1.8" fill="#53D6BD"/><circle cx="1378.7" cy="462.3" r="1.8" fill="#53D6BD"/><circle cx="1377.0" cy="466.1" r="1.8" fill="#53D6BD"/><text x="1388" y="467.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#53D6BD">Đang bật</text>
+<rect x="1482" y="449" width="104" height="30" rx="15.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><circle cx="1495.0" cy="464.0" r="5.1" stroke="#9AA8B8" stroke-width="1.7" fill="none"/><circle cx="1493.3" cy="462.3" r="1.8" fill="#9AA8B8"/><circle cx="1496.7" cy="462.3" r="1.8" fill="#9AA8B8"/><circle cx="1495.0" cy="466.1" r="1.8" fill="#9AA8B8"/><text x="1506" y="467.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">Đang tắt</text>
+<text x="1364" y="493" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="400" fill="#66788C">Bật: nền jade 18% + viền jade + chữ jade.</text>
+<text x="1364" y="507" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="400" fill="#66788C">Tắt: nền chìm hơn, chữ xám. Khác nhau cả 3 tín hiệu, không chỉ màu.</text>
+</g>
+<g id="phuong-an-C">
+<rect x="1880" y="0" width="900" height="580" rx="18" fill="#00040D" stroke="#1E354A" stroke-width="1"/>
+<text x="1906" y="30" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="600" fill="#53D6BD" letter-spacing="0.09em">PHƯƠNG ÁN C</text>
+<text x="1906" y="52" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="19" font-weight="700" fill="#FFFFFF">Thích ứng theo việc</text>
+<text x="1906" y="74" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11.5" font-weight="400" fill="#66788C">Thanh đổi theo ngữ cảnh: đang đọc / vừa chạm một từ</text>
+<rect x="1906" y="116" width="360" height="402" rx="26" fill="#0B1B2B" stroke="#1E354A" stroke-width="1"/>
+<text x="1926" y="140" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#66788C" letter-spacing="0.09em">KHI ĐANG ĐỌC</text>
+<rect x="1926" y="150" width="312" height="6" rx="3" fill="#16283C"/>
+<rect x="1926" y="168" width="284" height="6" rx="3" fill="#16283C"/>
+<rect x="1926" y="198" width="314" height="58" rx="14" fill="#12283C"/>
+<rect x="1952.3333333333333" y="204" width="52" height="24" rx="12" fill="#53D6BD" fill-opacity="0.18" stroke="#53D6BD" stroke-width="1.1"/>
+<circle cx="1978.3" cy="216.0" r="6.4" stroke="#53D6BD" stroke-width="1.7" fill="none"/><circle cx="1976.2" cy="213.9" r="1.8" fill="#53D6BD"/><circle cx="1980.4" cy="213.9" r="1.8" fill="#53D6BD"/><circle cx="1978.3" cy="218.6" r="1.8" fill="#53D6BD"/>
+<text x="1978.3333333333333" y="240" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="#FFFFFF" text-anchor="middle">Từ loại</text>
+<path d="M2075.5 211.5H2090.5M2083.0 211.5V221.6" stroke="#9AA8B8" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+<text x="2083.0" y="240" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="#9AA8B8" text-anchor="middle">Aa</text>
+<circle cx="2183.5" cy="211.9" r="1.6" fill="#9AA8B8"/><path d="M2186.9 211.9H2195.2" stroke="#9AA8B8" stroke-width="1.7" stroke-linecap="round"/><circle cx="2183.5" cy="216.0" r="1.6" fill="#9AA8B8"/><path d="M2186.9 216.0H2195.2" stroke="#9AA8B8" stroke-width="1.7" stroke-linecap="round"/><circle cx="2183.5" cy="220.1" r="1.6" fill="#9AA8B8"/><path d="M2186.9 220.1H2195.2" stroke="#9AA8B8" stroke-width="1.7" stroke-linecap="round"/>
+<text x="2187.6666666666665" y="240" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="#9AA8B8" text-anchor="middle">Từ vựng</text>
+<text x="1926" y="284" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#53D6BD" letter-spacing="0.09em">KHI VỪA CHẠM MỘT TỪ</text>
+<rect x="1926" y="294" width="312" height="6" rx="3" fill="#16283C"/>
+<rect x="1926" y="312" width="296" height="6" rx="3" fill="#16283C"/>
+<rect x="2064" y="292" width="62" height="13" rx="4" fill="#53D6BD" fill-opacity="0.2"/>
+<text x="2095" y="295" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#53D6BD" text-anchor="middle">hiểu</text>
+<rect x="1926" y="342" width="314" height="58" rx="14" fill="#12283C" stroke="#53D6BD" stroke-width="1.2"/>
+<rect x="1941.25" y="348" width="48" height="24" rx="12" fill="#53D6BD" fill-opacity="0.18" stroke="#53D6BD" stroke-width="1.1"/>
+<circle cx="1961.4" cy="356.1" r="1.6" fill="#53D6BD"/><path d="M1964.5 356.1H1972.2" stroke="#53D6BD" stroke-width="1.7" stroke-linecap="round"/><circle cx="1961.4" cy="360.0" r="1.6" fill="#53D6BD"/><path d="M1964.5 360.0H1972.2" stroke="#53D6BD" stroke-width="1.7" stroke-linecap="round"/><circle cx="1961.4" cy="363.8" r="1.6" fill="#53D6BD"/><path d="M1964.5 363.8H1972.2" stroke="#53D6BD" stroke-width="1.7" stroke-linecap="round"/>
+<text x="1965.25" y="382" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9" font-weight="600" fill="#FFFFFF" text-anchor="middle">Nghĩa</text>
+<rect x="2037.8" y="355.1" width="11.9" height="10.2" rx="1.5" stroke="#9AA8B8" stroke-width="1.7" fill="none"/>
+<text x="2043.75" y="382" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9" font-weight="600" fill="#9AA8B8" text-anchor="middle">Lưu</text>
+<circle cx="2122.2" cy="360.0" r="6.0" stroke="#9AA8B8" stroke-width="1.7" fill="none"/><circle cx="2120.3" cy="358.0" r="1.8" fill="#9AA8B8"/><circle cx="2124.2" cy="358.0" r="1.8" fill="#9AA8B8"/><circle cx="2122.2" cy="362.4" r="1.8" fill="#9AA8B8"/>
+<text x="2122.25" y="382" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9" font-weight="600" fill="#9AA8B8" text-anchor="middle">Độ khó</text>
+<path d="M2193.8 355.8H2207.8M2200.8 355.8V365.2" stroke="#9AA8B8" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+<text x="2200.75" y="382" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="9" font-weight="600" fill="#9AA8B8" text-anchor="middle">Đọc lên</text>
+<text x="1926" y="422" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="400" fill="#66788C">Thanh đổi theo việc đang làm — không phải menu cố định.</text>
+<text x="2304" y="150" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Không bao giờ thấy nút không dùng được</text>
+<text x="2304" y="167" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">Đang đọc thì đâu cần "Lưu từ". Chạm một từ rồi, thanh đổi</text>
+<text x="2304" y="182" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">ngay sang những việc làm được với TỪ ĐÓ.</text>
+<text x="2304" y="215" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Số nút luôn ≤ 4 dù tính năng có 12</text>
+<text x="2304" y="232" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">Thêm tính năng không làm thanh dài ra — nó chỉ xuất hiện</text>
+<text x="2304" y="247" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">ở đúng ngữ cảnh dùng.</text>
+<text x="2304" y="280" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Rủi ro: người dùng phải HỌC lại</text>
+<text x="2304" y="297" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">"Lúc nãy có nút đó, giờ đâu rồi?" — nút không mất, chỉ đổi</text>
+<text x="2304" y="312" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#66788C">theo ngữ cảnh, nhưng phải học mới biết.</text>
+<rect x="2304" y="345" width="452" height="74" rx="12" fill="#12283C"/>
+<text x="2318" y="362" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#C38D17" letter-spacing="0.09em">ĐÁNH ĐỔI</text>
+<text x="2318" y="379" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#9AA8B8">Mạnh nhất về ngữ cảnh, nhưng thay đổi hành vi nhiều</text>
+<text x="2318" y="394" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="11" font-weight="400" fill="#9AA8B8">nhất. Người quen vị trí cũ sẽ mất chỗ dựa.</text>
+<text x="2304" y="437" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="8.5" font-weight="600" fill="#66788C" letter-spacing="0.09em">HAI TRẠNG THÁI, CẠNH NHAU</text>
+<rect x="2304" y="449" width="108" height="30" rx="15.0" fill="#53D6BD" fill-opacity="0.18" stroke="#53D6BD" stroke-width="1.2"/><circle cx="2317.0" cy="464.0" r="5.1" stroke="#53D6BD" stroke-width="1.7" fill="none"/><circle cx="2315.3" cy="462.3" r="1.8" fill="#53D6BD"/><circle cx="2318.7" cy="462.3" r="1.8" fill="#53D6BD"/><circle cx="2317.0" cy="466.1" r="1.8" fill="#53D6BD"/><text x="2328" y="467.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#53D6BD">Đang bật</text>
+<rect x="2422" y="449" width="104" height="30" rx="15.0" fill="#16283C" stroke="#1E354A" stroke-width="1.2"/><circle cx="2435.0" cy="464.0" r="5.1" stroke="#9AA8B8" stroke-width="1.7" fill="none"/><circle cx="2433.3" cy="462.3" r="1.8" fill="#9AA8B8"/><circle cx="2436.7" cy="462.3" r="1.8" fill="#9AA8B8"/><circle cx="2435.0" cy="466.1" r="1.8" fill="#9AA8B8"/><text x="2446" y="467.5" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="700" fill="#9AA8B8">Đang tắt</text>
+<text x="2304" y="493" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="400" fill="#66788C">Bật: nền jade 18% + viền jade + chữ jade.</text>
+<text x="2304" y="507" font-family="Inter,SF Pro Text,-apple-system,system-ui,sans-serif" font-size="10" font-weight="400" fill="#66788C">Tắt: nền chìm hơn, chữ xám. Khác nhau cả 3 tín hiệu, không chỉ màu.</text>
+</g>
+</svg>

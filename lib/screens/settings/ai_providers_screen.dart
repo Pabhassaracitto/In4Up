@@ -2345,7 +2345,7 @@ class _SharedPoolSectionState extends State<_SharedPoolSection> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
-              value: _ttlSeconds,
+              initialValue: _ttlSeconds,
               decoration: InputDecoration(
                 labelText: context.uiText('Thời hạn chia sẻ'),
                 border: OutlineInputBorder(

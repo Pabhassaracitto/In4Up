@@ -276,12 +276,16 @@ class SaraPortraitMeshGeometry {
       final tSq = mouthT * mouthT;
 
       // Biên dạng vòm môi trên & lòng thuyền môi dưới bo tròn mềm ở hai khóe (Pixar taper).
+      // A.7 (phản biện kỹ thuật): hạ số mũ bao hình (1.25→0.95 môi trên,
+      // 1.08→0.82 môi dưới) để vòm môi bo mềm hơn ở hai khóe thay vì cắt sắc.
+      // Không đổi trạng thái nghỉ (tSq=0 ⇒ pow(1,·)=1) và không đổi bề rộng miệng
+      // (chỉ ảnh hưởng độ mở dọc ngoài tâm).
       final envUpper = inMouth
-          ? math.pow(1.0 - tSq, 1.25).toDouble() *
+          ? math.pow(1.0 - tSq, 0.95).toDouble() *
               (1.0 - 0.10 * math.exp(-tSq * 20.0))
           : 0.0;
       final envLower =
-          inMouth ? math.pow(1.0 - tSq, 1.08).toDouble() : 0.0;
+          inMouth ? math.pow(1.0 - tSq, 0.82).toDouble() : 0.0;
 
       // Dịch nhẹ UV ra khỏi vệt tối khe môi khi mở miệng để vành môi thật mịn màng.
       final uvInset = inMouth ? (0.0028 * openBlend * (1.0 - tSq)) : 0.0;
@@ -317,8 +321,15 @@ class SaraPortraitMeshGeometry {
       vRest[16] = 1.0;
 
       // Độ mở dọc tại mép rãnh trên & rãnh dưới ở cột c:
-      final dyUpperSeam = -0.22 * apertureNorm * envUpper;
-      final dyLowerSeam = 0.78 * apertureNorm * envLower;
+      // A.7 (phản biện kỹ thuật): khóe miệng (cột 5/15, inMouth=false) bị ghim vì
+      // envUpper/envLower=0 ⇒ chỉ nhúc nhích nhờ cornerRelaxNorm. Thêm dyCorner dịch
+      // CÙNG LƯỢNG cả rãnh trên & rãnh dưới ⇒ khe tại khóe vẫn = 0 (không hở) nhưng
+      // khóe trôi xuống theo hàm mở, đúng sinh học. cornerW=1 tại khóe, 0 tại tâm.
+      // Hệ số 0.30 là điểm khởi đầu (theo phản biện); CHỈNH BẰNG MẮT trên máy thật.
+      final cornerW = math.pow(tSq, 1.6).toDouble();
+      final dyCorner = apertureNorm * 0.30 * effectiveOpen * cornerW;
+      final dyUpperSeam = -0.22 * apertureNorm * envUpper + dyCorner;
+      final dyLowerSeam = 0.78 * apertureNorm * envLower + dyCorner;
       final chinDropCenter = 0.78 * apertureNorm;
 
       // Độ ép cuộn hai vành môi khi phát âm /p, b, m/ (PP) hoặc cắn nhẹ môi dưới /f, v/ (FF).
@@ -403,15 +414,25 @@ class SaraPortraitMeshGeometry {
       lowerPts.add(Offset(positions[loIdx], positions[loIdx + 1]));
     }
 
+    // A.7 (phản biện kỹ thuật): thay chuỗi lineTo gãy khúc bằng quadratic Bézier
+    // đi qua midpoint (kỹ thuật làm mượt polyline), GIỮ NGUYÊN thứ tự đỉnh gốc
+    // (upper[0..n-1] → lower[n-2..0]) để không đổi topology clip khoang miệng.
+    // Không ảnh hưởng upperLipPoints / lowerLipPoints (chỉ đổi Path dùng để clip).
+    Offset mid(Offset a, Offset b) =>
+        Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+    final loopPts = <Offset>[
+      ...upperPts,
+      ...lowerPts.sublist(0, lowerPts.length - 1).reversed,
+    ];
     final aperturePath = Path();
-    if (upperPts.isNotEmpty) {
-      aperturePath.moveTo(upperPts.first.dx, upperPts.first.dy);
-      for (var i = 1; i < upperPts.length; i++) {
-        aperturePath.lineTo(upperPts[i].dx, upperPts[i].dy);
+    if (loopPts.length >= 2) {
+      aperturePath.moveTo(mid(loopPts[0], loopPts[1]).dx,
+          mid(loopPts[0], loopPts[1]).dy);
+      for (var i = 1; i < loopPts.length - 1; i++) {
+        final m = mid(loopPts[i], loopPts[i + 1]);
+        aperturePath.quadraticBezierTo(loopPts[i].dx, loopPts[i].dy, m.dx, m.dy);
       }
-      for (var i = lowerPts.length - 2; i >= 0; i--) {
-        aperturePath.lineTo(lowerPts[i].dx, lowerPts[i].dy);
-      }
+      aperturePath.lineTo(loopPts.last.dx, loopPts.last.dy);
       aperturePath.close();
     }
 

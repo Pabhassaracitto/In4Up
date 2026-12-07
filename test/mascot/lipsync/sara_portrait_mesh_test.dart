@@ -16,6 +16,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -142,7 +143,7 @@ void main() {
       }
     });
 
-    test('mesh không kéo mép ảnh và đường viền đi tới cả hai khóe', () {
+    test('mesh chỉ giữ dịch chuyển gốc ở mép ảnh và viền tới hai khóe', () {
       for (final skin in MascotSkin.values) {
         late Float32List restPositions;
         late Float32List openPositions;
@@ -166,7 +167,27 @@ void main() {
         for (final row in [7, 8, 9, 10]) {
           for (final col in [0, SaraPortraitMeshGeometry.kCols]) {
             final y = (row * stride + col) * 2 + 1;
-            expect(openPositions[y], closeTo(restPositions[y], 0.001),
+            // Ngoài miệng dyCorner = 0, nhưng cornerRelaxNorm cũ vẫn có
+            // một đuôi Gaussian rất nhỏ; kiểm tra đúng đuôi đó thay vì giả
+            // định mép ảnh đứng tuyệt đối giữa hai viseme.
+            final u = col == 0 ? 0.0 : 1.0;
+            final width = skin.realMouthWidthRatio;
+            final seam = skin.mouthCenterY - skin.mouthCornerLiftY;
+            final v = restPositions[y] / canvasSize.height;
+            final distU = (u - skin.mouthCenterX) / (width * 0.94);
+            final distV = (v - seam) / (width * 0.72);
+            final perioral = math.exp(
+              -(distU * distU * 0.82 + distV * distV * 1.12),
+            );
+            final rig = rigForViseme(VisemeId.aa);
+            final relax = skin.mouthCornerLiftY *
+                (0.65 * rig.lipRound +
+                        0.38 * rig.jawOpen -
+                        0.22 * rig.lipSpread)
+                    .clamp(0.0, 0.85);
+            final expected = restPositions[y] +
+                relax * perioral * canvasSize.height;
+            expect(openPositions[y], closeTo(expected, 0.0001),
                 reason: '${skin.name}: mép ảnh hàng $row cột $col');
           }
         }

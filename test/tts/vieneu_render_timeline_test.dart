@@ -101,6 +101,19 @@ void main() {
       expect(key(text: 'abd'), isNot(key()));
     });
 
+    test('TTS-RENDER-REUSE-001: làm sạch hay nguyên văn ⇒ khác khoá job', () {
+      String key({required bool cleaned}) => renderJobKey(
+            text: 'abc',
+            voiceId: 'v',
+            modelVariant: 'q8_0',
+            speed: 1.0,
+            pitch: 1.0,
+            chunkChars: 200,
+            cleaned: cleaned,
+          );
+      expect(key(cleaned: true), isNot(key(cleaned: false)));
+    });
+
     test('tên file bỏ ký tự cấm, giữ dấu tiếng Việt, có dự phòng', () {
       expect(sanitizeRenderTitle('Bài 1: "Kinh" / Phần <2>?'), 'Bài 1 Kinh Phần 2');
       expect(sanitizeRenderTitle('  ...  '), 'VieNeu');

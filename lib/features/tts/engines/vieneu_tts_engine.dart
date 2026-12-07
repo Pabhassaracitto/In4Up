@@ -810,11 +810,19 @@ class VieneuTtsEngine implements TtsEngine {
       // PSRC-VIENEU-SPEED: đo CHỈ phần tổng hợp (không tính init/đổi giọng)
       // để ra hệ số thời gian thực đúng của máy này.
       final watch = Stopwatch()..start();
+      // TTS-SPEED-001: model VieNeu trong audio.cpp KHÔNG dùng
+      // `speaking_rate`/`pitch_shift` (src/community_models/vieneu_v3_turbo
+      // không đọc hai trường này — đã kiểm ở f7ac446 lẫn main). Tốc độ do
+      // player áp. Hai giá trị luôn là "trung tính" của native: tốc độ 1,0
+      // và cao độ 0 BÁN CUNG. App lưu cao độ dạng TỈ LỆ (mặc định 1,0); trước
+      // đây truyền thẳng xuống thành +1 bán cung — vô hại hôm nay chỉ vì
+      // model bỏ qua, nhưng sẽ làm mọi giọng cao lên (và tốc độ bị áp hai
+      // lần) ngay khi audio.cpp bắt đầu dùng chúng.
       final result = await _core.synthesize(
         text: text,
         language: language,
-        speed: speed,
-        pitch: pitch,
+        speed: 1.0,
+        pitch: 0.0,
         voiceId: desiredVoice,
       );
       watch.stop();

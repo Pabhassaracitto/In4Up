@@ -54,11 +54,25 @@ void main() {
     test('chia đoạn giống hệt đọc trực tiếp ⇒ dùng lại được TtsCache', () {
       // PSRC-RENDER-ANY: độ dài đoạn theo engine (VieNeu 200, Piper 280) —
       // cùng giá trị với đọc trực tiếp của engine đó.
-      expect(service, contains('chunkTextForTts(source, setup.chunkChars)'));
+      // TTS-RENDER-REUSE-001: chia THEO DÒNG + làm sạch như tab Đọc (mỗi
+      // dòng một lần speak) — không nối cả bài rồi cắt xuyên dòng nữa.
+      expect(service, contains('renderChunksFor(source, setup.chunkChars, clean: clean)'));
+      expect(service, contains('speechChunksByLine(text, chunkChars, chunkTextForTts, clean: clean)'));
+      expect(service, isNot(contains('chunkTextForTts(source, setup.chunkChars)')));
       expect(service, contains('engine == RenderEngine.piper ? kPiperTtsChunkChars : kVieneuTtsChunkChars'));
       expect(service, contains('_cache.get('));
       expect(service, contains('modelVariant: variant.name'));
       expect(service, contains('engineId: setup.engineId'));
+    });
+
+    test('đoạn mới ghi NGƯỢC vào TtsCache ở 1,0× (tab Đọc phát ngay)', () {
+      expect(service, contains('await _cache.put('));
+      expect(service, contains('writtenBackBytes + audio.length <= writeBackBudget'));
+      expect(service, contains('speed: kLocalTtsCacheSpeed,'));
+      expect(service, contains('pitch: kLocalTtsCachePitch,'));
+      expect(service, isNot(contains('_tts.speed')));
+      expect(service, isNot(contains('_tts.pitch')));
+      expect(service, contains('Future<RenderReuse?> inspectReuse('));
     });
 
     test('đoạn ghi qua .part rồi rename; job theo renderJobKey ⇒ chạy tiếp', () {

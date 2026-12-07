@@ -160,8 +160,12 @@ int silenceBytes({
   return frames * blockAlign;
 }
 
-/// Khoá job: cùng văn bản + giọng + biến thể + tốc độ/cao độ ⇒ cùng thư mục
-/// đoạn ⇒ chạy lại sau gián đoạn sẽ bỏ qua các đoạn đã tạo.
+/// Khoá job: cùng văn bản + giọng + biến thể + tốc độ/cao độ + cách cắt ⇒
+/// cùng thư mục đoạn ⇒ chạy lại sau gián đoạn sẽ bỏ qua các đoạn đã tạo.
+///
+/// `v2` (TTS-RENDER-REUSE-001): đoạn được cắt THEO DÒNG và làm sạch
+/// ([cleaned]) — `chunk_NNNN.wav` của job `v1` (cắt xuyên dòng) đánh số khác
+/// hẳn, nên KHÔNG được dùng lại.
 String renderJobKey({
   required String text,
   required String voiceId,
@@ -169,9 +173,11 @@ String renderJobKey({
   required double speed,
   required double pitch,
   required int chunkChars,
+  bool cleaned = true,
 }) {
-  final input = 'v1|$voiceId|$modelVariant|${speed.toStringAsFixed(2)}|'
-      '${pitch.toStringAsFixed(2)}|$chunkChars|$text';
+  final input = 'v2|$voiceId|$modelVariant|${speed.toStringAsFixed(2)}|'
+      '${pitch.toStringAsFixed(2)}|$chunkChars|${cleaned ? 'clean' : 'raw'}|'
+      '$text';
   return md5.convert(utf8.encode(input)).toString();
 }
 

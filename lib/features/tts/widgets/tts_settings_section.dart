@@ -168,6 +168,34 @@ class _TtsSettingsSectionState extends State<TtsSettingsSection> {
                 },
               ),
             ),
+            const SizedBox(height: 12),
+            // TTS-CLEAN-001 — mặc định đọc NỘI DUNG (bỏ **, #, gạch đầu
+            // dòng, số trang, đường dẫn, chú thích [1], emoji). Áp dụng cho
+            // mọi nơi đọc và «Tạo bản đọc».
+            _AppleInsetCard(
+              child: SwitchListTile(
+                key: const Key('tts-verbatim-switch'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                activeColor: widget.primaryColor,
+                value: !_ttsService.cleanSpeechText,
+                onChanged: (verbatim) =>
+                    _ttsService.setCleanSpeechText(!verbatim),
+                title: Text(
+                  context.uiText('Đọc nguyên văn'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  context.uiText('Tắt (khuyên dùng): chỉ đọc nội dung — bỏ qua ký hiệu trình bày như ** # gạch đầu dòng, số trang, đường dẫn, chú thích [1] và emoji. Bật: đọc đúng từng ký tự trong văn bản.'),
+                  style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
 
             // ── TẦNG 2: THỨ TỰ NGUỒN PHÁT & DỰ PHÒNG ──

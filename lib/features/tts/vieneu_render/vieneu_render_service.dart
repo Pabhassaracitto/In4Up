@@ -17,8 +17,16 @@
 // giọng clone).
 //
 // Thiết kế:
-//   * Chia đoạn bằng CÙNG `chunkTextForTts(…, kVieneuTtsChunkChars)` với đọc
-//     trực tiếp ⇒ đoạn nào đã nghe (còn trong TtsCache) được dùng lại.
+//   * Chia đoạn THEO DÒNG, mỗi dòng làm sạch rồi cắt bằng CÙNG
+//     `chunkTextForTts(…, chunkChars)` — đúng như tab Đọc đọc trực tiếp (mỗi
+//     dòng một lần `speak`) ⇒ đoạn đã nghe (còn trong TtsCache) trùng chữ,
+//     trùng khoá và được dùng lại (TTS-RENDER-REUSE-001). Bản cũ nối cả bài
+//     rồi cắt 200 ký tự xuyên dòng ⇒ gần như không bao giờ trúng cache.
+//   * Đoạn vừa tạo được ghi NGƯỢC vào TtsCache (trong hạn mức
+//     [kRenderCacheWriteBackFraction]) ⇒ quay lại tab Đọc thì phát ngay.
+//   * Engine trên máy tạo ở 1,0×, tốc độ do trình phát áp (TTS-SPEED-001) ⇒
+//     đổi tốc độ không làm mất đoạn đã có; file bản đọc luôn ở 1,0× (tab
+//     Nghe có tốc độ riêng).
 //   * Mỗi đoạn ghi thành `chunk_NNNN.wav` trong thư mục job theo
 //     [renderJobKey] ⇒ bị gián đoạn (thoát app, huỷ) thì bấm lại sẽ chạy TIẾP.
 //   * Ghép bằng ghi tuần tự ra đĩa (không giữ cả bài trong RAM), chèn
@@ -31,6 +39,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:in4up_stt/tts/vieneu_tts_core.dart' show VieneuModelVariant;
 import 'package:in4up_stt/utils/src/ffmpeg_runner.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -42,12 +51,41 @@ import '../engines/piper_tts_engine.dart';
 import '../engines/tts_engine.dart';
 import '../engines/vieneu_tts_engine.dart';
 import '../tts_service.dart';
+import '../tts_speech_text.dart';
 import '../tts_text_chunker.dart';
 import '../vieneu_speed_stats.dart';
 import 'vieneu_render_timeline.dart';
 
 /// Định dạng file đầu ra.
 enum VieneuRenderFormat { mp3, m4a }
+
+/// Phần tối đa của TtsCache mà MỘT lần tạo bản đọc được ghi ngược vào.
+///
+/// Bài ngắn (bài học, một chương) vào trọn cache ⇒ tab Đọc phát ngay; sách
+/// dài thì không đẩy hết các bài khác đang học ra khỏi cache (bản đầy đủ đã
+/// nằm trong file nghe).
+const double kRenderCacheWriteBackFraction = 0.25;
+
+/// Đoạn của [text] cho «Tạo bản đọc» — THEO DÒNG, cùng cách làm sạch và cắt
+/// với đọc trực tiếp (xem [speechChunksByLine]).
+List<String> renderChunksFor(String text, int chunkChars, {bool clean = true}) =>
+    speechChunksByLine(text, chunkChars, chunkTextForTts, clean: clean);
+
+/// Bao nhiêu đoạn của một bản đọc ĐÃ có sẵn (job dở dang hoặc TtsCache).
+@immutable
+class RenderReuse {
+  const RenderReuse({
+    required this.ready,
+    required this.total,
+    required this.remainingChars,
+  });
+
+  final int ready;
+  final int total;
+
+  /// Số ký tự còn phải tổng hợp — để ước lượng thời gian theo PHẦN CÒN LẠI.
+  final int remainingChars;
+}
 
 /// Engine dùng để tạo bản đọc (PSRC-RENDER-ANY).
 enum RenderEngine {
@@ -236,58 +274,45 @@ class VieneuRenderService {
       report(VieneuRenderPhase.preparing, 0, 0);
       // Engine native dùng chung với đọc trực tiếp ⇒ dừng đọc trước.
       await _tts.stop();
-      final speed = _tts.speed;
-      final pitch = _tts.pitch;
+      await _tts.settingsReady;
+      final clean = _tts.cleanSpeechText;
       final setup = voice.engine == RenderEngine.piper
-          ? await _preparePiper(voice, speed: speed, pitch: pitch)
-          : await _prepareVieneu(speed: speed, pitch: pitch);
+          ? await _preparePiper(voice)
+          : await _prepareVieneu();
 
-      final chunks = chunkTextForTts(source, setup.chunkChars);
+      final chunks = renderChunksFor(source, setup.chunkChars, clean: clean);
       if (chunks.isEmpty) {
         throw const VieneuRenderException('Chưa có văn bản để tạo bản đọc.');
       }
       final docs = await _documentsDir();
       final outputDir = Directory(p.join(docs.path, outputDirName));
-      final jobDir = Directory(p.join(
-        outputDir.path,
-        'jobs',
-        renderJobKey(
-          text: source,
-          // Piper: tiền tố engine để giọng trùng tên không đụng job VieNeu.
-          voiceId: voice.engine == RenderEngine.piper
-              ? '${setup.engineId}:${setup.voiceId}'
-              : setup.voiceId,
-          modelVariant: setup.modelVariant ?? '',
-          speed: speed,
-          pitch: pitch,
-          chunkChars: setup.chunkChars,
-        ),
-      ));
+      final jobDir = _jobDir(outputDir, source, setup, clean: clean);
       await jobDir.create(recursive: true);
 
       // ── 1. Tổng hợp từng đoạn (bỏ qua đoạn đã có) ─────────────────────
       final chunkPaths = <String>[];
       var reused = 0;
       var synthesizedChars = 0;
+      var writtenBackBytes = 0;
+      final writeBackBudget = (TtsCache.maxCacheSizeMB *
+              1024 *
+              1024 *
+              kRenderCacheWriteBackFraction)
+          .round();
       final synthWatch = Stopwatch();
       for (var i = 0; i < chunks.length; i++) {
         if (cancel?.isCancelled ?? false) {
           throw const VieneuRenderException('Đã huỷ — các đoạn đã tạo được giữ lại để lần sau làm tiếp.');
         }
         final chunk = chunks[i];
-        final path = p.join(jobDir.path, 'chunk_${i.toString().padLeft(4, '0')}.wav');
+        final path = p.join(jobDir.path, _chunkFileName(i));
         chunkPaths.add(path);
         final file = File(path);
         if (await _isUsableWav(file)) {
           reused++;
         } else {
           final Uint8List bytes;
-          final fromCache = await _readCachedWav(
-            text: chunk,
-            setup: setup,
-            speed: speed,
-            pitch: pitch,
-          );
+          final fromCache = await _readCachedWav(text: chunk, setup: setup);
           if (fromCache != null) {
             bytes = fromCache;
             reused++;
@@ -301,6 +326,25 @@ class VieneuRenderService {
             }
             bytes = audio;
             synthesizedChars += chunk.length;
+            // Ghi NGƯỢC vào cache (trong hạn mức) ⇒ tab Đọc phát ngay đoạn
+            // này, không tạo lại. Lỗi ghi cache không được làm hỏng bản đọc.
+            if (writtenBackBytes + audio.length <= writeBackBudget) {
+              try {
+                await _cache.put(
+                  text: chunk,
+                  language: setup.cacheLanguages.first,
+                  engineId: setup.engineId,
+                  audioData: audio,
+                  voiceId: setup.voiceId,
+                  modelVariant: setup.modelVariant,
+                  speed: kLocalTtsCacheSpeed,
+                  pitch: kLocalTtsCachePitch,
+                );
+                writtenBackBytes += audio.length;
+              } catch (e) {
+                debugPrint('⚠️ Tạo bản đọc: không ghi được cache: $e');
+              }
+            }
           }
           // Ghi .part rồi đổi tên ⇒ đoạn dở dang không bao giờ bị coi là xong.
           final part = File('$path.part');
@@ -385,15 +429,23 @@ class VieneuRenderService {
     );
   }
 
-  Future<_RenderSetup> _prepareVieneu({
-    required double speed,
-    required double pitch,
-  }) async {
+  /// Giọng + biến thể VieNeu của bản đọc — chỉ đọc prefs/đĩa, KHÔNG nạp
+  /// model (dùng được cả khi chỉ kiểm tra đoạn có sẵn).
+  Future<({String voiceId, VieneuModelVariant variant})>
+      _vieneuIdentity() async {
     final variant = await _tts.getSelectedVieneuModelVariant();
     final persistedVoice = await _tts.getSelectedVieneuVoiceId();
     final voiceId = await _engine.resolveVoiceId(persistedVoice);
-    await _engine.init(modelVariant: variant, voiceId: voiceId);
-    if (!_engine.isInitialized) {
+    return (voiceId: voiceId, variant: variant);
+  }
+
+  /// [lookupOnly]: chỉ cần danh tính (kiểm tra đoạn có sẵn) — không nạp model.
+  Future<_RenderSetup> _prepareVieneu({bool lookupOnly = false}) async {
+    final identity = await _vieneuIdentity();
+    final variant = identity.variant;
+    final voiceId = identity.voiceId;
+    if (!lookupOnly) await _engine.init(modelVariant: variant, voiceId: voiceId);
+    if (!lookupOnly && !_engine.isInitialized) {
       throw VieneuRenderException(
         'VieNeu-TTS chưa sẵn sàng — kiểm tra model, từ điển và giọng trong Cài đặt.',
         detail: _engine.lastInitError ?? _engine.blockingReason,
@@ -411,19 +463,19 @@ class VieneuRenderService {
       synthesize: (chunk) => _engine.synthesize(
         text: chunk,
         language: 'vi-VN',
-        speed: speed,
-        pitch: pitch,
+        speed: kLocalTtsCacheSpeed,
+        pitch: kLocalTtsCachePitch,
         voiceId: voiceId,
       ),
     );
   }
 
+  /// [lookupOnly]: chỉ cần danh tính (kiểm tra đoạn có sẵn).
   Future<_RenderSetup> _preparePiper(
     RenderVoiceChoice voice, {
-    required double speed,
-    required double pitch,
+    bool lookupOnly = false,
   }) async {
-    if (!await _piper.isAvailable()) {
+    if (!lookupOnly && !await _piper.isAvailable()) {
       throw const VieneuRenderException(
         'Piper chưa sẵn sàng — tải một giọng Piper trong Cài đặt › Giọng đọc.',
       );
@@ -449,19 +501,108 @@ class VieneuRenderService {
       synthesize: (chunk) => _piper.synthesize(
         text: chunk,
         language: language,
-        speed: speed,
-        pitch: pitch,
+        speed: kLocalTtsCacheSpeed,
+        pitch: kLocalTtsCachePitch,
         voiceId: voiceId,
       ),
     );
+  }
+
+  static String _chunkFileName(int index) =>
+      'chunk_${index.toString().padLeft(4, '0')}.wav';
+
+  /// Thư mục job theo [renderJobKey] — chung cho lúc tạo và lúc kiểm tra.
+  Directory _jobDir(
+    Directory outputDir,
+    String source,
+    _RenderSetup setup, {
+    required bool clean,
+  }) =>
+      Directory(p.join(
+        outputDir.path,
+        'jobs',
+        renderJobKey(
+          text: source,
+          // Piper: tiền tố engine để giọng trùng tên không đụng job VieNeu.
+          voiceId: setup.engineId == _piper.id
+              ? '${setup.engineId}:${setup.voiceId}'
+              : setup.voiceId,
+          modelVariant: setup.modelVariant ?? '',
+          speed: kLocalTtsCacheSpeed,
+          pitch: kLocalTtsCachePitch,
+          chunkChars: setup.chunkChars,
+          cleaned: clean,
+        ),
+      ));
+
+  /// TTS-RENDER-REUSE-001 — bao nhiêu đoạn của [text] ĐÃ có sẵn: job dở
+  /// dang (bấm lại sẽ chạy tiếp) hoặc TtsCache (đã nghe trực tiếp ở tab Đọc).
+  ///
+  /// Màn hình dùng để báo trước "chỉ cần tạo N đoạn" và ước lượng thời gian
+  /// theo PHẦN CÒN LẠI. Chỉ đọc đĩa, không nạp model; `null` khi chưa xác
+  /// định được giọng (vd. chưa có giọng Piper cho ngôn ngữ đó).
+  Future<RenderReuse?> inspectReuse({
+    required String text,
+    RenderVoiceChoice voice = const RenderVoiceChoice.vieneu(),
+  }) async {
+    final source = text.trim();
+    if (source.isEmpty) return null;
+    try {
+      await _tts.settingsReady;
+      final clean = _tts.cleanSpeechText;
+      final setup = voice.engine == RenderEngine.piper
+          ? await _preparePiper(voice, lookupOnly: true)
+          : await _prepareVieneu(lookupOnly: true);
+      final chunks = renderChunksFor(source, setup.chunkChars, clean: clean);
+      final docs = await _documentsDir();
+      final jobDir = _jobDir(
+        Directory(p.join(docs.path, outputDirName)),
+        source,
+        setup,
+        clean: clean,
+      );
+      var ready = 0;
+      var remainingChars = 0;
+      for (var i = 0; i < chunks.length; i++) {
+        final inJob =
+            await _isUsableWav(File(p.join(jobDir.path, _chunkFileName(i))));
+        if (inJob || await _hasCachedChunk(chunks[i], setup)) {
+          ready++;
+        } else {
+          remainingChars += chunks[i].length;
+        }
+      }
+      return RenderReuse(
+        ready: ready,
+        total: chunks.length,
+        remainingChars: remainingChars,
+      );
+    } catch (e) {
+      debugPrint('ℹ️ Tạo bản đọc: chưa kiểm được đoạn có sẵn: $e');
+      return null;
+    }
+  }
+
+  Future<bool> _hasCachedChunk(String text, _RenderSetup setup) async {
+    for (final language in setup.cacheLanguages) {
+      final cached = await _cache.get(
+        text: text,
+        language: language,
+        engineId: setup.engineId,
+        voiceId: setup.voiceId,
+        speed: kLocalTtsCacheSpeed,
+        pitch: kLocalTtsCachePitch,
+        modelVariant: setup.modelVariant,
+      );
+      if (cached != null) return true;
+    }
+    return false;
   }
 
   /// Đoạn đã nghe trực tiếp trước đó (còn trong TtsCache, cùng danh tính)?
   Future<Uint8List?> _readCachedWav({
     required String text,
     required _RenderSetup setup,
-    required double speed,
-    required double pitch,
   }) async {
     for (final language in setup.cacheLanguages) {
       try {
@@ -470,8 +611,8 @@ class VieneuRenderService {
           language: language,
           engineId: setup.engineId,
           voiceId: setup.voiceId,
-          speed: speed,
-          pitch: pitch,
+          speed: kLocalTtsCacheSpeed,
+          pitch: kLocalTtsCachePitch,
           modelVariant: setup.modelVariant,
         );
         if (cached == null) continue;

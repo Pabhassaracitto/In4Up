@@ -94,18 +94,17 @@ class PlaybackEngine {
                     targetLanguage,
                   ),
                 ));
+                if (repeat == 0) {
+                  _announceUpcoming(lines, index, true, recipe, sourceLanguage,
+                      targetLanguage);
+                }
                 await tts.speak(lines[index].content);
               }
             }
 
-            final translation = lines[index].translation?.trim() ?? '';
-            final storedTarget = lines[index].translationLanguageCode == null
-                ? 'VI'
-                : AppLanguageCatalog.normalizeTranslationCode(
-                    lines[index].translationLanguageCode,
-                  );
-            final hasCurrentTarget = translation.isNotEmpty &&
-                storedTarget == targetLanguage.translationCode;
+            final translation =
+                _currentTranslation(lines[index], targetLanguage) ?? '';
+            final hasCurrentTarget = translation.isNotEmpty;
 
             final switchesLanguage = recipe.mode != PlaybackMode.enOnly &&
                 recipe.mode != PlaybackMode.viOnly &&
@@ -151,6 +150,10 @@ class PlaybackEngine {
                     targetLanguage,
                   ),
                 ));
+                if (repeat == 0) {
+                  _announceUpcoming(lines, index, false, recipe,
+                      sourceLanguage, targetLanguage);
+                }
                 await tts.speak(translation);
               }
             }
@@ -170,6 +173,68 @@ class PlaybackEngine {
         cause: error,
       ));
     }
+  }
+
+  /// Bản dịch của [line] sang [target] — `null` nếu chưa có hoặc dịch sang
+  /// ngôn ngữ khác (đổi ngôn ngữ đích thì bản dịch cũ không được đọc).
+  String? _currentTranslation(TextItem line, AppLanguage target) {
+    final translation = line.translation?.trim() ?? '';
+    if (translation.isEmpty) return null;
+    final storedTarget = line.translationLanguageCode == null
+        ? 'VI'
+        : AppLanguageCatalog.normalizeTranslationCode(
+            line.translationLanguageCode,
+          );
+    return storedTarget == target.translationCode ? translation : null;
+  }
+
+  /// Số câu tạo trước — đủ để engine chậm (VieNeu RTF > 1) đuổi kịp, không
+  /// tốn pin/cache cho câu người dùng có thể không bao giờ nghe tới.
+  static const int kUpcomingUtterances = 3;
+
+  /// TTS-PREFETCH-001 — báo cho TTS biết các câu SẮP đọc sau câu sắp
+  /// `speak` (dòng [index], pha nguồn nếu [isSource]) để engine trên máy tạo
+  /// trước trong lúc câu hiện tại đang phát. Lặp lại cùng câu thì đã có
+  /// cache nên không liệt kê.
+  void _announceUpcoming(
+    List<TextItem> lines,
+    int index,
+    bool isSource,
+    PlaybackRecipe recipe,
+    AppLanguage sourceLanguage,
+    AppLanguage targetLanguage,
+  ) {
+    // `TtsUpcomingPrefetcher` không phải kiểu con của `TtsService` ⇒ thử
+    // trên `Object` để Dart nâng kiểu được.
+    final Object prefetcher = tts;
+    if (prefetcher is! TtsUpcomingPrefetcher) return;
+    final speaksSource =
+        recipe.mode != PlaybackMode.viOnly && recipe.enRepeats > 0;
+    final speaksTarget =
+        recipe.mode != PlaybackMode.enOnly && recipe.viRepeats > 0;
+    final items = <UpcomingUtterance>[];
+    void addTarget(TextItem line) {
+      if (!speaksTarget) return;
+      final translation = _currentTranslation(line, targetLanguage);
+      if (translation != null) {
+        items.add(UpcomingUtterance(translation, targetLanguage.ttsLocale));
+      }
+    }
+
+    if (isSource) addTarget(lines[index]);
+    for (var j = index + 1;
+        j < lines.length && items.length < kUpcomingUtterances;
+        j++) {
+      final content = lines[j].content;
+      if (speaksSource && content.trim().isNotEmpty) {
+        items.add(UpcomingUtterance(
+          content,
+          _lineLanguage(lines[j], sourceLanguage).ttsLocale,
+        ));
+      }
+      addTarget(lines[j]);
+    }
+    prefetcher.setUpcoming(items.take(kUpcomingUtterances).toList());
   }
 
   /// Ngôn ngữ của TỪNG dòng — PSRC-230.

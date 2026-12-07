@@ -11,6 +11,7 @@
 //     thanh công cụ trên của tab Đọc, chip «Tạo bản đọc» ở tab Nghe (văn bản
 //     đang mở hoặc dán văn bản). Cài đặt › VieNeu chỉ còn một liên kết.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart' as material;
@@ -28,7 +29,6 @@ import '../engines/tts_engine.dart';
 import '../engines/vieneu_tts_engine.dart';
 import '../language_detector.dart';
 import '../tts_service.dart';
-import '../tts_text_chunker.dart';
 import '../vieneu_speed_stats.dart';
 import '../widgets/vieneu_pack_card.dart';
 import 'vieneu_render_keep_alive.dart';
@@ -165,7 +165,47 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
         )
       : const RenderVoiceChoice.vieneu();
 
-  List<String> get _chunks => chunkTextForTts(_text, _choice.chunkChars);
+  /// Cùng cách chia đoạn với lúc tạo (theo dòng + làm sạch) ⇒ số đoạn hiển
+  /// thị khớp tiến độ thật.
+  List<String> get _chunks => renderChunksFor(
+        _text,
+        _choice.chunkChars,
+        clean: TtsService().cleanSpeechText,
+      );
+
+  // TTS-RENDER-REUSE-001 — số đoạn ĐÃ có sẵn (job dở dang / cache tab Đọc).
+  RenderReuse? _reuse;
+  String? _reuseFor;
+  String? _reuseRequested;
+  Timer? _reuseTimer;
+
+  String get _reuseKey =>
+      '${_engine.name}|${_piperLanguage ?? ''}|${_piperVoice ?? ''}|'
+      '${TtsService().cleanSpeechText}|${_text.length}|${_text.hashCode}';
+
+  /// Gọi trong `build`: văn bản/giọng đổi ⇒ kiểm lại (trễ 400 ms để không
+  /// quét đĩa theo từng phím gõ). Không `setState` trong build.
+  void _scheduleReuseCheck() {
+    if (!_enginesLoaded || _running || _text.isEmpty) return;
+    final key = _reuseKey;
+    if (key == _reuseRequested) return;
+    _reuseRequested = key;
+    _reuseTimer?.cancel();
+    final text = _text;
+    final choice = _choice;
+    _reuseTimer = Timer(const Duration(milliseconds: 400), () async {
+      final reuse = await VieneuRenderService.instance
+          .inspectReuse(text: text, voice: choice);
+      if (!mounted || _reuseRequested != key) return;
+      setState(() {
+        _reuse = reuse;
+        _reuseFor = key;
+      });
+    });
+  }
+
+  /// Kết quả kiểm còn đúng với văn bản/giọng ĐANG chọn?
+  RenderReuse? get _currentReuse => _reuseFor == _reuseKey ? _reuse : null;
 
   List<String> get _piperLanguages => piperRenderLanguages(_piperVoices);
 
@@ -255,6 +295,7 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
   void dispose() {
     // Rời màn khi đang chạy ⇒ huỷ (các đoạn đã tạo được giữ để làm tiếp).
     _cancel?.cancel();
+    _reuseTimer?.cancel();
     _keepAlive.stop();
     _title.dispose();
     _source.removeListener(_onSourceChanged);
@@ -347,7 +388,13 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
       });
     } finally {
       await _keepAlive.stop();
-      if (mounted) setState(() => _cancel = null);
+      if (mounted) {
+        setState(() {
+          _cancel = null;
+          // Sau khi tạo (xong hoặc huỷ) số đoạn có sẵn đã đổi ⇒ kiểm lại.
+          _reuseRequested = null;
+        });
+      }
     }
   }
 
@@ -524,8 +571,12 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
   Widget build(BuildContext context) {
     final text = _text;
     final chunks = _chunks;
+    _scheduleReuseCheck();
+    final reuse = _currentReuse;
+    // Ước lượng theo PHẦN CÒN PHẢI TẠO — đoạn đã có sẵn chỉ cần ghép.
     final estimate = _engine == RenderEngine.vieneu
-        ? VieneuSpeedStats.instance.estimateSynthesis(text.length)
+        ? VieneuSpeedStats.instance
+            .estimateSynthesis(reuse?.remainingChars ?? text.length)
         : null;
     final progress = _progress;
     final output = _output;
@@ -570,8 +621,22 @@ class _VieneuRenderScreenState extends State<VieneuRenderScreen> {
                         .replaceAll('{value1}', '${chunks.length}'),
                     style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
+                  if (reuse != null && reuse.ready > 0) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      reuse.ready >= reuse.total
+                          ? context.uiText('Đã có sẵn toàn bộ đoạn — chỉ cần ghép thành file, vài giây là xong.')
+                          : context
+                              .uiText('Đã có sẵn {value0}/{value1} đoạn — chỉ cần tạo phần còn lại.')
+                              .replaceAll('{value0}', '${reuse.ready}')
+                              .replaceAll('{value1}', '${reuse.total}'),
+                      key: const Key('render-reuse-summary'),
+                      style: const TextStyle(fontSize: 12, color: AppColors.jade),
+                    ),
+                  ],
                   const SizedBox(height: 4),
-                  if (_engine == RenderEngine.vieneu)
+                  if (_engine == RenderEngine.vieneu &&
+                      !(reuse != null && reuse.ready >= reuse.total))
                   Text(
                     estimate == null
                         ? context.uiText('Thời gian tạo: chưa ước lượng được — đọc thử vài câu bằng VieNeu để đo tốc độ máy.')

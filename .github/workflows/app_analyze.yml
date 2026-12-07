@@ -1624,7 +1624,9 @@ jobs:
           # theo đoạn 200 ký tự, «Tạo bản đọc» (ghép WAV, phụ đề, FGS Android).
           # ADR-0091: «Tạo bản đọc» mọi engine + gói theo nhu cầu + Windows;
           # PSRC-VIENEU-VOICE: giọng mặc định một id/một tên/một nguồn.
+          # ADR-0095: bộ lọc chữ TTS (TTS-CLEAN-001) + bản đọc dùng lại cache.
           for f in test/tts/vieneu_speed_stats_test.dart \
+                   test/tts/tts_speech_text_test.dart \
                    test/tts/vieneu_speed_panel_test.dart \
                    test/tts/vieneu_render_timeline_test.dart \
                    test/tts/vieneu_render_contract_test.dart \

@@ -1,6 +1,7 @@
 // lib/screens/read_mode/widgets/smart_playback_bar.dart
 
 import 'package:in4up/features/tts/reader_voice_preference.dart';
+import 'package:in4up/features/tts/widgets/read_quick_voice_bar.dart';
 import 'package:in4up/features/tts/widgets/reader_voice_tile.dart';
 import 'dart:async';
 
@@ -18,6 +19,7 @@ import '../models/playback_anchor.dart';
 import '../models/playback_recipe.dart';
 import '../models/playback_snapshot.dart';
 import '../services/playback_controller.dart';
+import '../sheets/read_voice_settings_page.dart';
 import '../../../core/theme/tab_palette.dart';
 // ══════════════════════════════════════════════════════════════
 // READ-UI-120 — API công khai cho dock đáy tab Đọc (audit v1.20.0)
@@ -332,7 +334,15 @@ class _SmartPlaybackBarContentState extends State<_SmartPlaybackBarContent> {
                   onClose: () => _setShowSlider(false),
                 ),
 
-              // Expanded: pattern builder
+              // Expanded: quick voice + TTS engine priority (khi thanh đứng độc lập)
+              // + pattern builder
+              if (widget.showMainRow && expanded) ...[
+                const SizedBox(height: 8),
+                ReadQuickVoiceBar(
+                  onOpenFullSettings: () =>
+                      ReadVoiceSettingsPage.open(context),
+                ),
+              ],
               if (expanded)
                 _PatternBuilder(
                   controller: controller,

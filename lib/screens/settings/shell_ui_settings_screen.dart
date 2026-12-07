@@ -472,6 +472,28 @@ class _ReadChromeCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Text(
+            context.uiText('Nút nhanh trên thanh Đọc'),
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            key: const Key('shell-read-quick-slot-picker'),
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final slot in ReadQuickSlot.values)
+                ChoiceChip(
+                  key: ValueKey('shell-read-quick-slot-${slot.name}'),
+                  label: Text(context.uiText(slot.label)),
+                  selected: value.quickSlot == slot,
+                  onSelected: (_) => onChanged(
+                    value.copyWith(quickSlot: slot),
+                  ),
+                ),
+            ],
+          ),
           SwitchListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,

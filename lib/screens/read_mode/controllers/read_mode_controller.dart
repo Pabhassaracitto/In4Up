@@ -8,6 +8,7 @@ import '../../../providers/text_provider.dart';
 import '../../../providers/player_provider.dart';
 import '../../../services/syntax_highlighter_service.dart';
 import '../../../services/storage_service.dart';
+import '../services/read_auto_scroll_policy.dart';
 import '../services/read_line_sync.dart';
 
 /// Controller quản lý business logic cho Read Mode
@@ -63,9 +64,21 @@ class ReadModeController extends ChangeNotifier {
         () => GlobalKey(debugLabel: 'read_line_$index'),
       );
 
-  // Floating menu
+  // Floating menu & word lookup sheet (tạm dừng tự cuộn khi tra từ — Mục 4.2)
   OverlayEntry? _floatingOverlay;
   bool get hasFloatingMenu => _floatingOverlay != null;
+  bool _isWordSheetOpen = false;
+  bool get isWordSheetOpen => _isWordSheetOpen;
+  bool get isWordLookupActive => isWordLookupBlockingAutoScroll(
+        hasFloatingMenu: hasFloatingMenu,
+        isWordSheetOpen: _isWordSheetOpen,
+      );
+
+  void setWordSheetOpen(bool open) {
+    if (_isWordSheetOpen == open) return;
+    _isWordSheetOpen = open;
+    notifyListeners();
+  }
 
   // Reading progress
   int _sessionReadSeconds = 0;

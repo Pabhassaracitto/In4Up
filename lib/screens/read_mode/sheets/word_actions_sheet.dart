@@ -29,6 +29,7 @@ import '../../../services/ipa_resolver.dart';
 import '../../../widgets/ipa_source_chip.dart';
 import '../../../widgets/selection_save_sheet.dart';
 import '../../../widgets/unified_knowledge_sheet.dart';
+import '../controllers/read_mode_controller.dart';
 import '../../../core/theme/tab_palette.dart';
 void _openFullSave(
   BuildContext context, {
@@ -67,6 +68,13 @@ class WordActionsSheet {
     DictLookupReport? initialDictionaryReport,
   }) {
     SafeHaptics.mediumImpact();
+    ReadModeController? readController;
+    try {
+      readController = Provider.of<ReadModeController>(context, listen: false);
+    } catch (_) {
+      readController = null;
+    }
+    readController?.setWordSheetOpen(true);
 
     showAppGlassModalSheet(
       context: context,
@@ -96,7 +104,9 @@ class WordActionsSheet {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      readController?.setWordSheetOpen(false);
+    });
   }
 }
 

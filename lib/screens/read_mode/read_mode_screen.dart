@@ -254,6 +254,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
           isRunning: playback.isRunning,
           singleLineMode: _controller.singleLineMode,
           manualScrollActive: manualScrollActive,
+          wordLookupActive: _controller.isWordLookupActive,
           lineIndex: index,
           lineCount: tp.lines.length,
         );
@@ -286,6 +287,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
           isRunning: true,
           singleLineMode: _controller.singleLineMode,
           manualScrollActive: manualScrollActive,
+          wordLookupActive: _controller.isWordLookupActive,
           lineIndex: targetLine,
           lineCount: tp.lines.length,
         );
@@ -312,6 +314,7 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
           isRunning: true,
           singleLineMode: _controller.singleLineMode,
           manualScrollActive: manualScrollActive,
+          wordLookupActive: _controller.isWordLookupActive,
           lineIndex: index,
           lineCount: tp.lines.length,
         );
@@ -632,17 +635,22 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
                   // nền đen vẫn còn).
                 ],
               ),
-              // Focus mode exit FAB
+              // Focus mode exit FAB (≥44×44dp WCAG 2.2 / Apple HIG)
               if (isFocusMode)
                 Positioned(
                   bottom: 24,
                   right: 16,
                   child: GestureDetector(
+                    key: const Key('read-focus-exit-button'),
                     onTap: () {
                       _controller.setFocusMode(false);
                       setState(() => _readerChromeVisible = true);
                     },
                     child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(

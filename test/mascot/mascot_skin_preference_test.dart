@@ -69,7 +69,7 @@ void main() {
       }
     });
 
-    test('lưu bền & khôi phục chuẩn xác cả 5 diện mạo qua Hive settings',
+    test('lưu bền & khôi phục chuẩn xác cả 6 diện mạo qua Hive settings',
         () async {
       final box = await Hive.openBox<dynamic>('settings');
       try {
@@ -280,7 +280,7 @@ void main() {
       },
     );
 
-    testWidgets('MascotSkinSelectorCard chuyển qua lại 2 mẫu linh vật',
+    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 6 mẫu linh vật',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -314,6 +314,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.kalyanaLotusKid);
 
+      await tester.tap(find.byKey(const Key('mascot-skin-mitta-bodhi')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.mittaBodhiBoy);
+
       await tester.tap(find.byKey(const Key('mascot-skin-origin')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
@@ -321,11 +325,11 @@ void main() {
     });
   });
 
-  group('i18n 5 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
+  group('i18n 6 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
     const sources = <String>[
       'Diện mạo linh vật',
       'Đổi diện mạo linh vật',
-      'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.',
+      'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ bốn ấm áp gần Đời thấm Đạo.',
       'Phiên bản thân thiện đại chúng (Đời & Đạo)',
       'Cậu bé tóc sen',
       'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà',
@@ -340,6 +344,9 @@ void main() {
       'Tiểu đồng sen hồng',
       'Sen hồng ấm',
       'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen',
+      'Mitta Bồ Đề',
+      'Mic trò chuyện',
+      'Bạn nam hoodie trắng · tai nghe có mic cần & lá Bồ Đề vàng',
       'Đang dùng',
     ];
 

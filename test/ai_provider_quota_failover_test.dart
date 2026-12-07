@@ -109,7 +109,7 @@ void main() {
       final store = AiProviderStore.instance;
       store.fallback.markQuotaExceeded('p1',
           nowMs: DateTime.now().millisecondsSinceEpoch);
-      final picked = store.resolveProvider(AiRouteCapability.chat);
+      final picked = store.resolveProvider(AiRouteCapability.chat, network: AiNetworkKind.wifi);
       expect(picked?.id, 'p2');
     });
 
@@ -121,11 +121,12 @@ void main() {
       store.fallback.markQuotaExceeded('p2', nowMs: now);
       // Không "chết" im lặng: vẫn có provider để thử, nhưng facade chat
       // loại provider đang nghỉ ⇒ lượt đó chuyển sang engine trên máy.
-      final picked = store.resolveProvider(AiRouteCapability.chat);
+      final picked = store.resolveProvider(AiRouteCapability.chat, network: AiNetworkKind.wifi);
       expect(picked, isNotNull);
     });
 
-    test('key RIÊNG của user được ưu tiên trước provider dùng chung', () {
+    test('key RIÊNG của user được ưu tiên trước provider dùng chung',
+        () async {
       final store = AiProviderStore.instance;
       store.fallback.clearAll();
       await store.applySnapshot(
@@ -138,7 +139,7 @@ void main() {
         ),
         touch: true,
       );
-      expect(store.resolveProvider(AiRouteCapability.chat)?.id, 'own-1');
+      expect(store.resolveProvider(AiRouteCapability.chat, network: AiNetworkKind.wifi)?.id, 'own-1');
 
       // Chỉ còn provider dùng chung ⇒ vẫn dùng được (thay vì im lặng).
       await store.applySnapshot(
@@ -148,7 +149,7 @@ void main() {
         ),
         touch: true,
       );
-      expect(store.resolveProvider(AiRouteCapability.chat)?.id, 'shared-1');
+      expect(store.resolveProvider(AiRouteCapability.chat, network: AiNetworkKind.wifi)?.id, 'shared-1');
     });
   });
 }

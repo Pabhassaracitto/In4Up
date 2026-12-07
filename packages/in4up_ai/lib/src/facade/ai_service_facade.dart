@@ -28,6 +28,7 @@ import '../models/ai_analysis.dart';
 import '../models/chat_message.dart';
 import '../model/ai_download_preflight.dart';
 import '../model/ai_local_model_fit.dart';
+import '../provider/ai_identity_token.dart';
 import '../provider/ai_provider_config.dart';
 import '../provider/ai_provider_fallback.dart';
 import '../provider/ai_provider_store.dart';
@@ -815,6 +816,8 @@ class AiServiceFacade extends ChangeNotifier {
       } else {
         _providerFallback.markFailed(provider.id, nowMs: at);
       }
+      // UI cần biết ngay provider này đang "nghỉ" (chip trạng thái).
+      store.notifyFallbackChanged();
     }
     return false;
   }
@@ -1254,6 +1257,11 @@ class AiServiceFacade extends ChangeNotifier {
     if (!store.isLoaded) return null;
     provider ??= store.resolveProvider(AiRouteCapability.chat);
     if (provider == null) return null;
+    // AI-BYOK-001 — kho API dùng chung qua relay của owner: làm mới ID token
+    // của user TRƯỚC khi dựng engine (token sống ~1h; hết hạn ⇒ relay 401).
+    if (provider.authMode == AiProviderAuthMode.firebaseIdToken) {
+      await AiIdentityTokenStore.instance.ensureFresh();
+    }
     final key = '${provider.id}|${provider.baseUrl}|${provider.chatModel ?? ''}';
     final existing = _remoteEngine;
     if (existing != null && _remoteEngineKey == key) return existing;

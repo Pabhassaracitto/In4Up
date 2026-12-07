@@ -22,6 +22,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'ai_identity_token.dart';
 import 'ai_sse.dart';
 import 'ai_transcription.dart';
 
@@ -92,6 +93,14 @@ class AiProviderHealth {
 class OpenAiCompatClient {
   final String baseUrl;
   final String? apiKey;
+
+  /// AI-BYOK-001 — dùng **ID token Firebase của chính user** thay cho key
+  /// API tĩnh. Dùng cho kho API dùng chung qua relay của owner: key thật
+  /// của admin nằm trong Secret Manager phía server, KHÔNG bao giờ xuống máy.
+  ///
+  /// Khi bật, [apiKey] bị bỏ qua hoàn toàn (provider dùng chung không có key).
+  final bool useIdentityToken;
+
   final http.Client _httpClient;
 
   static const _healthTimeout = Duration(seconds: 5);
@@ -109,6 +118,7 @@ class OpenAiCompatClient {
   OpenAiCompatClient({
     required this.baseUrl,
     this.apiKey,
+    this.useIdentityToken = false,
     http.Client? httpClient,
   }) : _httpClient = httpClient ?? http.Client();
 
@@ -165,10 +175,24 @@ class OpenAiCompatClient {
     return Uri.parse('$normalized$path');
   }
 
-  Map<String, String> _headers() => {
-        'Content-Type': 'application/json',
-        if (apiKey != null && apiKey!.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-      };
+  /// Token dùng cho header `Authorization`.
+  ///
+  /// - `useIdentityToken` ⇒ ID token Firebase của user (kho API dùng chung
+  ///   qua relay của owner) — đọc ĐỒNG BỘ từ [AiIdentityTokenStore].
+  /// - ngược lại ⇒ key API BYOK của user.
+  String? get _bearerToken {
+    if (useIdentityToken) return AiIdentityTokenStore.instance.token;
+    if (apiKey != null && apiKey!.isNotEmpty) return apiKey;
+    return null;
+  }
+
+  Map<String, String> _headers() {
+    final token = _bearerToken;
+    return {
+      'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+  }
 
   void _validateBase() {
     final normalized = normalizeBaseUrl(baseUrl);
@@ -658,8 +682,9 @@ class OpenAiCompatClient {
       ..fields['model'] = model
       ..fields['response_format'] = 'verbose_json'
       ..fields['temperature'] = '0';
-    if (apiKey != null && apiKey!.isNotEmpty) {
-      request.headers['Authorization'] = 'Bearer $apiKey';
+    final bearer = _bearerToken;
+    if (bearer != null) {
+      request.headers['Authorization'] = 'Bearer $bearer';
     }
     // 'auto' KHÔNG phải mã ISO hợp lệ — omit field để server tự detect
     // (OpenAI/Groq sẽ từ chối nếu gửi chuỗi lạ).

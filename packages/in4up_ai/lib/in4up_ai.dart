@@ -57,6 +57,8 @@ export 'src/engine/ai_connectivity_routing.dart';
 // WP3 (API-004) thêm chatCompletion + OpenAiChatMessage (dịch bằng LLM).
 export 'src/provider/ai_provider_config.dart';
 export 'src/provider/ai_provider_fallback.dart';
+// AI-BYOK-001 — preset dẫn đường tự lấy API key + chuẩn hoá/kiểm tra key.
+export 'src/provider/ai_provider_presets.dart';
 export 'src/provider/builtin_ai_providers.dart';
 export 'src/provider/ai_provider_store.dart'
     show AiProviderStore, reorderAiProviders;

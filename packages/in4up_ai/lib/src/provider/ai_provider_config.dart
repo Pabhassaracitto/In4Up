@@ -70,6 +70,14 @@ class AiProviderConfig {
   final String? ttsModel;
   final bool enabled;
 
+  /// AI-BYOK-001 (2026-12-07) — provider được CHIA SẺ từ "kho API dùng
+  /// chung" của admin (xem `lib/services/ai_shared_key_pool.dart`).
+  ///
+  /// Vì sao cần cờ riêng: key dùng chung bị mọi tài khoản dùng ⇒ hạn mức
+  /// nhanh hơn key riêng. Routing ưu tiên provider KHÔNG phải shared
+  /// (`resolveProvider`), còn provider shared làm lớp DỰ PHÒNG cuối.
+  final bool isShared;
+
   const AiProviderConfig({
     required this.id,
     required this.label,
@@ -80,6 +88,7 @@ class AiProviderConfig {
     this.sttModel,
     this.ttsModel,
     this.enabled = true,
+    this.isShared = false,
   });
 
   AiProviderConfig copyWith({
@@ -96,6 +105,7 @@ class AiProviderConfig {
     String? ttsModel,
     bool clearTtsModel = false,
     bool? enabled,
+    bool? isShared,
   }) {
     return AiProviderConfig(
       id: id,
@@ -109,6 +119,7 @@ class AiProviderConfig {
       sttModel: clearSttModel ? null : (sttModel ?? this.sttModel),
       ttsModel: clearTtsModel ? null : (ttsModel ?? this.ttsModel),
       enabled: enabled ?? this.enabled,
+      isShared: isShared ?? this.isShared,
     );
   }
 
@@ -122,6 +133,7 @@ class AiProviderConfig {
         if (sttModel != null) 'sttModel': sttModel,
         if (ttsModel != null) 'ttsModel': ttsModel,
         'enabled': enabled,
+        if (isShared) 'isShared': true,
       };
 
   static AiProviderConfig fromJson(Map<String, dynamic> json) {
@@ -135,6 +147,7 @@ class AiProviderConfig {
       sttModel: json['sttModel'] as String?,
       ttsModel: json['ttsModel'] as String?,
       enabled: json['enabled'] as bool? ?? true,
+      isShared: json['isShared'] as bool? ?? false,
     );
   }
 

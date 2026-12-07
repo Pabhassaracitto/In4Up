@@ -792,12 +792,29 @@ class AiServiceFacade extends ChangeNotifier {
       );
       if (provider == null) return false;
       attempted.add(provider.id);
+      // Lưu lại lỗi TRƯỚC lượt thử: nếu lượt thử không tạo được engine
+      // (`remote == null`) thì `_lastChatApiError` không đổi ⇒ không được
+      // quy chụp lỗi 429 của lượt trước là "hết quota" của provider này.
+      final previousError = _lastChatApiError;
       final handled = await _processChatRemoteOnce(item, provider);
       if (handled) return true; // đã có kết cục — KHÔNG fallback thêm (tránh trùng).
       if (item.epoch != _chatEpoch || _activeChatToken?.isCancelled == true) {
         return true; // user xoá chat/dừng giữa chừng.
       }
-      _providerFallback.markFailed(provider.id, nowMs: DateTime.now().millisecondsSinceEpoch);
+      final failure = _lastChatApiError;
+      final at = DateTime.now().millisecondsSinceEpoch;
+      final isRateLimit = failure != null &&
+          failure.code == AiChatErrorCode.rateLimited &&
+          !identical(failure, previousError);
+      if (isRateLimit) {
+        // AI-BYOK-001: 429 = HẾT HẠN QUOTA (không phải lỗi tạm 1 phút) ⇒
+        // provider này nghỉ lâu hơn (mặc định 5 phút) và được loại khỏi
+        // vòng quay ⇒ lượt chat kế tự chuyển sang provider kế thay vì đâm
+        // 429 liên tục (nguyên nhân "bị giới hạn chat quá nhanh").
+        _providerFallback.markQuotaExceeded(provider.id, nowMs: at);
+      } else {
+        _providerFallback.markFailed(provider.id, nowMs: at);
+      }
     }
     return false;
   }
@@ -1216,7 +1233,12 @@ class AiServiceFacade extends ChangeNotifier {
 
   /// PSRC-254 — provider vừa lỗi bị làm lạnh ngắn hạn; giới hạn số lượt thử
   /// trong một tin nhắn. Không dùng vòng lặp while không điều kiện.
-  final AiProviderFallbackTracker _providerFallback = AiProviderFallbackTracker();
+  ///
+  /// AI-BYOK-001 — dùng CHUNG tracker với store (`AiProviderStore.fallback`)
+  /// ⇒ provider vừa hết hạn quota bị loại khỏi vòng quay ở MỌI năng lực
+  /// (chat / dịch / TTS / STT) và ở báo cáo "AI đang chạy", không chỉ chat.
+  AiProviderFallbackTracker get _providerFallback =>
+      AiProviderStore.instance.fallback;
 
   /// id provider đã trả lời/đang dùng ở lượt gần nhất (UI có thể hiển thị nếu cần).
   String? get lastRemoteProviderId => _remoteEngineProviderId;
@@ -1248,7 +1270,10 @@ class AiServiceFacade extends ChangeNotifier {
     _remoteEngine = engine;
     _remoteEngineKey = key;
     _remoteEngineProviderId = provider.id;
-    _providerFallback.clear(provider.id);
+    // AI-BYOK-001: chỉ xoá cooldown LỖI THƯỜNG, GIỮ trạng thái hết hạn quota
+    // (429). Trước đây clear() xoá cả hai ⇒ mỗi lần dựng lại engine là
+    // provider hết quota lại được thử ngay ⇒ user bị giới hạn chat liên tục.
+    _providerFallback.clearTransient(provider.id);
     debugPrint('[AiServiceFacade] 🛰️ Remote engine ready: $key');
     return engine;
   }

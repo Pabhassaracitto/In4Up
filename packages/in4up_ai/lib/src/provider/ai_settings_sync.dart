@@ -273,7 +273,8 @@ bool _sameProviders(List<AiProviderConfig> a, List<AiProviderConfig> b) {
         other.translationModel != p.translationModel ||
         other.sttModel != p.sttModel ||
         other.ttsModel != p.ttsModel ||
-        other.enabled != p.enabled) {
+        other.enabled != p.enabled ||
+        other.isShared != p.isShared) {
       return false;
     }
   }

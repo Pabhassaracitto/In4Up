@@ -4556,5 +4556,9 @@
   "Chọn một bài để thử nhớ trước khi xem đáp án.": "Choose an item and try recalling it before revealing the answer.",
   "Trang muốn mở bằng trình duyệt": "This page wants to open in a browser",
   "Trang này yêu cầu mở bằng trình duyệt — thường là để đăng nhập bằng Google, việc khung đọc nhúng không làm được. Mở bằng trình duyệt trong app để tiếp tục.": "This page asks to be opened in a browser — usually to sign in with Google, which the embedded reader can't do. Open it in the in-app browser to continue.",
-  "Không mở được liên kết này": "Couldn't open this link"
+  "Không mở được liên kết này": "Couldn't open this link",
+  "Đăng nhập ngay trong app": "Sign in inside the app",
+  "Chế độ tương thích đăng nhập Google": "Google sign-in compatibility mode",
+  "Đăng nhập ngay trong app để giữ phiên trong khung đọc — tra từ điển, đọc to, lưu từ vẫn dùng được trên trang đã đăng nhập.": "Sign in inside the app to keep the session in the reader — dictionary lookup, read-aloud and word saving keep working on signed-in pages.",
+  "Google thường chặn đăng nhập trong ứng dụng (lỗi 403 disallowed_useragent). Bật để app tự nhận là trình duyệt Chrome trên trang đăng nhập. Trái chính sách của Google — có thể bị chặn bất cứ lúc nào.": "Google often blocks sign-in inside apps (error 403 disallowed_useragent). Turn this on to make the app identify itself as the Chrome browser on sign-in pages. This goes against Google's policy — it may be blocked at any time."
 }

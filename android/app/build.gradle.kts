@@ -246,4 +246,8 @@ dependencies {
     // đóng gói thư viện native của module vào APK (kiểm bằng
     // .github/workflows/vieneu_engine_build.yml).
     implementation(project(":vieneu"))
+    // WEB-LOGIN-INAPP-001 (ADR-0094): client hints cho popup đăng nhập trong khung
+    // đọc. Cùng bản với webview_flutter_android 4.12 (plugin khai `implementation`
+    // nên app phải tự khai để biên dịch được `WebPopupPlugin.kt`).
+    implementation("androidx.webkit:webkit:1.15.0")
 }

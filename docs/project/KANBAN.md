@@ -6,10 +6,10 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**284 card** — 🔨 **115** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **143** đã xong.
-Cờ ⏳ **99** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+**285 card** — 🔨 **116** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **143** đã xong.
+Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
-### ⏳ Chờ nghiệm thu máy thật (99) — code/CI xong, **chưa ai bấm thử trên máy thật**
+### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
 
 - **WIN-SHELL-001** — Bản Windows/Linux vỡ bố cục: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab…
 - **REL-1.37.0** — Release 1.37.0 (1.37.0+42, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows…
@@ -109,9 +109,10 @@ Cờ ⏳ **99** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **DICT-PROCESS-001** — ACTION_PROCESS_TEXT: chuỗi chọn ngoài app → tách thông minh (1 từ ⇒ Từ điển · cụm/câu ⇒ Dịch)
 - **AI-CHAT-P1-001** — AI Chat P1: sao chép câu trả lời + chip gợi ý prompt + xác nhận xoá hội thoại (PLAN-049)
 - **MASCOT-LIPSYNC-001** — Khẩu hình Linh vật Sara P0 & P1 (PLAN-062, ADR-0065..0068) — i4u.viseme.v1 15 Viseme × 7 kênh, định thời…
+- **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (115)
+### 🔨 Đang làm (116)
 
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
@@ -225,6 +226,7 @@ Cờ ⏳ **99** card còn **chờ nghiệm thu máy thật** (nhóm con, không 
 - **AI-CHAT-P1-001** — AI Chat P1: sao chép câu trả lời + chip gợi ý prompt + xác nhận xoá hội thoại (PLAN-049)
 - **OPT-001** — Tối ưu I4U — Phase 0: gỡ 5 dependency/asset dư · refresh README số liệu · CI guards (stats + size) · Phase 1:…
 - **MASCOT-LIPSYNC-001** — Khẩu hình Linh vật Sara P0 & P1 (PLAN-062, ADR-0065..0068) — i4u.viseme.v1 15 Viseme × 7 kênh, định thời…
+- **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **CABIN-BG-RESUME-001** — Cabin «Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT…
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
@@ -559,6 +561,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · TPI-LEARN-002 · API-001 · API-004
 | AI-CHAT-P1-001 | AI Chat P1: sao chép câu trả lời + chip gợi ý prompt + xác nhận xoá hội thoại (PLAN-049) | 🔨 CI xanh, chờ nghiệm thu máy | `a3859da` + `a7a57b1`; [run 45532454816](https://github.com/Pabhassaracitto/In4Up/actions/runs/45532454816) 🟢 (step `PLAN-049 P1 tests` success) |
 | OPT-001 | Tối ưu I4U — Phase 0: gỡ 5 dependency/asset dư · refresh README số liệu · CI guards (stats + size) · **Phase 1: lazy-init khởi động + audit hiệu năng** · **Phase 2: split 5 màn hình lớn** | 🔨 doing (Phase 0 + P1-1/P1-2/P1-3 + **P2 split 5 màn hình xong**; chờ `flutter pub get` + CI validate + nghiệm thu build + benchmark i18n) | Kế hoạch: [OPTIMIZATION_PLAN_I4U_v1.md](OPTIMIZATION_PLAN_I4U_v1.md); audit: [OPTIMIZATION_PHASE1_AUDIT.md](OPTIMIZATION_PHASE1_AUDIT.md); dep dư đã gỡ `pubspec.yaml`; baseline kích thước [tool/baseline_app_sizes.json](../../tool/baseline_app_sizes.json) |
 | MASCOT-LIPSYNC-001 | Khẩu hình Linh vật Sara P0 & P1 (`PLAN-062`, `ADR-0065..0068`) — `i4u.viseme.v1` 15 Viseme × 7 kênh, định thời A/B/C, `R0-Vector` + mặt cắt lưỡi–răng + `PhonemeScrubber`, 3 công tắc ngữ cảnh, cue VAD mic + replay âm sai, Spike `R1-3D` Push-Once WebView + `MascotModelGate` | 🔨 doing (code P0+P1 + 10 suite test + 8 locale i18n xong; chờ nghiệm thu máy thật) | [PLAN-062](../plans/PLAN-062-lipsync-sara.md), [ADR-0065](../adr/0065-sara-lipsync-architecture-amend-0041-d7.md)..`0068`, nhánh `arena/b88f963c-in4up` |
+| MASCOT-SKIN-009 | Diện mạo thứ 6 `mittaBodhiBoy` — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset 512×512 + 25 nhánh `switch` mốc giải phẫu + thẻ chọn lưới 2×2 + 8 locale | 🔨 doing (code + i18n + 5 guard CI xanh; mốc đo đã kiểm chuẩn ngược trên Sara/Kalyāṇa sai số ≤0.005; CHỜ nghiệm thu máy thật vì sandbox không có Dart SDK) | `assets/icons/mascot_bodhi_boy_headset.webp`; `lib/features/mascot/mascot_skin_preference.dart`; ảnh đối chứng `design/mascot/mitta_khau_hinh.webp` (nghỉ·AA·OH·EE dựng bằng port Python của `sara_portrait_mesh.dart`) |
 | REL-1.34.0-Beta | Release **1.34.0-Beta** (`1.34.0+37`, prerelease đủ 4 nền tảng + `SHA256SUMS.txt`) rebase tuyến tính từ `251e` (`1.33.0`) + khẩu hình Sara `PLAN-062` | ✅ done (5/5 job 🟢 — build **46546040344**; chờ nghiệm thu máy thật) | tag [`1.34.0-Beta`](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.34.0-Beta) (`9894b15c`, `versionCode 36 → 37`) |
 | CABIN-BG-RESUME-001 | Cabin **«Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch**: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT headless cập nhật bong bóng); tiến trình bị giết ⇒ thông báo xin consent lại trực tiếp + phục hồi WAV+transcript khi mở lại | 🔨 doing (Pha A + P1-lite code + test xong; chờ CI + nghiệm thu thiết bị Android) | PR #279 (P1-lite; Pha A = PR #270 đã merge `cb56b51d`) — `CabinHeadlessAsr` + ACTION_ORPHAN + `reviveBackgroundSession()`; xem card chi tiết |
 | CABIN-NATIVE-FGS | Lộ trình native Cabin **lưu phương thức** để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite (STT headless Zipformer nhỏ trong service) ✅ → P2 (ML Kit dịch native) 📋 → P3 (TTS native) 📋 | 🔨 doing (Pha A = PR #270 đã merge; P1-lite = PR #279; còn P2/P3 — chi tiết đủ để triển khai 1 chạm) | card chi tiết CABIN-NATIVE-FGS — sherpa-onnx v1.13.8 JNI vendored, Zipformer nhỏ, KHÔNG Parakeet headless |

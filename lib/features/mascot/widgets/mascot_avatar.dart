@@ -272,7 +272,7 @@ class MascotSkinSelectorCard extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(
                             context.uiText(
-                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.',
+                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ bốn ấm áp gần Đời thấm Đạo.',
                             ),
                             style: const TextStyle(
                               color: Colors.white70,
@@ -324,6 +324,10 @@ class MascotSkinSelectorCard extends StatelessWidget {
                   ),
                 ),
               ),
+              // Bốn mẫu ấm xếp lưới 2×2 thay vì một hàng 4 ô: ở thẻ rộng ~380 dp
+              // một hàng 4 ô chỉ còn ~65 dp chữ, đủ để cắt cụt mọi tên dài
+              // ("Tiểu đồng sen hồng" → "Tiểu đồ…"). Lưới 2×2 giữ ~170 dp mỗi ô
+              // nên tên hiển thị trọn ở cả 8 locale.
               Row(
                 children: [
                   Expanded(
@@ -336,6 +340,20 @@ class MascotSkinSelectorCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  Expanded(
+                    child: _SkinOptionTile(
+                      key: const Key('mascot-skin-mitta-bodhi'),
+                      skin: MascotSkin.mittaBodhiBoy,
+                      selected: current == MascotSkin.mittaBodhiBoy,
+                      avatarSize: 48,
+                      onTap: () => _select(MascotSkin.mittaBodhiBoy),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
                   Expanded(
                     child: _SkinOptionTile(
                       key: const Key('mascot-skin-bodhi-sprout'),
@@ -531,7 +549,7 @@ Future<void> showMascotSkinPickerSheet(BuildContext context) {
                           const SizedBox(height: 3),
                           Text(
                             sheetContext.uiText(
-                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ ba ấm áp gần Đời thấm Đạo.',
+                              'Chọn diện mạo yêu thích cho Sara & I4U: từ bộ đôi sứ ngọc tĩnh tại đến bộ bốn ấm áp gần Đời thấm Đạo.',
                             ),
                             style: const TextStyle(
                               color: Colors.white70,

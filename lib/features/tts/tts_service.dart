@@ -33,6 +33,7 @@ import 'reader_voice_preference.dart';
 import 'tts_candidate_router.dart';
 import 'tts_engine_order_merge.dart';
 import 'tts_settings.dart';
+import 'tts_speech_text.dart';
 import 'tts_text_chunker.dart';
 import 'tts_playback_gate.dart';
 
@@ -80,6 +81,48 @@ class VieneuImportResult {
   String get blockerMessage => readiness.message;
 }
 
+/// TTS-PREFETCH-001 — một câu SẮP được đọc, để [TtsService.prefetchUpcoming]
+/// tạo trước vào cache.
+@immutable
+class TtsUpcomingUtterance {
+  const TtsUpcomingUtterance(this.text, {required this.language});
+
+  /// Chữ GỐC của câu (chưa làm sạch — TtsService tự làm như lúc phát).
+  final String text;
+
+  /// Locale cụ thể sẽ dùng khi phát (vd. `vi-VN`); `auto` thì không tạo trước.
+  final String language;
+}
+
+/// Cổng tuần tự cho engine trên máy (một model, một worker): mỗi lúc chỉ MỘT
+/// lần tổng hợp, và lượt của đọc thật ([acquire] với `foreground: true`)
+/// luôn được ưu tiên hơn lượt đọc trước.
+class _PrioritySynthGate {
+  bool _busy = false;
+  final _foreground = <Completer<void>>[];
+  final _background = <Completer<void>>[];
+
+  Future<void> acquire({required bool foreground}) {
+    if (!_busy) {
+      _busy = true;
+      return Future<void>.value();
+    }
+    final waiter = Completer<void>();
+    (foreground ? _foreground : _background).add(waiter);
+    return waiter.future;
+  }
+
+  void release() {
+    if (_foreground.isNotEmpty) {
+      _foreground.removeAt(0).complete();
+    } else if (_background.isNotEmpty) {
+      _background.removeAt(0).complete();
+    } else {
+      _busy = false;
+    }
+  }
+}
+
 class TtsService extends ChangeNotifier {
   // ═══════════════════════════════════════
   // SINGLETON
@@ -106,12 +149,17 @@ class TtsService extends ChangeNotifier {
   static const _kZaloApiKey = 'tts_fpt_api_key'; // typo fixed in code below
   static const _kSpeedKey = 'tts_speed_val';
   static const _kPitchKey = 'tts_pitch_val';
+  static const _kCleanSpeechKey = 'tts_clean_speech_text';
 
   // Settings
   TtsPriority _priority = TtsPriority.offlineFirst;
   String _language = 'auto';
   double _speed = 1.0;
   double _pitch = 1.0;
+
+  /// TTS-CLEAN-001 — bỏ ký hiệu trình bày (`**`, gạch đầu dòng, link, số
+  /// trang…) trước khi đọc. Mặc định BẬT; tắt = «Đọc nguyên văn».
+  bool _cleanSpeechText = true;
   String? _selectedVoiceId;
   String? _fptApiKey;
   String? _zaloApiKey;
@@ -191,6 +239,7 @@ class TtsService extends ChangeNotifier {
   String get language => _language;
   double get speed => _speed;
   double get pitch => _pitch;
+  bool get cleanSpeechText => _cleanSpeechText;
   String? get selectedVoiceId => _selectedVoiceId;
   String? get fptApiKey => _fptApiKey;
   String? get zaloApiKey => _zaloApiKey;
@@ -346,6 +395,7 @@ class TtsService extends ChangeNotifier {
       _zaloApiKey = prefs.getString(_kZaloApiKey);
       _speed = prefs.getDouble(_kSpeedKey) ?? _speed;
       _pitch = prefs.getDouble(_kPitchKey) ?? _pitch;
+      _cleanSpeechText = prefs.getBool(_kCleanSpeechKey) ?? _cleanSpeechText;
 
       final engineJson = prefs.getString(_kEngineOrderKey);
       if (engineJson != null && engineJson.isNotEmpty) {
@@ -407,6 +457,7 @@ class TtsService extends ChangeNotifier {
       }
       await prefs.setDouble(_kSpeedKey, _speed);
       await prefs.setDouble(_kPitchKey, _pitch);
+      await prefs.setBool(_kCleanSpeechKey, _cleanSpeechText);
 
       final serialized = _engineOrder
           .map((e) => {'id': e.id, 'enabled': e.isEnabled})
@@ -437,6 +488,21 @@ class TtsService extends ChangeNotifier {
   // ═══════════════════════════════════════
   // CONFIGURATION
   // ═══════════════════════════════════════
+
+  /// Chữ sẽ được ĐỌC cho [text] theo cài đặt hiện tại (TTS-CLEAN-001).
+  ///
+  /// Mọi đường tổng hợp (đọc trực tiếp, đọc trước, «Tạo bản đọc», xuất file)
+  /// đi qua đây để cùng một câu luôn ra cùng chữ — và cùng khoá cache.
+  String speechTextFor(String text) =>
+      _cleanSpeechText ? speechTextForTts(text) : text;
+
+  /// Bật/tắt bỏ ký hiệu khi đọc (tắt = «Đọc nguyên văn»).
+  Future<void> setCleanSpeechText(bool value) async {
+    if (_cleanSpeechText == value) return;
+    _cleanSpeechText = value;
+    _safeNotify();
+    await _saveSettings();
+  }
 
   static final RegExp _bcp47RegionPattern =
       RegExp(r'^[a-zA-Z]{2,3}[-_][a-zA-Z]{2}$');
@@ -548,6 +614,14 @@ class TtsService extends ChangeNotifier {
       TtsReader? reader,
       bool matchVoiceLanguage = false}) async {
     if (_rejectBlockedPlayback() || text.trim().isEmpty) return;
+    // TTS-CLEAN-001 — đọc NỘI DUNG, không đọc ký hiệu trình bày. Làm TRƯỚC
+    // khi nhận diện ngôn ngữ, chia đoạn và tra cache: `**Xin chào**` và
+    // `Xin chào` dùng chung một bản ghi.
+    text = speechTextFor(text);
+    if (text.trim().isEmpty) return;
+    // TTS-PREFETCH-001: câu ĐANG đọc dành engine trước, đọc trước chờ tới
+    // khi câu này có tiếng (xem [_releaseUpcoming]).
+    _foregroundStarting = true;
     // Dừng âm đang phát nhưng KHÔNG tăng thế hệ: một câu mới trong cùng
     // phiên đọc không được vô hiệu hoá chính phiên đó.
     final epoch = _playbackEpoch;
@@ -679,6 +753,7 @@ class TtsService extends ChangeNotifier {
           }
           return false;
         });
+    _releaseUpcoming();
 
     if (played &&
         effectivePriority == TtsPriority.offlineFirst &&
@@ -794,6 +869,8 @@ class TtsService extends ChangeNotifier {
 
       _isLoading = false;
       _safeNotify();
+      // Câu hiện tại đã có tiếng ⇒ cho phép tạo trước các câu kế.
+      if (i == 0) _releaseUpcoming();
       var ok = await play(prepared);
       if (!ok && prepared.fromCache && !cancelled()) {
         // File cache hỏng ⇒ xoá và tổng hợp lại ĐÚNG MỘT lần. Bị Dừng thì
@@ -834,11 +911,8 @@ class TtsService extends ChangeNotifier {
       //
       // Bản cũ truyền `voiceId: null` khi `matchVoiceLanguage` và cache theo
       // `null` ⇒ mọi ngôn ngữ dùng chung một bản ghi giọng người dùng chọn.
-      final requestedVoiceId = readerVoice ?? (matchVoiceLanguage ? null : _selectedVoiceId);
-      final voiceId = await piper.resolveVoiceName(
-        lang,
-        voiceId: requestedVoiceId,
-      );
+      final voiceId =
+          await _piperVoiceFor(lang, readerVoice, matchVoiceLanguage);
       if (voiceId == null) {
         debugPrint('ℹ️ Piper: không có giọng phù hợp cho $lang — '
             'chuyển engine kế tiếp');
@@ -850,48 +924,34 @@ class TtsService extends ChangeNotifier {
         epoch: epoch,
         maxChars: kPiperTtsChunkChars,
         prepare: (chunk) async {
-          final cached = await _cache.get(
-            text: chunk,
-            language: lang,
+          final audio = await _localChunkAudio(
             engineId: piper.id,
+            chunk: chunk,
+            lang: lang,
             voiceId: voiceId,
-            speed: _speed,
-            pitch: _pitch,
+            foreground: true,
+            onFailure: (error) => debugPrint(
+                'ℹ️ Sherpa Piper TTS không khả dụng cho $lang ($error), '
+                'fallback sang engine tiếp theo'),
+            // TTS-SPEED-001: tổng hợp ở 1,0×, tốc độ do player áp (giữ cao
+            // độ). Trước đây Piper vừa tổng hợp ở `_speed` vừa `setSpeed`
+            // ⇒ chọn 1,5× nghe thành ~2,25×.
+            synthesize: () => piper.synthesize(
+              text: chunk,
+              language: lang,
+              speed: kLocalTtsCacheSpeed,
+              pitch: kLocalTtsCachePitch,
+              voiceId: voiceId,
+            ),
           );
-          if (cached != null) {
-            return _PreparedChunk.file(
-              cached,
-              '💾 Cache · Sherpa Piper · $voiceId',
-              fromCache: true,
-            );
-          }
-
-          final result = await piper.synthesize(
-            text: chunk,
-            language: lang,
-            speed: _speed,
-            pitch: _pitch,
-            voiceId: voiceId,
-          );
-          if (result.isSuccess) {
-            debugPrint('[TTS-PIPER] $lang → giọng $voiceId');
-          }
-          final audio = result.audioData;
-          if (!result.isSuccess || audio == null || audio.isEmpty) {
-            debugPrint('ℹ️ Sherpa Piper TTS không khả dụng cho $lang (${result.error}), fallback sang engine tiếp theo');
-            return null;
-          }
-
-          final filePath = await _cache.put(
-            text: chunk,
-            language: lang,
-            engineId: piper.id,
-            audioData: audio,
-            voiceId: voiceId,
-            speed: _speed,
-            pitch: _pitch,
-          );
-          return _PreparedChunk.file(filePath, '🎙️ Sherpa Piper · $voiceId');
+          if (audio == null) return null;
+          return audio.fromCache
+              ? _PreparedChunk.file(
+                  audio.path,
+                  '💾 Cache · Sherpa Piper · $voiceId',
+                  fromCache: true,
+                )
+              : _PreparedChunk.file(audio.path, '🎙️ Sherpa Piper · $voiceId');
         },
       );
     } catch (e) {
@@ -908,15 +968,9 @@ class TtsService extends ChangeNotifier {
   Future<bool> _trySpeakVieneu(String text, String lang, int epoch, String? readerVoice, void Function(String) continueFrom) async {
     try {
       final vieneu = VieneuTtsEngine.instance;
-      // GIAI ĐOẠN 3 — dùng biến thể mô hình người dùng đã chọn (mặc định Q8_0).
-      final selectedVariant = await getSelectedVieneuModelVariant();
-      // PSRC-218 — giọng đã chọn (kể cả giọng vừa clone) phải sống qua lần
-      // mở app sau: `_selectedVoiceId` chỉ ở RAM, nên đọc thêm prefs.
-      final persistedVoiceId = await getSelectedVieneuVoiceId();
-      final activeVoiceId = await vieneu.resolveVoiceId(readerVoice ?? persistedVoiceId);
       _lastVieneuFallbackReason = null;
-      await vieneu.init(modelVariant: selectedVariant, voiceId: activeVoiceId);
-      if (!vieneu.isInitialized) {
+      final ready = await _readyVieneu(readerVoice);
+      if (ready == null) {
         _lastVieneuFallbackReason = vieneu.lastInitError ??
             vieneu.blockingReason ??
             'VieNeu-TTS chưa sẵn sàng';
@@ -926,8 +980,10 @@ class TtsService extends ChangeNotifier {
       if (isStaleEpoch(epoch)) return false;
 
       // Cache theo đúng danh tính (text + ngôn ngữ + engine + biến thể +
-      // giọng + tốc độ/cao độ) — TTS-VOICE-CACHE-001.
-      final voiceId = activeVoiceId;
+      // giọng) — TTS-VOICE-CACHE-001. Tốc độ KHÔNG nằm trong danh tính nữa
+      // (TTS-SPEED-001): VieNeu bỏ qua tốc độ/cao độ, player áp tốc độ.
+      final voiceId = ready.voiceId;
+      final selectedVariant = ready.variant;
       // PSRC-187: văn bản dài được chia đoạn (cùng một đường với Piper/online).
       return await _speakPreparedChunks(
         text: text,
@@ -935,49 +991,34 @@ class TtsService extends ChangeNotifier {
         epoch: epoch,
         maxChars: vieneu.maxCharsPerRequest,
         prepare: (chunk) async {
-          final cached = await _cache.get(
-            text: chunk,
-            language: lang,
+          final audio = await _localChunkAudio(
             engineId: vieneu.id,
-            voiceId: voiceId,
-            speed: _speed,
-            pitch: _pitch,
-            modelVariant: selectedVariant.name,
-          );
-          if (cached != null) {
-            return _PreparedChunk.file(
-              cached,
-              '💾 Cache · VieNeu-TTS · $voiceId',
-              fromCache: true,
-            );
-          }
-
-          final result = await vieneu.synthesize(
-            text: chunk,
-            language: lang,
-            speed: _speed,
-            pitch: _pitch,
-            voiceId: voiceId,
-          );
-          final audio = result.audioData;
-          if (!result.isSuccess || audio == null || audio.isEmpty) {
-            _lastVieneuFallbackReason = result.error;
-            debugPrint(
-                'ℹ️ VieNeu-TTS không khả dụng cho $lang (${result.error}), fallback sang engine tiếp theo');
-            return null;
-          }
-
-          final filePath = await _cache.put(
-            text: chunk,
-            language: lang,
-            engineId: vieneu.id,
-            audioData: audio,
+            chunk: chunk,
+            lang: lang,
             voiceId: voiceId,
             modelVariant: selectedVariant.name,
-            speed: _speed,
-            pitch: _pitch,
+            foreground: true,
+            onFailure: (error) {
+              _lastVieneuFallbackReason = error;
+              debugPrint(
+                  'ℹ️ VieNeu-TTS không khả dụng cho $lang ($error), fallback sang engine tiếp theo');
+            },
+            synthesize: () => vieneu.synthesize(
+              text: chunk,
+              language: lang,
+              speed: kLocalTtsCacheSpeed,
+              pitch: kLocalTtsCachePitch,
+              voiceId: voiceId,
+            ),
           );
-          return _PreparedChunk.file(filePath, '🇻🇳 VieNeu-TTS · $voiceId');
+          if (audio == null) return null;
+          return audio.fromCache
+              ? _PreparedChunk.file(
+                  audio.path,
+                  '💾 Cache · VieNeu-TTS · $voiceId',
+                  fromCache: true,
+                )
+              : _PreparedChunk.file(audio.path, '🇻🇳 VieNeu-TTS · $voiceId');
         },
       );
     } catch (e) {
@@ -1810,6 +1851,291 @@ class TtsService extends ChangeNotifier {
     });
   }
 
+  // ═══════════════════════════════════════
+  // ENGINE TRÊN MÁY: ĐOẠN DÙNG CHUNG + ĐỌC TRƯỚC (TTS-PREFETCH-001)
+  // ═══════════════════════════════════════
+  //
+  // Tab Đọc chờ `speak(dòng)` xong mới gọi dòng kế ⇒ với VieNeu (RTF ~1,3–1,6
+  // trên máy tầm trung) MỖI dòng đều phải chờ tổng hợp đoạn đầu. Trong lúc
+  // một dòng đang PHÁT, engine lại ngồi không. Đọc trước dùng đúng khoảng
+  // ngồi không đó để tạo sẵn các dòng sắp tới vào cache — giống YouTube nạp
+  // trước khi xem.
+  //
+  // Ba bảo đảm:
+  //   * Cùng danh tính với lúc phát (engine, giọng, biến thể, ngôn ngữ, chữ
+  //     đã làm sạch, cắt đoạn) — khác một chút là cache không bao giờ trúng.
+  //   * Không tạo HAI LẦN: đoạn đang được đọc trước mà lúc phát cần tới thì
+  //     chờ chính lần tạo đó ([_localInFlight]).
+  //   * Đọc thật luôn được ưu tiên: mọi lần tổng hợp trên máy đi qua
+  //     [_localSynthGate]; đoạn đang phát chen lên trước đọc trước. Dừng
+  //     (`stop()`) huỷ hàng đợi.
+
+  final _localSynthGate = _PrioritySynthGate();
+  final Map<String, Future<String?>> _localInFlight = <String, Future<String?>>{};
+  List<TtsUpcomingUtterance> _upcoming = const <TtsUpcomingUtterance>[];
+  TtsReader? _upcomingReader;
+  bool _upcomingMatchVoice = false;
+  int _upcomingGeneration = 0;
+  bool _upcomingRunning = false;
+
+  /// Một câu vừa vào `speak` và CHƯA có tiếng: đọc trước chưa được chạy,
+  /// kẻo giành engine (một model, một worker) với câu người dùng đang chờ.
+  bool _foregroundStarting = false;
+
+  /// Câu hiện tại đã có tiếng (hoặc `speak` đã xong) ⇒ chạy hàng đọc trước.
+  void _releaseUpcoming() {
+    _foregroundStarting = false;
+    if (_upcoming.isEmpty || _upcomingRunning || _disposed) return;
+    unawaited(_drainUpcoming());
+  }
+
+  /// Âm thanh của MỘT đoạn từ engine trên máy (VieNeu, Piper).
+  ///
+  /// Thứ tự: cache → đoạn đang được tạo (chờ chính lần đó) → tổng hợp qua
+  /// [_localSynthGate] rồi ghi cache. Khoá cache dùng
+  /// [kLocalTtsCacheSpeed]/[kLocalTtsCachePitch] — engine trên máy luôn tạo
+  /// ở 1,0×, tốc độ do player áp ⇒ đổi tốc độ không làm mất bản đã nghe.
+  ///
+  /// `null` khi engine không tạo được ([onFailure] nhận lỗi).
+  Future<({String path, bool fromCache})?> _localChunkAudio({
+    required String engineId,
+    required String chunk,
+    required String lang,
+    required String voiceId,
+    String? modelVariant,
+    required bool foreground,
+    required Future<TtsResult> Function() synthesize,
+    void Function(String? error)? onFailure,
+  }) async {
+    Future<String?> cached() => _cache.get(
+          text: chunk,
+          language: lang,
+          engineId: engineId,
+          voiceId: voiceId,
+          modelVariant: modelVariant,
+          speed: kLocalTtsCacheSpeed,
+          pitch: kLocalTtsCachePitch,
+        );
+    final hit = await cached();
+    if (hit != null) return (path: hit, fromCache: true);
+
+    final key = TtsCache.makeKey(
+      chunk,
+      lang,
+      engineId,
+      voiceId: voiceId,
+      modelVariant: modelVariant,
+      speed: kLocalTtsCacheSpeed,
+      pitch: kLocalTtsCachePitch,
+    );
+    final pending = _localInFlight[key];
+    if (pending != null) {
+      final path = await pending;
+      if (path != null) return (path: path, fromCache: false);
+      // Lần tạo kia hỏng: đọc thật thì tự thử; đọc trước thì thôi.
+      if (!foreground) return null;
+    }
+
+    final completer = Completer<String?>();
+    _localInFlight[key] = completer.future;
+    String? path;
+    var fromCache = false;
+    try {
+      await _localSynthGate.acquire(foreground: foreground);
+      try {
+        // Trong lúc xếp hàng, một lượt khác có thể đã ghi xong đoạn này.
+        path = await cached();
+        fromCache = path != null;
+        if (path == null) {
+          final result = await synthesize();
+          final audio = result.audioData;
+          if (!result.isSuccess || audio == null || audio.isEmpty) {
+            onFailure?.call(result.error);
+          } else {
+            path = await _cache.put(
+              text: chunk,
+              language: lang,
+              engineId: engineId,
+              audioData: audio,
+              voiceId: voiceId,
+              modelVariant: modelVariant,
+              speed: kLocalTtsCacheSpeed,
+              pitch: kLocalTtsCachePitch,
+            );
+          }
+        }
+      } finally {
+        _localSynthGate.release();
+      }
+    } finally {
+      completer.complete(path);
+      if (identical(_localInFlight[key], completer.future)) {
+        _localInFlight.remove(key);
+      }
+    }
+    return path == null ? null : (path: path, fromCache: fromCache);
+  }
+
+  /// VieNeu sẵn sàng với ĐÚNG giọng + biến thể mà lần đọc này dùng — chung
+  /// cho đọc trực tiếp và đọc trước (lệch giọng ⇒ lệch khoá cache).
+  ///
+  /// GIAI ĐOẠN 3 — biến thể người dùng đã chọn (mặc định Q8_0). PSRC-218 —
+  /// giọng đã chọn (kể cả giọng vừa clone) phải sống qua lần mở app sau:
+  /// `_selectedVoiceId` chỉ ở RAM, nên đọc thêm prefs.
+  Future<({String voiceId, VieneuModelVariant variant})?> _readyVieneu(
+      String? readerVoice) async {
+    final vieneu = VieneuTtsEngine.instance;
+    final variant = await getSelectedVieneuModelVariant();
+    final persistedVoiceId = await getSelectedVieneuVoiceId();
+    final voiceId =
+        await vieneu.resolveVoiceId(readerVoice ?? persistedVoiceId);
+    await vieneu.init(modelVariant: variant, voiceId: voiceId);
+    if (!vieneu.isInitialized) return null;
+    return (voiceId: voiceId, variant: variant);
+  }
+
+  /// PSRC-230 — giọng Piper cho [lang], GIẢI trước khi tổng hợp/cache: câu
+  /// tiếng Anh trong tài liệu song ngữ phải dùng giọng tiếng Anh; không có
+  /// giọng phù hợp thì `null` để chuỗi engine chạy tiếp.
+  ///
+  /// Bản cũ truyền `voiceId: null` khi `matchVoiceLanguage` và cache theo
+  /// `null` ⇒ mọi ngôn ngữ dùng chung một bản ghi giọng người dùng chọn.
+  Future<String?> _piperVoiceFor(
+      String lang, String? readerVoice, bool matchVoiceLanguage) {
+    final requestedVoiceId =
+        readerVoice ?? (matchVoiceLanguage ? null : _selectedVoiceId);
+    return PiperTtsEngine.instance
+        .resolveVoiceName(lang, voiceId: requestedVoiceId);
+  }
+
+  /// Tạo TRƯỚC vào cache các câu sắp đọc ([items], theo thứ tự sẽ đọc).
+  ///
+  /// Chỉ cho engine trên máy (VieNeu, Piper) và chỉ khi đó là engine sẽ được
+  /// dùng đầu tiên cho câu ấy; engine online/giọng máy thì bỏ qua. Gọi lại
+  /// với danh sách mới ⇒ THAY danh sách cũ (đoạn đang tạo dở vẫn chạy nốt,
+  /// không phí). `stop()` huỷ hàng đợi. Không bao giờ ném.
+  void prefetchUpcoming(
+    List<TtsUpcomingUtterance> items, {
+    TtsReader? reader,
+    bool matchVoiceLanguage = false,
+  }) {
+    _upcomingGeneration++;
+    _upcoming = List<TtsUpcomingUtterance>.unmodifiable(items);
+    _upcomingReader = reader;
+    _upcomingMatchVoice = matchVoiceLanguage;
+    // Đang chờ tiếng của câu hiện tại ⇒ [_releaseUpcoming] sẽ khởi động.
+    if (_foregroundStarting) return;
+    _releaseUpcoming();
+  }
+
+  void _cancelUpcoming() {
+    _upcomingGeneration++;
+    _upcoming = const <TtsUpcomingUtterance>[];
+  }
+
+  Future<void> _drainUpcoming() async {
+    _upcomingRunning = true;
+    try {
+      await settingsReady;
+      while (_upcoming.isNotEmpty && !_disposed && !playbackBlocked) {
+        final generation = _upcomingGeneration;
+        final item = _upcoming.first;
+        _upcoming = _upcoming.sublist(1);
+        try {
+          await _warmUtterance(
+            item,
+            reader: _upcomingReader,
+            matchVoiceLanguage: _upcomingMatchVoice,
+            isCurrent: () =>
+                generation == _upcomingGeneration && !playbackBlocked,
+          );
+        } catch (e) {
+          debugPrint('⚠️ TTS đọc trước: $e');
+        }
+      }
+    } finally {
+      _upcomingRunning = false;
+    }
+  }
+
+  /// Làm nóng cache cho MỘT câu bằng đúng engine/giọng mà `speak` sẽ dùng.
+  Future<void> _warmUtterance(
+    TtsUpcomingUtterance item, {
+    TtsReader? reader,
+    required bool matchVoiceLanguage,
+    required bool Function() isCurrent,
+  }) async {
+    final spoken = speechTextFor(item.text);
+    if (spoken.trim().isEmpty || !isCurrent()) return;
+    // Chỉ câu đã biết ngôn ngữ: `auto` phải nhận diện lại ở lúc phát.
+    if (item.language.trim().isEmpty ||
+        item.language.toLowerCase() == 'auto') {
+      return;
+    }
+    final lang = _normalizeRequestedLocale(item.language);
+    final pref = preferenceFor(reader);
+    final (_, candidates, _) = await _route(lang, pref, matchVoiceLanguage);
+    for (final engineInfo in candidates) {
+      if (!isCurrent()) return;
+      if (!_engineSupportsLanguage(engineInfo.id, lang)) continue;
+      final readerVoice = pref?.voiceFor(engineInfo.id, lang);
+      switch (engineInfo.id) {
+        case 'vieneu_tts':
+          final ready = await _readyVieneu(readerVoice);
+          if (ready == null) continue; // speak() cũng sẽ rơi sang engine kế
+          final vieneu = VieneuTtsEngine.instance;
+          for (final chunk
+              in chunkTextForTts(spoken, vieneu.maxCharsPerRequest)) {
+            if (!isCurrent()) return;
+            await _localChunkAudio(
+              engineId: vieneu.id,
+              chunk: chunk,
+              lang: lang,
+              voiceId: ready.voiceId,
+              modelVariant: ready.variant.name,
+              foreground: false,
+              synthesize: () => vieneu.synthesize(
+                text: chunk,
+                language: lang,
+                speed: kLocalTtsCacheSpeed,
+                pitch: kLocalTtsCachePitch,
+                voiceId: ready.voiceId,
+              ),
+            );
+          }
+          return;
+        case 'piper_tts':
+          final piper = PiperTtsEngine.instance;
+          if (!await piper.isAvailable()) continue;
+          final voiceId =
+              await _piperVoiceFor(lang, readerVoice, matchVoiceLanguage);
+          if (voiceId == null) continue;
+          for (final chunk in chunkTextForTts(spoken, kPiperTtsChunkChars)) {
+            if (!isCurrent()) return;
+            await _localChunkAudio(
+              engineId: piper.id,
+              chunk: chunk,
+              lang: lang,
+              voiceId: voiceId,
+              foreground: false,
+              synthesize: () => piper.synthesize(
+                text: chunk,
+                language: lang,
+                speed: kLocalTtsCacheSpeed,
+                pitch: kLocalTtsCachePitch,
+                voiceId: voiceId,
+              ),
+            );
+          }
+          return;
+        default:
+          // Engine đầu tiên không phải engine trên máy (online / giọng máy):
+          // không có gì để tạo trước.
+          return;
+      }
+    }
+  }
+
   /// WP4 (API-005) — resolve engine TTS qua API từ store chung WP0.
   ///
   /// Trả null (engine bị bỏ qua, chuỗi y hệt hôm nay) khi: chưa cấu hình
@@ -1881,6 +2207,7 @@ class TtsService extends ChangeNotifier {
   /// Dừng hẳn: chặn MỌI callback phát tiếp bằng cách tăng thế hệ phát.
   Future<void> stop() async {
     _playbackEpoch++; // vô hiệu hoá mọi tác vụ đang bay (F3)
+    _cancelUpcoming(); // TTS-PREFETCH-001: dừng thì thôi đọc trước
     TtsLipSyncCoordinator.instance.onStopped();
     _isSpeaking = false;
     _isLoading = false;
@@ -2087,9 +2414,9 @@ class TtsService extends ChangeNotifier {
     TtsReader? reader,
     String? language,
   }) async {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return null;
     await settingsReady;
+    final trimmed = speechTextFor(text).trim();
+    if (trimmed.isEmpty) return null;
     final lang = language == 'auto'
         ? (await AutoLanguageIdentifier.instance.detect(trimmed)).ttsLocale
         : language == null

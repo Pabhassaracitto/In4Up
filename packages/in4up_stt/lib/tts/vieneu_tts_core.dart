@@ -445,12 +445,15 @@ class VieneuTtsCore {
   ///
   /// Returns null only when the worker is not initialized. A failed native
   /// request throws with its original diagnostic; callers may then fallback.
+  ///
+  /// [pitch] là độ lệch cao độ tính bằng BÁN CUNG (native `pitch_shift`,
+  /// trung tính = 0), KHÔNG phải tỉ lệ như cài đặt của app.
   Future<VieneuTtsResult?> synthesize({
     required String text,
     required String language,
     String? voiceId,
     double speed = 1.0,
-    double pitch = 1.0,
+    double pitch = 0.0,
   }) async {
     await _awaitReady();
     if (_workerPort == null || !_ready) return null;
@@ -704,7 +707,7 @@ void vieneuTtsWorkerEntry(List<SendPort> ports) {
           final text = msg?['text'] as String?;
           final language = msg?['language'] as String?;
           final speed = (msg?['speed'] as num? ?? 1.0).toDouble();
-          final pitch = (msg?['pitch'] as num? ?? 1.0).toDouble();
+          final pitch = (msg?['pitch'] as num? ?? 0.0).toDouble();
           if (text == null || text.isEmpty) {
             _reply(_respond(ok: false, error: 'text trống', seq: seq));
             break;

@@ -7,6 +7,18 @@ import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 
+/// TTS-SPEED-001 — tốc độ/cao độ trong khoá cache của engine TRÊN MÁY
+/// (VieNeu, Piper).
+///
+/// Hai engine này luôn tổng hợp ở 1,0× và tốc độ do player áp (giữ cao độ):
+/// VieNeu trong audio.cpp bỏ qua `speaking_rate`/`pitch_shift`; Piper trước
+/// đây áp tốc độ HAI lần (khi tổng hợp và khi phát). Khoá cố định ⇒ đổi tốc
+/// độ không làm mất bản đã nghe, cũng không tạo lại một bản khác ngữ điệu
+/// (VieNeu lấy mẫu ngẫu nhiên — mỗi lần tạo là một cách đọc khác).
+/// Bằng đúng giá trị mặc định cũ ⇒ bản đã cache ở 1,0× vẫn dùng được.
+const double kLocalTtsCacheSpeed = 1.0;
+const double kLocalTtsCachePitch = 1.0;
+
 /// Cache audio TTS đã tải về
 /// Lưu file MP3 trên disk, tránh tải lại
 class TtsCache {
@@ -23,9 +35,14 @@ class TtsCache {
   /// nghe lại giọng sai cho tới khi cache hết hạn theo dung lượng.
   static const int keyVersion = 2;
 
-  /// Giới hạn kích thước cache TTS (MB). Khi vượt ngưỡng, xoá file cũ nhất
-  /// để tránh làm đầy ổ lưu trữ thiết bị.
-  static const int maxCacheSizeMB = 100;
+  /// Giới hạn kích thước cache TTS (MB). Khi vượt ngưỡng, xoá file DÙNG LÂU
+  /// NHẤT RỒI (LRU — [get] làm mới thời điểm của file trúng) để tránh làm
+  /// đầy ổ lưu trữ thiết bị.
+  ///
+  /// TTS-PREFETCH-001: 100 MB chỉ chứa ~17 phút WAV 48 kHz của VieNeu, dùng
+  /// chung mọi engine ⇒ bài đang học bị đẩy ra trước khi kịp nghe lại. 256 MB
+  /// ≈ 45 phút VieNeu; vẫn nằm trong thư mục tạm (hệ điều hành dọn được).
+  static const int maxCacheSizeMB = 256;
 
   /// Khoá SharedPreferences ghi phiên bản khoá đang dùng trên máy này.
   static const String keyVersionPrefsKey = 'tts_cache_key_version';
@@ -212,6 +229,11 @@ class TtsCache {
     if (await file.exists() && await file.length() > 100) {
       debugPrint(
           '💾 TTS Cache HIT: ${text.substring(0, text.length.clamp(0, 30))}...');
+      // LRU: bản vừa dùng lại là bản đáng giữ nhất ([enforceMaxSize] xoá
+      // theo thời điểm sửa đổi, cũ nhất trước).
+      try {
+        await file.setLastModified(DateTime.now());
+      } catch (_) {}
       return path;
     }
 

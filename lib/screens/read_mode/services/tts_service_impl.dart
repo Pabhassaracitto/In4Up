@@ -4,15 +4,17 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/language/app_language.dart';
 import '../../../features/tts/tts_service.dart' as app_tts;
+import '../../../features/tts/tts_speech_text.dart';
 import 'tts_service.dart';
 
 /// Triển khai TtsService cho PlaybackEngine dựa trên TtsService hợp nhất
 /// (Tự động ưu tiên Sherpa Piper neural TTS offline, fallback linh hoạt sang Offline máy / Online).
-class FlutterTtsServiceImpl implements TtsService {
+class FlutterTtsServiceImpl implements TtsService, TtsUpcomingPrefetcher {
   final app_tts.TtsService _appTts;
   String _activeLocale = 'en-US';
   double _activeSpeed = 1.0;
   bool _stopped = false;
+  List<UpcomingUtterance> _upcoming = const <UpcomingUtterance>[];
 
   VoidCallback? _onStart;
   VoidCallback? _onComplete;
@@ -27,6 +29,17 @@ class FlutterTtsServiceImpl implements TtsService {
     _stopped = false;
     _onStart?.call();
 
+    // TTS-CLEAN-001 — mỗi dòng của tài liệu đến đây RIÊNG LẺ, nên TtsService
+    // không biết «12» / «— 3 —» / «Trang 5» là số trang (một mình nó thì có
+    // thể là câu trả lời thật). Ở tab Đọc đó luôn là một dòng tài liệu ⇒ bỏ
+    // qua như «Tạo bản đọc» (`speechChunksByLine`) — trừ khi người dùng bật
+    // «Đọc nguyên văn».
+    if (_skipAsPageMarker(text)) {
+      _upcoming = const <UpcomingUtterance>[];
+      _onComplete?.call();
+      return;
+    }
+
     try {
       // Truyền ngôn ngữ trực tiếp theo từng câu qua `speak(language: ...)` thay
       // vì ghi đè `_language`/`autoDetect = false` toàn cục của TtsService —
@@ -38,12 +51,29 @@ class FlutterTtsServiceImpl implements TtsService {
       // THEO NGÔN NGỮ của câu (`_activeLocale` do PlaybackEngine đặt trước
       // mỗi pha), không dùng `_selectedVoiceId` chung. Thiếu cờ này thì giọng
       // người dùng chọn cho tiếng Việt sẽ đọc luôn câu tiếng Anh.
-      await _appTts.speak(
+      final speaking = _appTts.speak(
         text,
         language: _activeLocale,
         reader: app_tts.TtsReader.read,
         matchVoiceLanguage: true,
       );
+      // TTS-PREFETCH-001 — giao danh sách đọc trước SAU khi câu này đã vào
+      // `speak` (phần đồng bộ của nó giữ chỗ engine cho câu đang chờ), để
+      // việc tạo trước không bao giờ làm câu hiện tại ra tiếng chậm hơn.
+      final upcoming = _upcoming;
+      _upcoming = const <UpcomingUtterance>[];
+      if (upcoming.isNotEmpty) {
+        _appTts.prefetchUpcoming(
+          [
+            for (final item in upcoming)
+              if (!_skipAsPageMarker(item.text))
+                app_tts.TtsUpcomingUtterance(item.text, language: item.locale),
+          ],
+          reader: app_tts.TtsReader.read,
+          matchVoiceLanguage: true,
+        );
+      }
+      await speaking;
 
       // Chờ cho đến khi phát xong hoặc bị dừng
       int waitLimit = 0;
@@ -65,9 +95,18 @@ class FlutterTtsServiceImpl implements TtsService {
     }
   }
 
+  bool _skipAsPageMarker(String text) =>
+      _appTts.cleanSpeechText && isPageMarkerLine(text);
+
+  @override
+  void setUpcoming(List<UpcomingUtterance> items) {
+    _upcoming = List<UpcomingUtterance>.unmodifiable(items);
+  }
+
   @override
   void stop() {
     _stopped = true;
+    _upcoming = const <UpcomingUtterance>[];
     _appTts.stop();
   }
 

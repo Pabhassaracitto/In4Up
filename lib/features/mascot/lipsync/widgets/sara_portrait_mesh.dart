@@ -211,6 +211,7 @@ class SaraPortraitMeshGeometry {
     required double imageHeight,
     required ArticulatoryRig7 rig,
     SaraExpressivePose pose = SaraExpressivePose.rest,
+    void Function(Float32List positions)? debugOnPositionsBuilt,
   }) {
     final w = canvasSize.width;
     final h = canvasSize.height;
@@ -426,27 +427,26 @@ class SaraPortraitMeshGeometry {
       lowerPts.add(Offset(positions[loIdx], positions[loIdx + 1]));
     }
 
-    // A.7 (phản biện kỹ thuật): thay chuỗi lineTo gãy khúc bằng quadratic Bézier
-    // đi qua midpoint (kỹ thuật làm mượt polyline), GIỮ NGUYÊN thứ tự đỉnh gốc
-    // (upper[0..n-1] → lower[n-2..0]) để không đổi topology clip khoang miệng.
-    // Không ảnh hưởng upperLipPoints / lowerLipPoints (chỉ đổi Path dùng để clip).
+    // Làm mượt từng vành riêng nhưng giữ nguyên hai khóe: midpoint smoothing
+    // theo vòng kín sẽ cắt cụt khóe, khiến nét viền không gặp mép lưới thật.
     Offset mid(Offset a, Offset b) =>
         Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
-    final loopPts = <Offset>[
-      ...upperPts,
-      ...lowerPts.sublist(0, lowerPts.length - 1).reversed,
-    ];
     final aperturePath = Path();
-    if (loopPts.length >= 2) {
-      aperturePath.moveTo(mid(loopPts[0], loopPts[1]).dx,
-          mid(loopPts[0], loopPts[1]).dy);
-      for (var i = 1; i < loopPts.length - 1; i++) {
-        final m = mid(loopPts[i], loopPts[i + 1]);
-        aperturePath.quadraticBezierTo(loopPts[i].dx, loopPts[i].dy, m.dx, m.dy);
+    void appendLip(List<Offset> points) {
+      for (var i = 1; i < points.length - 1; i++) {
+        final m = mid(points[i], points[i + 1]);
+        aperturePath.quadraticBezierTo(points[i].dx, points[i].dy, m.dx, m.dy);
       }
-      aperturePath.lineTo(loopPts.last.dx, loopPts.last.dy);
-      aperturePath.close();
+      aperturePath.lineTo(points.last.dx, points.last.dy);
     }
+
+    aperturePath.moveTo(upperPts.first.dx, upperPts.first.dy);
+    appendLip(upperPts);
+    appendLip(lowerPts.reversed.toList());
+    aperturePath.close();
+
+    // Chỉ sao chép khi test cần kiểm tra các cột ngoài vùng miệng.
+    debugOnPositionsBuilt?.call(Float32List.fromList(positions));
 
     final centerUp = upperPts[kMouthCenterCol - kMouthLeftCol];
     final centerLo = lowerPts[kMouthCenterCol - kMouthLeftCol];

@@ -142,6 +142,45 @@ void main() {
       }
     });
 
+    test('mesh không kéo mép ảnh và đường viền đi tới cả hai khóe', () {
+      for (final skin in MascotSkin.values) {
+        late Float32List restPositions;
+        late Float32List openPositions;
+        final rest = SaraPortraitMeshGeometry.build(
+          skin: skin,
+          canvasSize: canvasSize,
+          imageWidth: 512,
+          imageHeight: 512,
+          rig: ArticulatoryRig7.sil,
+          debugOnPositionsBuilt: (positions) => restPositions = positions,
+        );
+        final open = SaraPortraitMeshGeometry.build(
+          skin: skin,
+          canvasSize: canvasSize,
+          imageWidth: 512,
+          imageHeight: 512,
+          rig: rigForViseme(VisemeId.aa),
+          debugOnPositionsBuilt: (positions) => openPositions = positions,
+        );
+        const stride = SaraPortraitMeshGeometry.kCols + 1;
+        for (final row in [7, 8, 9, 10]) {
+          for (final col in [0, SaraPortraitMeshGeometry.kCols]) {
+            final y = (row * stride + col) * 2 + 1;
+            expect(openPositions[y], closeTo(restPositions[y], 0.001),
+                reason: '${skin.name}: mép ảnh hàng $row cột $col');
+          }
+        }
+        final bounds = open.mouthAperturePath.getBounds();
+        expect(bounds.left, closeTo(open.upperLipPoints.first.dx, 0.001),
+            reason: '${skin.name}: viền phải chạm khóe trái');
+        expect(bounds.right, closeTo(open.upperLipPoints.last.dx, 0.001),
+            reason: '${skin.name}: viền phải chạm khóe phải');
+        expect(open.mouthAperturePath.contains(open.mouthCenterPx), isTrue,
+            reason: '${skin.name}: tâm nằm trong khoang miệng mở');
+        expect(rest.apertureHeight, closeTo(0, 1e-5), reason: skin.name);
+      }
+    });
+
     test('trạng thái nghỉ (sil) khép khít 0.0 px và đúng bề rộng miệng thật cho cả 5 skin',
         () {
       for (final skin in MascotSkin.values) {

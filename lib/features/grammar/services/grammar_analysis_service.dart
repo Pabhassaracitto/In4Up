@@ -59,7 +59,8 @@ class GrammarAnalysisService {
         endOffset: safeEnd,
         overrideCategory: category,
         overrideLemma: lexiconEntry?.lemma,
-        overrideSubCategory: lexiconEntry?.subCategory,
+        overrideSubCategory: analyzed.grammarSource == 'read_quality_local_context'
+            ? null : lexiconEntry?.subCategory,
         overrideConfidence: analyzed.grammarConfidence ?? lexiconEntry?.confidence ??
             _legacyConfidence(analyzed.wordType, analyzed.isStopWord),
       );

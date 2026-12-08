@@ -287,10 +287,13 @@ class GrammarLexiconService {
       'ate': 'eat', 'eaten': 'eat', 'bought': 'buy', 'brought': 'bring',
       'thought': 'think', 'taught': 'teach', 'told': 'tell', 'said': 'say',
       'knew': 'know', 'known': 'know', 'seen': 'see', 'slept': 'sleep', 'swam': 'swim',
+      'worked': 'work', 'working': 'work', 'played': 'play', 'playing': 'play',
+      'walked': 'walk', 'walking': 'walk', 'watched': 'watch', 'watching': 'watch',
+      'booked': 'book', 'booking': 'book', 'watered': 'water',
     };
     registerEntries(irregulars.entries.map((e) => GrammarLexiconEntry(
       normalized: e.key, category: GrammarCategory.verb, lemma: e.value,
-      subCategory: 'past_or_participle', source: 'read_quality_irregular',
+      source: 'read_quality_irregular',
     )));
 
     registerFlatCategoryMap(

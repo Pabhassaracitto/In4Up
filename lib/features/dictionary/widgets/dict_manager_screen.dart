@@ -17,20 +17,49 @@ import '../../../core/theme/tab_palette.dart';
 ///   **Sao chép vào app** (ổn định lâu dài).
 /// - Card hiện chế độ + badge thiếu file phụ (vẫn tra được ở chế độ giảm cấp).
 class DictManagerScreen extends StatefulWidget {
-  const DictManagerScreen({super.key});
+  const DictManagerScreen({super.key, this.initialTab = 0})
+      : assert(initialTab == 0 || initialTab == 1);
+
+  /// 0 = bộ đã cài, 1 = tải & cài. Màn tra từ mở tab 1 khi người dùng chưa
+  /// có bộ nào; mọi lối vào khác mặc định tab 0.
+  final int initialTab;
 
   @override
   State<DictManagerScreen> createState() => _DictManagerScreenState();
 }
 
-class _DictManagerScreenState extends State<DictManagerScreen> {
+class _DictManagerScreenState extends State<DictManagerScreen>
+    with SingleTickerProviderStateMixin {
   bool _isLoading = true;
   List<DictInfo> _dicts = [];
+  late final TabController _tabs;
+  int _tabIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    _tabIndex = widget.initialTab;
+    _tabs = TabController(
+      length: 2,
+      initialIndex: widget.initialTab,
+      vsync: this,
+    )..addListener(() {
+        if (mounted && _tabIndex != _tabs.index) {
+          setState(() => _tabIndex = _tabs.index);
+        }
+      });
     _loadDicts();
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int index) {
+    if (_tabs.index == index) return;
+    _tabs.animateTo(index);
   }
 
   Future<void> _loadDicts() async {
@@ -246,72 +275,86 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // DICT-HUB-001: một màn duy nhất cho cả hai việc từng nằm ở hai mục Tools
+    // riêng. Tab "Đã cài" là mặc định; tab "Tải & cài" dùng lại đúng
+    // DictPackScreen (nhúng, không Scaffold) để không nhân đôi logic tải.
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
         backgroundColor: AppSurfaceTone.elevated,
-        title: Text(context.uiText('Quản lý từ điển'),
+        title: Text(context.uiText('Bộ từ điển'),
             style: const TextStyle(fontWeight: FontWeight.bold)),
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: TabPalette.read.color),
           onPressed: () => Navigator.pop(context),
         ),
-        actions: [
-          // DICT-PACK-001: tải bộ từ điển có sẵn (một chạm) thay vì bắt
-          // người dùng tự tìm file .mdx/.mdd trên mạng.
-          IconButton(
-            tooltip: context.uiText('Tải bộ từ điển'),
-            icon: Icon(Icons.cloud_download_outlined,
-                color: TabPalette.read.color),
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DictPackScreen()),
-              );
-              await _loadDicts();
-            },
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _dicts.isEmpty
-              ? _buildEmptyState()
-              : _buildDictList(),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: TabPalette.read.color,
-                  ),
-                  onPressed: () => _import(folder: true),
-                  icon: const Icon(Icons.folder_open, color: Colors.white),
-                  label: Text(context.uiText('Import thư mục')),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: TabPalette.read.color),
-                  ),
-                  onPressed: () => _import(folder: false),
-                  icon: Icon(Icons.insert_drive_file,
-                      color: TabPalette.read.color),
-                  label: Text(
-                    context.uiText('Import file'),
-                    style: TextStyle(color: TabPalette.read.color),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        bottom: TabBar(
+          controller: _tabs,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.grey,
+          indicatorColor: TabPalette.read.color,
+          tabs: [
+            Tab(text: context.uiText('Đã cài')),
+            Tab(text: context.uiText('Tải & cài')),
+          ],
         ),
       ),
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          _buildInstalledTab(),
+          // Chỉ dựng tab tải khi người dùng thực sự mở nó: không gọi mạng
+          // danh mục mỗi lần vào xem bộ đã cài.
+          if (_tabIndex == 1)
+            DictPackScreen(embedded: true, onInstalled: _loadDicts)
+          else
+            const SizedBox.shrink(),
+        ],
+      ),
+      bottomNavigationBar: _tabIndex == 0
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: TabPalette.read.color,
+                        ),
+                        onPressed: () => _import(folder: true),
+                        icon: const Icon(Icons.folder_open, color: Colors.white),
+                        label: Text(context.uiText('Import thư mục')),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: TabPalette.read.color),
+                        ),
+                        onPressed: () => _import(folder: false),
+                        icon: Icon(Icons.insert_drive_file,
+                            color: TabPalette.read.color),
+                        label: Text(
+                          context.uiText('Import file'),
+                          style: TextStyle(color: TabPalette.read.color),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : null,
     );
+  }
+
+  Widget _buildInstalledTab() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return _dicts.isEmpty ? _buildEmptyState() : _buildDictList();
   }
 
   Widget _buildEmptyState() {
@@ -340,6 +383,17 @@ class _DictManagerScreenState extends State<DictManagerScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: TabPalette.read.color,
+            ),
+            onPressed: () => _selectTab(1),
+            icon: const Icon(Icons.cloud_download_outlined,
+                size: 18, color: Colors.white),
+            label: Text(context.uiText('Tải bộ từ điển'),
+                style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),

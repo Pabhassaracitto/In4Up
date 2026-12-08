@@ -1386,6 +1386,7 @@ jobs:
                    test/psrc34_nemo_export_layout_test.dart \
                    test/dict_bundle_scanner_test.dart \
                    test/dictionary/dict_db_service_test.dart \
+                   test/dictionary/dict_tools_hub_source_test.dart \
                    test/dictionary/dict_result_sheet_test.dart \
                    test/dictionary/mdx_parser_test.dart \
                    test/dictionary/dict_import_lookup_test.dart \

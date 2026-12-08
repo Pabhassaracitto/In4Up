@@ -2846,6 +2846,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'คอลเลกชันที่มี · {value0}',
     'ja': '利用可能なコレクション · {value0}',
   },
+  'Bộ từ điển': {
+    'en': 'Dictionary library',
+    'zh': '词典库',
+    'zh_TW': '詞典庫',
+    'hi': 'शब्दकोश लाइब्रेरी',
+    'si': 'ශබ්දකෝෂ පුස්තකාලය',
+    'my': 'အဘိဓာန် စာကြည့်တိုက်',
+    'th': 'คลังพจนานุกรม',
+    'ja': '辞書ライブラリ',
+  },
   'Bộ từ điển có sẵn': {
     'en': 'Available dictionary packs',
     'zh': '可用词典包',
@@ -30785,6 +30795,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'my': 'အဘိဓာန်တွင် ရှာပါ',
     'th': 'ค้นในพจนานุกรม',
     'ja': '辞書で調べる',
+  },
+  'Tra từ · Quản lý · Tải bộ từ điển': {
+    'en': 'Look up · Manage · Download packs',
+    'zh': '查词 · 管理 · 下载词典包',
+    'zh_TW': '查詞 · 管理 · 下載詞典包',
+    'hi': 'देखें · प्रबंधित करें · पैक डाउनलोड करें',
+    'si': 'සොයන්න · කළමනාකරණය · ඇසුරුම් බාගන්න',
+    'my': 'ရှာဖွေ · စီမံ · pack ဒေါင်းလုဒ်',
+    'th': 'ค้นหา · จัดการ · ดาวน์โหลดชุด',
+    'ja': '検索 · 管理 · 辞書パックをダウンロード',
   },
   'Tra từ điển': {
     'en': 'Look up in the dictionary',

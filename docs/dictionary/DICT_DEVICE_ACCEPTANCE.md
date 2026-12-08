@@ -43,7 +43,22 @@ thiết bị, Android, RAM, vùng lưu trữ và ID commit; che đường dẫn/
    kiểm nội dung sau mỗi lần; trần 100 record/bộ, trần redirect 512 nên vẫn
    có thể chưa đầy đủ. Các popup chưa tự phân trang.
 
-## 2. SAF, hiệu năng và tính bền
+## 2. Tốc độ tra và một cửa Từ điển
+
+1. Bật 3 bộ lớn cùng lúc (ví dụ Anh–Việt, Anh–Anh, bộ có MDD), mở Tools: chỉ
+   được thấy **một** mục “Từ điển”; không còn “Từ điển MDX” và “Tải bộ từ
+   điển” đứng riêng. Bấm mục đó, tra một từ lần đầu và lần thứ hai; lần thứ hai
+   phải nhanh hơn rõ rệt. Ghi thời gian ước lượng, số bộ, RAM trước/sau.
+2. Trong màn tra từ chỉ có một nút “Bộ từ điển”. Mở hub: thấy tab “Đã cài”;
+   chuyển “Tải & cài” mới gọi mạng danh mục. Khi chưa có bộ, nút tải phải mở
+   thẳng tab “Tải & cài”; “Import file .mdx của tôi” mở tab “Đã cài”.
+3. Xoá một bộ đang tra, rồi tra lại từ đó: app báo bộ lỗi/không thấy, không
+   treo và không trả nghĩa cũ. Import/cập nhật lại bộ đó xong phải tra được
+   nghĩa mới mà không cần khởi động lại app.
+4. Thử SAF bị thu hồi giữa lúc đang mở handle; tra từ khác và quay lại bộ bị
+   thu hồi. Ghi mã lỗi, không đánh dấu đạt nếu app đóng băng quá 2 giây.
+
+## 3. SAF, hiệu năng và tính bền
 
 1. Chọn thư mục qua SAF, thoát/mở lại app, tra rồi tải ảnh; thử thu hồi quyền,
    di chuyển nguồn, liên kết lại và thử ảnh. Kiểm tra lỗi/thiếu tài nguyên được
@@ -72,7 +87,7 @@ hợp lỗi khởi tạo manifest. Quản lý bộ chỉ hiển thị kích thư
 thời điểm đọc, không gồm WAL/SHM hay nguồn. Cần đối chiếu Unicode SQLite và
 máy thật trước khi đóng mục 1–2.
 
-## 3. Chọn chữ từ ứng dụng Android khác
+## 4. Chọn chữ từ ứng dụng Android khác
 
 Chọn từ trong ứng dụng khác → chọn In4Up từ menu chọn văn bản; thử lúc In4Up
 đang đóng, đang mở, xoay màn hình và quay lại app nguồn. Thử văn bản Unicode,
@@ -81,7 +96,7 @@ văn bản nguồn. Từ tra thành công được lưu vào lịch sử tra tro
 màn Từ điển; có thể xóa lịch sử trong app. Không đọc clipboard hoặc chụp màn
 hình. Đây không phải bong bóng nổi, và cần ghi thiết bị/Android/app nguồn.
 
-## 4. Bong bóng tra từ Android (chưa chạy)
+## 5. Bong bóng tra từ Android (chưa chạy)
 
 1. Trên bản sao an toàn của dữ liệu, mở Từ điển → bong bóng, từ chối rồi cấp
    quyền hiển thị trên ứng dụng khác; kiểm thông báo foreground và nút dừng.

@@ -117,6 +117,7 @@ void main() {
     });
     tearDown(() async {
       await Hive.box<String>('vocabulary_v2').clear();
+      await Hive.box<String>('vocabulary_form_link_ops_v1').clear();
       provider.dispose();
     });
     test('confirming a form keeps the original source and all three histories', () async {

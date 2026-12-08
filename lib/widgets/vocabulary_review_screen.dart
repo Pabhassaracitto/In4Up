@@ -23,16 +23,30 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
   int? _confirmed;
   int? _skipped;
   bool _failed = false;
+  late VocabularyProvider _provider;
 
   @override
   void initState() {
     super.initState();
+    _provider = context.read<VocabularyProvider>();
+    _provider.addListener(_handleProviderChanged);
     _refresh();
   }
 
+  @override
+  void dispose() {
+    _provider.removeListener(_handleProviderChanged);
+    super.dispose();
+  }
+
+  void _handleProviderChanged() {
+    if (mounted && !_busy) setState(_refresh);
+  }
+
   void _refresh() {
-    _plan = VocabularyReconciliation.preview(
-        context.read<VocabularyProvider>().allWords);
+    final provider = context.read<VocabularyProvider>();
+    _plan = VocabularyReconciliation.preview(provider.allWords);
+    _receipt = provider.latestUndoableFormLinkReceipt;
     _selected.clear();
   }
 

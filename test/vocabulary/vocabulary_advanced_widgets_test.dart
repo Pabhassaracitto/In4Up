@@ -70,6 +70,8 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull,
+        reason: 'The review action should be either processing or completed.');
     expect(operationErrors, isEmpty, reason: operationErrors.join('\\n'));
     expect(find.textContaining('Liên kết đã đổi'), findsOneWidget);
     expect(provider.latestUndoableFormLinkReceipt?.count, 1,

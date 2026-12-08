@@ -35,13 +35,21 @@ void main() {
         'tp.setColorMode(mode)',
         'tp.setShowColorModeDetails(',
         'tp.setWordTapBoxes(',
-        'tp.setIpaLegendVisible(',
+        // Màu IPA controls glyph colors, not the independent legend panel.
+        'tp.setIpaColorByType(',
         'ReadLineHint.showSheet(context)',
         'ctrl.toggleAutoSync()',
         'ctrl.toggleFocusMode()',
       ]) {
         expect(controls.contains(pin), isTrue, reason: 'Thiếu $pin');
       }
+      expect(controls.contains('showIpaColors ? tp.ipaColorByType : null'), isTrue);
+      expect(
+        _src('lib/screens/read_mode/widgets/ipa_legend_strip.dart')
+            .contains('tp.setIpaLegendVisible('),
+        isTrue,
+        reason: 'IPA legend remains independently hideable',
+      );
       expect(controls.contains('for (final mode in ColorMode.values)'), isTrue,
           reason: 'Cả 4 chế độ màu đều hiện, lấy từ model');
       expect(controls.contains('label: mode.label,'), isTrue,

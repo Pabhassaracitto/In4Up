@@ -40,7 +40,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 | `arena/01a0251e-in4up` | **Cổng tích hợp**: hợp nhất audit triage, nghiệm thu #281, Lexa→Sara, đồng bộ `main` | ✅ đã push | `a0ac89cd` | App Analyze 7/7 🟢 · Cabin native 🟢 · Docs stats 🟢 · Design 🟢 | — |
 | `arena/e91e0d8c-in4up` | PR **#281** Cabin native ML Kit + TTS đọc bản dịch | ✅ **đã nghiệm thu vào 251e** (`aa6be884`) | `aae0b660`..`f802a5a1` | 🟢 trên nhánh PR | không còn chặn — code đã lấy, chỉ còn nghiệm thu máy Android |
 | `main` | Bản phát hành | ✅ **= 251e**, tuyến tính, chỉ nhận fast-forward | = 251e | 🟢 | — |
-| `arena/8f2d7daa-in4up` | **Bản đồ Ý nghĩa**: soạn `PROMPT_COUNCIL_I4U_MINDMAP_ONTOLOGY.md` — ngữ cảnh dự án + đánh giá tích hợp (mindmap Ảnh–Âm–Chữ, lật Anki, đổi màu dễ/khó, Chân đế/Tục đế) cho hội đồng AI nhiều vòng | ✅ đã push (PR **#327**, rebase-merge tuyến tính) | `eda7dad`, `cdd5015` | Docs stats 🟢 run `48094268663` | — |
+| `arena/8f2d7daa-in4up` | **Bản đồ Ý nghĩa**: prompt hội đồng (PR #327) + **EVIDENCE 6 mục cho vòng 3** — conceptId/M3, ví dụ test, VocabPack V5, FSRS/ReviewState V6–V7, ADR next 0097, giấy phép D7 | ✅ đã push (PR **#329**, rebase-merge tuyến tính) | `ad12de2`, `f5d1fb1` | Docs stats 🟢 run `48100250791` | — |
 | `arena/acb0a601-in4up` | **DICT-HUB-001** (LRU/prewarm + hub) và **DICT-VIEW-001** (chọn DB/bản gốc + audio MDD trong WebView) | ✅ đã push — PR **#328**, chờ CI/merge | `08f8cc5` | xem check trên PR #328 | QA thiết bị: ảnh/audio bản gốc, RAM batch 8 MiB, màn 400 dp |
 
 ## Những file **chỉ cổng 251e được sửa** (agent khác cấm đụng)

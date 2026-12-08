@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/features/tipitaka/services/dpd_dictionary_service.dart';
 

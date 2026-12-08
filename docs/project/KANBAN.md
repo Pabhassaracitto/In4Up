@@ -4138,12 +4138,13 @@ Giữ nguyên văn, không coi việc di chuyển là hủy công việc hoặc 
 ### DICT-VIEW-001 — Chọn nguồn hiển thị: SQLite nhanh hay bản gốc đầy đủ
 - **Trạng thái:** 🔨 doing — code + test; chờ QA máy thật.
 - **Nguồn:** owner (2026-11-09) — *"dữ liệu .db trích xuất thông tin dễ nhưng hiển thị không đẹp, mở ảnh/âm thanh không tiện như bản gốc; có nên cho chọn chạy từ gốc .mdx, từ .db, hay cả hai?"*.
-- **Chẩn đoán:** `.db` không mất HTML — `definition` giữ nguyên markup và `src` trỏ khoá MDD. Cái thiếu là (a) chế độ mặc định render bằng `TextSpan` nên không có layout CSS; (b) bản gốc chỉ có ảnh, chưa có âm thanh; (c) nút bản gốc nằm cuối khối nội dung nên khó thấy.
+- **Chẩn đoán:** `.db` không mất HTML — `definition` giữ nguyên markup và `src` trỏ khoá MDD. Cái thiếu là (a) chế độ mặc định render bằng `TextSpan` nên không có layout CSS; (b) bản gốc chỉ có ảnh, chưa có âm thanh; (c) nút bản gốc nằm cuối khối nội dung nên khó thấy; (d) QA v1.37.0: bộ Lạc Việt làm spinner tra cứu chạy mãi, còn audio nằm ở đáy thay vì đúng câu.
 - **Quyết định:** xem ADR-0097. Không thêm chế độ tra trực tiếp `.mdx`; thêm `DictViewMode` theo từng bộ (`auto`/`fast`/`original`), đưa nút bản gốc lên trước, bổ sung audio MDD vào WebView bản gốc. SQLite vẫn là nguồn tra cứu duy nhất.
 - **Bằng chứng:** `lib/features/dictionary/models/dict_info.dart`, `services/dictionary_service.dart`, `services/dict_original_html.dart`, `widgets/dict_source_original.dart`, `widgets/dict_source_entries.dart`, `widgets/dict_manager_screen.dart`; `test/dictionary/dict_state_and_title_test.dart`, `test/dictionary/dict_original_html_test.dart`.
 - **Chưa đóng:** QA máy thật với bộ có nhiều ảnh/âm thanh, đo RAM WebView khi batch 8 MiB; xác nhận âm thanh phát được trên WebView Android/iOS; quyết định có đưa bản gốc vào trong sheet.
 - **Lịch sử:**
   - 2026-11-09 | created→doing | agent `arena/acb0a601-in4up` | thêm chọn renderer theo bộ + audio trong bản gốc + test; chưa chạy CI/QA máy.
+  - 2026-11-09 | doing→doing | agent `arena/acb0a601-in4up` | QA v1.37.0 (Lạc Việt): timeout 6 s/bộ + 12 s/trang, khởi động/màn quản lý 10–12 s thay vì chờ vô hạn, cap entry 256k ký tự trước cleaner + 512k khi render nguồn; audio `sound://`/`<audio>` render tại đúng vị trí trong câu; nút mở bản gốc lên header từng bộ; bộ `original` hiện phần nguồn trước phần nghĩa sạch; test cho audio inline + cap; CI xanh run `48164568621`; còn QA máy.
 
 ### VID-001 — Video Player local: xem video + phụ đề + học từ (PLAN-025)
 - **Trạng thái:** 🔄 doing — WP0-WP3 code, đang push

@@ -119,15 +119,17 @@ void main() {
       // có color đặc (alpha = 1) — nền trắng tinh che chữ là lỗi gốc.
       final inkWell = find.byType(InkWell);
       expect(inkWell, findsOneWidget);
-      final decorations = tester.widgetList(
-        find.descendants(
+      final decorations = tester.widgetList<DecoratedBox>(
+        find.descendant(
             of: inkWell, matching: find.byType(DecoratedBox)),
       );
       for (final box in decorations) {
-        final color = (box.decoration as BoxDecoration?)?.color;
+        final decoration = box.decoration;
+        if (decoration is! BoxDecoration) continue;
+        final color = decoration.color;
         expect(
-          color,
-          isNull || color!.alpha < 1,
+          color == null || color.a < 1,
+          isTrue,
           reason: 'collapsed mixed line có nền đặc ($color) — '
               'BUG ANDROID-1.37.0-TRỘN-TRẮNG tái phát',
         );
@@ -161,7 +163,7 @@ void main() {
         expect(
           find.byType(InkWell).evaluate().length +
               find.text('ORIGINAL').evaluate().length,
-          isGreaterThan(0),
+          greaterThan(0),
           reason: 'case "${c.original.substring(0, 20)}" không render '
               'đúng một trong hai nhánh',
         );

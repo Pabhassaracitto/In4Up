@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
@@ -228,12 +229,94 @@ void main() {
       expect(VocabularyBridge.notifier, isNull);
       VocabularyBridge.init(provider);
     });
-    test('phrase subtype is separate from the storage kind', () {
-      final phrase = provider.addWithAutoClassify(text: 'in the morning');
-      expect(phrase.vocabType, VocabularyType.phrase);
+    test('changing lexical container preserves grammar subtype and existing reviews', () {
+      final phrase = provider.addWithAutoClassify(
+        text: 'in the morning', forceType: VocabularyType.phrase,
+      );
+      phrase.understand = .4;
       expect(phrase.phraseKind, 'PP');
       provider.updateWord(phrase.id, vocabType: VocabularyType.sentence);
-      expect(phrase.phraseKind, isNull);
+      expect(phrase.vocabType, VocabularyType.sentence);
+      expect(phrase.phraseKind, 'PP');
+      expect(phrase.understand, .4);
+      final explicitlyUpdated = provider.addWithAutoClassify(
+        text: 'in the morning',
+        forceType: VocabularyType.word,
+        applyTypeToExisting: true,
+      );
+      expect(explicitlyUpdated, same(phrase));
+      expect(phrase.vocabType, VocabularyType.word);
+      expect(phrase.phraseKind, 'PP');
+      expect(phrase.understand, .4);
+    });
+    test('selected phrase keeps independent review identity from linked words', () {
+      final component = _word('component', 'ice', forms: ['break the ice']);
+      provider.allWords.add(component);
+      final phrase = provider.addWithAutoClassify(
+        text: 'break the ice',
+        forceType: VocabularyType.phrase,
+        forceIndependent: true,
+      );
+      expect(phrase.id, isNot(component.id));
+      expect(phrase.word, 'break the ice');
+      expect(phrase.vocabType, VocabularyType.phrase);
+      provider.reviewWordSkill(phrase.id, Skill.read, 5);
+      expect(phrase.readData.totalReviews, 1);
+      expect(component.readData.totalReviews, 0);
+      expect(provider.allWords, contains(phrase));
+    });
+    test('PDF source spans round-trip independently and retain UTF-16/y-up anchors', () {
+      const source = 'x 🧠 gap e\u0301 🧠';
+      final firstStart = source.indexOf('🧠');
+      final secondStart = source.lastIndexOf('🧠');
+      final firstEnd = firstStart + '🧠'.length;
+      final secondEnd = secondStart + '🧠'.length;
+      final spans = [
+        VocabSourceSpan(
+          pageIndexHint: 2,
+          startOffset: firstStart,
+          endOffset: firstEnd,
+          anchorText: '🧠',
+          rectHint: const Rect.fromLTRB(10, 30, 50, 12),
+        ),
+        VocabSourceSpan(
+          pageIndexHint: 2,
+          startOffset: secondStart,
+          endOffset: secondEnd,
+          anchorText: '🧠',
+          rectHint: const Rect.fromLTRB(60, 30, 100, 12),
+        ),
+      ];
+      expect(source.substring(firstStart, firstEnd), '🧠');
+      expect(firstEnd - firstStart, 2); // a surrogate pair uses two UTF-16 units
+      expect(source.substring(secondStart, secondEnd), '🧠');
+      expect('e\u0301'.length, 2); // combining mark is not a grapheme offset
+      final context = VocabContext.fromPdf(
+        fileName: 'reader.pdf',
+        page: 3,
+        pageIndexHint: 2,
+        pdfPath: '/docs/reader.pdf',
+        surroundingText: '🧠 🧠',
+        anchorText: '🧠 🧠',
+        textStartOffset: firstStart,
+        textEndOffset: firstEnd,
+        sourceSpans: spans,
+      );
+      final restored = VocabContext.fromJson(
+        jsonDecode(jsonEncode(context.toJson())) as Map<String, dynamic>,
+      );
+      expect(restored.sourceRef, '/docs/reader.pdf');
+      expect(restored.pageIndexHint, 2);
+      expect(restored.sourceSpans, hasLength(2));
+      expect(restored.sourceSpans[0].startOffset, 4);
+      expect(restored.sourceSpans[1].startOffset, 18);
+      expect(restored.sourceSpans[0].rectHint!.top, 30);
+      expect(restored.sourceSpans[0].rectHint!.bottom, 12);
+      expect(context.isLikelyDuplicateOf(restored), isTrue);
+      final differentOccurrence = context.copyWith(sourceSpans: [
+        const VocabSourceSpan(pageIndexHint: 2, startOffset: 99, endOffset: 105),
+      ]);
+      expect(context.isLikelyDuplicateOf(differentOccurrence), isFalse);
     });
   });
 }

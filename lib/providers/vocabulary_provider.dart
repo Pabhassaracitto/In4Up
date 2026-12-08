@@ -958,26 +958,35 @@ class VocabularyProvider extends ChangeNotifier {
     String language = 'en',
     String? topic,
     String? canonicalText,
+    bool applyTypeToExisting = false,
+    bool forceIndependent = false,
   }) {
     final normalized = (canonicalText ?? text).trim();
     if (normalized.isEmpty) throw ArgumentError.value(canonicalText ?? text, 'text');
     // Explicit canonical saves are scoped to a language. Old write callers
     // retain exact-only behavior; guesses never silently redirect writes.
     final existing = canonicalText == null
-        ? resolveSurfaceForm(normalized)
+        ? (forceIndependent
+            ? formIndex.exact(normalized, language: language)
+            : resolveSurfaceForm(normalized))
         : formIndex.exact(normalized, language: language);
     final analysis = VocabPhraseAnalyzer.classify(normalized, language: language);
     final surface = text.trim();
 
     if (existing != null) {
       bool changed = false;
+      if (applyTypeToExisting && forceType != null &&
+          existing.vocabType != forceType) {
+        existing.vocabType = forceType;
+        changed = true;
+      }
       if (canonicalText != null && surface.isNotEmpty &&
           VocabularyFormIndex.key(surface) != VocabularyFormIndex.key(existing.word) &&
           !existing.surfaceForms.contains(surface)) {
         existing.surfaceForms.add(surface);
         changed = true;
       }
-      if (existing.vocabType == VocabularyType.phrase && existing.phraseKind == null && analysis != null) {
+      if (existing.phraseKind == null && analysis != null) {
         existing.phraseKind = analysis.kind.wireName;
         changed = true;
       }
@@ -1030,7 +1039,9 @@ class VocabularyProvider extends ChangeNotifier {
       surfaceForms: canonicalText != null && surface.isNotEmpty &&
           VocabularyFormIndex.key(surface) != VocabularyFormIndex.key(normalized)
           ? [surface] : [],
-      phraseKind: type == VocabularyType.phrase ? analysis?.kind.wireName : null,
+      // Grammar subtype describes the recognized span independently of the
+      // user's lexical-container choice (word/phrase/sentence).
+      phraseKind: analysis?.kind.wireName,
       phonetic: phonetic,
       phoneticSource: phoneticSource,
       vocabType: type,
@@ -1177,10 +1188,7 @@ class VocabularyProvider extends ChangeNotifier {
       }
       if (topics != null) w.setTopics(topics);
       if (languages != null) w.setLanguages(languages);
-      if (vocabType != null) {
-        w.vocabType = vocabType;
-        if (vocabType != VocabularyType.phrase) w.phraseKind = null;
-      }
+      if (vocabType != null) w.vocabType = vocabType;
       w.updatedAt = DateTime.now();
       _saveWord(w);
       notifyListeners();

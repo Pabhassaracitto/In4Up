@@ -8,7 +8,10 @@ import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
 import 'package:in4up/widgets/vocabulary_review_screen.dart';
 import 'package:in4up/widgets/local_expression_suggestions.dart';
+import 'package:in4up/widgets/vocabulary_type_selector.dart';
+import 'package:in4up/models/vocabulary_type.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
+import 'package:in4up/l10n/app_localizations.dart';
 
 void main() {
   late Directory root;
@@ -73,10 +76,31 @@ void main() {
     expect(choices, 1);
     expect(tester.takeException(), isNull);
   });
+  test('selection type suggestion is deterministic and overridable', () async {
+    expect(suggestVocabularyType('word').type, VocabularyType.word);
+    expect(suggestVocabularyType('take care of').type, VocabularyType.phrase);
+    expect(suggestVocabularyType('Take care of it!').type, VocabularyType.sentence);
+    expect(suggestVocabularyType('A line\nbreak').type, VocabularyType.sentence);
+    var selected = VocabularyType.phrase;
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: VocabularyTypeSelector(
+        value: selected,
+        onChanged: (type) => selected = type,
+      )),
+    ));
+    await tester.tap(find.text('Sentence'));
+    expect(selected, VocabularyType.sentence);
+    expect(tester.takeException(), isNull);
+  });
+
   test('advanced chrome has native priority translations and English fallback', () {
     for (final key in ['Rà soát từ vựng cục bộ', 'Từ loại', 'Nhãn nghĩa',
       'Tạo mục nghĩa riêng', 'Xác nhận liên kết đã chọn', 'Hoàn tác đợt cuối',
-      'Nghĩa cụm từ từ dữ liệu cục bộ']) {
+      'Nghĩa cụm từ từ dữ liệu cục bộ',
+      'Loại mục (gợi ý theo vùng chữ; có thể đổi)',
+      'Cụm/câu được lưu và ôn như mục riêng; không đổi đánh giá từng từ.']) {
       final en = AppUITranslations.translate(key, 'en');
       expect(en, isNot(key));
       for (final locale in ['hi', 'zh', 'zh-TW', 'si', 'my', 'th', 'ja']) {

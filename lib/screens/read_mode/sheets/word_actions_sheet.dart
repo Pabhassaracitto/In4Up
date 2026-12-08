@@ -29,6 +29,8 @@ import '../../../providers/vocabulary_provider.dart';
 import '../../../services/ipa_resolver.dart';
 import '../../../widgets/ipa_source_chip.dart';
 import '../../../widgets/selection_save_sheet.dart';
+import '../../../widgets/vocab_quick_save_sheet.dart';
+import '../../../models/vocabulary_type.dart';
 import '../../../widgets/unified_knowledge_sheet.dart';
 import '../controllers/read_mode_controller.dart';
 import '../../../core/theme/tab_palette.dart';
@@ -36,6 +38,8 @@ void _openFullSave(
   BuildContext context, {
   required String text,
   required int lineIndex,
+  int? startOffset,
+  int? endOffset,
 }) {
   final tp = context.read<TextProvider>();
   final title = tp.currentDocument?.title ?? 'Đọc';
@@ -53,6 +57,8 @@ void _openFullSave(
       sourceRef: tp.contextSourceRefForLine(lineIndex),
       sourceRefType: tp.currentContextSourceRefType,
       anchorText: sample,
+      textStartOffset: startOffset,
+      textEndOffset: endOffset,
     ),
   );
 }
@@ -744,10 +750,17 @@ class _WordActionsContentState extends State<_WordActionsContent> {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () {
+                final selected = context.read<TextProvider>().selectedTextInfo;
+                final sameSelectedWord = selected != null &&
+                    selected.lineIndex == widget.lineIndex &&
+                    normalizeVocabKey(selected.text) ==
+                        normalizeVocabKey(widget.word.word);
                 _openFullSave(
                   context,
                   text: widget.word.word,
                   lineIndex: widget.lineIndex,
+                  startOffset: sameSelectedWord ? selected!.startOffset : null,
+                  endOffset: sameSelectedWord ? selected!.endOffset : null,
                 );
               },
               icon: const Icon(Icons.library_add_check, size: 18),
@@ -776,6 +789,8 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                   context,
                   text: line,
                   lineIndex: widget.lineIndex,
+                  startOffset: 0,
+                  endOffset: line.length,
                 );
               },
               icon: const Icon(Icons.playlist_add, size: 18),
@@ -968,7 +983,7 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
       children: [
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: () => _saveQuick(vocabProvider),
+            onPressed: () => _openSaveSheet(vocabProvider),
             icon: const Icon(Icons.bolt, size: 16),
             label: const Text('L\u01B0u nhanh'),
             style: OutlinedButton.styleFrom(
@@ -1130,9 +1145,9 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
 
   Widget _buildExistsButton(VocabularyProvider vocabProvider) {
     return OutlinedButton.icon(
-      onPressed: () => _addContextOnly(vocabProvider),
+      onPressed: () => _openSaveSheet(vocabProvider),
       icon: const Icon(Icons.add_location_alt, size: 16),
-      label: const Text('+ Th\u00EAm ng\u1EEF c\u1EA3nh'),
+      label: Text(context.uiText('Lưu kèm thông tin')),
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.warning,
         side: const BorderSide(
@@ -1150,17 +1165,40 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
     return (v == null || v.isEmpty) ? null : v;
   }
 
-  void _saveQuick(VocabularyProvider vocabProvider) {
+  Future<void> _openSaveSheet(
+    VocabularyProvider vocabProvider, {
+    String? meaningOverride,
+  }) async {
     final tp = context.read<TextProvider>();
     final ctx = _buildContext(tp);
+    final existing = vocabProvider.resolveSurfaceForm(widget.word.word);
     final ownIpa = _ownIpa;
-    final ipa = ownIpa ?? widget.dictIpa;
+    final ipa = existing?.phonetic ?? ownIpa ?? widget.dictIpa;
+    final initialMeaning = (meaningOverride ?? '').trim().isNotEmpty
+        ? meaningOverride!.trim()
+        : existing?.meaning ?? widget.word.meaning ?? '';
+    final details = await VocabQuickSaveSheet.show(
+      context,
+      word: widget.word.word,
+      meaning: initialMeaning,
+      phonetic: ipa ?? '',
+      example: existing?.example ?? ctx.surroundingText,
+      sourceContext: ctx.surroundingText,
+      initialType: existing?.vocabType,
+    );
+    if (details == null || !mounted) return;
 
     vocabProvider.addWithAutoClassify(
       text: widget.word.word,
-      meaning: widget.word.meaning ?? '',
-      phonetic: ipa,
-      phoneticSource: ownIpa == null && ipa != null ? 'mdx' : null,
+      canonicalText: details.canonicalText,
+      forceType: details.type,
+      applyTypeToExisting: details.applyTypeToExisting,
+      forceIndependent: details.type != VocabularyType.word,
+      meaning: details.meaning,
+      phonetic: details.phonetic.trim().isEmpty ? null : details.phonetic.trim(),
+      phoneticSource: details.phonetic.trim().isEmpty
+          ? null
+          : (ownIpa == null && ipa != null ? 'mdx' : 'user'),
       context: ctx,
     );
 
@@ -1170,47 +1208,7 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
   }
 
   void _saveWithMeaning(VocabularyProvider vocabProvider) {
-    final tp = context.read<TextProvider>();
-    final ctx = _buildContext(tp);
-    final meaning = _meaningCtrl.text.trim();
-    final ownIpa = _ownIpa;
-    final ipa = ownIpa ?? widget.dictIpa;
-
-    vocabProvider.addWithAutoClassify(
-      text: widget.word.word,
-      meaning: meaning.isNotEmpty
-          ? meaning
-          : (widget.word.meaning ?? ''),
-      phonetic: ipa,
-      phoneticSource: ownIpa == null && ipa != null ? 'mdx' : null,
-      context: ctx,
-    );
-
-    tp.saveWord(widget.word);
-    widget.onSaved();
-    _showSavedSnack(context, widget.word.word);
-  }
-
-  void _addContextOnly(VocabularyProvider vocabProvider) {
-    final tp = context.read<TextProvider>();
-    final ctx = _buildContext(tp);
-    final existing =
-        vocabProvider.findByWord(widget.word.word);
-    if (existing != null) {
-      vocabProvider.addContextToWord(existing.id, ctx);
-    }
-    widget.onSaved();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.uiText(
-              '\uD83D\uDCCC \u0110\u00E3 th\u00EAm ng\u1EEF c\u1EA3nh m\u1EDBi cho "${widget.word.word}"')),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF2A2A3E),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
+    _openSaveSheet(vocabProvider, meaningOverride: _meaningCtrl.text.trim());
   }
 
   VocabContext _buildContext(TextProvider tp) {

@@ -5,6 +5,26 @@ import 'design2_ui_labels.dart';
 /// Merged first in [AppUITranslations.translate] so Home/settings labels
 /// do not stay Vietnamese when the catalog is incomplete.
 const Map<String, Map<String, String>> priorityUiOverrides = {
+  'Loại mục (gợi ý theo vùng chữ; có thể đổi)': {
+    'en': 'Entry type (suggested from selection; changeable)',
+    'hi': 'चयन के आधार पर सुझाया प्रकार (बदल सकते हैं)',
+    'zh': '根据所选文本建议的类型（可更改）',
+    'zh_TW': '依所選文字建議的類型（可變更）',
+    'si': 'තෝරාගත් පෙළ අනුව යෝජිත වර්ගය (වෙනස් කළ හැක)',
+    'my': 'ရွေးထားသောစာသားအလိုက် အကြံပြုအမျိုးအစား (ပြောင်းနိုင်သည်)',
+    'th': 'ประเภทที่แนะนำจากข้อความที่เลือก (เปลี่ยนได้)',
+    'ja': '選択範囲からの候補（変更できます）',
+  },
+  'Cụm/câu được lưu và ôn như mục riêng; không đổi đánh giá từng từ.': {
+    'en': 'Phrases and sentences are saved and reviewed separately; word ratings stay unchanged.',
+    'hi': 'वाक्यांश और वाक्य अलग सहेजे व दोहराए जाते हैं; शब्दों की रेटिंग नहीं बदलती।',
+    'zh': '短语和句子会单独保存与复习；不会更改单词评分。',
+    'zh_TW': '片語和句子會個別儲存與複習；不會更改单字評分。',
+    'si': 'වාක්‍ය ඛණ්ඩ සහ වාක්‍ය වෙන වෙනම සුරකිමින් පුහුණු වේ; වචන ලකුණු වෙනස් නොවේ.',
+    'my': 'စကားစုနှင့်ဝါကျများကို သီးခြားသိမ်းဆည်းလေ့ကျင့်ပြီး စကားလုံးအမှတ်များ မပြောင်းပါ။',
+    'th': 'บันทึกและทบทวนวลีหรือประโยคแยกกัน โดยไม่เปลี่ยนคะแนนของแต่ละคำ',
+    'ja': '句や文は個別に保存・復習され、単語の評価は変わりません。',
+  },
   ...translationUiOverrides,
   ...design2UiLabels,
   // PSRC-22: Memory Garden ratings and review feedback.

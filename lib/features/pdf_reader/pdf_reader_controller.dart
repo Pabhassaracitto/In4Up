@@ -1350,11 +1350,13 @@ class PdfReaderController extends ChangeNotifier {
     required List<PdfSelectionFragment> fragments,
   }) {
     final trimmed = text.trim();
-    if (trimmed.isEmpty || fragments.isEmpty) {
+    if (trimmed.isEmpty || fragments.isEmpty ||
+        fragments.any((fragment) => fragment.startOffset < 0 ||
+            fragment.endOffset <= fragment.startOffset)) {
       clearSelection(notify: true);
       return;
     }
-    _selectedText = trimmed;
+    _selectedText = text;
     _selectionFragments = fragments;
     _selectionSource = PdfSelectionSource.viewer;
     _selectionRect = _unionOf(fragments.map((f) => f.bounds));
@@ -1365,11 +1367,14 @@ class PdfReaderController extends ChangeNotifier {
   /// nên ta tự quy về trang + rect để annotation vẫn reopen được.
   void applyTextModeSelection({required String text, int? startOffset, int? endOffset}) {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) {
+    if (trimmed.isEmpty ||
+        (startOffset != null && startOffset < 0) ||
+        (endOffset != null && endOffset < 0) ||
+        (endOffset != null && startOffset != null && endOffset <= startOffset)) {
       clearSelection(notify: true);
       return;
     }
-    _selectedText = trimmed;
+    _selectedText = text;
     _selectionSource = PdfSelectionSource.textMode;
     _selectionFragments = [
       PdfSelectionFragment(
@@ -1568,7 +1573,7 @@ class PdfReaderController extends ChangeNotifier {
   }
 
   VocabContext buildSelectionContext(String selectedText) {
-    final text = selectedText.trim();
+    final text = selectedText;
     final first = _selectionFragments.isNotEmpty ? _selectionFragments.first : null;
     final page = first?.pageIndex ?? _currentPage;
     return VocabContext.fromPdf(
@@ -1583,6 +1588,12 @@ class PdfReaderController extends ChangeNotifier {
       rectHint: first?.bounds != null && first!.bounds != Rect.zero
           ? first.bounds
           : _selectionRect,
+      sourceSpans: _selectionFragments.map((fragment) => VocabSourceSpan(
+        pageIndexHint: fragment.pageIndex,
+        startOffset: fragment.startOffset,
+        endOffset: fragment.endOffset,
+        rectHint: fragment.bounds == Rect.zero ? null : fragment.bounds,
+      )).toList(growable: false),
     );
   }
 

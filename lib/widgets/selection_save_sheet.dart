@@ -16,6 +16,7 @@ import 'difficulty_level_chips.dart';
 import 'vocab_batch_candidate_editor.dart';
 import 'vocab_quick_save_sheet.dart';
 import 'vocab_entry_meta.dart';
+import 'vocabulary_type_selector.dart';
 
 /// ═══════════════════════════════════════════════════════════════
 /// SELECTION SAVE SHEET — lưu đoạn chọn vào WordList
@@ -102,6 +103,8 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   List<WebExtractionCandidate> _candidates = const [];
   String? _selectedTopic;
   String _selectedLanguage = 'en';
+  late VocabularyType _selectedType;
+  bool _typeChanged = false;
   final TextEditingController _newTopicCtrl = TextEditingController();
   final TextEditingController _newLangCtrl = TextEditingController();
   bool _showNewLangInput = false;
@@ -117,6 +120,9 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   @override
   void initState() {
     super.initState();
+    final existing = VocabularyBridge.resolveSurfaceForm(widget.text);
+    _selectedType = existing?.vocabType ??
+        suggestVocabularyType(widget.text).type;
     // Chế độ lưu hàng loạt: mở ngay chế độ thông minh và chọn toàn bộ mục
     // mà không cần bấm nút thứ hai.
     if (widget.batchMode) {
@@ -246,12 +252,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     if (!_canCommit) return;
     final text = widget.text.trim();
     if (text.isEmpty) return;
-    final wordCount = text.split(RegExp(r'\s+')).length;
-    final type = wordCount == 1
-        ? VocabularyType.word
-        : (wordCount > 6
-            ? VocabularyType.sentence
-            : VocabularyType.phrase);
+    final type = _selectedType;
 
     final isNew = !VocabularyBridge.hasWord(text.toLowerCase());
     // IMG-WEB-001: KHÔNG gắn action "Thêm hình" ở đây — sheet bị pop ngay
@@ -262,9 +263,11 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       meaning: '',
       example: text,
       forceType: type,
+      applyTypeToExisting: _typeChanged,
+      forceIndependent: type != VocabularyType.word,
       topic: _selectedTopic,
       language: _selectedLanguage,
-      context: widget.contextBuilder?.call(text),
+      context: widget.contextBuilder?.call(widget.text),
     );
     if (saved == null) return;
     _didCommit = true;
@@ -300,6 +303,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
           : text,
       sourceContext: text,
       language: _selectedLanguage,
+      initialType: _selectedType,
     );
     if (details == null || !mounted || !_canCommit) return;
 
@@ -308,12 +312,15 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
     final entry = VocabularyBridge.addContextual(
       text: text,
       canonicalText: details.canonicalText,
+      forceType: details.type,
+      applyTypeToExisting: _typeChanged || details.applyTypeToExisting,
+      forceIndependent: details.type != VocabularyType.word,
       meaning: details.meaning,
       phonetic: details.phonetic.trim().isEmpty ? null : details.phonetic.trim(),
       example: details.example,
       topic: _selectedTopic,
       language: _selectedLanguage,
-      context: widget.contextBuilder?.call(text),
+      context: widget.contextBuilder?.call(widget.text),
     );
     if (entry == null) return;
 
@@ -459,6 +466,15 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
               ),
             ),
             if (!_batchMode) ...[
+              const SizedBox(height: 4),
+              Text(context.uiText('Loại mục (gợi ý theo vùng chữ; có thể đổi)')),
+              VocabularyTypeSelector(
+                value: _selectedType,
+                onChanged: (type) => setState(() {
+                  _selectedType = type;
+                  _typeChanged = true;
+                }),
+              ),
               const SizedBox(height: 3),
               Align(
                 alignment: Alignment.centerLeft,

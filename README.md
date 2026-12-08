@@ -26,7 +26,7 @@ ML Kit rollout: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — A
 **UltraTimeStretch V2** native audio engine — playback from **0.05× to 10×** with a voice that still sounds human.
 
 [![Release](https://img.shields.io/github/v/release/Pabhassaracitto/In4Up?style=flat-square&color=F4C95D&labelColor=06121E&label=release)](https://github.com/Pabhassaracitto/In4Up/releases)
-[![App version](https://img.shields.io/badge/pubspec-1.37.0%2B42-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
+[![App version](https://img.shields.io/badge/pubspec-1.38.0%2B43-53D6BD?style=flat-square&labelColor=06121E)](pubspec.yaml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.44.1-53D6BD?style=flat-square&labelColor=06121E&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Platforms](https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Web-06121E?style=flat-square&labelColor=091A2A)](#platform-support)
 [![Languages](https://img.shields.io/badge/UI%20locales-26-F4C95D?style=flat-square&labelColor=06121E)](#status-at-a-glance)
@@ -86,7 +86,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 |---|---|
 | Work cards on the board | **300** rows — ✅ **154** done · 🔨 **119** in flight · 📋 **22** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
 | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
-| App version in `pubspec.yaml` | `1.37.0+42` (`versionCode 42` ⇒ in-place update over 1.36.1 / 1.36.0 / 1.35.0) |
+| App version in `pubspec.yaml` | `1.38.0+43` (`versionCode 43` ⇒ in-place update over 1.36.1 / 1.36.0 / 1.35.0) |
 | Architecture decisions | **124** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0098 |
 | Accepted plans | **61** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
 | Code size | **1115** Dart files · **466,588** lines in `lib/` · **563** `*_test.dart` files |

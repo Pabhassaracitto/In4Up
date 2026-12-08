@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:in4up/models/word_entry.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/services/vocabulary/vocabulary_reconciliation.dart';
 import 'package:in4up/widgets/vocabulary_review_screen.dart';
 import 'package:in4up/widgets/local_expression_suggestions.dart';
 import 'package:in4up/widgets/vocabulary_type_selector.dart';
@@ -42,6 +43,9 @@ void main() {
     final base = WordEntry(id: 'base', word: 'study', meaning: 'learn');
     final surface = WordEntry(id: 'surface', word: 'studied', meaning: 'learned');
     provider.allWords.addAll([base, surface]);
+    final expectedPlan = VocabularyReconciliation.preview(provider.allWords);
+    expect(expectedPlan, hasLength(1));
+    expect(VocabularyReconciliation.isCurrent(expectedPlan.single, provider.allWords), isTrue);
     await tester.pumpWidget(ChangeNotifierProvider.value(value: provider,
       child: const MaterialApp(home: VocabularyReviewScreen())));
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
@@ -60,6 +64,7 @@ void main() {
       await Hive.box<String>('vocabulary_v2').flush();
     });
     await tester.pumpAndSettle();
+    expect(provider.latestUndoableFormLinkReceipt?.count, 1);
     expect(base.surfaceForms, ['studied']);
     expect(provider.resolveSurfaceForm('studied'), same(surface));
     await tester.tap(find.text('Hoàn tác đợt cuối'));

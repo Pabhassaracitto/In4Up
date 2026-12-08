@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**286 card** — 🔨 **116** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **4** nghẽn · ✅ **144** đã xong.
+**288 card** — 🔨 **116** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **145** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -256,16 +256,17 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **PRON-003** — Hàng "Phát âm" cho các mặt còn lại: Vườn nhớ · PDF Reader · Web Reader · YouTube panel · sheet từ điển…
 - **PRON-005** — Nguồn "audio từ điển offline" trong hàng Phát âm — nối DictEntry.audioPath đang bị bỏ quên (nay có dữ liệu…
 
-### 🚫 Nghẽn (4)
+### 🚫 Nghẽn (5)
 
+- **I18N-GEN-001** — tool/generate_legacy_ui_fallbacks.py hỏng sẵn trên 251e: báo "1066 reviewed overrides no longer match…
 - **PR-1** — PR #6 (knowledge-work) chờ chiến lược lineage
 - **CI-LINUX-01** — Fix job Linux của build_final_complete.yml
 - **CI-WINDOWS-01** — Release Windows zip chỉ ~9-10 KB (rỗng) từ nhiều bản gần đây
 - **PRON-004** — Widget YouGlish chính thức (public/emb/widget.js + wrapper HTML) + Điều khoản/Privacy theo Developer Policy
 
-<details><summary>✅ <b>Đã xong</b> (144)</summary>
+<details><summary>✅ <b>Đã xong</b> (145)</summary>
 
-WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · AUDIT-TRIAGE-001 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
+WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · I18N-LEXA-001 · AUDIT-TRIAGE-001 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
 
 </details>
 
@@ -292,6 +293,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · AUDIT-TRIAGE-001 · TPI-LEARN-002 �
 | VOCAB-MASTERY-001 | Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn | 🔨 doing (CI sau rebase xanh; chờ review/thiết bị và output) | ADR-0025, [PR #149](https://github.com/Pabhassaracitto/In4Up/pull/149), [run 42413018969](https://github.com/Pabhassaracitto/In4Up/actions/runs/42413018969) trên `fde949a` |
 | READ-UI-121 | Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA | 🔨 doing (code + ADR-0024 + test pin; chờ CI + nghiệm thu máy 360×640) | [ADR-0024](../adr/0024-doc-tab-khoi-phuc-thanh-cong-cu-va-tu-cuon.md), PLAN-044, rebase 251e `95f9e2f` |
 | PLAN-039 | Tab Nghe: queue phiên, chuyển bài và phát liên tiếp | 🔨 doing — CI code tích hợp xanh, chờ CI PR, review và nghiệm thu thiết bị | [review](PLAN-039-review.md), nền 251e `de52915` |
+| I18N-LEXA-001 | Đổi tên **Lexa → Sara** cho nhất quán cả **tên file** và **chuỗi UI** | ✅ done (`451fea8d`) — file/class đã rename từ `c781ba6f`; đợt này sửa nhãn tab `LEXA`→`SARA` + 3 dòng chuỗi + 2 file cấu hình tool; `grep -ri lexa lib/ tool/` = 0 | nhãn tab vẫn hiện "LEXA" ở mọi locale dù nội dung đã là Sara, vì `uiText('LEXA')` tra `tool/legacy_ui_english_overrides.json` còn `"LEXA": "LEXA"` |
+| I18N-GEN-001 | `tool/generate_legacy_ui_fallbacks.py` **hỏng sẵn trên 251e**: báo "1066 reviewed overrides no longer match extracted presentation sources" ⇒ không sinh lại được `generated_legacy_ui_fallbacks.dart` | 🚫 blocked — không có cổng CI nào ép sinh lại nên không ai thấy; sửa tay 3 dòng cho khớp nguồn, KHÔNG nới guard | Tái hiện trên cây sạch bằng `git stash` (không phải do `451fea8d`). Cần: rà 1066 override lệch hoặc tách "stale baseline" có đếm như `lang_rollout_floors.json` |
 | CABIN-BUBBLE-001 | PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng | 🔨 doing — **kéo-xuống-để-đóng đã xong ở tag 1.37.0** (`598c4072`); còn CI/QA và P2–P3 | [PLAN-055](../plans/PLAN-055-live-cabin-moi-truong-ngon-ngu.md) |
 | AUDIT-TRIAGE-001 | Bảng triage audit 1.36.1 **hợp nhất về 251e** (cổng tích hợp) — sửa cái "nhầm": file chỉ nằm trên `main`, header nói "không lấy tip 251e", 4 ô sai sự thật | ✅ done — `AUDIT-1.36.1-TRIAGE.md` nay trên 251e; chờ owner đọc lại; còn mở: ánh xạ #1–#33 ↔ card (12 mục chưa có card) | `git show origin/main:docs/project/AUDIT-1.36.1-TRIAGE.md` (KHÔNG cherry-pick — `6240b2b8` là snapshot, cherry-pick sẽ xoá **97 file**); đính chính: bong bóng kéo-để-đóng **đã xong ở tag 1.37.0** |
 | TPI-LEARN-001 | Tipiṭaka: kế thừa thị giác học tập từ tab Đọc — đổi màu **dễ–khó / độ thành thạo** (study rail ở library + reader) hỗ trợ nhận diện học tập | 🔨 doing (code + test; chờ `flutter analyze` + full test + nghiệm thu thiết bị) | `docs/tipitaka_learning_visuals_plan.md`; code: `models/word_difficulty.dart` + `services/tipitaka_word_difficulty_store.dart` (SharedPreferences, ChangeNotifier) + `reader_appearance.dart` (2 field `wordDifficultyEnabled`/`fadeKnownWords`) + `reader_screen.dart` (word-difficulty Pāli view, chạm đánh giá, sheet, settings + legend) + i18n `priority_ui_overrides.dart`; tái dùng palette FSRS (`ReviewState`/`FSRSRating`); Rule #5 i18n đã đăng ký; `test/tipitaka_word_difficulty_test.dart` mới |
@@ -564,7 +567,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · AUDIT-TRIAGE-001 · TPI-LEARN-002 �
 | MASCOT-LIPSYNC-001 | Khẩu hình Linh vật Sara P0 & P1 (`PLAN-062`, `ADR-0065..0068`) — `i4u.viseme.v1` 15 Viseme × 7 kênh, định thời A/B/C, `R0-Vector` + mặt cắt lưỡi–răng + `PhonemeScrubber`, 3 công tắc ngữ cảnh, cue VAD mic + replay âm sai, Spike `R1-3D` Push-Once WebView + `MascotModelGate` | 🔨 doing (code P0+P1 + 10 suite test + 8 locale i18n xong; chờ nghiệm thu máy thật) | [PLAN-062](../plans/PLAN-062-lipsync-sara.md), [ADR-0065](../adr/0065-sara-lipsync-architecture-amend-0041-d7.md)..`0068`, nhánh `arena/b88f963c-in4up` |
 | MASCOT-SKIN-009 | Diện mạo thứ 6 `mittaBodhiBoy` — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset 512×512 + 25 nhánh `switch` mốc giải phẫu + thẻ chọn lưới 2×2 + 8 locale | 🔨 doing (code + i18n + 5 guard CI xanh; mốc đo đã kiểm chuẩn ngược trên Sara/Kalyāṇa sai số ≤0.005; CHỜ nghiệm thu máy thật vì sandbox không có Dart SDK) | `assets/icons/mascot_bodhi_boy_headset.webp`; `lib/features/mascot/mascot_skin_preference.dart`; ảnh đối chứng `design/mascot/mitta_khau_hinh.webp` (nghỉ·AA·OH·EE dựng bằng port Python của `sara_portrait_mesh.dart`) |
 | REL-1.34.0-Beta | Release **1.34.0-Beta** (`1.34.0+37`, prerelease đủ 4 nền tảng + `SHA256SUMS.txt`) rebase tuyến tính từ `251e` (`1.33.0`) + khẩu hình Sara `PLAN-062` | ✅ done (5/5 job 🟢 — build **46546040344**; chờ nghiệm thu máy thật) | tag [`1.34.0-Beta`](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.34.0-Beta) (`9894b15c`, `versionCode 36 → 37`) |
-| CABIN-BG-RESUME-001 | Cabin **«Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch**: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT headless cập nhật bong bóng); tiến trình bị giết ⇒ thông báo xin consent lại trực tiếp + phục hồi WAV+transcript khi mở lại | 🔨 doing (Pha A + P1-lite code + test xong; chờ CI + nghiệm thu thiết bị Android) | PR #279 (P1-lite; Pha A = PR #270 đã merge `cb56b51d`) — `CabinHeadlessAsr` + ACTION_ORPHAN + `reviveBackgroundSession()`; xem card chi tiết |
+| CABIN-BG-RESUME-001 | Cabin **«Hồi sinh 1 chạm» + chạy ngầm như bong bóng dịch**: Dart chết ⇒ capture TIẾP TỤC native (PCM→WAV + STT headless cập nhật bong bóng); tiến trình bị giết ⇒ thông báo xin consent lại trực tiếp + phục hồi WAV+transcript khi mở lại | 🔨 doing — **P2+P3 đã nghiệm thu vào 251e** (`aa6be884`, từ PR #281); còn CI + nghiệm thu máy Android thật | PR #281 (code đã lấy vào cổng, không rebase đè nhánh agent) — `CabinNativeTranslate.kt` + `CabinNativeTts.kt` (mới), `CabinHeadlessAsr` +127, `cabin-android-native.yml` +64; gộp tay `androidx.webkit` bị đè |
 | CABIN-NATIVE-FGS | Lộ trình native Cabin **lưu phương thức** để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite (STT headless Zipformer nhỏ trong service) ✅ → P2 (ML Kit dịch native) 📋 → P3 (TTS native) 📋 | 🔨 doing (Pha A = PR #270 đã merge; P1-lite = PR #279; còn P2/P3 — chi tiết đủ để triển khai 1 chạm) | card chi tiết CABIN-NATIVE-FGS — sherpa-onnx v1.13.8 JNI vendored, Zipformer nhỏ, KHÔNG Parakeet headless |
 | I4U-20-80-001 | **Trộn 80/20**: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền dịch/chèn gốc), chạm để hiện nguyên bản + bản dịch | 🔨 doing (code + test mới; chờ CI/review/nghiệm thu thiết bị) | [ADR-0087](../adr/0087-translation-8020-mixed-display-mode.md), card chi tiết |
 
@@ -11400,7 +11403,25 @@ rename class công khai vì private identifier là library-scoped:
 - **Lịch sử:**
   - 2026-12-02 | created→done | agent `arena/01a0251e-in4up` | rebase `6e490ef1`→`9fcadb98` (2 xung đột README số liệu) → FF `a3a69766..9fcadb98` → CI 59/59 🟢
 ### CABIN-BG-RESUME-001 — (2026-12-02) Cabin «Hồi sinh 1 chạm» sau khi app bị giết giữa phiên thu
-- **Trạng thái:** 🔨 doing (code + test xong; chờ CI App Analyze + nghiệm thu thiết bị Android)
+- **Trạng thái:** 🔨 doing — **P2+P3 đã nghiệm thu vào 251e** (`aa6be884`); chờ CI App Analyze + nghiệm thu thiết bị Android
+- **Nghiệm thu P2+P3 (2026-08-21, cổng 251e) — lấy từ PR #281:**
+  * Cách lấy: **không rebase đè nhánh agent** (agent còn làm việc). Lấy 8 file code
+    bằng `git checkout <nhánh PR> -- <path>`; bỏ `README.md`, `README.vi.md`,
+    `docs/project/KANBAN.md` — 3 file này là quán tính của PR cách đây 24 commit
+    và **chính là 3 file xung đột duy nhất**. Code PR không xung đột với 251e.
+  * `CabinNativeTranslate.kt` (mới): dịch ML Kit on-device cho lúc Dart đã chết;
+    `5d46cbb3` sửa đúng API Builder `setSourceLanguage/setTargetLanguage`
+    (17.0.3 không có `*Code`) + CI stub + contract test.
+  * `CabinNativeTts.kt` (mới): TTS đọc bản dịch khi thu ngầm.
+  * `CabinHeadlessAsr.kt` +127, `CabinSystemAudioService.kt` +81: nối vòng đời.
+  * `cabin-android-native.yml` +64: job biên dịch Kotlin phần cabin.
+  * `test/cabin/cabin_bg_resume_test.dart` +56: **đã kiểm** `app_analyze.yml`
+    chạy `flutter test test/cabin/` (cả thư mục) ⇒ test mới thực sự được chạy.
+  * ⚠️ **Bẫy đã gộp tay:** bản PR thay cả khối `dependencies` của
+    `android/app/build.gradle.kts` nên **đè mất** `androidx.webkit:webkit:1.15.0`
+    của WEB-LOGIN-INAPP-001 (ADR-0094) — lấy nguyên bản PR là `WebPopupPlugin.kt`
+    không biên dịch được. Nay giữ cả hai.
+  * **Chưa nghiệm thu:** không có máy Android thật ⇒ card giữ `doing`.
 - **Nguồn:** owner 2026-12-02 — *"lưu các phương thức để sau muốn triển khai thì chỉ làm, hiện tại thì triển khai A"* (Pha A của CABIN-NATIVE-FGS).
 - **Vấn đề:** consent MediaProjection sống cùng tiến trình — process chết ⇒ token chết. Trước Pha A, vuốt tắt app giữa phiên thu hệ thống = mất toàn bộ audio đã thu (chỉ còn banner giải thích CABIN-BG-EXIT-001) và không có đường hồi sinh nào ngoài mở app thủ công.
 - **Nội dung đã làm:**
@@ -11870,3 +11891,30 @@ rename class công khai vì private identifier là library-scoped:
 - Việc còn lại (chờ owner): (a) ánh xạ #1–#33 ↔ card KANBAN cho 12 mục chưa có card; (b) quyết định có đồng bộ `main` ← 251e theo 5 điều kiện hay không (hiện `main` lệch **2.221 commit**).
 - **Lịch sử:**
   - 2026-08-21 | created→done | agent `arena/01a0251e-in4up` | hợp nhất `AUDIT-1.36.1-TRIAGE.md` từ `6240b2b8` về 251e `186d9698` bằng `git show` (KHÔNG cherry-pick, giữ 97 file); sửa header theo chính sách "đổ vào 251e trước"; đính chính 4 ô (bong bóng = done ở 1.37.0; mini player = một phần; mirror ≠ glass; serif = còn thiếu); không đụng `main`, không tạo merge commit.
+
+### I18N-LEXA-001 — Lexa → Sara: nhất quán cả tên file lẫn chuỗi UI
+- Nguồn: owner 2026-08-21 — *"hiện không còn dùng tên lexa nữa mà là sara, ngay cả tên file code cũng nên đổi cho nhất quán"*.
+- Trạng thái: ✅ done — không còn chuỗi "lexa" nào trong `lib/` và `tool/`.
+- Đã có sẵn từ trước (`c781ba6f`, trong tag 1.37.0): rename `yt_lexa_chat_tab.dart` → `yt_sara_chat_tab.dart` (R084), đổi class `YtSaraChatTab`, persona, ARB.
+- **Còn sót và đã sửa đợt này:**
+  * Nhãn tab: `context.uiText('LEXA')` trong `yt_player_screen.dart` → `'SARA'`. Đây là chỗ người dùng **thực sự thấy**: nội dung đã là Sara nhưng tiêu đề tab vẫn "LEXA" ở **mọi locale**.
+  * `tool/legacy_ui_english_overrides.json`: `"LEXA": "LEXA"` → `"SARA": "SARA"` (nguồn sinh bảng dịch).
+  * `tool/lang_ui_inventory.py`: token giữ-English `"LEXA"` → `"SARA"`.
+  * `tool/lang_ui_scan_exclusions.json`: đường dẫn file cũ → file mới (file cũ đã bị rename nên mục này thành mồ côi).
+  * `lib/core/language/generated_legacy_ui_fallbacks.dart`: 3 dòng đổi tay ('Hỏi Lexa…' ×2, 'LEXA') — file sinh, generator đang hỏng (xem `I18N-GEN-001`).
+- Bằng chứng: `grep -ri "lexa" lib/ tool/` = **0**; `grep -rn "Hỏi Sara"` thấy đủ bộ trong nguồn (`tool/legacy_ui_english_overrides.json` + `tool/priority_native_pack.json`).
+- Ghi chú: tab thứ 4 của màn YouTube nay hiện **SARA** ở mọi locale; tiếng Việt và tiếng Anh đều giữ nguyên chữ "SARA" (là tên riêng, không dịch).
+- **Lịch sử:**
+  - 2026-08-21 | created→done | agent `arena/01a0251e-in4up` | `451fea8d`; 7 file; 5 cổng xanh (priority pack 4793, kanban 288, readme stats 461.056, design_lint 0, JSON hợp lệ); không đụng tên nhánh/tên biến Dart vì `YtSaraChatTab` đã đúng từ `c781ba6f`.
+
+### I18N-GEN-001 — Generator legacy fallbacks hỏng: 1066 override lệch nguồn
+- Nguồn: phát hiện 2026-08-21 khi cần sinh lại `generated_legacy_ui_fallbacks.dart` cho `I18N-LEXA-001`.
+- Trạng thái: 🚫 blocked — chưa sửa; đã có đường vòng an toàn.
+- Triệu chứng: `python3 tool/generate_legacy_ui_fallbacks.py` →
+  `ValueError: 1066 reviewed overrides no longer match extracted presentation sources` (ví dụ: `' · {value0} giọng mẫu'`, `'"{value0}" lỗi: {value1}'`, `'"{value0}" đang rate-limit (429) — thử giảm tốc độ gọi'`).
+- Xác định **không phải do commit nào của đợt này**: tái hiện trên cây sạch tip 251e bằng `git stash`.
+- Vì sao không ai thấy: **không cổng CI nào chạy generator này**, và không có `--check` cho nó. Khác với `generate_priority_native_pack.py` (có `--check`, đang xanh 4793 entry).
+- Đường vòng đã dùng: sửa tay đúng các dòng cần thiết trong file sinh, **không nới guard, không hạ baseline, không xoá override** để "cho qua".
+- Việc cần làm (đề xuất, chờ owner): (a) rà 1066 mục lệch — nhiều khả năng là chuỗi đã đổi tên/đổi dấu nên nguồn trích không còn khớp; (b) tách một "stale baseline" có đếm như `tool/lang_rollout_floors.json` thay vì `raise` chặn hẳn; (c) thêm `--check` cho generator này vào `docs_stats_guard.yml` để lần sau lệch là CI báo.
+- **Lịch sử:**
+  - 2026-08-21 | created→blocked | agent `arena/01a0251e-in4up` | tái hiện trên cây sạch; dùng đường vòng sửa tay 3 dòng cho `I18N-LEXA-001`; không sửa generator trong đợt này vì ngoài phạm vi nhiệm vụ.

@@ -49,15 +49,26 @@ void main() {
     await tester.ensureVisible(find.byType(CheckboxListTile));
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+    await tester.tap(find.byType(FilledButton));
     await tester.runAsync(() async {
-      await tester.tap(find.byType(FilledButton));
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (provider.latestUndoableFormLinkReceipt == null &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       await Hive.box<String>('vocabulary_v2').flush();
     });
     await tester.pumpAndSettle();
     expect(base.surfaceForms, ['studied']);
     expect(provider.resolveSurfaceForm('studied'), same(surface));
+    await tester.tap(find.text('Hoàn tác đợt cuối'));
     await tester.runAsync(() async {
-      await tester.tap(find.text('Undo last batch'));
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (provider.latestUndoableFormLinkReceipt != null &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       await Hive.box<String>('vocabulary_v2').flush();
     });
     await tester.pumpAndSettle();

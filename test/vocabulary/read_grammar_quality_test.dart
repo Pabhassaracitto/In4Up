@@ -26,6 +26,7 @@ void main() {
       'studied': WordType.verb, 'stopped': WordType.verb,
       'running': WordType.verb, // registered root + double-consonant morphology
       'written': WordType.verb, 'went': WordType.verb,
+      'worked': WordType.verb, 'working': WordType.verb,
       'happily': WordType.adverb, 'carefully': WordType.adverb,
       'xyzzyed': WordType.unknown, 'xyzzyate': WordType.unknown,
       'xyzzyly': WordType.unknown, 'privaté': WordType.unknown,
@@ -132,6 +133,8 @@ void main() {
       expect(find.byType(Tooltip), findsNWidgets(GrammarCategory.values.length + 1));
       expect(find.text('Noun'), findsOneWidget);
       expect(find.text('N'), findsOneWidget);
+      await tester.ensureVisible(find.text('Noun'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Noun'));
       expect(toggled, GrammarCategory.noun);
       await tester.tap(find.byIcon(Icons.close));

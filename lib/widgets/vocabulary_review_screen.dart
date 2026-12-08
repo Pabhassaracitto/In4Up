@@ -23,24 +23,11 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
   int? _confirmed;
   int? _skipped;
   bool _failed = false;
-  late VocabularyProvider _provider;
 
   @override
   void initState() {
     super.initState();
-    _provider = context.read<VocabularyProvider>();
-    _provider.addListener(_handleProviderChanged);
     _refresh();
-  }
-
-  @override
-  void dispose() {
-    _provider.removeListener(_handleProviderChanged);
-    super.dispose();
-  }
-
-  void _handleProviderChanged() {
-    if (mounted && !_busy) setState(_refresh);
   }
 
   void _refresh() {
@@ -50,13 +37,15 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
     _selected.clear();
   }
 
-  Future<void> _apply({bool undo = false}) async {
+  Future<void> _apply({bool undo = false, FormLinkReceipt? receipt}) async {
     final provider = context.read<VocabularyProvider>();
     setState(() { _busy = true; _failed = false; });
     try {
       if (undo) {
-        final undone = await provider.undoFormLinks(_receipt!);
-        _skipped = _receipt!.count - undone;
+        final undoReceipt = receipt ?? _receipt;
+        if (undoReceipt == null) return;
+        final undone = await provider.undoFormLinks(undoReceipt);
+        _skipped = undoReceipt.count - undone;
         _confirmed = undone;
         _receipt = null;
       } else {
@@ -77,6 +66,8 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<VocabularyProvider>();
+    final receipt = _receipt ?? provider.latestUndoableFormLinkReceipt;
     final visible = _plan.where((p) =>
         '${p.surface} ${p.lemma} ${p.sourceMeaning} ${p.targetMeaning}'
             .toLowerCase().contains(_query.toLowerCase())).toList();
@@ -142,8 +133,9 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
       bottomNavigationBar: SafeArea(top: false, child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (_receipt != null)
-              TextButton(onPressed: _busy ? null : () => _apply(undo: true),
+            if (receipt != null)
+              TextButton(
+                  onPressed: _busy ? null : () => _apply(undo: true, receipt: receipt),
                   child: const Text('Hoàn tác đợt cuối')),
             FilledButton(
               onPressed: _busy || _selected.isEmpty ? null : _apply,

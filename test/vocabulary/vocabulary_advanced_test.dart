@@ -374,6 +374,10 @@ void main() {
       final base = word('base', 'study');
       provider.allWords.addAll([base, word('form', 'studied')]);
       final plan = VocabularyReconciliation.preview(provider.allWords);
+      await Hive.box<String>('vocabulary_v2').putAll({
+        for (final entry in provider.allWords)
+          entry.id: jsonEncode(entry.toJson()),
+      });
       await Hive.box<String>('vocabulary_v2').close();
       await expectLater(provider.confirmFormLinks(plan), throwsA(anything));
       expect(base.surfaceForms, isEmpty);

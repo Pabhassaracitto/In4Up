@@ -30,6 +30,9 @@ void main() {
   tearDown(() async {
     provider.dispose();
     await Hive.box<String>('vocabulary_v2').clear();
+    if (Hive.isBoxOpen('vocabulary_form_link_ops_v1')) {
+      await Hive.box<String>('vocabulary_form_link_ops_v1').clear();
+    }
   });
   testWidgets('review is opt-in, confirms and undoes on a small viewport', (tester) async {
     tester.view.physicalSize = const Size(360, 640);

@@ -4,6 +4,11 @@
 > T3/T7/T10 (serialization `ConceptNode` + quy tắc thêm trường + backup/sync ·
 > FSRS per-item learn_by_heart + xác nhận không đụng SM-2 · `rg altScripts` +
 > IPA/audio/script + license theo asset).
+>
+> **v3 (2026-12-08):** thêm **PHỤ LỤC C** — trả lời 2 câu cuối của hội đồng
+> v3.3 trước triển khai: (C1) chữ ký tạo/cập nhật `LearnByHeartItem`, field
+> bắt buộc, cách lưu ID; (C2) old-version đọc-rồi-ghi có loại bỏ field JSON lạ
+> không + biện pháp bảo vệ T3. Kèm xác nhận số ADR.
 
 > **Cách dùng:** file này là phụ lục **【A】bổ sung** cho
 > `PROMPT_COUNCIL_I4U_MINDMAP_ONTOLOGY.md`. Dán nguyên file vào handoff khi
@@ -410,5 +415,122 @@ là toàn bộ nơi ghi giá trị.
 
 ---
 
-*Ký: agent `arena/8f2d7daa-in4up` · bằng chứng đọc từ ngọn `251e` (`36ad6b4`+) ·
+---
+
+# PHỤ LỤC C — trả lời 2 câu cuối v3.3 (trước T3/T7)
+
+## C1. Chữ ký tạo/cập nhật `LearnByHeartItem` · field bắt buộc · cách lưu ID
+
+**Constructor** (`lib/features/learn_by_heart/models/learn_by_heart_item.dart:66–103`):
+
+```dart
+const LearnByHeartItem({
+  required this.id,                 // String
+  required this.title,
+  this.subtitle = '',
+  this.category = RecitationCategory.dhammapada,
+  required this.paliText,
+  required this.vietnameseText,
+  this.audioUrl,
+  this.ttsLanguage = 'vi',
+  this.sourceLang = 'pi',
+  this.targetLang = 'vi',
+  this.memorizeSide = MemorizeSide.target,   // enum {source, target} — "hướng ôn"
+  this.lineTimestamps = const [], this.chunkList = const [],
+  this.lineRepeatOverrides = const {}, this.keywords = const [],
+  this.shortMeaning = '', this.sourceAnchor, this.cabinSource,
+  this.contextSnapshot, this.lifeConnection = '', this.cueImageUrl,
+  this.reviewState = ReviewState.newItem,
+  this.fsrsParams = const FSRSParams(),
+  this.nextReviewDate,
+  this.consecutiveSuccesses = 0, this.totalReviews = 0,
+  this.totalAssessments = 0, this.lapseCount = 0, this.lastAssessmentDate,
+  required this.createdAt,
+  this.lastReviewedAt, this.updatedAt,
+  this.isFavorite = false, this.notes,
+  this.reviewHistory = const [],
+});
+```
+
+- **Bắt buộc đúng 5 field:** `id, title, paliText, vietnameseText, createdAt`
+  (mọi thứ còn lại có default — item FSRS "sạch" = `reviewState.newItem` +
+  `FSRSParams()` + `reviewHistory: []`). Với thẻ concept: `paliText`/
+  `vietnameseText` là 2 chuỗi bắt buộc nhưng **chấp nhận chuỗi rỗng** — T7 map
+  từ đích/gloss vào đây hoặc đặt tên field ngữ nghĩa trong `title`/`shortMeaning`.
+
+**Cách lưu ID:**
+
+- `id: String` — sinh **UUID v4** tại điểm tạo
+  (`item_editor_dialog.dart:141`: `id: widget.initialItem?.id ?? const Uuid().v4()`
+  — cùng kỷ luật `ConceptNode.id`).
+- Người tạo bên ngoài được phép truyền **ID ổn định suy từ nguồn**
+  (vd `cabin_study_bridge.dart:38–41`) kèm **dedupe-by-id**:
+  ```dart
+  for (final item in existing) { if (item.id == id) return item; }
+  return LearnByHeartItem(id: id, …);
+  ```
+  ⇒ đúng mẫu T7 cần cho khóa logic `(conceptId, targetLanguage, direction)`:
+  **lookup theo khóa trước khi tạo**, giữ nguyên id nếu đã có (idempotent).
+- ID nằm nguyên trong JSON (`toJson` ghi `'id': id` — `:278`) và là danh tính
+  khi thay thế trong provider.
+
+**API tạo/cập nhật** (`lib/features/learn_by_heart/controllers/learn_by_heart_provider.dart`):
+
+| Hàm | Dòng | Hành vi |
+|---|---|---|
+| `saveItem(LearnByHeartItem item)` | `:263` | **add-or-replace theo `item.id`** rồi `saveItems` — đường tạo + cập nhật chuẩn |
+| `startLearning(LearnByHeartItem item)` | `:249` | bắt đầu học 1 item |
+| `submitReview({…})` | `:192` | → `FSRSEngine.processReview` → `saveItem` |
+| `submitAssessment({…})` | `:214` | → `processAssessment` → `saveItem` |
+| `deleteItem(String id)` | `:280` | xoá + tombstone |
+| `copyWith({…})` | model `:164` | trả item MỚI đã đổi field (bất biến) |
+
+**Lưu trữ:** `LearnByHeartStorage.instance` — `SharedPreferences` string-list
+key **`learn_by_heart_items_v1`** (`saveItems(List<LearnByHeartItem>)` =
+**ghi cả danh sách** `jsonEncode(item.toJson())`, `learn_by_heart_storage.dart:91–94`);
+kèm `learn_by_heart_pending_v1` (hàng đợi sync), `learn_by_heart_tombstones_v1`
+(xoá), streak/stats keys. `toJson` round-trip đủ: `reviewState.name`,
+`fsrsParams.toJson()`, `reviewHistory` list, `nextReviewDate` ISO-8601.
+
+## C2. Old-version đọc-rồi-ghi `ConceptNode` có loại bỏ field JSON lạ? — **CÓ, chắc chắn**
+
+- `ConceptNode.fromJson` (`concept_node.dart:113–163`) **chỉ nhặt field biết**
+  (`id, gloss, domain, imageRef, relations, externalIds, createdAt, updatedAt`);
+  **không có unknown-key passthrough**. `toJson` (`:98–109`) chỉ phát field
+  của object.
+- ⇒ Chuỗi `fromJson → object → toJson` ở **BẤT KỲ phiên bản nào (kể cả hiện
+  tại)** sẽ **BỎ các key lạ**. Cụ thể rủi ro T3: phiên bản cũ tải node có
+  `causalLinks` (do bản mới ghi) rồi lưu lại qua `VocabularyProvider.saveConcept`
+  (`vocabulary_provider.dart:651` `jsonEncode(node.toJson())`) ⇒ **mất
+  `causalLinks` vĩnh viễn**. Cùng cơ chế với `WordEntry`/`LearnByHeartItem`
+  (cả 3 serializer đều rơi key lạ).
+
+**Biện pháp bảo vệ đề xuất (chốt trong T3, theo độ mạnh):**
+
+1. **`extras` passthrough (làm trước, cùng release với field mới đầu tiên):**
+   `fromJson` cất key không nhận vào `Map<String, dynamic> extras`; `toJson`
+   phát `extras` trước rồi đè field đã biết lên trên. Mọi phiên bản ≥ release
+   này **giữ nguyên field lạ** khi đọc–ghi. (Phiên bản cũ hơn vẫn strip —
+   không thể vá ngược; chấp nhận và ghi rõ.)
+2. **Bump box nếu field phải sống sót qua phiên bản cũ:** record chứa field
+   bắt-buộc-sống-để-qua-đêm nằm ở `concept_nodes_v2` — phiên bản cũ không mở
+   box này ⇒ không bao giờ ghi đè. Nặng hơn; chỉ dùng khi (1) chưa đủ.
+3. **Snapshot trước khi downgrade** (gắn đúng invariant D8: xuất trước khi
+   ghi đè/xóa): UI + ghi chú phát hành nói rõ *"phiên bản cũ có thể làm mất
+   field mới khi lưu — export snapshot trước khi đổi phiên bản"*.
+4. **DoD test cho T3:** fixture JSON **có key lạ** → read → write → key lạ còn
+   nguyên (sau khi có `extras`); + test mô phỏng "bản cũ đọc/sửa/ghi bản mới"
+   để bắt đúng kịch bản mất field.
+
+## Xác nhận số ADR (yêu cầu "kiểm tra lại số trước khi tạo")
+
+Tính đến ngọn `251e` = `c5c935c` (2026-12-08): `docs/adr/` vẫn tận cùng ở
+**0097 ×2 trùng** (`0097-around-me-…`, `0097-dictionary-db-index-…`) — **0098
+CHƯA ai lấy**. Tên đề xuất `0098-concept-map-extends-plan-043.md` của T1 hợp lệ
+**tại thời điểm này**; agent triển khai vẫn phải `ls docs/adr/ | tail` ngay
+trước khi tạo (nhịp đua số đã có thật).
+
+---
+
+*Ký: agent `arena/8f2d7daa-in4up` · bằng chứng đọc từ ngọn `251e` (`c5c935c`) ·
 mọi dòng có thể tái kiểm bằng `rg`/`git show`.*

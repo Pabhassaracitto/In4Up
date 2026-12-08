@@ -95,8 +95,47 @@ PY
   fi
 done
 
+# ---------------------------------------------------------------------------
+# Cổng thứ hai (SIGN-KEY-001, owner 2026-08-21): APK phải ký bằng KEY RELEASE,
+# KHÔNG được là chữ ký DEBUG.
+#
+# Vì sao cần: bước trên chỉ hỏi "có chữ ký chưa". APK ký debug keystore VẪN
+# "đã ký" và VẪN cài được trên máy trống — nên lọt qua. Nhưng Android coi mỗi
+# chữ ký là một "identity" riêng: cài APK ký DEBUG đè lên bản ký RELEASE (hoặc
+# ngược lại) sẽ báo "App not installed" / lỗi gói, buộc người dùng GỠ app cũ.
+# Đó đúng là triệu chứng owner gặp khi trộn bản GitHub Actions với bản build
+# local (local không có android/key.properties ⇒ Gradle fallback ký debug).
+#
+# Cách kiểm: `apksigner verify --print-certs` → nếu cert DN chứa "Android Debug"
+# hoặc CN là "Android Debug" ⇒ ĐỎ. Không có apksigner thì BỎ QUA (chỉ cảnh báo),
+# vì thà không kiểm còn hơn chặn nhầm build hợp lệ.
+# ---------------------------------------------------------------------------
+for apk in "$@"; do
+  [ -f "$apk" ] || continue
+  signer="$(find_apksigner || true)"
+  if [ -z "$signer" ]; then
+    echo "::warning::[in4up-sign] Không có apksigner ⇒ bỏ qua kiểm 'chữ ký debug' cho $(basename "$apk")."
+    continue
+  fi
+  certs="$("$signer" verify --print-certs "$apk" 2>/dev/null || true)"
+  if [ -z "$certs" ]; then
+    echo "::warning::[in4up-sign] apksigner không đọc được cert của $(basename "$apk") ⇒ bỏ qua kiểm debug."
+    continue
+  fi
+  if printf '%s' "$certs" | grep -qi "Android Debug"; then
+    echo "::error::[in4up-sign] $(basename "$apk") ký bằng **DEBUG KEYSTORE**, không phải key phát hành."
+    echo "   Hậu quả: người dùng đã cài bản ký key thật sẽ KHÔNG update đè được — phải gỡ app cũ."
+    printf '%s\n' "$certs" | sed 's/^/     /'
+    echo "   Cách sửa: đặt file android/key.properties + file .jks (xem android/key.properties.example),"
+    echo "   rồi build lại. Trên CI: kiểm 4 secret ANDROID_KEYSTORE_BASE64/_PASSWORD/_KEY_ALIAS/_KEY_PASSWORD."
+    fail=1
+  else
+    echo "✅ $(basename "$apk"): ký bằng key KHÔNG phải debug."
+  fi
+done
+
 if [ "$fail" -ne 0 ]; then
-  echo "::error::[in4up-sign] Có APK chưa ký. Kiểm tra android/app/build.gradle.kts (signingConfig) và bước 'Prepare Android release signing'."
+  echo "::error::[in4up-sign] Có APK chưa ký hoặc ký bằng debug key. Kiểm tra android/app/build.gradle.kts (signingConfig) và bước 'Prepare Android release signing'."
   exit 1
 fi
-echo "[in4up-sign] Tất cả $# APK đều đã ký."
+echo "[in4up-sign] Tất cả $# APK đều đã ký bằng key hợp lệ."

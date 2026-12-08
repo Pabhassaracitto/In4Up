@@ -312,3 +312,83 @@ này: `main` sẽ lệch rất xa 251e phần lớn thời gian, và mỗi lần
 một lần "big bang" — chính là kiểu lệch 2.221 commit đã gây ra vấn đề trước đây.
 Fast-forward + cổng ngưỡng giữ `main` **luôn gần 251e** và **luôn gần bản đã
 build** cùng lúc. Đó là lý do chọn cách này.
+
+---
+
+## 10. Khi nào build release thẳng, khi nào phải beta
+
+Câu hỏi owner: *"trường hợp nào build release thẳng bản mới, chừng nào phải chạy beta?"*
+
+### 10.1 Quy tắc một câu
+
+> **Chạm vào thứ người dùng CẢM NHẬN ĐƯỢC ⇒ beta. Chỉ sửa chữ/nhãn/tài liệu ⇒
+> release thẳng.**
+
+### 10.2 Bảng quyết định
+
+| Loại thay đổi trong vòng này | Ví dụ thật | Làm gì |
+|---|---|---|
+| **Bản cài / native / đóng gói** | thêm `.so`, `.dll`, model, sửa `build.gradle.kts`, `pubspec` dependency, R8/proguard | **BẮT BUỘC beta** — `App Analyze` không thấy gì cả |
+| **Hành vi người dùng** | từ loại, chú giải, màu, IPA, TTS, đọc PDF, Cabin | **beta** nếu đổi nhiều chỗ; release thẳng được nếu 1–2 `fix` nhỏ, đã có test pin |
+| **Dữ liệu / migration khoá lưu** | đổi key setting, schema SRS, định dạng file | **BẮT BUỘC beta** — sai là mất dữ liệu người dùng |
+| **Quyền / đăng nhập / OAuth** | Keystore SHA-1, Firebase, web login | **BẮT BUỘC beta** — lỗi chỉ lộ trên máy thật có tài khoản thật |
+| **Chỉ docs / nhãn chữ / comment** | KANBAN, ADR, README, chuỗi ARB | **release thẳng** — nhưng phải khác `versionCode` để cài đè được |
+| **Đúng 1 lỗi P0 đã tái hiện được** | app văng, không mở được | **release thẳng** (PATCH), nhưng cài thử ngay sau khi build |
+
+### 10.3 Vì sao không thể "release thẳng" cho mọi thứ
+
+`main` đi trước bản đóng gói tối đa **4 commit** (cổng `main_guard` §9). Vượt
+ngưỡng là CI đỏ. Vậy mỗi vòng 4 commit bạn **buộc** phải tag một bản — và bản
+đó nên là **beta** trước, chứ không phải `Latest` cho người dùng.
+
+### 10.4 Quy trình beta (đã có sẵn trigger)
+
+```bash
+# 1. Đóng băng đúng commit muốn kiểm
+git tag -a 1.38.0-Beta <sha> -m "beta: kiểm 4 nền tảng"
+git push origin 1.38.0-Beta
+# 2. build_final_complete tự chạy Android/iOS/Windows/Linux
+# 3. Cài 1 bản lên máy thật, bấm thử
+# 4. Xong mới: bump version + tag 1.38.0 + release Latest
+```
+
+Tag beta **không** chiếm chỗ `Latest` nên người dùng không thấy.
+
+### 10.5 Kiểm chữ ký — chuyện owner gặp "phải xoá app cũ"
+
+Triệu chứng: cài bản GitHub Actions trước, sau đó cài bản build **local** bằng
+`flutter build apk --release --flavor stable` ⇒ **"App not installed"** / lỗi gói
+⇒ buộc phải gỡ app cũ.
+
+Nguyên nhân đã tìm ra, **không phải lỗi ngẫu nhiên**:
+
+| Nguồn build | Khoá ký | Cài đè lên nhau? |
+|---|---|---|
+| GitHub Actions **có** 4 secret | **RELEASE keystore** | ✅ được |
+| GitHub Actions **thiếu** secret | debug keystore (chỉ warning) | ❌ phải gỡ |
+| **Build local** không có `android/key.properties` | **debug keystore** | ❌ phải gỡ |
+
+`android/app/build.gradle.kts` đã tự in cảnh báo đúng câu này:
+> `WARNING release: KHÔNG có android/key.properties → ký bằng DEBUG keystore.
+> APK cài được nhưng KHÔNG update đè được bản ký khác key (phải gỡ bản cũ).`
+
+**Cách sửa (làm 1 lần, dùng mãi):** build local luôn ký bằng **cùng khoá với CI**.
+
+```bash
+# Lấy keystore từ GitHub Secrets về máy (1 lần)
+# Secrets → ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#           ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/in4up-release.jks
+cp android/key.properties.example android/key.properties
+# rồi điền storeFile / storePassword / keyAlias / keyPassword
+flutter build apk --release --flavor stable --target-platform android-arm64
+# Kiểm: log PHẢI in "[in4up-sign] release: ký bằng keystore RELEASE"
+```
+
+⚠️ `android/key.properties` và `*.jks` **không được commit** (đã có trong
+`.gitignore`). Mất keystore = **không bao giờ update đè được người dùng cũ** ⇒
+sao lưu riêng.
+
+**Cổng mới (SIGN-KEY-001):** `scripts/ci/android_verify_apk_signed.sh` nay
+**chặn cả chữ ký DEBUG**, không chỉ chặn APK unsigned. Trước đây APK ký debug
+lọt qua vì nó "vẫn đã ký". Từ nay CI đỏ nếu APK không phải key phát hành.

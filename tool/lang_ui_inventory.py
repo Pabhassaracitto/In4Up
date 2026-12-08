@@ -747,7 +747,7 @@ ENGLISH_STOPWORDS = {
     "Video",
     "Audio",
     "Captions",
-    "LEXA",
+    "SARA",
     "AB Loop",
     "A",
     "B",

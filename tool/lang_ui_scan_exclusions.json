@@ -229,7 +229,7 @@
     "features/youtube/yt_player_screen.dart": [
       "YtSync"
     ],
-    "features/youtube/widgets/yt_lexa_chat_tab.dart": [
+    "features/youtube/widgets/yt_sara_chat_tab.dart": [
       "The user is watching this YouTube video:",
       "You are Sara, the language-learning assistant inside the In4Up app."
     ],

@@ -295,7 +295,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
     super.initState();
     // IN4-77: thêm tab 3 "TẢI" (audio + caption + lịch sử) — tích hợp
     // các tính năng của giao diện tầng 2 vào ngay màn player.
-    // YT-LR-002 (IN4-87): thêm tab 4 "LEXA" (AI chat bám ngữ cảnh video).
+    // YT-LR-002 (IN4-87): thêm tab 4 "SARA" (AI chat bám ngữ cảnh video).
     _tabCtrl = TabController(length: 4, vsync: this);
     // YT-AUDIT-10 (IN4-102): vừa chuyển sang tab VĂN BẢN ⇒ cuộn ngay tới
     // dòng đang phát (nếu không người dùng phải tự kéo từ đầu danh sách).
@@ -2321,7 +2321,7 @@ class _YtPlayerScreenState extends State<_EmbeddedYtPlayerScreen>
                 Tab(text: context.uiText('VĂN BẢN')),
                 Tab(text: context.uiText('TỪ')),
                 Tab(text: context.uiText('TẢI')),
-                Tab(text: context.uiText('LEXA')),
+                Tab(text: context.uiText('SARA')),
               ],
             ),
           ),

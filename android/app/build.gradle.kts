@@ -242,6 +242,9 @@ dependencies {
     // ADR-0075: bundled models, matched to text_recognition 0.16.0.
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    // CABIN-BG-RESUME-001 P2 — dịch NATIVE on-device cho thu ngầm
+    // (CabinNativeTranslate.kt đọc khi Dart chết; model tải 1 lần qua GMS).
+    implementation("com.google.mlkit:translate:17.0.3")
     // :vieneu dựng libvieneu_tts.so + libaudiocpp.so. Khai báo dependency để AGP
     // đóng gói thư viện native của module vào APK (kiểm bằng
     // .github/workflows/vieneu_engine_build.yml).

@@ -196,6 +196,12 @@ class CabinSystemAudioService : Service() {
 
     /** Bong bóng caption có đang bật trước khi Dart chết không. */
     private var overlayVisible = false
+
+    /** P3 — TTS native đọc bản dịch; null khi tắt dubbing hoặc không có giọng. */
+    @Volatile private var headlessTts: CabinNativeTts? = null
+
+    /** P3 — TTS đang đọc ⇒ service ghi IM LẶNG vào WAV + bỏ qua ASR (feedback). */
+    @Volatile private var headlessTtsSpeaking = false
     private val overlay = CabinCaptionOverlay(this)
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -329,10 +335,18 @@ class CabinSystemAudioService : Service() {
                             main.post { stopSelf() }
                             return
                         }
-                        sink.write(buffer, count)
-                        // P1-lite — STT native trên luồng đọc (worker thread):
-                        // decode nhanh hơn realtime ⇒ không cần thread riêng.
-                        try { headlessAsr?.feed(buffer, count) } catch (_: Exception) {}
+                        if (headlessTtsSpeaking) {
+                            // P3 — app đang TTS native: ghi IM LẶNG vào WAV
+                            // (giữ nguyên độ dài/offset khớp journal) + KHÔNG
+                            // feed ASR — chống feedback tiếng app tự đọc,
+                            // khớp gateCabinSystemPcm(mute:) của đường live.
+                            sink.write(ByteArray(count), count)
+                        } else {
+                            sink.write(buffer, count)
+                            // P1-lite — STT native trên luồng đọc (worker):
+                            // decode nhanh hơn realtime ⇒ không cần thread riêng.
+                            try { headlessAsr?.feed(buffer, count) } catch (_: Exception) {}
+                        }
                         // Cửa sổ hồi sinh phải luôn "mới" khi thu ngầm dài:
                         // đánh dấu lại mỗi ~30 giây audio (960 kB @32 kB/s).
                         if (sink.dataBytes > headlessMarkBytes) {
@@ -457,6 +471,9 @@ class CabinSystemAudioService : Service() {
         try { headlessAsr?.close() } catch (_: Exception) {}
         headlessAsr = null
         headlessAsrLoading = false
+        try { headlessTts?.shutdown() } catch (_: Exception) {}
+        headlessTts = null
+        headlessTtsSpeaking = false
         try { headlessSink?.close() } catch (_: Exception) {}
         headlessSink = null
         try { overlay.hide() } catch (_: Exception) {}
@@ -493,12 +510,61 @@ class CabinSystemAudioService : Service() {
             sink.file.nameWithoutExtension + ".jsonl")
         headlessAsrLoading = true
         Thread({
-            val asr = CabinHeadlessAsr.fromConfigFile(filesDir, journal) { text ->
-                main.post { if (overlayVisible) overlay.setCaption(text) }
+            // P2 — dịch native ML Kit (nguồn→đích theo config); null = trùng
+            // ngôn ngữ / thiếu GMS / không hỗ trợ ⇒ caption chỉ nguồn.
+            val config = CabinHeadlessAsr.readHeadlessConfig(filesDir)
+            val sourceLang = config?.optString("language", "vi") ?: "vi"
+            val targetLang = config?.optString("targetLang", "en") ?: "en"
+            val translator = CabinNativeTranslate.create(sourceLang, targetLang)
+            translator?.ensureModel()
+            // P3 — TTS native CHỈ khi user bật dubbing (đọc bản dịch). Khởi
+            // tạo trên MAIN thread (TextToSpeech bind vào Looper) qua latch.
+            val wantTts = config?.optBoolean("tts", false) ?: false
+            val tts = if (wantTts) awaitNativeTts(targetLang) else null
+            headlessTts = tts
+            val asr = CabinHeadlessAsr.fromConfigFile(
+                filesDir, journal,
+                onPartial = { text ->
+                    main.post { if (overlayVisible) overlay.setCaption(text) }
+                },
+                onPair = { source, target ->
+                    main.post {
+                        if (overlayVisible) {
+                            overlay.setCaption(
+                                if (target.isBlank()) source else "$source\n$target")
+                        }
+                    }
+                },
+                translator = translator,
+                tts = tts,
+            )
+            if (asr == null) {
+                // Không có model STT: dịch/TTS cũng không có đầu vào — dọn.
+                translator?.close()
+                tts?.shutdown()
+                headlessTts = null
             }
             headlessAsr = asr
             headlessAsrLoading = false
         }, "cabin-headless-asr-init").start()
+    }
+
+    /** P3 — khởi tạo TextToSpeech trên main thread, worker chờ tối đa 2s. */
+    private fun awaitNativeTts(languageTag: String): CabinNativeTts? {
+        val holder = arrayOfNulls<CabinNativeTts>(1)
+        val latch = java.util.concurrent.CountDownLatch(1)
+        main.post {
+            holder[0] = try {
+                CabinNativeTts(this, languageTag) { speaking ->
+                    headlessTtsSpeaking = speaking
+                }
+            } catch (_: Throwable) { null }
+            latch.countDown()
+        }
+        try { latch.await(2, java.util.concurrent.TimeUnit.SECONDS) } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        return holder[0]
     }
 
     /**
@@ -547,6 +613,9 @@ class CabinSystemAudioService : Service() {
         overlay.hide()
         try { headlessAsr?.close() } catch (_: Exception) {}
         headlessAsr = null
+        try { headlessTts?.shutdown() } catch (_: Exception) {}
+        headlessTts = null
+        headlessTtsSpeaking = false
         try { record?.stop() } catch (_: Exception) {}
         try { worker?.join(1000) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         try { record?.release() } catch (_: Exception) {}

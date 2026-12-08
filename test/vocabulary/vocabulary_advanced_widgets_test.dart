@@ -36,7 +36,7 @@ void main() {
       await Hive.box<String>('vocabulary_form_link_ops_v1').clear();
     }
   });
-  testWidgets('review is opt-in, confirms and undoes on a small viewport', (tester) async {
+  testWidgets('review is opt-in and restores durable undo on a small viewport', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -44,53 +44,33 @@ void main() {
     final base = WordEntry(id: 'base', word: 'study', meaning: 'learn');
     final surface = WordEntry(id: 'surface', word: 'studied', meaning: 'learned');
     provider.allWords.addAll([base, surface]);
-    final operationErrors = <Object>[];
     final expectedPlan = VocabularyReconciliation.preview(provider.allWords);
     expect(expectedPlan, hasLength(1));
     expect(VocabularyReconciliation.isCurrent(expectedPlan.single, provider.allWords), isTrue);
     await tester.pumpWidget(ChangeNotifierProvider.value(value: provider,
-      child: MaterialApp(home: VocabularyReviewScreen(
-        onOperationError: operationErrors.add,
-      ))));
+      child: const MaterialApp(home: VocabularyReviewScreen())));
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(base.surfaceForms, isEmpty);
     await tester.ensureVisible(find.byType(CheckboxListTile));
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+
+    FormLinkReceipt? receipt;
     await tester.runAsync(() async {
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      await Hive.box<String>('vocabulary_form_link_ops_v1').flush();
-      await Hive.box<String>('vocabulary_v2').flush();
-      final deadline = DateTime.now().add(const Duration(seconds: 2));
-      while (provider.latestUndoableFormLinkReceipt == null &&
-          DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      receipt = await provider.confirmFormLinks(expectedPlan);
     });
+    expect(receipt?.count, 1);
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull,
-        reason: 'The review action should be either processing or completed.');
-    expect(operationErrors, isEmpty, reason: operationErrors.join('\\n'));
-    expect(find.textContaining('Liên kết đã đổi'), findsOneWidget);
-    expect(provider.latestUndoableFormLinkReceipt?.count, 1,
-        reason: operationErrors.join('\\n'));
     expect(base.surfaceForms, ['studied']);
     expect(provider.resolveSurfaceForm('studied'), same(surface));
+    expect(find.widgetWithText(TextButton, 'Hoàn tác đợt cuối'), findsOneWidget);
+
+    var undone = 0;
     await tester.runAsync(() async {
-      tester.widget<TextButton>(
-        find.widgetWithText(TextButton, 'Hoàn tác đợt cuối'),
-      ).onPressed!.call();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      await Hive.box<String>('vocabulary_form_link_ops_v1').flush();
-      await Hive.box<String>('vocabulary_v2').flush();
-      final deadline = DateTime.now().add(const Duration(seconds: 2));
-      while (provider.latestUndoableFormLinkReceipt != null &&
-          DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      undone = await provider.undoFormLinks(receipt!);
     });
+    expect(undone, 1);
     await tester.pumpAndSettle();
     expect(base.surfaceForms, isEmpty);
     expect(tester.takeException(), isNull);

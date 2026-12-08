@@ -64,15 +64,28 @@ class _DictManagerScreenState extends State<DictManagerScreen>
   }
 
   Future<void> _loadDicts() async {
-    await DictionaryService.instance.ensureInitialized();
-    // Cập nhật trạng thái nguồn của từ điển LINK (user có thể đã xoá/di
-    // chuyển thư mục gốc) — vẫn giữ entry vì index SQLite còn tra được.
-    final refreshed = await DictionaryService.instance.refreshLinkedSources();
-    if (!mounted) return;
-    setState(() {
-      _dicts = refreshed;
-      _isLoading = false;
-    });
+    try {
+      // Bản gốc/DB của một bộ kẹt I/O không được giữ màn hình quay vô hạn.
+      await DictionaryService.instance
+          .ensureInitialized()
+          .timeout(const Duration(seconds: 10));
+      // Cập nhật trạng thái nguồn của từ điển LINK (user có thể đã xoá/di
+      // chuyển thư mục gốc) — vẫn giữ entry vì index SQLite còn tra được.
+      final refreshed = await DictionaryService.instance
+          .refreshLinkedSources()
+          .timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      setState(() {
+        _dicts = refreshed;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _dicts = DictionaryService.instance.dictionaries;
+        _isLoading = false;
+      });
+    }
   }
 
   /// Hỏi chế độ dùng từ điển — BẮT BUỘC user chọn rõ trước mỗi lần import.

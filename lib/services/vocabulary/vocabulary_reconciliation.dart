@@ -20,7 +20,8 @@ class FormLinkProposal {
   /// Review progress and source evidence are NOT a reason to rewrite identity.
   static String stamp(WordEntry entry) => jsonEncode([
     entry.word, entry.meaning, entry.languages, entry.partOfSpeech,
-    entry.senseLabel, entry.expressionId, entry.vocabType.name, entry.surfaceForms,
+    entry.senseLabel, entry.expressionId, entry.phraseKind, entry.vocabType.name,
+    entry.surfaceForms,
   ]);
 }
 
@@ -71,13 +72,97 @@ abstract final class VocabularyReconciliation {
           p.targetStamp == proposal.targetStamp);
 }
 
-/// Only the aliases this operation actually added; safe to undo once or later.
+/// Journal item for one target entry. It records deltas and fingerprints only;
+/// never a WordEntry snapshot or review history.
+class FormLinkOperationItem {
+  FormLinkOperationItem({
+    required this.targetId,
+    required List<String> forms,
+    required this.beforeStamp,
+    required this.afterStamp,
+    this.state = 'pending',
+  }) : forms = List<String>.unmodifiable(forms);
+
+  final String targetId;
+  final List<String> forms;
+  final String beforeStamp;
+  final String afterStamp;
+  String state;
+
+  Map<String, dynamic> toJson() => {
+        'targetId': targetId,
+        'forms': forms,
+        'beforeStamp': beforeStamp,
+        'afterStamp': afterStamp,
+        'state': state,
+      };
+
+  factory FormLinkOperationItem.fromJson(Map<String, dynamic> json) =>
+      FormLinkOperationItem(
+        targetId: json['targetId'] as String? ?? '',
+        forms: (json['forms'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
+        beforeStamp: json['beforeStamp'] as String? ?? '',
+        afterStamp: json['afterStamp'] as String? ?? '',
+        state: json['state'] as String? ?? 'pending',
+      );
+}
+
+/// Durable local operation intent and state. States are applying/applied/
+/// undoing/undone/partial; each target item advances independently.
+class FormLinkOperation {
+  FormLinkOperation({
+    required this.id,
+    required this.createdAt,
+    required this.targets,
+    this.state = 'applying',
+  });
+
+  final String id;
+  final DateTime createdAt;
+  final List<FormLinkOperationItem> targets;
+  String state;
+
+  bool get hasAppliedTargets => targets.any((item) => item.state == 'applied');
+  bool get isUndoable => hasAppliedTargets && state != 'undone';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'createdAt': createdAt.toIso8601String(),
+        'state': state,
+        'targets': targets.map((item) => item.toJson()).toList(),
+      };
+
+  factory FormLinkOperation.fromJson(Map<String, dynamic> json) =>
+      FormLinkOperation(
+        id: json['id'] as String? ?? '',
+        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+        state: json['state'] as String? ?? 'applying',
+        targets: (json['targets'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map((item) => FormLinkOperationItem.fromJson(
+                  Map<String, dynamic>.from(item),
+                ))
+            .toList(),
+      );
+}
+
+/// Receipt points to durable intent and lists only aliases actually applied.
+/// It remains usable after process restart; it never contains score snapshots.
 class FormLinkReceipt {
-  FormLinkReceipt(Map<String, List<String>> added, Map<String, String> afterStamps)
-      : added = Map.unmodifiable(added.map((id, forms) =>
+  FormLinkReceipt({
+    required this.operationId,
+    required Map<String, List<String>> added,
+    required Map<String, String> afterStamps,
+  })  : added = Map.unmodifiable(added.map((id, forms) =>
             MapEntry(id, List<String>.unmodifiable(forms)))),
         afterStamps = Map.unmodifiable(afterStamps);
+
+  final String operationId;
   final Map<String, List<String>> added;
   final Map<String, String> afterStamps;
+
   int get count => added.values.fold(0, (sum, forms) => sum + forms.length);
 }

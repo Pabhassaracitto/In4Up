@@ -31,18 +31,21 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
   }
 
   void _refresh() {
-    _plan = VocabularyReconciliation.preview(
-        context.read<VocabularyProvider>().allWords);
+    final provider = context.read<VocabularyProvider>();
+    _plan = VocabularyReconciliation.preview(provider.allWords);
+    _receipt = provider.latestUndoableFormLinkReceipt;
     _selected.clear();
   }
 
-  Future<void> _apply({bool undo = false}) async {
+  Future<void> _apply({bool undo = false, FormLinkReceipt? receipt}) async {
     final provider = context.read<VocabularyProvider>();
     setState(() { _busy = true; _failed = false; });
     try {
       if (undo) {
-        final undone = await provider.undoFormLinks(_receipt!);
-        _skipped = _receipt!.count - undone;
+        final undoReceipt = receipt ?? _receipt;
+        if (undoReceipt == null) return;
+        final undone = await provider.undoFormLinks(undoReceipt);
+        _skipped = undoReceipt.count - undone;
         _confirmed = undone;
         _receipt = null;
       } else {
@@ -63,6 +66,8 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<VocabularyProvider>();
+    final receipt = provider.latestUndoableFormLinkReceipt ?? _receipt;
     final visible = _plan.where((p) =>
         '${p.surface} ${p.lemma} ${p.sourceMeaning} ${p.targetMeaning}'
             .toLowerCase().contains(_query.toLowerCase())).toList();
@@ -128,8 +133,9 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
       bottomNavigationBar: SafeArea(top: false, child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (_receipt != null)
-              TextButton(onPressed: _busy ? null : () => _apply(undo: true),
+            if (receipt != null)
+              TextButton(
+                  onPressed: _busy ? null : () => _apply(undo: true, receipt: receipt),
                   child: const Text('Hoàn tác đợt cuối')),
             FilledButton(
               onPressed: _busy || _selected.isEmpty ? null : _apply,

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../models/word_analysis.dart';
 import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
+import '../../../models/vocabulary_type.dart';
 import '../../../screens/read_mode/sheets/read_selection_sheets.dart';
 import '../../../widgets/unified_knowledge_sheet.dart';
 import '../../../widgets/vocab_entry_meta.dart';
@@ -34,6 +35,7 @@ class WebWordTapSheet extends StatelessWidget {
     String? existingMeaning,
     String? existingPhonetic,
     String? existingExample,
+    VocabularyType? existingType,
   ) async {
     final sourceContext = controller.suggestedExampleForWord();
     final details = await VocabQuickSaveSheet.show(
@@ -49,6 +51,7 @@ class WebWordTapSheet extends StatelessWidget {
           ? existingExample!.trim()
           : analyzed?.example ?? sourceContext,
       sourceContext: sourceContext,
+      initialType: existingType,
     );
     if (details == null || !context.mounted) return;
 
@@ -60,6 +63,9 @@ class WebWordTapSheet extends StatelessWidget {
       phoneticOverride: details.phonetic,
       exampleOverride: details.example,
       canonicalText: details.canonicalText,
+      forceType: details.type,
+      applyTypeToExisting: details.applyTypeToExisting,
+      forceIndependent: details.type != VocabularyType.word,
     );
     final message = context.uiText(added
         ? '📚 Đã thêm "$cleanWord" vào WordList'
@@ -552,6 +558,7 @@ class WebWordTapSheet extends StatelessWidget {
                 existing?.meaning,
                 existing?.phonetic,
                 existing?.example,
+                existing?.vocabType,
               ),
               icon: const Icon(Icons.edit_note, size: 17),
               label: Text(context.uiText(existing == null

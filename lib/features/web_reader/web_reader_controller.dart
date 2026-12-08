@@ -853,6 +853,9 @@ class WebReaderController extends ChangeNotifier {
     String? phoneticOverride,
     String? exampleOverride,
     String? canonicalText,
+    VocabularyType? forceType,
+    bool applyTypeToExisting = false,
+    bool forceIndependent = false,
   }) {
     final clean = word.trim().toLowerCase();
     if (clean.isEmpty || clean.length < 2) return false;
@@ -872,6 +875,9 @@ class WebReaderController extends ChangeNotifier {
       meaning: meaningOverride ?? analyzed?.meaning ?? '',
       phonetic: phoneticOverride ?? analyzed?.phonetic,
       example: example,
+      forceType: forceType,
+      applyTypeToExisting: applyTypeToExisting,
+      forceIndependent: forceIndependent,
       context: _buildCurrentWebContext(
         contextText,
         anchorText: (_tappedWordRaw ?? clean).trim(),

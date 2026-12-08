@@ -1,5 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/providers/vocabulary_provider.dart';
+import 'package:in4up/models/vocabulary_type.dart';
 import 'package:in4up/widgets/vocab_quick_save_sheet.dart';
 import 'package:provider/provider.dart';
 
@@ -39,11 +40,14 @@ class _CabinVocabActionState extends State<CabinVocabAction> {
         example: existing?.example ?? widget.entry.sourceText,
         sourceContext: widget.entry.sourceText,
         language: capture.language,
+        initialType: existing?.vocabType,
       );
       if (details == null || !mounted) return;
       const CabinVocabBridge().save(provider: provider, capture: capture,
           meaning: details.meaning, phonetic: details.phonetic, example: details.example,
-          canonicalText: details.canonicalText);
+          canonicalText: details.canonicalText, forceType: details.type,
+          applyTypeToExisting: details.applyTypeToExisting,
+          forceIndependent: details.type != VocabularyType.word);
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.uiText('Đã lưu từ/cụm từ kèm nguồn Cabin.'))));
     } catch (_) {

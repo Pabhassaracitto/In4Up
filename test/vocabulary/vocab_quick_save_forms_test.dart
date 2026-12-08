@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
+import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/widgets/vocab_quick_save_sheet.dart';
 
 void main() {
   testWidgets('lemma is opt-in, IPA is cleared on change, source example survives', (tester) async {
     VocabQuickSaveData? saved;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: Builder(builder: (context) =>
       TextButton(onPressed: () async {
         saved = await VocabQuickSaveSheet.show(context, word: 'studied',
             meaning: 'source definition', phonetic: '/studied/',
@@ -29,9 +33,13 @@ void main() {
   });
 
   testWidgets('empty canonical text disables save and keep-separate restores source', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: VocabQuickSaveSheet(
-      word: 'studied', phonetic: '/source/', sourceContext: 'They studied.',
-    ))));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const Scaffold(body: VocabQuickSaveSheet(
+        word: 'studied', phonetic: '/source/', sourceContext: 'They studied.',
+      )),
+    ));
     final canonical = find.byType(TextField).first;
     final controller = tester.widget<TextField>(canonical).controller!;
     await tester.enterText(canonical, '');

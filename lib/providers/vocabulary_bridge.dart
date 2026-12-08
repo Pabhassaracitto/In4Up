@@ -118,6 +118,8 @@ class VocabularyBridge {
     String language = 'en',
     String? topic,
     String? canonicalText,
+    bool applyTypeToExisting = false,
+    bool forceIndependent = false,
   }) {
     final inst = _instance;
     if (inst == null) {
@@ -139,6 +141,8 @@ class VocabularyBridge {
       context: context,
       language: language,
       topic: topic,
+      applyTypeToExisting: applyTypeToExisting,
+      forceIndependent: forceIndependent,
     );
 
     final normalizedExample = example?.trim() ?? '';

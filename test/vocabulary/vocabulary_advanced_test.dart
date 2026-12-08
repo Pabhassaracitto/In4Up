@@ -153,6 +153,9 @@ void main() {
     tearDown(() async {
       provider.dispose();
       await Hive.box<String>('vocabulary_v2').clear();
+      if (Hive.isBoxOpen('vocabulary_form_link_ops_v1')) {
+        await Hive.box<String>('vocabulary_form_link_ops_v1').clear();
+      }
     });
     test('confirm + reload + undo keeps IDs, evidence and all skill histories', () async {
       final base = word('base', 'study')..surfaceForms.add('studies');
@@ -234,14 +237,156 @@ void main() {
       await expectLater(provider.createSeparateSense(original.id,
         senseLabel: '', meaning: 'missing'), throwsArgumentError);
     });
+    test('undo receipt survives provider restart and duplicate undo is a no-op', () async {
+      final base = word('base', 'study')..understand = .3;
+      final form = word('form', 'studied');
+      provider.allWords.addAll([base, form]);
+      final receipt = await provider.confirmFormLinks(
+        VocabularyReconciliation.preview(provider.allWords),
+      );
+      expect(receipt.count, 1);
+      await Hive.box<String>('vocabulary_v2').flush();
+
+      final restarted = VocabularyProvider();
+      await restarted.loadData();
+      final durableReceipt = restarted.latestUndoableFormLinkReceipt;
+      expect(durableReceipt, isNotNull);
+      expect(durableReceipt!.operationId, receipt.operationId);
+      final restartedBase = restarted.findById('base')!;
+      expect(restartedBase.surfaceForms, ['studied']);
+      restarted.reviewWordSkill('base', Skill.read, 5);
+      expect(await restarted.undoFormLinks(durableReceipt), 1);
+      expect(await restarted.undoFormLinks(durableReceipt), 0);
+      expect(restartedBase.surfaceForms, isEmpty);
+      expect(restartedBase.understand, .3);
+      expect(restartedBase.readData.totalReviews, 1);
+      restarted.dispose();
+    });
+    test('startup resumes an entry write that landed before journal acknowledgement', () async {
+      final target = word('target', 'study');
+      final before = FormLinkProposal.stamp(target);
+      target.surfaceForms.add('studied');
+      final after = FormLinkProposal.stamp(target);
+      provider.allWords.add(target);
+      await Hive.box<String>('vocabulary_v2').put(target.id, jsonEncode(target.toJson()));
+      final operation = FormLinkOperation(
+        id: 'crash-apply',
+        createdAt: DateTime.now(),
+        state: 'applying',
+        targets: [FormLinkOperationItem(
+          targetId: target.id,
+          forms: const ['studied'],
+          beforeStamp: before,
+          afterStamp: after,
+        )],
+      );
+      if (!Hive.isBoxOpen('vocabulary_form_link_ops_v1')) {
+        await Hive.openBox<String>('vocabulary_form_link_ops_v1');
+      }
+      await Hive.box<String>('vocabulary_form_link_ops_v1').put(
+        operation.id, jsonEncode(operation.toJson()),
+      );
+
+      final restarted = VocabularyProvider();
+      await restarted.loadData();
+      final recovered = restarted.findById('target')!;
+      expect(recovered.surfaceForms, ['studied']);
+      expect(restarted.latestUndoableFormLinkReceipt?.operationId, 'crash-apply');
+      final replayed = await restarted.replayFormLinkOperation('crash-apply');
+      expect(replayed?.count, 1);
+      expect(recovered.surfaceForms, ['studied']);
+      restarted.dispose();
+    });
+    test('startup resumes interrupted undo after alias persistence', () async {
+      final target = word('target', 'study');
+      final before = FormLinkProposal.stamp(target);
+      target.surfaceForms.add('studied');
+      final after = FormLinkProposal.stamp(target);
+      target.surfaceForms.clear(); // Disk has the undo-side state already.
+      provider.allWords.add(target);
+      await Hive.box<String>('vocabulary_v2').put(target.id, jsonEncode(target.toJson()));
+      final operation = FormLinkOperation(
+        id: 'crash-undo',
+        createdAt: DateTime.now(),
+        state: 'undoing',
+        targets: [FormLinkOperationItem(
+          targetId: target.id,
+          forms: const ['studied'],
+          beforeStamp: before,
+          afterStamp: after,
+          state: 'applied',
+        )],
+      );
+      if (!Hive.isBoxOpen('vocabulary_form_link_ops_v1')) {
+        await Hive.openBox<String>('vocabulary_form_link_ops_v1');
+      }
+      await Hive.box<String>('vocabulary_form_link_ops_v1').put(
+        operation.id, jsonEncode(operation.toJson()),
+      );
+
+      final restarted = VocabularyProvider();
+      await restarted.loadData();
+      expect(restarted.findById('target')!.surfaceForms, isEmpty);
+      expect(restarted.latestUndoableFormLinkReceipt, isNull);
+      expect(await restarted.undoFormLinks(FormLinkReceipt(
+        operationId: 'crash-undo', added: const {'target': ['studied']},
+        afterStamps: const {},
+      )), 0);
+      restarted.dispose();
+    });
+    test('undo I/O failure remains recoverable after storage reopens', () async {
+      final base = word('base', 'study');
+      final form = word('form', 'studied');
+      provider.allWords.addAll([base, form]);
+      final receipt = await provider.confirmFormLinks(
+        VocabularyReconciliation.preview(provider.allWords),
+      );
+      await Hive.box<String>('vocabulary_v2').flush();
+      await Hive.box<String>('vocabulary_v2').close();
+      await expectLater(provider.undoFormLinks(receipt), throwsA(anything));
+      expect(base.surfaceForms, ['studied']);
+      await Hive.openBox<String>('vocabulary_v2');
+      final restarted = VocabularyProvider();
+      await restarted.loadData();
+      expect(restarted.findById('base')!.surfaceForms, isEmpty);
+      expect(restarted.latestUndoableFormLinkReceipt, isNull);
+      restarted.dispose();
+    });
+    test('restart detects lexical conflict without overwriting it during undo', () async {
+      final base = word('base', 'study');
+      final form = word('form', 'studied');
+      provider.allWords.addAll([base, form]);
+      await provider.confirmFormLinks(
+        VocabularyReconciliation.preview(provider.allWords),
+      );
+      base.meaning = 'new synced meaning';
+      await Hive.box<String>('vocabulary_v2').put(base.id, jsonEncode(base.toJson()));
+      final restarted = VocabularyProvider();
+      await restarted.loadData();
+      final receipt = restarted.latestUndoableFormLinkReceipt!;
+      expect(await restarted.undoFormLinks(receipt), 0);
+      final unchanged = restarted.findById('base')!;
+      expect(unchanged.meaning, 'new synced meaning');
+      expect(unchanged.surfaceForms, ['studied']);
+      restarted.dispose();
+    });
     test('closed storage surfaces failure and rolls back alias mutation', () async {
       final base = word('base', 'study');
       provider.allWords.addAll([base, word('form', 'studied')]);
       final plan = VocabularyReconciliation.preview(provider.allWords);
+      await Hive.box<String>('vocabulary_v2').putAll({
+        for (final entry in provider.allWords)
+          entry.id: jsonEncode(entry.toJson()),
+      });
       await Hive.box<String>('vocabulary_v2').close();
       await expectLater(provider.confirmFormLinks(plan), throwsA(anything));
       expect(base.surfaceForms, isEmpty);
       await Hive.openBox<String>('vocabulary_v2');
+      final recovered = VocabularyProvider();
+      await recovered.loadData();
+      expect(recovered.findById('base')!.surfaceForms, ['studied']);
+      expect(recovered.latestUndoableFormLinkReceipt, isNotNull);
+      recovered.dispose();
     });
   });
 }

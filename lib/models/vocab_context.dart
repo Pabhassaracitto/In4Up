@@ -1,5 +1,59 @@
 import 'package:flutter/material.dart';
 
+/// One exact source fragment belonging to a possibly discontinuous selection.
+/// Offsets are half-open UTF-16 ranges; PDF rects remain in stored PDF y-up
+/// coordinates without normalization.
+@immutable
+class VocabSourceSpan {
+  const VocabSourceSpan({
+    this.pageIndexHint,
+    this.startOffset,
+    this.endOffset,
+    this.anchorText,
+    this.rectHint,
+  });
+
+  final int? pageIndexHint;
+  final int? startOffset;
+  final int? endOffset;
+  final String? anchorText;
+  final Rect? rectHint;
+
+  Map<String, dynamic> toJson() => {
+        'pageIndexHint': pageIndexHint,
+        'startOffset': startOffset,
+        'endOffset': endOffset,
+        'anchorText': anchorText,
+        'rectHint': rectHint == null
+            ? null
+            : {
+                'left': rectHint!.left,
+                'top': rectHint!.top,
+                'right': rectHint!.right,
+                'bottom': rectHint!.bottom,
+              },
+      };
+
+  factory VocabSourceSpan.fromJson(Map<String, dynamic> json) {
+    final raw = json['rectHint'];
+    final rect = raw is Map ? Map<String, dynamic>.from(raw) : null;
+    return VocabSourceSpan(
+      pageIndexHint: (json['pageIndexHint'] as num?)?.toInt(),
+      startOffset: (json['startOffset'] as num?)?.toInt(),
+      endOffset: (json['endOffset'] as num?)?.toInt(),
+      anchorText: json['anchorText'] as String?,
+      rectHint: rect == null
+          ? null
+          : Rect.fromLTRB(
+              (rect['left'] as num?)?.toDouble() ?? 0,
+              (rect['top'] as num?)?.toDouble() ?? 0,
+              (rect['right'] as num?)?.toDouble() ?? 0,
+              (rect['bottom'] as num?)?.toDouble() ?? 0,
+            ),
+    );
+  }
+}
+
 /// Ngữ cảnh gặp từ vựng.
 /// Mỗi lần user gặp lại từ ở nguồn/vị trí mới → tạo 1 VocabContext.
 /// Nguyên tắc Context-Accumulation: nhiều context = từ quan trọng hơn.
@@ -21,6 +75,10 @@ class VocabContext {
   final int? textEndOffset;
   final double? scrollProgressHint;
   final Rect? rectHint;
+
+  /// All exact source fragments for selections spanning disjoint text runs.
+  /// Legacy top-level anchor fields continue to store the primary span.
+  final List<VocabSourceSpan> sourceSpans;
 
   /// ADR-0069 · PLAN-063 (P2.2) — móc đoạn âm thanh người thật gốc
   /// `[audioStartMs..audioEndMs]` của câu chứa từ (additive, dữ liệu cũ đọc null).
@@ -44,6 +102,7 @@ class VocabContext {
     this.textEndOffset,
     this.scrollProgressHint,
     this.rectHint,
+    this.sourceSpans = const [],
     this.audioPath,
     this.audioStartMs,
     this.audioEndMs,
@@ -216,6 +275,7 @@ class VocabContext {
     int? textEndOffset,
     double? scrollProgressHint,
     Rect? rectHint,
+    List<VocabSourceSpan>? sourceSpans,
     String? audioPath,
     int? audioStartMs,
     int? audioEndMs,
@@ -236,6 +296,7 @@ class VocabContext {
       textEndOffset: textEndOffset ?? this.textEndOffset,
       scrollProgressHint: scrollProgressHint ?? this.scrollProgressHint,
       rectHint: rectHint ?? this.rectHint,
+      sourceSpans: sourceSpans ?? this.sourceSpans,
       audioPath: audioPath ?? this.audioPath,
       audioStartMs: audioStartMs ?? this.audioStartMs,
       audioEndMs: audioEndMs ?? this.audioEndMs,
@@ -257,6 +318,21 @@ class VocabContext {
 
     if (lineIndexHint != null || other.lineIndexHint != null) {
       if (lineIndexHint != other.lineIndexHint) return false;
+    }
+
+    if (sourceSpans.isNotEmpty || other.sourceSpans.isNotEmpty) {
+      if (sourceSpans.length != other.sourceSpans.length) return false;
+      for (var i = 0; i < sourceSpans.length; i++) {
+        final a = sourceSpans[i];
+        final b = other.sourceSpans[i];
+        if (a.pageIndexHint != b.pageIndexHint ||
+            a.startOffset != b.startOffset ||
+            a.endOffset != b.endOffset ||
+            a.anchorText != b.anchorText) return false;
+        if ((a.rectHint == null) != (b.rectHint == null)) return false;
+        if (a.rectHint != null && !_sameRect(a.rectHint!, b.rectHint!)) return false;
+      }
+      return true;
     }
 
     if (hasTextRangeHint && other.hasTextRangeHint) {
@@ -302,6 +378,7 @@ class VocabContext {
       textEndOffset: other.textEndOffset ?? textEndOffset,
       scrollProgressHint: other.scrollProgressHint ?? scrollProgressHint,
       rectHint: other.rectHint ?? rectHint,
+      sourceSpans: other.sourceSpans.isNotEmpty ? other.sourceSpans : sourceSpans,
       audioPath: chooseText(audioPath, other.audioPath),
       audioStartMs: other.audioStartMs ?? audioStartMs,
       audioEndMs: other.audioEndMs ?? audioEndMs,
@@ -331,6 +408,8 @@ class VocabContext {
                 'right': rectHint!.right,
                 'bottom': rectHint!.bottom,
               },
+        if (sourceSpans.isNotEmpty)
+          'sourceSpans': sourceSpans.map((span) => span.toJson()).toList(),
         if (audioPath != null && audioPath!.trim().isNotEmpty)
           'audioPath': audioPath,
         if (audioStartMs != null) 'audioStartMs': audioStartMs,
@@ -374,6 +453,12 @@ class VocabContext {
               (rectMap['right'] as num?)?.toDouble() ?? 0,
               (rectMap['bottom'] as num?)?.toDouble() ?? 0,
             ),
+      sourceSpans: (json['sourceSpans'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((span) => VocabSourceSpan.fromJson(
+                Map<String, dynamic>.from(span),
+              ))
+          .toList(growable: false),
       audioPath: json['audioPath'] as String?,
       audioStartMs: (json['audioStartMs'] as num?)?.toInt(),
       audioEndMs: (json['audioEndMs'] as num?)?.toInt(),
@@ -399,6 +484,7 @@ class VocabContext {
     int? textStartOffset,
     int? textEndOffset,
     Rect? rectHint,
+    List<VocabSourceSpan> sourceSpans = const [],
   }) =>
       VocabContext(
         id: 'ctx_${DateTime.now().millisecondsSinceEpoch}',
@@ -415,6 +501,7 @@ class VocabContext {
         textStartOffset: textStartOffset,
         textEndOffset: textEndOffset,
         rectHint: rectHint,
+        sourceSpans: sourceSpans,
       );
 
   /// Tạo context từ Web Reader

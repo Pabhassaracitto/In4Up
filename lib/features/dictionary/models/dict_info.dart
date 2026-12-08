@@ -8,6 +8,25 @@ enum DictStorageMode {
   linked,
 }
 
+/// Cách HIỂN THỊ một bộ từ điển. Dữ liệu tra cứu vẫn nằm trong SQLite; đây chỉ
+/// là lựa chọn renderer, không phải chế độ lưu.
+enum DictViewMode {
+  /// Bản gốc khi có CSS/MDD, kèm nút mở; văn bản sạch luôn có sẵn để dự phòng.
+  auto,
+
+  /// Chỉ văn bản sạch + ảnh/âm thanh rời — nhanh, không mở WebView.
+  fast,
+
+  /// Ưu tiên bản gốc (CSS đầy đủ + ảnh + âm thanh MDD) trên Android/iOS.
+  original;
+
+  static DictViewMode fromName(Object? raw) => switch (raw) {
+        'fast' => DictViewMode.fast,
+        'original' => DictViewMode.original,
+        _ => DictViewMode.auto,
+      };
+}
+
 /// Metadata cho 1 từ điển đã import.
 class DictInfo {
   final String id;
@@ -57,6 +76,9 @@ class DictInfo {
   /// sau khi cài xong, người dùng tưởng chưa cài rồi tải lại.
   final String? packId;
 
+  /// Lựa chọn renderer cho bộ này (manifest cũ mặc định [DictViewMode.auto]).
+  final DictViewMode viewMode;
+
   const DictInfo({
     required this.id,
     required this.name,
@@ -78,6 +100,7 @@ class DictInfo {
     this.sourceWasFolder = true,
     this.needsReselect = false,
     this.missingResources = const [],
+    this.viewMode = DictViewMode.auto,
   });
 
   String get langPairLabel {
@@ -110,6 +133,7 @@ class DictInfo {
     bool? needsReselect,
     List<String>? missingResources,
     String? packId,
+    DictViewMode? viewMode,
   }) =>
       DictInfo(
         id: id,
@@ -132,6 +156,7 @@ class DictInfo {
         sourceWasFolder: sourceWasFolder ?? this.sourceWasFolder,
         needsReselect: needsReselect ?? this.needsReselect,
         missingResources: missingResources ?? this.missingResources,
+        viewMode: viewMode ?? this.viewMode,
       );
 
   Map<String, dynamic> toJson() => {
@@ -155,6 +180,7 @@ class DictInfo {
         'source_was_folder': sourceWasFolder,
         'needs_reselect': needsReselect,
         'missing_resources': missingResources,
+        'view_mode': viewMode.name,
       };
 
   factory DictInfo.fromJson(Map<String, dynamic> json) {
@@ -189,6 +215,7 @@ class DictInfo {
       sourceFileName: json['source_file_name'] as String?,
       sourceWasFolder: json['source_was_folder'] as bool? ?? true,
       needsReselect: json['needs_reselect'] as bool? ?? false,
+      viewMode: DictViewMode.fromName(json['view_mode']),
       missingResources: (json['missing_resources'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??

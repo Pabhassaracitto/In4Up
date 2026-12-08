@@ -4,14 +4,16 @@ import 'dart:typed_data';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 
+import 'dict_audio_policy.dart';
 import 'dict_css_policy.dart';
 import 'dict_image_policy.dart';
 import 'mdd_reader.dart';
 
 /// Builds a self-contained, non-executable HTML document for the optional
 /// "original" reader. It keeps dictionary markup and inert CSS so WebView can
-/// provide real typography, but removes scripts, navigation, network requests
-/// and every image that is not a validated MDD PNG/JPEG supplied by the caller.
+/// provide real typography, but removes scripts, navigation and network
+/// requests. Only validated MDD PNG/JPEG images and WAV/MP3 audio supplied by
+/// the caller become `data:` resources.
 class DictOriginalHtml {
   static const int maxDefinitionCharacters = 2 * 1024 * 1024;
   static const int maxStyleCharacters = 2048;
@@ -32,6 +34,7 @@ class DictOriginalHtml {
     required String definition,
     required String stylesheet,
     Map<String, Uint8List> images = const {},
+    Map<String, Uint8List> audio = const {},
     bool darkSurface = true,
   }) {
     if (definition.length > maxDefinitionCharacters) {
@@ -40,8 +43,9 @@ class DictOriginalHtml {
     final fragment = html.parseFragment(definition.replaceFirst(
         RegExp(r'\x00+$'), ''));
     final body = StringBuffer();
+    final playedAudio = <String>{};
     for (final node in fragment.nodes) {
-      _render(node, body, images, 0);
+      _render(node, body, images, audio, playedAudio, 0);
     }
     final base = darkSurface
         ? 'html{color-scheme:dark}'
@@ -57,15 +61,18 @@ class DictOriginalHtml {
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta http-equiv="Content-Security-Policy" '
         "content=\"default-src 'none'; style-src 'unsafe-inline'; "
-        "img-src data:; font-src data:; media-src 'none'; script-src 'none'\">"
+        "img-src data:; font-src data:; media-src data:; script-src 'none'\">"
         '<style>$base</style><style>$safeCss</style>'
-        '<style>img{max-width:100%;height:auto}table{border-collapse:collapse}'
+        '<style>img{max-width:100%;height:auto}'
+        'audio{max-width:100%;height:34px;vertical-align:middle}'
+        'table{border-collapse:collapse}'
         'td,th{padding:2px 6px;vertical-align:top}</style></head>'
         '<body>$body</body></html>';
   }
 
   static void _render(dom.Node node, StringBuffer out,
-      Map<String, Uint8List> images, int depth) {
+      Map<String, Uint8List> images, Map<String, Uint8List> audio,
+      Set<String> playedAudio, int depth) {
     if (depth > 100) return;
     if (node is dom.Text) {
       out.write(_escape(node.data));
@@ -73,7 +80,30 @@ class DictOriginalHtml {
     }
     if (node is! dom.Element) return;
     final tag = node.localName?.toLowerCase() ?? '';
+    // Âm thanh MDD: chỉ phát khi người dùng bấm nút native của WebView; không
+    // autoplay, không nhận URL mạng. Mỗi khoá chỉ render một player.
+    if (tag == 'audio') {
+      for (final key in _audioKeys(node)) {
+        if (!playedAudio.add(key)) continue;
+        final bytes = audio[key];
+        if (bytes != null) _writeAudio(out, key, bytes);
+      }
+      return;
+    }
     if (_blocked.contains(tag)) return;
+    if (tag == 'a') {
+      final key = DictAudioPolicy.key(
+        node.attributes['href'] ?? '',
+        requireScheme: true,
+      );
+      if (key != null) {
+        if (playedAudio.add(key)) {
+          final bytes = audio[key];
+          if (bytes != null) _writeAudio(out, key, bytes);
+        }
+        return;
+      }
+    }
     if (tag == 'img') {
       final key = MddReader.normalizeReference(
           (node.attributes['src'] ?? '').trim());
@@ -86,7 +116,7 @@ class DictOriginalHtml {
     }
     if (!_allowed.contains(tag)) {
       for (final child in node.nodes) {
-        _render(child, out, images, depth + 1);
+        _render(child, out, images, audio, playedAudio, depth + 1);
       }
       return;
     }
@@ -128,9 +158,28 @@ class DictOriginalHtml {
     out.write('<$outputTag$attributes>');
     if (_void.contains(tag)) return;
     for (final child in node.nodes) {
-      _render(child, out, images, depth + 1);
+      _render(child, out, images, audio, playedAudio, depth + 1);
     }
     out.write('</$outputTag>');
+  }
+
+  static List<String> _audioKeys(dom.Element node) {
+    final keys = <String>[];
+    final src = DictAudioPolicy.key(node.attributes['src'] ?? '');
+    if (src != null) keys.add(src);
+    for (final child in node.children) {
+      if (child.localName?.toLowerCase() != 'source') continue;
+      final nested = DictAudioPolicy.key(child.attributes['src'] ?? '');
+      if (nested != null) keys.add(nested);
+    }
+    return keys;
+  }
+
+  static void _writeAudio(StringBuffer out, String key, Uint8List bytes) {
+    if (!DictAudioPolicy.validBytes(key, bytes)) return;
+    final mime = key.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg';
+    out.write('<audio controls preload="none" '
+        'src="data:$mime;base64,${base64Encode(bytes)}"></audio>');
   }
 
   static String _sanitizeInline(String? raw) {

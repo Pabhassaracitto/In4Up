@@ -9,6 +9,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../models/dict_entry.dart';
 import '../models/dict_info.dart';
+import '../services/dict_audio_policy.dart';
 import '../services/dict_css_policy.dart';
 import '../services/dict_image_policy.dart';
 import '../services/dict_mdd_worker.dart';
@@ -27,8 +28,9 @@ class DictSourceOriginal {
 }
 
 /// Opens one source entry in a full-screen, offline WebView so the dictionary's
-/// own CSS can be applied. Images remain opt-in and come only from this
-/// dictionary's registered MDD parts.
+/// own CSS can be applied. Images and audio remain opt-in and come only from
+/// this dictionary's registered MDD parts; audio uses native WebView controls
+/// (no autoplay, no JavaScript).
 class DictSourceOriginalPage extends StatefulWidget {
   final DictEntry entry;
   final String dictionaryName;
@@ -45,7 +47,7 @@ class DictSourceOriginalPage extends StatefulWidget {
 
 class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
   WebViewController? _controller;
-  MddReadTask? _task;
+  final List<MddReadTask> _tasks = <MddReadTask>[];
   DictMediaIssue? _issue;
   String? _issueCode;
   bool _loading = true;
@@ -97,44 +99,92 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
       }
     }
     final images = <String, Uint8List>{};
+    final audio = <String, Uint8List>{};
     DictMediaIssue? issue;
     String? issueCode;
-    final keys = DictImagePolicy.extract(widget.entry.definition);
-    if (keys.isNotEmpty && info != null) {
+    final imageKeys = DictImagePolicy.extract(widget.entry.definition);
+    final audioKeys = DictAudioPolicy.extract(
+      widget.entry.definition,
+      audioPath: widget.entry.audioPath,
+    );
+
+    // `startBatch` chỉ nhận tối đa 4 khoá và 8 MiB mỗi lần. Ảnh và âm thanh
+    // chạy hai batch tuần tự để không vượt giới hạn đó (mỗi policy đã tự giới
+    // hạn 4 khoá).
+    Future<void> loadImages() async {
+      if (imageKeys.isEmpty || info == null) return;
       try {
         final task = await DictionaryService.instance.startMddResourceBatch(
           widget.entry.dictId,
-          keys,
+          imageKeys,
           maxItemBytes: DictImagePolicy.maxBytes,
-          maxTotalBytes: 4 * DictImagePolicy.maxBytes,
+          maxTotalBytes: 8 * 1024 * 1024,
         );
+        _tasks.add(task);
         if (!mounted) {
           unawaited(task.cancel());
           return;
         }
-        _task = task;
         final results = await task.results;
         if (!mounted) return;
-        for (var i = 0; i < results.length && i < keys.length; i++) {
+        for (var i = 0; i < results.length && i < imageKeys.length; i++) {
           final bytes = results[i];
-          if (bytes == null || DictImagePolicy.inspect(bytes) == null) {
-            issue ??= bytes == null
-                ? DictMediaIssue.missing
-                : DictMediaIssue.invalidMedia;
-            continue;
+          if (bytes == null) {
+            issue ??= DictMediaIssue.missing;
+          } else if (DictImagePolicy.inspect(bytes) == null) {
+            issue ??= DictMediaIssue.invalidMedia;
+          } else {
+            images[imageKeys[i]] = bytes;
           }
-          images[keys[i]] = bytes;
         }
       } catch (error) {
         issue = dictionaryMediaIssue(error);
         issueCode = dictionaryMediaCode(error);
       }
     }
+
+    Future<void> loadAudio() async {
+      if (audioKeys.isEmpty || info == null) return;
+      try {
+        final task = await DictionaryService.instance.startMddResourceBatch(
+          widget.entry.dictId,
+          audioKeys,
+          maxItemBytes: DictAudioPolicy.maxBytes,
+          maxTotalBytes: 8 * 1024 * 1024,
+        );
+        _tasks.add(task);
+        if (!mounted) {
+          unawaited(task.cancel());
+          return;
+        }
+        final results = await task.results;
+        if (!mounted) return;
+        for (var i = 0; i < results.length && i < audioKeys.length; i++) {
+          final key = audioKeys[i];
+          final bytes = results[i];
+          if (bytes == null) {
+            issue ??= DictMediaIssue.missing;
+          } else if (!DictAudioPolicy.validBytes(key, bytes)) {
+            issue ??= DictMediaIssue.invalidMedia;
+          } else {
+            audio[key] = bytes;
+          }
+        }
+      } catch (error) {
+        issue = dictionaryMediaIssue(error);
+        issueCode = dictionaryMediaCode(error);
+      }
+    }
+
+    await loadImages();
+    if (!mounted) return;
+    await loadAudio();
     if (!mounted) return;
     final html = DictOriginalHtml.build(
       definition: widget.entry.definition,
       stylesheet: css,
       images: images,
+      audio: audio,
       darkSurface: Theme.of(context).brightness == Brightness.dark,
     );
     try {
@@ -158,9 +208,11 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
 
   @override
   void dispose() {
-    final task = _task;
-    _task = null;
-    if (task != null) unawaited(task.cancel());
+    final tasks = List<MddReadTask>.of(_tasks);
+    _tasks.clear();
+    for (final task in tasks) {
+      unawaited(task.cancel());
+    }
     super.dispose();
   }
 

@@ -4,6 +4,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 
 import '../models/dict_entry.dart';
+import '../models/dict_info.dart';
 import '../services/dictionary_service.dart';
 import '../services/dict_entry_links.dart';
 import '../services/dict_image_policy.dart';
@@ -18,6 +19,10 @@ import 'dict_source_audio.dart';
 /// Separate source entries, without the lossy sense limits of the quick view.
 /// Safe text subset plus optional bounded MDD images, not a full renderer:
 /// no scripts, network, or arbitrary HTML-provided paths are executed.
+///
+/// Mỗi bộ có [DictViewMode] riêng: `fast` chỉ văn bản, `auto` văn bản + nút mở
+/// bản gốc, `original` đưa nút bản gốc lên trước và làm nổi bật. Văn bản sạch
+/// luôn còn để dự phòng khi WebView/MDD lỗi.
 class DictSourceEntries extends StatelessWidget {
   final List<DictEntry> entries;
   final bool initiallyExpanded;
@@ -33,9 +38,12 @@ class DictSourceEntries extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (entries.isEmpty) return const SizedBox.shrink();
+    final infos = DictionaryService.instance.dictionaries;
     final names = <String, String>{
-      for (final info in DictionaryService.instance.dictionaries)
-        info.id: info.name,
+      for (final info in infos) info.id: info.name,
+    };
+    final viewModes = <String, DictViewMode>{
+      for (final info in infos) info.id: info.viewMode,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,81 +63,125 @@ class DictSourceEntries extends StatelessWidget {
           style: TextStyle(color: Colors.grey[400], fontSize: 12),
         ),
         for (final entry in entries)
-          ExpansionTile(
-            key: ObjectKey(entry),
-            initiallyExpanded: initiallyExpanded,
-            tilePadding: EdgeInsets.zero,
-            collapsedIconColor: Colors.white70,
-            iconColor: const Color(0xFF90CAF9),
-            title: Text(
-              names[entry.dictId] ?? entry.dictId,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-            ),
-            children: <Widget>[
-              DictSourceStyles(
-                dictId: entry.dictId,
-                contentBuilder: (context, css) => DictSourceImages(
-                  dictId: entry.dictId,
-                  definition: entry.definition,
-                  contentBuilder: (context, images) {
-                    final spans = dictionaryTextSpans(entry.definition,
-                      images: images, css: css,
-                      imageError: context.uiText('Không thể hiển thị một số ảnh từ điển.'));
-                    const style = TextStyle(color: Colors.white, fontSize: 14.5, height: 1.6);
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF141A22),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white12),
-                      ),
-                      // SelectableText.rich accepts TextSpan only, not WidgetSpan.
-                      // SelectionArea allows the validated inline image widgets.
-                      child: images.isEmpty
-                          ? SelectableText.rich(spans, style: style)
-                          : material.SelectionArea(child: material.Text.rich(spans, style: style)),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              DictSourceAudio(dictId: entry.dictId, definition: entry.definition,
-                audioPath: entry.audioPath),
-              if (DictSourceOriginal.supported)
-                TextButton.icon(
-                  onPressed: () => material.Navigator.of(context).push(
-                    material.MaterialPageRoute<void>(
-                      builder: (_) => DictSourceOriginalPage(
-                        entry: entry,
-                        dictionaryName: names[entry.dictId] ?? entry.dictId,
-                      ),
+          _entryTile(context, entry, names, viewModes),
+      ],
+    );
+  }
+
+  Widget _entryTile(
+    BuildContext context,
+    DictEntry entry,
+    Map<String, String> names,
+    Map<String, DictViewMode> viewModes,
+  ) {
+    final name = names[entry.dictId] ?? entry.dictId;
+    final viewMode = viewModes[entry.dictId] ?? DictViewMode.auto;
+    final showOriginal =
+        DictSourceOriginal.supported && viewMode != DictViewMode.fast;
+    void openOriginal() {
+      material.Navigator.of(context).push(
+        material.MaterialPageRoute<void>(
+          builder: (_) => DictSourceOriginalPage(
+            entry: entry,
+            dictionaryName: name,
+          ),
+        ),
+      );
+    }
+
+    return ExpansionTile(
+      key: ObjectKey(entry),
+      initiallyExpanded: initiallyExpanded,
+      tilePadding: EdgeInsets.zero,
+      collapsedIconColor: Colors.white70,
+      iconColor: const Color(0xFF90CAF9),
+      title: Text(
+        name,
+        style: const TextStyle(color: Colors.white, fontSize: 14),
+      ),
+      children: <Widget>[
+        if (showOriginal) ...<Widget>[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: viewMode == DictViewMode.original
+                ? FilledButton.icon(
+                    onPressed: openOriginal,
+                    icon: const Icon(Icons.open_in_full, size: 16),
+                    label: Text(
+                      context.uiText('Mở bản gốc (CSS đầy đủ)'),
+                    ),
+                  )
+                : TextButton.icon(
+                    onPressed: openOriginal,
+                    icon: const Icon(Icons.open_in_full, size: 16),
+                    label: Text(
+                      context.uiText('Mở bản gốc (CSS đầy đủ)'),
                     ),
                   ),
-                  icon: const Icon(Icons.open_in_full, size: 16),
-                  label: Text(context.uiText('Mở bản gốc (CSS đầy đủ)')),
-                ),
-              if (onLookupWord != null &&
-                  DictEntryLinks.extract(entry.definition).isNotEmpty) ...<Widget>[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: <Widget>[
-                      for (final target in DictEntryLinks.extract(entry.definition))
-                        ActionChip(
-                          label: material.Text(target),
-                          onPressed: () => onLookupWord!(target, entry.dictId),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-            ],
           ),
+          const SizedBox(height: 6),
+        ],
+        DictSourceStyles(
+          dictId: entry.dictId,
+          contentBuilder: (context, css) => DictSourceImages(
+            dictId: entry.dictId,
+            definition: entry.definition,
+            contentBuilder: (context, images) {
+              final spans = dictionaryTextSpans(
+                entry.definition,
+                images: images,
+                css: css,
+                imageError: context.uiText(
+                  'Không thể hiển thị một số ảnh từ điển.',
+                ),
+              );
+              const style =
+                  TextStyle(color: Colors.white, fontSize: 14.5, height: 1.6);
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF141A22),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white12),
+                ),
+                // SelectableText.rich accepts TextSpan only, not WidgetSpan.
+                // SelectionArea allows the validated inline image widgets.
+                child: images.isEmpty
+                    ? SelectableText.rich(spans, style: style)
+                    : material.SelectionArea(
+                        child: material.Text.rich(spans, style: style),
+                      ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        DictSourceAudio(
+          dictId: entry.dictId,
+          definition: entry.definition,
+          audioPath: entry.audioPath,
+        ),
+        if (onLookupWord != null &&
+            DictEntryLinks.extract(entry.definition).isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: <Widget>[
+                for (final target
+                    in DictEntryLinks.extract(entry.definition))
+                  ActionChip(
+                    label: material.Text(target),
+                    onPressed: () => onLookupWord!(target, entry.dictId),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
       ],
     );
   }

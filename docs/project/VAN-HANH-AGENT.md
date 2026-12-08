@@ -139,3 +139,79 @@ cổng tự làm và **báo lại bằng bằng chứng**, không cần bạn nh
 | Cuối vòng (5–10 việc) | `"làm release"` — tag + build + publish |
 
 Không cần họp, không cần mở từng nhánh. Một file tiến độ, một file trạng thái.
+
+---
+
+## 8. Vì sao "chỉ 1 cổng + 1 thợ" KHÔNG làm chậm tiến độ (đo được)
+
+Owner hỏi đúng chỗ đau: nếu cổng đang bận thì ai nhận việc? Mục này trả lời
+bằng số, không bằng cảm giác.
+
+### 8.1 Xung đột không phải thứ làm chậm — số file chung quá ít để lo
+
+Đo trên thực tế PR #326 (21 file, +525/−83): **xung đột duy nhất là
+`AGENT-SYNC.md`** — file mà mỗi agent sửa **dòng của mình**. Toàn bộ 17 file
+code **không xung đột**. Với PR #281 (8 file code): **0 xung đột code**.
+
+Vì vậy dùng **rebase/cherry-pick** cho file code là đúng (owner nói đúng).
+Nhưng `AGENT-SYNC.md`/`README`/`KANBAN` **không nên** cherry-pick: agent con
+luôn cầm bản cũ của 3 file này (vì nó rebase từ tip lúc bắt đầu), nên
+cherry-pick dòng của nó sẽ **kéo lùi** số liệu README của cổng. Đó là lý do
+quy ước: **cổng tự ghi 3 file đó**, agent con chỉ ghi *nội dung việc của mình*.
+
+### 8.2 Nút thắt thật: commit code và commit docs chạy 2 tốc độ khác nhau
+
+Đo trong PR #326: **5 commit code** + **4 commit docs** (bàn giao, ghi chú
+phối hợp). 4 commit docs đó không làm gì cho sản phẩm nhưng vẫn phải đi qua
+CI. Nếu mỗi vòng lặp đều sinh 4 commit docs thì dây chuyền bị nghẽn ở chỗ
+**không sản xuất ra gì**.
+
+**Luật mới (đề xuất, áp ngay nếu owner đồng ý):** trong một nhánh con,
+- commit code: bao nhiêu cũng được, mỗi commit một mục tiêu;
+- commit docs phối hợp: **gộp vào CUỐI**, tối đa **2** commit cho cả nhánh
+  (`docs(sync)` + `docs(bangiao)`). Không rải giữa các commit code.
+
+Lý do: `docs/Bangiao/*` và `AGENT-SYNC.md` **không kích hoạt App Analyze** (path
+filter chỉ có `lib/**`, `test/**`, `pubspec*`, workflow) ⇒ chúng chạy 1 job
+5 giây, còn code chạy 7 job ~20 phút. Trộn lẫn là tự bắt code phải chờ docs.
+
+### 8.3 Khi cổng bận thì sao — 3 tầng, không cần thêm người
+
+| Tầng | Cơ chế | Trễ thêm |
+|---|---|---|
+| **Cổng đang chạy việc dài (CI 20 phút)** | agent con **không chờ**: vẫn commit + push vào nhánh mình, ghi dòng `🟡 chờ cổng nghiệm thu` | 0 |
+| **Cổng hết lượt / bị ngắt** | bạn mở lượt mới bất kỳ; cổng đọc `AGENT-SYNC.md` + `docs/handoff/` là tiếp được ngay | 1 lượt |
+| **Cổng chết hẳn, cần người thay** | mở **1 nhánh Arena mới**, dán đúng 3 dòng: đọc `VAN-HANH-AGENT.md` §1–§5, đọc `AGENT-SYNC.md`, nhận vai cổng | ~5 phút |
+
+**Neo an toàn để không mất gì:** mọi thứ quan trọng nằm trong **git**, không
+nằm trong đầu agent. Nếu một cổng chết, cổng sau chỉ cần 3 file:
+`AGENT-SYNC.md` (ai làm gì), `docs/handoff/` (ai chờ ai), `KANBAN.md` (cái gì
+xong). Không có trạng thái nào chỉ tồn tại trong chat.
+
+### 8.4 Vì sao KHÔNG nên có 3+ agent chạy song song
+
+Mỗi agent thêm vào phải trả 3 loại thuế:
+1. **Thuế đồng bộ**: nó rebase từ một tip cũ, nên càng nhiều agent thì càng
+   nhiều bản cũ của `AGENT-SYNC`/`README`/`KANBAN` phải dọn.
+2. **Thuế CI**: mỗi push kích hoạt 7 job × 20 phút; 3 agent = 3× tải, hàng đợi
+   dài ra ⇒ **tất cả** chậm hơn, kể cả cổng.
+3. **Thuế review**: owner phải đọc 3 báo cáo thay vì 1, và tự phát hiện 2 báo
+   cáo mâu thuẫn nhau.
+
+Số agent tối ưu = **số vùng file độc lập có việc thật đang chạy**. Hiện repo
+này có 3–4 lane thật (Read grammar, Dictionary, Bản đồ Ý nghĩa, Cabin) ⇒ **2–3
+agent là đúng**, không phải 5.
+
+### 8.5 Nếu owner muốn nhiều agent hơn: chỉ cần tách theo VÙNG FILE
+
+Điều kiện để mở thêm agent mà **không** tăng thuế: hai agent không được sửa
+cùng một thư mục. Ví dụ an toàn:
+
+| Agent | Vùng được sở hữu | Không được đụng |
+|---|---|---|
+| A | `lib/features/grammar/**`, `lib/screens/read_mode/**` | mọi thứ khác |
+| B | `lib/features/dictionary/**`, `lib/services/vocab_batch/**` | mọi thứ khác |
+| C | `lib/features/cabin/**`, `android/.../cabin/**` | mọi thứ khác |
+
+Nếu hai việc **cần cùng một file** ⇒ chúng **phải** nối tiếp, không song song.
+Đây là luật vật lý, không phải quy định hành chính.

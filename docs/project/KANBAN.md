@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**292 card** — 🔨 **118** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **147** đã xong.
+**293 card** — 🔨 **119** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **147** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -112,7 +112,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (118)
+### 🔨 Đang làm (119)
 
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
@@ -124,6 +124,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **VOCAB-MASTERY-001** — Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn
 - **READ-UI-121** — Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA
 - **PLAN-039** — Tab Nghe: queue phiên, chuyển bài và phát liên tiếp
+- **READ-GRAMMAR-001** — Read: chất lượng từ loại — bỏ fallback đoán theo đuôi -ing/-ed, giữ đúng POS theo ngữ cảnh; chú giải gọn cuộn…
 - **CABIN-BUBBLE-001** — PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng
 - **TPI-LEARN-001** — Tipiṭaka: kế thừa thị giác học tập từ tab Đọc — đổi màu dễ–khó / độ thành thạo (study rail ở library +…
 - **KARAOKE-001** — Nghe/Hiểu: theo dòng hiện hành và hai chế độ karaoke
@@ -295,6 +296,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · AUDIT-MERGE-57 · MAIN-SYNC-1.37.0 
 | VOCAB-MASTERY-001 | Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn | 🔨 doing (CI sau rebase xanh; chờ review/thiết bị và output) | ADR-0025, [PR #149](https://github.com/Pabhassaracitto/In4Up/pull/149), [run 42413018969](https://github.com/Pabhassaracitto/In4Up/actions/runs/42413018969) trên `fde949a` |
 | READ-UI-121 | Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA | 🔨 doing (code + ADR-0024 + test pin; chờ CI + nghiệm thu máy 360×640) | [ADR-0024](../adr/0024-doc-tab-khoi-phuc-thanh-cong-cu-va-tu-cuon.md), PLAN-044, rebase 251e `95f9e2f` |
 | PLAN-039 | Tab Nghe: queue phiên, chuyển bài và phát liên tiếp | 🔨 doing — CI code tích hợp xanh, chờ CI PR, review và nghiệm thu thiết bị | [review](PLAN-039-review.md), nền 251e `de52915` |
+| READ-GRAMMAR-001 | Read: **chất lượng từ loại** — bỏ fallback đoán theo đuôi `-ing/-ed`, giữ đúng POS theo ngữ cảnh; **chú giải gọn** cuộn ngang có mã+tên, ẩn/hiện được; **Màu IPA** tách khỏi chú giải IPA; palette tối bỏ cặp màu trùng | 🔨 doing — code nghiệm thu vào 251e **7/7 job App Analyze 🟢**; còn **QA máy thật** (EN/VI/JA, 320px, dock, custom palette) | PR **#326** (`arena/a45a805f-in4up`) — 5 commit code cherry-pick, 0 xung đột; bàn giao `docs/Bangiao/read-grammar-quality-and-follow-up-lanes.md` |
 | AUDIT-MERGE-57 | **Rà 57 merge commit cũ trong lịch sử 251e** xem có cái nào làm mất file/nội dung (nợ từ trước khi có luật tuyến tính) | ✅ done — **0 hồi quy**; 12/57 merge làm "mất" file so với 1 parent, tổng 72 file, **tất cả là đổi tên/di chuyển** | vd `in2up_*` → `in4up_*` (rename hàng loạt), `yt_lexa_chat_tab.dart` → `yt_sara_chat_tab.dart` (R084), `web_extraction_candidate.dart` → `lib/services/vocab_batch/vocab_batch_models.dart` (đủ 3 class), `firebase_options.template.dart`/`auth_service.template.dart` = file sinh cục bộ không được commit; `google-services.json` + `.kotlin/sessions/*.salive` = phải bỏ, đúng |
 | MAIN-SYNC-1.37.0 | **Đồng bộ `main` lên nội dung 251e** (tag 1.37.0 + 24 commit) theo luật "đổ vào 251e trước, ổn mới vào main" | ✅ done — `main` = tip 251e, cây khớp tuyệt đối; 0 merge commit thêm; mốc cũ giữ ở tag `archive/main-snapshot-1.36.1`; CI 7 🟢 | `main` cũ là **commit gốc rời** (`6240b2b8`, 0 parent, snapshot 1.36.1) không có lịch sử chung với 251e ⇒ mọi lần "đồng bộ" trước đây là ghi đè. Nay `main` cùng đường thẳng với 251e: chỉ cần fast-forward |
 | I18N-LEXA-001 | Đổi tên **Lexa → Sara** cho nhất quán cả **tên file** và **chuỗi UI** | ✅ done (`451fea8d`) — file/class đã rename từ `c781ba6f`; đợt này sửa nhãn tab `LEXA`→`SARA` + 3 dòng chuỗi + 2 file cấu hình tool; `grep -ri lexa lib/ tool/` = 0 | nhãn tab vẫn hiện "LEXA" ở mọi locale dù nội dung đã là Sara, vì `uiText('LEXA')` tra `tool/legacy_ui_english_overrides.json` còn `"LEXA": "LEXA"` |

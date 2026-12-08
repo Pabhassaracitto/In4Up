@@ -10,7 +10,7 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **292** dòng; **147** xong, **118** đang làm, **22** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
-- **1110** file Dart; **464.229** dòng trong `lib/`; **559** file `*_test.dart`.
+- **1110** file Dart; **464.407** dòng trong `lib/`; **560** file `*_test.dart`.
 - **121** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **31** module nghiệp vụ; **658 file** trong features; **7.822** dòng native; 18 workflow.
 - Lộ trình: **118** thẻ đang làm; CI/review/QA theo từng thẻ.
@@ -89,7 +89,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Phiên bản trong `pubspec.yaml` | `1.37.0+42` (`versionCode 42` ⇒ cài đè được lên 1.36.1 / 1.36.0 / 1.35.0) |
 | Quyết định kiến trúc | **121** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0097 |
 | Kế hoạch đã tiếp nhận | **61** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1110** file Dart · **464.229** dòng trong `lib/` · **559** file `*_test.dart` |
+| Quy mô mã nguồn | **1110** file Dart · **464.407** dòng trong `lib/` · **560** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (18 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release) |
@@ -450,7 +450,7 @@ flowchart TB
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
 | `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **121** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **559** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `test/`, `tool/`, `scripts/` | **560** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

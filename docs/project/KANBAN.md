@@ -6,11 +6,12 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**295 card** — 🔨 **119** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **149** đã xong.
-Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+**297 card** — 🔨 **120** đang làm · 📋 **23** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **149** đã xong.
+Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
-### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
+### ⏳ Chờ nghiệm thu máy thật (101) — code/CI xong, **chưa ai bấm thử trên máy thật**
 
+- **SARA-MESH-001** — Linh vật 2D mesh: sửa khẩu hình (A+B1+B2+C+A.2) — khóe miệng dịch chuyển, bao hình mềm, chia cột cosin, đường…
 - **WIN-SHELL-001** — Bản Windows/Linux vỡ bố cục: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab…
 - **REL-1.37.0** — Release 1.37.0 (1.37.0+42, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows…
 - **REL-1.36.1** — Release 1.36.1 (1.36.1+41, PATCH) — sửa rail dọc 5 tab trên desktop, thay bản 1.36.0 bị lỗi
@@ -112,8 +113,9 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (119)
+### 🔨 Đang làm (120)
 
+- **SARA-MESH-001** — Linh vật 2D mesh: sửa khẩu hình (A+B1+B2+C+A.2) — khóe miệng dịch chuyển, bao hình mềm, chia cột cosin, đường…
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
 - **SARA-DOC-001** — Sara: PDF gần nhất, tên sách và trang có xác thực
@@ -234,8 +236,9 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (22)
+### 📋 Đề xuất (chưa nhận) (23)
 
+- **R3D-V1-001** — Vòng council R3D-V1: chốt engine renderer 3D R1 — WebView+Push-Once vs flutter_3d_controller vs kill 3D
 - **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
 - **DHRM-002** — Pháp thoại Drive (P2/P3): tải bền vững (audio_imports/dharma/) + sync chỉ mục + stream bằng header, dọn 13…
@@ -281,6 +284,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · A
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| SARA-MESH-001 | Linh vật 2D mesh: sửa khẩu hình (A+B1+B2+C+A.2) — khóe miệng dịch chuyển, bao hình mềm, chia cột cosin, đường bao bezier, khóe không trôi ra má; không đổi asset/FFI | 🔨 doing — A+B1+C (`8093aa3`) + A.2 vá lỗi cornerW ra má & nhân effectiveOpen trùng + B2 chia cột cosin (arena/47d530c8-in4up, PR #332 → 251e); chờ nghiệm thu máy thật (sandbox không có Flutter SDK) | ADR-0093 mesh + A.7/A.2 PROMPT_COUNCIL_I4U_MASCOT_LIPSYNC.md; lib/features/mascot/lipsync/widgets/sara_portrait_mesh.dart |
+| R3D-V1-001 | Vòng council R3D-V1: chốt engine renderer 3D R1 — WebView+Push-Once vs flutter_3d_controller vs kill 3D | 📋 proposed — gói mở vòng + mục A draft đã soạn (`PROMPT_COUNCIL_I4U_MASCOT_R3D_V1.md`), chờ owner paste vào hội đồng | ADR-0066/0067/0094; spike S0-4 `sara_3d_webview_stage.dart` + `mascot_model_gate.dart` (LS-P1-2) |
 | NARROW-OVERFLOW-001 | Khung hẹp 400 dp: shell **tràn ngang 108 px** (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học shell | 📋 proposed — đo được bằng `test/theme/shell_side_rail_layout_test.dart` (test compact); chưa xác định widget nào | Đo 2026-12-05 trong CI `App Analyze` run `47524937180` job `analyze-and-locale-test`; nghi `WorkspaceModeBar` (`menuBreakpoint: 360`) hoặc header Home |
 | WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | ✅ done (release **1.36.1** — build `47526239262` **5/5** 🟢, 5 asset, `Latest`); **chờ nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
 | REL-1.37.0 | Release **1.37.0** (`1.37.0+42`, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows · Streamer Cam PiP · karaoke F9 · Piper tiếng Việt · PSRC-UPDATE-001 | ✅ done (5/5 job 🟢 — build **47605303974**; đủ 5 asset, `Latest`); **chờ nghiệm thu máy thật** | tag `1.37.0` · 25 commit từ `1.36.1` (**7 feat / 0 merge**) |

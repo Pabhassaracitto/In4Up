@@ -1862,3 +1862,15 @@ Package: `video_player: ^2.8.0` (Flutter official)
   - **Continuous Dominance Coarticulation & Acoustic Sync (`sara_expressive_rig.dart` + `tts_lip_sync_coordinator.dart` + `lip_sync_clock.dart`)**: nội suy Hermite `C^1` qua ranh giới âm vị, trích xuất phong bì năng lượng RMS `20 ms` từ file `.wav` để tự khép hàm ở quãng nghỉ hơi và nhấn mở theo trọng âm thực tế, nâng cấp lò xo vật lý độc lập tần số quét `60–120 FPS` (`smoothArticulatoryRigDt`, giữ nguyên `0 Ticker` khi nghỉ) và tự hiệu chuẩn `playbackSpeed` theo tốc độ đọc phần cứng `FlutterTts`.
 - Lịch sử:
   - 2026-11-30 | created→doing | agent `arena/b88f963c-in4up` | thiết kế & triển khai `ADR-0093`, kiểm chứng trực quan lưới 5×5 trên cả 5 chân dung 3D và bổ sung `sara_portrait_mesh_test.dart`.
+
+
+### Sưu tầm quanh tôi — basic photo-to-vocabulary (COLLECT-001)
+- Nguồn: owner 2026-12-03 muốn sưu tầm từ từ đồ vật quen thuộc; chấp thuận
+  chụp/chọn ảnh và tự nhập trước, nhận diện model online/offline làm đợt sau.
+- Trạng thái: doing — ADR-0097 code/test mới; chờ CI/review/device acceptance.
+- Không cần từ có sẵn; ảnh thật + nghĩa/ngôn ngữ/ghi chú, explicit save và duyệt
+  duplicate/free-slot; không thay schema/SRS/dependency/version.
+- Future: object selection/crop, optional recognition/model routing, alternate
+  cutouts, contextual examples and live camera; chưa triển khai/quảng cáo.
+- Lịch sử:
+  - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | COLLECT-001 trên 251e `5c2fe4a`; giữ toàn bộ cập nhật nhánh đích, thêm basic flow + kiểm thử.

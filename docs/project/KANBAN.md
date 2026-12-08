@@ -11940,3 +11940,16 @@ rename class công khai vì private identifier là library-scoped:
 - **Kiểm đạt:** cây `main` = cây 251e; `git rev-list --merges` trong 30 commit gần nhất = **1**, và đó là `7cb7fcf4` (Merge PR #317) **có từ trước**, không phải đợt này; `comm -23` chỉ ra 1 file — `yt_lexa_chat_tab.dart` — và đó là **R084 rename** sang `yt_sara_chat_tab.dart`, không mất nội dung; `AUDIT-1.36.1-TRIAGE.md` (thứ duy nhất `main` hơn 251e) đã mang về 251e ở `78be4455`.
 - **Lưu ý tương lai:** từ nay `main` chỉ nhận **fast-forward** từ 251e (`git push origin <tip 251e>:main`). Không merge, không force, không snapshot.
 - **Lịch sử:** 2026-08-21 | created→done | agent `arena/01a0251e-in4up` | `main` `6240b2b8` → tip 251e; tag `archive/main-snapshot-1.36.1`; 0 merge thêm; CI 7 🟢.
+
+
+### COLLECT-001 — Sưu tầm từ vựng quanh tôi bằng ảnh thật
+- **Trạng thái:** doing — basic manual flow code/test; chờ CI/review/device QA.
+- **Nguồn:** owner yêu cầu triển khai phần cơ bản trước, nhận diện online/offline
+  model để đợt sau. ADR-0097.
+- Home → camera/gallery → preview + tự nhập từ/nghĩa/ngôn ngữ/ghi chú → lưu.
+  Từ trùng cùng ngôn ngữ cần xác nhận; không ghi đè ảnh/nghĩa/rating; đủ hai ô
+  ảnh hoặc nhiều entry trùng thì yêu cầu quản lý WordList trước.
+- Giữ bối cảnh, resize ảnh và loại metadata EXIF/GPS; không model nhận diện,
+  upload để nhận diện, stream camera hay tự chấm SRS; không release mới.
+- Lịch sử:
+  - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | owner chấp thuận basic collection; ADR-0097 + photo/collector/UI + host/widget tests, CI pending; advanced recognition và native/device QA vẫn mở.

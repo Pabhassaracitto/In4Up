@@ -1,3 +1,4 @@
+import '../../features/vocab_image/around_me_screen.dart';
 import 'dart:math' as math;
 
 import 'package:in4up/core/language/localized_material.dart';
@@ -123,6 +124,23 @@ class _HomeScreenState extends State<HomeScreen> {
                           sliver: SliverToBoxAdapter(
                             child: _buildAiAndQuickSuggestionRow(context),
                           ),
+                        ),
+                        SliverPadding(
+                          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                          sliver: SliverToBoxAdapter(child: ListTile(
+                            leading: const Icon(Icons.add_a_photo_outlined),
+                            title: Text(context.uiText('Sưu tầm quanh tôi')),
+                            subtitle: Text(context.uiText('Chụp ảnh, đặt tên và lưu từ từ đồ vật quen thuộc.')),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () async {
+                              final saved = await Navigator.of(context).push<bool>(
+                                MaterialPageRoute(builder: (_) => const AroundMeScreen()));
+                              if (saved == true && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(context.uiText('Đã thêm ảnh và ngữ cảnh vào từ vựng.'))));
+                              }
+                            },
+                          )),
                         ),
                         // 3. Lối tắt Studio chuyên biệt (chỉ giữ các sub-mode
                         // phụ Viết · Nói · Xem không nằm trực tiếp trên BottomNav).

@@ -308,7 +308,10 @@ void main() {
     expect(report.failedSources, isEmpty);
     expect(report.truncatedSources, isEmpty);
 
-    // A real SQLite schema failure, not a simulated missing word.
+    // A real SQLite schema failure, not a simulated missing word. The cached
+    // read-only handle must be closed first (same invalidation production uses
+    // before any write), otherwise sqflite returns that handle and DROP fails.
+    await DictDbService.closeReader(second.dbPath);
     final db = await openDatabase(second.dbPath);
     await db.execute('DROP TABLE dict_entries');
     await db.close();

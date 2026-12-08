@@ -4,6 +4,7 @@ import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
 import '../models/dict_entry.dart';
+import '../models/dict_info.dart';
 import '../services/dict_text_cleaner.dart';
 import '../services/dictionary_service.dart';
 import 'dict_definition_view.dart';
@@ -97,6 +98,19 @@ class DictEntryDetailSheet extends StatelessWidget {
     }
   }
 
+  /// Bộ đang để `original` hiện phần nguồn trước phần nghĩa sạch.
+  bool _sourceFirst() {
+    try {
+      final modes = <String, DictViewMode>{
+        for (final info in DictionaryService.instance.dictionaries)
+          info.id: info.viewMode,
+      };
+      return entries.any((entry) => modes[entry.dictId] == DictViewMode.original);
+    } catch (_) {
+      return false;
+    }
+  }
+
   DictMergedEntry get _merged {
     final names = _dictionaryNames();
     return DictTextCleaner.merge(<DictSourceText>[
@@ -113,6 +127,7 @@ class DictEntryDetailSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final merged = _merged;
+    final sourceFirst = _sourceFirst();
     final ipa = merged.ipa ?? fallbackIpa;
     final meaning = (fallbackMeaning ?? '').trim();
     final sources = merged.sourceLabel;
@@ -254,6 +269,13 @@ class DictEntryDetailSheet extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (sourceFirst)
+                DictSourceEntries(
+                  entries: entries,
+                  initiallyExpanded: true,
+                  onLookupWord: (word, dictId) => DictionaryScreen.open(
+                    context, query: word, source: 'dictionary_entry', dictId: dictId),
+                ),
               if (!merged.isEmpty)
                 DictDefinitionView(
                   groups: merged.groups,
@@ -269,12 +291,13 @@ class DictEntryDetailSheet extends StatelessWidget {
                     height: 1.55,
                   ),
                 ),
-              DictSourceEntries(
-                entries: entries,
-                initiallyExpanded: merged.isEmpty,
-                onLookupWord: (word, dictId) => DictionaryScreen.open(
-                  context, query: word, source: 'dictionary_entry', dictId: dictId),
-              ),
+              if (!sourceFirst)
+                DictSourceEntries(
+                  entries: entries,
+                  initiallyExpanded: merged.isEmpty,
+                  onLookupWord: (word, dictId) => DictionaryScreen.open(
+                    context, query: word, source: 'dictionary_entry', dictId: dictId),
+                ),
               if (sources.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 18),

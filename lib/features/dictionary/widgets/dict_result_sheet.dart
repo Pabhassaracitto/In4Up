@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../tts/tts_service.dart';
 
 import '../models/dict_entry.dart';
+import '../models/dict_info.dart';
 import '../services/dict_text_cleaner.dart';
 import '../services/dictionary_service.dart';
 import 'dict_definition_view.dart';
@@ -64,6 +65,20 @@ class DictResultSheet extends StatelessWidget {
     }
   }
 
+  /// Bộ đang để `original` phải hiện phần nguồn TRƯỚC phần nghĩa sạch; nếu
+  /// không, CSS/ảnh/âm thanh vẫn nằm tận đáy sheet và người dùng phải cuộn.
+  bool _sourceFirst() {
+    try {
+      final modes = <String, DictViewMode>{
+        for (final info in DictionaryService.instance.dictionaries)
+          info.id: info.viewMode,
+      };
+      return entries.any((entry) => modes[entry.dictId] == DictViewMode.original);
+    } catch (_) {
+      return false;
+    }
+  }
+
   DictMergedEntry _merged() {
     final names = _dictionaryNames();
     return DictTextCleaner.merge(<DictSourceText>[
@@ -80,6 +95,7 @@ class DictResultSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final merged = _merged();
+    final sourceFirst = _sourceFirst();
     final headword = merged.headword.trim().isEmpty ? word : merged.headword;
     final sources = merged.sourceLabel;
     // Loại từ có thể nằm ở cột riêng của entry (không nằm trong HTML) — vẫn
@@ -252,17 +268,25 @@ class DictResultSheet extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 6),
+                    if (sourceFirst)
+                      DictSourceEntries(
+                        entries: entries,
+                        initiallyExpanded: true,
+                        onLookupWord: (word, dictId) => DictionaryScreen.open(
+                          context, query: word, source: 'dictionary_entry', dictId: dictId),
+                      ),
                     DictDefinitionView(
                       groups: merged.groups,
                       compact: false,
                       accentColor: const Color(0xFF64B5F6),
                     ),
-                    DictSourceEntries(
-                      entries: entries,
-                      initiallyExpanded: merged.isEmpty,
-                      onLookupWord: (word, dictId) => DictionaryScreen.open(
-                        context, query: word, source: 'dictionary_entry', dictId: dictId),
-                    ),
+                    if (!sourceFirst)
+                      DictSourceEntries(
+                        entries: entries,
+                        initiallyExpanded: merged.isEmpty,
+                        onLookupWord: (word, dictId) => DictionaryScreen.open(
+                          context, query: word, source: 'dictionary_entry', dictId: dictId),
+                      ),
                     if (merged.isEmpty && entries.isEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),

@@ -159,6 +159,11 @@ class DictionaryService {
   static const int lookupPageSize = 10;
   static const int maxLookupRecordsPerSource = 100;
 
+  /// Một bộ hỏng/khoá DB không được giữ spinner vô hạn. 6 s cho một bộ là
+  /// rộng rãi với index SQLite; 12 s là hạn cho cả trang đầu (nhiều bộ).
+  static const Duration sourceLookupTimeout = Duration(seconds: 6);
+  static const Duration totalLookupTimeout = Duration(seconds: 12);
+
   Future<DictLookupReport> lookupWithReport(String word, {
     String? dictId, int limitPerSource = lookupPageSize,
   }) async {
@@ -184,27 +189,50 @@ class DictionaryService {
     if (maxTotalResults != null && (maxTotalResults < 1 || maxTotalResults > 512)) {
       throw RangeError.range(maxTotalResults, 1, 512);
     }
+    final deadline = DateTime.now().add(totalLookupTimeout);
     // Open all first-page handles in parallel. The queries still run in
     // manifest order, but a first lookup no longer pays N sequential schema/WAL
-    // opens when the pop-up opened without the screen's prewarm.
+    // opens when the pop-up opened without the screen's prewarm. A single
+    // damaged/huge DB must not block the whole page.
     await Future.wait<void>([
       for (final source in sources.take(DictDbService.maxOpenReaders))
-        DictDbService.prewarm(source.dbPath),
+        DictDbService.prewarm(source.dbPath)
+            .timeout(sourceLookupTimeout)
+            .catchError((Object _) {}),
     ]);
     final results = <DictEntry>[];
     final failed = <String>[];
     final truncated = <String>[];
     for (var sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
       final dict = sources[sourceIndex];
+      final left = deadline.difference(DateTime.now());
+      if (left <= Duration.zero) {
+        failed.addAll(sources.skip(sourceIndex).map((d) => d.name));
+        break;
+      }
+      final budget = left < sourceLookupTimeout ? left : sourceLookupTimeout;
+      final sourceDeadline = DateTime.now().add(budget);
       try {
-        final entries = await DictDbService.lookup(dict.dbPath, word, limit: limitPerSource + 1);
+        final entries = await DictDbService.lookup(
+          dict.dbPath,
+          word,
+          limit: limitPerSource + 1,
+        ).timeout(budget);
         var sourceTruncated = entries.length > limitPerSource;
         var redirectFailed = false;
         final resolved = await DictRedirectResolver.resolve(
           entries.take(limitPerSource).toList(),
           (target) async {
             try {
-              final matches = await DictDbService.lookup(dict.dbPath, target, limit: limitPerSource + 1);
+              final redirectLeft = sourceDeadline.difference(DateTime.now());
+              if (redirectLeft <= Duration.zero) {
+                throw TimeoutException('Dictionary redirect budget exhausted');
+              }
+              final matches = await DictDbService.lookup(
+                dict.dbPath,
+                target,
+                limit: limitPerSource + 1,
+              ).timeout(redirectLeft);
               if (matches.length > limitPerSource) sourceTruncated = true;
               return matches.take(limitPerSource).toList();
             } catch (_) {

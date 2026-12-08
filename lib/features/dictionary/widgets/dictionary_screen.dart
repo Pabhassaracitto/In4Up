@@ -117,6 +117,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   int _searchGeneration = 0;
   int _lookupLimit = DictionaryService.lookupPageSize;
   DictLookupReport? _lookupReport;
+  Timer? _dictsTimeout;
 
   /// Đang gõ (chưa bấm tra) ⇒ hiện gợi ý thay vì kết quả.
   bool _typing = false;
@@ -131,6 +132,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   void dispose() {
     _searchGeneration++;
     _debounce?.cancel();
+    _dictsTimeout?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
     _scrollController.dispose();
@@ -162,6 +164,27 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     }
   }
 
+  /// Timeout có thể huỷ khi widget dispose — `Future.timeout` để lại timer
+  /// treo trong widget test và làm đỏ suite.
+  Future<T> _withInitTimeout<T>(Future<T> future) {
+    _dictsTimeout?.cancel();
+    final completer = Completer<T>();
+    final timer = Timer(const Duration(seconds: 10), () {
+      if (!completer.isCompleted) {
+        completer.completeError(TimeoutException('DictionaryService init'));
+      }
+    });
+    _dictsTimeout = timer;
+    future.then((value) {
+      timer.cancel();
+      if (!completer.isCompleted) completer.complete(value);
+    }, onError: (Object error, StackTrace stack) {
+      timer.cancel();
+      if (!completer.isCompleted) completer.completeError(error, stack);
+    });
+    return completer.future;
+  }
+
   Future<void> _loadDicts() async {
     try {
       final load = widget.loadDictionariesForTest;
@@ -169,7 +192,8 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
       if (load != null) {
         dicts = await load();
       } else {
-        await DictionaryService.instance.ensureInitialized();
+        // Không để màn hình quay vô hạn nếu DB/bản gốc của một bộ kẹt I/O.
+        await _withInitTimeout(DictionaryService.instance.ensureInitialized());
         dicts = DictionaryService.instance.enabledDictionaries;
       }
       if (!mounted) return;
@@ -293,7 +317,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     try {
       final lookup = widget.lookupForTest;
       report = lookup == null
-          ? await DictionaryService.instance.lookupWithReport(word, dictId: _selectedDictId, limitPerSource: limit)
+          ? await DictionaryService.instance.lookupWithReport(
+              word,
+              dictId: _selectedDictId,
+              limitPerSource: limit,
+            )
           : await lookup(word, _selectedDictId, limit);
     } catch (_) {
       report = DictLookupReport(entries: const [],

@@ -75,7 +75,9 @@ class _DictPackScreenState extends State<DictPackScreen> {
       _error = null;
     });
     try {
-      await DictionaryService.instance.ensureInitialized();
+      await DictionaryService.instance
+          .ensureInitialized()
+          .timeout(const Duration(seconds: 10));
       final url = await _service.catalogUrl();
       final catalog = await _service.loadCatalog(url: url);
       final installed =

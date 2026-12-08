@@ -98,13 +98,20 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
         notice = context.uiText('Không đọc được CSS của bộ từ điển; đang hiển thị kiểu mặc định.');
       }
     }
+    final definition = widget.entry.definition.length <=
+            DictOriginalHtml.maxDefinitionCharacters
+        ? widget.entry.definition
+        : widget.entry.definition.substring(
+            0,
+            DictOriginalHtml.maxDefinitionCharacters,
+          );
     final images = <String, Uint8List>{};
     final audio = <String, Uint8List>{};
     DictMediaIssue? issue;
     String? issueCode;
-    final imageKeys = DictImagePolicy.extract(widget.entry.definition);
+    final imageKeys = DictImagePolicy.extract(definition);
     final audioKeys = DictAudioPolicy.extract(
-      widget.entry.definition,
+      definition,
       audioPath: widget.entry.audioPath,
     );
 
@@ -181,7 +188,7 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
     await loadAudio();
     if (!mounted) return;
     final html = DictOriginalHtml.build(
-      definition: widget.entry.definition,
+      definition: definition,
       stylesheet: css,
       images: images,
       audio: audio,

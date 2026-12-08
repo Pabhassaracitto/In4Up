@@ -80,6 +80,46 @@ void main() {
     expect(encoded.toPlainText(), 'a\uFFFCb');
   });
 
+  test('audio links stay at their sentence position', () {
+    final inlineKeys = <String>{};
+    final spans = dictionaryTextSpans(
+      '<p>before <a href="sound://voice.wav">play</a> after</p>'
+      '<audio src="sound://second.mp3"></audio>'
+      '<a href="sound://voice.wav">duplicate</a>',
+      audioButtonBuilder: (key) => material.Text('audio:$key'),
+      inlineAudioKeys: inlineKeys,
+    );
+    expect(inlineKeys, unorderedEquals(<String>['voice.wav', 'second.mp3']));
+    expect(
+      spans.children!.whereType<material.WidgetSpan>().length,
+      2,
+    );
+    expect(spans.toPlainText(), contains('before'));
+    expect(spans.toPlainText(), contains('\uFFFC'));
+  });
+
+  testWidgets('source entry shows an inline audio button, not only a bottom row',
+      (tester) async {
+    await tester.pumpWidget(const material.MaterialApp(
+      home: material.Scaffold(
+        body: material.SingleChildScrollView(
+          child: DictSourceEntries(
+            initiallyExpanded: true,
+            entries: <DictEntry>[
+              DictEntry(
+                headword: 'a',
+                definition: '<p>sound <a href="sound://a.wav">play</a></p>',
+                dictId: 'dict-audio',
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(material.Icons.volume_up_outlined), findsOneWidget);
+  });
+
   test('removes MDX terminator from already imported text', () {
     expect(dictionaryTextSpans('nghĩa gốc\u0000').toPlainText(), 'nghĩa gốc');
     expect(dictionaryTextSpans('<p>definition</p>\u0000').toPlainText(),

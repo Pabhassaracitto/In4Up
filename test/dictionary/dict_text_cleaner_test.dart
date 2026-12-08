@@ -155,6 +155,15 @@ void main() {
     });
   });
 
+  test('caps pathological MDX entry size before cleaning', () {
+    final huge = '<b>start</b>${'x' * (DictTextCleaner.maxInputCharacters + 5000)}end';
+    final parsed = DictTextCleaner.parse(huge);
+    expect(parsed.plainText.length, lessThanOrEqualTo(
+      DictTextCleaner.maxInputCharacters + 32,
+    ));
+    expect(parsed.plainText, contains('start'));
+  });
+
   group('DictEntry.plainDefinition', () {
     test('dùng pipeline mới nhưng vẫn giữ IPA cho IpaDefinitionExtractor', () {
       const entry = DictEntry(

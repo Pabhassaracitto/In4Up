@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb, Listenable, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, Listenable, setEquals, visibleForTesting;
 import 'package:in4up/core/language/localized_material.dart';
 
 import '../services/dict_audio_playback.dart';
@@ -14,13 +15,23 @@ class DictSourceAudio extends StatefulWidget {
   final String dictId;
   final String definition;
   final String? audioPath;
+
+  /// Khoá đã được chèn đúng vị trí trong câu; không lặp lại ở đáy.
+  final Set<String> excludeKeys;
   @visibleForTesting
   final DictAudioPlayback Function(String, String)? start;
   @visibleForTesting
   final Listenable? sourceChanges;
 
-  const DictSourceAudio({super.key, required this.dictId, required this.definition,
-    this.audioPath, this.start, this.sourceChanges});
+  const DictSourceAudio({
+    super.key,
+    required this.dictId,
+    required this.definition,
+    this.audioPath,
+    this.excludeKeys = const <String>{},
+    this.start,
+    this.sourceChanges,
+  });
 
   @override
   State<DictSourceAudio> createState() => _DictSourceAudioState();
@@ -40,7 +51,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _keys = DictAudioPolicy.extract(widget.definition, audioPath: widget.audioPath);
+    _keys = _computeKeys();
     _changes = widget.sourceChanges ?? DictionaryService.instance.resourceRevision;
     _changes.addListener(_sourceChanged);
   }
@@ -54,6 +65,11 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
     _issue = null;
     _issueCode = null;
   }
+
+  List<String> _computeKeys() => DictAudioPolicy.extract(
+        widget.definition,
+        audioPath: widget.audioPath,
+      ).where((key) => !widget.excludeKeys.contains(key)).toList(growable: false);
 
   void _sourceChanged() { if (mounted) setState(_clear); }
 
@@ -76,7 +92,7 @@ class _DictSourceAudioState extends State<DictSourceAudio> with WidgetsBindingOb
     if (oldWidget.dictId != widget.dictId || oldWidget.definition != widget.definition ||
         oldWidget.audioPath != widget.audioPath || oldWidget.sourceChanges != widget.sourceChanges || oldWidget.start != widget.start) {
       _clear();
-      _keys = DictAudioPolicy.extract(widget.definition, audioPath: widget.audioPath);
+      _keys = _computeKeys();
     }
   }
 

@@ -41,14 +41,14 @@ class GrammarStyleMapper {
     switch (settings.highlightStyle) {
       case GrammarHighlightStyle.subtleBackground:
         return GrammarResolvedStyle(
-          foreground: visible ? baseColor : defaultTextColor.withValues(alpha: 0.58),
+          foreground: visible ? baseColor : (shouldDim ? defaultTextColor.withValues(alpha: 0.58) : defaultTextColor),
           background: visible ? baseColor.withValues(alpha: alpha) : Colors.transparent,
           fontWeight: entry.isBold ? FontWeight.w700 : FontWeight.w500,
           shouldDim: shouldDim,
         );
       case GrammarHighlightStyle.underline:
         return GrammarResolvedStyle(
-          foreground: visible ? baseColor : defaultTextColor.withValues(alpha: 0.58),
+          foreground: visible ? baseColor : (shouldDim ? defaultTextColor.withValues(alpha: 0.58) : defaultTextColor),
           background: Colors.transparent,
           underline: visible ? baseColor : null,
           fontWeight: entry.isBold ? FontWeight.w700 : FontWeight.w500,
@@ -56,7 +56,7 @@ class GrammarStyleMapper {
         );
       case GrammarHighlightStyle.outline:
         return GrammarResolvedStyle(
-          foreground: visible ? baseColor : defaultTextColor.withValues(alpha: 0.58),
+          foreground: visible ? baseColor : (shouldDim ? defaultTextColor.withValues(alpha: 0.58) : defaultTextColor),
           background: Colors.transparent,
           outline: visible ? baseColor.withValues(alpha: 0.6) : null,
           fontWeight: entry.isBold ? FontWeight.w700 : FontWeight.w500,
@@ -64,14 +64,14 @@ class GrammarStyleMapper {
         );
       case GrammarHighlightStyle.bold:
         return GrammarResolvedStyle(
-          foreground: visible ? baseColor : defaultTextColor.withValues(alpha: 0.58),
+          foreground: visible ? baseColor : (shouldDim ? defaultTextColor.withValues(alpha: 0.58) : defaultTextColor),
           background: Colors.transparent,
           fontWeight: visible ? FontWeight.w800 : FontWeight.w500,
           shouldDim: shouldDim,
         );
       case GrammarHighlightStyle.mixed:
         return GrammarResolvedStyle(
-          foreground: visible ? baseColor : defaultTextColor.withValues(alpha: 0.58),
+          foreground: visible ? baseColor : (shouldDim ? defaultTextColor.withValues(alpha: 0.58) : defaultTextColor),
           background: category.isContentWord && visible
               ? baseColor.withValues(alpha: alpha)
               : Colors.transparent,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 
 import 'grammar_category.dart';
 
@@ -41,7 +42,7 @@ class GrammarPalette {
 
   GrammarCategoryStyle styleFor(GrammarCategory category) {
     return styles[category] ??
-        const GrammarCategoryStyle(colorValue: 0xFFFFFFFF, isBold: false);
+        GrammarPalettes.byId(isDark ? 'classic-dark' : 'classic-light').styles[category]!;
   }
 
   Map<String, dynamic> toJson() => {
@@ -118,17 +119,17 @@ class GrammarPalettes {
         GrammarCategory.pronoun:
             const GrammarCategoryStyle(colorValue: 0xFFCC99CC),
         GrammarCategory.determiner:
-            const GrammarCategoryStyle(colorValue: 0xFFD3D0C8),
+            GrammarCategoryStyle(colorValue: AppColors.jade.toARGB32()),
         GrammarCategory.particle:
-            const GrammarCategoryStyle(colorValue: 0xFFE8E6DF),
+            GrammarCategoryStyle(colorValue: AppColors.categoryPhoneme.toARGB32()),
         GrammarCategory.auxiliary:
             const GrammarCategoryStyle(colorValue: 0xFFD27B53, isBold: true),
         GrammarCategory.modal:
-            const GrammarCategoryStyle(colorValue: 0xFF6699CC, isBold: true),
+            GrammarCategoryStyle(colorValue: AppColors.categoryGrammar.toARGB32(), isBold: true),
         GrammarCategory.number:
-            const GrammarCategoryStyle(colorValue: 0xFFF99157),
+            GrammarCategoryStyle(colorValue: AppColors.categoryVideo.toARGB32()),
         GrammarCategory.punctuation:
-            const GrammarCategoryStyle(colorValue: 0xFFD3D0C8),
+            GrammarCategoryStyle(colorValue: AppColors.textSecondary.toARGB32()),
         GrammarCategory.unknown:
             const GrammarCategoryStyle(colorValue: 0xFF9E9E9E),
       },

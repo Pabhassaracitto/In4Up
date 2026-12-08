@@ -233,6 +233,11 @@ class AnalyzedWord {
   final String word;
   final String originalWord;
   final WordType wordType;
+  /// Runtime grammar identity, kept separately from the legacy WordType enum.
+  /// Never used as a vocabulary identity, review score or confirmed lemma.
+  final String? grammarCategoryName;
+  final double? grammarConfidence;
+  final String? grammarSource;
   final CEFRLevel cefrLevel;
   final DifficultyLevel? userDifficulty;
   final String? meaning;
@@ -249,6 +254,9 @@ class AnalyzedWord {
     required this.word,
     String? originalWord,
     this.wordType = WordType.unknown,
+    this.grammarCategoryName,
+    this.grammarConfidence,
+    this.grammarSource,
     this.cefrLevel = CEFRLevel.unknown,
     this.userDifficulty,
     this.meaning,
@@ -266,6 +274,9 @@ class AnalyzedWord {
     String? word,
     String? originalWord,
     WordType? wordType,
+    String? grammarCategoryName,
+    double? grammarConfidence,
+    String? grammarSource,
     CEFRLevel? cefrLevel,
     DifficultyLevel? userDifficulty,
     bool clearUserDifficulty = false,
@@ -283,6 +294,9 @@ class AnalyzedWord {
       word: word ?? this.word,
       originalWord: originalWord ?? this.originalWord,
       wordType: wordType ?? this.wordType,
+      grammarCategoryName: grammarCategoryName ?? this.grammarCategoryName,
+      grammarConfidence: grammarConfidence ?? this.grammarConfidence,
+      grammarSource: grammarSource ?? this.grammarSource,
       cefrLevel: cefrLevel ?? this.cefrLevel,
       userDifficulty: clearUserDifficulty ? null : (userDifficulty ?? this.userDifficulty),
       meaning: meaning ?? this.meaning,
@@ -303,6 +317,9 @@ class AnalyzedWord {
     return other is AnalyzedWord &&
         other.word == word &&
         other.wordType == wordType &&
+        other.grammarCategoryName == grammarCategoryName &&
+        other.grammarConfidence == grammarConfidence &&
+        other.grammarSource == grammarSource &&
         other.cefrLevel == cefrLevel &&
         other.userDifficulty == userDifficulty &&
         other.isSaved == isSaved &&
@@ -315,6 +332,9 @@ class AnalyzedWord {
   int get hashCode => Object.hash(
         word,
         wordType,
+        grammarCategoryName,
+        grammarConfidence,
+        grammarSource,
         cefrLevel,
         userDifficulty,
         isSaved,

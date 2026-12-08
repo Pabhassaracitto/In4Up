@@ -11,6 +11,7 @@ class SyntaxHighlighterService {
   final GrammarLexiconService _grammarLexicon = GrammarLexiconService.instance;
   final Map<String, List<AnalyzedWord>> _cache = {};
   static const int _maxCacheSize = 500;
+  int _lexiconRevision = -1;
 
   Future<void> initialize() async {
     // để tương thích với code đang await initialize()
@@ -31,11 +32,11 @@ class SyntaxHighlighterService {
   /// Chữ Unicode (Việt/Pali/Hindi + dấu kết hợp) — `\w` Dart chỉ ASCII nên
   /// từng cắt "Việt" / "người" thành từng ký tự khi tô màu từ.
   static final RegExp _tokenizeRe = RegExp(
-    r"[\p{L}\p{M}\p{N}']+|[^\p{L}\p{M}\p{N}\s]",
+    r"[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*|[^\p{L}\p{M}\p{N}\s]",
     unicode: true,
   );
   static final RegExp _nonWordRe = RegExp(
-    r"[^\p{L}\p{M}\p{N}']+",
+    r"[^\p{L}\p{M}\p{N}'’]+",
     unicode: true,
   );
   static final RegExp _punctuationOnlyRe = RegExp(
@@ -44,7 +45,7 @@ class SyntaxHighlighterService {
   );
 
   static String cleanToken(String token) =>
-      token.replaceAll(_nonWordRe, '').toLowerCase();
+      token.replaceAll(_nonWordRe, '').toLowerCase().replaceAll('’', "'");
 
   /// Public method cho Web Reader và PDF Reader
   AnalyzedWord analyzeWord(String word) {
@@ -61,6 +62,9 @@ class SyntaxHighlighterService {
       word: word,
       originalWord: word,
       wordType: type,
+      grammarCategoryName: lexiconEntry?.category.name,
+      grammarConfidence: lexiconEntry?.confidence,
+      grammarSource: lexiconEntry?.source,
       cefrLevel: cefr,
       meaning: _basicDict[clean],
       isStopWord: isStop,
@@ -72,6 +76,10 @@ class SyntaxHighlighterService {
   static Map<String, CEFRLevel> get cefrDictionary => _cefrDictionary;
 
   List<AnalyzedWord> _analyzeLine(String text) {
+    if (_lexiconRevision != _grammarLexicon.revision) {
+      _cache.clear();
+      _lexiconRevision = _grammarLexicon.revision;
+    }
     final src = text.trim();
     if (src.isEmpty) return [];
 
@@ -88,7 +96,8 @@ class SyntaxHighlighterService {
     final tokens = _tokenize(src);
     final result = <AnalyzedWord>[];
 
-    for (final token in tokens) {
+    for (var tokenIndex = 0; tokenIndex < tokens.length; tokenIndex++) {
+      final token = tokens[tokenIndex];
       final clean = cleanToken(token);
 
       // punctuation
@@ -125,7 +134,7 @@ class SyntaxHighlighterService {
         continue;
       }
 
-      final lexiconEntry = _grammarLexicon.lookup(clean);
+      final lexiconEntry = _grammarLexicon.lookupInContext(tokens, tokenIndex);
       final isStop =
           _stopWords.contains(clean) || (lexiconEntry?.category.isFunctionWord ?? false);
       final type = lexiconEntry?.category.legacyWordType ??
@@ -136,6 +145,9 @@ class SyntaxHighlighterService {
         word: token,
         originalWord: token,
         wordType: type,
+        grammarCategoryName: lexiconEntry?.category.name,
+        grammarConfidence: lexiconEntry?.confidence,
+        grammarSource: lexiconEntry?.source,
         cefrLevel: cefr,
         meaning: _basicDict[clean],
         isStopWord: isStop,
@@ -206,6 +218,7 @@ class SyntaxHighlighterService {
   }
 
   WordType _classifyWordBasic(String w) {
+    if (!RegExp(r"^[a-z]+(?:'[a-z]+)?$").hasMatch(w)) return WordType.unknown;
     if (_pronouns.contains(w)) return WordType.pronoun;
     if (_determiners.contains(w)) return WordType.determiner;
     if (_prepositions.contains(w)) return WordType.preposition;
@@ -218,14 +231,8 @@ class SyntaxHighlighterService {
     if (_adverbs.contains(w)) return WordType.adverb;
     if (_commonVerbs.contains(w)) return WordType.verb;
 
-    if (w.endsWith('ing') ||
-        w.endsWith('ed') ||
-        w.endsWith('ify') ||
-        w.endsWith('ate')) {
-      return WordType.verb;
-    }
-    if (w.endsWith('ly') && w.length > 3) return WordType.adverb;
-
+    // Unknown is safer than "thing -> verb", "private -> verb", or
+    // "friendly -> adverb". Inflections/derived adverbs need lexical evidence.
     if (w.endsWith('ful') ||
         w.endsWith('less') ||
         w.endsWith('ous') ||

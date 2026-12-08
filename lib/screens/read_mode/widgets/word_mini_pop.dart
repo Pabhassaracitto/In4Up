@@ -41,6 +41,7 @@ import '../../../features/word_lookup/services/word_insight_service.dart';
 import '../../../features/word_lookup/widgets/word_pronunciation_row.dart';
 import '../../../models/vocab_context.dart';
 import '../../../models/word_analysis.dart';
+import '../../../features/grammar/models/grammar_category.dart';
 import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/ipa_resolver.dart';
@@ -568,7 +569,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
   Widget build(BuildContext context) {
     final vocab = context.watch<VocabularyProvider>();
     final saved = vocab.hasWord(widget.word.word);
-    final type = widget.word.wordType;
+    final type = grammarCategoryForWord(widget.word);
     final media = MediaQuery.maybeOf(context);
     final maxHeight = media == null
         ? 320.0
@@ -703,7 +704,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, WordType type) {
+  Widget _buildHeader(BuildContext context, GrammarCategory type) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -715,7 +716,7 @@ class _WordMiniPopState extends State<WordMiniPop> {
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
-              color: type.color,
+              color: context.read<TextProvider>().activeGrammarPalette.styleFor(type).color,
             ),
           ),
         ),
@@ -771,13 +772,13 @@ class _WordMiniPopState extends State<WordMiniPop> {
     );
   }
 
-  Widget _buildBadges(WordType type) {
+  Widget _buildBadges(GrammarCategory type) {
     final difficulty = _difficulty; // promotion rõ ràng (field không final).
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
-        _MiniBadge(label: type.labelVi, color: type.color),
+        _MiniBadge(label: type.labelVi, color: context.read<TextProvider>().activeGrammarPalette.styleFor(type).color),
         _MiniBadge(
           label: widget.word.cefrLevel.shortLabel,
           color: widget.word.cefrLevel.color,

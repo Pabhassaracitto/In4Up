@@ -82,10 +82,13 @@ class ReadDisplayControls extends StatelessWidget {
       },
       // 3) Nhãn A1 / N/V / độ khó dưới từng từ.
       showColorDetails: tp.showColorModeDetails,
-      onShowColorDetailsChanged: (value) => tp.setShowColorModeDetails(value),
-      // 4) Chú giải màu IPA.
-      ipaLegendVisible: showIpaColors ? tp.ipaLegendVisible : null,
-      onIpaLegendVisibleChanged: (value) => tp.setIpaLegendVisible(value),
+      onShowColorDetailsChanged: (value) {
+        tp.setShowColorModeDetails(value);
+        if (tp.colorMode == ColorMode.wordType) tp.setGrammarLegendVisible(value);
+      },
+      // 4) Màu âm vị IPA thật; chú giải có nút riêng để ẩn.
+      ipaLegendVisible: showIpaColors ? tp.ipaColorByType : null,
+      onIpaLegendVisibleChanged: (value) => tp.setIpaColorByType(value),
       // 5) Focus + 6) Đồng bộ tự động — chỉ khi có controller.
       focusMode: ctrl?.isFocusMode,
       onFocusModeChanged: ctrl == null ? null : (_) => ctrl.toggleFocusMode(),

@@ -1,7 +1,6 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
-import 'package:path/path.dart';
 
 import '../models/grammar_category.dart';
 import '../models/grammar_highlight_settings.dart';
@@ -34,7 +33,9 @@ class GrammarLegendBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!settings.showLegend) return const SizedBox.shrink();
 
-    final categories = settings.visibleCategories.toList()
+    // A legend is a key, not a filtered list that loses categories when tapped.
+    // Keep disabled categories discoverable; a tap can restore them.
+    final categories = GrammarCategory.values.toList()
       ..sort((a, b) => a.referenceStyleIndex.compareTo(b.referenceStyleIndex));
 
     final emptyText = Text(
@@ -127,7 +128,8 @@ class GrammarLegendBar extends StatelessWidget {
 
   Widget _buildChip(BuildContext context, GrammarCategory category) {
     final style = palette.styleFor(category);
-    final showLabel = !compact;
+    const showLabel = true;
+    final visible = settings.isVisible(category);
     final child = Container(
       margin: EdgeInsets.only(right: horizontalScroll ? 8 : 0),
       padding: EdgeInsets.symmetric(
@@ -156,7 +158,7 @@ class GrammarLegendBar extends StatelessWidget {
             style: TextStyle(
               color: style.color,
               fontWeight: FontWeight.w800,
-              fontSize: compact ? 10.5 : 11,
+              fontSize: 11,
             ),
           ),
           if (showLabel) ...[
@@ -174,10 +176,19 @@ class GrammarLegendBar extends StatelessWidget {
       ),
     );
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onToggleCategory == null ? null : () => onToggleCategory!(category),
-      child: child,
+    return Tooltip(
+      message: context.uiText(category.labelVi),
+      child: Semantics(
+        label: context.uiText(category.labelVi), toggled: visible,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onToggleCategory == null ? null : () => onToggleCategory!(category),
+            child: Opacity(opacity: visible ? 1 : 0.55, child: child),
+          ),
+        ),
+      ),
     );
   }
 }

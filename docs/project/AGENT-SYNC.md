@@ -37,8 +37,9 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 
 | Nhánh | Việc (1 mục tiêu) | Trạng thái | Commit đã push | CI | Chặn bởi |
 |---|---|---|---|---|---|
-| `arena/01a0251e-in4up` | **Cổng tích hợp**: hợp nhất audit triage, giữ `KANBAN`/`README`/ARB/`pubspec` | ✅ đã push | _(điền khi push)_ | _(điền run id)_ | — |
-| `arena/e91e0d8c-in4up` | PR **#281** Cabin native ML Kit + TTS đọc bản dịch | 🔴 `DIRTY` — xung đột với 251e | — | — | cần rebase lên tip 251e |
+| `arena/01a0251e-in4up` | **Cổng tích hợp**: hợp nhất audit triage, nghiệm thu #281, Lexa→Sara, đồng bộ `main` | ✅ đã push | `a0ac89cd` | App Analyze 7/7 🟢 · Cabin native 🟢 · Docs stats 🟢 · Design 🟢 | — |
+| `arena/e91e0d8c-in4up` | PR **#281** Cabin native ML Kit + TTS đọc bản dịch | ✅ **đã nghiệm thu vào 251e** (`aa6be884`) | `aae0b660`..`f802a5a1` | 🟢 trên nhánh PR | không còn chặn — code đã lấy, chỉ còn nghiệm thu máy Android |
+| `main` | Bản phát hành | ✅ **= 251e** (`a0ac89cd`), tuyến tính, chỉ nhận fast-forward | = `a0ac89cd` | 7 🟢 / 1 cancel (concurrency) | — |
 | _(trống — agent mới thêm dòng)_ | | | | | |
 
 ## Những file **chỉ cổng 251e được sửa** (agent khác cấm đụng)

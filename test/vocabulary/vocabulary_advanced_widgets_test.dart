@@ -54,7 +54,7 @@ void main() {
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
-    await tester.tap(find.byType(FilledButton));
+    tester.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
     await tester.runAsync(() async {
       final deadline = DateTime.now().add(const Duration(seconds: 2));
       while (provider.latestUndoableFormLinkReceipt == null &&

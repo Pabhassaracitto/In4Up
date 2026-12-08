@@ -140,7 +140,11 @@ void main() {
       // Thông tin cơ bản owner yêu cầu.
       expect(miniPop.contains('cefrLevel'), isTrue);
       expect(miniPop.contains('userDifficulty'), isTrue);
-      expect(miniPop.contains('wordType'), isTrue);
+      // Full grammar category preserves POS while distinguishing Aux/Modal/
+      // Particle, which the legacy wordType enum would collapse to Verb.
+      expect(miniPop.contains('grammarCategoryForWord(widget.word)'), isTrue);
+      expect(miniPop.contains('type.labelVi'), isTrue);
+      expect(miniPop.contains('activeGrammarPalette.styleFor(type).color'), isTrue);
       expect(miniPop.contains('phonetic'), isTrue);
     });
 

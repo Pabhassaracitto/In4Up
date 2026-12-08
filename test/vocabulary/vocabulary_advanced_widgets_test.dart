@@ -61,7 +61,9 @@ void main() {
       receipt = await provider.confirmFormLinks(expectedPlan);
     });
     expect(receipt?.count, 1);
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: provider,
+      child: const MaterialApp(home: VocabularyReviewScreen())));
     expect(base.surfaceForms, ['studied']);
     expect(provider.resolveSurfaceForm('studied'), same(surface));
     expect(provider.latestUndoableFormLinkReceipt?.count, 1);
@@ -72,8 +74,11 @@ void main() {
       undone = await provider.undoFormLinks(receipt!);
     });
     expect(undone, 1);
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: provider,
+      child: const MaterialApp(home: VocabularyReviewScreen())));
     expect(base.surfaceForms, isEmpty);
+    expect(find.widgetWithText(TextButton, 'Hoàn tác đợt cuối'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

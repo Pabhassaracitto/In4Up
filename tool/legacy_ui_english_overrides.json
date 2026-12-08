@@ -4582,5 +4582,19 @@
   "Không mở được camera hoặc ảnh. Kiểm tra quyền rồi thử lại.": "Could not open the camera or photo. Check permissions and retry.",
   "Không đọc được ảnh. Chọn ảnh JPEG hoặc PNG nhỏ hơn.": "Could not read the photo. Choose a smaller JPEG or PNG.",
   "Chụp ảnh, đặt tên và lưu từ từ đồ vật quen thuộc.": "Photograph, name and save words from familiar objects.",
-  "Đã thêm ảnh và ngữ cảnh vào từ vựng.": "Photo and context added to vocabulary."
+  "Đã thêm ảnh và ngữ cảnh vào từ vựng.": "Photo and context added to vocabulary.",
+  "Tự đặt tên đồ vật hoặc yêu cầu gợi ý. Chỉ gửi ảnh đến API sau khi xác nhận.": "Name objects manually or request suggestions. API photos are sent only after confirmation.",
+  "Tải bộ nhãn offline?": "Download offline labels?",
+  "Google Play services tải model nhãn đồ vật tiếng Anh. Việc này dùng dữ liệu mạng; không tải ảnh lên. Sau khi tải, hãy kiểm tra lại.": "Google Play services downloads an English object-label model. This uses data; photos are not uploaded. After downloading, check again.",
+  "Đã yêu cầu tải. Hãy kiểm tra lại khi model sẵn sàng.": "Download requested. Check again when the model is ready.",
+  "Hãy cấu hình model chat hỗ trợ ảnh trong Server & API. Chế độ chỉ offline chặn gửi ảnh.": "Configure a vision-capable chat model in Server & API. Offline-only routing blocks uploads.",
+  "Gửi ảnh này?": "Send this photo?",
+  "Ảnh đã thu nhỏ sẽ được gửi đến API này và có thể phát sinh phí. Không tự chuyển sang nhà cung cấp khác.": "A resized photo will be sent to this API. Charges may apply. No automatic fallback to another provider.",
+  "Chưa thấy đồ vật rõ ràng. Hãy tự đặt tên hoặc chọn ảnh khác.": "No clear object found. Name it manually or choose another photo.",
+  "Xem lại gợi ý đồ vật": "Review object suggestions",
+  "Gợi ý có thể sai. Khi chọn sẽ thay từ, nghĩa và ngôn ngữ, không thay ghi chú. Nhãn offline là tiếng Anh; hãy tự thêm nghĩa.": "Suggestions can be wrong. Choosing one replaces word, meaning and language, not notes. Offline labels are English; add the meaning yourself.",
+  "Chưa nhận diện được. Kiểm tra model, mạng hoặc Play services; bạn vẫn có thể tự nhập.": "Recognition unavailable. Check model, network or Play services; manual entry still works.",
+  "Dùng nhãn đồ vật offline": "Use offline object labels",
+  "Model Android tùy chọn qua Google Play services. Không tự chuyển sang API.": "Optional Android model via Google Play services. No automatic API fallback.",
+  "Gợi ý đồ vật (tùy chọn)": "Suggest objects (optional)"
 }

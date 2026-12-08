@@ -239,6 +239,9 @@ flutter {
 apply(from = "in4up_ci_fixes.gradle")
 
 dependencies {
+    // Optional image-label model delivered by Play services, only on user request.
+    implementation("com.google.android.gms:play-services-mlkit-image-labeling:16.0.8")
+    implementation("com.google.android.gms:play-services-base:18.5.0")
     // ADR-0075: bundled models, matched to text_recognition 0.16.0.
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")

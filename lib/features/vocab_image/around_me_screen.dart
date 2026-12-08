@@ -2,25 +2,29 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/language/localized_material.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../providers/vocabulary_provider.dart';
 import 'around_me_capture.dart';
 import 'around_me_photo.dart';
+import 'around_me_recognition.dart';
 import 'vocab_image_service.dart';
 
-/// Photo first, manual naming now. Recognition is a separate future feature.
+/// Photo first; recognition is optional and suggestions require manual review.
 class AroundMeScreen extends StatefulWidget {
   const AroundMeScreen({
     super.key,
     this.pickPhoto,
     this.preparePhoto,
     this.collector,
+    this.recognition,
   });
   final Future<Uint8List?> Function(bool camera)? pickPhoto;
   final Future<Uint8List?> Function(Uint8List)? preparePhoto;
   final AroundMeCollector? collector;
+  final AroundMeRecognition? recognition;
   @override
   State<AroundMeScreen> createState() => _AroundMeScreenState();
 }
@@ -34,6 +38,39 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
   bool _busy = false;
   String? _message;
   int _epoch = 0;
+  bool _offline = false;
+  bool _modeTouched = false;
+  @override
+  void initState() {
+    super.initState();
+    _loadRecognitionMode();
+  }
+
+  Future<void> _loadRecognitionMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted && !_modeTouched && AroundMeRecognition.supportsOffline) {
+        setState(
+          () => _offline = prefs.getBool('around_me_offline_labels') ?? false,
+        );
+      }
+    } catch (_) {
+      /* Optional preference must not block manual collection. */
+    }
+  }
+
+  Future<void> _setOffline(bool value) async {
+    _modeTouched = true;
+    setState(() => _offline = value);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('around_me_offline_labels', value);
+    } catch (_) {
+      /* Keep the current in-memory selection. */
+    }
+  }
+
+  late final _recognition = widget.recognition ?? AroundMeRecognition();
   late final AroundMeCollector _collector =
       widget.collector ??
       AroundMeCollector.onProvider(
@@ -44,6 +81,7 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
   @override
   void dispose() {
     _epoch++;
+    _recognition.cancel();
     _word.dispose();
     _meaning.dispose();
     _language.dispose();
@@ -87,6 +125,144 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
       if (mounted && epoch == _epoch) setState(() => _busy = false);
     }
   }
+
+  Future<void> _recognize() async {
+    if (_busy || _photo == null) return;
+    _modeTouched = true;
+    final epoch = ++_epoch;
+    bool current() => mounted && epoch == _epoch;
+    final language = _language.text.trim().toLowerCase();
+    final meaningLanguage = Localizations.localeOf(context).toLanguageTag();
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      List<AroundMeSuggestion> suggestions;
+      if (_offline) {
+        if (!await _recognition.offlineAvailable()) {
+          if (!current()) return;
+          final confirmed = await _confirmRecognition(
+            'Tải bộ nhãn offline?',
+            'Google Play services tải model nhãn đồ vật tiếng Anh. Việc này dùng dữ liệu mạng; không tải ảnh lên. Sau khi tải, hãy kiểm tra lại.',
+          );
+          if (!current() || !confirmed) return;
+          await _recognition.requestOfflineModel();
+          if (current())
+            setState(
+              () => _message =
+                  'Đã yêu cầu tải. Hãy kiểm tra lại khi model sẵn sàng.',
+            );
+          return;
+        }
+        if (!current()) return;
+        suggestions = await _recognition.offline(_photo!);
+      } else {
+        final target = await _recognition.apiTarget();
+        if (!current()) return;
+        if (target == null) {
+          setState(
+            () => _message =
+                'Hãy cấu hình model chat hỗ trợ ảnh trong Server & API. Chế độ chỉ offline chặn gửi ảnh.',
+          );
+          return;
+        }
+        final confirmed = await _confirmRecognition(
+          'Gửi ảnh này?',
+          'Ảnh đã thu nhỏ sẽ được gửi đến API này và có thể phát sinh phí. Không tự chuyển sang nhà cung cấp khác.',
+          recipient: target.label,
+        );
+        if (!current() || !confirmed) return;
+        suggestions = await _recognition.online(
+          _photo!,
+          target,
+          language,
+          meaningLanguage,
+        );
+      }
+      if (!current()) return;
+      if (suggestions.isEmpty) {
+        setState(
+          () => _message =
+              'Chưa thấy đồ vật rõ ràng. Hãy tự đặt tên hoặc chọn ảnh khác.',
+        );
+        return;
+      }
+      final selected = await showAppGlassDialog<AroundMeSuggestion>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.uiText('Xem lại gợi ý đồ vật')),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    context.uiText(
+                      'Gợi ý có thể sai. Khi chọn sẽ thay từ, nghĩa và ngôn ngữ, không thay ghi chú. Nhãn offline là tiếng Anh; hãy tự thêm nghĩa.',
+                    ),
+                  ),
+                  for (final candidate in suggestions)
+                    ListTile(
+                      title: Text(candidate.word),
+                      subtitle: Text(candidate.meaning),
+                      onTap: () => Navigator.pop(dialogContext, candidate),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(context.uiText('Hủy')),
+            ),
+          ],
+        ),
+      );
+      if (!current() || selected == null) return;
+      setState(() {
+        _word.text = selected.word;
+        _meaning.text = selected.meaning;
+        _language.text = selected.language;
+      });
+    } catch (_) {
+      if (current())
+        setState(
+          () => _message =
+              'Chưa nhận diện được. Kiểm tra model, mạng hoặc Play services; bạn vẫn có thể tự nhập.',
+        );
+    } finally {
+      if (current()) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _confirmRecognition(
+    String title,
+    String message, {
+    String? recipient,
+  }) async =>
+      await showAppGlassDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.uiText(title)),
+          content: Text(
+            '${context.uiText(message)}${recipient == null ? '' : '\n\n$recipient'}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(context.uiText('Hủy')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(context.uiText('Xác nhận')),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   Future<void> _save() async {
     if (_busy || _photo == null || !_form.currentState!.validate()) return;
@@ -192,7 +368,7 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
           children: [
             Text(
               context.uiText(
-                'Chụp vật quen thuộc và tự đặt tên. Chưa có nhận diện tự động; ảnh không gửi đi để nhận diện.',
+                'Tự đặt tên đồ vật hoặc yêu cầu gợi ý. Chỉ gửi ảnh đến API sau khi xác nhận.',
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -287,6 +463,27 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
               icon: const Icon(Icons.bookmark_add_outlined),
               label: Text(context.uiText('Xem lại và lưu từ')),
             ),
+            if (_photo != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              SwitchListTile(
+                title: Text(context.uiText('Dùng nhãn đồ vật offline')),
+                subtitle: Text(
+                  context.uiText(
+                    'Model Android tùy chọn qua Google Play services. Không tự chuyển sang API.',
+                  ),
+                ),
+                value: _offline,
+                onChanged: _busy || !AroundMeRecognition.supportsOffline
+                    ? null
+                    : _setOffline,
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('around-recognize'),
+                onPressed: _busy ? null : _recognize,
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: Text(context.uiText('Gợi ý đồ vật (tùy chọn)')),
+              ),
+            ],
           ],
         ),
       ),

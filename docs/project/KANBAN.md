@@ -11970,3 +11970,13 @@ rename class công khai vì private identifier là library-scoped:
   upload để nhận diện, stream camera hay tự chấm SRS; không release mới.
 - Lịch sử:
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | owner chấp thuận basic collection; ADR-0097 + photo/collector/UI + host/widget tests, CI pending; advanced recognition và native/device QA vẫn mở.
+
+### COLLECT-002 — Gợi ý đồ vật qua API hiện có và model offline tùy chọn
+- **Trạng thái:** doing — code/test; chờ CI và nghiệm thu thiết bị.
+- **Nguồn:** owner muốn cả hai cơ chế: mặc định server API hiện có, có thể tải model offline.
+- ADR-0098: API ảnh cần xác nhận đích/model/phí; không tự gửi hoặc chuyển provider.
+  Android có nhãn tiếng Anh qua model Google Play tải theo yêu cầu; không phải
+  model dịch/nghĩa, GGUF đa phương thức hay iOS offline. Lựa chọn chỉ điền bản nháp,
+  không tự lưu từ hoặc ghi đè từ đã có. Kiểm thử runtime/thiết bị vẫn mở.
+- Lịch sử:
+  - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | rebase 251e `281ef2e`; owner chốt API mặc định + tùy chọn offline; thêm transport ảnh, UI xác nhận, Android model install/label và host/widget/native compile tests.

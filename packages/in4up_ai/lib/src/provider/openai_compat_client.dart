@@ -71,9 +71,38 @@ class OpenAiChatMessage {
   /// 'system' | 'user' | 'assistant'
   final String role;
   final String content;
-  const OpenAiChatMessage(this.role, this.content);
+  final String? _imageDataUrl;
+  const OpenAiChatMessage(this.role, this.content) : _imageDataUrl = null;
 
-  Map<String, dynamic> toJson() => {'role': role, 'content': content};
+  /// One bounded, normalized JPEG. Existing text callers keep their wire shape.
+  OpenAiChatMessage.image(String text, Uint8List jpeg)
+    : role = 'user',
+      content = text,
+      _imageDataUrl = _jpegDataUrl(jpeg);
+
+  static String _jpegDataUrl(Uint8List bytes) {
+    if (bytes.length < 3 ||
+        bytes.length > 3 * 1024 * 1024 ||
+        bytes[0] != 0xff ||
+        bytes[1] != 0xd8 ||
+        bytes[2] != 0xff) {
+      throw ArgumentError('A normalized JPEG up to 3 MiB is required');
+    }
+    return 'data:image/jpeg;base64,${base64Encode(bytes)}';
+  }
+
+  Map<String, dynamic> toJson() => {
+    'role': role,
+    'content': _imageDataUrl == null
+        ? content
+        : [
+            {'type': 'text', 'text': content},
+            {
+              'type': 'image_url',
+              'image_url': {'url': _imageDataUrl},
+            },
+          ],
+  };
 }
 
 /// Kết quả kiểm tra kết nối.

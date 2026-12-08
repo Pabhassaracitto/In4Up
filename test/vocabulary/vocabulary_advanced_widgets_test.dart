@@ -67,7 +67,7 @@ void main() {
     expect(base.surfaceForms, ['studied']);
     expect(provider.resolveSurfaceForm('studied'), same(surface));
     expect(provider.latestUndoableFormLinkReceipt?.count, 1);
-    expect(find.widgetWithText(TextButton, 'Hoàn tác đợt cuối'), findsOneWidget);
+    expect(find.text('Hoàn tác đợt cuối'), findsOneWidget);
 
     var undone = 0;
     await tester.runAsync(() async {

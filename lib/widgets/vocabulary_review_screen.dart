@@ -67,7 +67,7 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<VocabularyProvider>();
-    final receipt = _receipt ?? provider.latestUndoableFormLinkReceipt;
+    final receipt = provider.latestUndoableFormLinkReceipt ?? _receipt;
     final visible = _plan.where((p) =>
         '${p.surface} ${p.lemma} ${p.sourceMeaning} ${p.targetMeaning}'
             .toLowerCase().contains(_query.toLowerCase())).toList();

@@ -44,11 +44,14 @@ void main() {
     final base = WordEntry(id: 'base', word: 'study', meaning: 'learn');
     final surface = WordEntry(id: 'surface', word: 'studied', meaning: 'learned');
     provider.allWords.addAll([base, surface]);
+    final operationErrors = <Object>[];
     final expectedPlan = VocabularyReconciliation.preview(provider.allWords);
     expect(expectedPlan, hasLength(1));
     expect(VocabularyReconciliation.isCurrent(expectedPlan.single, provider.allWords), isTrue);
     await tester.pumpWidget(ChangeNotifierProvider.value(value: provider,
-      child: const MaterialApp(home: VocabularyReviewScreen())));
+      child: MaterialApp(home: VocabularyReviewScreen(
+        onOperationError: operationErrors.add,
+      ))));
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(base.surfaceForms, isEmpty);
     await tester.ensureVisible(find.byType(CheckboxListTile));
@@ -65,7 +68,10 @@ void main() {
       await Hive.box<String>('vocabulary_v2').flush();
     });
     await tester.pumpAndSettle();
-    expect(provider.latestUndoableFormLinkReceipt?.count, 1);
+    expect(operationErrors, isEmpty, reason: operationErrors.join('\\n'));
+    expect(find.textContaining('Liên kết đã đổi'), findsOneWidget);
+    expect(provider.latestUndoableFormLinkReceipt?.count, 1,
+        reason: operationErrors.join('\\n'));
     expect(base.surfaceForms, ['studied']);
     expect(provider.resolveSurfaceForm('studied'), same(surface));
     await tester.tap(find.text('Hoàn tác đợt cuối'));

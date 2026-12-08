@@ -8,7 +8,11 @@ import 'vocab_entry_meta.dart';
 
 /// Inventory-wide, opt-in alias review. No select-all and no destructive merge.
 class VocabularyReviewScreen extends StatefulWidget {
-  const VocabularyReviewScreen({super.key});
+  const VocabularyReviewScreen({super.key, this.onOperationError});
+
+  /// Optional diagnostics hook for hosts and tests; UI still presents a safe
+  /// retry message rather than exposing storage details to the learner.
+  final void Function(Object error)? onOperationError;
 
   @override
   State<VocabularyReviewScreen> createState() => _VocabularyReviewScreenState();
@@ -57,7 +61,8 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
       }
       if (!mounted) return;
       setState(_refresh);
-    } catch (_) {
+    } catch (error) {
+      widget.onOperationError?.call(error);
       if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _busy = false);

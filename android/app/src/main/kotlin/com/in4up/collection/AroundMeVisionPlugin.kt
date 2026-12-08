@@ -26,13 +26,14 @@ class AroundMeVisionPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         attached = true
         modules = ModuleInstall.getClient(binding.applicationContext)
-        labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
         channel = MethodChannel(binding.binaryMessenger, "in4up/around_me_vision")
         channel.setMethodCallHandler(this)
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        val engine = labeler ?: return result.error("unavailable", "Model unavailable", null)
+        // Do not initialize a vision client on app launch or for API/manual users.
+        val engine = labeler ?: ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+            .also { labeler = it }
         when (call.method) {
             "available" -> modules.areModulesAvailable(engine)
                 .addOnSuccessListener { if (attached) result.success(it.areModulesAvailable()) }

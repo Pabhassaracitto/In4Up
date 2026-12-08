@@ -23,15 +23,29 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
   int? _confirmed;
   int? _skipped;
   bool _failed = false;
+  late VocabularyProvider _provider;
 
   @override
   void initState() {
     super.initState();
+    _provider = context.read<VocabularyProvider>();
+    _provider.addListener(_handleProviderChanged);
     _refresh();
   }
 
+  @override
+  void dispose() {
+    _provider.removeListener(_handleProviderChanged);
+    super.dispose();
+  }
+
+  void _handleProviderChanged() {
+    if (!mounted || _busy) return;
+    setState(() => _receipt = _provider.latestUndoableFormLinkReceipt);
+  }
+
   void _refresh() {
-    final provider = context.read<VocabularyProvider>();
+    final provider = _provider;
     _plan = VocabularyReconciliation.preview(provider.allWords);
     _receipt = provider.latestUndoableFormLinkReceipt;
     _selected.clear();
@@ -66,8 +80,7 @@ class _VocabularyReviewScreenState extends State<VocabularyReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<VocabularyProvider>();
-    final receipt = _receipt ?? provider.latestUndoableFormLinkReceipt;
+    final receipt = _receipt ?? _provider.latestUndoableFormLinkReceipt;
     final visible = _plan.where((p) =>
         '${p.surface} ${p.lemma} ${p.sourceMeaning} ${p.targetMeaning}'
             .toLowerCase().contains(_query.toLowerCase())).toList();

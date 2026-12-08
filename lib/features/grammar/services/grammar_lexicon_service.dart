@@ -93,6 +93,12 @@ class GrammarLexiconService {
         return result(GrammarCategory.verb);
       }
     }
+    // A lexicalized -ing noun can still be a progressive verb after be.
+    // Require a known verb root; do not classify arbitrary -ing words as verbs.
+    if (word.endsWith('ing') && const {'am', 'is', 'are', 'was', 'were', 'be', 'been'}
+        .contains(previous) && _lookupInflected(word)?.category == GrammarCategory.verb) {
+      return result(GrammarCategory.verb);
+    }
     if (word == 'to') {
       if (lookup(next)?.category == GrammarCategory.verb) return result(GrammarCategory.particle);
       return result(GrammarCategory.preposition);
@@ -258,12 +264,17 @@ class GrammarLexiconService {
   void _seedBuiltins() {
     // Authored lexical evidence, not a suffix-only claim or a complete tagger.
     registerFlatCategoryMap(const [
+      'something', 'nothing', 'anything', 'everything', 'someone', 'anyone',
+      'everyone', 'nobody', 'somebody', 'everybody',
+    ], GrammarCategory.pronoun, source: 'read_quality_indefinite_pronouns');
+
+    registerFlatCategoryMap(const [
       'friendly', 'lovely', 'lonely', 'lively', 'silly', 'ugly', 'early',
       'happy', 'sad', 'quick', 'slow', 'careful', 'beautiful', 'important',
       'private', 'delicate', 'accurate', 'late', 'red', 'blue', 'new', 'old',
     ], GrammarCategory.adjective, source: 'read_quality_editorial');
     registerFlatCategoryMap(const [
-      'thing', 'something', 'nothing', 'ceiling', 'building', 'morning', 'evening',
+      'thing', 'ceiling', 'building', 'morning', 'evening',
       'family', 'city', 'country', 'language', 'computer', 'phone', 'teacher',
       'student', 'child', 'woman', 'man', 'school', 'house', 'food', 'information',
       'idea', 'question', 'answer', 'friend', 'person', 'time', 'day', 'year',

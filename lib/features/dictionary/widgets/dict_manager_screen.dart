@@ -10,6 +10,7 @@ import '../services/dict_list_order.dart';
 import '../services/dict_storage_size.dart';
 import '../services/dictionary_service.dart';
 import 'dict_pack_screen.dart';
+import 'dict_source_original.dart';
 import '../../../core/theme/tab_palette.dart';
 /// Màn hình quản lý từ điển đã import (I4U18-DICT-001):
 /// - Import THƯ MỤC hoặc NHIỀU FILE (set .mdx + .mdd + .css/asset).
@@ -477,6 +478,10 @@ class _DictManagerScreenState extends State<DictManagerScreen>
                   onReselect: DictDeviceChannel.isSupported
                       ? () => _reselectLinkedSource(dict)
                       : null,
+                  onViewModeChanged: (mode) async {
+                    await DictionaryService.instance.setViewMode(dict.id, mode);
+                    await _loadDicts();
+                  },
                 ),
               );
             },
@@ -554,6 +559,7 @@ class _DictCard extends StatelessWidget {
   final ValueChanged<bool> onToggle;
   final VoidCallback onDelete;
   final VoidCallback? onReselect;
+  final ValueChanged<DictViewMode> onViewModeChanged;
 
   const _DictCard({
     required this.dict,
@@ -562,6 +568,7 @@ class _DictCard extends StatelessWidget {
     required this.onToggle,
     required this.onDelete,
     required this.onReselect,
+    required this.onViewModeChanged,
   });
 
   @override
@@ -635,6 +642,41 @@ class _DictCard extends StatelessWidget {
                 icon: Icon(Icons.delete_outline,
                     color: AppColors.danger, size: 20),
                 onPressed: onDelete,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                context.uiText('Hiển thị'),
+                style: TextStyle(color: Colors.grey[500], fontSize: 11),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final mode in DictViewMode.values)
+                      ChoiceChip(
+                        label: Text(
+                          _viewModeLabel(context, mode),
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        selected: dict.viewMode == mode,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize:
+                            MaterialTapTargetSize.shrinkWrap,
+                        // Bản gốc cần WebView trên Android/iOS; máy khác vẫn
+                        // thấy lựa chọn nhưng không bật được.
+                        onSelected: mode == DictViewMode.original &&
+                                !DictSourceOriginal.supported
+                            ? null
+                            : (_) => onViewModeChanged(mode),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -724,3 +766,10 @@ class _DictCard extends StatelessWidget {
     );
   }
 }
+
+String _viewModeLabel(BuildContext context, DictViewMode mode) =>
+    switch (mode) {
+      DictViewMode.auto => context.uiText('Tự động'),
+      DictViewMode.fast => context.uiText('Văn bản'),
+      DictViewMode.original => context.uiText('Bản gốc'),
+    };

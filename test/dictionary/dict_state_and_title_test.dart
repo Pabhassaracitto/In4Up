@@ -201,6 +201,23 @@ void main() {
     });
   });
 
+  group('DictInfo.viewMode — lựa chọn renderer đi qua manifest', () {
+    test('round-trip giữ viewMode', () {
+      final info = _dict('d1').copyWith(viewMode: DictViewMode.original);
+      expect(DictInfo.fromJson(info.toJson()).viewMode, DictViewMode.original);
+    });
+
+    test('manifest cũ không có view_mode ⇒ auto, không ném', () {
+      final json = _dict('d1').toJson()..remove('view_mode');
+      expect(DictInfo.fromJson(json).viewMode, DictViewMode.auto);
+    });
+
+    test('giá trị lạ không làm hỏng bộ từ điển', () {
+      final json = _dict('d1').toJson()..['view_mode'] = 'unknown';
+      expect(DictInfo.fromJson(json).viewMode, DictViewMode.auto);
+    });
+  });
+
   group('DictInfo.packId — đi qua manifest (json) với manifest cũ', () {
     test('round-trip giữ packId', () {
       final info = _dict('d1', name: 'X', packId: 'en-vi-ovdp');

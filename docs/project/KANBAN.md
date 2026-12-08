@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**291 card** — 🔨 **117** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **147** đã xong.
+**292 card** — 🔨 **118** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **147** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -112,7 +112,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (117)
+### 🔨 Đang làm (118)
 
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
@@ -184,6 +184,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **TIPITAKA-001** — Tipiṭaka (OpenTipitaka Pa-Auk): module Library/Reader song ngữ/Search + 26 language pack + import script +…
 - **DICT-001** — Từ điển MDX/MDD đa ngữ: import, tra từ, quản lý (PLAN-024)
 - **DICT-HUB-001** — Từ điển 1.37.0: tra từ chậm + ba mục Tools rời rạc (Từ điển · Từ điển MDX · Tải bộ)
+- **DICT-VIEW-001** — Từ điển hiển thị "dẹt", ảnh/âm thanh không như bản gốc Eudic/MDict — chọn nguồn hiển thị DB / bản gốc
 - **VID-001** — Video Player local: xem video + phụ đề + học từ (PLAN-025)
 - **STT-LATIN-001** — Tạo lời Whisper: Hindi (và script ngoài Latin) ra CHỮ LATIN thay vì Devanagari — chuẩn hóa mã ngôn ngữ +…
 - **IMG-WEB-001** — Wordlist: thêm hình cho từ — ƯU TIÊN tìm ảnh TRÊN MẠNG qua API key (Pexels+Unsplash cùng bật, fallback…
@@ -479,6 +480,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · AUDIT-MERGE-57 · MAIN-SYNC-1.37.0 
 | LHB-004 | Học thuộc lòng: lặp TTS RIÊNG từng câu (tùy số lần/câu) + persist theo bài — re-apply commit bị revert | ✅ done + CI xanh (chờ nghiệm thu máy) | re-apply b631395 + 3 bug fix (compile: Map.map→Iterable; analyze: chuỗi ?.map().where() → helper; runtime: jsonEncode Iterable) — CI xanh 33944392085 |
 | DICT-001 | Từ điển MDX/MDD đa ngữ: import, tra từ, quản lý (PLAN-024) | 🔄 doing | bàn giao + PLAN + code WP0 (models + DB service) |
 | DICT-HUB-001 | Từ điển 1.37.0: tra từ chậm + ba mục Tools rời rạc (Từ điển · Từ điển MDX · Tải bộ) | 🔨 doing (code + test; chờ CI 🟢 + QA máy thật) | Dùng lại LRU 8 kết nối SQLite read-only + prewarm khi mở màn; Tools chỉ còn một mục "Từ điển"; `DictManagerScreen` thành hub 2 tab Đã cài / Tải & cài, `DictPackScreen(embedded:)`; ADR-0096; `test/dictionary/dict_db_service_test.dart` chứng minh 3 lần tra = 1 lần mở kết nối. |
+| DICT-VIEW-001 | Từ điển hiển thị "dẹt", ảnh/âm thanh không như bản gốc Eudic/MDict — chọn nguồn hiển thị DB / bản gốc | 🔨 doing (code + test thuần; chờ CI 🟢 + QA máy) | `DictViewMode {auto, fast, original}` lưu trong manifest + chip "Hiển thị" ở manager; nút mở bản gốc đưa lên trước; WebView bản gốc có thêm âm thanh MDD (`<audio controls>`, CSP `media-src data:`); ADR-0097; test JSON + HTML audio. |
 | VID-001 | Video Player local: xem video + phụ đề + học từ (PLAN-025) | 🔄 doing | bàn giao + PLAN + code WP0-WP3 (models + library + player + sub-tab) |
 | WORDLIST-002 | Import WordList 8 cột chuẩn: nạp CHÍNH XÁC khi dán (fix example_simple/complex bị rơi + phẩy không nháy lệch cột + header VN) | ✅ done (chờ CI) | WordTableParser (pure, test được) + 17 test (T6/T7); _viBase ĐẦY ĐỦ 150 entries (khôi phục đ U+0111); căn neo word/ipa/language + cột hấp thụ thông minh + hàng thiếu cột + mảnh meaning 1 từ gộp đúng |
 | STT-LRC-LANG-01 | Tạo lời (LRC) bằng Whisper đa ngữ: chip chọn ngôn ngữ + 'auto' tự nhận diện (hết hardcode 'en') | ✅ done + CI xanh (chờ nghiệm thu máy) | run 33977299465; chip 14 ngôn ngữ (mặc định auto) + 3 call sites hết hardcode 'en' + VAD/CLI/FFI/plugin đều hỗ trợ 'auto' | _LrcModelSelector + 14 ngôn ngữ (mặc định auto); 3 call sites hardcode 'en' → language param; VAD pipeline + transcribeAuto + transcribeFile đều nhận language |
@@ -4123,6 +4125,16 @@ Giữ nguyên văn, không coi việc di chuyển là hủy công việc hoặc 
 - **Chưa đóng:** QA thiết bị với 3+ bộ lớn (thời gian tra lần đầu/lần sau, RAM, xoá/cập nhật bộ đang mở), review UI hub trên màn 400 dp.
 - **Lịch sử:**
   - 2026-11-09 | created→doing | agent `arena/acb0a601-in4up` | LRU kết nối SQLite + prewarm + test reuse; gộp Tools còn 1 mục, hub 2 tab, bỏ icon tải riêng; ADR-0096 + checklist QA; chưa chạy CI/QA máy.
+
+### DICT-VIEW-001 — Chọn nguồn hiển thị: SQLite nhanh hay bản gốc đầy đủ
+- **Trạng thái:** 🔨 doing — code + test; chờ QA máy thật.
+- **Nguồn:** owner (2026-11-09) — *"dữ liệu .db trích xuất thông tin dễ nhưng hiển thị không đẹp, mở ảnh/âm thanh không tiện như bản gốc; có nên cho chọn chạy từ gốc .mdx, từ .db, hay cả hai?"*.
+- **Chẩn đoán:** `.db` không mất HTML — `definition` giữ nguyên markup và `src` trỏ khoá MDD. Cái thiếu là (a) chế độ mặc định render bằng `TextSpan` nên không có layout CSS; (b) bản gốc chỉ có ảnh, chưa có âm thanh; (c) nút bản gốc nằm cuối khối nội dung nên khó thấy.
+- **Quyết định:** xem ADR-0097. Không thêm chế độ tra trực tiếp `.mdx`; thêm `DictViewMode` theo từng bộ (`auto`/`fast`/`original`), đưa nút bản gốc lên trước, bổ sung audio MDD vào WebView bản gốc. SQLite vẫn là nguồn tra cứu duy nhất.
+- **Bằng chứng:** `lib/features/dictionary/models/dict_info.dart`, `services/dictionary_service.dart`, `services/dict_original_html.dart`, `widgets/dict_source_original.dart`, `widgets/dict_source_entries.dart`, `widgets/dict_manager_screen.dart`; `test/dictionary/dict_state_and_title_test.dart`, `test/dictionary/dict_original_html_test.dart`.
+- **Chưa đóng:** QA máy thật với bộ có nhiều ảnh/âm thanh, đo RAM WebView khi batch 8 MiB; xác nhận âm thanh phát được trên WebView Android/iOS; quyết định có đưa bản gốc vào trong sheet.
+- **Lịch sử:**
+  - 2026-11-09 | created→doing | agent `arena/acb0a601-in4up` | thêm chọn renderer theo bộ + audio trong bản gốc + test; chưa chạy CI/QA máy.
 
 ### VID-001 — Video Player local: xem video + phụ đề + học từ (PLAN-025)
 - **Trạng thái:** 🔄 doing — WP0-WP3 code, đang push

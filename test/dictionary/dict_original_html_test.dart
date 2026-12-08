@@ -5,6 +5,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/dictionary/services/dict_css_policy.dart';
 import 'package:in4up/features/dictionary/services/dict_original_html.dart';
 
+Uint8List pcmWav() {
+  final bytes = Uint8List(44 + 800);
+  final data = ByteData.sublistView(bytes);
+  bytes.setRange(0, 4, 'RIFF'.codeUnits);
+  data.setUint32(4, bytes.length - 8, Endian.little);
+  bytes.setRange(8, 12, 'WAVE'.codeUnits);
+  bytes.setRange(12, 16, 'fmt '.codeUnits);
+  data.setUint32(16, 16, Endian.little);
+  data.setUint16(20, 1, Endian.little);
+  data.setUint16(22, 1, Endian.little);
+  data.setUint32(24, 8000, Endian.little);
+  data.setUint32(28, 8000, Endian.little);
+  data.setUint16(32, 1, Endian.little);
+  data.setUint16(34, 8, Endian.little);
+  bytes.setRange(36, 40, 'data'.codeUnits);
+  data.setUint32(40, 800, Endian.little);
+  return bytes;
+}
+
 final Uint8List png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
 );
@@ -43,6 +62,26 @@ void main() {
     );
     expect(html, isNot(contains('data:image')));
     expect(html, isNot(contains('evil')));
+  });
+
+  test('renders validated MDD audio once, without network or autoplay', () {
+    final wav = pcmWav();
+    final html = DictOriginalHtml.build(
+      definition: '<a href="sound://voice.wav">play</a>'
+          '<audio src="sound://voice.wav"><source src="sound://bad.mp3"></audio>',
+      stylesheet: '',
+      audio: {
+        'voice.wav': wav,
+        'bad.mp3': Uint8List.fromList(<int>[1, 2, 3]),
+      },
+    );
+    expect(html, contains('<audio controls preload="none"'));
+    expect(html, contains('data:audio/wav;base64,'));
+    expect('audio controls'.allMatches(html).length, 1);
+    expect(html, contains('media-src data:'));
+    expect(html, isNot(contains('sound://')));
+    expect(html, isNot(contains('autoplay')));
+    expect(html, isNot(contains('data:audio/mpeg')));
   });
 
   test('CSS sanitizer removes imports, URLs and bindings but keeps typography', () {

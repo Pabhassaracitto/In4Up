@@ -1146,6 +1146,18 @@ class DictionaryService {
     await _saveManifest();
   }
 
+  /// Đổi renderer của một bộ (DB thuần / tự động / bản gốc). Chỉ lưu lựa chọn;
+  /// dữ liệu tra cứu và index SQLite không đổi.
+  Future<void> setViewMode(String dictId, DictViewMode mode) =>
+      _mutate(() => _setViewMode(dictId, mode));
+
+  Future<void> _setViewMode(String dictId, DictViewMode mode) async {
+    final idx = _dicts.indexWhere((d) => d.id == dictId);
+    if (idx < 0 || _dicts[idx].viewMode == mode) return;
+    _dicts[idx] = _dicts[idx].copyWith(viewMode: mode);
+    await _saveManifest();
+  }
+
   Future<void> deleteDict(String dictId) => _mutate(() => _deleteDict(dictId));
 
   Future<void> _deleteDict(String dictId) async {

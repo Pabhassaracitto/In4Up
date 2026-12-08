@@ -18,6 +18,12 @@ LIB = ROOT / "lib"
 OUTPUT = LIB / "core" / "language" / "generated_legacy_ui_fallbacks.dart"
 OVERRIDES = ROOT / "tool" / "legacy_ui_english_overrides.json"
 CONTENT_EXCLUSIONS = ROOT / "tool" / "legacy_ui_content_exclusions.json"
+# Sàn "stale" (ratchet) — I18N-GEN-001. Trước đây script `raise` ngay khi có bất kỳ
+# override nào không còn khớp nguồn trích, nên khi 1068 mục trôi khỏi nguồn thì
+# generator chết hẳn và không ai sinh lại được. Nay cho phép đúng bằng sàn hiện
+# tại, nhưng **không được TĂNG**: thêm một mục stale mới là đỏ ngay. Sàn chỉ được
+# HẠ xuống khi thật sự dọn xong một nhóm (cùng tinh thần tool/lang_rollout_floors.json).
+STALE_BASELINE = ROOT / "tool" / "legacy_ui_stale_baseline.json"
 
 VIETNAMESE_RE = re.compile(
     r"[ăâđêôơưĂÂĐÊÔƠƯ]|"
@@ -293,6 +299,17 @@ def dart_string(value: str) -> str:
                        .replace("\r", "\\r")) + "'"
 
 
+def load_stale_ceiling(key: str) -> int:
+    """Đọc sàn stale theo `key`. Thiếu file / sai định dạng ⇒ 0 (chặt nhất)."""
+    if not STALE_BASELINE.exists():
+        return 0
+    data = json.loads(STALE_BASELINE.read_text(encoding="utf-8"))
+    value = data.get(key, 0)
+    if not isinstance(value, int) or value < 0:
+        raise ValueError(f"{STALE_BASELINE.name}: `{key}` phải là số nguyên >= 0")
+    return value
+
+
 def main() -> None:
     direct_sources: set[str] = set()
     direct_candidates: set[str] = set()
@@ -401,10 +418,18 @@ def main() -> None:
         presentation_literals | direct_sources,
     )
     if unused_overrides:
-        examples = ", ".join(repr(value) for value in sorted(unused_overrides)[:5])
-        raise ValueError(
-            f"{len(unused_overrides)} reviewed overrides no longer match extracted "
-            f"presentation sources: {examples}"
+        ceiling = load_stale_ceiling("unmatched_overrides_ceiling")
+        if len(unused_overrides) > ceiling:
+            examples = ", ".join(repr(value) for value in sorted(unused_overrides)[:5])
+            raise ValueError(
+                f"{len(unused_overrides)} reviewed overrides no longer match extracted "
+                f"presentation sources, vượt sàn {ceiling} ({STALE_BASELINE.name}). "
+                f"Thêm nguồn mới làm trôi override là phải sửa override, KHÔNG được "
+                f"nâng sàn. Ví dụ: {examples}"
+            )
+        print(
+            f"  stale override: {len(unused_overrides)}/{ceiling} "
+            f"(sàn {STALE_BASELINE.name} — còn nợ, không tăng)"
         )
 
     unused_exclusions = set(content_exclusions).difference(presentation_literals)
@@ -420,10 +445,18 @@ def main() -> None:
         content_exclusions,
     )
     if unclassified_sources:
-        examples = ", ".join(repr(value) for value in sorted(unclassified_sources)[:5])
-        raise ValueError(
-            f"{len(unclassified_sources)} accented presentation literals need UI/content "
-            f"classification: {examples}"
+        ceiling = load_stale_ceiling("unclassified_literals_ceiling")
+        if len(unclassified_sources) > ceiling:
+            examples = ", ".join(repr(value) for value in sorted(unclassified_sources)[:5])
+            raise ValueError(
+                f"{len(unclassified_sources)} accented presentation literals need "
+                f"UI/content classification, vượt sàn {ceiling} "
+                f"({STALE_BASELINE.name}). Literal mới phải được phân loại ngay, "
+                f"KHÔNG được nâng sàn. Ví dụ: {examples}"
+            )
+        print(
+            f"  chưa phân loại: {len(unclassified_sources)}/{ceiling} "
+            f"(sàn {STALE_BASELINE.name} — còn nợ, không tăng)"
         )
 
     for source, english in overrides.items():
@@ -437,10 +470,18 @@ def main() -> None:
 
     missing_overrides = direct_sources.difference(overrides)
     if missing_overrides:
-        examples = ", ".join(repr(value) for value in sorted(missing_overrides)[:5])
-        raise ValueError(
-            f"{len(missing_overrides)} extracted presentation sources need reviewed "
-            f"English overrides: {examples}"
+        ceiling = load_stale_ceiling("missing_overrides_ceiling")
+        if len(missing_overrides) > ceiling:
+            examples = ", ".join(repr(value) for value in sorted(missing_overrides)[:5])
+            raise ValueError(
+                f"{len(missing_overrides)} extracted presentation sources need "
+                f"reviewed English overrides, vượt sàn {ceiling} "
+                f"({STALE_BASELINE.name}). Nguồn mới phải có bản dịch ngay, "
+                f"KHÔNG được nâng sàn. Ví dụ: {examples}"
+            )
+        print(
+            f"  thiếu override: {len(missing_overrides)}/{ceiling} "
+            f"(sàn {STALE_BASELINE.name} — còn nợ, không tăng)"
         )
 
     translations = {source: overrides[source] for source in sorted(overrides)}

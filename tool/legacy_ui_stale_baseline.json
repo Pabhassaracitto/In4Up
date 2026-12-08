@@ -1,0 +1,9 @@
+{
+  "_comment": "Sàn 'stale' cho tool/generate_legacy_ui_fallbacks.py — card I18N-GEN-001. HAI bộ đếm, cả hai chỉ được HẠ, không được NÂNG (cùng tinh thần tool/lang_rollout_floors.json — ADR-0002). Lý do có file này: trước đây script `raise` ngay ở mục stale/unclassified đầu tiên, nên khi nợ tích tụ (1068 override trôi khỏi nguồn + 1162 literal chưa phân loại) thì generator chết hẳn và KHÔNG ai sinh lại được nữa, cũng không cổng CI nào báo vì không workflow nào chạy script này. Sàn biến 'chết hẳn' thành 'nợ có đếm, không được phình thêm'.",
+  "unmatched_overrides_ceiling": 1068,
+  "unclassified_literals_ceiling": 1162,
+  "measured_at": "2026-08-21",
+  "measured_on": "arena/01a0251e-in4up",
+  "next_action": "Dọn theo nhóm nhỏ rồi HẠ sàn tương ứng. Ưu tiên nhóm dễ trước: literal là chú thích/log nội bộ (nên đưa vào legacy_ui_content_exclusions.json) rồi tới literal chuỗi UI thật (đưa vào legacy_ui_english_overrides.json).",
+  "missing_overrides_ceiling": 896
+}

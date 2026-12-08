@@ -676,19 +676,20 @@ class _WorkflowStatusPanel extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
         WorkflowStatus.completed => const Icon(Icons.check_circle_outline,
-            size: 16, color: Color(0xFF4ADE80)),
+            size: 16, color: AppColors.success),
         WorkflowStatus.failed =>
-          const Icon(Icons.error_outline, size: 16, color: Color(0xFFF87171)),
+          const Icon(Icons.error_outline, size: 16, color: AppColors.danger),
         WorkflowStatus.skipped => const Icon(Icons.skip_next_outlined,
             size: 16, color: Colors.white38),
         WorkflowStatus.pending => const Icon(Icons.circle_outlined,
             size: 16, color: Colors.white38),
       };
 
+  // Màu theo token AppColors (design_lint cấm hex "gào" ngoài baseline).
   Color _statusColor(WorkflowStatus status) => switch (status) {
-        WorkflowStatus.completed => const Color(0xFF4ADE80),
-        WorkflowStatus.failed => const Color(0xFFF87171),
-        WorkflowStatus.running => const Color(0xFF7DD3FC),
+        WorkflowStatus.completed => AppColors.success,
+        WorkflowStatus.failed => AppColors.danger,
+        WorkflowStatus.running => AppColors.accentPrimary,
         _ => Colors.white38,
       };
 

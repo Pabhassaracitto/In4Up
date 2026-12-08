@@ -60,12 +60,14 @@ void main() {
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
     await tester.runAsync(() async {
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await Hive.box<String>('vocabulary_form_link_ops_v1').flush();
+      await Hive.box<String>('vocabulary_v2').flush();
       final deadline = DateTime.now().add(const Duration(seconds: 2));
       while (provider.latestUndoableFormLinkReceipt == null &&
           DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      await Hive.box<String>('vocabulary_v2').flush();
     });
     await tester.pumpAndSettle();
     expect(operationErrors, isEmpty, reason: operationErrors.join('\\n'));
@@ -78,12 +80,14 @@ void main() {
       tester.widget<TextButton>(
         find.widgetWithText(TextButton, 'Hoàn tác đợt cuối'),
       ).onPressed!.call();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await Hive.box<String>('vocabulary_form_link_ops_v1').flush();
+      await Hive.box<String>('vocabulary_v2').flush();
       final deadline = DateTime.now().add(const Duration(seconds: 2));
       while (provider.latestUndoableFormLinkReceipt != null &&
           DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      await Hive.box<String>('vocabulary_v2').flush();
     });
     await tester.pumpAndSettle();
     expect(base.surfaceForms, isEmpty);

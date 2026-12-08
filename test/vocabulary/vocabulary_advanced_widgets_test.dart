@@ -58,8 +58,8 @@ void main() {
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
-    tester.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
     await tester.runAsync(() async {
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
       final deadline = DateTime.now().add(const Duration(seconds: 2));
       while (provider.latestUndoableFormLinkReceipt == null &&
           DateTime.now().isBefore(deadline)) {
@@ -74,8 +74,10 @@ void main() {
         reason: operationErrors.join('\\n'));
     expect(base.surfaceForms, ['studied']);
     expect(provider.resolveSurfaceForm('studied'), same(surface));
-    await tester.tap(find.text('Hoàn tác đợt cuối'));
     await tester.runAsync(() async {
+      tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Hoàn tác đợt cuối'),
+      ).onPressed!.call();
       final deadline = DateTime.now().add(const Duration(seconds: 2));
       while (provider.latestUndoableFormLinkReceipt != null &&
           DateTime.now().isBefore(deadline)) {

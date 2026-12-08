@@ -5,8 +5,10 @@ import 'package:in4up/features/tipitaka/models/segment.dart';
 import 'package:in4up/features/tipitaka/screens/download_screen.dart';
 import 'package:in4up/features/tipitaka/screens/workspace_screen.dart';
 import 'package:in4up/features/tipitaka/services/db_service.dart';
+import 'package:in4up/features/tipitaka/services/dpd_dictionary_service.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_language_resolver.dart';
 import 'package:in4up/features/tipitaka/services/tipitaka_markup.dart';
+import 'package:in4up/features/tipitaka/widgets/dpd_word_lookup_sheet.dart';
 
 /// Full-text search across Pāli and every imported translation.
 ///
@@ -80,6 +82,20 @@ class _TipitakaSearchScreenState extends State<TipitakaSearchScreen> {
       }
     }
     return 'Tipiṭaka';
+  }
+
+  Future<void> _openDictionaryLookup() async {
+    final query = normalizeDpdQuery(_controller.text);
+    if (query.isEmpty) return;
+    await showAppGlassModalSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: DpdWordLookupSheet(query: query),
+      ),
+    );
   }
 
   Future<void> _openResult(TipitakaSegment segment) async {
@@ -222,13 +238,26 @@ class _TipitakaSearchScreenState extends State<TipitakaSearchScreen> {
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _controller.text.isEmpty
                     ? null
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        tooltip: context.uiText('Xóa từ khóa'),
-                        onPressed: () {
-                          _controller.clear();
-                          _search('');
-                        },
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (normalizeDpdQuery(_controller.text).isNotEmpty)
+                            IconButton(
+                              icon: const Icon(Icons.menu_book_outlined),
+                              tooltip: context.uiText(
+                                'Look up in the Pāḷi dictionary',
+                              ),
+                              onPressed: _openDictionaryLookup,
+                            ),
+                          IconButton(
+                            icon: const Icon(Icons.clear),
+                            tooltip: context.uiText('Xóa từ khóa'),
+                            onPressed: () {
+                              _controller.clear();
+                              _search('');
+                            },
+                          ),
+                        ],
                       ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),

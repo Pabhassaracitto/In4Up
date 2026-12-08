@@ -18,6 +18,13 @@ on:
       - 'docs/**'
       - 'tool/refresh_readme_stats.py'
       - 'tool/kanban_index.py'
+      # MAIN-GUARD-002 — sửa chính cổng main_guard cũng phải chạy cổng.
+      # Thiếu 2 dòng này thì có thể làm hỏng main_guard.py mà cổng không
+      # hề chạy (đã xảy ra: commit 9bcca077 chỉ đụng tool/ nên workflow
+      # không khởi động, không có cách nào xác nhận sửa đúng hay sai).
+      - 'tool/main_guard.py'
+      - 'tool/main_guard_policy.json'
+      - '.github/workflows/docs_stats_guard.yml'
   pull_request:
     paths:
       - 'README.md'
@@ -25,6 +32,13 @@ on:
       - 'docs/**'
       - 'tool/refresh_readme_stats.py'
       - 'tool/kanban_index.py'
+      # MAIN-GUARD-002 — sửa chính cổng main_guard cũng phải chạy cổng.
+      # Thiếu 2 dòng này thì có thể làm hỏng main_guard.py mà cổng không
+      # hề chạy (đã xảy ra: commit 9bcca077 chỉ đụng tool/ nên workflow
+      # không khởi động, không có cách nào xác nhận sửa đúng hay sai).
+      - 'tool/main_guard.py'
+      - 'tool/main_guard_policy.json'
+      - '.github/workflows/docs_stats_guard.yml'
   workflow_dispatch:
 
 permissions:

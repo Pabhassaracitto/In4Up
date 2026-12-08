@@ -39,7 +39,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 |---|---|---|---|---|---|
 | `arena/01a0251e-in4up` | **Cổng tích hợp**: hợp nhất audit triage, nghiệm thu #281, Lexa→Sara, đồng bộ `main` | ✅ đã push | `a0ac89cd` | App Analyze 7/7 🟢 · Cabin native 🟢 · Docs stats 🟢 · Design 🟢 | — |
 | `arena/e91e0d8c-in4up` | PR **#281** Cabin native ML Kit + TTS đọc bản dịch | ✅ **đã nghiệm thu vào 251e** (`aa6be884`) | `aae0b660`..`f802a5a1` | 🟢 trên nhánh PR | không còn chặn — code đã lấy, chỉ còn nghiệm thu máy Android |
-| `main` | Bản phát hành | ✅ **= 251e** (`a0ac89cd`), tuyến tính, chỉ nhận fast-forward | = `a0ac89cd` | 7 🟢 / 1 cancel (concurrency) | — |
+| `main` | Bản phát hành | ✅ **= 251e**, tuyến tính, chỉ nhận fast-forward | = 251e | 🟢 | — |
 | `arena/8f2d7daa-in4up` | **Bản đồ Ý nghĩa**: soạn `PROMPT_COUNCIL_I4U_MINDMAP_ONTOLOGY.md` — ngữ cảnh dự án + đánh giá tích hợp (mindmap Ảnh–Âm–Chữ, lật Anki, đổi màu dễ/khó, Chân đế/Tục đế) cho hội đồng AI nhiều vòng | ✅ đã push (PR **#327**, rebase-merge tuyến tính) | `eda7dad`, `cdd5015` | Docs stats 🟢 run `48094268663` | — |
 | _(trống — agent mới thêm dòng)_ | | | | | |
 
@@ -64,3 +64,13 @@ Cần thêm khóa i18n hoặc số liệu README? **Ghi yêu cầu vào PR** (da
 Trước khi hai nhánh cần "nói chuyện" với nhau, chốt **trước** ở
 `docs/contracts/` (schema JSON + tên hàm + máy trạng thái). Không có file hợp
 đồng ⇒ không được coi là "đã xong" dù code chạy được.
+
+## Hàng đợi yêu cầu giữa các agent
+
+Khi agent A cần agent B chốt một thứ (schema, tên hàm, thứ tự commit) trước khi
+làm tiếp: tạo file trong **`docs/handoff/`** theo mẫu ở `docs/handoff/README.md`.
+Không hỏi qua chat của owner, không chờ im lặng.
+
+Quá **2 lượt** không có trả lời ⇒ bên gửi **tự chọn phương án mặc định**, ghi
+`⚠️ tự quyết vì quá hạn` trong file rồi làm tiếp. Không dừng cả dây chuyền vì
+một câu hỏi treo.

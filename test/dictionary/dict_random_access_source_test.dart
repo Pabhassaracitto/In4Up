@@ -175,6 +175,7 @@ void main() {
       DictionaryService.linkedSourceAccessProbeOverride = null;
       DictionaryService.documentsDirectoryOverride = null;
       DictionaryService.resetForTest();
+      await DictDbService.closeAllReaders();
       if (await temp.exists()) await temp.delete(recursive: true);
     });
     final docs = Directory('${temp.path}/docs');

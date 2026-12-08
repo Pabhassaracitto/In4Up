@@ -131,6 +131,21 @@ class DictionaryService {
     await _loadManifest();
   }
 
+  /// Open the read-only SQLite handles in the background. The first lookup
+  /// after app start otherwise pays for every dictionary's schema/WAL setup on
+  /// the tap that must feel instant.
+  Future<void> prewarmLookup() async {
+    try {
+      await ensureInitialized();
+      final sources = enabledDictionaries.take(DictDbService.maxOpenReaders);
+      await Future.wait<void>([
+        for (final dict in sources) DictDbService.prewarm(dict.dbPath),
+      ]);
+    } catch (_) {
+      // Best-effort warmup; the real lookup reports a named failure.
+    }
+  }
+
   /// Tra từ trên TẤT CẢ từ điển đang bật (hoặc chỉ một bộ khi truyền
   /// [dictId] — màn Từ điển có chip chọn bộ).
   ///
@@ -169,6 +184,13 @@ class DictionaryService {
     if (maxTotalResults != null && (maxTotalResults < 1 || maxTotalResults > 512)) {
       throw RangeError.range(maxTotalResults, 1, 512);
     }
+    // Open all first-page handles in parallel. The queries still run in
+    // manifest order, but a first lookup no longer pays N sequential schema/WAL
+    // opens when the pop-up opened without the screen's prewarm.
+    await Future.wait<void>([
+      for (final source in sources.take(DictDbService.maxOpenReaders))
+        DictDbService.prewarm(source.dbPath),
+    ]);
     final results = <DictEntry>[];
     final failed = <String>[];
     final truncated = <String>[];
@@ -936,6 +958,9 @@ class DictionaryService {
       throw StateError('Dictionary index build did not create a database.');
     }
 
+    // A cached read-only handle would keep the old inode/data visible after
+    // the rename. Close it before replacing the file; the next lookup reopens.
+    await DictDbService.closeReader(dbPath);
     final current = File(dbPath);
     final backupPath =
         '$dbPath.previous-${DateTime.now().microsecondsSinceEpoch}';

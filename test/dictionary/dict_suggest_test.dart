@@ -15,6 +15,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/dictionary/models/dict_info.dart';
+import 'package:in4up/features/dictionary/services/dict_db_service.dart';
 import 'package:in4up/features/dictionary/services/dictionary_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -38,6 +39,7 @@ void main() {
   });
 
   tearDown(() async {
+    await DictDbService.closeAllReaders();
     DictionaryService.resetForTest();
     DictionaryService.documentsDirectoryOverride = null;
     if (await tempDir.exists()) {

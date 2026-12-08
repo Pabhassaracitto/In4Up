@@ -41,7 +41,6 @@ import 'dict_definition_view.dart';
 import 'dict_lookup_notice.dart';
 import 'dict_source_entries.dart';
 import 'dict_manager_screen.dart';
-import 'dict_pack_screen.dart';
 import 'dict_bubble_settings.dart';
 import '../../../core/theme/tab_palette.dart';
 class DictionaryScreen extends StatefulWidget {
@@ -142,6 +141,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   Future<void> _bootstrap() async {
     await _loadDicts();
+    // Mở sẵn kết nối đọc trong lúc người dùng còn gõ/chọn từ; không chặn UI.
+    // Test seams bơm danh sách giả nên tuyệt đối không mở DB thật ở đây.
+    if (widget.loadDictionariesForTest == null) {
+      unawaited(DictionaryService.instance.prewarmLookup());
+    }
     await _loadHistory();
     if (!mounted) return;
     final dictId = widget.initialDictId;
@@ -367,9 +371,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     _snack(context.uiText('Đã sao chép'));
   }
 
-  Future<void> _openManager() async {
+  Future<void> _openManager({int tab = 0}) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const DictManagerScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => DictManagerScreen(initialTab: tab),
+      ),
     );
     // Người dùng có thể vừa import/xoá bộ ⇒ nạp lại danh sách + tra lại từ
     // đang xem (bộ vừa thêm có thể có nghĩa tốt hơn).
@@ -377,13 +383,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     if (_submitted && _query.isNotEmpty) await _submit(_query);
   }
 
-  Future<void> _openPacks() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const DictPackScreen()),
-    );
-    await _loadDicts();
-    if (_submitted && _query.isNotEmpty) await _submit(_query);
-  }
+  Future<void> _openPacks() => _openManager(tab: 1);
 
   void _pickDict(String? dictId) {
     if (_selectedDictId == dictId) return;
@@ -434,15 +434,13 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
               onPressed: () => showDialog<void>(context: context,
                 builder: (_) => const DictBubbleSettings()),
             ),
+          // DICT-HUB-001: một cửa duy nhất cho quản lý + tải bộ. Trước đây
+          // hai icon riêng (tải / quản lý) cạnh nhau khiến người dùng bấm
+          // nhầm sang màn tải khi chỉ muốn xem bộ đã cài.
           IconButton(
-            tooltip: context.uiText('Tải bộ từ điển'),
-            icon: Icon(Icons.cloud_download_outlined, color: _accent),
-            onPressed: _openPacks,
-          ),
-          IconButton(
-            tooltip: context.uiText('Quản lý từ điển'),
-            icon: Icon(Icons.tune, color: _accent),
-            onPressed: _openManager,
+            tooltip: context.uiText('Bộ từ điển'),
+            icon: Icon(Icons.library_books_outlined, color: _accent),
+            onPressed: () => _openManager(),
           ),
           const SizedBox(width: 4),
         ],
@@ -642,7 +640,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             ),
             const SizedBox(height: 8),
             TextButton(
-              onPressed: _openManager,
+              onPressed: () => _openManager(),
               child: Text(context.uiText('Import file .mdx của tôi')),
             ),
           ],

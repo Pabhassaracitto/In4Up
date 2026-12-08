@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**288 card** — 🔨 **116** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **145** đã xong.
+**289 card** — 🔨 **117** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **145** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -112,7 +112,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (116)
+### 🔨 Đang làm (117)
 
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
@@ -183,6 +183,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **VOCAB-MEDIA-003** — Worklist: 1 hoặc 2 ảnh mỗi từ + duyệt/xem trước thư viện animation
 - **TIPITAKA-001** — Tipiṭaka (OpenTipitaka Pa-Auk): module Library/Reader song ngữ/Search + 26 language pack + import script +…
 - **DICT-001** — Từ điển MDX/MDD đa ngữ: import, tra từ, quản lý (PLAN-024)
+- **DICT-HUB-001** — Từ điển 1.37.0: tra từ chậm + ba mục Tools rời rạc (Từ điển · Từ điển MDX · Tải bộ)
 - **VID-001** — Video Player local: xem video + phụ đề + học từ (PLAN-025)
 - **STT-LATIN-001** — Tạo lời Whisper: Hindi (và script ngoài Latin) ra CHỮ LATIN thay vì Devanagari — chuẩn hóa mã ngôn ngữ +…
 - **IMG-WEB-001** — Wordlist: thêm hình cho từ — ƯU TIÊN tìm ảnh TRÊN MẠNG qua API key (Pexels+Unsplash cùng bật, fallback…
@@ -475,6 +476,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · I18N-LEXA-001 · AUDIT-TRIAGE-001 �
 | READ-DEV-001 | Thư viện đọc: quét + hiển thị file trên máy (SAF folder, như thư viện nhạc) | ✅ done + CI xanh + fix hậu nghiệm thu b08567a (chờ nghiệm thu lại máy) | native in4up/textlib (DocumentsContract đệ quy) + TextDeviceProvider + tab Thiết bị thành danh sách quét; persist folder qua restart; hardening: percent-encoding an toàn (hết "Illegal percent encoding" + tile màu theo ext |
 | LHB-004 | Học thuộc lòng: lặp TTS RIÊNG từng câu (tùy số lần/câu) + persist theo bài — re-apply commit bị revert | ✅ done + CI xanh (chờ nghiệm thu máy) | re-apply b631395 + 3 bug fix (compile: Map.map→Iterable; analyze: chuỗi ?.map().where() → helper; runtime: jsonEncode Iterable) — CI xanh 33944392085 |
 | DICT-001 | Từ điển MDX/MDD đa ngữ: import, tra từ, quản lý (PLAN-024) | 🔄 doing | bàn giao + PLAN + code WP0 (models + DB service) |
+| DICT-HUB-001 | Từ điển 1.37.0: tra từ chậm + ba mục Tools rời rạc (Từ điển · Từ điển MDX · Tải bộ) | 🔨 doing (code + test; chờ CI 🟢 + QA máy thật) | Dùng lại LRU 8 kết nối SQLite read-only + prewarm khi mở màn; Tools chỉ còn một mục "Từ điển"; `DictManagerScreen` thành hub 2 tab Đã cài / Tải & cài, `DictPackScreen(embedded:)`; ADR-0096; `test/dictionary/dict_db_service_test.dart` chứng minh 3 lần tra = 1 lần mở kết nối. |
 | VID-001 | Video Player local: xem video + phụ đề + học từ (PLAN-025) | 🔄 doing | bàn giao + PLAN + code WP0-WP3 (models + library + player + sub-tab) |
 | WORDLIST-002 | Import WordList 8 cột chuẩn: nạp CHÍNH XÁC khi dán (fix example_simple/complex bị rơi + phẩy không nháy lệch cột + header VN) | ✅ done (chờ CI) | WordTableParser (pure, test được) + 17 test (T6/T7); _viBase ĐẦY ĐỦ 150 entries (khôi phục đ U+0111); căn neo word/ipa/language + cột hấp thụ thông minh + hàng thiếu cột + mảnh meaning 1 từ gộp đúng |
 | STT-LRC-LANG-01 | Tạo lời (LRC) bằng Whisper đa ngữ: chip chọn ngôn ngữ + 'auto' tự nhận diện (hết hardcode 'en') | ✅ done + CI xanh (chờ nghiệm thu máy) | run 33977299465; chip 14 ngôn ngữ (mặc định auto) + 3 call sites hết hardcode 'en' + VAD/CLI/FFI/plugin đều hỗ trợ 'auto' | _LrcModelSelector + 14 ngôn ngữ (mặc định auto); 3 call sites hardcode 'en' → language param; VAD pipeline + transcribeAuto + transcribeFile đều nhận language |
@@ -4109,6 +4111,16 @@ Giữ nguyên văn, không coi việc di chuyển là hủy công việc hoặc 
 - **Bằng chứng:** code trên branch arena/01a07234-in4up
 - **Lịch sử:**
   - 2026-09-05 | created→doing | agent arena/01a07234-in4up | PLAN-024 + bàn giao + WP0
+
+### DICT-HUB-001 — Tra từ 1.37.0 chậm + gộp ba mục từ điển trong Tools
+- **Trạng thái:** 🔨 doing — code + test; chờ CI và QA máy thật.
+- **Nguồn:** owner (2026-11-09) — *"Ở bản 1.37.0 từ điển tra từ rất lâu. Thêm nữa trong tools có tới 3 mục là từ điển đang nằm rời rạc gây dễ tìm nhầm…"*.
+- **Chẩn đoán:** mỗi `lookup`/`lookupPrefix`/`containsHeadword` mở rồi đóng kết nối SQLite read-only cho từng bộ; `suggest()` và pop từ gọi lặp nhiều lần nên chi phí mở file/schema/WAL nhân theo số bộ. Tools có ba `ToolItem` và màn tra từ có hai icon tải/quản lý cạnh nhau.
+- **Quyết định:** xem ADR-0096. LRU 8 handle read-only dùng chung; `createDb`/`insertBatch`/`deleteDb`/`_promoteBuiltIndex` đóng handle trước khi ghi/rename; prewarm khi mở màn Từ điển. Tools chỉ còn `dictionary`; các id cũ vẫn dùng cho deep link/widget/Sara. Manager thành hub 2 tab, tab tải nhúng `DictPackScreen`.
+- **Bằng chứng:** `lib/features/dictionary/services/dict_db_service.dart`, `dictionary_service.dart`, `dict_manager_screen.dart`, `dict_pack_screen.dart`, `dictionary_screen.dart`, `lib/screens/main_shell.dart`; `test/dictionary/dict_db_service_test.dart`.
+- **Chưa đóng:** QA thiết bị với 3+ bộ lớn (thời gian tra lần đầu/lần sau, RAM, xoá/cập nhật bộ đang mở), review UI hub trên màn 400 dp.
+- **Lịch sử:**
+  - 2026-11-09 | created→doing | agent `arena/acb0a601-in4up` | LRU kết nối SQLite + prewarm + test reuse; gộp Tools còn 1 mục, hub 2 tab, bỏ icon tải riêng; ADR-0096 + checklist QA; chưa chạy CI/QA máy.
 
 ### VID-001 — Video Player local: xem video + phụ đề + học từ (PLAN-025)
 - **Trạng thái:** 🔄 doing — WP0-WP3 code, đang push

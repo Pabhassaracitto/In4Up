@@ -22,6 +22,7 @@ void main() {
   });
 
   tearDown(() async {
+    await DictDbService.closeAllReaders();
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
@@ -64,6 +65,25 @@ void main() {
     expect(await DictDbService.lookup(dbPath, 'HELLO'), hasLength(1));
     expect(await DictDbService.lookup(dbPath, 'HeLLo'), hasLength(1));
     expect(await DictDbService.lookup(dbPath, 'hell'), isEmpty);
+  });
+
+  test('lookup reuses one read-only connection (1.37 slow-lookup fix)', () async {
+    await seedEntries(['hello', 'world']);
+    final opensBefore = DictDbService.debugReaderOpenCount;
+    expect(await DictDbService.lookup(dbPath, 'hello'), hasLength(1));
+    expect(await DictDbService.lookup(dbPath, 'world'), hasLength(1));
+    expect(await DictDbService.lookup(dbPath, 'hello'), hasLength(1));
+    expect(DictDbService.debugReaderOpenCount - opensBefore, 1,
+        reason: 'ba lần tra liên tiếp chỉ được mở một kết nối đọc');
+  });
+
+  test('deleteDb invalidates the cached reader before deleting the file', () async {
+    await seedEntries(['hello']);
+    expect(await DictDbService.lookup(dbPath, 'hello'), hasLength(1));
+    await DictDbService.deleteDb(dbPath);
+    expect(DictDbService.debugReaderCount, 0);
+    await seedEntries(['hello']);
+    expect(await DictDbService.lookup(dbPath, 'hello'), hasLength(1));
   });
 
   test('lookupPrefix — prefix match cho autocomplete', () async {

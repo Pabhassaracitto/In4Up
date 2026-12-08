@@ -1447,31 +1447,16 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.content_cut,
         color: TabPalette.read.color,
       ),
-      'dict_manager': tools.ToolItem(
-        id: 'dict_manager',
-        title: context.uiText('Từ điển MDX'),
-        subtitle: context.uiText('Quản lý & tra cứu từ điển MDX'),
-        icon: Icons.auto_stories,
-        color: const Color(0xFF7E57C2),
-      ),
-      // ADR-0018 (P1): `dictionary` = MÀN TRA TỪ (ô tìm + gợi ý + lịch sử);
-      // `dict_manager` = trang cài đặt/quản lý bộ. Trước đây cả hai cùng mở
-      // trang quản lý nên người dùng không có chỗ nào để tra từ.
+      // DICT-HUB-001 (owner 2026-11-09): Tools chỉ có MỘT mục "Từ điển".
+      // Tra từ → nút "Bộ từ điển" mở hub có 2 tab Đã cài / Tải & cài; không
+      // còn ba mục rời rạc dễ bấm nhầm. `dict_manager`/`dict_packs` vẫn là id
+      // hợp lệ cho deep link, widget và Sara, nhưng không xuất hiện trong Tools.
       'dictionary': tools.ToolItem(
         id: 'dictionary',
         title: context.uiText('Từ điển'),
-        subtitle: context.uiText('Tra từ: ô tìm, gợi ý, lịch sử'),
+        subtitle: context.uiText('Tra từ · Quản lý · Tải bộ từ điển'),
         icon: Icons.auto_stories_rounded,
         color: TabPalette.read.color,
-      ),
-      // DICT-PACK-001 (owner 2026-10-25): tải bộ từ điển có sẵn ngay từ
-      // "setting home" — không bắt người dùng tự tìm file .mdx/.mdd.
-      'dict_packs': tools.ToolItem(
-        id: 'dict_packs',
-        title: context.uiText('Tải bộ từ điển'),
-        subtitle: context.uiText('Cài từ điển có sẵn bằng một chạm (offline)'),
-        icon: Icons.cloud_download_outlined,
-        color: const Color(0xFF4DD0E1),
       ),
       // GLIB-004 (PLAN-049): Thư Viện Chung I4U — thư viện cộng đồng.
       'great_library': tools.ToolItem(
@@ -1620,8 +1605,6 @@ class _MainShellState extends State<MainShell> {
           'video_library',
           'media_tools',
           'dictionary',
-          'dict_manager',
-          'dict_packs',
         ]),
       _PrimaryTab.listen => take([
           'mascot_palette',
@@ -1638,8 +1621,7 @@ class _MainShellState extends State<MainShell> {
           'web_reader',
           'pdf_reader',
           'tipitaka',
-          'dict_manager',
-          'dict_packs',
+          'dictionary',
           'shell_ui_settings',
         ]),
       _PrimaryTab.understand => take([
@@ -1809,7 +1791,7 @@ class _MainShellState extends State<MainShell> {
       'youtube_downloader': 90,
       'web_reader': 88,
       'pdf_reader': 87,
-      'dict_packs': 87,
+      'dictionary': 89,
       'review': 86,
       'word_list': 85,
     };
@@ -1828,8 +1810,7 @@ class _MainShellState extends State<MainShell> {
       'web_reader': 98,
       'pdf_reader': 97,
       'tipitaka': 96,
-      'dict_manager': 94,
-      'dict_packs': 93,
+      'dictionary': 95,
       'understand_ai_coach': 92,
       'word_list': 90,
       'shell_ui_settings': 88,

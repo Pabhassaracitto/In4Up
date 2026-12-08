@@ -35,6 +35,7 @@ void main() {
   });
 
   tearDown(() async {
+    await DictDbService.closeAllReaders();
     DictionaryService.resetForTest();
     DictionaryService.documentsDirectoryOverride = null;
     if (await tempDir.exists()) {

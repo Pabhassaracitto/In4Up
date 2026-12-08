@@ -25,7 +25,18 @@ import '../services/dict_list_order.dart';
 import '../services/dictionary_service.dart';
 import '../../../core/theme/tab_palette.dart';
 class DictPackScreen extends StatefulWidget {
-  const DictPackScreen({super.key});
+  const DictPackScreen({
+    super.key,
+    this.embedded = false,
+    this.onInstalled,
+  });
+
+  /// Nhúng trong tab "Tải & cài" của `DictManagerScreen`: chỉ trả nội dung,
+  /// không tự tạo Scaffold/AppBar (tránh hai thanh tiêu đề chồng nhau).
+  final bool embedded;
+
+  /// Gọi sau khi cài xong để hub nạp lại danh sách bộ đã cài.
+  final VoidCallback? onInstalled;
 
   @override
   State<DictPackScreen> createState() => _DictPackScreenState();
@@ -121,6 +132,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
     if (!mounted) return;
 
     if (result.isSuccess) {
+      widget.onInstalled?.call();
       final names = result.imported.map((d) => d.name).join(', ');
       _snack(
         '${context.uiText('Đã cài:')} $names',
@@ -153,6 +165,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
     await _load();
     if (!mounted) return;
     if (result.isSuccess) {
+      widget.onInstalled?.call();
       _directUrlController.clear();
       _snack(
         '${context.uiText('Đã cài:')} '
@@ -182,6 +195,31 @@ class _DictPackScreenState extends State<DictPackScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final content = _loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              _buildIntroCard(),
+              const SizedBox(height: 16),
+              if (_error != null) ...[
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    color: AppColors.danger,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              _buildCatalogList(),
+              const SizedBox(height: 20),
+              _buildDirectUrlCard(),
+              const SizedBox(height: 20),
+              _buildCatalogSourceCard(),
+            ],
+          );
+    if (widget.embedded) return content;
     return Scaffold(
       backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
@@ -204,30 +242,7 @@ class _DictPackScreenState extends State<DictPackScreen> {
           ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              children: [
-                _buildIntroCard(),
-                const SizedBox(height: 16),
-                if (_error != null) ...[
-                  Text(
-                    _error!,
-                    style: const TextStyle(
-                      color: AppColors.danger,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                _buildCatalogList(),
-                const SizedBox(height: 20),
-                _buildDirectUrlCard(),
-                const SizedBox(height: 20),
-                _buildCatalogSourceCard(),
-              ],
-            ),
+      body: content,
     );
   }
 

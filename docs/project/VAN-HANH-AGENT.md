@@ -480,3 +480,54 @@ rồi cài thử trên máy thật. Xem §10 để chọn release thẳng hay be
 
 **Không được** nâng `max_ahead` trong `tool/main_guard_policy.json` để "cho
 qua" — đó là tự tắt cổng.
+
+### 11.6 Điểm mù thứ ba: sửa cổng mà cổng không chạy
+
+`docs_stats_guard.yml` lọc theo `paths` và **không liệt kê `tool/main_guard.py`**.
+Hệ quả: sửa chính cổng thì workflow **không khởi động** ⇒ có thể làm hỏng
+`main_guard.py` mà không ai biết. Đã thêm vào cả `push` và `pull_request`:
+
+```yaml
+- 'tool/main_guard.py'
+- 'tool/main_guard_policy.json'
+- '.github/workflows/docs_stats_guard.yml'
+```
+
+### 11.7 Điểm mù thứ tư: log Actions không tải được ⇒ đỏ mà không rõ lý do
+
+Log job nằm trên `blob.core.windows.net` và **thường không tải được** từ môi
+trường agent (`gh run view --log`, `--log-failed`, `gh api .../jobs/ID/logs`
+đều `EOF`). Chỉ **annotation** qua check-runs API là đọc được.
+
+Vì vậy `main_guard.py` nay có `announce()`: in ra stdout **và** phát
+`::error title=...::message` khi `GITHUB_ACTIONS=true`. Hai thông điệp **tách
+bạch**, không gộp:
+
+| Tình huống | Annotation |
+|---|---|
+| clone nông | `main_guard (cổng bị mù, không phải repo hỏng)` — *"clone nông nên không thấy tag nào. Đây KHÔNG phải lỗi của main"* |
+| vượt ngưỡng thật | `main_guard (đỏ ĐÚNG lý do)` — *"main đi trước bản phát hành '1.37.0' 55 commit (ngưỡng 4); 29 feat+fix chưa từng được đóng gói"* |
+
+**Cách đọc kết quả cổng khi log bị chặn:**
+
+```bash
+SHA=<commit sha>
+ID=$(gh api "repos/Pabhassaracitto/In4Up/commits/$SHA/check-runs" \
+      -q '.check_runs[]|select(.name=="guard")|.id')
+gh api "repos/Pabhassaracitto/In4Up/check-runs/$ID/annotations" \
+      -q '.[]|select(.message|test("main_guard"))|.message'
+```
+
+### 11.8 Trạng thái sau khi sửa (đo trên `main` commit `bdc4a2f4`)
+
+```
+[failure] main_guard (đỏ ĐÚNG lý do) ::
+  main đi trước bản phát hành '1.37.0' 55 commit (ngưỡng 4);
+  29 feat+fix chưa từng được đóng gói.
+  Cần tag một bản (beta cũng được) rồi cài thử máy thật.
+```
+
+⇒ Cổng **đọc đúng tag**, **báo đúng lý do**, **nói rõ phải làm gì**. `main`
+vẫn đỏ — nhưng đây là **việc thật**: 55 commit / 29 feat+fix chưa từng được
+đóng gói và cài thử. Việc tiếp theo là **tag một bản beta** (§10), không phải
+sửa thêm cổng.

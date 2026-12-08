@@ -10,6 +10,8 @@ name: Docs stats guard
 
 on:
   push:
+    branches:
+      - main
     paths:
       - 'README.md'
       - 'README.vi.md'
@@ -27,6 +29,8 @@ on:
 
 permissions:
   contents: read
+  # main_guard cần đọc tag + lịch sử để biết `main` đi trước bản phát hành bao xa.
+  actions: read
 
 concurrency:
   group: docs-stats-${{ github.workflow }}-${{ github.ref }}
@@ -46,3 +50,11 @@ jobs:
       # ADR-0088 — mục lục trạng thái ở đầu KANBAN.md phải khớp bảng tổng quan.
       - name: Check KANBAN status index
         run: python3 tool/kanban_index.py --check
+
+      # Cổng `main`: không cho `main` đi trước bản ĐÃ ĐÓNG GÓI quá xa. App
+      # Analyze chỉ chứng minh biên dịch + test; nó KHÔNG chứng minh bản cài
+      # chạy được (DLL, model, IPA, asset). Chỉ chặn trên `main`, không chặn
+      # nhánh làm việc — 251e được tự do đi trước.
+      - name: Check main is not ahead of a shipped build
+        if: github.ref == 'refs/heads/main'
+        run: python3 tool/main_guard.py

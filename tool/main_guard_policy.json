@@ -1,0 +1,7 @@
+{
+  "_comment": "Ngưỡng cho tool/main_guard.py — owner 2026-08-21. LÝ DO: `main` chỉ nhận fast-forward từ 251e, nên mọi commit vào 251e tự động vào `main` mà KHÔNG qua bước đóng gói + cài thử. CI `App Analyze` chỉ chứng minh biên dịch + test; nó KHÔNG chứng minh bản cài chạy được (thiếu DLL, thiếu model, vỡ IPA, sai asset). Ngưỡng này chặn việc TÍCH LŨY mã chưa từng được đóng gói. Khi vượt ngưỡng: tag một bản (beta cũng được) để build_final_complete đóng gói thật, cài thử, rồi mới đi tiếp. TUYỆT ĐỐI không nâng số này để 'cho qua' — nâng ngưỡng = tự tắt cổng.",
+  "max_ahead": 4,
+  "rationale_for_4": "Bằng chứng lịch sử: 1.37.0 (eac5d8fd) đóng gói 4 nền tảng 5/5 và được owner cài thử; mọi commit sau đó CHƯA từng được build. Giữ 4 để một vòng việc nhỏ (1-2 feat + 1-2 fix) vẫn đi được, nhưng không bao giờ tích 45 commit như hiện tại.",
+  "measured_at": "2026-08-21",
+  "measured_on": "main = e3be76ef, tag gần nhất = 1.37.0 (cách 45 commit)"
+}

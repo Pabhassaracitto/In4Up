@@ -215,3 +215,100 @@ cùng một thư mục. Ví dụ an toàn:
 
 Nếu hai việc **cần cùng một file** ⇒ chúng **phải** nối tiếp, không song song.
 Đây là luật vật lý, không phải quy định hành chính.
+
+---
+
+## 9. `main` là "nơi chuẩn" — vậy lỗi lây sang `main` thì sao? (câu hỏi quan trọng nhất)
+
+Owner hỏi: *"nếu đồng bộ 251e với main hoài thì không cần cơ chế kiểm thử build
+bản beta hay gì sao? Lỡ có lỗi nó lây qua main là nơi chuẩn thì sao?"*
+
+Câu trả lời ngắn: **lo ngại này ĐÚNG, và trước 2026-08-21 hệ thống chưa có gì
+chặn.** Đã sửa. Dưới đây là toàn bộ cơ chế.
+
+### 9.1 Ba tầng bảo vệ khác nhau — đừng nhầm tầng nào làm gì
+
+| Tầng | Câu hỏi nó trả lời | Công cụ | Chạy khi nào |
+|---|---|---|---|
+| **A. Tĩnh** | Code có biên dịch được, test có xanh? | `App Analyze` (7 job: analyze, locale, vocabulary, knowledge, review-audio, mlkit, web) | mỗi push có `lib/**` hoặc `test/**` |
+| **B. Đóng gói** | Bản cài có **build ra được** trên 4 nền tảng? | `build_final_complete` (Android · iOS · Windows · Linux · SHA256SUMS) | **chỉ khi push TAG** |
+| **C. Cài thật** | Bản cài có **chạy được** trên máy người dùng? | không tự động được — **owner cài và bấm thử** | thủ công |
+
+**Điểm mấu chốt:** tầng A **không** phát hiện được lỗi thuộc tầng B và C. Ví dụ
+thật trong repo này:
+- `whisper-cli.exe` thiếu DLL trên Windows — biên dịch xanh, test xanh, **cài mới lộ**.
+- Model VieNeu/Piper không được đóng gói — test xanh, **APK cài mới lộ**.
+- IPA thiếu file cấu hình — analyze xanh, **chỉ lộ khi cài lên iPhone**.
+
+⇒ **"CI xanh" KHÔNG đồng nghĩa "main an toàn"**. Đó chính là lỗ hổng owner cảm thấy.
+
+### 9.2 Số đo thật của lỗ hổng (trước khi sửa)
+
+| Chỉ số | Giá trị |
+|---|---|
+| Tag phát hành gần nhất | `1.37.0` (`eac5d8fd`, 2026-12-06) — build 5/5 🟢 |
+| `main` hiện tại | `e3be76ef` |
+| **`main` đi trước bản đã đóng gói** | **45 commit** |
+| Trong đó | **12 `feat` + 10 `fix`** = **22 commit "có chất" chưa từng được build** |
+
+Nghĩa là: 22 thay đổi hành vi đã nằm trên "nơi chuẩn" mà **chưa từng được đóng
+gói lần nào**, chứ chưa nói tới cài thử. Đây đúng là rủi ro owner lo.
+
+### 9.3 Cơ chế đã thêm — cổng `main_guard`
+
+`tool/main_guard.py` + `tool/main_guard_policy.json` + nối vào
+`docs_stats_guard.yml` (chỉ chạy khi `github.ref == 'refs/heads/main'`).
+
+**Luật:** `main` chỉ được đi trước tag phát hành gần nhất **tối đa 4 commit**.
+Vượt ngưỡng ⇒ CI đỏ, kèm hướng dẫn tag một bản để đóng gói thật.
+
+Vì sao **4** chứ không phải 0 hay 20:
+- **0** sẽ chặn cả việc sửa docs ⇒ không thực tế.
+- **20** là đúng lỗ hổng hiện tại; vô dụng.
+- **4** cho một vòng việc nhỏ (1–2 `feat` + 1–2 `fix`) đi qua, nhưng **không
+  bao giờ** tích được 45 commit như hiện tại.
+
+Cổng **không chặn nhánh làm việc** — 251e được tự do đi trước bao xa cũng được.
+Nó chỉ chặn `main`, vì `main` là nơi owner và người dùng coi là chuẩn.
+
+### 9.4 Bản beta dùng thế nào (đúng ý owner)
+
+`build_final_complete` đã có sẵn trigger cho tag beta (`[0-9]*-Beta`,
+`[0-9]*-beta*`). Quy trình:
+
+```bash
+# 1. Đóng băng 251e ở trạng thái muốn kiểm
+git tag -a 1.38.0-Beta <sha> -m "beta: kiểm 4 nền tảng trước khi vào main"
+git push origin 1.38.0-Beta
+# 2. build_final_complete tự chạy 4 nền tảng; xanh hết là CÓ bản đóng gói thật
+# 3. Owner cài APK/IPA/zip/tar.gz lên máy thật, bấm thử
+# 4. Xong mới fast-forward main sang 251e
+```
+
+**Tag beta = "main được phép tiến thêm 4 commit".** Không cần owner cài đủ 4 nền
+tảng — chỉ cần **một** nền tảng chạy được, và build 4 nền tảng xanh.
+
+### 9.5 Ba mức "đỏ" và ai xử lý
+
+| Đỏ ở | Nghĩa | Ai sửa | Có chặn main không |
+|---|---|---|---|
+| `App Analyze` | code không biên dịch / test hỏng | agent đang làm | **có** — không được vào 251e |
+| `build_final_complete` | bản cài không đóng gói được | cổng (trước khi tag) | **có** — không tag, không tiến |
+| `main_guard` | main đi trước bản build quá xa | cổng | **có** — phải tag beta |
+| Cài thật lỗi | bản cài chạy sai | owner báo, cổng sửa | **có** — tag lại, không tiến tiếp |
+
+### 9.6 Điều cổng này KHÔNG làm (nói thật)
+
+- **Không** tự cài lên máy bạn được. Bước "bấm thử" vẫn phải do bạn.
+- **Không** phát hiện lỗi chỉ lộ sau nhiều ngày dùng (rò rỉ pin, hỏng cache).
+- **Không** thay được một bản beta cho người dùng thật thử.
+- Ngưỡng `max_ahead` là **do cổng tự đặt ra**, không phải bạn yêu cầu. Nếu bạn
+  thấy 4 quá chặt hoặc quá lỏng, nói số bạn muốn — **bạn** là người quyết.
+
+### 9.7 Vì sao vẫn nên fast-forward `main`, không dùng mô hình "main chỉ merge khi release"
+
+Cách khác (chỉ cập nhật `main` lúc release) cũng đúng, nhưng có hại hơn ở repo
+này: `main` sẽ lệch rất xa 251e phần lớn thời gian, và mỗi lần đồng bộ lại là
+một lần "big bang" — chính là kiểu lệch 2.221 commit đã gây ra vấn đề trước đây.
+Fast-forward + cổng ngưỡng giữ `main` **luôn gần 251e** và **luôn gần bản đã
+build** cùng lúc. Đó là lý do chọn cách này.

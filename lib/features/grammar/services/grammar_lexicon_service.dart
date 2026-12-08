@@ -49,10 +49,14 @@ class GrammarLexiconService {
 
   final Map<String, GrammarLexiconEntry> _entries = <String, GrammarLexiconEntry>{};
 
+  int _revision = 0;
+  int get revision => _revision;
+
   bool get isEmpty => _entries.isEmpty;
   int get entryCount => _entries.length;
 
   void clear() {
+    _revision++;
     _entries.clear();
     _seedBuiltins();
   }
@@ -66,7 +70,42 @@ class GrammarLexiconService {
     return _entries[normalized] ?? _lookupInflected(normalized);
   }
 
+  /// Limited, explainable local context. Not a trained POS tagger. Never
+  /// crosses punctuation; never writes confirmed vocabulary forms/ratings.
+  GrammarLexiconEntry? lookupInContext(List<String> tokens, int index) {
+    final word = _normalize(tokens[index]);
+    final previous = index > 0 ? _normalize(tokens[index - 1]) : '';
+    final next = index + 1 < tokens.length ? _normalize(tokens[index + 1]) : '';
+    GrammarLexiconEntry result(GrammarCategory category) => GrammarLexiconEntry(
+      normalized: word, category: category, lemma: word,
+      confidence: 0.8, source: 'read_quality_local_context',
+    );
+    const nounVerb = {'book', 'books', 'work', 'works', 'play', 'plays',
+      'walk', 'walks', 'watch', 'watches', 'water', 'waters', 'can'};
+    const determiners = {'a', 'an', 'the', 'my', 'your', 'his', 'her', 'our', 'their'};
+    const subjects = {'i', 'you', 'he', 'she', 'we', 'they', 'it'};
+    if (nounVerb.contains(word)) {
+      if (determiners.contains(previous)) return result(GrammarCategory.noun);
+      if (word == 'can') {
+        if (lookup(next)?.category == GrammarCategory.verb) return result(GrammarCategory.modal);
+      } else if (previous == 'to' || subjects.contains(previous) ||
+          lookup(previous)?.category == GrammarCategory.modal) {
+        return result(GrammarCategory.verb);
+      }
+    }
+    if (word == 'to') {
+      if (lookup(next)?.category == GrammarCategory.verb) return result(GrammarCategory.particle);
+      return result(GrammarCategory.preposition);
+    }
+    if (word == 'this' || word == 'that' || word == 'these' || word == 'those') {
+      if (lookup(next)?.category == GrammarCategory.noun) return result(GrammarCategory.determiner);
+      if (lookup(next)?.category == GrammarCategory.auxiliary) return result(GrammarCategory.pronoun);
+    }
+    return lookup(word);
+  }
+
   void registerEntries(Iterable<GrammarLexiconEntry> entries) {
+    _revision++;
     for (final entry in entries) {
       final normalized = _normalize(entry.normalized);
       if (normalized.isEmpty) continue;
@@ -103,24 +142,39 @@ class GrammarLexiconService {
   Iterable<GrammarLexiconEntry> dumpEntries() => _entries.values;
 
   String _normalize(String token) {
-    return token.toLowerCase().replaceAll(RegExp(r"[^\w']"), '').trim();
+    // Do not turn a Unicode word into an unrelated English substring.
+    return token.trim().toLowerCase().replaceAll('’', "'");
   }
 
   GrammarLexiconEntry? _lookupInflected(String normalized) {
+    if (!RegExp(r'^[a-z]+$').hasMatch(normalized)) return null;
+    final matches = <String, GrammarLexiconEntry>{};
     for (final candidate in _deriveCandidates(normalized)) {
       final base = _entries[candidate.base];
-      if (base == null) continue;
-      if (!_canInflect(base.category)) continue;
-      return GrammarLexiconEntry(
-        normalized: normalized,
-        category: base.category,
-        lemma: base.lemma ?? candidate.base,
-        subCategory: candidate.subCategory,
-        confidence: candidate.confidence,
+      if (base == null || !_canInflect(base.category)) continue;
+      final kind = candidate.subCategory;
+      GrammarCategory category = base.category;
+      if (kind == 'derived_adverb') {
+        if (base.category != GrammarCategory.adjective) continue;
+        category = GrammarCategory.adverb;
+      } else if (kind == 'past_or_participle' || kind == 'gerund_or_participle') {
+        if (base.category != GrammarCategory.verb) continue;
+      } else if (kind == 'comparative' || kind == 'superlative') {
+        if (base.category != GrammarCategory.adjective &&
+            base.category != GrammarCategory.adverb) continue;
+      } else if (base.category != GrammarCategory.noun &&
+          base.category != GrammarCategory.verb) {
+        continue;
+      }
+      final lemma = base.lemma ?? candidate.base;
+      matches['${category.name}:$lemma'] = GrammarLexiconEntry(
+        normalized: normalized, category: category, lemma: lemma,
+        subCategory: kind, confidence: candidate.confidence,
         source: 'phaseA_inflection_${base.source}',
       );
     }
-    return null;
+    // Different roots/categories are ambiguity, not permission to pick first.
+    return matches.length == 1 ? matches.values.single : null;
   }
 
   List<_DerivedCandidate> _deriveCandidates(String normalized) {
@@ -150,6 +204,9 @@ class GrammarLexiconService {
         add(stem.substring(0, stem.length - 1), 'gerund_or_participle', 0.71);
       }
     }
+    if (normalized.length > 3 && normalized.endsWith('ied')) {
+      add('${normalized.substring(0, normalized.length - 3)}y', 'past_or_participle', 0.78);
+    }
     if (normalized.length > 3 && normalized.endsWith('ed')) {
       final stem = normalized.substring(0, normalized.length - 2);
       add(stem, 'past_or_participle', 0.75);
@@ -165,6 +222,9 @@ class GrammarLexiconService {
     if (normalized.length > 4 && normalized.endsWith('est')) {
       add(normalized.substring(0, normalized.length - 3), 'superlative', 0.6);
       add('${normalized.substring(0, normalized.length - 3)}e', 'superlative', 0.58);
+    }
+    if (normalized.length > 4 && normalized.endsWith('ily')) {
+      add('${normalized.substring(0, normalized.length - 3)}y', 'derived_adverb', 0.65);
     }
     if (normalized.length > 4 && normalized.endsWith('ly')) {
       add(normalized.substring(0, normalized.length - 2), 'derived_adverb', 0.58);
@@ -196,6 +256,43 @@ class GrammarLexiconService {
   }
 
   void _seedBuiltins() {
+    // Authored lexical evidence, not a suffix-only claim or a complete tagger.
+    registerFlatCategoryMap(const [
+      'friendly', 'lovely', 'lonely', 'lively', 'silly', 'ugly', 'early',
+      'happy', 'sad', 'quick', 'slow', 'careful', 'beautiful', 'important',
+      'private', 'delicate', 'accurate', 'late', 'red', 'blue', 'new', 'old',
+    ], GrammarCategory.adjective, source: 'read_quality_editorial');
+    registerFlatCategoryMap(const [
+      'thing', 'something', 'nothing', 'ceiling', 'building', 'morning', 'evening',
+      'family', 'city', 'country', 'language', 'computer', 'phone', 'teacher',
+      'student', 'child', 'woman', 'man', 'school', 'house', 'food', 'information',
+      'idea', 'question', 'answer', 'friend', 'person', 'time', 'day', 'year',
+    ], GrammarCategory.noun, source: 'read_quality_editorial');
+    registerFlatCategoryMap(const [
+      'study', 'try', 'stop', 'plan', 'love', 'move', 'travel', 'give', 'take',
+      'write', 'speak', 'eat', 'drink', 'buy', 'bring', 'think', 'teach', 'tell',
+      'say', 'know', 'find', 'leave', 'see', 'hear', 'sleep', 'swim', 'learn', 'run', 'go',
+    ], GrammarCategory.verb, source: 'read_quality_editorial');
+    registerEntries(const [
+      GrammarLexiconEntry(normalized: "can't", category: GrammarCategory.modal, lemma: 'can', subCategory: 'negative_contraction', source: 'read_quality_contraction'),
+      GrammarLexiconEntry(normalized: 'cannot', category: GrammarCategory.modal, lemma: 'can', subCategory: 'negative', source: 'read_quality_contraction'),
+      GrammarLexiconEntry(normalized: "won't", category: GrammarCategory.modal, lemma: 'will', subCategory: 'negative_contraction', source: 'read_quality_contraction'),
+    ]);
+    registerFlatCategoryMap(const ["isn't", "aren't", "wasn't", "weren't",
+      "haven't", "hasn't", "hadn't", "don't", "doesn't", "didn't"],
+      GrammarCategory.auxiliary, source: 'read_quality_contraction');
+    const irregulars = {
+      'went': 'go', 'gone': 'go', 'ran': 'run', 'written': 'write', 'wrote': 'write',
+      'gave': 'give', 'given': 'give', 'took': 'take', 'taken': 'take',
+      'ate': 'eat', 'eaten': 'eat', 'bought': 'buy', 'brought': 'bring',
+      'thought': 'think', 'taught': 'teach', 'told': 'tell', 'said': 'say',
+      'knew': 'know', 'known': 'know', 'seen': 'see', 'slept': 'sleep', 'swam': 'swim',
+    };
+    registerEntries(irregulars.entries.map((e) => GrammarLexiconEntry(
+      normalized: e.key, category: GrammarCategory.verb, lemma: e.value,
+      subCategory: 'past_or_participle', source: 'read_quality_irregular',
+    )));
+
     registerFlatCategoryMap(
       const ['can', 'could', 'may', 'might', 'must', 'shall', 'should', 'will', 'would'],
       GrammarCategory.modal,

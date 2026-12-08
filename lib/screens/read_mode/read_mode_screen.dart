@@ -479,7 +479,8 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
           final showGrammarLegend =
               textProvider.colorMode == ColorMode.wordType &&
                   textProvider.grammarSettings.enabled &&
-                  textProvider.grammarSettings.showLegend;
+                  (textProvider.grammarSettings.showLegend ||
+                      textProvider.showColorModeDetails);
 
           final hasTranslation = textProvider.translatedLineCount > 0;
           final isFocusMode = _controller.isFocusMode;
@@ -1021,18 +1022,29 @@ class _GrammarLegendStrip extends StatelessWidget {
               ),
               if (settings.legendCollapsed && visibleCategories.isNotEmpty) ...[
                 const SizedBox(width: 4),
-                for (final category in visibleCategories.take(6))
-                  Container(
-                    width: 7,
-                    height: 7,
-                    margin: const EdgeInsets.only(left: 3),
-                    decoration: BoxDecoration(
-                      color: palette.styleFor(category).color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
+                Flexible(child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    for (final category in visibleCategories)
+                      Tooltip(message: context.uiText(category.labelVi),
+                        child: Padding(padding: const EdgeInsets.only(left: 8),
+                          child: Text(category.shortCode, style: TextStyle(
+                            color: palette.styleFor(category).color, fontSize: 11,
+                          )),
+                        ),
+                      ),
+                  ]),
+                )),
               ],
               overflowMenu(),
+              IconButton(
+                tooltip: context.uiText('Ẩn chú giải'),
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () {
+                  textProvider.setGrammarLegendVisible(false);
+                  textProvider.setShowColorModeDetails(false);
+                },
+              ),
               IconButton(
                 tooltip: context.uiText(
                   settings.legendCollapsed ? 'Mở rộng' : 'Thu gọn',
@@ -1060,7 +1072,7 @@ class _GrammarLegendStrip extends StatelessWidget {
               palette: palette,
               toolbarStyle: true,
               compact: false,
-              horizontalScroll: false,
+              horizontalScroll: true,
               showHandle: false,
               onToggleCategory: textProvider.toggleGrammarCategory,
             ),

@@ -527,7 +527,7 @@ class _ColoredWord extends StatelessWidget {
       case ColorMode.none:
         return '';
       case ColorMode.wordType:
-        return word.wordType.abbreviation;
+        return grammarCategoryForWord(word).shortCode;
       case ColorMode.cefrLevel:
         return word.cefrLevel.shortLabel;
       case ColorMode.difficulty:
@@ -550,7 +550,7 @@ class _ColoredWord extends StatelessWidget {
     final hasDifficulty = word.userDifficulty != null;
     final hasRecall = word.isSaved || word.hasSavedNotes || word.hasDueReview;
 
-    final grammarCategory = grammarCategoryFromLegacyWordType(word.wordType);
+    final grammarCategory = grammarCategoryForWord(word);
     final useGrammarStyle =
         colorMode == ColorMode.wordType && grammarSettings.enabled;
     final grammarResolved = useGrammarStyle
@@ -658,7 +658,7 @@ class _ColoredWord extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.clip,
                   style: TextStyle(
-                    fontSize: fontSize * 0.48,
+                    fontSize: (fontSize * 0.48).clamp(11.0, 24.0).toDouble(),
                     height: 1,
                     color: baseForeground.withValues(alpha: 0.9),
                     fontWeight: FontWeight.w700,

@@ -99,12 +99,12 @@ class GrammarToken {
     String? overrideSubCategory,
     double? overrideConfidence,
   }) {
-    final normalized = word.word.toLowerCase().replaceAll(RegExp(r"[^\w']"), '');
+    final normalized = word.word.toLowerCase().replaceAll('’', "'");
     return GrammarToken(
       surface: word.originalWord,
       normalized: normalized,
       lemma: overrideLemma ?? normalized,
-      category: overrideCategory ?? grammarCategoryFromLegacyWordType(word.wordType),
+      category: overrideCategory ?? grammarCategoryForWord(word),
       subCategory: overrideSubCategory,
       confidence: overrideConfidence ?? 0.55,
       startOffset: startOffset,

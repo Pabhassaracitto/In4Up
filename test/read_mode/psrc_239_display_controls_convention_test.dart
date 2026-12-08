@@ -497,12 +497,13 @@ void main() {
       expect(code.contains('for (final mode in ColorMode.values)'), isTrue);
     });
 
-    test('các mục còn lại gọi ĐÚNG hàm cũ', () {
+    test('các mục gọi đúng setting; Màu IPA đổi màu thật, không chỉ chú giải', () {
       for (final pin in [
         'tp.setWordTapBoxes(!tp.wordTapBoxes);',
         'if (boxes == tp.wordTapBoxes) return;',
-        'tp.setShowColorModeDetails(value)',
-        'tp.setIpaLegendVisible(value)',
+        'tp.setShowColorModeDetails(value);',
+        'tp.setGrammarLegendVisible(value)',
+        'tp.setIpaColorByType(value)',
         'ctrl.toggleFocusMode()',
         'ctrl.toggleAutoSync()',
         'ReadLineHint.showSheet(context)',

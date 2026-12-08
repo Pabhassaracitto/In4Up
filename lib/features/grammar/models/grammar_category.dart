@@ -307,3 +307,9 @@ GrammarCategory grammarCategoryFromLegacyWordType(WordType type) {
       return GrammarCategory.unknown;
   }
 }
+
+/// Preserve categories that cannot round-trip through legacy WordType (Aux,
+/// Modal, Particle). Both box and continuous renderers must use this resolver.
+GrammarCategory grammarCategoryForWord(AnalyzedWord word) =>
+    GrammarCategory.values.where((c) => c.name == word.grammarCategoryName)
+        .firstOrNull ?? grammarCategoryFromLegacyWordType(word.wordType);

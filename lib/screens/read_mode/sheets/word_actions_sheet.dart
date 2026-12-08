@@ -23,6 +23,7 @@ import '../../../features/word_lookup/widgets/word_pronunciation_row.dart';
 import '../../../features/vocab_image/vocab_image_picker.dart';
 import '../../../models/vocab_context.dart';
 import '../../../models/word_analysis.dart';
+import '../../../features/grammar/models/grammar_category.dart';
 import '../../../providers/text_provider.dart';
 import '../../../providers/vocabulary_provider.dart';
 import '../../../services/ipa_resolver.dart';
@@ -217,6 +218,8 @@ class _WordActionsContentState extends State<_WordActionsContent> {
   @override
   Widget build(BuildContext context) {
     final tp = context.read<TextProvider>();
+    final category = grammarCategoryForWord(widget.word);
+    final grammarColor = tp.activeGrammarPalette.styleFor(category).color;
     final existingWord =
         context.read<VocabularyProvider>().findByWord(widget.word.word);
 
@@ -259,10 +262,10 @@ class _WordActionsContentState extends State<_WordActionsContent> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: widget.word.wordType.color.withValues(alpha: 0.15),
+                  color: grammarColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: widget.word.wordType.color.withValues(alpha: 0.3),
+                    color: grammarColor.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
@@ -270,7 +273,7 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: widget.word.wordType.color,
+                    color: grammarColor,
                   ),
                 ),
               ),
@@ -284,8 +287,8 @@ class _WordActionsContentState extends State<_WordActionsContent> {
                       runSpacing: 4,
                       children: [
                         _Badge(
-                          label: widget.word.wordType.labelVi,
-                          color: widget.word.wordType.color,
+                          label: category.labelVi,
+                          color: grammarColor,
                         ),
                         _Badge(
                           label: widget.word.cefrLevel.shortLabel,

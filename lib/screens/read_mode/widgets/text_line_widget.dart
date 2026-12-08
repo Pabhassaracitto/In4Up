@@ -544,7 +544,7 @@ class TextLineWidget extends StatelessWidget {
     bool selected,
   ) {
     final word = data.analyzedWords[wordIndex];
-    final grammarCategory = grammarCategoryFromLegacyWordType(word.wordType);
+    final grammarCategory = grammarCategoryForWord(word);
     final grammarResolved =
         grammarSettings != null && palette != null && grammarCategory != null
             ? GrammarStyleMapper.resolve(

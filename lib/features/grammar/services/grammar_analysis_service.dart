@@ -47,9 +47,11 @@ class GrammarAnalysisService {
       final safeEnd = safeStart + surface.length;
       searchStart = safeEnd;
 
-      final normalized = surface.toLowerCase().replaceAll(RegExp(r"[^\w']"), '').trim();
+      final normalized = SyntaxHighlighterService.cleanToken(surface);
       final lexiconEntry = normalized.isEmpty ? null : _lexicon.lookup(normalized);
-      final category = lexiconEntry?.category ??
+      final category = analyzed.grammarCategoryName != null
+          ? grammarCategoryForWord(analyzed)
+          : lexiconEntry?.category ??
           _upgradeLegacyCategory(analyzed.wordType, normalized, analyzed.isStopWord);
       final token = GrammarToken.fromAnalyzedWord(
         analyzed,
@@ -58,7 +60,7 @@ class GrammarAnalysisService {
         overrideCategory: category,
         overrideLemma: lexiconEntry?.lemma,
         overrideSubCategory: lexiconEntry?.subCategory,
-        overrideConfidence: lexiconEntry?.confidence ??
+        overrideConfidence: analyzed.grammarConfidence ?? lexiconEntry?.confidence ??
             _legacyConfidence(analyzed.wordType, analyzed.isStopWord),
       );
       tokens.add(token);

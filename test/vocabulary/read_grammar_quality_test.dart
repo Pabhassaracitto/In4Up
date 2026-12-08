@@ -22,6 +22,7 @@ void main() {
       'friendly': WordType.adjective, 'lovely': WordType.adjective,
       'private': WordType.adjective, 'delicate': WordType.adjective,
       'thing': WordType.noun, 'ceiling': WordType.noun,
+      'something': WordType.pronoun, 'nothing': WordType.pronoun,
       'family': WordType.noun, 'morning': WordType.noun,
       'studied': WordType.verb, 'stopped': WordType.verb,
       'running': WordType.verb, // registered root + double-consonant morphology
@@ -62,6 +63,9 @@ void main() {
       expect(category('I can swim', 'can'), GrammarCategory.modal);
       expect(category('to study', 'to'), GrammarCategory.particle);
       expect(category('to school', 'to'), GrammarCategory.preposition);
+      expect(category('the building', 'building'), GrammarCategory.noun);
+      expect(category('They are building a house', 'building'), GrammarCategory.verb);
+      expect(category('It is xyzzying', 'xyzzying'), GrammarCategory.unknown);
       expect(category('this book', 'this'), GrammarCategory.determiner);
       expect(category('this is', 'this'), GrammarCategory.pronoun);
       // Punctuation is a boundary, not skipped to force a preceding subject.

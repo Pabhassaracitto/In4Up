@@ -212,3 +212,66 @@ tím `#A886E1` · lam `#419DE2` · chữ `#FFFFFF` / `#9AA8B8` / `#66788C`.
 
 - **Không nhấn dấu chồng dấu** trong bất kỳ chuỗi tiếng Việt nào sinh ra.
 - Connector Figma trong môi trường này **chỉ đọc** — đừng hứa sẽ ghi ngược vào Figma.
+
+---
+
+# CÒN TREO — bàn giao session `arena/8f2d7daa-in4up` (2026-12-08)
+
+## 1. 4 tham số mắt Mitta — giá trị hiện tại, biên ±0.03, cần nudge lúc chớp mắt
+
+Diện mạo `mittaBodhiBoy` (Mitta Bồ Đề, PR #322). Giá trị đo pixel trực tiếp trên
+ảnh 512×512, khai tại `lib/features/mascot/mascot_skin_preference.dart`:
+
+| Tham số | Giá trị hiện tại | Vị trí |
+|---|---|---|
+| `eyeLeftCx` | **0.370** | `mascot_skin_preference.dart:276` |
+| `eyeRightCx` | **0.630** (`= 1.0 − eyeLeftCx`, `:280`) | `mascot_skin_preference.dart:276–280` |
+| `eyeCenterY` | **0.556** | `mascot_skin_preference.dart:289` |
+| `eyeWidthRatio` | **0.178** | `mascot_skin_preference.dart:299` |
+
+- Biên thử tinh chỉnh tay: **±0.03** quanh từng giá trị trên (đơn vị chuẩn hóa
+  0–1 trên trục ảnh 512×512).
+- **Cần nudge lúc chớp mắt**: `eyeWidthRatio` feeds mí mắt chớp
+  (`sara_portrait_mesh.dart:293–294`); mọi chỉnh sửa vị trí mắt phải được ngắm
+  lại **cả khung hình chớp**, không chỉ trạng thái nghỉ — nếu không mí chớp sẽ
+  lệch khỏi tâm mắt mới.
+- **Chờ owner ngắm máy thật** — chưa chốt. Đây là ảnh duy nhất chưa khoá miệng
+  hé sẵn (xem mục "Một việc nữa" ở trên); đừng sửa tham số khi chưa có tín
+  hiệu thị giác từ owner.
+
+## 2. Hai chỗ prototype đang SAI — hội đồng KHÔNG được lập luận trên nền này
+
+1. **Nút chế độ màu trong prototype chỉ xoay 3 trạng thái — code thật có 4.**
+   `enum ColorMode { none, wordType, cefrLevel, difficulty }`
+   (`lib/models/color_mode.dart:5–9`). Mọi lập luận về "số lần chạm để tới
+   trạng thái X" tính từ prototype đều **lệch một nấc** — phải tính trên 4.
+2. **Ba hướng A/B/C chỉ bàn thanh trên cùng.** Dock dưới
+   (`lib/screens/read_mode/widgets/read_bottom_dock.dart` — số đo trong
+   PROMPT 2: **1.348 LOC**; đếm lại tại 251e `639ea57`: **1.478 dòng**, file đã
+   phát triển thêm) và màn cài đặt
+   (`lib/screens/read_mode/sheets/read_settings_sheet.dart` — **2.501 dòng**,
+   khớp số đo) **KHÔNG** nằm trong phạm vi bản phác. Hội đồng viên nào đề xuất
+   "dời bớt xuống cài đặt" hay "gộp vào dock" là đang nói về vùng **chưa được
+   khảo sát** — không đưa vào kết luận nếu chưa có khảo sát riêng hai vùng này.
+
+## 3. CÒN TREO của session `arena/8f2d7daa-in4up` (nhánh mindmap/council)
+
+- **3 prompt Read-grammar follow-up CHƯA code** (bị owner dừng giữa chừng khi
+  đang khảo sát, "việc tiếp theo thuộc nhánh khác"): **Prompt 1** khép kín
+  lựa chọn Từ/Cụm/Câu (Vocabulary) · **Prompt 2** durable undo trước destructive
+  dedup + **hợp đồng `docs/contracts/undo-v1.md` PHẢI có TRƯỚC code** (Data) ·
+  **Prompt 3** đánh giá bảng màu + độ phủ POS (Design). Chi tiết 3 prompt +
+  điều kiện: `docs/Bangiao/read-grammar-quality-and-follow-up-lanes.md`.
+  Điều kiện owner: **tuần tự** P1 xong + CI xanh mới P2→P3; mỗi prompt = nhóm
+  commit riêng có **CARD-ID** trong subject; vùng cấm KANBAN/README/pubspec/
+  arb/generated/main_shell + AGENT-SYNC (chỉ dòng của mình).
+- **ADR-0098 chưa viết** (`0098-concept-map-extends-plan-043.md` — T1 của
+  council v3.3). Số 0098 còn trống ở `docs/adr/` nhưng **0097 đã bị dùng
+  trùng ×2** — kiểm `ls docs/adr/ | tail` trước khi tạo.
+- Council v3.3 (93/100) mới chốt **thiết kế** (D1–D8, T0–T10) — chưa có code
+  hay ADR nào của Bản đồ Ý nghĩa được tạo; mọi neo bằng chứng ở
+  `PROMPT_COUNCIL_I4U_MINDMAP_EVIDENCE.md` (mục 1–6 + Phụ lục B + C).
+- **`concept_nodes_v1` vẫn CHƯA sync/backup** (Phụ lục B1) — mất máy = mất
+  Mindmap; chờ quyết định sync/Great Library (P1, ADR riêng).
+- `docs/contracts/` chưa tồn tại trong repo — hợp đồng undo-v1 là việc đầu
+  tiên của Prompt 2 nếu nhánh khác nhận.

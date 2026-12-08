@@ -21,6 +21,7 @@ void main() {
     root = await Directory.systemTemp.createTemp('vocab-advanced-ui-');
     Hive.init(root.path);
     await Hive.openBox<String>('vocabulary_v2');
+    await Hive.openBox<String>('vocabulary_form_link_ops_v1');
     await Hive.openBox('settings');
   });
   tearDownAll(() async { await Hive.close(); await root.delete(recursive: true); });

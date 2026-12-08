@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -36,6 +37,21 @@ def sh(*args: str) -> str:
     return subprocess.run(
         args, cwd=ROOT, capture_output=True, text=True, check=False
     ).stdout.strip()
+
+
+def announce(line: str, title: str = "main_guard") -> None:
+    """In ra stdout VÀ (khi chạy trong GitHub Actions) phát ::error annotation.
+
+    Vì sao cần: log job của GitHub Actions nằm trên blob.core.windows.net và
+    thường KHÔNG tải được từ môi trường agent — chỉ annotation qua check-runs
+    API là đọc được. Nếu cổng chỉ in ra stdout thì người sửa ở xa chỉ thấy
+    "exit code 1" mà không biết cổng đỏ vì LÝ DO GÌ (từng xảy ra: đỏ vì clone
+    nông nhưng đọc thành "main đi trước 51 commit").
+    """
+    print(line)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        safe = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::error title={title}::{safe}")
 
 
 def load_policy() -> dict:
@@ -133,6 +149,12 @@ def main() -> int:
             print("[main_guard]     with: { fetch-depth: 0, fetch-tags: true }")
             print("[main_guard] => KHÔNG KẾT LUẬN được gì về main. exit 1 để")
             print("[main_guard]    buộc sửa cấu hình, không im lặng cho qua.")
+            announce(
+                "main_guard MÙ: clone nông (shallow) nên không thấy tag nào. "
+                "Đây KHÔNG phải lỗi của main. Sửa: actions/checkout cần "
+                "fetch-depth: 0 + fetch-tags: true.",
+                title="main_guard (cổng bị mù, không phải repo hỏng)",
+            )
             return 0 if args.report else 1
         if cause == "tags":
             print("[main_guard] NGUYÊN NHÂN: clone CÓ tag phát hành, nhưng KHÔNG")
@@ -173,6 +195,12 @@ def main() -> int:
         print()
         print("   KHÔNG được nâng `max_ahead` trong tool/main_guard_policy.json")
         print("   để 'cho qua' — đó là tự tắt cổng.")
+        announce(
+            f"main đi trước bản phát hành '{tag}' {ahead} commit "
+            f"(ngưỡng {max_ahead}); {code_ahead} feat+fix chưa từng được "
+            f"đóng gói. Cần tag một bản (beta cũng được) rồi cài thử máy thật.",
+            title="main_guard (đỏ ĐÚNG lý do)",
+        )
         return 0 if args.report else 1
 
     print(f"✓ OK: main chỉ đi trước bản phát hành {ahead}/{max_ahead} commit.")

@@ -40,7 +40,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 | `arena/01a0251e-in4up` | **Cổng tích hợp**: hợp nhất audit triage, nghiệm thu #281, Lexa→Sara, đồng bộ `main` | ✅ đã push | `a0ac89cd` | App Analyze 7/7 🟢 · Cabin native 🟢 · Docs stats 🟢 · Design 🟢 | — |
 | `arena/e91e0d8c-in4up` | PR **#281** Cabin native ML Kit + TTS đọc bản dịch | ✅ **đã nghiệm thu vào 251e** (`aa6be884`) | `aae0b660`..`f802a5a1` | 🟢 trên nhánh PR | không còn chặn — code đã lấy, chỉ còn nghiệm thu máy Android |
 | `main` | Bản phát hành | ✅ **= 251e** (`a0ac89cd`), tuyến tính, chỉ nhận fast-forward | = `a0ac89cd` | 7 🟢 / 1 cancel (concurrency) | — |
-| `arena/a45a805f-in4up` | Nhận diện từ loại có bằng chứng, màu/chú giải Đọc và công tắc IPA; phần vocabulary #299/#300 đã land | 🟡 nhận việc, đã rebase 251e `36ad6b4`; chuẩn bị test | `33629c0` (vocabulary cũ đã merge `c133127`); base `36ad6b4` | CI nâng cấp mới chưa chạy | giữ riêng renderer/grammar; nhờ cổng cập nhật README/generated nếu cần |
+| `arena/a45a805f-in4up` | Read POS: root/context guards, full Aux/Modal/Part, chú giải gọn + Màu IPA thật; prompt tách lane trong `docs/Bangiao/read-grammar-quality-and-follow-up-lanes.md` | ⏳ đã push code, PR #326; chờ CI / review; chưa merge hoặc QA | `8ccdda7` (base 251e `36ad6b4`) | App Analyze `48089488646` đang chạy/queued; docs stats cần cổng đo lại | Cổng cập nhật README stats theo PR #326; không agent khác sửa grammar/Read cùng lane nếu chưa chốt contract |
 | _(trống — agent mới thêm dòng)_ | | | | | |
 
 ## Những file **chỉ cổng 251e được sửa** (agent khác cấm đụng)

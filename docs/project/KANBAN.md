@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**295 card** — 🔨 **119** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **149** đã xong.
+**296 card** — 🔨 **119** đang làm · 📋 **22** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **150** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -267,9 +267,9 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CI-WINDOWS-01** — Release Windows zip chỉ ~9-10 KB (rỗng) từ nhiều bản gần đây
 - **PRON-004** — Widget YouGlish chính thức (public/emb/widget.js + wrapper HTML) + Điều khoản/Privacy theo Developer Policy
 
-<details><summary>✅ <b>Đã xong</b> (149)</summary>
+<details><summary>✅ <b>Đã xong</b> (150)</summary>
 
-WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · AUDIT-MERGE-57 · MAIN-SYNC-1.37.0 · I18N-LEXA-001 · AUDIT-TRIAGE-001 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
+WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · MAIN-GUARD-002 · AUDIT-MERGE-57 · MAIN-SYNC-1.37.0 · I18N-LEXA-001 · AUDIT-TRIAGE-001 · TPI-LEARN-002 · API-001 · API-004 · API-005 · TTS-EDGE-001 · README-REFRESH-001 · REL-1.27.0 · REL-1.29.1 · PSRC-275 · AUDIT-1.30.1-READ-01 · AUDIT-1.30.1-READ-02 · AUDIT-1.30.1-READ-03 · AUDIT-1.30.1-READ-04 · AUDIT-1.30.1-READ-05 · AUDIT-1.30.1-READ-06 · AUDIT-1.30.1-AB-07 · AUDIT-1.30.1-SRS-08 · PREVIEW-UI-001 · REL-1.28.0 · XLAT-SCR-006 · PSRC-197 · XLAT-SCR-006 (2) · PSRC-188 · PSRC-28 · PSRC-191 · PSRC-198 · PSRC-187 (audit 1.27.0) · PSRC-34 (audit 1.27.0) · BATTERY-PROMPT-001 · PSRC-181 · PSRC-182 · REL-1.26.0 · PSRC-177/178/179/180 · REL-1.25.0 · SAFE-INSET-001 · REL-1.24.0 · REL-1.23.0 · REL-1.22.0 · REL-1.21.0 · API-006 · MVA-T1 · MVA-T2 · MVA-T3 · MVA-T4 · MVA-T5 · MVA-T6 · MVA-T7 · MVA-T8 · OPS-1 · OPS-2 · GOV-1 · LINEAGE-1 · READ-630-01 · READ-630-02 · READ-630-03 · READ-630-04 · WEB-TTS-PAUSE-001 · WEB-BUILD-001 · DICT-SQLITE-001 · YT-LRC-LONG-001 · LINUX-AUTH-001 · TTS-VIENEU-001 · CABIN-FLUSH-001 · REL-1.20.0 · REL-1.19.1 · REL-1.18.0 · REL-1.17.0 · LISTEN-630-01 · LISTEN-823-01 · GOV-2 · WORDLIST-630-01 · SRC-630-01 · AICHAT-01 · CI-ANDROID-02 · CI-ANDROID-04 · CI-ANDROID-05 · SHERPA-001 · SHERPA-002 · SHERPA-003 · MODELS-001 · REOPEN-001 · LHB-001 · LHB-002 · LHB-003 · SOUNDLIST-630-02 · AUDLIB-001 · LANG-03033-01 · READ-630-06 · XLAT-001 · XLAT-002 · READ-ACT-001 · READ-HINT-001 · XLAT-MIX-001 · LOTTIE-IMPORT-002 · DICT-LINK-001 · HYMT-001 · AI-CHAT-02 · YT-LR-001 · YT-PLAY-153-001 · STT-CRASH-001 · SHERPA-WP23-01 · HOME-001 · READ-DEV-001 · LHB-004 · WORDLIST-002 · STT-LRC-LANG-01 · CABIN-001 · SHERPA-WP4-01 · IMPORT-MODELS-001 · LHB-005 · LHB-006 · TTS-PIPER-001 · READ-FOCUS-001 · HOME-QUICK-001 · SHERPA-STREAM-001 · CI-BUILD-01 · CI-BUILD-NDK · CI-BUILD-LOGIN-001 · L10N-REGEN-001 · CI-IOS-01 · READ-IPA-001 · READ-IPA-002 · READ-IPA-003 · READ-IPA-004 · XP-MODE-001 · DOC-1 · I4U18-TIPITAKA-001 · I4U18-DOCS-001 · TPI-DISPLAY-01 · TPI-DISPLAY-02 · PRON-001 · GLIB-001 · GLIB-002 · GLIB-003 · GLIB-004 · GLIB-005 · GLIB-006 · GLIB-007 · GLIB-008 · REL-1.34.0-Beta
 
 </details>
 
@@ -298,6 +298,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · A
 | PLAN-039 | Tab Nghe: queue phiên, chuyển bài và phát liên tiếp | 🔨 doing — CI code tích hợp xanh, chờ CI PR, review và nghiệm thu thiết bị | [review](PLAN-039-review.md), nền 251e `de52915` |
 | SIGN-KEY-001 | **Cài đè bị lỗi gói khi trộn bản CI và bản build local** — local không có `android/key.properties` ⇒ Gradle **fallback ký DEBUG keystore** ⇒ Android coi là identity khác, buộc gỡ app cũ | ✅ done (cổng) — `scripts/ci/android_verify_apk_signed.sh` nay **chặn cả chữ ký DEBUG**, không chỉ chặn APK unsigned; hướng dẫn cấp key cho build local ở `VAN-HANH-AGENT.md` §10.5 | Trước đây cổng chỉ hỏi "có chữ ký chưa" nên APK ký debug **lọt qua**. Triệu chứng owner gặp; `build.gradle.kts` đã tự in WARNING đúng câu này |
 | MAIN-GUARD-001 | **Cổng `main`**: `main` không được đi trước bản đã đóng gói quá **4 commit** | ✅ done — `tool/main_guard.py` + policy, nối vào `docs_stats_guard.yml` (chỉ trên `refs/heads/main`); đo được **45 commit lệch / 22 commit feat+fix chưa từng build** | Nguyên nhân: fast-forward 251e→main khiến mọi commit vào 251e tự vào `main`, mà `App Analyze` chỉ chứng minh biên dịch, không chứng minh bản cài chạy |
+| MAIN-GUARD-002 | **Cổng `main` bị mù vì clone nông** — `main_guard` chạy trong CI không thấy tag nào nên báo đỏ SAI | ✅ done — `actions/checkout` nay có `fetch-depth: 0` + `fetch-tags: true`; `main_guard.py` phân biệt 3 nguyên nhân (shallow / tag không nối vào main / không có tag) thay vì luôn nói "chưa có tag" | Phát hiện 2026-12-08: `Docs stats guard` trên `main` = failure với thông điệp "chưa có tag phát hành nào trong lịch sử main". Sau khi `git fetch --unshallow`: **`1.37.0` LÀ ancestor của `main`**, `git describe` = `1.37.0-51-g639ea573` ⇒ cổng báo sai, lịch sử KHÔNG hỏng |
 | READ-GRAMMAR-001 | Read: **chất lượng từ loại** — bỏ fallback đoán theo đuôi `-ing/-ed`, giữ đúng POS theo ngữ cảnh; **chú giải gọn** cuộn ngang có mã+tên, ẩn/hiện được; **Màu IPA** tách khỏi chú giải IPA; palette tối bỏ cặp màu trùng | 🔨 doing — code nghiệm thu vào 251e **7/7 job App Analyze 🟢**; còn **QA máy thật** (EN/VI/JA, 320px, dock, custom palette) | PR **#326** (`arena/a45a805f-in4up`) — 5 commit code cherry-pick, 0 xung đột; bàn giao `docs/Bangiao/read-grammar-quality-and-follow-up-lanes.md` |
 | AUDIT-MERGE-57 | **Rà 57 merge commit cũ trong lịch sử 251e** xem có cái nào làm mất file/nội dung (nợ từ trước khi có luật tuyến tính) | ✅ done — **0 hồi quy**; 12/57 merge làm "mất" file so với 1 parent, tổng 72 file, **tất cả là đổi tên/di chuyển** | vd `in2up_*` → `in4up_*` (rename hàng loạt), `yt_lexa_chat_tab.dart` → `yt_sara_chat_tab.dart` (R084), `web_extraction_candidate.dart` → `lib/services/vocab_batch/vocab_batch_models.dart` (đủ 3 class), `firebase_options.template.dart`/`auth_service.template.dart` = file sinh cục bộ không được commit; `google-services.json` + `.kotlin/sessions/*.salive` = phải bỏ, đúng |
 | MAIN-SYNC-1.37.0 | **Đồng bộ `main` lên nội dung 251e** (tag 1.37.0 + 24 commit) theo luật "đổ vào 251e trước, ổn mới vào main" | ✅ done — `main` = tip 251e, cây khớp tuyệt đối; 0 merge commit thêm; mốc cũ giữ ở tag `archive/main-snapshot-1.36.1`; CI 7 🟢 | `main` cũ là **commit gốc rời** (`6240b2b8`, 0 parent, snapshot 1.36.1) không có lịch sử chung với 251e ⇒ mọi lần "đồng bộ" trước đây là ghi đè. Nay `main` cùng đường thẳng với 251e: chỉ cần fast-forward |
@@ -11802,6 +11803,25 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-05 | created→doing | agent `arena/01a0251e-in4up` (owner báo) | `main_shell` rail → `Row` trong `body`; `bottomNavigationBar: null` ở `large`; + test hình học; bump `1.36.1+41`
   - 2026-12-05 | doing (giữ nguyên) | agent `arena/01a0251e-in4up` | CI `87a93b1` 11 🟢/1 skip/0 🔴 — test hình học rail xanh trên 1280×720
 
+### MAIN-GUARD-002 — (2026-12-08) Cổng `main_guard` tự mù trong CI: `actions/checkout` mặc định `fetch-depth: 1`, không có tag
+- **Trạng thái:** ✅ done — đã sửa cấu hình checkout + làm cổng tự chẩn đoán
+- **Triệu chứng:** `Docs stats guard` trên `main` (run `48148092450`, commit `639ea573`) = **failure**, log in `[main_guard] chưa có tag phát hành nào trong lịch sử main.` ⇒ người đọc kết luận ngay "lịch sử `main` hỏng / 3 tag phát hành bị mất".
+- **Chẩn đoán ĐÚNG (đo được, không suy đoán):** sau `git fetch --unshallow` trên clone đầy đủ —
+  * `git merge-base --is-ancestor 1.37.0 origin/main` ⇒ **YES** (tag `1.37.0` = `eac5d8fd` NẰM TRONG lịch sử `main`)
+  * `git describe --tags origin/main` ⇒ **`1.37.0-51-g639ea573`**
+  * `git rev-list --count origin/main` ⇒ **2287** commit; merge-base `main` ↔ 251e = `639ea573` (chính tip)
+  ⇒ **Lịch sử hoàn toàn bình thường. Không mất tag, không mất commit.** Mệnh đề cổng in ra là **sai**.
+- **Nguyên nhân gốc:** `actions/checkout@v4` mặc định **`fetch-depth: 1`** và **`fetch-tags: false`**. `main_guard.py` dùng `git describe --tags` ⇒ trong clone sâu 1 commit **không tag nào reachable** ⇒ `describe` rỗng ⇒ cổng rơi vào nhánh "không có tag". Cổng **tự làm mù chính nó**, rồi báo đỏ với lý do sai.
+- **Sửa 1 — cấu hình (gốc):** `.github/workflows/docs_stats_guard.yml` bước Checkout nay có `with: { fetch-depth: 0, fetch-tags: true }`, kèm comment giải thích để không ai gỡ lại.
+- **Sửa 2 — chẩn đoán (phòng thủ):** `tool/main_guard.py` thêm `is_shallow()`, `known_release_tags()`, `diagnose_no_tag()` ⇒ khi `git describe` rỗng thì **phân biệt 3 nguyên nhân khác nhau**, không gộp:
+  1. `shallow` — clone nông, **cổng mù**, KHÔNG phải repo thiếu tag ⇒ in cách sửa (`git fetch --unshallow --tags`, `fetch-depth: 0`) và vẫn `exit 1` để buộc sửa, không im lặng cho qua.
+  2. `tags` — clone CÓ tag nhưng **không tag nào nối vào `main`** ⇒ đây mới là lỗi thật; in 5 tag gần nhất để đối chiếu.
+  3. `none` — clone **không có tag phát hành nào** ⇒ lỗi thật.
+- **Kiểm chứng:** dựng `git clone --depth 1` thật ở `/tmp`, chạy cổng ⇒ ra đúng nhánh `shallow`, `exit 1`. Fetch tag vào clone nông ⇒ vẫn nhánh `shallow` (đúng: tag có mặt nhưng không reachable). Trên clone đầy đủ ⇒ đọc đúng `1.37.0`, báo `51 commit` vượt ngưỡng 4 (đỏ ĐÚNG lý do).
+- **Bài học ghi lại:** *"cổng báo đỏ"* ≠ *"repo hỏng"*. Trước khi kết luận về lịch sử, phải kiểm `git rev-parse --is-shallow-repository` trước tiên. Đã suýt báo owner sai rằng lịch sử `main` bị cắt cụt.
+- **Lịch sử:**
+  - 2026-12-08 | created→done | agent `arena/01a0251e-in4up` | owner cho phép sửa (`1. Tôi đồng ý cho bạn sửa`); đo bằng `--unshallow` + `--is-ancestor` trước khi đụng vào bất cứ thứ gì
+
 ### NARROW-OVERFLOW-001 — (2026-12-05) Khung hẹp 400 dp tràn ngang 108 px (phát hiện nhờ test hình học shell)
 - **Trạng thái:** 📋 proposed — **đo được, chưa xác định widget nào gây tràn**
 - **Nguồn:** phát hiện trong lúc làm `WIN-SHELL-001`. Test đối chứng ở 400×800 dựng `MainShell` thật rồi gọi `tester.takeException()`; CI trả:
@@ -11865,6 +11885,23 @@ rename class công khai vì private identifier là library-scoped:
   - 2026-12-05 | proposed→doing | agent `arena/b6e60f65-in4up` | owner đề xuất
     I4U - 20/80, thống nhất đặt ở Tab Đọc (không ở tab phụ Viết); implement
     mixer + UI + i18n + test + ADR-0087.
+  - 2026-12-07 | doing (giữ nguyên) | agent `arena/b6e60f65-in4up` | **BUG
+    thiết bị (Android 1.37.0):** chọn «Trộn» hiện **nền trắng tinh che hết
+    chữ**. Kiểm toàn đường render (`_MixedTranslationText` / `_TranslationText`
+    / `TranslationLineDisplay` / mixer / theme / glass modal / provider /
+    sheet) ⇒ **không có paint trắng, không có throw** trong code; hypothesis
+    đứng đầu: exception KHÔNG được bắt trong `build` khi dựng dòng trộn với
+    data thật ⇒ release mode (assert bị tắt) hiện frame trắng phủ kín màn;
+    widget test không phủ được data thiết bị. **Fix:** bọc `buildMixed8020` +
+    dựng span trong try/catch + KIỂM TRA span (bỏ span vượt biên / chồng lấn
+    / ngược thứ tự) trong `_buildMixedSafely` ⇒ có rủi ro gì thì FALLBACK về
+    `widget.originalWidget` (widget đã biết tốt), không để exception phá hỏng
+    cây build. **2 regression test:** collapse không throw + KHÔNG có nền đặc
+    (walk `DecoratedBox`, alpha < 1); data adversarial (chỉ punctuation /
+    newline / CJK / rất dài) không throw và luôn render đúng một trong hai
+    nhánh. **Chưa chứng minh được nguyên nhân gốc** — sandbox không có Dart
+    SDK/thiết bị; nếu máy thật vẫn trắng sau bản này thì phải lấy logcat
+    exception cụ thể (`9331fca2`, nghiệm thu vào 251e).
 
 ### REL-1.37.0 — (2026-12-05) Release **1.37.0** stable — Trộn 80/20 · 6-skill lab · VieNeu «Tạo bản đọc» · Streamer Cam · karaoke F9 · Piper VI
 - **Trạng thái:** 🔨 doing — bump `1.37.0+42`; **chờ CI + build 4 nền tảng**

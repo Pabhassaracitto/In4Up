@@ -2035,8 +2035,15 @@ class _MixedTranslationTextState extends State<_MixedTranslationText> {
     final ins = inserted?.trim() ?? '';
     if (bg.isEmpty || ins.isEmpty) return widget.originalWidget;
 
-    final result = buildMixed8020(bg, ins);
-    if (!result.hasKeywords) return widget.originalWidget;
+    // I4U-20-80 — ANDROID-1.37.0-TRỘN-TRẮNG: trên thiết bị thật, chọn «Trộn»
+    // hiện nền trắng tinh che hết chữ. Truyền thống: một exception KHÔNG
+    // được bắt trong build ⇒ release mode (không assert) hiện frame trắng
+    // phủ kín cả màn. Dữ liệu thật có thể chạm rìa mà test widget không
+    // phủ (độ dài bất thường, ký tự đặc biệt, span lệch) ⇒ bọc toàn bộ
+    // dựng dòng trộn trong try/catch + KIỂM TRA span: có gì sai ⇒ FALLBACK
+    // về nguyên bản (widget đã biết tốt) thay vì phá hỏng cây build.
+    final result = _buildMixedSafely(bg, ins);
+    if (result == null || !result.hasKeywords) return widget.originalWidget;
 
     final baseStyle = TextStyle(
       fontSize: 15,
@@ -2130,6 +2137,37 @@ class _MixedTranslationTextState extends State<_MixedTranslationText> {
         ],
       ],
     );
+  }
+
+  /// I4U-20-80 — dựng dòng trộn an toàn: bọc `buildMixed8020` trong try/catch
+  /// và KIỂM TRA các span trước khi dùng. Bất kỳ rủi ro nào (data thật chạm
+  /// rìa: độ dài bất thường / ký tự đặc biệt / span lệch vị trí) ⇒ trả null
+  /// để caller FALLBACK về `widget.originalWidget`, không để exception phá
+  /// hỏng cây build (release mode hiện frame trắng — ANDROID-1.37.0-TRỘN-TRẮNG).
+  MixedLanguage8020Result? _buildMixedSafely(String bg, String ins) {
+    MixedLanguage8020Result? result;
+    try {
+      result = buildMixed8020(bg, ins);
+    } catch (_) {
+      return null;
+    }
+    if (!result.hasKeywords) return result;
+    // Validate: span phải nằm trong text, có độ dài > 0, và không chồng lấn
+    // hay ngược thứ tự (substring(cursor, span.start) sẽ throw RangeError
+    // nếu span.start < cursor hoặc vượt độ dài text).
+    final text = result.text;
+    final valid = <MixedKeywordSpan>[];
+    var cursor = 0;
+    for (final span in result.keywords) {
+      if (span.start < cursor ||
+          span.end <= span.start ||
+          span.end > text.length) {
+        return null;
+      }
+      valid.add(span);
+      cursor = span.end;
+    }
+    return MixedLanguage8020Result(text: text, keywords: valid);
   }
 }
 

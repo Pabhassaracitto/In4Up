@@ -392,3 +392,91 @@ sao lưu riêng.
 **Cổng mới (SIGN-KEY-001):** `scripts/ci/android_verify_apk_signed.sh` nay
 **chặn cả chữ ký DEBUG**, không chỉ chặn APK unsigned. Trước đây APK ký debug
 lọt qua vì nó "vẫn đã ký". Từ nay CI đỏ nếu APK không phải key phát hành.
+
+---
+
+## 11. Cổng báo đỏ ≠ repo hỏng — bài học 2026-12-08 (MAIN-GUARD-002)
+
+Sự việc thật, ghi lại để không ai lặp lại (kể cả agent):
+
+`Docs stats guard` trên `main` trả **failure** với thông điệp
+`[main_guard] chưa có tag phát hành nào trong lịch sử main.`
+Đọc câu đó, kết luận tự nhiên là: *"lịch sử `main` hỏng, tag `1.37.0` / `1.36.1`
+/ `1.36.0` bị mất"*. **Kết luận đó SAI.**
+
+### 11.1 Nguyên nhân gốc: `actions/checkout` mặc định làm cổng TỰ MÙ
+
+`actions/checkout@v4` mặc định:
+
+```yaml
+fetch-depth: 1      # chỉ 1 commit
+fetch-tags: false   # KHÔNG lấy tag
+```
+
+`main_guard.py` dùng `git describe --tags origin/main` để tìm tag phát hành
+gần nhất. Trong một clone sâu **1 commit** và **không có tag**, `describe`
+không thể thấy tag nào ⇒ trả rỗng ⇒ cổng rơi vào nhánh *"chưa có tag"* và báo
+đỏ **với lý do sai**. Cổng không hỏng vì repo; cổng hỏng vì **thiếu dữ liệu
+để tự kiểm tra**.
+
+**Đã sửa (gốc):** `.github/workflows/docs_stats_guard.yml` bước `Checkout` nay
+có `with: { fetch-depth: 0, fetch-tags: true }`. **Không ai được gỡ hai dòng
+này** — gỡ ra là cổng mù lại và báo đỏ sai.
+
+### 11.2 Cách chẩn đoán ĐÚNG (làm theo thứ tự này, đừng đoán)
+
+```bash
+# BƯỚC 0 — LUÔN hỏi câu này trước tiên
+git rev-parse --is-shallow-repository
+#   true  ⇒ mọi kết luận về lịch sử/tag đều KHÔNG ĐÁNG TIN. Đi bước 1.
+#   false ⇒ clone đủ, đọc kết quả được.
+
+# BƯỚC 1 — lấy đủ lịch sử rồi mới kết luận
+git fetch --unshallow --tags origin
+
+# BƯỚC 2 — tag có thật nằm trong main không?
+git merge-base --is-ancestor 1.37.0 origin/main && echo "CÓ" || echo "KHÔNG"
+git describe --tags origin/main        # vd: 1.37.0-51-g639ea573
+git rev-list --count origin/main       # tổng số commit
+```
+
+Kết quả đo thật ngày 2026-12-08 (sau khi `--unshallow`):
+
+| Câu hỏi | Kết quả | Nghĩa |
+|---|---|---|
+| `1.37.0` có trong `main`? | **CÓ** | tag không hề mất |
+| `git describe origin/main` | `1.37.0-51-g639ea573` | main đi trước tag **51 commit** |
+| tổng commit `main` | **2287** | lịch sử đầy đủ |
+
+⇒ **Lịch sử `main` hoàn toàn bình thường.** Cảnh báo "main là nhánh cụt" là
+**sai** và đã được đính chính.
+
+### 11.3 Ba nguyên nhân khác nhau — không được gộp làm một
+
+`tool/main_guard.py` nay phân biệt (`diagnose_no_tag()`):
+
+| Mã | Nghĩa | Có phải lỗi repo? | Xử lý |
+|---|---|---|---|
+| `shallow` | clone nông, cổng mù | **KHÔNG** — lỗi cấu hình CI | thêm `fetch-depth: 0` + `fetch-tags: true`; local: `git fetch --unshallow --tags` |
+| `tags` | clone có tag, nhưng **không tag nào nối vào `main`** | CÓ, thật | xem 5 tag cổng in ra, đối chiếu `merge-base --is-ancestor` |
+| `none` | clone không có tag phát hành nào | CÓ, thật | mọi commit trên `main` chưa từng được build |
+
+### 11.4 Luật rút ra
+
+1. **`git rev-parse --is-shallow-repository` là câu hỏi ĐẦU TIÊN** trước mọi
+   kết luận về lịch sử, tag, ancestry, rebase.
+2. Một thông điệp cổng có thể **sai về nguyên nhân** dù đúng về việc "có gì đó
+   không ổn". Phải kiểm bằng lệnh git trước khi báo cho owner.
+3. Một cổng mà **không tự kiểm được dữ liệu đầu vào của nó** là cổng nguy hiểm
+   hơn không có cổng: nó tạo niềm tin sai. Khi viết cổng mới, luôn thêm nhánh
+   *"tôi không đủ dữ liệu để kết luận"* — khác hẳn *"dữ liệu sai"*.
+
+### 11.5 `main` hiện vẫn ĐỎ — và lần này là đỏ ĐÚNG
+
+Sau khi sửa, cổng đọc đúng `1.37.0` và báo: **`main` đi trước bản phát hành
+51 commit / 25 commit `feat`+`fix` chưa từng được đóng gói**. Đây là **việc
+thật cần làm**, không phải lỗi cổng: phải tag một bản (**beta cũng được**)
+rồi cài thử trên máy thật. Xem §10 để chọn release thẳng hay beta.
+
+**Không được** nâng `max_ahead` trong `tool/main_guard_policy.json` để "cho
+qua" — đó là tự tắt cổng.

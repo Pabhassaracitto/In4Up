@@ -104,5 +104,68 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('ORIGINAL'), findsOneWidget);
     });
+
+    testWidgets('ANDROID-1.37.0-TRỘN-TRẮNG: dòng trộn collapse KHÔNG throw '
+        'và KHÔNG có nền đặc (mờ/trong suốt)', (tester) async {
+      await tester.pumpWidget(buildDisplay(
+        mode: TranslationDisplayMode.mixed8020,
+        translation: 'The boy still steps out of the warm blanket.',
+      ));
+
+      // Dòng trộn hiện ra.
+      expect(find.textContaining('boy'), findsOneWidget);
+
+      // Walk toàn bộ cây dưới InkWell (dòng trộn): không DecoratedBox nào
+      // có color đặc (alpha = 1) — nền trắng tinh che chữ là lỗi gốc.
+      final inkWell = find.byType(InkWell);
+      expect(inkWell, findsOneWidget);
+      final decorations = tester.widgetList(
+        find.descendants(
+            of: inkWell, matching: find.byType(DecoratedBox)),
+      );
+      for (final box in decorations) {
+        final color = (box.decoration as BoxDecoration?)?.color;
+        expect(
+          color,
+          isNull || color!.alpha < 1,
+          reason: 'collapsed mixed line có nền đặc ($color) — '
+              'BUG ANDROID-1.37.0-TRỘN-TRẮNG tái phát',
+        );
+      }
+    });
+
+    testWidgets('ANDROID-1.37.0-TRỘN-TRẮNG: data adversarial không throw '
+        '(chỉ punctuation / newline / CJK / rất dài)', (tester) async {
+      final cases = <({String original, String translation})>[
+        (original: '... !!! ??? ——', translation: 'Hello world test.'),
+        (
+            original: 'Dòng 1\nDòng 2\nDòng 3.',
+            translation: 'Line one\nLine two\nLine three.'),
+        (
+            original: '这是一段中文测试文本。',
+            translation: 'This is an English test sentence.'),
+        (
+            original: 'a ' * 400,
+            translation: 'word ' * 400),
+        (original: 'x', translation: 'single'),
+        (original: '.', translation: '!'),
+      ];
+      for (final c in cases) {
+        await tester.pumpWidget(buildDisplay(
+          mode: TranslationDisplayMode.mixed8020,
+          original: c.original,
+          translation: c.translation,
+        ));
+        // Không throw: cây build hoàn tất — hoặc dòng trộn, hoặc fallback
+        // nguyên bản (widget đã biết tốt).
+        expect(
+          find.byType(InkWell).evaluate().length +
+              find.text('ORIGINAL').evaluate().length,
+          isGreaterThan(0),
+          reason: 'case "${c.original.substring(0, 20)}" không render '
+              'đúng một trong hai nhánh',
+        );
+      }
+    });
   });
 }

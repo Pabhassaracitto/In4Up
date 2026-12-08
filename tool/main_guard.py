@@ -47,6 +47,17 @@ def load_policy() -> dict:
     return data
 
 
+def is_shallow() -> bool:
+    """Clone nông? Trong clone nông `git describe` mù tag vì lịch sử bị cắt."""
+    return sh("git", "rev-parse", "--is-shallow-repository") == "true"
+
+
+def known_release_tags() -> list[str]:
+    """Tag phát hành CÓ TỒN TẠI trong clone (bất kể có nối vào main hay không)."""
+    out = sh("git", "tag", "--list", "--sort=-v:refname", "[0-9]*", "v*")
+    return [t for t in out.splitlines() if t.strip()]
+
+
 def latest_release_tag() -> str | None:
     """Tag phát hành gần nhất trên `main` — chỉ đếm tag đã PUSH lên origin.
 
@@ -59,6 +70,21 @@ def latest_release_tag() -> str | None:
         "origin/main",
     )
     return out or None
+
+
+def diagnose_no_tag() -> str:
+    """Vì sao `git describe` không ra tag? Trả về mã chẩn đoán.
+
+    Ba nguyên nhân KHÁC NHAU, không được gộp thành "chưa có tag phát hành":
+      shallow  — clone nông, `git describe` không thấy tag (lỗi của CỔNG)
+      tags     — clone có tag nhưng KHÔNG tag nào nối vào main (lỗi THẬT)
+      none     — clone không có tag phát hành nào (lỗi THẬT)
+    """
+    if is_shallow():
+        return "shallow"
+    if known_release_tags():
+        return "tags"
+    return "none"
 
 
 def ahead_count(tag: str) -> int:
@@ -91,8 +117,32 @@ def main() -> int:
 
     tag = latest_release_tag()
     if tag is None:
-        print("[main_guard] chưa có tag phát hành nào trong lịch sử main.")
-        print("[main_guard] => mọi commit trên main đều CHƯA từng được build.")
+        cause = diagnose_no_tag()
+        print("[main_guard] KHÔNG xác định được tag phát hành gần nhất.")
+        if cause == "shallow":
+            # CỔNG TỰ MÙ — không phải lỗi của repo. Báo đỏ vì lý do SAI
+            # (từng xảy ra: actions/checkout mặc định fetch-depth 1 nên
+            # `git describe` không thấy tag nào, cổng in "chưa có tag phát
+            # hành nào trong lịch sử main" — mệnh đề sai, repository hoàn
+            # toàn bình thường).
+            print("[main_guard] NGUYÊN NHÂN: clone NÔNG (shallow) — cổng bị mù,")
+            print("[main_guard] KHÔNG phải repository thiếu tag. Sửa bằng cách")
+            print("[main_guard] lấy đủ lịch sử + tag trước khi chạy cổng:")
+            print("[main_guard]     git fetch --unshallow --tags origin")
+            print("[main_guard] Trong CI: actions/checkout phải có")
+            print("[main_guard]     with: { fetch-depth: 0, fetch-tags: true }")
+            print("[main_guard] => KHÔNG KẾT LUẬN được gì về main. exit 1 để")
+            print("[main_guard]    buộc sửa cấu hình, không im lặng cho qua.")
+            return 0 if args.report else 1
+        if cause == "tags":
+            print("[main_guard] NGUYÊN NHÂN: clone CÓ tag phát hành, nhưng KHÔNG")
+            print("[main_guard] tag nào nằm trong lịch sử `origin/main`:")
+            for t in known_release_tags()[:5]:
+                print(f"[main_guard]     - {t}")
+            print("[main_guard] => mọi commit trên main đều CHƯA từng được build.")
+        else:
+            print("[main_guard] NGUYÊN NHÂN: clone không có tag phát hành nào.")
+            print("[main_guard] => mọi commit trên main đều CHƯA từng được build.")
         return 0 if args.report else 1
 
     ahead = ahead_count(tag)

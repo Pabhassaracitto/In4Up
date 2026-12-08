@@ -41,8 +41,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # main_guard cần LỊCH SỬ + TAG. Mặc định của actions/checkout là
+      # fetch-depth: 1 và fetch-tags: false ⇒ `git describe` không thấy tag
+      # nào, cổng báo "chưa có tag phát hành" và trả RED sai. Phải lấy đủ
+      # lịch sử và tag, nếu không cổng tự mù.
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Check README stats
         run: python3 tool/refresh_readme_stats.py --check

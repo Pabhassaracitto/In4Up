@@ -43,7 +43,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 | `arena/8f2d7daa-in4up` | **Bản đồ Ý nghĩa**: prompt hội đồng (PR #327) + **EVIDENCE 6 mục cho vòng 3** — conceptId/M3, ví dụ test, VocabPack V5, FSRS/ReviewState V6–V7, ADR next 0097, giấy phép D7 | ✅ đã push (PR **#329**, rebase-merge tuyến tính) | `ad12de2`, `f5d1fb1` | Docs stats 🟢 run `48100250791` | — |
 | `arena/a45a805f-in4up` | **Read grammar quality**: POS theo ngữ cảnh, chú giải gọn, Màu IPA độc lập (PR **#326**) | ✅ **đã nghiệm thu vào 251e** — cherry-pick 5 commit code, 0 xung đột | `8c5805ce` (HEAD nhánh) | App Analyze **7/7 🟢** run `48095061650` | không còn chặn — còn QA máy thật (EN/VI/JA, 320px, dock, custom palette) |
 | `arena/acb0a601-in4up` | **DICT-HUB-001** (LRU/prewarm + hub) và **DICT-VIEW-001** (chọn DB/bản gốc + audio MDD trong WebView) | ✅ đã push — PR **#328**, chờ CI/merge | `08f8cc5` | xem check trên PR #328 | QA thiết bị: ảnh/audio bản gốc, RAM batch 8 MiB, màn 400 dp |
-| `arena/6a2d230f-in4up` | **Read grammar quality + follow-up lanes** — thực hiện 3 prompt tuần tự theo handoff, chỉ trong vùng file cho phép | 🟡 mới nhận — chưa có commit | — | chưa chạy | rebase lên `e3be76ef`, đọc handoff/vận hành; sau đó push ngay |
+| `arena/6a2d230f-in4up` | **Read grammar quality + follow-up lanes** — thực hiện 3 prompt tuần tự theo handoff, chỉ trong vùng file cho phép | 🟡 mới nhận — chưa có commit | — | chưa chạy | rebase xong lên `e3be76ef`; đọc handoff + vận hành, rồi push ngay |
 
 ## Những file **chỉ cổng 251e được sửa** (agent khác cấm đụng)
 

@@ -1,4 +1,9 @@
-# 📎 BẰNG CHỨG REPO — trả lời 6 mục của hội đồng (vòng T2 → T3)
+# 📎 BẰNG CHỨNG REPO — trả lời 6 mục của hội đồng (vòng T2 → T3)
+
+> **v2 (2026-12-08):** thêm **PHỤ LỤC B** — bổ sung 3 mục trước triển khai
+> T3/T7/T10 (serialization `ConceptNode` + quy tắc thêm trường + backup/sync ·
+> FSRS per-item learn_by_heart + xác nhận không đụng SM-2 · `rg altScripts` +
+> IPA/audio/script + license theo asset).
 
 > **Cách dùng:** file này là phụ lục **【A】bổ sung** cho
 > `PROMPT_COUNCIL_I4U_MINDMAP_ONTOLOGY.md`. Dán nguyên file vào handoff khi
@@ -209,11 +214,11 @@ Future<void> showEditMemoryCardDialog(
 
 ## 5. `docs/adr/` (V8) — danh sách, định dạng, số tiếp theo
 
-- **119 file**, đặt tên `NNNN-kebab-slug.md`, hiện max = **0096**
-  (`0096-dictionary-lookup-connection-reuse-and-single-tools-hub.md`).
-  ⇒ **ADR mới = `0097-…`**. Lưu ý lịch sử có vài số trùng (`0005` ×3:
-  he-toa-do / nhip-dieu / rest-auth) — quy ước hiện hành: số + slug, **không
-  sửa file cũ**, trùng thì thêm slug riêng.
+- **119 file**, đặt tên `NNNN-kebab-slug.md`. ⚠️ Cập nhật 2026-12-08: **0097 đã
+  bị ĐẶT — và bị đặt TRÙNG ×2** (`0097-around-me-manual-photo-vocabulary-collection.md`
+  + `0097-dictionary-db-index-va-ban-goc-co-kiem-soat.md` — hai agent đua số).
+  ⇒ **ADR mới của Bản đồ Ý nghĩa = `0098-…`**; hội đồng nên ghi rõ slug khi
+  đề xuất để tránh lần đua thứ ba. (Lịch sử cũng có `0005` ×3.)
 - Danh sách đầu–cuối: `0001-sm2-canonical-formula.md` → `0002-language-rollout-tiers.md`
   → … → `0023-nut-khai-niem-da-ngu-additive.md` → … → `0095-tts-doc-noi-dung-dung-lai-cache-va-doc-truoc.md`
   → `0096-…` (đầy đủ: `ls docs/adr/`).
@@ -253,6 +258,137 @@ mục và nêu **bất biến** kiểm chứng được.
   `self-made`, `permission-granted` — nội dung **tự làm / CC BY / CC BY-NC /
   xin phép** đều cắm được vào manifest ngay. (Dữ kiện pháp lý, **không phải
   tư vấn pháp luật** — quyết định D7 do owner chốt.)
+
+---
+
+# PHỤ LỤC B — bổ sung TRƯỚC triển khai T3/T7/T10 (3 mục yêu cầu)
+
+> Cập nhật 2026-12-08 (v2). Ba mục: (B1) ConceptNode serialization + quy tắc
+> thêm trường + backup/sync · (B2) FSRS per-item learn_by_heart + xác nhận
+> không đụng 3 SM-2 · (B3) `rg altScripts` + trường IPA/audio/script +
+> license theo asset.
+
+## B1. `ConceptNode` — serialization, quy tắc thêm trường, backup/sync
+
+**Serialization thực tế** (`lib/models/concept_node.dart`):
+
+- `toJson` (`:98–109`): `id` + `gloss` luôn ghi; `domain`, `imageRef` chỉ ghi
+  khi khác null/rỗng; `relations` chỉ khi `isNotEmpty`; `externalIds` chỉ khi
+  khác rỗng; `createdAt`/`updatedAt` ISO-8601.
+- `fromJson` (`:113+`): **chịu thiếu/sai kiểu từng trường**; chỉ `id` bắt buộc
+  — thiếu `id` ⇒ `FormatException('ConceptNode thiếu id')`, bên tải bỏ qua
+  **đúng 1 bản ghi hỏng** (tiền lệ WordEntry corrupt-skip). `ConceptRelation`
+  fallback `related` khi type lạ; `externalIds` là `Map<String, String>`.
+- Lưu trữ: Hive `Box<String>` tên **`concept_nodes_v1`**
+  (`vocabulary_provider.dart:34`), value = `jsonEncode(node.toJson())`
+  (`:651`), key = `node.id`; tải lại `_conceptBox.values.map(jsonDecode)`
+  + corrupt-skip (`:611`).
+
+**Quy tắc thêm trường mới vào `concept_nodes_v1`:**
+
+1. **JSON additive thuần** — box là `Box<String>` JSON thô, KHÔNG typed
+   adapter/typeId ⇒ thêm field = thêm key trong `toJson`/`fromJson`, **không
+   migration, không đổi/đặt lại tên key cũ** (kỷ luật WordEntry,
+   SPEC_VOCAB_MASTERY §2).
+2. `fromJson` **phải chịu thiếu** field mới (dữ liệu cũ không key ⇒ default);
+   test sàn `ConceptNode.fromJson({'id': 'c1'})` vẫn pass
+   (`test/concept_phase_a_test.dart:34–40` đã có sẵn).
+3. `toJson` chỉ ghi field mới khi khác default/rỗng (như `conceptId`,
+   `imageUrl2`).
+4. Enum **append-only** (thêm `ConceptRelationType` thì thêm vào cuối).
+5. Chỉ đổi tên box (`concept_nodes_v2` + đọc cả 2) khi **phá tương thích** —
+   mọi mở rộng additive thì không cần.
+
+**Backup/sync — ⚠️ khoảng trống thật:**
+
+- `VocabSyncService` (`lib/services/vocab_sync_service.dart`): offline-first
+  Hive→Firestore — `markDirty(wordId)` → pending (`vocab_sync_pending`) →
+  `flushPending()` → `pullFromFirestore()` (chỉ kéo bản mới hơn); schema
+  `users/{uid}/…`; Linux đi Firestore REST. Sync **`vocabulary_v2`**
+  (`_vocabBoxName`, `:67`).
+- **`concept_nodes_v1` CHƯA được sync/backup** — đúng comment
+  `vocabulary_provider.dart:32–33`: *"Pha A chưa sync box này (chỉ `conceptId`
+  đi theo JSON của từ)"*. `rg concept_nodes` toàn repo chỉ có 1 nơi dùng tên
+  box; không export/backup riêng (các hit "export" khác là cabin session/audio).
+- Hệ quả cho T3/T7/T10: mất máy = mất ConceptNode; WordEntry còn `conceptId`
+  **rời (dangling)** — code hiện tại an toàn (`conceptForEntry` ⇒ `null`,
+  không crash) nhưng liên kết mất. **Cần chốt cho các task trên:**
+  (a) mở rộng `VocabSyncService` thêm collection `concept_nodes` (nhất quán
+  2 đường sync), hoặc (b) export/import `data/concept_nodes.json` trong
+  `.i4upack`. **Đề xuất (a) trước**, (b) thuộc Great Library.
+
+## B2. FSRS theo item trong `learn_by_heart` + xác nhận không đụng 3 SM-2
+
+**Lưu trữ per-item** (`lib/features/learn_by_heart/models/learn_by_heart_item.dart`):
+
+- Mỗi item **mang nguyên bộ FSRS**: `reviewState: ReviewState` (`:48`),
+  `fsrsParams: FSRSParams` (`:49` — stability/difficulty/reps/lapses/
+  lastIntervalDays), `nextReviewDate` (`:50`), counters
+  `consecutiveSuccesses`/`totalReviews`/`totalAssessments`/`lapseCount`
+  (`:51–55`), `reviewHistory: List<ReviewLog>` (`:64`).
+- Persistence: `LearnByHeartStorage` — **SharedPreferences** JSON list
+  (`learn_by_heart_storage.dart:68–94`) + tombstones (`:226–252`) — KHÔNG phải
+  Hive.
+- Sync riêng: `LearnByHeartSyncService` — Firestore
+  `users/{uid}/learn_by_heart` (`:38, :96`), SharedPreferences ghi trước +
+  `markDirty(id)` → `flushPending()` (debounce 5s) → `pullFromFirestore()`;
+  Linux = Firestore REST.
+
+**API FSRS** (`lib/features/learn_by_heart/services/fsrs_engine.dart`):
+
+```dart
+static LearnByHeartItem processReview({LearnByHeartItem item, …})      // :15  — bất biến,
+                                                                       // trả item MỚI + ReviewLog
+static LearnByHeartItem processAssessment({LearnByHeartItem item, …})   // :116 — bền vững ×2
+static String estimateIntervalLabel(LearnByHeartItem item, FSRSRating rating)  // :190 — preview
+// cold start: [0, 1, 3, 7, 14] ngày (:12)
+```
+
+**Xác nhận dùng ID ConceptNode không đụng 3 SM-2:**
+
+- `rg "sm2|SM2|SM-2"` trong `lib/features/learn_by_heart/` = **0 hit**. Hit
+  duy nhất liên quan: `concept_node.dart:8` — *"KHÔNG chứa điểm SM-2 — điểm
+  nằm ở từng WordEntry (quy tắc vàng #2)"* (ADR-0023 bất biến #1).
+- 3 SM-2 nằm trong `WordEntry.understandData/listenData/readData`
+  (`SkillReviewData`, `SM2Algorithm.calculate` duy nhất — ADR-0001); không
+  đường nào trong learn_by_heart/concept_node ghi vào đó.
+- ⇒ **CÓ THỂ** key ôn-theo-khái niệm bằng `ConceptNode.id` mà không chạm SM-2:
+  thêm `conceptId?` vào `LearnByHeartItem` (additive, như `WordEntry.conceptId`)
+  hoặc tạo item FSRS riêng cho mỗi (concept × ngôn ngữ). FSRS của
+  learn_by_heart là hệ độc lập, đúng ADR-0001 (memory/FSRS nằm ngoài SM-2
+  canonical).
+
+## B3. `rg altScripts` · trường IPA/audio/script · license theo asset
+
+**`rg "altScripts|altScript|alt_script"` (dart/md/json, toàn repo): 0 kết quả**
+— trường chưa tồn tại. Nếu T3/T7/T10 cần "altScripts" (chữ viết thay thế cho
+cùng âm) ⇒ thêm mới **additive**, đặt ở tầng entry/Sense (Script quanh Âm),
+không đặt ở ConceptNode (khái niệm không thuộc chữ viết nào).
+
+**Trường hiện có trong `WordEntry` liên quan:**
+
+| Nhóm | Trường | Vị trí | Ghi chú |
+|---|---|---|---|
+| IPA | `phonetic: String?` | `:140` | invariant: resolver KHÔNG ghi đè khi đã có |
+| IPA | `phoneticSource: String?` | `:144` | `'mdx' \| 'cmu' \| 'g2p' \| 'user' \| null` (READ-IPA-002) |
+| Âm thanh | **KHÔNG có trường audio** | — | audio sinh bằng TTS khi cần (wordlist TTS bulk, `multilingual_audio_service`); pack có `PackVocabItem.audioName` trỏ `media/` |
+| Chữ viết | **KHÔNG có trường script riêng** | — | `word` (canonical) + `surfaceForms: List<String>` (`:127`, ADR-0085) + `expressionId` |
+| Ngôn ngữ | `language` + `languages: List<String>` | `:201–204` | đa tag |
+
+**Great Library — license theo asset hay cấp pack? — CHỈ CẤP PACK:**
+
+- `PackLicense` nằm trong **manifest** (`pack_manifest.dart:55–61`:
+  `cc0 / cc-by / cc-by-nc / self-made / permission-granted`), bắt buộc khi
+  upload.
+- Item **không có trường license**: `PackVocabItem {word, meaning, phonetic?,
+  example?, audioName?, imageName?}`, `PackAudioTrack {fileName, title,
+  lrcName?, durationSec?}`, `PackImageItem {imageName, caption, word?}`
+  (`pack_content.dart:20–73`).
+- ⇒ Cần per-asset license (vd ảnh CC BY trong pack self-made) → 2 đường
+  **additive, không sửa manifest** (`kPackSchemaVersion` giữ nguyên):
+  (a) thêm `license?` per item trong `data/vocab.json` (parser chịu thiếu), hoặc
+  (b) file `data/licenses.json` map `tên-file → license`.
+  **Đề xuất (b)** cho asset lẻ; (a) nếu muốn hiện nhãn trên từng thẻ.
 
 ---
 

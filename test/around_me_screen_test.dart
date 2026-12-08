@@ -2,11 +2,38 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:in4up_ai/in4up_ai.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:in4up/features/vocab_image/around_me_recognition.dart';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/features/vocab_image/around_me_capture.dart';
 import 'package:in4up/features/vocab_image/around_me_screen.dart';
 
+class FakeRecognition extends AroundMeRecognition {
+  int uploads = 0;
+  @override
+  Future<AroundMeApiTarget?> apiTarget() async => const AroundMeApiTarget(
+    AiProviderConfig(
+      id: 'test',
+      label: 'Test API',
+      baseUrl: 'https://example.com/v1',
+      chatModel: 'vision',
+    ),
+  );
+  @override
+  Future<List<AroundMeSuggestion>> online(
+    Uint8List jpeg,
+    AroundMeApiTarget target,
+    String language,
+    String meaningLanguage,
+  ) async {
+    uploads++;
+    return [const AroundMeSuggestion('mug', 'a cup', 'en')];
+  }
+}
+
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   final photo = Uint8List.fromList(
     img.encodePng(img.Image(width: 20, height: 10)),
   );
@@ -14,6 +41,7 @@ void main() {
     WidgetTester tester,
     AroundMeCollector collector, {
     Future<Uint8List?> Function(bool)? pick,
+    AroundMeRecognition? recognition,
   }) async {
     await tester.binding.setSurfaceSize(const Size(500, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -29,6 +57,7 @@ void main() {
                 MaterialPageRoute(
                   builder: (_) => AroundMeScreen(
                     collector: collector,
+                    recognition: recognition,
                     pickPhoto: pick ?? (_) async => photo,
                     preparePhoto: (bytes) async => bytes,
                   ),
@@ -55,7 +84,10 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> save(WidgetTester tester, {bool awaitingApproval = false}) async {
+  Future<void> save(
+    WidgetTester tester, {
+    bool awaitingApproval = false,
+  }) async {
     await tester.ensureVisible(find.byKey(const ValueKey('around-save')));
     await tester.tap(find.byKey(const ValueKey('around-save')));
     if (awaitingApproval) {
@@ -184,4 +216,60 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  for (final approve in [false, true]) {
+    testWidgets(
+      'API photo requires consent; suggestion never saves (approve=$approve)',
+      (tester) async {
+        var writes = 0;
+        final recognizer = FakeRecognition();
+        final collector = AroundMeCollector(
+          lookup: (_, language) => null,
+          storePhoto: (_) async => 'local.jpg',
+          commit: (_, path, old) {
+            writes++;
+            return true;
+          },
+        );
+        await open(tester, collector, recognition: recognizer);
+        await fill(tester);
+        final button = find.byKey(const ValueKey('around-recognize'));
+        await tester.scrollUntilVisible(
+          button,
+          250,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(recognizer.uploads, 0);
+        if (!approve) {
+          Navigator.of(tester.element(find.byType(AlertDialog))).pop(false);
+          await tester.pumpAndSettle();
+          expect(recognizer.uploads, 0);
+        } else {
+          await tester.tap(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(FilledButton),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(recognizer.uploads, 1);
+          expect(find.text('mug'), findsOneWidget);
+          await tester.tap(find.text('mug'));
+          await tester.pumpAndSettle();
+        }
+        expect(writes, 0);
+        expect(find.byType(AroundMeScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

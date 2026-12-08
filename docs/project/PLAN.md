@@ -1874,3 +1874,11 @@ Package: `video_player: ^2.8.0` (Flutter official)
   cutouts, contextual examples and live camera; chưa triển khai/quảng cáo.
 - Lịch sử:
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | COLLECT-001 trên 251e `5c2fe4a`; giữ toàn bộ cập nhật nhánh đích, thêm basic flow + kiểm thử.
+
+### Gợi ý ảnh quanh tôi — API + offline tùy chọn (COLLECT-002)
+- Nguồn: owner 2026-12-03 chọn cả hai cơ chế; mặc định API server sẵn có,
+  có thiết lập tải model phù hợp để dùng offline.
+- Trạng thái: doing — ADR-0098; API OpenAI-compatible vision và model nhãn đồ vật
+  Android qua Google Play services, tải theo yêu cầu; chờ CI/device acceptance.
+- Không tự lưu, không âm thầm gửi ảnh hoặc fallback cloud; offline v1 là nhãn
+  tiếng Anh, không sinh nghĩa. iOS offline/custom model import/live scan để sau.

@@ -27,6 +27,9 @@ on:
       # PARAKEET-002: giải nén .tar.bz2 theo luồng nằm trong packages/in4up_stt.
       - 'packages/in4up_stt/**'
       - 'windows/**'
+      - 'android/app/src/main/kotlin/com/in4up/collection/**'
+      - 'android/app/build.gradle.kts'
+      - 'scripts/ci/check_around_me_native.sh'
       - 'android/app/src/main/kotlin/com/in4up/cabin/**'
       - 'android/app/src/main/res/values*/strings_cabin_audio.xml'
       - 'scripts/import_tipitaka.py'
@@ -44,6 +47,9 @@ on:
       # PARAKEET-002: giải nén .tar.bz2 theo luồng nằm trong packages/in4up_stt.
       - 'packages/in4up_stt/**'
       - 'windows/**'
+      - 'android/app/src/main/kotlin/com/in4up/collection/**'
+      - 'android/app/build.gradle.kts'
+      - 'scripts/ci/check_around_me_native.sh'
       - 'android/app/src/main/kotlin/com/in4up/cabin/**'
       - 'android/app/src/main/res/values*/strings_cabin_audio.xml'
       - 'scripts/import_tipitaka.py'
@@ -116,6 +122,7 @@ jobs:
                    test/memory_item_image_url_test.dart \
                    test/vocab_media_type_test.dart \
                    test/vocab_image_search_test.dart \
+                   test/around_me_recognition_test.dart \
                    test/around_me_capture_test.dart \
                    test/around_me_screen_test.dart; do
             [ -f "$f" ] && files="$files $f"
@@ -2049,4 +2056,39 @@ jobs:
         with:
           name: vocabulary-forms-test-log
           path: vocabulary_forms_test.log
+          if-no-files-found: ignore
+
+  around-me-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Compile offline recognition against real Android and ML Kit APIs
+        run: |
+          set +e
+          bash scripts/ci/check_around_me_native.sh > around_me_native.log 2>&1
+          code=$?
+          cat around_me_native.log
+          if [ "$code" -ne 0 ]; then
+            tail -n 80 around_me_native.log | sed 's/%/%25/g' |
+              awk '{printf "%s%%0A", $0}' | fold -w 3500 |
+              while IFS= read -r part || [ -n "$part" ]; do
+                echo "::error title=Around-me native::$part"
+              done
+          fi
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: around-me-native-log
+          path: around_me_native.log
           if-no-files-found: ignore

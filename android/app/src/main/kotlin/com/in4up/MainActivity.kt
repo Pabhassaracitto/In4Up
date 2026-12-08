@@ -456,6 +456,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.plugins.add(com.in4up.collection.AroundMeVisionPlugin())
         // ADR-0018 P1 — kênh nhận link. Đăng ký TRƯỚC mọi thứ khác để link
         // khởi động không bị mất nếu một plugin phía sau ném lỗi.
         deepLinkChannel = MethodChannel(

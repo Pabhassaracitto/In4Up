@@ -68,7 +68,7 @@ class VocabularyProvider extends ChangeNotifier {
 
   Box<String> get _formLinkOpsBox => Hive.box<String>(_formLinkOpsBoxName);
 
-  Future<void> _ensureFormLinkOpsBoxOpen() async {
+  static Future<void> _ensureFormLinkOpsBoxOpen() async {
     if (!Hive.isBoxOpen(_formLinkOpsBoxName)) {
       await Hive.openBox<String>(_formLinkOpsBoxName);
     }

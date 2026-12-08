@@ -76,7 +76,7 @@ void main() {
     expect(choices, 1);
     expect(tester.takeException(), isNull);
   });
-  test('selection type suggestion is deterministic and overridable', () async {
+  testWidgets('selection type suggestion is deterministic and overridable', (tester) async {
     expect(suggestVocabularyType('word').type, VocabularyType.word);
     expect(suggestVocabularyType('take care of').type, VocabularyType.phrase);
     expect(suggestVocabularyType('Take care of it!').type, VocabularyType.sentence);

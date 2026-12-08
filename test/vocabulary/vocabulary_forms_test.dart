@@ -308,8 +308,8 @@ void main() {
       expect(restored.sourceRef, '/docs/reader.pdf');
       expect(restored.pageIndexHint, 2);
       expect(restored.sourceSpans, hasLength(2));
-      expect(restored.sourceSpans[0].startOffset, 4);
-      expect(restored.sourceSpans[1].startOffset, 18);
+      expect(restored.sourceSpans[0].startOffset, firstStart);
+      expect(restored.sourceSpans[1].startOffset, secondStart);
       expect(restored.sourceSpans[0].rectHint!.top, 30);
       expect(restored.sourceSpans[0].rectHint!.bottom, 12);
       expect(context.isLikelyDuplicateOf(restored), isTrue);

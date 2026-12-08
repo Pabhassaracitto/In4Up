@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/l10n/app_localizations.dart';
 import 'package:in4up/models/vocab_context.dart';
 import 'package:in4up/models/vocabulary_type.dart';
 import 'package:in4up/models/word_entry.dart';
@@ -23,6 +24,8 @@ class _Vocabulary extends VocabularyProvider {
     String language = 'en',
     String? topic,
     String? canonicalText,
+    bool applyTypeToExisting = false,
+    bool forceIndependent = false,
   }) {
     writes++;
     savedContext = context;
@@ -46,6 +49,8 @@ void main() {
       ChangeNotifierProvider<VocabularyProvider>.value(
         value: vocabulary,
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
           theme: ThemeData.dark(),
           home: Scaffold(

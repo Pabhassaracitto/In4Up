@@ -154,19 +154,7 @@ Future<AiServiceFacade> _openSheet(
     facade.dispose();
   });
   addTearDown(() async {
-    // `facade.initializeAsync()` → `AiConnectivityRouter.instance.ensureStarted`
-    // → `checkConnectivity().timeout(5s)`: trên host test, future plugin có thể
-    // chưa hoàn tất và `Future.timeout` giữ 1 one-shot Timer 5s trong
-    // `fake_async`. Test chạy nhanh (<5s fake-time) kết thúc khi timer chưa
-    // cháy ⇒ `_verifyInvariants` báo "A Timer is still pending even after the
-    // widget tree was disposed" (run 48220900620 — chỉ test đầu gặp vì router
-    // là singleton `_started`). Cho quá 5s TRƯỚC khi gỡ cây & dispose facade,
-    // rồi trả singleton router về trạng thái sạch cho test kế tiếp.
-    await tester.pump(const Duration(seconds: 6));
-    await tester.pumpAndSettle();
-    AiConnectivityRouter.instance.dispose();
     await tester.pumpWidget(const material.SizedBox.shrink());
-    await tester.pump();
   });
 
   await tester.pumpWidget(
@@ -203,6 +191,15 @@ Future<AiServiceFacade> _openSheet(
   await tester.tap(find.byKey(_openKey));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 350));
+  await tester.pumpAndSettle();
+  // `initState` gọi `facade.initializeAsync()` → singleton
+  // `AiConnectivityRouter.ensureStarted()` → `checkConnectivity().timeout(5s)`:
+  // trên host test future plugin chưa hoàn tất nên `Future.timeout` giữ 1
+  // one-shot Timer 5s trong `fake_async`. `_runTestBody` tự unmount rồi gọi
+  // `_verifyInvariants()` TRƯỚC khi user `addTearDown` chạy (Flutter 3.44.1),
+  // nên `pump` trong `addTearDown` KHÔNG dọn kịp (runs 48220900620, 48222058766).
+  // Đẩy fake-time quá 5s ngay TRONG thân test tại đây, trước khi trả facade.
+  await tester.pump(const Duration(seconds: 6));
   await tester.pumpAndSettle();
   expect(find.byKey(_listKey), findsOneWidget);
   final sheetContext = tester.element(find.byKey(_listKey));

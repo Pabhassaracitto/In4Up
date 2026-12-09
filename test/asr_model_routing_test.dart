@@ -22,8 +22,8 @@ bool Function(String) installedOnly(Set<String> profileIds) =>
 
 void main() {
   group('AsrModelRouter — mapping ngôn ngữ ↔ profile', () {
-    test('3 profile đã verify (VI offline + EN streaming + Parakeet đa ngữ)', () {
-      expect(kSherpaAsrProfiles.length, 3);
+    test('6 profile đã verify (Zipformer + Parakeet đa ngữ)', () {
+      expect(kSherpaAsrProfiles.length, 6);
       final vi = AsrModelRouter.profileForLanguage('vi')!;
       expect(vi.id, 'asr-vi-30M-int8');
       expect(vi.isStreaming, isFalse);
@@ -41,6 +41,39 @@ void main() {
       expect(parakeet.isMultilingual, isTrue);
       // Parakeet offline-only: live STT đi đường OfflineRecognizer + VAD.
       expect(parakeet.isOffline, isTrue);
+    });
+
+    test('ZIPFORMER-LANG-001: thông số asset và ngôn ngữ', () {
+      final expected = {
+        'asr-zh-small-int8': ('sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2', ['zh'], 51),
+        'asr-ru-int8': ('sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2', ['ru'], 61),
+        'asr-ja-en': ('sherpa-onnx-zipformer-ja-en-reazonspeech-2025-01-17.tar.bz2', ['ja', 'en'], 438),
+      };
+      final parakeet = AsrModelRouter.parakeetProfile!.languages.toSet();
+      final newLanguages = <String>{};
+      for (final entry in expected.entries) {
+        final profile = kSherpaAsrProfiles.singleWhere((p) => p.id == entry.key);
+        expect(profile.archiveName, entry.value.$1);
+        expect(Uri.parse(profile.downloadUrl).pathSegments.last, profile.archiveName);
+        expect(profile.languages, entry.value.$2);
+        expect(profile.approxSizeMB, entry.value.$3);
+        expect(profile.isStreaming, isFalse);
+        expect(profile.isLargeDownload, entry.value.$3 >= 300);
+        newLanguages.addAll(profile.languages);
+      }
+      // RU and EN are explicitly requested overlaps with Parakeet; only ZH/JA
+      // extend its coverage. A literal disjointness assertion is impossible.
+      expect(newLanguages.intersection(parakeet), {'ru', 'en'});
+      expect(newLanguages.difference(parakeet), {'zh', 'ja'});
+    });
+
+    test('ZIPFORMER-LANG-001: nhận diện đúng tên bundle offline', () {
+      for (final id in ['asr-zh-small-int8', 'asr-ru-int8', 'asr-ja-en']) {
+        final profile = kSherpaAsrProfiles.singleWhere((p) => p.id == id);
+        final stem = profile.archiveName.replaceFirst('.tar.bz2', '');
+        expect(SherpaModelManager.matchAsrProfile(isStreaming: false, bundleDir: stem)?.id, id);
+      }
+      expect(AsrModelRouter.resolve('ru', isInstalled: installedOnly({kParakeetProfileId})).profile?.id, kParakeetProfileId);
     });
 
     test('ngôn ngữ châu Âu chưa có profile riêng → Parakeet', () {
@@ -69,14 +102,15 @@ void main() {
     });
 
     test('ngôn ngữ không có profile → null (KHÔNG bịa về profile đầu tiên)', () {
-      // zh/ja/th không nằm trong 25 ngôn ngữ châu Âu của Parakeet.
-      expect(AsrModelRouter.profileForLanguage('zh'), isNull);
-      expect(AsrModelRouter.profileForLanguage('ja-JP'), isNull);
+      expect(AsrModelRouter.profileForLanguage('zh')?.id, 'asr-zh-small-int8');
+      expect(AsrModelRouter.profileForLanguage('ja-JP')?.id, 'asr-ja-en');
+      expect(AsrModelRouter.profileForLanguage('ru')?.id, 'asr-ru-int8');
+      expect(AsrModelRouter.profileForLanguage('th'), isNull);
       expect(AsrModelRouter.supportsLanguage('vi'), isTrue);
       expect(AsrModelRouter.supportsLanguage('fr'), isTrue);
       expect(AsrModelRouter.supportsLanguage('th'), isFalse);
-      // 2 ngôn ngữ Zipformer + 24 ngôn ngữ Parakeet chưa có profile riêng.
-      expect(AsrModelRouter.supportedLanguages.length, 26);
+      // VI + 25 ngôn ngữ Parakeet + ZH và JA.
+      expect(AsrModelRouter.supportedLanguages.length, 28);
       expect(AsrModelRouter.supportedLanguages.take(2), ['vi', 'en']);
       expect(AsrModelRouter.supportedLanguages, containsAll(['fr', 'de', 'es']));
     });
@@ -111,13 +145,13 @@ void main() {
       expect(selection.requestedLanguage, 'en');
     });
 
-    test('chọn ngôn ngữ chưa hỗ trợ offline (zh) → noProfileForLanguage', () {
+    test('chọn ngôn ngữ chưa hỗ trợ offline (th) → noProfileForLanguage', () {
       final installed = installedOnly({'asr-vi-30M-int8'});
-      final selection = AsrModelRouter.resolve('zh-CN', isInstalled: installed);
+      final selection = AsrModelRouter.resolve('th-TH', isInstalled: installed);
       expect(selection.isReady, isFalse);
       expect(selection.issue, AsrModelIssue.noProfileForLanguage);
       expect(selection.profile, isNull);
-      // Model VI không phải là "fallback" cho zh — phải dùng engine Hệ thống.
+      // Model VI không phải là "fallback" cho th — phải dùng engine Hệ thống.
       expect(selection.hasInstalledFallback, isFalse);
       expect(selection.fallbackLanguage, isNull);
     });

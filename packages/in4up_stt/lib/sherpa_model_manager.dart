@@ -345,7 +345,7 @@ class SherpaModelManager {
   /// Danh sách các profile ASR được hỗ trợ sẵn (Zipformer + Parakeet).
   ///
   /// Nguồn sự thật nằm ở `asr_model_routing.dart` (`kSherpaAsrProfiles`) —
-  /// KHÔNG bịa thêm profile ngoài 3 profile đã verify.
+  /// KHÔNG thêm profile khi chưa verify asset.
   static const List<SherpaAsrProfile> predefinedAsrProfiles = kSherpaAsrProfiles;
 
   static const String safEmptyPrefix = 'SAF_EMPTY:';
@@ -1024,6 +1024,15 @@ class SherpaModelManager {
         return null;
       }
       return AsrModelRouter.profileForLanguage('en');
+    }
+
+    // Match the exact verified bundle stems before language heuristics. In
+    // particular, a Russian Zipformer must not be mistaken for Parakeet.
+    for (final profile in kSherpaAsrProfiles) {
+      if (!{'asr-zh-small-int8', 'asr-ru-int8', 'asr-ja-en'}
+          .contains(profile.id)) continue;
+      final stem = profile.archiveName.replaceFirst('.tar.bz2', '').toLowerCase();
+      if (leafHaystack.contains(stem)) return profile;
     }
 
     if (looksVi) {

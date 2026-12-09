@@ -13,7 +13,7 @@ import 'package:path_provider/path_provider.dart';
 // FIX nghiệm thu 251e (2026-08-25): bỏ import googleapis/analytics (auto-import
 // nhầm — file không dùng symbol nào của googleapis) + material trực tiếp.
 // localized_material đã export material (hide Text) + Text localized.
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -209,6 +209,9 @@ class SttModelSettingsScreen extends StatelessWidget {
                 _SherpaAsrCard(profileIds: [
                   'asr-vi-30M-int8',
                   'asr-en-20M-streaming-int8',
+                  'asr-zh-small-int8',
+                  'asr-ru-int8',
+                  'asr-ja-en',
                 ]),
               ],
             ),
@@ -2342,6 +2345,11 @@ class _GemmaChatModelCard extends StatelessWidget {
 // ZIPFORMER ASR CARD — nhận diện giọng nói trực tiếp offline (PLAN-023 / WP4)
 // ═══════════════════════════════════════════════════════════════════════════
 
+/// Allows widget tests to exercise the same download button and dialog.
+@visibleForTesting
+Widget sherpaAsrCardForTesting(List<String> profileIds) =>
+    _SherpaAsrCard(profileIds: profileIds);
+
 class _SherpaAsrCard extends StatefulWidget {
   /// Chỉ hiện các profile này (null = tất cả). Nhờ vậy 1 manager dùng chung
   /// vẫn tách được "Parakeet" và "Zipformer" thành 2 nhóm gập/mở riêng.
@@ -2381,6 +2389,9 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
           children: profiles.map((profile) {
             final info = asrInfo.stateFor(profile.id);
             final isParakeet = profile.family == SherpaAsrFamily.parakeet;
+            // The current scanner/recognizer only accepts transducer bundles;
+            // the ZH archive is CTC and cannot be installed or used yet.
+            final unsupportedCtc = profile.id == 'asr-zh-small-int8';
 
             return Card(
               margin: const EdgeInsets.only(bottom: 8),
@@ -2458,7 +2469,9 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                         Expanded(
                           child: Text(
                             context.uiText(
-                              isParakeet
+                              unsupportedCtc
+                                  ? 'Định dạng này chưa được hỗ trợ'
+                                  : isParakeet
                                   ? 'Cabin (offline + VAD) và bóc băng file/LRC. '
                                       'Bao 25 ngôn ngữ châu Âu (Anh, Pháp, Đức, Tây Ban Nha…), '
                                       'KHÔNG có tiếng Việt — tiếng Việt dùng Zipformer VI.'
@@ -2612,14 +2625,16 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                           TextButton.icon(
                             icon: const Icon(Icons.folder_open, size: 16),
                             label: const Text('Import thư mục'),
-                            onPressed: () =>
-                                _importFolder(context, profile),
+                            onPressed: unsupportedCtc
+                                ? null
+                                : () => _importFolder(context, profile),
                           ),
                           TextButton.icon(
                             icon: const Icon(Icons.insert_drive_file, size: 16),
                             label: const Text('Import file'),
-                            onPressed: () =>
-                                _importFiles(context, profile),
+                            onPressed: unsupportedCtc
+                                ? null
+                                : () => _importFiles(context, profile),
                           ),
                           TextButton.icon(
                             icon: const Icon(Icons.delete, size: 16),
@@ -2636,14 +2651,16 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                           TextButton.icon(
                             icon: const Icon(Icons.folder_open, size: 16),
                             label: const Text('Import thư mục'),
-                            onPressed: () =>
-                                _importFolder(context, profile),
+                            onPressed: unsupportedCtc
+                                ? null
+                                : () => _importFolder(context, profile),
                           ),
                           TextButton.icon(
                             icon: const Icon(Icons.insert_drive_file, size: 16),
                             label: const Text('Import file'),
-                            onPressed: () =>
-                                _importFiles(context, profile),
+                            onPressed: unsupportedCtc
+                                ? null
+                                : () => _importFiles(context, profile),
                           ),
                           Text(
                             context.uiText('${profile.approxSizeMB}MB'),
@@ -2653,8 +2670,9 @@ class _SherpaAsrCardState extends State<_SherpaAsrCard> {
                           ElevatedButton.icon(
                             icon: const Icon(Icons.download, size: 16),
                             label: const Text('Tải về'),
-                            onPressed: () =>
-                                _handleDownload(context, profile),
+                            onPressed: unsupportedCtc
+                                ? null
+                                : () => _handleDownload(context, profile),
                           ),
                         ],
                       ],

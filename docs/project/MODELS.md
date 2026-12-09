@@ -22,7 +22,7 @@ Windows: `documents = %LOCALAPPDATA%\<org>\<app>_documents/`
 | **Whisper STT** | `in4up_whisper_models/` | `ggml-tiny-q4_0.bin` (hoặc `ggml-tiny.bin`, `ggml-base.bin`…) | 37-75MB | Bóc băng audio → chữ (Tab Nghe, shadowing) | ✅ dùng STT |
 | **Silero VAD** | `sherpa_vad_models/` | `silero_vad.onnx` | 2-5MB | Loại khoảng lặng — tạo lời file 30p nhanh, không đơ | ✅ khuyến nghị (thiếu → fallback chậm, không skip silence thật) |
 | **Piper TTS** | `sherpa_piper_models/` | xem bảng giọng bên dưới | ~75MB/giọng | Đọc chữ offline (TTS cabin) | ✅ muốn TTS neural offline |
-| **Zipformer ASR** | `sherpa_asr_models/` | `tokens.txt` + `encoder*.onnx` + `decoder*.onnx` + `joiner*.onnx` | 20-32MB/profile | Nhận diện giọng nói trực tiếp offline (Live STT cabin) | ✅ muốn live STT offline không phụ thuộc Google Speech |
+| **Zipformer ASR** | `sherpa_asr_models/` | `tokens.txt` + `encoder*.onnx` + `decoder*.onnx` + `joiner*.onnx` | 20-438MB/profile | Nhận diện giọng nói trực tiếp offline (Live STT cabin) | ✅ muốn live STT offline không phụ thuộc Google Speech |
 
 ## Zipformer ASR — Nhận diện giọng nói trực tiếp offline
 
@@ -43,6 +43,28 @@ Windows: `documents = %LOCALAPPDATA%\<org>\<app>_documents/`
 **Tải model Zipformer ASR:**
 - Tiếng Việt (30M int8): `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-vi-30M-int8-2026-02-09.tar.bz2`
 - English (20M streaming int8): `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2`
+
+**ZIPFORMER-LANG-001 — NGÀY KIỂM 2026-12-09** (release `asr-models`):
+
+| Profile | Ngôn ngữ | Archive | Bytes | Cỡ hiển thị |
+|---|---|---|---:|---:|
+| `asr-zh-small-int8` | zh | [sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2) | 50.536.402 | 51 MB |
+| `asr-ru-int8` | ru | [sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2) | 60.239.942 | 61 MB |
+| `asr-ja-en` | ja, en | [sherpa-onnx-zipformer-ja-en-reazonspeech-2025-01-17.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ja-en-reazonspeech-2025-01-17.tar.bz2) | 437.969.761 | 438 MB |
+
+Lệnh kiểm lại:
+```sh
+gh api repos/k2-fsa/sherpa-onnx/releases/tags/asr-models \
+  -q '.assets[]|"\(.name)|\(.size)"' | grep zipformer
+```
+
+RU và EN đã nằm trong 25 ngôn ngữ của Parakeet; ZH và JA là hai ngôn ngữ
+mới. JA+EN vượt 300 MB nên UI hỏi xác nhận và cảnh báo trước khi tải.
+
+**Giới hạn hiện tại:** ZH là model CTC (`model.int8.onnx` + `tokens.txt`),
+không phải transducer ba file. Bộ dò và OfflineRecognizer hiện chỉ hỗ trợ
+transducer, nên nút tải/import ZH bị vô hiệu cho đến khi bổ sung CTC. Các tên
+archive được kiểm trên release, chưa xác minh chạy thực tế trên thiết bị.
 
 ## Piper TTS — 2 layout hợp lệ (app tự nhận cả hai)
 

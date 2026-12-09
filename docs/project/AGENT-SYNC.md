@@ -37,7 +37,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 
 | Mã việc | Nhánh | Việc (1 mục tiêu) | Trạng thái | Commit đã push | CI | Chặn bởi |
 |---|---|---|---|---|---|---|
-| `TTS-001-VOICE-FOLDER` | `arena/65d5126b-in4up` | **VieNeu**: mẫu thu âm đọc sai + thư mục nhiều mẫu chỉ hiện 1 dòng + tối ưu UI đặt tên/tạo giọng/thêm mẫu | 🟡 mới nhận — chưa có commit | — | — | — |
+| `TTS-001-VOICE-FOLDER` | `arena/65d5126b-in4up` | **VieNeu**: mẫu thu âm đọc sai + thư mục nhiều mẫu chỉ hiện 1 dòng + tối ưu UI đặt tên/tạo giọng/thêm mẫu | ⏳ đã push code + test, chờ CI `48370730564` | `7a7baef` | App Analyze `48370730564` (đang chạy) | QA nghe trên máy thật (Android/Windows) |
 | `AI-001-CHAT-DEPTH` | *(chưa cấp)* | **Chat AI**: 3 chế độ trả lời (ngắn/cân bằng/chuyên sâu) + chuyển MODEL trong cùng API trước khi chuyển API | 🟡 **chờ nhận** — prompt cùng file | — | — | cần owner chọn mặc định chế độ + có cần "Hỏi tôi" khi chuyển |
 | `WEB-001-RECENT-SITES` | *(chưa cấp)* | **Web**: lịch sử web gần đây + chọn web đang mở để thêm vào thư mục có sẵn hoặc tạo thư mục mới | 🟡 **chờ nhận** — prompt cùng file | — | — | — |
 | `DICT-002-EUDIC-PARITY` | *(chưa cấp)* | **Từ điển**: đối chiếu màu + bố cục với bản gốc trong Eudic (2 ảnh owner gửi) | 🟡 **chờ nhận** — prompt cùng file | — | — | nền đen của Eudic là theme hệ thống, KHÔNG phải yêu cầu |

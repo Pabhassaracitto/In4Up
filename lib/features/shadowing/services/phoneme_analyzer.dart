@@ -45,9 +45,9 @@ class PhonemeAnalyzer {
     var lower = word.toLowerCase().replaceAll('’', "'").replaceAll('‘', "'");
     // Gỡ ngoặc/dấu câu BIÊN Unicode trước (`“Don’t!”` → `don't`) để ngoặc cong
     // không kích hoạt nhầm cổng từ chối phi ASCII dành cho chữ cái tiếng Việt.
-    lower = lower
-        .replaceAll(_unicodeEdgePunct, '')
-        .replaceAll(_edgeNonWord, '');
+    // KHÔNG chạy `_edgeNonWord` (ASCII) trước khi gập Latin-1: `café` kết thúc
+    // bằng `é` sẽ bị cắt thành `caf` nếu gỡ biên ASCII trước khi fold `é → e`.
+    lower = lower.replaceAll(_unicodeEdgePunct, '');
     if (lower.isEmpty) return '';
     if (_nonAscii.hasMatch(lower)) {
       final buf = StringBuffer();

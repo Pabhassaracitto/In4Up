@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**304 card** — 🔨 **119** đang làm · 📋 **25** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**305 card** — 🔨 **119** đang làm · 📋 **26** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -234,10 +234,11 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (25)
+### 📋 Đề xuất (chưa nhận) (26)
 
 - **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
+- **ZIPFORMER-LANG-001** — Zipformer ASR: mở rộng ngôn ngữ — kSherpaAsrProfiles chỉ có 3 profile (VI 30M int8 · EN 20M streaming…
 - **PIPER-SRC-001** — Piper: mở rộng nguồn rhasspy/piper-voices + thêm tiếng Sinhala — catalog hiện chỉ 7 ngôn ngữ ưu tiên và ghi…
 - **AI-MODEL-002** — AI chat: bổ sung model local phổ thông — hiện chỉ có Gemma; AiLocalProfile có 3 mức (lite/balanced/full)…
 - **VOCAB-IMG-002** — "Ảnh ý nghĩa" thiếu ở sheet lưu từ — VocabImagePicker chỉ có ở word_actions_sheet, word_mini_pop…
@@ -303,6 +304,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | MAIN-GUARD-001 | **Cổng `main`**: `main` không được đi trước bản đã đóng gói quá **4 commit** | ✅ done — `tool/main_guard.py` + policy, nối vào `docs_stats_guard.yml` (chỉ trên `refs/heads/main`); đo được **45 commit lệch / 22 commit feat+fix chưa từng build** | Nguyên nhân: fast-forward 251e→main khiến mọi commit vào 251e tự vào `main`, mà `App Analyze` chỉ chứng minh biên dịch, không chứng minh bản cài chạy |
 | MAIN-GUARD-002 | **Cổng `main` bị mù vì clone nông** — `main_guard` chạy trong CI không thấy tag nào nên báo đỏ SAI | ✅ done — `actions/checkout` nay có `fetch-depth: 0` + `fetch-tags: true`; `main_guard.py` phân biệt 3 nguyên nhân (shallow / tag không nối vào main / không có tag) thay vì luôn nói "chưa có tag" | Phát hiện 2026-12-08: `Docs stats guard` trên `main` = failure với thông điệp "chưa có tag phát hành nào trong lịch sử main". Sau khi `git fetch --unshallow`: **`1.37.0` LÀ ancestor của `main`**, `git describe` = `1.37.0-51-g639ea573` ⇒ cổng báo sai, lịch sử KHÔNG hỏng |
 | ORCH-001 | **Orchestrator tuần tự** cho luồng "Hỏi AI" — trạng thái theo bước (pending/running/completed/failed/skipped), timeout, mã lỗi, **retry cục bộ** | ✅ done — `lib/core/orchestrator/` (346 dòng Dart thuần, **0 import Flutter**) + `understand_ai_coach_sheet` +241 dòng + **385 dòng test** | 865 LOC gọi AI trước đây **không có mã lỗi, không timeout, không retry** — hỏng bước nào mất cả lượt |
+| ZIPFORMER-LANG-001 | **Zipformer ASR: mở rộng ngôn ngữ** — `kSherpaAsrProfiles` chỉ có 3 profile (VI 30M int8 · EN 20M streaming · Parakeet 25 ngôn ngữ châu Âu) | 📋 proposed — owner 2026-12-09 | Tôi đã liệt kê **link + kích thước THẬT** từ GitHub release `k2-fsa/sherpa-onnx` tag `asr-models` (không đoán tên archive). Ứng viên int8 nhẹ, ưu tiên ngôn ngữ có người dùng: `zh` 50,5 MB · `zh` (ctc 2025-07-03) 301,4 MB · `ja-en` 438 MB · `ko` 329,7 MB · `th` 695,6 MB · `ru` int8 60,2 MB · `cantonese` 330 MB · `zh-hans` multi 309,2 MB · `vi` int8 60,2 MB (bản mới hơn profile đang dùng) · `zh-en` punct int8 136,4 MB. Luật: `approxSizeMB >= 300` ⇒ UI phải hỏi xác nhận trước khi tải (`isLargeDownload`). Parakeet đã phủ 25 ngôn ngữ châu Âu nên KHÔNG thêm trùng |
 | PIPER-SRC-001 | **Piper: mở rộng nguồn `rhasspy/piper-voices` + thêm tiếng Sinhala** — catalog hiện chỉ 7 ngôn ngữ ưu tiên và ghi `si_LK` là "không có giọng" (sai) | 📋 proposed — owner 2026-12-08 | `packages/in4up_stt/lib/tts/piper_voice_catalog.dart` ghi `unavailableLanguages` có `si_LK` với chú thích "không có trong piper-voices (2026-11)". **Đo lại 2026-12-08: SAI** — HF commit `7d19129` "Add si_LK google voice" **10 ngày trước**; file thật `si/si_LK/google/medium/si_LK-google-medium.onnx` **76,8 MB** + `.onnx.json` 6,4 kB |
 | AI-MODEL-002 | **AI chat: bổ sung model local phổ thông** — hiện chỉ có Gemma; `AiLocalProfile` có 3 mức (lite/balanced/full) nhưng `ai_model_options_sheet` chỉ liệt kê profile, **không có danh sách model cụ thể** để chọn | 📋 proposed — owner 2026-12-08 | Hạ tầng ước tính RAM **đã có sẵn** (`ai_local_model_fit.dart`: `estimatedPeakBytes` = file×1.25 + context, `guaranteedSafe` luôn false, RAM đo từ native). Thiếu phần **catalog model + tải/import** |
 | VOCAB-IMG-002 | **"Ảnh ý nghĩa" thiếu ở sheet lưu từ** — `VocabImagePicker` chỉ có ở `word_actions_sheet`, `word_mini_pop`, `word_list_screen`; **KHÔNG có** trong `selection_save_sheet` và `vocab_quick_save_sheet` | 📋 proposed — owner 2026-12-08 ("tôi chưa thấy phần picture ý nghĩa ở đâu trong bản này") | Người dùng lưu từ mới từ tab Đọc ⇒ không thấy chỗ gán ảnh; phải vào Danh sách từ mở lại mới thấy |

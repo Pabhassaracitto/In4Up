@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**305 card** — 🔨 **119** đang làm · 📋 **26** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**305 card** — 🔨 **120** đang làm · 📋 **25** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -112,7 +112,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (119)
+### 🔨 Đang làm (120)
 
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
@@ -124,6 +124,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **VOCAB-MASTERY-001** — Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn
 - **READ-UI-121** — Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA
 - **PLAN-039** — Tab Nghe: queue phiên, chuyển bài và phát liên tiếp
+- **AI-MODEL-002** — AI chat: bổ sung model local phổ thông — catalog GGUF Q4_K_M cụ thể trên nền AiLocalProfile / preflight RAM…
 - **READ-GRAMMAR-001** — Read: chất lượng từ loại — bỏ fallback đoán theo đuôi -ing/-ed, giữ đúng POS theo ngữ cảnh; chú giải gọn cuộn…
 - **CABIN-BUBBLE-001** — PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng
 - **TPI-LEARN-001** — Tipiṭaka: kế thừa thị giác học tập từ tab Đọc — đổi màu dễ–khó / độ thành thạo (study rail ở library +…
@@ -234,13 +235,12 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (26)
+### 📋 Đề xuất (chưa nhận) (25)
 
 - **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
 - **ZIPFORMER-LANG-001** — Zipformer ASR: mở rộng ngôn ngữ — kSherpaAsrProfiles chỉ có 3 profile (VI 30M int8 · EN 20M streaming…
 - **PIPER-SRC-001** — Piper: mở rộng nguồn rhasspy/piper-voices + thêm tiếng Sinhala — catalog hiện chỉ 7 ngôn ngữ ưu tiên và ghi…
-- **AI-MODEL-002** — AI chat: bổ sung model local phổ thông — hiện chỉ có Gemma; AiLocalProfile có 3 mức (lite/balanced/full)…
 - **VOCAB-IMG-002** — "Ảnh ý nghĩa" thiếu ở sheet lưu từ — VocabImagePicker chỉ có ở word_actions_sheet, word_mini_pop…
 - **DHRM-002** — Pháp thoại Drive (P2/P3): tải bền vững (audio_imports/dharma/) + sync chỉ mục + stream bằng header, dọn 13…
 - **DHRM-003** — Pháp thoại Drive (P4): "lời vàng" → SoundMark(quote) + MemoryItem (mở lại đúng timestamp)
@@ -306,7 +306,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | ORCH-001 | **Orchestrator tuần tự** cho luồng "Hỏi AI" — trạng thái theo bước (pending/running/completed/failed/skipped), timeout, mã lỗi, **retry cục bộ** | ✅ done — `lib/core/orchestrator/` (346 dòng Dart thuần, **0 import Flutter**) + `understand_ai_coach_sheet` +241 dòng + **385 dòng test** | 865 LOC gọi AI trước đây **không có mã lỗi, không timeout, không retry** — hỏng bước nào mất cả lượt |
 | ZIPFORMER-LANG-001 | **Zipformer ASR: mở rộng ngôn ngữ** — `kSherpaAsrProfiles` chỉ có 3 profile (VI 30M int8 · EN 20M streaming · Parakeet 25 ngôn ngữ châu Âu) | 📋 proposed — owner 2026-12-09 | Tôi đã liệt kê **link + kích thước THẬT** từ GitHub release `k2-fsa/sherpa-onnx` tag `asr-models` (không đoán tên archive). Ứng viên int8 nhẹ, ưu tiên ngôn ngữ có người dùng: `zh` 50,5 MB · `zh` (ctc 2025-07-03) 301,4 MB · `ja-en` 438 MB · `ko` 329,7 MB · `th` 695,6 MB · `ru` int8 60,2 MB · `cantonese` 330 MB · `zh-hans` multi 309,2 MB · `vi` int8 60,2 MB (bản mới hơn profile đang dùng) · `zh-en` punct int8 136,4 MB. Luật: `approxSizeMB >= 300` ⇒ UI phải hỏi xác nhận trước khi tải (`isLargeDownload`). Parakeet đã phủ 25 ngôn ngữ châu Âu nên KHÔNG thêm trùng |
 | PIPER-SRC-001 | **Piper: mở rộng nguồn `rhasspy/piper-voices` + thêm tiếng Sinhala** — catalog hiện chỉ 7 ngôn ngữ ưu tiên và ghi `si_LK` là "không có giọng" (sai) | 📋 proposed — owner 2026-12-08 | `packages/in4up_stt/lib/tts/piper_voice_catalog.dart` ghi `unavailableLanguages` có `si_LK` với chú thích "không có trong piper-voices (2026-11)". **Đo lại 2026-12-08: SAI** — HF commit `7d19129` "Add si_LK google voice" **10 ngày trước**; file thật `si/si_LK/google/medium/si_LK-google-medium.onnx` **76,8 MB** + `.onnx.json` 6,4 kB |
-| AI-MODEL-002 | **AI chat: bổ sung model local phổ thông** — hiện chỉ có Gemma; `AiLocalProfile` có 3 mức (lite/balanced/full) nhưng `ai_model_options_sheet` chỉ liệt kê profile, **không có danh sách model cụ thể** để chọn | 📋 proposed — owner 2026-12-08 | Hạ tầng ước tính RAM **đã có sẵn** (`ai_local_model_fit.dart`: `estimatedPeakBytes` = file×1.25 + context, `guaranteedSafe` luôn false, RAM đo từ native). Thiếu phần **catalog model + tải/import** |
+| AI-MODEL-002 | **AI chat: bổ sung model local phổ thông** — catalog GGUF Q4_K_M cụ thể trên nền `AiLocalProfile` / preflight RAM PSRC-253 | 🔨 doing (code + test + i18n xong; chờ CI + nghiệm thu máy) | `ai_local_model_catalog.dart` thuần Dart: 8 model (Qwen2.5 1.5B/3B/7B, Llama-3.2 1B/3B, Gemma-2-2B-it mặc định, Phi-3.5-mini, Mistral-7B-v0.3), URL nguồn kiểm `2026-12-09` kèm ngày trong comment; `ai_model_options_sheet`: `≈ X.X GB RAM đỉnh (ước tính) · Y MB tải` + verdict từ `assessAiLocalModelFit` (giữ `guaranteedSafe == false`), `tooLarge` KHÔNG ẩn mà khoá nút nguồn + ghi lý do; KHÔNG tự tải (mở trang nguồn ngoài trình duyệt để user tự tải rồi import `.gguf`); +34 key pack (4865 × 8 locale) + test catalog/widget nối vào CI qua `model_copy_cancel_test` / Rule-5 tests |
 | VOCAB-IMG-002 | **"Ảnh ý nghĩa" thiếu ở sheet lưu từ** — `VocabImagePicker` chỉ có ở `word_actions_sheet`, `word_mini_pop`, `word_list_screen`; **KHÔNG có** trong `selection_save_sheet` và `vocab_quick_save_sheet` | 📋 proposed — owner 2026-12-08 ("tôi chưa thấy phần picture ý nghĩa ở đâu trong bản này") | Người dùng lưu từ mới từ tab Đọc ⇒ không thấy chỗ gán ảnh; phải vào Danh sách từ mở lại mới thấy |
 | VOCAB-UNDO-001 | **Hoàn tác đợt cuối** ở màn Rà soát từ vựng — provider tạo được receipt bền vững, screen dựng lại từ provider state khi remount | ✅ done — 21 file từ `arena/6a2d230f-in4up` (provider + review screen + bridge pdf/web/cabin + save sheet + reconciliation + 6 test) | Agent báo nút undo "không xuất hiện" sau khi mở lại màn hình | **Nguyên nhân thật KHÁC điều agent tưởng:** nút VẪN hiện. `vocabulary_review_screen.dart` import `localized_material.dart`, trong đó `Text` bị **shadow bởi shim dịch** (`AppUITranslations.translateExact`) ⇒ ở locale test mặc định `en` nút render **"Undo last batch"**, không phải chuỗi Việt. `find.text('Hoàn tác đợt cuối')` tìm sai thứ. Provider đúng hoàn toàn (`isUndoable` = `hasAppliedTargets && state != 'undone'`, `operation.state='applied'` set sau vòng lặp). Đã sửa test dùng `AppUITranslations.translate(...)` thay vì chuỗi cứng |
 | SARA-MESH-001 | **Khẩu hình mesh A.2** — vá 2 lỗi: `mouthT` clamp ±1 kéo trôi **cả băng má**; seam hàng 7–10 thiếu rào `inMouth` ⇒ **rách ngang toàn ảnh** | ✅ done — `cornerW` dùng `tRawSq` KHÔNG clamp (liền C¹ tại khóe) ⇒ chỉ khóe trôi, má đứng yên; dyCorner nay có rào `inMouth`; ADR-0099 render 2D mặc định | Owner phản biện: hàng 6 đứng yên, hàng 7–10 tụt dần; tai nghe bị kéo tụt trong `design/lipsync/phan_bien_dyCorner.webp` |
@@ -12032,3 +12032,18 @@ rename class công khai vì private identifier là library-scoped:
   không tự lưu từ hoặc ghi đè từ đã có. Kiểm thử runtime/thiết bị vẫn mở.
 - Lịch sử:
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | rebase 251e `281ef2e`; owner chốt API mặc định + tùy chọn offline; thêm transport ảnh, UI xác nhận, Android model install/label và host/widget/native compile tests.
+
+### AI-MODEL-002 — AI chat: catalog model GGUF mở trọng lượng theo RAM thiết bị
+- **Trạng thái:** doing — code + test thuần/widget + i18n 8 locale xong; chờ CI và nghiệm thu trên máy thật.
+- **Nguồn:** owner 2026-12-08 (card §12) — bổ sung catalog model local cụ thể trên hạ tầng `AiLocalProfile` / RAM preflight `PSRC-253`.
+- **Catalog (thuần Dart):** `packages/in4up_ai/lib/src/model/ai_local_model_catalog.dart` (export qua `in4up_ai.dart`) gồm 8 bản `Q4_K_M`:
+  - Lite: `Qwen2.5-1.5B-Instruct` (1066 MB), `Llama-3.2-1B-Instruct` (770 MB), `Gemma-2-2B-it` (1629 MB, mặc định hiện tại).
+  - Balanced: `Qwen2.5-3B-Instruct` (2007 MB, **Qwen Research License**, không gán nhầm Apache-2.0), `Phi-3.5-mini-instruct` (2282 MB, MIT), `Llama-3.2-3B-Instruct` (1926 MB).
+  - Full: `Qwen2.5-7B-Instruct` (4466 MB), `Mistral-7B-Instruct-v0.3` (4170 MB).
+  - Mọi `sourceUrl` đều mở kiểm tra `2026-12-09` (trang HF + API `?blobs=true` / `/tree/main`, 1 file Q4_K_M, `gated=false`), ghi `// Kiểm YYYY-MM-DD:` ngay trên URL + `sourceCheckedOn`; không lưu direct `/resolve/` để tự tải. Entry chưa kiểm được phải để `sourceUrl: ''`, `sourceCheckedOn: null` ⇒ `verifiedSourceUrl == null` + nhãn `chưa xác minh`.
+- **UI & luật RAM:** `ai_model_options_sheet.dart` hiện đủ 8 dòng theo 3 nhóm, mỗi dòng có `≈ X.X GB RAM đỉnh (ước tính) · Y MB tải` lấy từ `verdict.estimatedPeakBytes` + `approxFileMB`; `spec.assessFit` ủy quyền nguyên vẹn cho `assessAiLocalModelFit` (không viết lại công thức RAM, `guaranteedSafe` luôn `false`). Model vượt trần RAM đo được vẫn HIỆN với `tooLarge`, nút nguồn `onPressed == null`, chạm dòng không đổi profile và ghi rõ RAM đo / dung lượng file / đỉnh ước tính / nhóm khuyến nghị; 7B trên máy ≥4096 MiB vẫn `needsConfirmation` (~5.5 / ~5.8 GB).
+- **Không tự tải:** sheet không gọi `downloadModel` / `importModelFromUser`; nút nguồn chỉ `launchUrl(..., LaunchMode.externalApplication)` tới trang nguồn đã kiểm, lỗi mở trình duyệt ⇒ snackbar kèm URL để user tự mở, tự tải `.gguf` rồi import từ AI Chat / Quản lý Model AI. Giữ `SafeArea(top: false)`; thêm `ListenableBuilder(facade)` để RAM đo về sau cập nhật ngay, và probe trả `null` không xoá RAM đã đo trước đó.
+- **i18n & test:** `tool/priority_native_pack.json` +34 key (4831 → 4865) đủ `en, hi, zh, zh_TW, si, my, th, ja` (gồm nâng các nhãn PSRC-253 vốn chỉ có English). Thêm `test/ai_local_model_catalog_test.dart` + `test/ai_chat/ai_model_options_sheet_test.dart`; nối vào step CI sẵn có qua `model_copy_cancel_test.dart`, `stt_model_settings_i18n_coverage_test.dart` và máy bắt pack trong `locale_chrome_no_vietnamese_test.dart` (không sửa workflow).
+- **Còn mở:** run CI sau push; bấm thử trên Android thật (máy RAM thấp/cao, mở trình duyệt ngoài, import thủ công). Không đụng `AiModelConfig.defaultDownloadUrl` trong `ai_model_loader.dart` (ngoài phạm vi catalog/sheet).
+- **Lịch sử:**
+  - 2026-12-09 | 02:49 UTC | proposed→doing | agent `arena/6eccfa26-in4up` | base `1c55050`; catalog 8 model Q4_K_M URL kiểm 2026-12-09 + sheet catalog (tooLarge hiện & chặn, không tự tải, `guaranteedSafe == false`) + pack 4865×8 + test catalog/widget nối CI; gate Python cục bộ xanh, chờ run CI & nghiệm thu máy.

@@ -76,3 +76,78 @@ Nếu bên bạn đã xử lý được **một trong hai** việc này, cho tô
 > Bên mình có ai đã làm 2 việc này chưa, cho mình xin cách: (a) dọn ~300 nhánh
 > `arena/*` đã hấp thụ, tiêu chí nào; (b) máy đối chiếu câu agent tự khai nhánh với
 > nhánh thật của PR (bên mình đang cho người đối chiếu).
+
+---
+
+# VÒNG 2 — MicroView trả lời 2 câu hỏi, và ta học được gì (2026-08-21)
+
+## Họ trả lời
+
+**1. Dọn nhánh stale.** Tiêu chí: nhánh đã nghiệm thu trọn (diff file-by-file với
+nhánh cổng = rỗng) **hoặc** stale 48 h không commit → cổng ghi ✅/😴 vào
+AGENT-SYNC rồi `git push origin --delete <nhánh>`. Lệnh quét: `git branch -r |
+grep arena/` rồi đối chiếu bảng. Họ nói **chưa chạy thật** (ít nhánh).
+
+**2. Máy đối chiếu khai báo ↔ nhánh PR.** Họ đã tự động hoá bằng
+`GITHUB_HEAD_REF` — biến CI tự cấp trong PR. Log agent có câu khai sai nhánh thật
+⇒ **ĐỎ** kèm tên file + nhánh sai. Người không phải đối chiếu tay.
+
+## Ta học ngay được gì
+
+**Phép 6 đã viết và đã thử phá** — `tool/ma_viec_guard.py` nay kiểm cột `Nhánh`
+trong AGENT-SYNC so với nhánh CI đang chạy:
+
+```
+actual = os.environ.get("GITHUB_HEAD_REF") or os.environ.get("GITHUB_REF_NAME")
+```
+
+Một chi tiết họ không nói mà phải tự biết: **trong context PR,
+`GITHUB_REF_NAME` là `123/merge`, không phải nhánh nguồn** — dùng nó là sai.
+`GITHUB_HEAD_REF` mới là nhánh nguồn.
+
+Đã kiểm chứng: khai `arena/deadbeef-in4up` khi CI chạy `arena/2950fe23-in4up` ⇒
+ĐỎ + exit 1; khai đúng ⇒ xanh; không có biến môi trường (chạy tay) ⇒ **bỏ qua**,
+không làm đỏ oan. Dòng còn `*(chưa cấp)*` cũng bỏ qua — chưa cấp nhánh là hợp lệ.
+
+**Tiêu chí dọn nhánh của họ trùng với mục 6 của skill** (`multi-agent-gate-protocol`)
+— ta đã ghi sẵn "đã hấp thụ trọn" + "stale 48 h". Nay có thêm **thứ tự thao tác**
+của họ, đáng chép: *ghi trạng thái TRƯỚC, xoá nhánh SAU*. Xoá trước là mất dấu
+vết duy nhất về việc đó đã từng tồn tại.
+
+## Ta vẫn hơn họ một chỗ, phải nói rõ để hai bên cùng đúng
+
+Tiêu chí "stale 48 h" **một mình là chưa đủ**: agent có thể đã push nhưng chưa
+khai báo, hoặc đã khai mà quên push. Trước khi xoá phải qua **cổng** (phép 6 kiểm
+nhánh khai ↔ nhánh thật), nếu không sẽ xoá đúng cái nhánh đang có việc thật.
+
+---
+
+## Tin nhắn ngắn để dán (vòng 2)
+
+> Cảm ơn, cả 2 câu đều dùng được ngay:
+>
+> **(2) đã port xong trong hôm nay** — phép 6 kiểm cột `Nhánh` trong bảng tiến độ
+> so với nhánh CI đang chạy, dùng `GITHUB_HEAD_REF`. Một chỗ bên mình cần biết:
+> trong context PR, `GITHUB_REF_NAME` là `123/merge` **không phải** nhánh nguồn —
+> nếu code bên bạn đang đọc `GITHUB_REF_NAME` trước thì nó sẽ luôn lệch. Bên mình
+> xử lý: `GITHUB_HEAD_REF` hoặc `GITHUB_REF_NAME`, thiếu cả hai thì **bỏ qua**
+> (chạy tay không được làm đỏ), và dòng còn `*(chưa cấp)*` cũng bỏ qua.
+>
+> **(1) tiêu chí dọn nhánh trùng với bên mình**, thêm được một chi tiết đáng giá:
+> ghi trạng thái TRƯỚC rồi mới `--delete`. Bên mình xin thêm một bước vào quy
+> trình của bên bạn: trước khi xoá, chạy cổng kiểm "nhánh khai ↔ nhánh thật" —
+> vì "stale 48 h" một mình không phân biệt được *agent đã push nhưng chưa khai*
+> với *đã khai nhưng quên push*; xoá nhầm là mất việc thật.
+>
+> **Về chia skill:** bên mình đã viết `docs/skills/multi-agent-gate-protocol/`
+> (portable — luật quan hệ người–agent–CI, không dính Flutter) và
+> `docs/skills/ci-red-debugging/` (debug CI đỏ khi không có log, không có SDK).
+> Cả hai đọc là áp được, không cần hỏi. Bên mình đề nghị **không copy file** mà
+> giữ **cùng tên skill + cùng frontmatter + cùng số hiệu phép kiểm 1–6**, để đọc
+> bản của nhau là hiểu ngay; thêm phép 7, 8… thì báo nhau giữ dãy số khỏi lệch.
+>
+> Bên mình muốn học lại 3 thứ: skill nào của bên bạn đã `proven-in-battle` mà
+> không dính UI/framework; cách bên bạn giữ 2 bản README không lệch số liệu (bên
+> mình phải viết cổng riêng); và nếu bên bạn dùng **Notion** làm nơi owner đọc thì
+> xin cấu trúc trang + cách giữ nó không trôi so với Git — bên mình đang chụp sang
+> Drive và thấy Notion dễ đọc hơn cho người chỉ cần đọc và copy.

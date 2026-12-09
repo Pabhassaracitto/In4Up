@@ -23,6 +23,11 @@ Cách dùng:
 3. PROMPT LỆCH   — tiêu đề `# <MÃ> —` phải khớp dòng `**Mã việc:** \\`<MÃ>\\`` ⇒ ĐỎ.
 4. THIẾU BƯỚC 0  — mỗi khối prompt phải có `EM NHẬN` (luật xưng danh) ⇒ ĐỎ.
 5. MÃ SAI DẠNG   — phải khớp regex vùng ⇒ ĐỎ.
+6. NHÁNH KHAI    — cột `Nhánh` trong AGENT-SYNC phải trùng nhánh THẬT mà CI đang
+                   chạy (`GITHUB_HEAD_REF` khi PR, `GITHUB_REF_NAME` khi push)
+                   ⇒ ĐỎ. Học từ MicroView (2026-08-21): người không phải đối
+                   chiếu tay nữa. Dòng còn `*(chưa cấp)*` thì bỏ qua — chưa cấp
+                   nhánh là hợp lệ.
 
 Nguyên tắc: KHÔNG BAO GIỜ đoán. File thiếu ⇒ cảnh báo rõ, không tự tạo, không
 làm đỏ oan (nhiều nhánh chưa có file prompt — chúng phải xanh).
@@ -31,6 +36,7 @@ làm đỏ oan (nhiều nhánh chưa có file prompt — chúng phải xanh).
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 import unicodedata
@@ -59,6 +65,9 @@ IGNORED_PREFIXES = {"ADR", "PLAN", "PR"}
 
 RED = "ĐỎ"
 YELLOW = "VÀNG"
+
+# Giá trị cột `Nhánh` khi chưa cấp nhánh — KHÔNG phải lỗi.
+UNASSIGNED = {"", "—", "-", "*(chưa cấp)*", "chưa cấp", "n/a"}
 
 
 class Finding:
@@ -204,6 +213,55 @@ def collect_kanban_codes(findings: list[Finding]) -> set[str]:
     return codes
 
 
+
+def check_declared_branch(findings: list[Finding]) -> tuple[str | None, int]:
+    """Phép 6 — cột `Nhánh` trong AGENT-SYNC phải trùng nhánh CI đang chạy.
+
+    Nguồn "nhánh thật":
+      * PR       → `GITHUB_HEAD_REF` (nhánh NGUỒN của PR). `GITHUB_REF_NAME` ở
+                   context PR là `123/merge` nên KHÔNG dùng được.
+      * push     → `GITHUB_REF_NAME` (đúng tên nhánh vừa push).
+    Không có biến nào (chạy tay) ⇒ bỏ qua, không làm đỏ.
+
+    Vì sao chỉ kiểm dòng ĐÃ CẤP nhánh: dòng `*(chưa cấp)*` là trạng thái hợp lệ
+    (việc đã khai nhưng chưa giao), làm đỏ nó sẽ khiến cả đội tắt cổng.
+    """
+    actual = (
+        os.environ.get("GITHUB_HEAD_REF", "").strip()
+        or os.environ.get("GITHUB_REF_NAME", "").strip()
+    )
+    if not actual:
+        return None, 0
+
+    text = AGENT_SYNC.read_text(encoding="utf-8") if AGENT_SYNC.exists() else ""
+    checked = 0
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) < 4:
+            continue
+        code = cells[1].strip("`").strip()
+        if not code or not is_valid_code(code):
+            continue
+        declared = cells[2].strip().strip("`").strip()
+        if declared.lower() in {u.lower() for u in UNASSIGNED}:
+            continue  # chưa cấp nhánh — hợp lệ
+        checked += 1
+        if declared != actual:
+            findings.append(
+                Finding(
+                    RED,
+                    "NHÁNH KHAI",
+                    f"AGENT-SYNC.md:{lineno}",
+                    f"`{code}` khai nhánh `{declared}` nhưng CI đang chạy trên "
+                    f"`{actual}` — thợ đang làm trên nhánh khác nhánh đã khai, "
+                    "nghiệm thu sẽ đóng nhầm nhánh",
+                )
+            )
+    return actual, checked
+
+
 def report_diffs(findings: list[Finding], codes_by_file: dict[str, str]) -> None:
     """Bảng đối chiếu 3 nơi — CHỈ in, không làm đỏ (chưa phải luật)."""
     if not codes_by_file:
@@ -268,7 +326,14 @@ def run(check_only: bool, verbose: bool) -> int:
                     )
                 )
 
+    # 6. NHÁNH KHAI — cột `Nhánh` phải trùng nhánh CI đang chạy.
+    actual_branch, branch_rows = check_declared_branch(findings)
+
     if verbose:
+        if actual_branch:
+            print(f"Nhánh CI đang chạy: {actual_branch} · {branch_rows} dòng đã cấp nhánh được đối chiếu")
+        else:
+            print("Không có GITHUB_HEAD_REF/GITHUB_REF_NAME — bỏ qua phép kiểm nhánh khai")
         print("Mã việc khai báo trong prompt:")
         for code, path in sorted(codes_by_file.items()):
             print(f"  {code:32} {path}")
@@ -294,7 +359,9 @@ def run(check_only: bool, verbose: bool) -> int:
     if reds:
         print("\nCách sửa: xem mục 'Bảng quyết định' + mục 6 trong docs/project/MA-VIEC-KHOP-LENH.md.")
         return 1 if check_only else 0
-    print("OK: mã việc khớp lệnh (không trùng, đúng dạng, prompt có xưng danh).")
+    print("OK: mã việc khớp lệnh (không trùng, đúng dạng, prompt có xưng danh"
+          + (f", nhánh khai trùng nhánh thật `{actual_branch}`" if actual_branch else "")
+          + ").")
     return 0
 
 

@@ -167,6 +167,11 @@ thử phá (nhân đôi dòng AGENT-SYNC · prompt khai báo lệch 1 ký tự �
    luật chống "thợ không xưng danh").
 5. **Tiền tố vùng hợp lệ:** mã phải khớp `^(TTS|AI|WEB|DICT|[A-Z]{2,6})-\d{3}-[A-Z0-9-]+$`
    ⇒ đỏ nếu sai, để không sinh ra mã rác kiểu `fix1`.
+6. **Nhánh khai ≠ nhánh thật** — cột `Nhánh` trong AGENT-SYNC phải trùng nhánh CI
+   đang chạy: `GITHUB_HEAD_REF` (PR) hoặc `GITHUB_REF_NAME` (push). Học từ
+   MicroView 2026-08-21. Lưu ý: trong context PR, `GITHUB_REF_NAME` = `123/merge`,
+   **không phải** nhánh nguồn — phải đọc `GITHUB_HEAD_REF` trước. Không có biến
+   môi trường (chạy tay) ⇒ bỏ qua. Dòng `*(chưa cấp)*` ⇒ bỏ qua.
 
 Chưa viết file này là **cố ý**: nó là việc của cổng, không phải của thợ, và chỉ
 đáng viết khi owner đồng ý cách (A) hay (B). Ghi vào đây để lần sau không ai

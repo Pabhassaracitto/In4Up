@@ -5,6 +5,9 @@
 
 ## Skills (tải trước khi làm việc liên quan)
 
+- **`docs/skills/multi-agent-gate-protocol/SKILL.md`** — **bắt buộc đọc nếu bạn là cổng**
+  hoặc nếu có >1 agent cùng làm repo này: mã việc, cổng giữ file nóng, xưng danh,
+  6 phép kiểm máy, nghiệm thu = hấp thụ thật, dọn nhánh theo tiêu chí.
 - **`docs/skills/ci-red-debugging/SKILL.md`** — bắt buộc đọc khi CI GitHub Actions đỏ
   mà không tải được log (`gh run view --log` EOF) hoặc không có Flutter SDK local.
   Kèm script 1-lệnh `scripts/ci_check.sh` trong cùng folder.

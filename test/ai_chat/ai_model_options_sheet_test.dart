@@ -21,6 +21,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart' as material;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/core/language/generated_priority_native_pack.dart';
@@ -154,12 +155,20 @@ Future<AiServiceFacade> _openSheet(
   await tester.pumpWidget(
     material.MaterialApp(
       locale: locale,
-      // Mặc định `MaterialApp` chỉ có `supportedLocales: [Locale('en', 'US')]`
-      // ⇒ `Locale('vi')` bị resolve về `en` và `context.uiText` trả bản dịch
-      // Anh (CI run 48216312848). Khai tối thiểu 2 locale mà suite này đo.
+      // Phải khai ĐỦ CẶP (giống `test/home_quick_capture_test.dart`):
+      //  * Thiếu `supportedLocales`: mặc định chỉ `[en_US]` ⇒ `vi` rơi về `en`,
+      //    `context.uiText` trả chữ Anh (run 48216312848).
+      //  * Có `supportedLocales: [vi, ...]` mà thiếu Global delegates:
+      //    `showModalBottomSheet` ném `No MaterialLocalizations found` vì
+      //    delegate mặc định chỉ hỗ trợ `en_US` (run 48218216860).
       supportedLocales: const [
         material.Locale('vi'),
         material.Locale('en'),
+      ],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
       ],
       home: material.Scaffold(
         body: material.Builder(

@@ -607,20 +607,23 @@ void main() {
       final third = coord.timeline!.events.firstWhere(
         (e) => e.phonemeIndex == 2,
       );
-      // Clock tra timeline ở `hwMs + kNaturalVisualLeadMs` (+42 ms): bắn mốc
-      // phần cứng sao cho QUERY-TIME rơi chính giữa event `-c` cuối thay vì
-      // `startMs + 8 + 42 ms` sát mép phải / tràn sang khoảng `sil` đệm cuối.
-      final midQueryMs = third.startMs + (third.durationMs ~/ 2);
-      final hwMs = midQueryMs - LipSyncClock.kNaturalVisualLeadMs;
+      // Clock tra ở `hwMs + kNaturalVisualLeadMs` (+42 ms) và `_subFrameStopwatch`
+      // ngoại suy CỘNG DƯƠNG theo wall-clock thật (có thể ≥33 ms trên runner CI
+      // khi pump đủ tick 24 ms). Đặt query mục tiêu lệch TRÁI (`startMs + 12`)
+      // và chỉ pump 1 nhịp xả microtask stream: query mốc = 178 trong [166..231),
+      // dư ~53 ms phía trên cho jitter thật và không bao giờ tụt dưới `startMs`.
+      final leadMs = LipSyncClock.kNaturalVisualLeadMs;
+      final queryTargetMs =
+          third.startMs + (third.durationMs < 30 ? 4 : 12);
+      final hwMs = queryTargetMs - leadMs;
       posCtrl.add(Duration(milliseconds: hwMs < 0 ? 0 : hwMs));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 30));
 
       expect(
         coord.currentPhonemeIndex,
         2,
         reason: 'active=${coord.isActive} third=${third.startMs}..${third.endMs} '
-            'hw=$hwMs midQuery=$midQueryMs '
+            'hw=$hwMs queryTarget=$queryTargetMs '
             'ev=${coord.currentEvent.viseme}/${coord.currentEvent.phonemeIndex} '
             'dur=${coord.timeline!.durationMs}',
       );

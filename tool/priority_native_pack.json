@@ -18599,15 +18599,15 @@
     "th": "ดูตัวอย่างเร็ว",
     "ja": "クイックプレビュー"
   },
-  "Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala is not in this catalog yet.": {
-    "en": "Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala is not in this catalog yet.",
-    "hi": "प्राथमिकता: वियतनामी, अंग्रेज़ी, चीनी, हिंदी। नीचे और भाषाएँ। स्रोत: HuggingFace rhasspy/piper-voices (पहले k2-fsa bundle)। सिंहली अभी इस सूची में नहीं है।",
-    "zh": "优先：越南语、英语、中文、印地语。更多语言见下方。来源：HuggingFace rhasspy/piper-voices（优先 k2-fsa 整合包）。僧伽罗语尚未收录。",
-    "zh_TW": "優先：越南語、英語、中文、印地語。更多語言見下方。來源：HuggingFace rhasspy/piper-voices（優先 k2-fsa 整合包）。僧伽羅語尚未收錄。",
-    "si": "ප්‍රමුඛතාව: වියට්නාම්, ඉංග්‍රීසි, චීන, හින්දි. තවත් භාෂා පහළින්. මූලාශ්‍රය: HuggingFace rhasspy/piper-voices (k2-fsa bundle මුලින්). සිංහල තවම මෙම නාමාවලියේ නැත.",
-    "my": "ဦးစားပေး − ဗီယက်နမ်၊ အင်္ဂလိပ်၊ တရုတ်၊ ဟိန္ဒီ။ နောက်ထပ် ဘာသာစကားများ အောက်တွင်။ ရင်းမြစ် − HuggingFace rhasspy/piper-voices (k2-fsa bundle အရင်)။ သီဟိုဠ် ဤစာရင်းတွင် မပါသေးပါ။",
-    "th": "ลำดับความสำคัญ: เวียดนาม อังกฤษ จีน ฮินดี ภาษาอื่นด้านล่าง แหล่งที่มา: HuggingFace rhasspy/piper-voices (ใช้ชุด k2-fsa ก่อน) ยังไม่มีภาษาสิงหลในแคตตาล็อกนี้",
-    "ja": "優先: ベトナム語・英語・中国語・ヒンディー語。他の言語は下に。出典: HuggingFace rhasspy/piper-voices（k2-fsaバンドル優先）。シンハラ語は未収録です。"
+  "Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala (si_LK) is in the catalog now — expand Sinhala under more languages to download si_LK-google-medium (~77 MB).": {
+    "en": "Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala (si_LK) is in the catalog now — expand Sinhala under more languages to download si_LK-google-medium (~77 MB).",
+    "zh": "优先：越南语、英语、中文、印地语。更多语言见下方。来源：HuggingFace rhasspy/piper-voices（优先 k2-fsa 整合包）。僧伽罗语（si_LK）现已收录——在“更多语言”中展开僧伽罗语即可下载 si_LK-google-medium（约 77 MB）。",
+    "zh_TW": "優先：越南語、英語、中文、印地語。更多語言見下方。來源：HuggingFace rhasspy/piper-voices（優先 k2-fsa 整合包）。僧伽羅語（si_LK）現已收錄——在「更多語言」中展開僧伽羅語即可下載 si_LK-google-medium（約 77 MB）。",
+    "hi": "प्राथमिकता: वियतनामी, अंग्रेज़ी, चीनी, हिंदी। नीचे और भाषाएँ। स्रोत: HuggingFace rhasspy/piper-voices (पहले k2-fsa bundle)। सिंहली (si_LK) अब इस सूची में है — “और भाषाएँ” में सिंहली खोलकर si_LK-google-medium (~77 MB) डाउनलोड करें।",
+    "si": "ප්‍රමුඛතාව: වියට්නාම්, ඉංග්‍රීසි, චීන, හින්දි. තවත් භාෂා පහළින්. මූලාශ්‍රය: HuggingFace rhasspy/piper-voices (k2-fsa bundle මුලින්). සිංහල (si_LK) දැන් මෙම නාමාවලියේ ඇත — “තවත් භාෂා” යටතේ සිංහල විවෘත කර si_LK-google-medium (~77 MB) බාගන්න.",
+    "my": "ဦးစားပေး − ဗီယက်နမ်၊ အင်္ဂလိပ်၊ တရုတ်၊ ဟိန္ဒီ။ နောက်ထပ် ဘာသာစကားများ အောက်တွင်။ ရင်းမြစ် − HuggingFace rhasspy/piper-voices (k2-fsa bundle အရင်)။ သီဟိုဠ် (si_LK) ယခု ဤစာရင်းတွင် ပါပြီ — “ဘာသာစကား ပိုမို” အောက်တွင် သီဟိုဠ်ကို ဖွင့်၍ si_LK-google-medium (~77 MB) ဒေါင်းလုဒ်လုပ်ပါ။",
+    "th": "ลำดับความสำคัญ: เวียดนาม อังกฤษ จีน ฮินดี ภาษาอื่นด้านล่าง แหล่งที่มา: HuggingFace rhasspy/piper-voices (ใช้ชุด k2-fsa ก่อน) ตอนนี้มีภาษาสิงหล (si_LK) ในแคตตาล็อกแล้ว — เปิดสิงหลใน “ภาษาเพิ่มเติม” เพื่อดาวน์โหลด si_LK-google-medium (~77 MB)",
+    "ja": "優先: ベトナム語・英語・中国語・ヒンディー語。他の言語は下に。出典: HuggingFace rhasspy/piper-voices（k2-fsaバンドル優先）。シンハラ語（si_LK）を収録しました — 「その他の言語」でシンハラ語を開き、si_LK-google-medium（約 77MB）をダウンロードできます。"
   },
   "Pronoun": {
     "en": "Pronoun",

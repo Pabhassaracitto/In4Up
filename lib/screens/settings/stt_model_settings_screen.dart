@@ -1606,12 +1606,16 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
   static const _priorityNote =
       'Chọn ngôn ngữ trước, sau đó mở ra để chọn giọng. Dung lượng tính theo '
       'file model, không phải RAM cần để chạy.';
-  // PSRC-260 — Sinhala/Tamil/Burmese KHÔNG có model Piper tải thật: không
-  // dựng chúng thành lựa chọn nổi bật ở đầu sheet, chỉ ghi chú gọn ở cuối.
+  // PSRC-260 — Tamil/Burmese vẫn KHÔNG có model Piper tải thật: không dựng
+  // chúng thành lựa chọn nổi bật ở đầu sheet, chỉ ghi chú gọn ở cuối.
+  // PIPER-SRC-001 — Sinhala ĐÃ có giọng thật (kiểm 2026-12-09) nên đã ra khỏi
+  // danh sách này; ngày kiểm trong câu dưới phải khớp ngày ở
+  // `PiperVoiceCatalog` (nguồn sự thật), đừng để cũ.
   static const _noNativeVoice =
       'Piper chưa có giọng bản xứ cho các ngôn ngữ dưới đây (khảo sát '
-      'rhasspy/piper-voices 2026-11). Hãy dùng Edge TTS/giọng hệ thống, hoặc '
-      'tự import model tương thích — đừng tải nhầm giọng của ngôn ngữ khác.';
+      'rhasspy/piper-voices 2026-12-09). Hãy dùng Edge TTS/giọng hệ thống, '
+      'hoặc tự import model tương thích — đừng tải nhầm giọng của ngôn ngữ '
+      'khác.';
   static const _sriLankaNote =
       'Sri Lanka là quốc gia, không phải tên ngôn ngữ. Hãy chọn cụ thể: '
       'Sinhala, Tamil hoặc English.';
@@ -1741,6 +1745,18 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
   /// PSRC-252: Sri Lanka cần xác định NGÔN NGỮ trước khi chọn model. Các nút
   /// này chỉ lọc/đi tới nhóm tương ứng — KHÔNG tự coi "Sri Lanka" là một mã
   /// ngôn ngữ và cũng không gán giọng tiếng khác cho Sinhala/Tamil.
+  ///
+  /// PIPER-SRC-001 — mã ngôn ngữ Piper đứng sau mỗi lựa chọn. `si_LK` ĐÃ có
+  /// giọng thật (kiểm 2026-12-09) nên chọn "Sinhala" phải MỞ đúng nhóm đó,
+  /// không được hiện ghi chú "chưa có giọng" như bản trước. `ta_LK` vẫn chưa
+  /// có ⇒ chỉ hiện ghi chú. Nguồn sự thật là [PiperVoiceCatalog], không
+  /// hardcode lại danh sách ngôn ngữ ở đây.
+  static const Map<String, String> _sriLankaCodes = {
+    'Sinhala': 'si_LK',
+    'Tamil': 'ta_LK',
+    'English': 'en_US',
+  };
+
   Widget _buildSriLankaChooser(BuildContext context) {
     return Card(
       child: Padding(
@@ -1766,21 +1782,35 @@ class _PiperVoiceDownloadSheetState extends State<_PiperVoiceDownloadSheet> {
                     key: Key('piper-sri-lanka-$choice'),
                     label: Text(context.uiText(choice)),
                     onPressed: () {
+                      final code = _sriLankaCodes[choice]!;
+                      final hasVoice = PiperVoiceCatalog.hasNativeVoice(code);
+                      final inMoreList =
+                          !PiperVoiceCatalog.priorityLanguageCodes
+                              .contains(code);
                       setState(() {
                         _sriLankaChoice = choice;
-                        if (choice == 'English') _showMore = false;
+                        // Nhóm của ngôn ngữ này chỉ được dựng khi danh sách
+                        // "xem thêm" mở (vd. `si_LK`); chọn được thì mở luôn.
+                        if (hasVoice) _showMore = inMoreList;
                       });
                       // ExpansionTile mở bằng controller: đổi state rồi mới
-                      // gán initiallyExpanded sẽ KHÔNG mở tile đã tồn tại.
-                      if (choice == 'English') {
-                        _languageTiles['en_US']?.expand();
+                      // gán initiallyExpanded sẽ KHÔNG mở tile đã tồn tại, và
+                      // tile trong danh sách "xem thêm" chỉ có sau khi rebuild
+                      // ⇒ đợi frame kế tiếp rồi mới mở.
+                      if (hasVoice) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!mounted) return;
+                          _languageTiles[code]?.expand();
+                        });
                       }
                     },
                   ),
               ],
             ),
             if (_sriLankaChoice != null &&
-                _sriLankaChoice != 'English')
+                !PiperVoiceCatalog.hasNativeVoice(
+                  _sriLankaCodes[_sriLankaChoice]!,
+                ))
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(

@@ -1,13 +1,38 @@
 // Curated Piper voices for in-app download.
 //
 // PSRC-252 — danh sách này được đối chiếu với `voices.json` của
-// https://huggingface.co/rhasspy/piper-voices (nhánh `main`, khảo sát
-// 2026-11-19). Mọi `id` ở đây PHẢI là một key có thật trong voices.json:
+// https://huggingface.co/rhasspy/piper-voices (nhánh `main`). Mọi `id` ở đây
+// PHẢI là một key có thật trong voices.json:
 //   ├── file ONNX:  <hfOnnxRel>
 //   └── file config: <hfOnnxRel>.json
-// Không thêm model "nghe tên giống có" — đặc biệt với my_MM/si_LK/tạ
-// (xem [PiperVoiceCatalog.unavailableLanguages]): Piper hiện KHÔNG có giọng
-// bản xứ cho các ngôn ngữ đó.
+// Không thêm model "nghe tên giống có".
+//
+// ── NGÀY KIỂM NGUỒN NGOÀI: 2026-12-09 ────────────────────────────────────────
+// PIPER-SRC-001 — lần kiểm này sửa một kết luận SAI của đợt 2026-11: Piper ĐÃ
+// có giọng Sinhala `si_LK-google-medium` (HF commit `7d19129` "Add si_LK google
+// voice and retrained hi_IN rohan (medium)", 2026-11-28) ⇒ `si_LK` đã RA khỏi
+// [PiperVoiceCatalog.unavailableLanguages] và VÀO [PiperVoiceCatalog.all].
+//
+// Còn LẠI chưa có giọng bản xứ (kiểm 2026-12-09): my_MM (Burmese) · ta_LK
+// (Tamil Sri Lanka). `si_LK` KHÔNG nằm trong `priorityLanguageCodes` — owner
+// chưa chốt ưu tiên, nên giọng này ở nhóm "ngôn ngữ khác"
+// ([PiperVoiceCatalog.more]) và vẫn tải được như mọi giọng khác.
+//
+// CÁCH KIỂM LẠI (không đoán, không tải model — chỉ đọc metadata HF):
+//   # 1. Thư mục ngôn ngữ có tồn tại? 404 = Piper chưa có ngôn ngữ đó.
+//   curl -s -o /dev/null -w '%{http_code}\n' \
+//     https://huggingface.co/api/models/rhasspy/piper-voices/tree/main/my
+//   # 2. Ngôn ngữ có những biến thể quốc gia nào?
+//   curl -s https://huggingface.co/api/models/rhasspy/piper-voices/tree/main/ta
+//   #    2026-12-09: chỉ `ta_IN` — KHÔNG có `ta_LK`.
+//   # 3. Một giọng cụ thể: có `.onnx` + `.onnx.json` và `size` thật bao nhiêu?
+//   curl -s https://huggingface.co/api/models/rhasspy/piper-voices/tree/main/si/si_LK/google/medium
+//   #    2026-12-09: .onnx 76.772.275 B (⇒ approxSizeMB 77) · .onnx.json 6.396 B.
+//   # 4. Hoặc tra thẳng `voices.json` (263 kB) — key chính là `id`:
+//   curl -s https://huggingface.co/rhasspy/piper-voices/raw/main/voices.json \
+//     | grep -o '"si_LK[^"]*"'
+// Sau MỖI lần kiểm: cập nhật ngày ở đây + sửa offer/list tương ứng, đừng để
+// comment cũ nói sai sự thật (đúng lỗi mà PIPER-SRC-001 vừa sửa).
 //
 // Giọng không thuộc rhasspy (vd. Tiếng Việt từ `laonama/viet-pipertts`) ghi
 // đè [PiperVoiceOffer.hfRepo] và trỏ [PiperVoiceOffer.hfOnnxRel] thẳng vào
@@ -73,6 +98,9 @@ class PiperVoiceOffer {
 /// Ngôn ngữ người dùng thường hỏi nhưng Piper KHÔNG có giọng bản xứ.
 /// [languageCode] là mã NGÔN NGỮ — không phải tên quốc gia (Sri Lanka có
 /// Sinhala, Tamil và English; Myanmar có Burmese).
+///
+/// Kiểm lại **2026-12-09** (cách kiểm: 4 lệnh `curl` ở đầu file): `si_LK` ĐÃ
+/// có giọng thật nên đã rời danh sách này; chỉ còn `my_MM` và `ta_LK`.
 class PiperUnavailableLanguage {
   final String languageCode;
   final String languageLabelEn;
@@ -89,6 +117,10 @@ class PiperVoiceCatalog {
   /// Ngôn ngữ hiển thị ở chế độ gọn. Có vài giọng bản xứ cho mỗi ngôn ngữ;
   /// `zh_CN` và `zh_TW` là hai mặt chữ — chỉ liệt kê `zh_CN` vì đây là mã có
   /// model thật trong piper-voices.
+  ///
+  /// PIPER-SRC-001 — `si_LK` CÓ giọng thật nhưng CỐ Ý không nằm ở đây: owner
+  /// chưa chốt ưu tiên cho Sinhala, nên nó thuộc nhóm "ngôn ngữ khác". Muốn
+  /// đưa lên nhóm gọn thì chỉ cần thêm `'si_LK'` vào danh sách này.
   static const List<String> priorityLanguageCodes = [
     'vi_VN',
     'en_US',
@@ -99,17 +131,16 @@ class PiperVoiceCatalog {
     'th_TH',
   ];
 
-  /// Không có giọng nào cho các mã này trong piper-voices (2026-11). UI phải
-  /// nói rõ để người dùng không tải nhầm model tiếng khác rồi tưởng là lỗi.
+  /// Không có giọng nào cho các mã này trong piper-voices — kiểm lại
+  /// **2026-12-09** (lệnh `curl` ở đầu file). UI phải nói rõ để người dùng
+  /// không tải nhầm model tiếng khác rồi tưởng là lỗi.
   static const List<PiperUnavailableLanguage> unavailableLanguages = [
+    // 2026-12-09: HF không có thư mục `my/` nào (tree API trả 404).
     PiperUnavailableLanguage(
       languageCode: 'my_MM',
       languageLabelEn: 'Burmese (Myanmar)',
     ),
-    PiperUnavailableLanguage(
-      languageCode: 'si_LK',
-      languageLabelEn: 'Sinhala (Sri Lanka)',
-    ),
+    // 2026-12-09: `ta/` chỉ có `ta_IN`; KHÔNG có `ta_LK`.
     PiperUnavailableLanguage(
       languageCode: 'ta_LK',
       languageLabelEn: 'Tamil (Sri Lanka)',
@@ -420,6 +451,23 @@ class PiperVoiceCatalog {
       hfOnnxRel: 'th/th_TH/tsync2/medium/th_TH-tsync2-medium.onnx',
       approxSizeMB: 60,
     ),
+    // ── Tiếng Sinhala (Sri Lanka) ──────────────────────────────────────────
+    // PIPER-SRC-001 — giọng CÓ THẬT (kiểm 2026-12-09):
+    //   si/si_LK/google/medium/si_LK-google-medium.onnx       76.772.275 B
+    //   si/si_LK/google/medium/si_LK-google-medium.onnx.json       6.396 B
+    //   HF commit `7d19129` (2026-11-28) + thư mục `samples/` có mẫu nghe.
+    // KHÔNG nằm trong `priorityLanguageCodes`: owner chưa chốt ưu tiên cho
+    // Sinhala ⇒ hiện ở nhóm "ngôn ngữ khác" ([PiperVoiceCatalog.more]), tải
+    // bằng đúng luồng chung (k2-fsa bundle trước, HF onnx+json sau).
+    PiperVoiceOffer(
+      id: 'si_LK-google-medium',
+      languageCode: 'si_LK',
+      languageLabelEn: 'Sinhala (Sri Lanka)',
+      quality: 'medium',
+      speaker: 'google',
+      hfOnnxRel: 'si/si_LK/google/medium/si_LK-google-medium.onnx',
+      approxSizeMB: 77,
+    ),
     // ── Các ngôn ngữ khác (mở rộng) ───────────────────────────────────────
     PiperVoiceOffer(
       id: 'fr_FR-siwis-medium',
@@ -604,10 +652,12 @@ class PiperVoiceCatalog {
     return all.any((v) => _codeMatches(v.languageCode, languageCode));
   }
 
-  /// [languageCode] đã được xác nhận là Piper CHƯA có giọng bản xứ (khảo sát
-  /// voices.json 2026-11). Đây là sự kiện TĨNH của catalog — KHÁC với "một
-  /// giọng hợp lệ tải lỗi tạm thời do mạng": một giọng có thật trong [all]
-  /// không bao giờ bị coi là unavailable chỉ vì một lần tải lỗi.
+  /// [languageCode] đã được xác nhận là Piper CHƯA có giọng bản xứ (kiểm lại
+  /// 2026-12-09). Đây là sự kiện TĨNH của catalog — KHÁC với "một giọng hợp lệ
+  /// tải lỗi tạm thời do mạng": một giọng có thật trong [all] không bao giờ bị
+  /// coi là unavailable chỉ vì một lần tải lỗi. Đây cũng là lý do `si_LK` đã
+  /// rời danh sách: HF có model thật ⇒ nó là giọng tải được, không phải
+  /// "không có giọng".
   static bool isUnavailable(String languageCode) {
     if (languageCode.trim().isEmpty) return false;
     return unavailableLanguages

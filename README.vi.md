@@ -9,11 +9,11 @@
 Đây là số liệu hiện hành của nhánh này, thay thế các số liệu snapshot kế thừa từ
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
-- Kanban: **309** dòng; **155** xong, **119** đang làm, **30** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
+- Kanban: **309** dòng; **155** xong, **118** đang làm, **30** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
 - **1121** file Dart; **472.919** dòng trong `lib/`; **571** file `*_test.dart`.
 - **125** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **31** module nghiệp vụ; **665 file** trong features; **7.822** dòng native; 18 workflow.
-- Lộ trình: **119** thẻ đang làm; CI/review/QA theo từng thẻ.
+- Lộ trình: **118** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
 Lộ trình ML Kit: [PLAN-064](docs/plans/PLAN-064-mlkit-learning-pipeline.md) — Auto ngôn ngữ đã code/CI xanh; còn QA thiết bị và các đợt OCR kế tiếp.
@@ -84,7 +84,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 
 | Chỉ dấu | Giá trị |
 |---|---|
-| Thẻ việc trên bảng | **309** dòng — ✅ **155** xong · 🔨 **119** đang làm · 📋 **30** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
+| Thẻ việc trên bảng | **309** dòng — ✅ **155** xong · 🔨 **118** đang làm · 📋 **30** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | Phiên bản trong `pubspec.yaml` | `1.38.0+43` (`versionCode 43` ⇒ cài đè được lên 1.36.1 / 1.36.0 / 1.35.0) |
 | Quyết định kiến trúc | **125** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
@@ -587,7 +587,7 @@ In4Up không phát hành qua các chợ ứng dụng.
 
 ## Lộ trình
 
-Theo dõi trực tiếp trên bảng Kanban (**119** thẻ đang làm, **30** đề xuất, **100** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
+Theo dõi trực tiếp trên bảng Kanban (**118** thẻ đang làm, **30** đề xuất, **100** thẻ chờ nghiệm thu máy). Hình dạng hàng đợi hiện nay:
 
 **Đang làm (code thường đã xanh — chờ nghiệm thu máy hoặc chủ dự án review)**
 

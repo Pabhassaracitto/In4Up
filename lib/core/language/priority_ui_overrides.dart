@@ -1,10 +1,12 @@
 import 'translation_ui_labels.dart';
 import 'design2_ui_labels.dart';
+import 'vieneu_voice_folder_ui_labels.dart';
 
 /// High-quality native strings for priority locales (en, hi, zh, zh_TW, si).
 /// Merged first in [AppUITranslations.translate] so Home/settings labels
 /// do not stay Vietnamese when the catalog is incomplete.
 const Map<String, Map<String, String>> priorityUiOverrides = {
+  ...vieneuVoiceFolderUiLabels,
   'Loại mục (gợi ý theo vùng chữ; có thể đổi)': {
     'en': 'Entry type (suggested from selection; changeable)',
     'hi': 'चयन के आधार पर सुझाया प्रकार (बदल सकते हैं)',

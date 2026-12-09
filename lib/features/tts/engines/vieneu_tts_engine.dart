@@ -23,6 +23,7 @@ import './tts_engine.dart';
 import '../tts_text_chunker.dart' show kVieneuTtsChunkChars;
 import '../vieneu_speed_stats.dart';
 import 'package:in4up_stt/tts/vieneu_model_files.dart';
+import 'package:in4up_stt/tts/vieneu_sample_normalizer.dart';
 import 'package:in4up_stt/tts/vieneu_voice_import.dart';
 import 'package:in4up_stt/tts/vieneu_tts_core.dart';
 import 'package:in4up_stt/tts/vieneu_tts_paths.dart';
@@ -698,19 +699,23 @@ class VieneuTtsEngine implements TtsEngine {
     final voiceDir = p.dirname(sample);
     final tempDir = Directory(p.join(voiceDir, '_encode_sample'));
     try {
-      await tempDir.create(recursive: true);
-      await File(sample).copy(p.join(tempDir.path, p.basename(sample)));
+      final prepared = await prepareAndWriteVieneuVoiceSamples(
+        samplePaths: <String>[sample],
+        targetSamplesDir: tempDir,
+      );
       final out = await _core.cloneVoice(
         voiceId: files.id,
         samplesDir: tempDir.path,
       );
       // cloneVoice writes codes under cloned_voices/<id>, not beside the
-      // imported sample. Keep a real WAV there for the speaker encoder after
-      // the temporary encoding folder is removed.
+      // imported sample. Keep the normalized 16 kHz mono WAV there so native
+      // synthesis and future speaker-encoder conditioning use clean audio.
       final originals = Directory(p.join(p.dirname(out), 'samples'));
       await originals.create(recursive: true);
-      final original = File(p.join(originals.path, 'sample.wav'));
-      if (!await original.exists()) await File(sample).copy(original.path);
+      final original = File(
+        p.join(originals.path, kVieneuNormalizedReferenceFileName),
+      );
+      await original.writeAsBytes(prepared.wavBytes, flush: true);
       final resolved = _voiceIndex[files.id];
       if (resolved != null) _voiceIndex[files.id] = resolved.withRefCodes(out);
       debugPrint('✅ VieNeu: đã mã hoá mẫu của giọng "${files.id}" → $out');

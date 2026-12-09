@@ -4,13 +4,19 @@
 // THUẦN (không I/O, không plugin) nên test được trên máy không có thiết bị.
 //
 // Ràng buộc (SHERPA-WP4-01 / CABIN-ASR-002 / SHERPA-STREAM-001 /
-// PARAKEET-001):
-// - 3 profile đã verify: **VI offline** (Zipformer, `OfflineRecognizer` +
+// PARAKEET-001 / ZIPFORMER-LANG-001):
+// - 6 profile đã verify: **VI offline** (Zipformer, `OfflineRecognizer` +
 //   Silero VAD = “simulated streaming”), **EN streaming** (Zipformer,
-//   `OnlineRecognizer` token-by-token) và **Parakeet TDT 0.6B v3 int8**
-//   (offline, 25 ngôn ngữ châu Âu — `OfflineRecognizer` + VAD).
-//   KHÔNG bịa thêm profile ngôn ngữ nào khác: ngôn ngữ không có profile phải
-//   được báo RÕ, không map mò về profile đầu tiên.
+//   `OnlineRecognizer` token-by-token), **Parakeet TDT 0.6B v3 int8**
+//   (offline, 25 ngôn ngữ châu Âu — `OfflineRecognizer` + VAD) và 3 profile
+//   ZIPFORMER-LANG-001 (offline: ZH small int8, RU int8, JA+EN ReazonSpeech).
+//   KHÔNG bịa thêm profile ngôn ngữ nào khi chưa verify tên archive thật
+//   (xem ngày kiểm + lệnh kiểm lại ngay trên từng profile): ngôn ngữ không
+//   có profile phải được báo RÕ, không map mò về profile đầu tiên.
+// - ZIPFORMER-LANG-001: ZH/JA là ngôn ngữ MỚI ngoài Parakeet; RU (61MB) và
+//   EN trong bản JA+EN là NGOẠI LỆ có chủ đích — RU chuyên ưu tiên trước
+//   Parakeet; EN vẫn ưu tiên streaming chuyên dụng, KHÔNG phải phủ thêm
+//   ngôn ngữ châu Âu mới nào.
 // - KHÔNG tự đổi ngôn ngữ nhận diện sau lưng user: chọn EN mà máy chỉ cài VI
 //   thì DỪNG + báo thiếu model (kèm gợi ý fallback để user tự xác nhận),
 //   tuyệt đối không nhận tiếng Anh bằng model tiếng Việt.
@@ -96,11 +102,11 @@ class SherpaAsrProfile {
   bool get isLargeDownload => approxSizeMB >= 300;
 }
 
-/// Danh sách profile ASR được hỗ trợ sẵn (3 profile đã verify).
+/// Danh sách profile ASR được hỗ trợ sẵn (6 profile đã verify).
 ///
-/// URL/size lấy từ docs k2-fsa (`docs/Bangiao/bangiao_sherpa_wp4_live_stt.md`
-/// + trang `offline-transducer/nemo-transducer-models`) — không thêm URL mới
-/// khi chưa verify tên archive.
+/// URL/size lấy từ release asset thật của k2-fsa (`asr-models`) — không thêm
+/// URL mới khi chưa verify tên archive bằng lệnh `gh api` ghi trên từng
+/// profile ZIPFORMER-LANG-001 bên dưới.
 const List<SherpaAsrProfile> kSherpaAsrProfiles = [
   SherpaAsrProfile(
     id: 'asr-vi-30M-int8',
@@ -123,6 +129,63 @@ const List<SherpaAsrProfile> kSherpaAsrProfiles = [
         'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
         'sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2',
     archiveName: 'sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2',
+  ),
+  // ZIPFORMER-LANG-001 — ZH offline (CTC small int8). NGÀY KIỂM 2026-12-09:
+  // asset thật `sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2`
+  // (50.536.402 B ≈ 51MB) trên release `asr-models` của k2-fsa.
+  // Kiểm lại:
+  //   gh api repos/k2-fsa/sherpa-onnx/releases/tags/asr-models \
+  //     -q '.assets[]|"\(.name)|\(.size)"' | grep zipformer
+  SherpaAsrProfile(
+    id: 'asr-zh-small-int8',
+    name: '中文 (Zipformer CTC small int8)',
+    languages: ['zh'],
+    isStreaming: false,
+    approxSizeMB: 51,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2',
+    archiveName: 'sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2',
+  ),
+  // ZIPFORMER-LANG-001 — RU offline (int8). NGÀY KIỂM 2026-12-09: asset thật
+  // `sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2` (60.239.942 B ≈ 61MB)
+  // trên release `asr-models` của k2-fsa. RU vốn nằm trong Parakeet, nhưng
+  // profile chuyên 61MB này thắng Parakeet 670MB cho tiếng Nga nhờ luật
+  // dedicated-first (như EN streaming) — không cài bản này thì máy chỉ có
+  // Parakeet vẫn dùng được RU qua đường đa ngữ cũ.
+  // Kiểm lại:
+  //   gh api repos/k2-fsa/sherpa-onnx/releases/tags/asr-models \
+  //     -q '.assets[]|"\(.name)|\(.size)"' | grep zipformer
+  SherpaAsrProfile(
+    id: 'asr-ru-int8',
+    name: 'Русский (Zipformer int8)',
+    languages: ['ru'],
+    isStreaming: false,
+    approxSizeMB: 61,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2',
+    archiveName: 'sherpa-onnx-zipformer-ru-int8-2025-04-20.tar.bz2',
+  ),
+  // ZIPFORMER-LANG-001 — JA+EN offline (ReazonSpeech). NGÀY KIỂM 2026-12-09:
+  // asset thật `sherpa-onnx-zipformer-ja-en-reazonspeech-2025-01-17.tar.bz2`
+  // (437.969.761 B ≈ 438MB) trên release `asr-models` của k2-fsa.
+  // 438MB ≥ 300MB ⇒ `isLargeDownload` tự bật ⇒ UI hỏi xác nhận trước khi tải
+  // (test gác ngưỡng này ở `asr_model_routing_test.dart`).
+  // Kiểm lại:
+  //   gh api repos/k2-fsa/sherpa-onnx/releases/tags/asr-models \
+  //     -q '.assets[]|"\(.name)|\(.size)"' | grep zipformer
+  SherpaAsrProfile(
+    id: 'asr-ja-en',
+    name: '日本語 + English (Zipformer ReazonSpeech)',
+    languages: ['ja', 'en'],
+    isStreaming: false,
+    approxSizeMB: 438,
+    downloadUrl:
+        'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
+        'sherpa-onnx-zipformer-ja-en-reazonspeech-2025-01-17.tar.bz2',
+    archiveName:
+        'sherpa-onnx-zipformer-ja-en-reazonspeech-2025-01-17.tar.bz2',
   ),
   // PARAKEET-001 — model đa ngữ (25 ngôn ngữ châu Âu) của NVIDIA, export
   // int8 bởi k2-fsa. Offline-only: sherpa-onnx KHÔNG có bản streaming cho
@@ -170,8 +233,9 @@ const List<SherpaAsrProfile> kSherpaAsrProfiles = [
   ),
 ];
 
-/// Tên hiển thị của MỌI ngôn ngữ có model offline (VI/EN + 24 ngôn ngữ còn
-/// lại của Parakeet).
+/// Tên hiển thị của MỌI ngôn ngữ có model offline (VI/EN/ZH/JA + các ngôn
+/// ngữ của Parakeet). Bảng này PHẢI phủ đủ `supportedLanguages` — test
+/// `parakeet_usage_surfaces_test.dart` gác điều đó.
 ///
 /// PARAKEET-002 — trước đây mỗi màn tự giữ danh sách riêng: dropdown của Cabin
 /// chỉ có 12 ngôn ngữ (en/vi/zh/fr/de/ja/ko/th/hi/si/my/pi) nên 22 ngôn ngữ
@@ -180,6 +244,10 @@ const List<SherpaAsrProfile> kSherpaAsrProfiles = [
 const Map<String, String> kAsrLanguageDisplayNames = {
   'vi': 'Tiếng Việt',
   'en': 'English',
+  // ZIPFORMER-LANG-001 — 2 ngôn ngữ mới có profile Zipformer riêng (zh/ja
+  // vốn có sẵn trong dropdown nền của Cabin nhưng chưa có tên ở bảng này).
+  'zh': '中文 (Chinese)',
+  'ja': '日本語 (Japanese)',
   'bg': 'Български (Bulgarian)',
   'hr': 'Hrvatski (Croatian)',
   'cs': 'Čeština (Czech)',

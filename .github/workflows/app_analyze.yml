@@ -1373,6 +1373,11 @@ jobs:
           if [ -f test/m4u_import_003_parakeet_live_test.dart ]; then
             files="$files test/m4u_import_003_parakeet_live_test.dart"
           fi
+          # ZIPFORMER-LANG-001: 3 bundle ngôn ngữ mới + ngưỡng xác nhận 438MB
+          # + khoá ZH (CTC) + hồi quy "RU không bị nhận nhầm Parakeet".
+          if [ -f test/zipformer_download_confirmation_test.dart ]; then
+            files="$files test/zipformer_download_confirmation_test.dart"
+          fi
           flutter test $files > asr_test.log 2>&1
           code=$?
           cat asr_test.log

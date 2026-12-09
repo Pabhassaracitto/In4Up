@@ -60,17 +60,32 @@ void main() {
         reason: 'JA+EN 438MB phải hỏi xác nhận trước khi tải');
   });
 
-  test('resolve RU: dedicated thắng Parakeet, Parakeet là phương án đã cài', () {
-    final selection = AsrModelRouter.resolve(
+  test('resolve RU: fallback model đa ngữ chỉ dùng khi nó ĐÃ CÀI', () {
+    // 1) Chưa cài gì ⇒ gợi ý profile chuyên RU (61MB) để tải.
+    final noneInstalled = AsrModelRouter.resolve(
+      'ru',
+      isInstalled: _installedOnly(const <String>{}),
+    );
+    expect(noneInstalled.profile?.id, 'asr-ru-int8');
+    expect(noneInstalled.isInstalled, isFalse);
+
+    // 2) Parakeet đã cài (có tiếng Nga) ⇒ dùng luôn, không bắt tải thêm 61MB.
+    final parakeetInstalled = AsrModelRouter.resolve(
       'ru',
       isInstalled: _installedOnly({kParakeetProfileId}),
     );
-    expect(selection.profile?.id, 'asr-ru-int8',
-        reason: 'profile chuyên ngôn ngữ phải thắng model đa ngữ');
-    expect(selection.isInstalled, isFalse,
-        reason: 'RU chưa cài nên isInstalled phải false');
-    expect(selection.installedAlternative?.id, kParakeetProfileId,
-        reason: 'máy đã cài Parakeet (có tiếng Nga) nên phải gợi ý được');
+    expect(parakeetInstalled.profile?.id, kParakeetProfileId,
+        reason: 'fallback model đa ngữ ĐÃ CÀI là hành vi có chủ đích của '
+            'resolve(); không được đổi thành lỗi');
+    expect(parakeetInstalled.isInstalled, isTrue);
+
+    // 3) RU chuyên đã cài ⇒ ưu tiên nó (61MB, chính xác hơn cho tiếng Nga).
+    final ruInstalled = AsrModelRouter.resolve(
+      'ru',
+      isInstalled: _installedOnly({'asr-ru-int8'}),
+    );
+    expect(ruInstalled.profile?.id, 'asr-ru-int8');
+    expect(ruInstalled.isInstalled, isTrue);
   });
 
   test('supportedLanguages: 28 ngôn ngữ, GIỮ thứ tự vi rồi en', () {

@@ -106,15 +106,21 @@ void main() {
       }
     });
 
-    test('test cũ đã ensureVisible trước khi tap (sheet cao thêm ~130px)', () {
+    test('test cũ dựng sheet ở khung cao hơn trước khi tìm TextField', () {
       final src = File('test/vocabulary/vocab_quick_save_forms_test.dart')
           .readAsStringSync();
-      // Bài học từ job đỏ vocabulary-form-regressions trên nhánh 2950fe23:
-      // tap thẳng vào ActionChip/FilledButton ngoài viewport ⇒ StateError.
-      expect(RegExp(r'ensureVisible\(chip\)').hasMatch(src), isTrue,
-          reason: 'test lemma chưa ensureVisible(chip)');
-      expect(RegExp(r'ensureVisible\(saveBtn\)').hasMatch(src), isTrue,
-          reason: 'test empty-canonical chưa ensureVisible(saveBtn)');
+      // Bài học từ job đỏ vocabulary-form-regressions (2 lần liên tiếp):
+      //   · lần 1 — tưởng chỉ cần ensureVisible. SAI.
+      //   · nguyên nhân thật — sheet dựng field trong `ListView(children:)`,
+      //     ListView chỉ dựng phần tử TRONG viewport. Picker ảnh 120px chèn
+      //     lên đầu danh sách đẩy TextField ra ngoài ⇒ widget không tồn tại ⇒
+      //     `find.byType(TextField).first` ném StateError.
+      // ⇒ phải nâng surface size. Test này khoá lại để không ai gỡ ra.
+      final matches =
+          RegExp(r'setSurfaceSize\(const Size\(800, 1400\)\)').allMatches(src);
+      expect(matches.length, greaterThanOrEqualTo(2),
+          reason: 'thiếu setSurfaceSize cho cả hai test — ListView sẽ không '
+              'dựng TextField nằm ngoài viewport 800x600');
     });
   });
 }

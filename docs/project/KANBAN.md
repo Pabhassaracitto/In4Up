@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**305 card** — 🔨 **119** đang làm · 📋 **26** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**309 card** — 🔨 **119** đang làm · 📋 **30** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -234,8 +234,12 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (26)
+### 📋 Đề xuất (chưa nhận) (30)
 
+- **TTS-001-VOICE-FOLDER** — VieNeu: mẫu thu âm đọc kỳ + thư mục nhiều mẫu chỉ ra 1 dòng. Owner đã quyết: 1 giọng = 1 thư mục (nhiều mẫu…
+- **AI-001-CHAT-DEPTH** — Chat AI: 3 chế độ trả lời (ngắn/cân bằng/chuyên sâu) + chuyển model trong cùng API trước khi chuyển API. Hiện…
+- **WEB-001-RECENT-SITES** — Web reader: lịch sử web gần đây + chọn web đang mở để thêm vào thư mục có sẵn hoặc tạo thư mục mới. Đã xác…
+- **DICT-002-EUDIC-PARITY** — Từ điển: đối chiếu màu + bố cục với bản gốc Eudic theo 2 ảnh owner gửi (2026-12-09). Chỉ là parity hiển thị…
 - **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
 - **ZIPFORMER-LANG-001** — Zipformer ASR: mở rộng ngôn ngữ — kSherpaAsrProfiles chỉ có 3 profile (VI 30M int8 · EN 20M streaming…
@@ -285,6 +289,10 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| TTS-001-VOICE-FOLDER | VieNeu: mẫu thu âm đọc kỳ + thư mục nhiều mẫu chỉ ra 1 dòng. **Owner đã quyết**: 1 giọng = 1 thư mục (nhiều mẫu CÙNG người nói); thư mục nhiều người nói là SAI vì native ghép mọi `.wav` thành MỘT buffer tham chiếu (trần **8,0 s**, `vieneu_tts.cpp:568`). Luật: cắt lặng từng file → ghép đúng 8 s ưu tiên tiếng nói → chuẩn hoá đỉnh −3 dBFS → từ chối thư mục nhiều người nói. UI: mỗi thư mục con = một giọng, có bảng xem trước, tạo hàng loạt tuần tự. | 📋 proposed — đã có quyết định của owner, chờ thợ nhận (`docs/Bangiao/PROMPT-4-VIEC-2026-12-09.md`) | `AGENT-SYNC.md`, prompt 4 việc |
+| AI-001-CHAT-DEPTH | Chat AI: 3 chế độ trả lời (ngắn/cân bằng/chuyên sâu) + chuyển **model trong cùng API** trước khi chuyển API. Hiện chỉ có `_remoteChatSystemPrompt` "Trả lời ngắn gọn"; failover **theo API** đã có (`maxAttempts`, `resolveProvider(excludeIds)`), failover **theo model trong một API** thì chưa (một `chatModel`, không có danh sách dự phòng). | 📋 proposed — chờ thợ nhận | `AGENT-SYNC.md`, prompt 4 việc |
+| WEB-001-RECENT-SITES | Web reader: lịch sử web gần đây + chọn web đang mở để thêm vào thư mục có sẵn hoặc tạo thư mục mới. Đã xác nhận **không có** mã nguồn lịch sử web nào trong `lib/features/web_reader/`. | 📋 proposed — chờ thợ nhận | `AGENT-SYNC.md`, prompt 4 việc |
+| DICT-002-EUDIC-PARITY | Từ điển: đối chiếu **màu + bố cục** với bản gốc Eudic theo 2 ảnh owner gửi (2026-12-09). Chỉ là parity hiển thị, **không** làm lại renderer. Nền tối của ảnh là theme hệ thống của owner — KHÔNG suy ra "phải làm nền đen". | 📋 proposed — chờ thợ nhận | `AGENT-SYNC.md`, prompt 4 việc |
 | NARROW-OVERFLOW-001 | Khung hẹp 400 dp: shell **tràn ngang 108 px** (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học shell | 📋 proposed — đo được bằng `test/theme/shell_side_rail_layout_test.dart` (test compact); chưa xác định widget nào | Đo 2026-12-05 trong CI `App Analyze` run `47524937180` job `analyze-and-locale-test`; nghi `WorkspaceModeBar` (`menuBreakpoint: 360`) hoặc header Home |
 | WIN-SHELL-001 | Bản Windows/Linux **vỡ bố cục**: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab không thấy gì | ✅ done (release **1.36.1** — build `47526239262` **5/5** 🟢, 5 asset, `Latest`); **chờ nghiệm thu máy Windows** | ảnh owner 2026-12-05 (1.36.0 Windows, cửa sổ 1280×720) · `e64e30db` (PR #273) đưa rail vào `bottomNavigationBar` · có từ **1.35.0** |
 | REL-1.37.0 | Release **1.37.0** (`1.37.0+42`, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows · Streamer Cam PiP · karaoke F9 · Piper tiếng Việt · PSRC-UPDATE-001 | ✅ done (5/5 job 🟢 — build **47605303974**; đủ 5 asset, `Latest`); **chờ nghiệm thu máy thật** | tag `1.37.0` · 25 commit từ `1.36.1` (**7 feat / 0 merge**) |

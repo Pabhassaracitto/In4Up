@@ -21,10 +21,21 @@ void main() {
     await tester.pumpAndSettle();
     final canonical = tester.widget<TextField>(find.byType(TextField).first).controller!;
     expect(canonical.text, 'studied');
-    await tester.tap(find.widgetWithText(ActionChip, 'study'));
+    // VOCAB-IMG-002: sheet cao thêm ~130px (nhãn + picker 120px + spacing) nên
+    // chip lemma và nút Lưu có thể nằm NGOÀI viewport 800x600 của test. Phải
+    // ensureVisible trước khi tap, nếu không hit-test ném StateError
+    // "Bad state: No element" — đây chính là lỗi làm job
+    // vocabulary-form-regressions đỏ trên nhánh 2950fe23.
+    final chip = find.widgetWithText(ActionChip, 'study');
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
     await tester.pump();
     expect(canonical.text, 'study');
-    await tester.tap(find.byType(FilledButton));
+    final saveButton = find.byType(FilledButton);
+    await tester.ensureVisible(saveButton);
+    await tester.pumpAndSettle();
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
     expect(saved?.canonicalText, 'study');
     expect(saved?.example, 'They studied yesterday.');
@@ -44,13 +55,18 @@ void main() {
     final controller = tester.widget<TextField>(canonical).controller!;
     await tester.enterText(canonical, '');
     await tester.pump();
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    final saveBtn = find.byType(FilledButton);
+    await tester.ensureVisible(saveBtn);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(saveBtn).onPressed, isNull);
     final restore = find.text('Keep the selected form as a separate entry');
     await tester.ensureVisible(restore);
     await tester.tap(restore);
     await tester.pump();
     expect(controller.text, 'studied');
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+    await tester.ensureVisible(saveBtn);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(saveBtn).onPressed, isNotNull);
   });
 
   test('new chrome has native translations and English fallback, not Vietnamese', () {

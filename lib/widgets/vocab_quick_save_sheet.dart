@@ -1,6 +1,7 @@
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import '../features/vocab_image/vocab_image_picker.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:provider/provider.dart';
 
@@ -23,6 +24,7 @@ class VocabQuickSaveData {
   final String? canonicalText;
   final VocabularyType type;
   final bool applyTypeToExisting;
+  final String? imageUrl;
 
   const VocabQuickSaveData({
     required this.meaning,
@@ -31,6 +33,7 @@ class VocabQuickSaveData {
     required this.type,
     this.canonicalText,
     this.applyTypeToExisting = false,
+    this.imageUrl,
   });
 }
 
@@ -107,6 +110,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
   late VocabularyType _selectedType;
   bool _typeChanged = false;
   bool _isSuggesting = false;
+  String? _imageUrl;
 
   @override
   void initState() {
@@ -275,6 +279,7 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
         meaning: _meaningCtrl.text.trim(),
         phonetic: _phoneticCtrl.text.trim(),
         example: _exampleCtrl.text.trim(),
+        imageUrl: _imageUrl,
       ),
     );
   }
@@ -358,6 +363,17 @@ class _VocabQuickSaveSheetState extends State<VocabQuickSaveSheet> {
             Expanded(
               child: ListView(
                 children: [
+                  Text(context.uiText('Ảnh ý nghĩa (không bắt buộc)')),
+                  Center(
+                    child: VocabImagePicker(
+                      word: widget.word,
+                      meaning: _meaningCtrl.text,
+                      currentImageUrl: _imageUrl,
+                      onImageChanged: (path) => setState(() => _imageUrl = path),
+                      size: 120,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   LocalExpressionSuggestions(text: widget.word, language: widget.language),
                   Text(context.uiText('Loại mục (gợi ý theo vùng chữ; có thể đổi)')),
                   VocabularyTypeSelector(

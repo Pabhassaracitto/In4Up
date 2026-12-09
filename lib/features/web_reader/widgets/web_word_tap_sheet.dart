@@ -66,6 +66,7 @@ class WebWordTapSheet extends StatelessWidget {
       forceType: details.type,
       applyTypeToExisting: details.applyTypeToExisting,
       forceIndependent: details.type != VocabularyType.word,
+      imageUrl: details.imageUrl,
     );
     final message = context.uiText(added
         ? '📚 Đã thêm "$cleanWord" vào WordList'

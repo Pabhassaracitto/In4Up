@@ -54,6 +54,10 @@ class VocabularyBridge {
   /// Provider đang sống để đăng listener đổi dữ liệu (null khi chưa init).
   static Listenable? get notifier => _instance;
 
+  /// Provider đang sống (null khi chưa init) — dùng khi call site chỉ có
+  /// `bool`/`null` trả về mà vẫn phải ghi tiếp metadata (vd ảnh VOCAB-IMG-002).
+  static VocabularyProvider? get provider => _instance;
+
   /// Thêm từ từ bất kỳ đâu trong app
   static void addWord({
     required String word,

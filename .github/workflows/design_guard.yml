@@ -12,36 +12,48 @@ name: Design guard
 #
 # Lưu ý: chỉ cần python3 — không cần Flutter SDK. Chạy ~2 giây.
 
+# LỖ HỔNG ĐÃ VÁ (2026-12-09) — vì sao `paths` bên dưới rộng hơn vẻ cần thiết
+# ─────────────────────────────────────────────────────────────────────────────
+# Trước bản này, `paths` chỉ có `lib/**` + vài file tool + README. Hệ quả đo được:
+# commit chỉ sửa `docs/**` (vd `e5df7a01` trên `arena/2950fe23-in4up`) sinh ra
+# ĐÚNG 2 check-run — `build` + `build-and-publish` skipped; **không** job nào của
+# workflow này chạy. Nghĩa là cổng 4 (`README stats --check`) không bao giờ chạy
+# cho commit docs, dù chính commit docs là loại hay làm lệch số liệu README/
+# KANBAN. Số liệu lệch có thể lọt vào nhánh cổng mà không ai bắt.
+#
+# Cách vá: mở `paths` cho cả `docs/**`, `test/**`, `tool/**` (mọi thứ có thể làm
+# lệch số liệu README/KANBAN hoặc preview thiết kế) + thêm `workflow_dispatch`
+# để owner chạy tay được bất cứ lúc nào.
+#
+# Giữ nguyên bản chất: đây vẫn là tầng máy móc, không phụ thuộc việc agent có
+# nhớ đọc tài liệu hay không.
+
 on:
   push:
     paths:
       - 'lib/**'
-      - 'test/theme/**'
-      - 'tool/design_lint.py'
-      - 'tool/design_lint_baseline.json'
-      - 'tool/gen_tab_palette.py'
-      - 'tool/gen_design_preview.py'
-      - 'tool/refresh_readme_stats.py'
-      - 'tool/migrate_tab_colors.py'
-      - 'docs/design/**'
-      - 'docs/skills/design-tokens/**'
+      - 'test/**'
+      - 'tool/**'
+      - 'docs/**'
+      - 'assets/**'
+      - 'packages/**'
       - 'README.md'
       - 'README.vi.md'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
       - '.github/workflows/design_guard.yml'
   pull_request:
     paths:
       - 'lib/**'
-      - 'test/theme/**'
-      - 'tool/design_lint.py'
-      - 'tool/design_lint_baseline.json'
-      - 'tool/gen_tab_palette.py'
-      - 'tool/gen_design_preview.py'
-      - 'tool/refresh_readme_stats.py'
-      - 'tool/migrate_tab_colors.py'
-      - 'docs/design/**'
-      - 'docs/skills/design-tokens/**'
+      - 'test/**'
+      - 'tool/**'
+      - 'docs/**'
+      - 'assets/**'
+      - 'packages/**'
       - 'README.md'
       - 'README.vi.md'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
       - '.github/workflows/design_guard.yml'
   workflow_dispatch:
 

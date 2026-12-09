@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:in4up/core/language/localized_material.dart';
 import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
+import '../features/vocab_image/vocab_image_picker.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
 import 'package:provider/provider.dart';
 
@@ -102,6 +103,7 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
   double _enrichProgress = 0;
   List<WebExtractionCandidate> _candidates = const [];
   String? _selectedTopic;
+  String? _imageUrl;
   String _selectedLanguage = 'en';
   late VocabularyType _selectedType;
   bool _typeChanged = false;
@@ -270,6 +272,9 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       context: widget.contextBuilder?.call(widget.text),
     );
     if (saved == null) return;
+    if (_imageUrl != null && _imageUrl!.isNotEmpty) {
+      context.read<VocabularyProvider>().updateImageUrl(saved.id, _imageUrl);
+    }
     _didCommit = true;
     widget.onSaved?.call(1);
     final messenger = ScaffoldMessenger.of(context);
@@ -323,6 +328,9 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
       context: widget.contextBuilder?.call(widget.text),
     );
     if (entry == null) return;
+    if (details.imageUrl != null && details.imageUrl!.isNotEmpty) {
+      context.read<VocabularyProvider>().updateImageUrl(entry.id, details.imageUrl);
+    }
 
     _didCommit = true;
     widget.onSaved?.call(1);
@@ -466,6 +474,16 @@ class _SelectionSaveSheetViewState extends State<SelectionSaveSheetView> {
               ),
             ),
             if (!_batchMode) ...[
+              const SizedBox(height: 8),
+              Text(context.uiText('Ảnh ý nghĩa (không bắt buộc)')),
+              Center(
+                child: VocabImagePicker(
+                  word: widget.text,
+                  currentImageUrl: _imageUrl,
+                  onImageChanged: (path) => setState(() => _imageUrl = path),
+                  size: 120,
+                ),
+              ),
               const SizedBox(height: 4),
               Text(context.uiText('Loại mục (gợi ý theo vùng chữ; có thể đổi)')),
               VocabularyTypeSelector(

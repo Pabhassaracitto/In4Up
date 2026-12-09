@@ -1101,6 +1101,10 @@ class _PdfWordSaveSectionState extends State<PdfWordSaveSection> {
       phoneticSource: details.phonetic.trim().isEmpty ? null : 'user',
       context: _context,
     );
+    // VOCAB-IMG-002: lưu ảnh người dùng chọn trong sheet (xem Cabin).
+    if ((details.imageUrl ?? '').isNotEmpty) {
+      provider.updateImageUrl(entry.id, details.imageUrl);
+    }
     if (details.example.trim().isNotEmpty &&
         (entry.example ?? '').trim().isEmpty) {
       provider.updateWord(entry.id, example: details.example.trim());

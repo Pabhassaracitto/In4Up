@@ -1188,7 +1188,7 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
     );
     if (details == null || !mounted) return;
 
-    vocabProvider.addWithAutoClassify(
+    final savedEntry = vocabProvider.addWithAutoClassify(
       text: widget.word.word,
       canonicalText: details.canonicalText,
       forceType: details.type,
@@ -1201,6 +1201,10 @@ class _SaveToWordlistButtonState extends State<_SaveToWordlistButton> {
           : (ownIpa == null && ipa != null ? 'mdx' : 'user'),
       context: ctx,
     );
+    // VOCAB-IMG-002: lưu ảnh người dùng chọn trong sheet (xem Cabin).
+    if ((details.imageUrl ?? '').isNotEmpty) {
+      vocabProvider.updateImageUrl(savedEntry.id, details.imageUrl);
+    }
 
     tp.saveWord(widget.word);
     widget.onSaved();

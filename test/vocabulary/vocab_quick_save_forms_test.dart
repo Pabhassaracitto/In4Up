@@ -19,13 +19,23 @@ void main() {
     ))));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    // VOCAB-IMG-002 — nguyên nhân THẬT của job đỏ vocabulary-form-regressions
+    // (vá 2026-12-09, lần 2):
+    //
+    // Sheet dựng các field trong `ListView(children: [...])`. ListView chỉ dựng
+    // phần tử NẰM TRONG viewport, nên khi picker ảnh 120px được chèn lên đầu
+    // danh sách, các TextField phía dưới (Dạng gốc / Nghĩa) KHÔNG được dựng ⇒
+    // `find.byType(TextField).first` ném StateError "Bad state: No element".
+    // `ensureVisible` không cứu được vì phần tử chưa tồn tại để cuộn tới.
+    //
+    // Cách đúng: dựng sheet ở khung cao hơn (màn hình thật của điện thoại cao
+    // hơn 600px mặc định của flutter_test) rồi mới thao tác.
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
+
     final canonical = tester.widget<TextField>(find.byType(TextField).first).controller!;
     expect(canonical.text, 'studied');
-    // VOCAB-IMG-002: sheet cao thêm ~130px (nhãn + picker 120px + spacing) nên
-    // chip lemma và nút Lưu có thể nằm NGOÀI viewport 800x600 của test. Phải
-    // ensureVisible trước khi tap, nếu không hit-test ném StateError
-    // "Bad state: No element" — đây chính là lỗi làm job
-    // vocabulary-form-regressions đỏ trên nhánh 2950fe23.
     final chip = find.widgetWithText(ActionChip, 'study');
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
@@ -51,6 +61,9 @@ void main() {
         word: 'studied', phonetic: '/source/', sourceContext: 'They studied.',
       )),
     ));
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
     final canonical = find.byType(TextField).first;
     final controller = tester.widget<TextField>(canonical).controller!;
     await tester.enterText(canonical, '');

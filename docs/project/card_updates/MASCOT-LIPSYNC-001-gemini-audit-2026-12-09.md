@@ -95,7 +95,14 @@ Ngoài phạm vi (không chạm): `lib/ffi/`, SM-2, Evidence, GOP, Rive/3D, ng�
     `knowledge-`, `mlkit-language-`, `around-me-native`, `vocabulary-tools` và các
     shard listen/karaoke/shadowing xanh; analyze chỉ còn 5 kênh `ArticulatoryRig7`
     + `coord.timeline` nullable ở test D6/D7 (đã vá ở `cde4997`/`b49e83a`).
-  - `b49e83a`: cập nhật sau khi run cuối hoàn tất (mục dưới).
+  - `b49e83a` ([48326864077](https://github.com/Pabhassaracitto/In4Up/actions/runs/48326864077))
+    & `00d2626` ([48351162563](https://github.com/Pabhassaracitto/In4Up/actions/runs/48351162563)):
+    `Analyze full app` xanh; `MASCOT-001/002` qua 407/409 (toàn bộ D7 sagittal, D6 mesh/
+    blink/settle, prosody/clock/VI/stage qua). `reason:` trên `00d2626` chỉ đúng 2 gốc:
+    (a) `_collapseSpokenBrandPhrases` trả chính `input` khi `<3` token rồi bị
+    `raws..clear()..addAll(mergedRaws)` xoá trùng tham chiếu ⇒ mọi câu 1–2 từ rỗng;
+    (b) `_latin1Fold` gập `'à'→'a'` biến `'bài'→'bai'` trước cổng chặn VI. Đã vá cả hai
+    + thêm test khoá 1–2 token VI/EN và `bài/mẹ/tòa` vs `café/naïve`.
 
 ## Đỏ đã biết ngoài phạm vi slice
 
@@ -103,10 +110,10 @@ Ngoài phạm vi (không chạm): `lib/ffi/`, SM-2, Evidence, GOP, Rive/3D, ng�
    `a120ff17` / `3a310070` (runs `48305878117`, `48311952659`, `48317267178`) ⇒
    đỏ nền của cổng, không do nhánh này gây ra.
 2. **`Bảng màu & token` / `refresh_readme_stats.py --check`**: số đo tại nhánh:
-   version `1.38.0+43`, arb `26`, `app_en` `656`, lib `1121` file / `472,909` dòng,
+   version `1.38.0+43`, arb `26`, `app_en` `656`, lib `1121` file / `472919` dòng,
    test `570` file, features `31`, ADR `125`, plans `61`, native `7822`, workflows
    `18`, KANBAN `305` (`proposed:26, done:155, doing:119, blocked:5`); README thiếu
-   `**1121**`, `**472,909**`, `**570**`, `**125**`, `**665 files**`. Cổng `251e`
+   `**1121**`, `**472919**`, `**570**`, `**125**`, `**665 files**`. Cổng `251e`
    cần chạy lại `refresh_readme_stats.py` **sau khi hợp nhánh** (số sẽ đổi theo tổng
    file/dòng thực tế sau merge).
 3. **`vocabulary-form-regressions`**: 2 ca `vocab_quick_save_forms_test` ném

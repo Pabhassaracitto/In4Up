@@ -231,6 +231,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
           targetDurationMs: mediaDurationMs,
           speed: 1.0, // positionStream của just_audio chạy theo thời gian nội dung
           includeMediaPadding: true,
+          bilingual: bilingual,
+          speechText: speechCopy,
         );
         if (prosodic.phonemes.isEmpty) return;
         timeline = prosodic.timeline;

@@ -589,7 +589,18 @@ void main() {
         valid = false;
         coord.onStopped();
       });
-      expect(coord.phonemes.length, 3);
+      await tester.pump();
+      final direct =
+          ViSyllablePhonemeMapper.mapSyllable('các', expandGlides: true);
+      final bi = BilingualLipSyncMapper.mapText('các', hintLocale: 'vi-VN');
+      expect(
+        coord.phonemes.length,
+        3,
+        reason: 'active=${coord.isActive} tl=${coord.timeline?.events.length} '
+            'direct=${direct.map((e) => e.viseme).toList()} '
+            'biWords=${bi.words.length} '
+            'biPhones=${bi.phonemes.map((e) => e.viseme).toList()}',
+      );
       expect(coord.phonemes[0].viseme, VisemeId.kk);
       expect(coord.phonemes[2].viseme, VisemeId.kk);
 

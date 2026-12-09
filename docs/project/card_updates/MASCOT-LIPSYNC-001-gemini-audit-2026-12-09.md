@@ -103,6 +103,19 @@ Ngoài phạm vi (không chạm): `lib/ffi/`, SM-2, Evidence, GOP, Rive/3D, ng�
     `raws..clear()..addAll(mergedRaws)` xoá trùng tham chiếu ⇒ mọi câu 1–2 từ rỗng;
     (b) `_latin1Fold` gập `'à'→'a'` biến `'bài'→'bai'` trước cổng chặn VI. Đã vá cả hai
     + thêm test khoá 1–2 token VI/EN và `bài/mẹ/tòa` vs `café/naïve`.
+  - `5bbd430` ([48355725970](https://github.com/Pabhassaracitto/In4Up/actions/runs/48355725970))
+    → `0a57e52` / `89b5005` ([48359491784](https://github.com/Pabhassaracitto/In4Up/actions/runs/48359491784)):
+    `bilingual_articulatory_test` xanh hoàn toàn; MASCOT qua 410/411. Ca scrubber còn lại
+    đã qua cả `currentPhonemeIndex == 2`, `kk · 3/3`, không còn `kk · 1/3` sau khi đặt
+    mốc phần cứng lệch trái theo `kNaturalVisualLeadMs` (+42 ms) trước drift dương của
+    `Stopwatch` thật; lỗi cuối chỉ là `!timersPending` vì `_subFrameTimer` ngoài widget
+    tree chỉ bị hủy trong `addTearDown` (chạy SAU invariant của `testWidgets`) → vá bằng
+    `coord.stop()` + unmount stage ngay cuối thân test.
+  - Đã merge cổng `bbfe36f` tại `caf1d5b`: kế thừa vá thật `IMPORT-MODELS-001`
+    (`3a31007`, `3d67881`, `122ec52`) và `vocab_quick_save_forms_test` (`a748101`);
+    `AGENT-SYNC.md` theo bảng 7 cột mới của cổng (chỉ thêm 1 dòng của nhánh này);
+    PR #339 `MERGEABLE`. Số đo README read-only hậu-merge: lib `1121` / `472,919`,
+    test `571`, ADR `125`, KANBAN `309 {30/155/119/5}` (`HQ-001`).
 
 ## Đỏ đã biết ngoài phạm vi slice
 
@@ -111,9 +124,9 @@ Ngoài phạm vi (không chạm): `lib/ffi/`, SM-2, Evidence, GOP, Rive/3D, ng�
    đỏ nền của cổng, không do nhánh này gây ra.
 2. **`Bảng màu & token` / `refresh_readme_stats.py --check`**: số đo tại nhánh:
    version `1.38.0+43`, arb `26`, `app_en` `656`, lib `1121` file / `472,919` dòng,
-   test `570` file, features `31`, ADR `125`, plans `61`, native `7822`, workflows
+   test `571` file, features `31`, ADR `125`, plans `61`, native `7822`, workflows
    `18`, KANBAN `305` (`proposed:26, done:155, doing:119, blocked:5`); README thiếu
-   `**1121**`, `**472,919**`, `**570**`, `**125**`, `**665 files**`. Cổng `251e`
+   `**1121**`, `**472,919**`, `**571**`, `**125**`, `**665 files**`. Cổng `251e`
    cần chạy lại `refresh_readme_stats.py` **sau khi hợp nhánh** (số sẽ đổi theo tổng
    file/dòng thực tế sau merge).
 3. **`vocabulary-form-regressions`**: 2 ca `vocab_quick_save_forms_test` ném

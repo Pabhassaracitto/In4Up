@@ -226,7 +226,7 @@ class LipSyncClock {
       }
       onChanged?.call();
     });
-    if (_running && _subFrameInterpolation) {
+    if (_running && _subFrameInterpolation && _hasHardwareAnchor) {
       _subFrameStopwatch
         ..stop()
         ..reset()
@@ -236,13 +236,28 @@ class LipSyncClock {
   }
 
   void _ensureSubFrameTimer() {
-    if (_disposed || !_running || !_subFrameInterpolation) return;
+    // Chưa có mốc phần cứng đầu tiên (đang buffer / chờ stream): KHÔNG tạo
+    // Timer định kỳ vô ích — vừa tiết kiệm pin vừa không giữ Timer lúc dispose.
+    if (_disposed ||
+        !_running ||
+        !_subFrameInterpolation ||
+        !_hasHardwareAnchor) {
+      return;
+    }
     if (_subFrameTimer?.isActive ?? false) return;
     _subFrameTimer = Timer.periodic(_subFrameInterval, (_) {
       if (_disposed || !_running) return;
       final valid = _epochValidator;
       if (valid != null && !valid()) {
         stop();
+        return;
+      }
+      // Quá đuôi timeline + trần ngoại suy 240 ms mà stream đã im → ngừng timer
+      // định kỳ cho tới khi có mốc phần cứng mới (không quay vòng vô hạn cuối câu).
+      if (_timeline.durationMs > 0 &&
+          _exactPositionMs >= _timeline.durationMs + 240.0) {
+        _subFrameTimer?.cancel();
+        _subFrameTimer = null;
         return;
       }
       onChanged?.call();
@@ -285,7 +300,9 @@ class LipSyncClock {
   void start() {
     if (_disposed) return;
     _running = true;
-    if (_subFrameInterpolation && _positionSub != null) {
+    if (_subFrameInterpolation &&
+        _positionSub != null &&
+        _hasHardwareAnchor) {
       if (!_subFrameStopwatch.isRunning) {
         _subFrameStopwatch
           ..stop()
@@ -327,7 +344,9 @@ class LipSyncClock {
         interval: interval,
         isEpochStillValid: _epochValidator,
       );
-    } else if (_subFrameInterpolation && _positionSub != null) {
+    } else if (_subFrameInterpolation &&
+        _positionSub != null &&
+        _hasHardwareAnchor) {
       _subFrameStopwatch
         ..stop()
         ..reset()

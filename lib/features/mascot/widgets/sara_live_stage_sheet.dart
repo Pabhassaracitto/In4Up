@@ -19,6 +19,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/surface_tone.dart';
 import '../../tts/tts_service.dart';
 import '../lipsync/domain/articulatory_rig.dart';
+import '../lipsync/domain/viseme_event.dart';
 import '../lipsync/services/phoneme_viseme.dart';
 import '../lipsync/services/tts_lip_sync_coordinator.dart';
 import '../lipsync/widgets/phoneme_scrubber.dart';

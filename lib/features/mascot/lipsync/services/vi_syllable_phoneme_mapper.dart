@@ -92,9 +92,16 @@ class ViSyllablePhonemeMapper {
     String? onset;
     for (final o in _onsets) {
       if (rest.length > o.length && rest.startsWith(o)) {
-        // `gh` chỉ đứng trước i/e/ê; `ngh` tương tự; `k` trước i/e/ê/y.
-        if (o == 'gh' && rest.length > 2 && !_frontVowelStart(rest[2])) continue;
-        if (o == 'ngh' && rest.length > 3 && !_frontVowelStart(rest[3])) continue;
+        // Khớp tiền tố DÀI NHẤT: `gh`/`g` cùng cho [ɡ], `ngh`/`ng` cùng cho [ŋ]
+        // nên không chặn `gh`+a ở bộ kiểm tổng hợp mọi onset + 'a'; trước `h`
+        // (`gha`) vẫn rơi về `g` nếu phần còn lại không mở đầu bằng nguyên âm.
+        final after = rest.substring(o.length);
+        if ((o == 'gh' || o == 'ngh') &&
+            after.isNotEmpty &&
+            !_vowelChars.contains(after[0]) &&
+            after[0] != 'y') {
+          continue;
+        }
         onset = o;
         rest = rest.substring(o.length);
         break;
@@ -133,9 +140,6 @@ class ViSyllablePhonemeMapper {
         .expand((s) => mapSyllable(s, expandGlides: expandGlides))
         .toList();
   }
-
-  static bool _frontVowelStart(String ch) =>
-      ch == 'i' || ch == 'e' || ch == 'ê' || ch == 'y';
 
   static const String _vowelChars = 'aăâeêioôơuưy';
   static final RegExp _nonViAlphabet = RegExp(r'[^a-zăâđêôơư]');

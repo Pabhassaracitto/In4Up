@@ -27,6 +27,10 @@ class PhonemeAnalyzer {
     'ç': 'c', 'ñ': 'n', 'ý': 'y', 'ÿ': 'y',
   };
   static final RegExp _nonAscii = RegExp(r'[^\x00-\x7F]');
+  static final RegExp _unicodeEdgePunct = RegExp(
+    r'''^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$''',
+    unicode: true,
+  );
   static final RegExp _edgeNonWord = RegExp(r"^[^a-z0-9']+|[^a-z0-9']+$");
   static final RegExp _badInner = RegExp(r"[^a-z0-9']");
 
@@ -39,6 +43,12 @@ class PhonemeAnalyzer {
   ///     ngữ định tuyến đúng thay vì chấm/ghép âm tiếng Anh sai.
   static String normalizeEnglishToken(String word) {
     var lower = word.toLowerCase().replaceAll('’', "'").replaceAll('‘', "'");
+    // Gỡ ngoặc/dấu câu BIÊN Unicode trước (`“Don’t!”` → `don't`) để ngoặc cong
+    // không kích hoạt nhầm cổng từ chối phi ASCII dành cho chữ cái tiếng Việt.
+    lower = lower
+        .replaceAll(_unicodeEdgePunct, '')
+        .replaceAll(_edgeNonWord, '');
+    if (lower.isEmpty) return '';
     if (_nonAscii.hasMatch(lower)) {
       final buf = StringBuffer();
       for (final ch in lower.split('')) {

@@ -230,7 +230,7 @@ void main() {
       final da = ViSyllablePhonemeMapper.mapSyllable('da');
       expect(da.first.viseme, VisemeId.ss);
       expect(da.first.ipa, 'z');
-      final daImplosive = ViSyllablePhonemeMapper.mapSyllable('daImplosive');
+      final daImplosive = ViSyllablePhonemeMapper.mapSyllable('đa');
       expect(daImplosive.first.viseme, VisemeId.dd);
       expect(daImplosive.first.ipa, 'ɗ');
       expect(ViSyllablePhonemeMapper.mapSyllable('gia').first.viseme,

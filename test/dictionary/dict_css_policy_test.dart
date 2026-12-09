@@ -176,13 +176,13 @@ void main() {
       final fixed = readableOnDarkSurface(red);
       expect(contrastRatio(fixed, surface), greaterThanOrEqualTo(4.5));
       // Huệ màu phải gần như không đổi: sai lệch < 12 độ.
-      final before = HSLColor.fromColor(red).hue;
-      final after = HSLColor.fromColor(fixed).hue;
+      final before = material.HSLColor.fromColor(red).hue;
+      final after = material.HSLColor.fromColor(fixed).hue;
       final delta = (before - after).abs();
       expect(delta < 12 || delta > 348, isTrue,
           reason: 'huệ màu lệch quá xa: $before -> $after');
       // Và KHÔNG được là xám: saturation phải còn đáng kể.
-      expect(HSLColor.fromColor(fixed).saturation, greaterThan(0.5));
+      expect(material.HSLColor.fromColor(fixed).saturation, greaterThan(0.5));
     });
 
     test('màu đã đủ tương phản được trả về NGUYÊN BẢN', () {

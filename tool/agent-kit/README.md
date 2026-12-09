@@ -27,6 +27,8 @@ khỏi hỏng âm thầm:
 | `ma_viec_guard.py` | Cổng CI: kiểm mã việc khớp giữa prompt ⇄ `AGENT-SYNC` ⇄ `KANBAN` ⇄ commit. `--check` để CI dùng (exit 1 khi sai), không cờ thì in bảng tổng hợp và luôn exit 0. |
 | `test_ma_viec_guard.py` | Tự kiểm cổng: **24 ca phá** (16 ca repo + 8 ca danh tính PR). Phải chạy **trước** cổng trong CI. |
 | `don_nhanh.py` | Liệt kê (mặc định, an toàn) / xoá (`--xoa`) nhánh con đã hấp thụ. |
+| `hop_thu.py` | Hộp thư đa agent: kiểm một THƯ cấp việc trước khi giao, đánh dấu nhận, xuất thẻ dán Notion. Chặn hai agent nhận trùng một việc. |
+| `test_hop_thu.py` | Tự kiểm hộp thư: **19 ca phá**. |
 | `skills/SKILL.md` | Giao thức cổng nhiều agent: 4 cổng, cách nghiệm thu, cách gỡ khi kẹt. |
 | `workflows/pr_identity.yml` | Kiểm danh tính PR (xem mục dưới). Bản chạy thật của In4Up nằm ở `.github/workflows/pr_identity.yml`. |
 
@@ -111,6 +113,32 @@ Câu khai chấp nhận cả `—`, `–`, `-` và có/không có backtick:
 - Chưa có cổng chặn **file nam châm** (README, AGENT-SYNC, KANBAN do cổng sở hữu).
   PR #340 của một agent khác đang sửa `README.md` + `app_analyze.yml` mà không cổng
   nào đỏ — muốn chặn thì phải viết thêm.
+
+## Hộp thư đa agent — dùng khi owner không muốn copy-paste chỉ dẫn
+
+Vấn đề: mỗi agent mới phải được dán chỉ dẫn. Owner không muốn làm việc đó.
+Giải pháp: chỉ dẫn nằm trong **THƯ**; agent mới đọc thư và tự nhận.
+
+**Nhưng dấu "đã nhận" KHÔNG được nằm trên Notion.** Hai agent mở cùng lúc sẽ nhận
+trùng, và Notion thành sổ trạng thái thứ hai. Vì vậy:
+
+| | Ở đâu | Ai đọc |
+|---|---|---|
+| Nội dung thư | Notion | người + agent, trên điện thoại |
+| **Đã nhận hay chưa** | **`KANBAN.md` (thẻ 📋 → 🔨) + `AGENT-SYNC.md`** | **cổng CI** |
+
+Thư cấp việc chỉ cần đúng **một** dòng máy đọc được:
+
+```
+> CẤP NHÁNH: `READ-FOCUS-003` → `arena/ab12cd34-in4up`
+```
+
+Quy trình 3 bước cho agent nhận việc: `--kiem-thu` (thư phải hết ĐỎ) →
+`--nhan <MÃ>` (đọc `KANBAN.md` thật, in ra 3 việc phải làm) → mở nhánh + commit
+đầu mang tiền tố mã. Bước 2 in rõ cả dòng `AGENT-SYNC.md` cần chép.
+
+Cổng từ chối cấp việc khi: mã không có trong KANBAN · mã đang 🔨/✅/🚫 · một thư
+cấp 2 việc · nhánh còn để mẫu `{session-id}` · mã sai dạng.
 
 ## Phiên bản
 

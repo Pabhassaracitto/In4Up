@@ -60,6 +60,14 @@
   `THƯ <số> — <bên gửi> → <bên nhận>: <việc> (<ngày>)`, thư mới nhất ở trên;
   **không sửa thư của bên khác** (viết thư mới nói chỗ sai); mỗi khẳng định kỹ
   thuật phải kèm hash commit / tên bước CI / exit code. Thiếu mốc = chưa xong.
+- **Nhận việc qua THƯ, không qua copy-paste** (owner 2026-12-10). Việc mới được
+  cấp bằng một THƯ trong hộp thư Notion, trong thư có đúng một dòng máy đọc được:
+  `> CẤP VIỆC: `<MÃ VIỆC>``. Agent mới xưng danh bằng mã đó rồi chạy
+  `python3 tool/hop_thu.py --kiem-thu --tep <thư>` (phải hết ĐỎ) →
+  `python3 tool/hop_thu.py --nhan <MÃ> --nhanh arena/<session-id>-in4up`.
+  **"Đã nhận" KHÔNG nằm trên Notion** — nó là thẻ KANBAN 📋→🔨 + một dòng trong
+  `AGENT-SYNC.md`. Chưa đổi hai chỗ đó thì CHƯA được coi là nhận, dù đã đọc thư.
+  Cổng từ chối cấp khi mã đang 🔨/✅/🚫 hoặc không có thẻ trong KANBAN.
 - **Gói cổng dùng chung:** `tool/agent-kit/` (VERSION + README). Dự án khác
   `git sparse-checkout set tool/agent-kit`. Sửa cổng thật thì **phải chép sang
   kit**, không thì CI đỏ ở bước "Bản sao agent-kit khớp bản thật". Bản trong kit

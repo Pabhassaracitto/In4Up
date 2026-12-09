@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**309 card** — 🔨 **118** đang làm · 📋 **30** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**313 card** — 🔨 **118** đang làm · 📋 **33** đề xuất (chưa nhận) · 🚫 **6** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -233,8 +233,11 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (30)
+### 📋 Đề xuất (chưa nhận) (33)
 
+- **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
+- **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
+- **READ-COLOR-004** — Đọc — tô màu loại từ/mức khó chưa thẩm mỹ: mỗi từ một AnimatedContainer nền alpha 0.12 + padding riêng + bo…
 - **TTS-001-VOICE-FOLDER** — VieNeu: mẫu thu âm đọc kỳ + thư mục nhiều mẫu chỉ ra 1 dòng. Owner đã quyết: 1 giọng = 1 thư mục (nhiều mẫu…
 - **AI-001-CHAT-DEPTH** — Chat AI: 3 chế độ trả lời (ngắn/cân bằng/chuyên sâu) + chuyển model trong cùng API trước khi chuyển API. Hiện…
 - **WEB-001-RECENT-SITES** — Web reader: lịch sử web gần đây + chọn web đang mở để thêm vào thư mục có sẵn hoặc tạo thư mục mới. Đã xác…
@@ -266,8 +269,9 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **PRON-003** — Hàng "Phát âm" cho các mặt còn lại: Vườn nhớ · PDF Reader · Web Reader · YouTube panel · sheet từ điển…
 - **PRON-005** — Nguồn "audio từ điển offline" trong hàng Phát âm — nối DictEntry.audioPath đang bị bỏ quên (nay có dữ liệu…
 
-### 🚫 Nghẽn (5)
+### 🚫 Nghẽn (6)
 
+- **READ-HORIZ-001** — Đọc — có nên thêm đọc theo chiều ngang? Ba phương án: (a) phân trang ngang, (b) chữ chạy ngang thật, (c) lật…
 - **I18N-GEN-001** — tool/generate_legacy_ui_fallbacks.py hỏng sẵn trên 251e: báo "1066 reviewed overrides no longer match…
 - **PR-1** — PR #6 (knowledge-work) chờ chiến lược lineage
 - **CI-LINUX-01** — Fix job Linux của build_final_complete.yml
@@ -288,6 +292,10 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| READ-FOCUS-003 | **Đọc** — chế độ một dòng chưa tập trung: `singleLineMode` chỉ **tắt auto-scroll** (`read_auto_scroll_policy.dart:28`), không đổi cỡ chữ/bố cục; dòng hiện tại chỉ được đánh dấu nền alpha 0.08 (`text_line_widget.dart:252-270`). Nút chuyển câu ở trên gây bất lợi trên tablet. Cần: dòng hiện tại ≥1.6× + làm mờ dòng khác + dải nút câu ở 1/3 dưới (≥48 dp) hoặc vuốt dọc | 📋 proposed — có prompt `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md` | `AGENT-SYNC.md`, prompt 4 việc Đọc |
+| READ-RESUME-002 | **Đọc** — hộp thoại «Tiếp tục phát?» chặn **mỗi lần** bấm phát khi có mốc (`smart_playback_bar.dart:135-152`, `AlertDialog` giữa màn hình), làm giảm nhịp nghe. Đổi sang phát tiếp + SnackBar «Từ đầu»; thêm cài đặt «Hỏi lại» (mặc định tắt); mốc quá cũ thì phát từ đầu | 📋 proposed — cùng file prompt | `AGENT-SYNC.md`, prompt 4 việc Đọc |
+| READ-COLOR-004 | **Đọc** — tô màu loại từ/mức khó chưa thẩm mỹ: mỗi từ một `AnimatedContainer` nền alpha **0.12** + padding riêng + bo góc **4** (lệch bo góc **12** của dòng) + **4** tín hiệu viền chồng (`colored_text_widget.dart:594-624`). Phải **giữ cuộn trang** (owner xác nhận đang tốt) | 📋 proposed — cùng file prompt | `AGENT-SYNC.md`, prompt 4 việc Đọc |
+| READ-HORIZ-001 | **Đọc** — có nên thêm đọc theo chiều ngang? Ba phương án: (a) phân trang ngang, (b) chữ chạy ngang thật, (c) lật ngang chỉ ở chế độ một dòng. **Chỉ khảo sát + đề xuất, KHÔNG code** tới khi owner chốt | 🚫 blocked — chờ owner chốt phạm vi | `AGENT-SYNC.md`, prompt 4 việc Đọc |
 | TTS-001-VOICE-FOLDER | VieNeu: mẫu thu âm đọc kỳ + thư mục nhiều mẫu chỉ ra 1 dòng. **Owner đã quyết**: 1 giọng = 1 thư mục (nhiều mẫu CÙNG người nói); thư mục nhiều người nói là SAI vì native ghép mọi `.wav` thành MỘT buffer tham chiếu (trần **8,0 s**, `vieneu_tts.cpp:568`). Luật: cắt lặng từng file → ghép đúng 8 s ưu tiên tiếng nói → chuẩn hoá đỉnh −3 dBFS → từ chối thư mục nhiều người nói. UI: mỗi thư mục con = một giọng, có bảng xem trước, tạo hàng loạt tuần tự. | 📋 proposed — đã có quyết định của owner, chờ thợ nhận (`docs/Bangiao/PROMPT-4-VIEC-2026-12-09.md`) | `AGENT-SYNC.md`, prompt 4 việc |
 | AI-001-CHAT-DEPTH | Chat AI: 3 chế độ trả lời (ngắn/cân bằng/chuyên sâu) + chuyển **model trong cùng API** trước khi chuyển API. Hiện chỉ có `_remoteChatSystemPrompt` "Trả lời ngắn gọn"; failover **theo API** đã có (`maxAttempts`, `resolveProvider(excludeIds)`), failover **theo model trong một API** thì chưa (một `chatModel`, không có danh sách dự phòng). | 📋 proposed — chờ thợ nhận | `AGENT-SYNC.md`, prompt 4 việc |
 | WEB-001-RECENT-SITES | Web reader: lịch sử web gần đây + chọn web đang mở để thêm vào thư mục có sẵn hoặc tạo thư mục mới. Đã xác nhận **không có** mã nguồn lịch sử web nào trong `lib/features/web_reader/`. | 📋 proposed — chờ thợ nhận | `AGENT-SYNC.md`, prompt 4 việc |

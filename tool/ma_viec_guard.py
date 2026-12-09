@@ -58,7 +58,16 @@ VALID_AREAS = {
     "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U",
 }
 
-CODE_RE = re.compile(r"\b([A-Z][A-Z0-9]{1,9})-(\d{2,4})-([A-Z0-9][A-Z0-9-]*[A-Z0-9])\b")
+# Hai dạng mã việc ĐỀU hợp lệ trong repo này (đã có sẵn cả hai từ trước):
+#   (1) <VÙNG>-<SỐ>-<VIỆC>   vd TTS-001-VOICE-FOLDER   ← dạng giao thức mới
+#   (2) <VÙNG>-<CHỮ>-<SỐ>    vd NARROW-OVERFLOW-001, MLKIT-LANG-001, ORCH-001
+# Dạng (2) từng làm cổng "mù": mã hợp lệ bị bỏ qua im lặng, tức cổng báo "0 lỗi"
+# trong khi nó KHÔNG HỀ KIỂM 4 mã đó. Đây là đúng kiểu "cổng giả" mà skill
+# multi-agent-gate-protocol cảnh báo.
+CODE_RE = re.compile(
+    r"\b([A-Z][A-Z0-9]{1,9})-(\d{2,4})-([A-Z0-9][A-Z0-9-]*[A-Z0-9])\b"
+    r"|\b([A-Z][A-Z0-9]{1,9})-([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*)-(\d{2,4})\b"
+)
 
 # Mã KHÔNG phải mã việc: ADR/PLAN là số hiệu tài liệu, PR là số pull request.
 IGNORED_PREFIXES = {"ADR", "PLAN", "PR"}
@@ -83,11 +92,36 @@ class Finding:
 
 
 def is_valid_code(code: str) -> bool:
-    """Mã đúng dạng `<VÙNG>-<SỐ>-<VIỆC>` với VÙNG nằm trong danh sách cho phép."""
+    """Mã đúng một trong hai dạng, với VÙNG nằm trong danh sách cho phép."""
     match = CODE_RE.fullmatch(code)
     if not match:
         return False
-    return match.group(1) in VALID_AREAS
+    area = match.group(1) or match.group(4)
+    return area in VALID_AREAS
+
+
+def code_area(code: str) -> str:
+    match = CODE_RE.fullmatch(code)
+    if not match:
+        return ""
+    return match.group(1) or match.group(4)
+
+
+def normalize_codes(text: str) -> list[str]:
+    """Rút mọi mã việc trong một chuỗi, chuẩn hoá về `<VÙNG>-...`."""
+    out: list[str] = []
+    for m in CODE_RE.finditer(text):
+        code = m.group(0).strip()
+        # Regex mới có thể khớp chuỗi rác kiểu "--" (vùng rỗng). Bỏ mọi mã
+        # không có chữ/số thật ở vùng.
+        if not code or not re.search(r"[A-Z]", code.split("-")[0] or ""):
+            continue
+        if code_area(code) in IGNORED_PREFIXES:
+            continue
+        if not is_valid_code(code):
+            continue
+        out.append(code)
+    return out
 
 
 def first_cell(row: str) -> str:
@@ -187,10 +221,7 @@ def collect_agent_sync_rows(findings: list[Finding]) -> dict[str, list[int]]:
         cell = first_cell(line)
         if not cell or cell.startswith("—") or cell.startswith("-"):
             continue  # dòng cũ chưa có mã, đã đánh dấu bằng "—"
-        for code in CODE_RE.findall(cell):
-            full = f"{code[0]}-{code[1]}-{code[2]}"
-            if code[0] in IGNORED_PREFIXES or not is_valid_code(full):
-                continue
+        for full in normalize_codes(cell):
             rows.setdefault(full, []).append(lineno)
     return rows
 
@@ -205,11 +236,7 @@ def collect_kanban_codes(findings: list[Finding]) -> set[str]:
         if not line.lstrip().startswith("|"):
             continue
         cell = first_cell(line)
-        for match in CODE_RE.findall(cell):
-            full = f"{match[0]}-{match[1]}-{match[2]}"
-            if match[0] in IGNORED_PREFIXES or not is_valid_code(full):
-                continue
-            codes.add(full)
+        codes.update(normalize_codes(cell))
     return codes
 
 
@@ -312,9 +339,12 @@ def run(check_only: bool, verbose: bool) -> int:
         if not line.lstrip().startswith("|"):
             continue
         cell = first_cell(line)
-        for match in CODE_RE.findall(cell):
-            full = f"{match[0]}-{match[1]}-{match[2]}"
-            if match[0] in IGNORED_PREFIXES:
+        for m in CODE_RE.finditer(cell):
+            full = m.group(0).strip()
+            if not full or not re.search(r"[A-Z]", full.split("-")[0] or ""):
+                continue            # "--" hoặc rỗng: không phải mã
+            area = m.group(1) or m.group(4) or ""
+            if area in IGNORED_PREFIXES:
                 continue
             if not is_valid_code(full):
                 findings.append(
@@ -322,7 +352,7 @@ def run(check_only: bool, verbose: bool) -> int:
                         RED,
                         "MÃ SAI DẠNG",
                         f"AGENT-SYNC.md:{lineno}",
-                        f"`{full}` — vùng `{match[0]}` không có trong VALID_AREAS; thêm vùng phải sửa chính cổng này",
+                        f"`{full}` — vùng `{area}` không có trong VALID_AREAS; thêm vùng phải sửa chính cổng này",
                     )
                 )
 

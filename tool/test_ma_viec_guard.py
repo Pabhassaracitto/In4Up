@@ -150,6 +150,48 @@ def _(root: Path):
     return {}
 
 
+# ── Dạng mã (2): <VÙNG>-<CHỮ>-<SỐ> ─────────────────────────────────────────
+# Cổng từng "mù" với dạng này: nó bỏ qua im lặng, báo "0 lỗi" trong khi KHÔNG
+# kiểm gì. Bốn ca dưới khoá lại để không tái phát.
+
+PROMPT_DASH = """# READ-FOCUS-003 — việc thử
+
+**Mã việc:** `READ-FOCUS-003`
+
+> **EM NHẬN `READ-FOCUS-003` — nhánh `{TEN_NHANH}`**
+
+Nội dung.
+"""
+
+
+@case("dạng 2 (READ-FOCUS-003) hợp lệ ⇒ XANH", 0)
+def _(root: Path):
+    build(root, sync=HEADER + row("READ-FOCUS-003"), prompt=PROMPT_DASH)
+    return {}
+
+
+@case("dạng 2: thiếu câu xưng danh vẫn phải ĐỎ (không được 'mù')", 1)
+def _(root: Path):
+    build(root, sync=HEADER + row("READ-FOCUS-003"),
+          prompt=PROMPT_DASH.replace("EM NHẬN", "EM NHAN"))
+    return {}
+
+
+@case("dạng 2: khai lệch số vẫn phải ĐỎ", 1)
+def _(root: Path):
+    build(root, sync=HEADER + row("READ-FOCUS-003"),
+          prompt=PROMPT_DASH.replace("**Mã việc:** `READ-FOCUS-003`",
+                                     "**Mã việc:** `READ-FOCUS-004`"))
+    return {}
+
+
+@case("ô '—' (chưa có mã) KHÔNG bị coi là mã sai dạng ⇒ XANH", 0)
+def _(root: Path):
+    build(root, sync=HEADER + "| — | `arena/x-in4up` | việc cũ | ✅ | — | — | — |\n"
+          + row("TTS-001-VOICE-FOLDER"))
+    return {}
+
+
 def main() -> int:
     failures = 0
     print(f"Tự kiểm cổng KHỚP LỆNH — {len(CASES)} ca\n")

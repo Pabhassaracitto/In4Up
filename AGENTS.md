@@ -5,6 +5,9 @@
 
 ## Skills (tải trước khi làm việc liên quan)
 
+- **`docs/skills/aesthetic-consolidation/SKILL.md`** — bắt buộc đọc trước khi
+  THÊM hoặc GỘP thành phần giao diện: tối giản nhưng mạnh mẽ, mỗi thay đổi phải
+  trả lời "bỏ cái gì đi", vùng chạm ≥48 dp, một màn hình một màu nhấn.
 - **`docs/skills/multi-agent-gate-protocol/SKILL.md`** — **bắt buộc đọc nếu bạn là cổng**
   hoặc nếu có >1 agent cùng làm repo này: mã việc, cổng giữ file nóng, xưng danh,
   6 phép kiểm máy, nghiệm thu = hấp thụ thật, dọn nhánh theo tiêu chí.

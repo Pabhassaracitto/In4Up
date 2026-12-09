@@ -110,10 +110,10 @@ Ngoài phạm vi (không chạm): `lib/ffi/`, SM-2, Evidence, GOP, Rive/3D, ng�
    `a120ff17` / `3a310070` (runs `48305878117`, `48311952659`, `48317267178`) ⇒
    đỏ nền của cổng, không do nhánh này gây ra.
 2. **`Bảng màu & token` / `refresh_readme_stats.py --check`**: số đo tại nhánh:
-   version `1.38.0+43`, arb `26`, `app_en` `656`, lib `1121` file / `472919` dòng,
+   version `1.38.0+43`, arb `26`, `app_en` `656`, lib `1121` file / `472,919` dòng,
    test `570` file, features `31`, ADR `125`, plans `61`, native `7822`, workflows
    `18`, KANBAN `305` (`proposed:26, done:155, doing:119, blocked:5`); README thiếu
-   `**1121**`, `**472919**`, `**570**`, `**125**`, `**665 files**`. Cổng `251e`
+   `**1121**`, `**472,919**`, `**570**`, `**125**`, `**665 files**`. Cổng `251e`
    cần chạy lại `refresh_readme_stats.py` **sau khi hợp nhánh** (số sẽ đổi theo tổng
    file/dòng thực tế sau merge).
 3. **`vocabulary-form-regressions`**: 2 ca `vocab_quick_save_forms_test` ném

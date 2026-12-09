@@ -28,7 +28,14 @@ void main() {
     expect(style.fontStyle, material.FontStyle.italic);
     expect(style.decoration, material.TextDecoration.underline);
     expect(style.color, isNotNull);
-    expect(style.color!.computeLuminance(), greaterThanOrEqualTo(0.35));
+    // DICT-CONTRAST-001 — trước đây chỉ khẳng định luminance >= 0.35, một
+    // ngưỡng KHÔNG liên quan tới tương phản thật (0.36 vẫn chìm trên nền
+    // #10151c). Nay khẳng định đúng thứ người dùng cần: tỉ lệ tương phản
+    // WCAG so với nền thật của khung bản gốc.
+    expect(
+      contrastRatio(style.color!, const material.Color(0xFF10151C)),
+      greaterThanOrEqualTo(4.5),
+    );
     expect(style.backgroundColor, isNull);
     final text = dictionaryTextSpans('<span class="word">hello</span>', css: css);
     expect((text.children!.single as material.TextSpan).style!.fontWeight, material.FontWeight.bold);
@@ -147,5 +154,73 @@ void main() {
     expect(find.text('bold'), findsNothing);
     await tester.pumpWidget(const material.SizedBox.shrink());
     revision.dispose();
+  });
+
+  // ── DICT-CONTRAST-001 ────────────────────────────────────────────────
+  // Lỗi người dùng thấy: từ điển Longman/Oxford có màu chữ khó nhìn trên
+  // nền tối. Nguyên nhân cũ: `_readableOnDark` chỉ kiểm luminance >= 0.35
+  // rồi pha trắng 55% ⇒ màu tối chìm, màu có sắc thì bạc thành xám.
+  group('DICT-CONTRAST-001 — màu chữ phải đủ tương phản và giữ huệ màu', () {
+    const surface = material.Color(0xFF10151C);
+
+    test('chữ đen tuyệt đối không còn chìm vào nền tối', () {
+      const black = material.Color(0xFF000000);
+      // Chứng minh đây là lỗi thật trước khi sửa:
+      expect(contrastRatio(black, surface), lessThan(4.5));
+      final fixed = readableOnDarkSurface(black);
+      expect(contrastRatio(fixed, surface), greaterThanOrEqualTo(4.5));
+    });
+
+    test('màu đỏ GIỮ được sắc đỏ (không bạc thành xám)', () {
+      const red = material.Color(0xFFCC0000);
+      final fixed = readableOnDarkSurface(red);
+      expect(contrastRatio(fixed, surface), greaterThanOrEqualTo(4.5));
+      // Huệ màu phải gần như không đổi: sai lệch < 12 độ.
+      final before = HSLColor.fromColor(red).hue;
+      final after = HSLColor.fromColor(fixed).hue;
+      final delta = (before - after).abs();
+      expect(delta < 12 || delta > 348, isTrue,
+          reason: 'huệ màu lệch quá xa: $before -> $after');
+      // Và KHÔNG được là xám: saturation phải còn đáng kể.
+      expect(HSLColor.fromColor(fixed).saturation, greaterThan(0.5));
+    });
+
+    test('màu đã đủ tương phản được trả về NGUYÊN BẢN', () {
+      const good = material.Color(0xFFE8EEF5);
+      final fixed = readableOnDarkSurface(good);
+      expect(fixed, good);
+    });
+
+    test('màu xám trung bình cũng được nâng tới ngưỡng', () {
+      const grey = material.Color(0xFF777777);
+      expect(contrastRatio(grey, surface), lessThan(4.5));
+      final fixed = readableOnDarkSurface(grey);
+      expect(contrastRatio(fixed, surface), greaterThanOrEqualTo(4.5));
+    });
+
+    test('mọi màu đều đạt ngưỡng — không có nhánh "không sửa được"', () {
+      // Quét một lưới màu rộng: đen, xám, các màu bão hoà và màu sáng.
+      const samples = <int>[
+        0xFF000000, 0xFF111111, 0xFF333333, 0xFF555555, 0xFF777777,
+        0xFF999999, 0xFFCC0000, 0xFF003366, 0xFF006600, 0xFF6600CC,
+        0xFF8B4513, 0xFF2F4F4F, 0xFFFFCC00, 0xFFE8EEF5, 0xFFFFFFFF,
+      ];
+      for (final argb in samples) {
+        final fixed = readableOnDarkSurface(material.Color(argb));
+        expect(contrastRatio(fixed, surface), greaterThanOrEqualTo(4.5),
+            reason: 'màu 0x${argb.toRadixString(16)} vẫn chưa đủ tương phản');
+      }
+    });
+
+    test('CSS color của từ điển đi qua đúng hàm mới', () {
+      final css = DictCssPolicy.parse(['span {color:#000000}']);
+      final element = html
+          .parseFragment('<span>hello</span>')
+          .children
+          .single;
+      final style = css.styleFor(element);
+      expect(style.color, isNotNull);
+      expect(contrastRatio(style.color!, surface), greaterThanOrEqualTo(4.5));
+    });
   });
 }

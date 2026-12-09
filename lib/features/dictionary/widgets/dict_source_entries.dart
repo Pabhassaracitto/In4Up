@@ -168,6 +168,15 @@ class _DictSourceEntriesState extends State<DictSourceEntries> {
             fontWeight: FontWeight.w700,
           ),
         ),
+        // DICT-CONTRAST-001 — chip chọn "Bản gốc" NGAY DƯỚI tiêu đề.
+        //
+        // Vì sao: nút mở bản gốc đã có trong từng ExpansionTile (luôn hiện
+        // kể cả khi thu gọn), NHƯNG khối này nằm trên cùng sheet và có thể
+        // dài tới 8 từ điển ⇒ nút quan trọng nhất bị đẩy xuống dưới, người
+        // dùng phải kéo mới chọn được. Chip ở đây là đường tắt một chạm.
+        //
+        // Chỉ hiện từ điển HỖ TRỢ bản gốc và ĐANG CÓ entry cho từ này.
+        if (DictSourceOriginal.supported) _originalChips(context, names),
         const SizedBox(height: 4),
         Text(
           context.uiText('Ảnh, âm thanh MDD và kiểu chữ CSS thử nghiệm.'),
@@ -176,6 +185,54 @@ class _DictSourceEntriesState extends State<DictSourceEntries> {
         for (final entry in widget.entries)
           _entryTile(context, entry, names, viewModes),
       ],
+    );
+  }
+
+  /// Hàng chip mở thẳng "bản gốc" của từng từ điển đang có entry.
+  ///
+  /// Cuộn ngang để không tràn ở khung 320 dp. Bấm 1 lần là mở trang bản gốc
+  /// của đúng từ điển đó (không phải chọn trong danh sách dài bên dưới).
+  Widget _originalChips(BuildContext context, Map<String, String> names) {
+    // Giữ thứ tự xuất hiện của entries, mỗi từ điển một chip.
+    final seen = <String>{};
+    final dictIds = <String>[];
+    for (final entry in widget.entries) {
+      if (seen.add(entry.dictId)) dictIds.add(entry.dictId);
+    }
+    if (dictIds.isEmpty) return const material.SizedBox.shrink();
+    return material.Padding(
+      padding: const material.EdgeInsets.only(top: 8),
+      child: material.SingleChildScrollView(
+        scrollDirection: material.Axis.horizontal,
+        child: material.Row(
+          children: <material.Widget>[
+            for (final dictId in dictIds)
+              material.Padding(
+                padding: const material.EdgeInsets.only(right: 8),
+                child: material.ActionChip(
+                  avatar:
+                      const material.Icon(material.Icons.open_in_full, size: 16),
+                  label: Text(names[dictId] ?? dictId),
+                  tooltip: context.uiText('Mở bản gốc (CSS đầy đủ)'),
+                  onPressed: () {
+                    // Mở entry ĐẦU TIÊN của từ điển này cho từ đang tra.
+                    final entry = widget.entries.firstWhere(
+                      (candidate) => candidate.dictId == dictId,
+                    );
+                    material.Navigator.of(context).push(
+                      material.MaterialPageRoute<void>(
+                        builder: (_) => DictSourceOriginalPage(
+                          entry: entry,
+                          dictionaryName: names[dictId] ?? dictId,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 

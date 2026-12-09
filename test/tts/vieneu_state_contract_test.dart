@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/vieneu_l6_checks.dart';
 import 'support/vieneu_v132_checks.dart';
+import 'support/vieneu_voice_folder_checks.dart';
 
 String _read(String path) => File(path).readAsStringSync();
 
@@ -85,6 +86,8 @@ void main() {
 
   // BETA-1.29.0 · lane L6 — PSRC-214…218 (máy bắt của bốn issue còn lại).
   registerVieneuL6Checks();
+  // TTS-001-VOICE-FOLDER — chuẩn hoá mẫu WAV, quét thư mục tạo nhiều giọng & UI/i18n.
+  registerVieneuVoiceFolderChecks();
 
   group('worker protocol — PSRC-183/184', () {
     final core = _codeOnly(_read('packages/in4up_stt/lib/tts/vieneu_tts_core.dart'));

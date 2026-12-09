@@ -40,6 +40,15 @@ on:
       - '.github/workflows/app_analyze.yml'
       - '.github/workflows/build.yml'
       - '.github/workflows/build_final_complete.yml'
+      # KHỚP LỆNH — cổng mã việc (tool/ma_viec_guard.py) chạy trong job này,
+      # nên job PHẢI khởi động khi đổi chính docs/** (AGENT-SYNC, prompt,
+      # KANBAN). Thiếu 4 dòng này thì thợ sửa tài liệu xong cổng không chạy
+      # và cổng thành đồ trang trí — đúng lỗi đã ghi ở mục 6 của
+      # docs/project/MA-VIEC-KHOP-LENH.md.
+      - 'docs/project/AGENT-SYNC.md'
+      - 'docs/project/KANBAN.md'
+      - 'docs/Bangiao/PROMPT-*.md'
+      - 'tool/ma_viec_guard.py'
   pull_request:
     paths:
       - 'lib/**'
@@ -60,6 +69,15 @@ on:
       - '.github/workflows/app_analyze.yml'
       - '.github/workflows/build.yml'
       - '.github/workflows/build_final_complete.yml'
+      # KHỚP LỆNH — cổng mã việc (tool/ma_viec_guard.py) chạy trong job này,
+      # nên job PHẢI khởi động khi đổi chính docs/** (AGENT-SYNC, prompt,
+      # KANBAN). Thiếu 4 dòng này thì thợ sửa tài liệu xong cổng không chạy
+      # và cổng thành đồ trang trí — đúng lỗi đã ghi ở mục 6 của
+      # docs/project/MA-VIEC-KHOP-LENH.md.
+      - 'docs/project/AGENT-SYNC.md'
+      - 'docs/project/KANBAN.md'
+      - 'docs/Bangiao/PROMPT-*.md'
+      - 'tool/ma_viec_guard.py'
   workflow_dispatch:
 
 jobs:
@@ -68,6 +86,17 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+
+      # KHỚP LỆNH (ADR mục 6 của docs/project/MA-VIEC-KHOP-LENH.md) — máy kiểm
+      # mã việc: trùng mã trong AGENT-SYNC, prompt khai báo lệch, prompt thiếu
+      # câu xưng danh `EM NHẬN`, mã sai dạng vùng. Thuần Python, ~1 giây, không
+      # cần Flutter ⇒ đứng ngay sau checkout để đỏ trước khi tốn 25 phút analyze.
+      #
+      # Vì sao đặt ở ĐÂY chứ không ở docs_stats_guard.yml: workflow đó chỉ chạy
+      # khi đổi docs/tool, nên thợ sửa `lib/**` mà quên khai báo mã việc sẽ lọt
+      # im lặng. Job này chạy trên MỌI push `arena/**` + `main`.
+      - name: KHỚP LỆNH — kiểm mã việc (mã trùng, prompt lệch, thiếu xưng danh)
+        run: python3 tool/ma_viec_guard.py --check
 
       - name: Tipitaka importer join regression (Python)
         run: python3 test/test_import_tipitaka.py

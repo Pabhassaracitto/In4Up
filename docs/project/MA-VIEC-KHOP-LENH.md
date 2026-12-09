@@ -142,8 +142,18 @@ Muốn cổng thật thì phải đúng **một** trong hai cách, và phải ch
 - **(B) Cổng riêng** `.github/workflows/ma_viec_guard.yml` chạy trên mọi push
   `arena/**` **không lọc path** — chắc chắn nhất nhưng thêm 1 check vào mỗi PR.
 
-**Khuyến nghị: (A).** Nó dùng lại hạ tầng đã có, không tăng số check, và không
-lọc path nên không lọt.
+**Owner đã chọn (A) ngày 2026-08-21 — ĐÃ THI HÀNH.** `tool/ma_viec_guard.py` đã
+viết, và `app_analyze.yml` đã nối:
+
+- thêm 4 dòng path kích hoạt (cho **cả** `push` và `pull_request`):
+  `docs/project/AGENT-SYNC.md`, `docs/project/KANBAN.md`,
+  `docs/Bangiao/PROMPT-*.md`, `tool/ma_viec_guard.py`;
+- thêm bước `KHỚP LỆNH — kiểm mã việc` **ngay sau checkout**, trước mọi bước cần
+  Flutter ⇒ đỏ trước khi tốn 25 phút analyze, chạy ~1 giây.
+
+Đã chứng minh cổng **bắt được lỗi thật**, không chỉ xanh trên bản sạch — 4 phép
+thử phá (nhân đôi dòng AGENT-SYNC · prompt khai báo lệch 1 ký tự · xoá câu
+`EM NHẬN` · mã rác vùng `FIX1`) đều cho **ĐỎ + exit 1**; phục hồi thì xanh, exit 0.
 
 ### `tool/ma_viec_guard.py` phải kiểm gì (đặc tả, đủ để viết)
 

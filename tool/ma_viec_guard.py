@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Cổng KHỚP LỆNH — máy kiểm mã việc giữa prompt, AGENT-SYNC và KANBAN.
+
+Vì sao có file này: `docs/project/MA-VIEC-KHOP-LENH.md` quy định mỗi việc có MỘT
+mã dạng `<VÙNG>-<SỐ>-<VIỆC>`, xuất hiện giống hệt từng ký tự ở nhiều nơi. Trước
+bản này, "chống mã trùng" chỉ là một dòng `grep` chép trong tài liệu — không ai
+chạy, nên ba tháng sau bị bỏ qua đúng lúc cần nhất. Đây là bản máy kiểm.
+
+Nối vào `app_analyze.yml` (phương án A): job đó chạy trên MỌI push `arena/**` +
+`main` và đã đọc `docs/**`, nên cổng không thể "lọt im lặng" khi thợ chỉ sửa code.
+`docs_stats_guard.yml` thì KHÔNG phù hợp: nó chỉ chạy khi đổi docs/tool, nên thợ
+sửa `lib/**` mà quên khai báo sẽ đi qua mà không ai biết.
+
+Cách dùng:
+    python3 tool/ma_viec_guard.py --check     # cổng CI: sai ⇒ exit 1
+    python3 tool/ma_viec_guard.py             # in bảng tổng hợp, luôn exit 0
+    python3 tool/ma_viec_guard.py --verbose   # in cả mã hợp lệ
+
+5 phép kiểm (đặc tả ở mục 6 của MA-VIEC-KHOP-LENH.md):
+
+1. MÃ TRÙNG      — cùng mã ở ≥2 dòng khác nhau trong bảng AGENT-SYNC ⇒ ĐỎ.
+2. MÃ MỒ CÔI     — mã có ở AGENT-SYNC nhưng không có trong file prompt ⇒ VÀNG.
+3. PROMPT LỆCH   — tiêu đề `# <MÃ> —` phải khớp dòng `**Mã việc:** \\`<MÃ>\\`` ⇒ ĐỎ.
+4. THIẾU BƯỚC 0  — mỗi khối prompt phải có `EM NHẬN` (luật xưng danh) ⇒ ĐỎ.
+5. MÃ SAI DẠNG   — phải khớp regex vùng ⇒ ĐỎ.
+
+Nguyên tắc: KHÔNG BAO GIỜ đoán. File thiếu ⇒ cảnh báo rõ, không tự tạo, không
+làm đỏ oan (nhiều nhánh chưa có file prompt — chúng phải xanh).
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+AGENT_SYNC = REPO / "docs/project/AGENT-SYNC.md"
+PROMPT_GLOB = "docs/Bangiao/PROMPT-*.md"
+KANBAN = REPO / "docs/project/KANBAN.md"
+
+# Vùng hợp lệ — mở rộng được, nhưng phải có ý thức: thêm vùng là thêm chỗ để mã
+# rác lọt. Giữ đúng các vùng đang có thật trong repo.
+VALID_AREAS = {
+    "TTS", "AI", "WEB", "DICT", "PSRC", "READ", "VOCAB", "DHRM", "MLKIT",
+    "ZIPFORMER", "PIPER", "PRON", "XLAT", "OCR", "SARA", "I18N", "REL",
+    "WIN", "CI", "TPI", "TIPI", "LHB", "MAIN", "ISSUE", "AUDIT", "CABIN",
+    "ORCH", "NARROW", "SAVE", "VIENEU", "INTEGRATE", "SIGN", "DPD", "PARAKEET",
+    "STREAM", "KARAOKE", "MERGE", "PLAN", "I4U",
+}
+
+CODE_RE = re.compile(r"\b([A-Z][A-Z0-9]{1,9})-(\d{2,4})-([A-Z0-9][A-Z0-9-]*[A-Z0-9])\b")
+
+# Mã KHÔNG phải mã việc: ADR/PLAN là số hiệu tài liệu, PR là số pull request.
+IGNORED_PREFIXES = {"ADR", "PLAN", "PR"}
+
+RED = "ĐỎ"
+YELLOW = "VÀNG"
+
+
+class Finding:
+    def __init__(self, level: str, check: str, where: str, message: str) -> None:
+        self.level = level
+        self.check = check
+        self.where = where
+        self.message = message
+
+    def __str__(self) -> str:
+        icon = "❌" if self.level == RED else "⚠️ "
+        return f"{icon} [{self.check}] {self.where}: {self.message}"
+
+
+def is_valid_code(code: str) -> bool:
+    """Mã đúng dạng `<VÙNG>-<SỐ>-<VIỆC>` với VÙNG nằm trong danh sách cho phép."""
+    match = CODE_RE.fullmatch(code)
+    if not match:
+        return False
+    return match.group(1) in VALID_AREAS
+
+
+def first_cell(row: str) -> str:
+    """Ô đầu tiên của một dòng bảng markdown (đã bỏ dấu ` và khoảng trắng)."""
+    parts = row.split("|")
+    if len(parts) < 3:
+        return ""
+    return parts[1].strip().strip("`").strip()
+
+
+def read_text(path: Path, findings: list[Finding], check: str) -> str | None:
+    if not path.exists():
+        findings.append(
+            Finding(YELLOW, check, str(path.relative_to(REPO)), "file không tồn tại trên nhánh này — bỏ qua phép kiểm")
+        )
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:  # pragma: no cover - chỉ khi file bị khoá/hỏng
+        findings.append(Finding(YELLOW, check, str(path.relative_to(REPO)), f"không đọc được: {exc}"))
+        return None
+
+
+def collect_prompt_codes(findings: list[Finding]) -> dict[str, str]:
+    """Mã việc khai báo trong các file prompt → đường dẫn file.
+
+    Một khối prompt bắt đầu bằng tiêu đề `# <MÃ> — …`. Ta lấy mã từ tiêu đề và
+    kiểm luôn dòng `**Mã việc:**` bên dưới + luật xưng danh `EM NHẬN`.
+    """
+    codes: dict[str, str] = {}
+    files = sorted(REPO.glob(PROMPT_GLOB))
+    if not files:
+        findings.append(
+            Finding(YELLOW, "PROMPT", PROMPT_GLOB, "không có file prompt nào — bỏ qua phép kiểm prompt")
+        )
+        return codes
+
+    for path in files:
+        text = read_text(path, findings, "PROMPT")
+        if text is None:
+            continue
+        rel = str(path.relative_to(REPO))
+
+        # Tách theo tiêu đề cấp 1: "# MÃ — mô tả".
+        blocks = re.split(r"(?m)^#\s+", text)
+        for block in blocks[1:]:
+            heading, _, body = block.partition("\n")
+            # KANBAN/README có thể lọt vào nếu file prompt nhúng trích dẫn; chỉ
+            # nhận khối có tiêu đề bắt đầu bằng một mã đúng dạng.
+            head_code = heading.strip().split()[0].strip("`") if heading.strip() else ""
+            if not is_valid_code(head_code):
+                continue
+            if head_code in codes and codes[head_code] != rel:
+                findings.append(
+                    Finding(RED, "MÃ TRÙNG", rel, f"mã `{head_code}` cũng khai báo ở {codes[head_code]}")
+                )
+            codes.setdefault(head_code, rel)
+
+            # 3. dòng khai báo mã phải khớp tiêu đề.
+            declared = re.search(r"\*\*Mã việc:\*\*\s*`([^`]+)`", body)
+            if not declared:
+                findings.append(
+                    Finding(RED, "PROMPT LỆCH", rel, f"khối `{head_code}` thiếu dòng khai báo `**Mã việc:**`")
+                )
+            elif declared.group(1).strip() != head_code:
+                findings.append(
+                    Finding(
+                        RED,
+                        "PROMPT LỆCH",
+                        rel,
+                        f"tiêu đề `{head_code}` nhưng khai báo `{declared.group(1).strip()}` — sai một ký tự là hỏng khớp lệnh",
+                    )
+                )
+
+            # 4. luật xưng danh.
+            if "EM NHẬN" not in body:
+                findings.append(
+                    Finding(
+                        RED,
+                        "THIẾU BƯỚC 0",
+                        rel,
+                        f"khối `{head_code}` không có câu xưng danh `EM NHẬN` ⇒ thợ sẽ không khai nhánh",
+                    )
+                )
+    return codes
+
+
+def collect_agent_sync_rows(findings: list[Finding]) -> dict[str, list[int]]:
+    """Mã việc → danh sách số dòng trong bảng AGENT-SYNC (chỉ cột đầu tiên)."""
+    rows: dict[str, list[int]] = {}
+    text = read_text(AGENT_SYNC, findings, "AGENT-SYNC")
+    if text is None:
+        return rows
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if not line.lstrip().startswith("|"):
+            continue
+        cell = first_cell(line)
+        if not cell or cell.startswith("—") or cell.startswith("-"):
+            continue  # dòng cũ chưa có mã, đã đánh dấu bằng "—"
+        for code in CODE_RE.findall(cell):
+            full = f"{code[0]}-{code[1]}-{code[2]}"
+            if code[0] in IGNORED_PREFIXES or not is_valid_code(full):
+                continue
+            rows.setdefault(full, []).append(lineno)
+    return rows
+
+
+def collect_kanban_codes(findings: list[Finding]) -> set[str]:
+    """Mã việc có card trong KANBAN (bảng Tổng quan + danh sách mục lục)."""
+    codes: set[str] = set()
+    text = read_text(KANBAN, findings, "KANBAN")
+    if text is None:
+        return codes
+    for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cell = first_cell(line)
+        for match in CODE_RE.findall(cell):
+            full = f"{match[0]}-{match[1]}-{match[2]}"
+            if match[0] in IGNORED_PREFIXES or not is_valid_code(full):
+                continue
+            codes.add(full)
+    return codes
+
+
+def report_diffs(findings: list[Finding], codes_by_file: dict[str, str]) -> None:
+    """Bảng đối chiếu 3 nơi — CHỈ in, không làm đỏ (chưa phải luật)."""
+    if not codes_by_file:
+        return
+    kanban = collect_kanban_codes(findings)
+    print("\nĐối chiếu 3 nơi (chỉ để nhìn, chưa bắt buộc):")
+    print(f"  {'MÃ VIỆC':32} {'AGENT-SYNC':12} {'KANBAN':8} PROMPT")
+    for code in sorted(codes_by_file):
+        in_kanban = "có" if code in kanban else "—"
+        print(f"  {code:32} {'xem dưới':12} {in_kanban:8} {Path(codes_by_file[code]).name}")
+    del kanban
+
+
+def run(check_only: bool, verbose: bool) -> int:
+    findings: list[Finding] = []
+
+    codes_by_file = collect_prompt_codes(findings)
+    sync_rows = collect_agent_sync_rows(findings)
+
+    # 1. MÃ TRÙNG — cùng mã ở ≥2 dòng trong bảng AGENT-SYNC.
+    for code, lines in sorted(sync_rows.items()):
+        if len(lines) > 1:
+            findings.append(
+                Finding(
+                    RED,
+                    "MÃ TRÙNG",
+                    "docs/project/AGENT-SYNC.md",
+                    f"`{code}` xuất hiện ở {len(lines)} dòng (dòng {', '.join(map(str, lines))}) — hai thợ có thể cùng nhận một việc",
+                )
+            )
+
+    # 2. MÃ MỒ CÔI — có trong AGENT-SYNC nhưng không có trong file prompt.
+    if codes_by_file:
+        for code, lines in sorted(sync_rows.items()):
+            if code not in codes_by_file:
+                findings.append(
+                    Finding(
+                        YELLOW,
+                        "MÃ MỒ CÔI",
+                        "docs/project/AGENT-SYNC.md",
+                        f"`{code}` (dòng {lines[0]}) không có trong file prompt — có thể là việc cũ đã xong",
+                    )
+                )
+
+    # 5. MÃ SAI DẠNG — mã trong cột đầu AGENT-SYNC nhưng vùng không hợp lệ.
+    text = AGENT_SYNC.read_text(encoding="utf-8") if AGENT_SYNC.exists() else ""
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if not line.lstrip().startswith("|"):
+            continue
+        cell = first_cell(line)
+        for match in CODE_RE.findall(cell):
+            full = f"{match[0]}-{match[1]}-{match[2]}"
+            if match[0] in IGNORED_PREFIXES:
+                continue
+            if not is_valid_code(full):
+                findings.append(
+                    Finding(
+                        RED,
+                        "MÃ SAI DẠNG",
+                        f"AGENT-SYNC.md:{lineno}",
+                        f"`{full}` — vùng `{match[0]}` không có trong VALID_AREAS; thêm vùng phải sửa chính cổng này",
+                    )
+                )
+
+    if verbose:
+        print("Mã việc khai báo trong prompt:")
+        for code, path in sorted(codes_by_file.items()):
+            print(f"  {code:32} {path}")
+        print("\nMã việc trong bảng AGENT-SYNC:")
+        for code, lines in sorted(sync_rows.items()):
+            print(f"  {code:32} dòng {', '.join(map(str, lines))}")
+        report_diffs(findings, codes_by_file)
+
+    reds = [f for f in findings if f.level == RED]
+    yellows = [f for f in findings if f.level == YELLOW]
+
+    print()
+    for finding in findings:
+        print(finding)
+    if not findings:
+        print("✅ Không phát hiện gì.")
+
+    print(
+        f"\nTổng: {len(codes_by_file)} mã trong prompt · {len(sync_rows)} mã ở AGENT-SYNC "
+        f"· {len(reds)} lỗi ĐỎ · {len(yellows)} cảnh báo VÀNG"
+    )
+
+    if reds:
+        print("\nCách sửa: xem mục 'Bảng quyết định' + mục 6 trong docs/project/MA-VIEC-KHOP-LENH.md.")
+        return 1 if check_only else 0
+    print("OK: mã việc khớp lệnh (không trùng, đúng dạng, prompt có xưng danh).")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Cổng kiểm mã việc khớp lệnh cho In4Up.")
+    parser.add_argument("--check", action="store_true", help="exit 1 nếu có lỗi ĐỎ (dùng trong CI)")
+    parser.add_argument("--verbose", action="store_true", help="in danh sách mã và bảng đối chiếu")
+    args = parser.parse_args()
+    return run(check_only=args.check, verbose=args.verbose)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

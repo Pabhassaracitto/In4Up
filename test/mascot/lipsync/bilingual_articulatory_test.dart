@@ -414,6 +414,19 @@ void main() {
       expect(res.words.last.punctuationPauseMs, greaterThanOrEqualTo(250));
     });
 
+    test('1–2 token utterances are not wiped by brand-phrase collapse aliasing', () {
+      final one = BilingualLipSyncMapper.mapText('các', hintLocale: 'vi-VN');
+      expect(one.words.map((w) => w.displayWord), ['các']);
+      expect(one.phonemes.map((e) => e.viseme),
+          [VisemeId.kk, VisemeId.aa, VisemeId.kk]);
+      final two = BilingualLipSyncMapper.mapText('xin chào', hintLocale: 'auto');
+      expect(two.words.map((w) => w.displayWord), ['xin', 'chào']);
+      expect(two.phonemes, isNotEmpty);
+      final twoEn = BilingualLipSyncMapper.mapText('hello world', hintLocale: 'en-US');
+      expect(twoEn.words.map((w) => w.displayWord), ['hello', 'world']);
+      expect(twoEn.phonemes, isNotEmpty);
+    });
+
     test('Audit B VI clause muốn tìm hiểu cách tạo dụng has exact per-word phones', () {
       final res = BilingualLipSyncMapper.mapText(
         'muốn tìm hiểu cách tạo, dụng',
@@ -464,6 +477,9 @@ void main() {
       expect(PhonemeAnalyzer.normalizeEnglishToken('tạo'), '');
       expect(PhonemeAnalyzer.normalizeEnglishToken('một'), '');
       expect(PhonemeAnalyzer.normalizeEnglishToken('bài'), '');
+      expect(PhonemeAnalyzer.normalizeEnglishToken('mẹ'), '');
+      expect(PhonemeAnalyzer.normalizeEnglishToken('tòa'), '');
+      expect(PhonemeAnalyzer.normalizeEnglishToken('naïve'), 'naive');
       expect(PhonemeAnalyzer.getPhonemes('tạo').phonemes, isEmpty);
     });
 

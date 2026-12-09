@@ -2,6 +2,7 @@
 // NEW - Phân tích phiên âm nâng cao với G2P rules và CMU Dictionary
 // Unified Phoneme Analyzer - kết hợp CMU Dict và G2P Rules
 
+import '../../mascot/lipsync/services/vi_syllable_phoneme_mapper.dart';
 import '../models/phoneme_models.dart';
 import 'cmu_dictionary_service.dart';
 import 'g2p_rules_service.dart';
@@ -49,6 +50,14 @@ class PhonemeAnalyzer {
     // bằng `é` sẽ bị cắt thành `caf` nếu gỡ biên ASCII trước khi fold `é → e`.
     lower = lower.replaceAll(_unicodeEdgePunct, '');
     if (lower.isEmpty) return '';
+    // Chặn âm tiết VI có dấu thanh / nguyên âm đặc trưng TRƯỚC khi gập Latin-1:
+    // `bài` gập `à→a` sẽ thành `bai` (ASCII) và lọt cổng nếu chỉ kiểm tra sau fold.
+    // `café` (`cafe`) & `naïve` (`naive`) không phải âm tiết VI hợp lệ nên vẫn fold.
+    if (_nonAscii.hasMatch(lower) &&
+        ViSyllablePhonemeMapper.hasVietnameseSpecificLetters(lower) &&
+        ViSyllablePhonemeMapper.isOrthographicallyValidViSyllable(lower)) {
+      return '';
+    }
     if (_nonAscii.hasMatch(lower)) {
       final buf = StringBuffer();
       for (final ch in lower.split('')) {

@@ -186,7 +186,7 @@ class BilingualLipSyncMapper {
     // NOTE: Dart `String.split` discards captured delimiters, so iterate
     // `allMatches` over the ORIGINAL `text` to retain whitespace/newlines and
     // exact character offsets for `FlutterTts.setProgressHandler`.
-    final raws = <_RawToken>[];
+    final scanned = <_RawToken>[];
     var pendingNewline = false;
     var lastSigIdx = -1;
     for (final match in RegExp(r'\s+|\S+').allMatches(text)) {
@@ -195,7 +195,7 @@ class BilingualLipSyncMapper {
       if (chunk.trim().isEmpty) {
         if (chunk.contains('\n')) {
           pendingNewline = true;
-          if (lastSigIdx >= 0) raws[lastSigIdx].newlineAfter = true;
+          if (lastSigIdx >= 0) scanned[lastSigIdx].newlineAfter = true;
         }
         continue;
       }
@@ -204,16 +204,16 @@ class BilingualLipSyncMapper {
       if (core.isEmpty) {
         // Standalone punctuation (`—`, `,`, `…`) attaches to previous word.
         if (lastSigIdx >= 0) {
-          raws[lastSigIdx].trailingPunct += chunk.trim();
+          scanned[lastSigIdx].trailingPunct += chunk.trim();
         }
         if (pendingNewline && lastSigIdx >= 0) {
-          raws[lastSigIdx].newlineAfter = true;
+          scanned[lastSigIdx].newlineAfter = true;
         }
         pendingNewline = false;
         continue;
       }
       final coreIdx = chunk.indexOf(core);
-      raws.add(_RawToken(
+      scanned.add(_RawToken(
         surface: chunk,
         core: core,
         charStart: match.start + (coreIdx >= 0 ? coreIdx : 0),
@@ -223,15 +223,14 @@ class BilingualLipSyncMapper {
         newlineAfter: false,
       ));
       if (pendingNewline && lastSigIdx >= 0) {
-        raws[lastSigIdx].newlineAfter = true;
+        scanned[lastSigIdx].newlineAfter = true;
       }
       pendingNewline = false;
-      lastSigIdx = raws.length - 1;
+      lastSigIdx = scanned.length - 1;
     }
-    final mergedRaws = _collapseSpokenBrandPhrases(raws);
-    raws
-      ..clear()
-      ..addAll(mergedRaws);
+    // KHÔNG `raws..clear()..addAll(_collapse(raws))`: khi <3 token, hàm collapse
+    // trả về chính list đầu vào ⇒ clear tại chỗ xoá sạch câu 1–2 từ (`các`, …).
+    final raws = _collapseSpokenBrandPhrases(scanned);
 
     // ── Pass 1: certainty per token ──────────────────────────────────────
     var viCertainCount = 0;
@@ -347,7 +346,7 @@ class BilingualLipSyncMapper {
   /// `In4Up` nhưng giữ `charStart..charEnd` phủ đúng cụm trong chuỗi mà OS TTS
   /// thực sự đọc (để `setProgressHandler` khóa pha không lệch).
   static List<_RawToken> _collapseSpokenBrandPhrases(List<_RawToken> input) {
-    if (input.length < 3) return input;
+    if (input.length < 3) return List<_RawToken>.of(input);
     final out = <_RawToken>[];
     var i = 0;
     while (i < input.length) {

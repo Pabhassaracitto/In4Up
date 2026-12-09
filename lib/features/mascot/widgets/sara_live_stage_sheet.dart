@@ -553,7 +553,7 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
     if (_coord.isActive && _manualScrubIndex == null) {
       final ev = _coord.currentEvent;
       if (ev.viseme == VisemeId.sil) {
-        return _coord.isPaused ? 'PAUSE' : '[SIL]';
+        return '[SIL]';
       }
       final word = _coord.currentWord.trim();
       final idx = _coord.currentPhonemeIndex;

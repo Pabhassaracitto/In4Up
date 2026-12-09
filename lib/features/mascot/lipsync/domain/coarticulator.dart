@@ -13,7 +13,8 @@
 //   3. Cuối cùng mới mượn từ event giữ kề bên (PP→FF liên tiếp — hiếm; timing
 //      engine phải chèn nguyên âm/sil giữa các phụ âm giữ).
 //   4. Nếu có khoảng trống (gap) kề bên, lấp gap trước khi thu event kề.
-//   5. Event kề luôn giữ lại tối thiểu 1 ms (không thu thành 0).
+//   5. Hàng xóm giữ sàn an toàn (ADR-0100: speech ≥45 ms, pause ≥80 ms;
+//      trước đây chỉ giữ 1 ms gây thrashing & nháy [SIL]).
 // Input không bị biến đổi — trả về danh sách mới.
 
 import 'viseme_event.dart';
@@ -25,22 +26,37 @@ class Coarticulator {
   /// Thời lượng giữ tối thiểu cho `PP`/`FF`/`TH` (ms).
   static const int minHoldMs = 60;
 
-  /// Áp dụng luật giữ tối thiểu cho mọi `PP`/`FF`/`TH` trong [input].
-  ///
-  /// Giả định đầu vào đã đơn điệu (mỗi event bắt đầu tại hoặc sau event trước
-  /// kết thúc). Đầu ra giữ nguyên thứ tự, tổng thời lượng không đổi.
+  /// Minimum remaining duration of a non-hold speech neighbor when borrowed
+  /// from (ADR-0100 D4). Prevents shrinking vowels/consonants down to 1 ms.
+  static const int minNeighborSpeechMs = 45;
+
+  /// Minimum remaining duration of an inter-word/clause silence when borrowed
+  /// from (ADR-0100 D4). Short silences (< 80 ms) are never cannibalized to 1 ms;
+  /// genuine timeline gaps are still filled first per V6 §5.2.
+  static const int minNeighborPauseMs = 80;
+
+  /// Enforces minimum hold for every `PP`/`FF`/`TH` in [input] while keeping
+  /// monotonicity, total duration, and `phonemeIndex` / `wordIndex` / `stress`.
   static List<VisemeEvent> apply(
     List<VisemeEvent> input, {
     int minHoldMs = Coarticulator.minHoldMs,
+    int minNeighborSpeechMs = Coarticulator.minNeighborSpeechMs,
+    int minNeighborPauseMs = Coarticulator.minNeighborPauseMs,
   }) {
     if (input.isEmpty) return const [];
 
-    // Bản sao có thể sửa (start/end), giữ nguyên viseme/weight/meta.
     final starts = input.map((e) => e.startMs).toList();
     final ends = input.map((e) => e.endMs).toList();
 
-    // Mượn từ event kề [j] cho event giữ [i]: lấp gap trước, rồi thu event kề
-    // (giữ lại 1 ms). Trả về phần đã mượn được (0 nếu không mượn được).
+    int keepFor(int j) {
+      final e = input[j];
+      if (e.viseme == VisemeId.sil) return minNeighborPauseMs;
+      if (e.needsHold) return 1;
+      return minNeighborSpeechMs;
+    }
+
+    // Borrow from neighbor [j] for hold event [i]: fill the real gap first,
+    // then shrink [j] only down to its safe floor.
     int borrowFrom(int i, int j, int deficit) {
       if (deficit <= 0) return 0;
       var borrowed = 0;
@@ -53,7 +69,7 @@ class Coarticulator {
         }
         final rest = deficit - borrowed;
         if (rest > 0) {
-          final available = (ends[j] - starts[j]) - 1;
+          final available = (ends[j] - starts[j]) - keepFor(j);
           if (available > 0) {
             final take = available < rest ? available : rest;
             ends[i] += take;
@@ -70,7 +86,7 @@ class Coarticulator {
         }
         final rest = deficit - borrowed;
         if (rest > 0) {
-          final available = (ends[j] - starts[j]) - 1;
+          final available = (ends[j] - starts[j]) - keepFor(j);
           if (available > 0) {
             final take = available < rest ? available : rest;
             starts[i] -= take;
@@ -103,13 +119,7 @@ class Coarticulator {
 
     return List<VisemeEvent>.generate(
       input.length,
-      (i) => VisemeEvent(
-        startMs: starts[i],
-        endMs: ends[i],
-        viseme: input[i].viseme,
-        weight: input[i].weight,
-        meta: input[i].meta,
-      ),
+      (i) => input[i].copyWith(startMs: starts[i], endMs: ends[i]),
     );
   }
 }

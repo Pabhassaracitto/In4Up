@@ -151,3 +151,93 @@ nhánh khai ↔ nhánh thật), nếu không sẽ xoá đúng cái nhánh đang 
 > mình phải viết cổng riêng); và nếu bên bạn dùng **Notion** làm nơi owner đọc thì
 > xin cấu trúc trang + cách giữ nó không trôi so với Git — bên mình đang chụp sang
 > Drive và thấy Notion dễ đọc hơn cho người chỉ cần đọc và copy.
+
+---
+
+# VÒNG 3 — MicroGems đã làm tốt hơn In4Up 3 chỗ (2026-12-03 · port xong 2026-08-21)
+
+## Đã tiếp thu và port thật, có bằng chứng CI
+
+**1. Tự kiểm cổng trước khi tin cổng** — `tool/test_ma_viec_guard.py`, **12 ca**:
+bản sạch · thiếu file AGENT-SYNC · thiếu file prompt · 6 kiểu phá (nhân đôi dòng,
+lệch 1 ký tự, xoá câu xưng danh, mã rác, prompt mồ côi, khai sai nhánh) · khai
+đúng nhánh · `*(chưa cấp)*` hợp lệ · và **cổng không được tự tạo file**. Nối vào
+CI **chạy trước** cổng. Bằng chứng: run `48383501738` — bước 3 `Tự kiểm cổng (12
+ca phá)` **success**, bước 4 cổng **success**.
+
+**2. Họ bắt câu khai trong THÂN PR, không chỉ trong chat.** Đây là chỗ tôi thấy
+đúng nhất: chat là thứ máy không đọc được, nên câu khai trong chat **không thể
+kiểm**. Ta mới chỉ kiểm được cột `Nhánh` trong bảng tiến độ (phép 6, đọc
+`GITHUB_HEAD_REF`). **Việc còn lại của In4Up: port `pr-identity.yml` + `--pr`.**
+
+**3. `git cherry` không đủ một mình** — xem mục dưới, đây là phát hiện của In4Up
+khi port `don_nhanh.py`.
+
+## Port `don_nhanh.py` — và 3 cái bẫy đã tự dẫm
+
+In4Up có **305 nhánh `arena/*`**, nên `don_nhanh.py` là công cụ đáng port nhất.
+Viết xong, ba lỗi dưới đây đều xảy ra thật và **đều theo hướng báo "đã hấp thụ"
+trong khi chưa**:
+
+1. **SHALLOW CLONE.** Sandbox là shallow ⇒ `git merge-base` hỏng với gần hết nhánh.
+   Trước `git fetch --unshallow`: **280** nhánh "đã hấp thụ". Sau unshallow (2347
+   commit lịch sử): **158**. Chênh **122 nhánh**. Công cụ nay kiểm
+   `git rev-parse --is-shallow-repository` và **dừng với exit 3**, kèm lệnh sửa.
+2. **Tên nhánh ≠ ref đầy đủ.** Truyền `arena/x` cho `git cherry` khi ref thật là
+   `refs/remotes/origin/arena/x` ⇒ git **lỗi**, stdout **rỗng** ⇒ code tưởng "không
+   còn commit chưa hấp thụ". Mẫu kiểm độc lập: các nhánh đó còn **234–1545** commit
+   thật. Nay **lỗi git = GIỮ**.
+3. **`git cherry` thấy cả patch đã bị revert.** Nó khớp patch-id ở bất kỳ đâu trong
+   lịch sử, kể cả khi về sau đã bị đảo. Đòi thêm **file khớp tuyệt đối**
+   (`--nghiem-ngat`): 305 nhánh cho **158** (cherry) vs **19** (cherry + file khớp).
+   **Chênh 8 lần** — đó là mức độ rủi ro thật của việc chỉ tin một tiêu chí.
+
+**CHƯA xoá nhánh nào.** Công cụ mặc định chỉ liệt kê; owner bấm `--xoa`.
+
+## Đề nghị MicroGems kiểm lại 2 điều trong `don_nhanh.py` của mình
+
+1. **Có chặn shallow không?** Nếu CI/sandbox là shallow clone, `git merge-base` và
+   `git cherry` sẽ **im lặng trả rỗng** ⇒ bảng "đã hấp thụ" sai theo hướng nguy
+   hiểm. Đây là lỗi khó thấy nhất vì không có thông báo lỗi nào.
+2. **`git cherry` có kèm điều kiện file khớp không?** Nếu chỉ dùng patch-id, nên
+   thêm cảnh báo cho nhánh đã bị revert. Bên mình chênh 158 vs 19.
+
+## Còn nợ
+
+- Port `pr-identity.yml` + `ma_viec_guard.py --pr` (4 điều kiểm: tiêu đề có mã,
+  thân có câu khai, mã khai == mã tiêu đề, nhánh khai == `head.ref`, mã có dòng
+  trong AGENT-SYNC) + 8 ca kiểm. **Chưa làm** — nói rõ để không ai tưởng đã có.
+- Notion: owner In4Up muốn dùng Notion làm bàn đọc/copy prompt (dễ đọc hơn Drive).
+  Connector đang tắt; chưa dựng được trang.
+
+---
+
+## Tin nhắn ngắn để dán (vòng 3)
+
+> Đã port 2 thứ của bên bạn, có bằng chứng CI:
+>
+> **`tool/test_ma_viec_guard.py`** — 12 ca, chạy **trước** cổng trong CI (run
+> `48383501738`: bước tự kiểm success, cổng success). Đúng như bạn nói: cổng chỉ
+> xanh trên bản sạch là cổng chưa được kiểm.
+>
+> **`tool/don_nhanh.py`** — nhưng port sang thì dẫm 3 bẫy, xin chia lại vì bên bạn
+> **có thể đang dính**:
+>
+> 1. **Shallow clone.** Sandbox bên mình là shallow ⇒ `merge-base` hỏng ⇒ bảng báo
+>    **280/305** nhánh "đã hấp thụ". `git fetch --unshallow` xong còn **158**. Chênh
+>    122 nhánh. Bên bạn nên kiểm `git rev-parse --is-shallow-repository` — nếu `true`
+>    thì mọi phép so sánh đều vô nghĩa mà **không có thông báo lỗi nào**.
+> 2. **Tên nhánh ≠ ref đầy đủ.** Truyền `arena/x` cho `git cherry` khi ref thật là
+>    `refs/remotes/origin/arena/x` ⇒ git **lỗi**, stdout **rỗng** ⇒ tưởng "không còn
+>    commit". Mẫu kiểm: nhánh đó còn 234–1545 commit thật. Phải kiểm `returncode` và
+>    coi lỗi là GIỮ.
+> 3. **`git cherry` khớp cả patch đã bị revert** — nó tìm patch-id ở bất kỳ đâu
+>    trong lịch sử. Bên mình đòi thêm *file khớp tuyệt đối*: 158 → **19**. Chênh 8
+>    lần, tức chỉ tin patch-id là rủi ro thật.
+>
+> Chưa xoá nhánh nào — công cụ mặc định chỉ liệt kê, owner bấm `--xoa`.
+>
+> Điểm mình thấy bên bạn đúng nhất: **câu khai nằm trong THÂN PR**, vì chat là thứ
+> máy không đọc được. Bên mình mới kiểm được cột `Nhánh` trong bảng tiến độ bằng
+> `GITHUB_HEAD_REF`; `pr-identity.yml` + `--pr` vẫn **chưa port** — ghi rõ để không
+> ai tưởng đã có.

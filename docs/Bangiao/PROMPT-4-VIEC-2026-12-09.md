@@ -23,7 +23,18 @@ Bạn làm trên nhánh Arena cấp, **rebase lên `arena/01a0251e-in4up` trư�
 dòng code đầu tiên**. Đọc `AGENTS.md`, `docs/project/AGENT-SYNC.md`,
 `docs/project/MA-VIEC-KHOP-LENH.md`.
 
-## Bước 0 — khớp lệnh (bắt buộc)
+## Bước 0 — KHAI BÁO DANH TÍNH (bắt buộc, làm trước cả khớp lệnh)
+
+Câu ĐẦU TIÊN trong báo cáo gửi owner của bạn phải đúng mẫu này, nguyên văn:
+
+> **EM NHẬN `TTS-001-VOICE-FOLDER` — nhánh `{TEN_NHANH}`**
+
+Trong đó `{TEN_NHANH}` là nhánh Arena cấp cho bạn, dạng `arena/<sha>-in4up`.
+**Lý do:** owner không nhớ được chuỗi hex `arena/ab12cd34-in4up` ứng với prompt
+nào. Không có câu này, owner không biết đóng nhánh nào sau khi nghiệm thu. Mọi
+báo cáo tiếp theo mở đầu bằng `{MA_VIEC}`, không lặp lại tên nhánh.
+
+## Bước 0b — khớp lệnh
 
 ```bash
 grep 'TTS-001-VOICE-FOLDER' docs/project/AGENT-SYNC.md
@@ -113,7 +124,21 @@ nghe và đối chiếu. Nếu cần quyết định thuộc owner (mục Lỗi 
 **Mã việc:** `AI-001-CHAT-DEPTH`
 
 Rebase `arena/01a0251e-in4up` trước. Đọc `AGENTS.md`, `AGENT-SYNC`,
-`MA-VIEC-KHOP-LENH.md`. Bước 0 khớp lệnh như trên.
+`MA-VIEC-KHOP-LENH.md`.
+
+## Bước 0 — KHAI BÁO DANH TÍNH (bắt buộc, làm trước cả khớp lệnh)
+
+Câu ĐẦU TIÊN trong báo cáo gửi owner của bạn phải đúng mẫu này, nguyên văn:
+
+> **EM NHẬN `AI-001-CHAT-DEPTH` — nhánh `{TEN_NHANH}`**
+
+Trong đó `{TEN_NHANH}` là nhánh Arena cấp cho bạn, dạng `arena/<sha>-in4up`.
+**Lý do:** owner không nhớ được chuỗi hex `arena/ab12cd34-in4up` ứng với prompt
+nào. Không có câu này, owner không biết đóng nhánh nào sau khi nghiệm thu. Mọi
+báo cáo tiếp theo mở đầu bằng `AI-001-CHAT-DEPTH`, không lặp lại tên nhánh.
+
+## Bước 0b — khớp lệnh
+
 
 ## Vùng cấm
 
@@ -190,7 +215,21 @@ và `maxTokens` của chế độ Chuyên sâu. Không tuyên bố đã QA máy 
 
 **Mã việc:** `WEB-001-RECENT-SITES`
 
-Rebase `arena/01a0251e-in4up`. Bước 0 khớp lệnh. Vùng cấm như trên.
+Rebase `arena/01a0251e-in4up`. Vùng cấm như trên.
+
+## Bước 0 — KHAI BÁO DANH TÍNH (bắt buộc, làm trước cả khớp lệnh)
+
+Câu ĐẦU TIÊN trong báo cáo gửi owner của bạn phải đúng mẫu này, nguyên văn:
+
+> **EM NHẬN `WEB-001-RECENT-SITES` — nhánh `{TEN_NHANH}`**
+
+Trong đó `{TEN_NHANH}` là nhánh Arena cấp cho bạn, dạng `arena/<sha>-in4up`.
+**Lý do:** owner không nhớ được chuỗi hex `arena/ab12cd34-in4up` ứng với prompt
+nào. Không có câu này, owner không biết đóng nhánh nào sau khi nghiệm thu. Mọi
+báo cáo tiếp theo mở đầu bằng `WEB-001-RECENT-SITES`, không lặp lại tên nhánh.
+
+## Bước 0b — khớp lệnh
+
 
 ## Owner yêu cầu
 
@@ -229,7 +268,21 @@ Chuỗi UI mới ⇒ danh sách key + 8 locale vào PR.
 
 **Mã việc:** `DICT-002-EUDIC-PARITY`
 
-Rebase `arena/01a0251e-in4up`. Bước 0 khớp lệnh. Vùng cấm như trên.
+Rebase `arena/01a0251e-in4up`. Vùng cấm như trên.
+
+## Bước 0 — KHAI BÁO DANH TÍNH (bắt buộc, làm trước cả khớp lệnh)
+
+Câu ĐẦU TIÊN trong báo cáo gửi owner của bạn phải đúng mẫu này, nguyên văn:
+
+> **EM NHẬN `DICT-002-EUDIC-PARITY` — nhánh `{TEN_NHANH}`**
+
+Trong đó `{TEN_NHANH}` là nhánh Arena cấp cho bạn, dạng `arena/<sha>-in4up`.
+**Lý do:** owner không nhớ được chuỗi hex `arena/ab12cd34-in4up` ứng với prompt
+nào. Không có câu này, owner không biết đóng nhánh nào sau khi nghiệm thu. Mọi
+báo cáo tiếp theo mở đầu bằng `WEB-001-RECENT-SITES`, không lặp lại tên nhánh.
+
+## Bước 0b — khớp lệnh
+
 
 ## Owner gửi 2 ảnh chụp Eudic và nói
 

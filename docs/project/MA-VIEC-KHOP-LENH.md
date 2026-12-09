@@ -81,3 +81,31 @@ thái đang chạy ⇒ **cả hai dừng**, owner phân xử. Cổng 251e kiểm
 grep -oE '\| [A-Z]{3,6}-[0-9]{3}-[A-Z0-9-]+ \|' docs/project/AGENT-SYNC.md \
   | sort | uniq -d      # rỗng = không có mã trùng
 ```
+
+## 5. Xưng danh tính — vì owner không nhớ nổi chuỗi hex
+
+Tên nhánh Arena luôn dạng `arena/<sha>-in4up` (`arena/2950fe23-in4up`…). Owner
+**không thể** nhớ chuỗi đó ứng với prompt nào, nên không biết đóng nhánh nào sau
+khi nghiệm thu. Vì vậy **mọi prompt giao việc phải nhúng câu bắt buộc**:
+
+> **EM NHẬN `<MÃ VIỆC>` — nhánh `arena/<sha>-in4up`**
+
+đặt ở **câu đầu tiên** trong báo cáo đầu tiên của agent con gửi owner. Các báo
+cáo sau chỉ cần mở đầu bằng `<MÃ VIỆC>`.
+
+Cổng giữ **Sổ cấp nhánh** ngoài Git để owner tra cứu nhanh trên điện thoại:
+thư mục Drive `In4Up — Sổ cấp nhánh (agent ↔ prompt)`, file `SO-CAP-NHANH.md`
+(<https://drive.google.com/drive/folders/1RECla6EMtLuOIJVdguywHcSL8-fcP_-n>).
+
+**Sổ đó là MỘT CHIỀU: cổng ghi, owner đọc.** Nó không phải nguồn sự thật về tiến
+độ (nguồn đó là `AGENT-SYNC.md` trong repo) và không phải kênh trao đổi giữa
+agent — vì agent con chạy trong sandbox **không có mạng tới `googleapis.com`**
+(chỉ tới `github.com`/`codeload`/`api.github.com`/`registry.npmjs.org`/`pypi.org`/
+`files.pythonhosted.org`). Kênh trao đổi thật giữa các agent là
+`docs/project/AGENT-SYNC.md` + `docs/handoff/` + `docs/contracts/`.
+
+### Cách owner đóng nhánh đúng cái
+
+Khi agent con báo xong: tra **mã việc** ở cột 1 của AGENT-SYNC (hoặc Sổ cấp
+nhánh) → ra tên nhánh + số PR → cổng nghiệm thu → cổng đóng PR. Owner **không
+cần** mở nhánh nào.

@@ -154,6 +154,29 @@ git ls-remote --heads origin 'refs/heads/<prefix>/*' | wc -l
 git push origin --delete <nhánh>
 ```
 
+### Ba cái bẫy đã thực sự gây kết luận sai (đo trên 305 nhánh, 2026-08-21)
+
+Công cụ hoá việc dọn nhánh rất dễ **tự tin sai**. Ba lỗi dưới đây đều đã xảy ra
+thật và đều theo hướng nguy hiểm: **báo "đã hấp thụ" trong khi chưa**.
+
+1. **SHALLOW CLONE.** Sandbox thường chỉ có `.git/shallow`. `git merge-base` hỏng
+   với phần lớn nhánh ⇒ mọi phép so sánh vô nghĩa. Kiểm bằng
+   `git rev-parse --is-shallow-repository`; nếu `true` thì **dừng**, `git fetch
+   --unshallow origin` rồi làm lại. Ở repo này, trước khi unshallow: 280 "đã hấp
+   thụ"; sau khi unshallow: **158** — chênh 122 nhánh.
+2. **Tên nhánh vs ref đầy đủ.** Truyền `arena/x` cho `git cherry` khi ref thật là
+   `refs/remotes/origin/arena/x` ⇒ git **lỗi**, stdout **rỗng** ⇒ code tưởng
+   "không còn commit chưa hấp thụ". Mẫu kiểm cho thấy các nhánh đó còn 234–1545
+   commit thật. Luôn kiểm `returncode`, và coi lỗi là **GIỮ**.
+3. **`git cherry` thấy patch đã bị revert.** Nó khớp patch-id ở bất kỳ đâu trong
+   lịch sử, kể cả khi về sau đã bị đảo. Đòi thêm bằng chứng *file khớp tuyệt đối*:
+   repo này 158 (cherry) → **19** (cherry + file khớp). Hai con số cách nhau 8 lần
+   là mức độ rủi ro thật của việc chỉ tin một tiêu chí.
+
+**Luật rút ra:** mặc định **chỉ liệt kê**; chỉ xoá khi *đã hấp thụ* **và** *không
+còn PR mở* **và** *im lặng ≥ 3 ngày*; dùng chế độ nghiêm ngặt (thêm bằng chứng nội
+dung) cho lần chạy đầu; và **owner bấm nút xoá**, không phải agent.
+
 **Không xoá trước khi ghi trạng thái** — xoá trước là mất dấu vết duy nhất về
 việc đó đã từng tồn tại.
 

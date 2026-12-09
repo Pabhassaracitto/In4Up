@@ -280,11 +280,11 @@ void main() {
       expect(jawOf('bê'), lessThan(jawOf('be')));
 
       final bo = ViSyllablePhonemeMapper.mapSyllable('bo').last;
-      final bô = ViSyllablePhonemeMapper.mapSyllable('bô').last;
-      final rO = rigForArticulation(bo.viseme, bo.meta);
-      final rOClose = rigForArticulation(bô.viseme, bô.meta);
-      expect(rOClose.jawOpen, lessThan(rO.jawOpen));
-      expect(rOClose.lipRound, greaterThan(rO.lipRound));
+      final boClose = ViSyllablePhonemeMapper.mapSyllable('bô').last;
+      final rOpen = rigForArticulation(bo.viseme, bo.meta);
+      final rClose = rigForArticulation(boClose.viseme, boClose.meta);
+      expect(rClose.jawOpen, lessThan(rOpen.jawOpen));
+      expect(rClose.lipRound, greaterThan(rOpen.lipRound));
     });
 
     test('labialized -ng/-c after u/ô/o', () {

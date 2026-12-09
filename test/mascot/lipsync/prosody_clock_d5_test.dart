@@ -42,7 +42,7 @@ void main() {
           VisemeEvent(startMs: 330, endMs: 400, viseme: VisemeId.aa),
         ],
       );
-      for (const boundary in [90, 150, 270, 330]) {
+      for (final boundary in [90, 150, 270, 330]) {
         final a = coarticulateTimelineRig(timeline: tl, queryMs: boundary - 1);
         final b = coarticulateTimelineRig(timeline: tl, queryMs: boundary);
         final c = coarticulateTimelineRig(timeline: tl, queryMs: boundary + 1);
@@ -198,7 +198,7 @@ void main() {
 
   group('LipSyncClock sub-frame & re-anchoring (ADR-0100 D5)', () {
     test('updateTimeline preserves playback ratio when real duration arrives',
-        () {
+        () async {
       final clock = LipSyncClock(timeline: testClockTimeline(1000), epoch: 1);
       final ctrl = StreamController<Duration>.broadcast();
       addTearDown(() async {

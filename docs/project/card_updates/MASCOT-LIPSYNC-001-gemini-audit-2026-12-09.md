@@ -1,6 +1,6 @@
 # MASCOT-LIPSYNC-001 — Khớp miệng song ngữ, prosody & X-Ray giải phẫu (audit Gemini)
 
-Status: **doing → chờ nghiệm thu CI cuối & device QA**.
+Status: **doing — code & toàn bộ CI test xanh tại `6539d1c` (PR #339 `MERGEABLE`); chờ cổng `251e` hợp nhánh + chạy lại README stats (`HQ-001`) & device QA trước khi đóng thẻ**.
 Decision: [ADR-0100](../../adr/0100-mascot-articulatory-accuracy-bilingual-prosody-and-xray-anatomy.md)
 + khảo sát [design/lipsync/KHAO_SAT_KHOP_MIENG_2026-12-09.md](../../../design/lipsync/KHAO_SAT_KHOP_MIENG_2026-12-09.md).
 Nhánh: `arena/ec1978f1-in4up` → cổng tích hợp `arena/01a0251e-in4up`.
@@ -116,25 +116,42 @@ Ngoài phạm vi (không chạm): `lib/ffi/`, SM-2, Evidence, GOP, Rive/3D, ng�
     `AGENT-SYNC.md` theo bảng 7 cột mới của cổng (chỉ thêm 1 dòng của nhánh này);
     PR #339 `MERGEABLE`. Số đo README read-only hậu-merge: lib `1121` / `472,919`,
     test `571`, ADR `125`, KANBAN `309 {30/155/119/5}` (`HQ-001`).
+  - **`6539d1c` — XANH toàn bộ oracle code/test**:
+    [push 48367511305](https://github.com/Pabhassaracitto/In4Up/actions/runs/48367511305)
+    & [PR 48367533361](https://github.com/Pabhassaracitto/In4Up/actions/runs/48367533361)
+    (`analyze-and-locale-test` `completed/success` cả hai: `Analyze full app`,
+    `Read IPA`, `MASCOT-001/002` 411/411, `ASR routing (IMPORT-MODELS-001)`,
+    `Rule 5`, `TTS`, `LHB`, `AVTOOL`, …); `vocabulary-form-regressions`,
+    `review-audio-regressions`, `build`, `Test hoà sắc (flutter)`,
+    `web-build-validation`, `android-resolver-compile`, `around-me-native`,
+    `knowledge-regressions`, `mlkit-language-regressions`, `vocabulary-tools`,
+    `read-translation-regressions` và toàn bộ shard `test (...)` đều `success`.
+    Chỉ còn `Design guard` (`Bảng màu & token`, runs
+    [48367511360](https://github.com/Pabhassaracitto/In4Up/actions/runs/48367511360) /
+    [48367532933](https://github.com/Pabhassaracitto/In4Up/actions/runs/48367532933))
+    và `Docs stats guard` (`guard`,
+    [48367533147](https://github.com/Pabhassaracitto/In4Up/actions/runs/48367533147))
+    đỏ cùng một bước `Check README stats` thuộc cổng `251e`.
 
-## Đỏ đã biết ngoài phạm vi slice
+## Đỏ ngoài phạm vi slice — trạng thái tại `6539d1c`
 
-1. **`ASR routing + import detection test (IMPORT-MODELS-001)`**: đỏ cả trên cổng
-   `a120ff17` / `3a310070` (runs `48305878117`, `48311952659`, `48317267178`) ⇒
-   đỏ nền của cổng, không do nhánh này gây ra.
-2. **`Bảng màu & token` / `refresh_readme_stats.py --check`**: số đo tại nhánh:
-   version `1.38.0+43`, arb `26`, `app_en` `656`, lib `1121` file / `472,919` dòng,
-   test `571` file, features `31`, ADR `125`, plans `61`, native `7822`, workflows
-   `18`, KANBAN `305` (`proposed:26, done:155, doing:119, blocked:5`); README thiếu
-   `**1121**`, `**472,919**`, `**571**`, `**125**`, `**665 files**`. Cổng `251e`
-   cần chạy lại `refresh_readme_stats.py` **sau khi hợp nhánh** (số sẽ đổi theo tổng
-   file/dòng thực tế sau merge).
-3. **`vocabulary-form-regressions`**: 2 ca `vocab_quick_save_forms_test` ném
-   `StateError: Bad state: No element` tại `find.byType(TextField).first` (dòng 22)
-   sau khi mở `VocabQuickSaveSheet.show`; job này xanh trên cổng `3a310070`, trong
-   khi nhánh này không sửa bất kỳ file vocab / sheet / storage / l10n / theme nào.
-   Đề nghị cổng so diff cổng↔`main` quanh `showAppGlassModalSheet` / `VocabQuickSaveSheet`
-   (ngoài phạm vi MASCOT-LIPSYNC-001 nên nhánh này không sửa chéo).
+1. **`ASR routing + import detection test (IMPORT-MODELS-001)` — ĐÃ XANH** trên
+   `6539d1c`: trước đó đỏ nền trên cổng `a120ff17` / `3a310070` (runs
+   `48305878117`, `48311952659`, `48317267178`); cổng đã vá thật tại `3a31007`,
+   `3d67881`, `122ec52` và nhánh này kế thừa qua merge `bbfe36f` (`caf1d5b`).
+2. **`vocabulary-form-regressions` — ĐÃ XANH** trên `6539d1c`: 2 ca
+   `vocab_quick_save_forms_test` (`Bad state: No element` tại dòng 22 do `ListView`
+   không dựng widget ngoài viewport) đã được cổng vá tại `a748101`, kế thừa qua
+   cùng merge `bbfe36f`.
+3. **`Design guard` (`Bảng màu & token`) & `Docs stats guard` (`guard`) — CÒN ĐỎ
+   DUY NHẤT ở `Check README stats`**: số đo read-only hậu-merge `caf1d5b`/`6539d1c`:
+   version `1.38.0+43`, arb `26`, `app_en` `656`, lib `1121` file / `472,919` dòng
+   (`472.919`), test `571` file, features `31`, ADR `125`, plans `61`, native
+   `7822`, workflows `18`, KANBAN `309` (`proposed:30, done:155, doing:119,
+   blocked:5`); README đang thiếu `**1121**`, `**472,919**` / `**472.919**`,
+   `**571**`, `**125**`, `**665 files**` / `**665 file**`. `dart_glass_lint`
+   (1121 file) & pack i18n (4865 entry) đều OK. Cổng `251e` chạy lại
+   `tool/refresh_readme_stats.py` **sau khi hợp nhánh** theo `HQ-001`.
 
 ## Device QA & review còn mở (bắt buộc trước khi đóng thẻ)
 

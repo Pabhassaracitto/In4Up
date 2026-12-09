@@ -1,6 +1,6 @@
 # Bàn giao MASCOT-LIPSYNC-001 — 2026-12-09
 
-Nhánh: `arena/ec1978f1-in4up` → base: `arena/01a0251e-in4up` (`a120ff1`).
+Nhánh: `arena/ec1978f1-in4up` → base: `arena/01a0251e-in4up` (đã merge cổng tới `bbfe36f` tại `caf1d5b`; PR **#339** `MERGEABLE`).
 Quyết định: `docs/adr/0100-mascot-articulatory-accuracy-bilingual-prosody-and-xray-anatomy.md`.
 Khảo sát trước/sau & bản đồ 6 skin: `design/lipsync/KHAO_SAT_KHOP_MIENG_2026-12-09.md`.
 Thẻ cập nhật chi tiết + CI/device-QA:
@@ -44,9 +44,14 @@ Yêu cầu gửi cổng `251e`:
   nullable guard, `design_lint`, `dart_glass_lint`, `gen_tab_palette --check`,
   `gen_design_preview --check` đều pass; `check_commit_ready.py` chỉ đỏ mục README stats
   thuộc cổng (số đo chi tiết ở `HQ-001`).
-- Đỏ nền đã tách bạch: `IMPORT-MODELS-001` (đỏ sẵn trên cổng), `README stats`
-  (cổng chạy lại sau merge), `vocab_quick_save_forms_test` 2 ca (xanh trên cổng
-  `3a310070`, nhánh này không chạm file vocab/sheet/storage/l10n — nhờ cổng rà).
-- Chưa đóng thẻ cho tới khi: CI nhánh/cổng xác nhận + QA thiết bị thật 6 skin
-  (front & X-Ray), `0.65×/1.25×` với audio thật, nền↔tiền cảnh, text 200%,
-  `disableAnimations`, nghe thử `In4Up` EN/VI & lệnh ASR tên app.
+- **CI tại `6539d1c` đã XANH toàn bộ oracle code/test** (push `48367511305`,
+  PR `48367533361`): `Analyze full app`, `Read IPA`, `MASCOT-001/002` 411/411,
+  `ASR routing (IMPORT-MODELS-001)`, `vocabulary-form-regressions`, `build`,
+  `Test hoà sắc`, `web-build-validation`, `review-audio-regressions` và mọi shard
+  test đều `success` (đã kế thừa vá cổng `3a31007`/`122ec52` & `a748101` qua
+  merge `bbfe36f`). Chỉ còn `Design guard` & `Docs stats guard` đỏ cùng bước
+  `Check README stats` thuộc cổng `251e` (`HQ-001`).
+- Chưa đóng thẻ cho tới khi: cổng `251e` hợp PR #339 + chạy lại
+  `refresh_readme_stats.py`, và QA thiết bị thật 6 skin (front & X-Ray),
+  `0.65×/1.25×` với audio thật, nền↔tiền cảnh, text 200%, `disableAnimations`,
+  nghe thử `In4Up` EN/VI & lệnh ASR tên app.

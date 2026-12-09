@@ -531,3 +531,119 @@ gh api "repos/Pabhassaracitto/In4Up/check-runs/$ID/annotations" \
 vẫn đỏ — nhưng đây là **việc thật**: 55 commit / 29 feat+fix chưa từng được
 đóng gói và cài thử. Việc tiếp theo là **tag một bản beta** (§10), không phải
 sửa thêm cổng.
+
+---
+
+## 12. Hướng dẫn AUDIT một bản release (dùng được cho 1.38.0 và mọi bản sau)
+
+Owner hỏi: *"cho tui hướng dẫn audit bản này"*. Đây là quy trình, **làm theo thứ
+tự từ trên xuống**, mỗi bước có **kết quả đo được** — không có bước nào là
+"cảm thấy ổn".
+
+### 12.1 Nguyên tắc: audit là ĐO, không phải ĐỌC
+
+Một bản release chỉ coi là đã audit khi mỗi mục dưới đây **có con số hoặc bằng
+chứng**. "Em đã kiểm rồi" không phải bằng chứng.
+
+| Loại bằng chứng | Đếm được? | Ghi ở đâu |
+|---|---|---|
+| Job CI xanh | ✅ | `gh run list` / check-runs |
+| Test xanh | ✅ | log job |
+| Bản cài **chạy được** trên máy thật | ❌ chỉ người thật xác nhận | mục 12.5 |
+| Tính năng **có trong bản đóng gói** | ✅ | so `tag` với `commit` |
+
+### 12.2 BƯỚC 1 — Xác nhận bản đóng gói chứa đúng thứ mình nghĩ
+
+Đây là bước **hay bị bỏ nhất** và đã gây sai thật ở bản `1.38.0-Beta` đầu tiên
+(tag neo ở `21af2f56`, thiếu 2 commit sau ⇒ tính năng hoàn tác từ vựng **không
+có trong APK** dù CI xanh).
+
+```bash
+# Tag đang trỏ vào commit nào?
+git rev-list -n1 1.38.0-Beta
+
+# Commit đó có phải tip 251e hiện tại?
+git log --oneline -1 origin/arena/01a0251e-in4up
+
+# Những commit CÓ trên nhánh nhưng KHÔNG có trong bản đóng gói:
+git log --oneline 1.38.0-Beta..origin/arena/01a0251e-in4up
+```
+
+Nếu lệnh thứ ba **in ra gì** ⇒ bản cài **thiếu** những thứ đó. Phải tag lại
+hoặc ghi rõ "bản này chưa có X".
+
+### 12.3 BƯỚC 2 — Đủ 4 nền tảng + chữ ký
+
+```bash
+gh release view 1.38.0-Beta --json assets -q '.assets[]|"\(.name) \(.size)"'
+```
+
+Phải thấy **5 asset**: Android APK · iOS IPA · Windows ZIP · Linux tar.gz ·
+SHA256SUMS.txt. Thiếu cái nào ⇒ job nền tảng đó đỏ, xem `gh run view <id>`.
+
+Kiểm chữ ký (SIGN-KEY-001) — job phải có 2 bước xanh:
+
+```bash
+gh run view <build_run_id> --json jobs \
+  -q '.jobs[]|select(.name|test("Android"))|.steps[]|select(.name|test("sign";"i"))|"\(.conclusion) \(.name)"'
+```
+
+Phải thấy `Verify APKs are signed` = success. Nếu APK ký **debug keystore**,
+người dùng phải xoá app cũ mới cài được — đó là lỗi chặn phát hành.
+
+### 12.4 BƯỚC 3 — Đọc annotation, KHÔNG đọc log
+
+Log job GitHub Actions nằm trên `blob.core.windows.net` và **thường không tải
+được**. Annotation thì luôn đọc được:
+
+```bash
+SHA=<commit sha>
+ID=$(gh api "repos/Pabhassaracitto/In4Up/commits/$SHA/check-runs" \
+      -q '.check_runs[]|select(.name=="guard")|.id')
+gh api "repos/Pabhassaracitto/In4Up/check-runs/$ID/annotations" -q '.[].message'
+```
+
+Với job test, annotation chứa **đúng dòng assertion hỏng** + số dòng — đủ để
+sửa mà không cần log.
+
+### 12.5 BƯỚC 4 — Audit trên máy thật (chỉ người làm được)
+
+Máy không chạy được Flutter trong sandbox ⇒ bước này **bắt buộc do owner làm**.
+Danh sách kiểm tối thiểu cho `1.38.0`:
+
+| # | Kiểm gì | Cách kiểm | Đạt khi |
+|---|---|---|---|
+| 1 | Cài đè được | cài lên bản 1.37.0 đang có | **không** phải xoá app cũ, dữ liệu còn nguyên |
+| 2 | Trộn 80/20 | tab Đọc → chọn «Trộn» | có chữ trộn, **không** nền trắng |
+| 3 | Khẩu hình Sara | cho Sara nói câu dài, nhìn kỹ | mép miệng di chuyển, **không** rách ngang, má không bè |
+| 4 | Từ điển Lạc Việt | tra 1 từ có DB Lạc Việt | hiện kết quả, **không** spinner vô hạn |
+| 5 | Hoàn tác từ vựng | Rà soát từ vựng → xác nhận → **mở lại màn hình** | nút "Hoàn tác đợt cuối" **hiện** |
+| 6 | Tải model | tải 1 model AI + 1 giọng Piper | % tiến trình chạy, không treo, không hết dung lượng |
+| 7 | RAM | mở AI chat local + dịch offline cùng lúc | app không bị hệ thống giết |
+| 8 | Sinhala | đọc thử văn bản tiếng Sinhala | có tiếng (sau khi thêm `si_LK`) |
+
+Ghi kết quả vào card KANBAN tương ứng: **đạt** ⇒ `✅ done`; **không đạt** ⇒
+mở card mới với **triệu chứng + máy + phiên bản**, không sửa mò.
+
+### 12.6 BƯỚC 5 — Chốt
+
+| Kết quả audit | Việc làm |
+|---|---|
+| 8/8 đạt | tag `1.38.0` (không `-Beta`) trên **cùng commit** → release thành `Latest` |
+| có mục không đạt | **không** tag bản chính thức; sửa rồi lặp lại từ 12.2 |
+
+Luật: **beta không tự thành Latest.** Người quyết là owner, sau khi cài thật.
+
+### 12.7 Bẫy đã gặp — ghi để không lặp
+
+1. **Tag neo sai commit** ⇒ bản cài thiếu tính năng dù CI xanh (§12.2).
+2. **Test "xanh" do tìm sai chuỗi.** Màn hình import `localized_material.dart`
+   thì `Text` bị shim dịch thay thế ⇒ `find.text('chuỗi tiếng Việt')` **luôn
+   sai** ở locale `en`. Dùng `AppUITranslations.translate(key,'en')`.
+3. **File test không biên dịch được vẫn lọt** nếu cổng không chạy analyzer trên
+   nó (đã xảy ra với `b6e60f65`: `isGreaterThan`, `find.descendants`).
+4. **Cổng đỏ ≠ repo hỏng** — xem §11, luôn hỏi
+   `git rev-parse --is-shallow-repository` trước.
+5. **Catalogue nguồn ngoài bị cũ** — `piper_voice_catalog.dart` ghi Sinhala
+   "không có" trong khi HuggingFace đã có `si_LK` từ 10 ngày trước. Mọi danh
+   sách nguồn ngoài phải có **ngày kiểm** và **cách kiểm lại**.

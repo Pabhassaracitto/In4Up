@@ -228,6 +228,10 @@ class BilingualLipSyncMapper {
       pendingNewline = false;
       lastSigIdx = raws.length - 1;
     }
+    final mergedRaws = _collapseSpokenBrandPhrases(raws);
+    raws
+      ..clear()
+      ..addAll(mergedRaws);
 
     // ── Pass 1: certainty per token ──────────────────────────────────────
     var viCertainCount = 0;
@@ -274,7 +278,9 @@ class BilingualLipSyncMapper {
       final LipSyncTokenLang lang;
       if (t.isBrand) {
         final ord = brandOrdinal++;
-        if (ord < spokenBrandLangs.length) {
+        if (t.forcedBrandLang != null) {
+          lang = t.forcedBrandLang!;
+        } else if (ord < spokenBrandLangs.length) {
           lang = spokenBrandLangs[ord];
         } else {
           lang = _resolveByClause(raws, i, hintIsVi: hintIsVi);
@@ -335,6 +341,44 @@ class BilingualLipSyncMapper {
       words: words,
       phonemes: flat,
     );
+  }
+
+  /// Gộp cụm TTS đã mở rộng `In four Up` / `In bốn áp` thành MỘT token hiển thị
+  /// `In4Up` nhưng giữ `charStart..charEnd` phủ đúng cụm trong chuỗi mà OS TTS
+  /// thực sự đọc (để `setProgressHandler` khóa pha không lệch).
+  static List<_RawToken> _collapseSpokenBrandPhrases(List<_RawToken> input) {
+    if (input.length < 3) return input;
+    final out = <_RawToken>[];
+    var i = 0;
+    while (i < input.length) {
+      if (i + 2 < input.length &&
+          input[i].core.toLowerCase() == 'in' &&
+          !input[i].clauseBreakAfter &&
+          !input[i + 1].clauseBreakAfter) {
+        final mid = input[i + 1].core.toLowerCase();
+        final tail = input[i + 2].core.toLowerCase();
+        final isEn = mid == 'four' && tail == 'up';
+        final isVi = mid == 'bốn' && tail == 'áp';
+        if (isEn || isVi) {
+          out.add(_RawToken(
+            surface: 'In4Up',
+            core: 'In4Up',
+            charStart: input[i].charStart,
+            charEnd: input[i + 2].charEnd,
+            trailingPunct: input[i + 2].trailingPunct,
+            newlineAfter: input[i + 2].newlineAfter,
+            forcedBrandLang: isVi
+                ? LipSyncTokenLang.vietnamese
+                : LipSyncTokenLang.english,
+          ));
+          i += 3;
+          continue;
+        }
+      }
+      out.add(input[i]);
+      i++;
+    }
+    return out;
   }
 
   static LipSyncTokenLang _resolveByClause(
@@ -563,6 +607,7 @@ class _RawToken {
   _Certainty certainty = _Certainty.ambiguous;
   int punctuationPauseMs = 0;
   bool clauseBreakAfter = false;
+  final LipSyncTokenLang? forcedBrandLang;
 
   _RawToken({
     required this.surface,
@@ -571,5 +616,6 @@ class _RawToken {
     required this.charEnd,
     required this.trailingPunct,
     required this.newlineAfter,
+    this.forcedBrandLang,
   });
 }

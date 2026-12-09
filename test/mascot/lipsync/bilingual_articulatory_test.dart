@@ -12,6 +12,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/features/mascot/lipsync/lipsync.dart';
+import 'package:in4up/features/mascot/mascot_prompts.dart';
+import 'package:in4up/features/shadowing/services/phoneme_analyzer.dart';
 
 void main() {
   group('SpeechBrandLexicon — In4Up never becomes IN4UV', () {
@@ -42,6 +44,37 @@ void main() {
         ),
         'xpin4upx In four Up.com In four Up',
       );
+    });
+
+
+    test('expandForLocale follows explicit vi/en and auto VI detection', () {
+      expect(
+        SpeechBrandLexicon.expandForLocale('Mở In4Up', locale: 'auto'),
+        'Mở In bốn áp',
+      );
+      expect(
+        SpeechBrandLexicon.expandForLocale('Open In4Up', locale: 'auto'),
+        'Open In four Up',
+      );
+      expect(
+        SpeechBrandLexicon.expandForLocale('Mở In4Up', locale: 'en-US'),
+        'Mở In four Up',
+      );
+      expect(
+        SpeechBrandLexicon.expandForLocale('Open In4Up', locale: 'vi-VN'),
+        'Open In bốn áp',
+      );
+      expect(
+        SpeechBrandLexicon.expandForLocale('Plain **text**', locale: 'auto'),
+        'Plain **text**',
+      );
+    });
+
+    test('mascot system prompt pins In4Up spelling against IN4UV', () {
+      final prompt = buildMascotDefaultSystemPrompt();
+      expect(prompt, contains('"In4Up"'));
+      expect(prompt, contains('IN4UV'));
+      expect(prompt, contains('worklist'));
     });
 
     test('folds ASR IN4UV / in-4-up / in 4 u back to canonical In4Up', () {
@@ -398,6 +431,41 @@ void main() {
           [VisemeId.ss, VisemeId.ou, VisemeId.kk]); // dụng [z u ŋ͡m]
     });
   });
+
+
+    test('collapses TTS-expanded In four Up / In bốn áp back to In4Up label with spoken offsets',
+        () {
+      const viSpoken = 'Mở In bốn áp ngay.';
+      final vi = BilingualLipSyncMapper.mapText(viSpoken, hintLocale: 'vi-VN');
+      expect(vi.words.map((w) => w.displayWord), ['Mở', 'In4Up', 'ngay']);
+      final brandVi = vi.words[1];
+      expect(brandVi.lang, LipSyncTokenLang.vietnamese);
+      expect(
+        viSpoken.substring(brandVi.charStart, brandVi.charEnd),
+        'In bốn áp',
+      );
+
+      const enSpoken = 'Open In four Up now.';
+      final en = BilingualLipSyncMapper.mapText(enSpoken, hintLocale: 'en-US');
+      expect(en.words.map((w) => w.displayWord), ['Open', 'In4Up', 'now']);
+      final brandEn = en.words[1];
+      expect(brandEn.lang, LipSyncTokenLang.english);
+      expect(enSpoken.substring(brandEn.charStart, brandEn.charEnd), 'In four Up');
+      expect(brandEn.phonemes.map((e) => e.viseme), [
+        VisemeId.ih, VisemeId.nn, VisemeId.ff, VisemeId.oh,
+        VisemeId.rr, VisemeId.aa, VisemeId.pp,
+      ]);
+    });
+
+    test('PhonemeAnalyzer keeps contractions, folds café, rejects VI instead of deleting letters',
+        () {
+      expect(PhonemeAnalyzer.normalizeEnglishToken("“Don’t!”"), "don't");
+      expect(PhonemeAnalyzer.normalizeEnglishToken('café'), 'cafe');
+      expect(PhonemeAnalyzer.normalizeEnglishToken('tạo'), '');
+      expect(PhonemeAnalyzer.normalizeEnglishToken('một'), '');
+      expect(PhonemeAnalyzer.normalizeEnglishToken('bài'), '');
+      expect(PhonemeAnalyzer.getPhonemes('tạo').phonemes, isEmpty);
+    });
 
   group('i4u.viseme.v1 additive fields & Coarticulator floors (ADR-0100 D1/D4)', () {
     test('JSON round-trip preserves indices, stress, labialized, glide, voiced', () {

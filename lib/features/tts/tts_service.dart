@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/language/app_language.dart';
+import '../../core/language/speech_brand_lexicon.dart';
 import '../mascot/lipsync/services/tts_lip_sync_coordinator.dart';
 import 'cache/tts_cache.dart';
 import 'edge_voice_prefs.dart';
@@ -493,8 +494,17 @@ class TtsService extends ChangeNotifier {
   ///
   /// Mọi đường tổng hợp (đọc trực tiếp, đọc trước, «Tạo bản đọc», xuất file)
   /// đi qua đây để cùng một câu luôn ra cùng chữ — và cùng khoá cache.
-  String speechTextFor(String text) =>
-      _cleanSpeechText ? speechTextForTts(text) : text;
+  ///
+  /// ADR-0100 D2: sau khi làm sạch trình bày, mở rộng CHỈ bản đọc của thương
+  /// hiệu `In4Up` (`In bốn áp` / `In four Up`) & `worklist` → `work list` để
+  /// không engine nào đọc thành "IN4UV"; chữ hiển thị vẫn giữ nguyên `In4Up`.
+  String speechTextFor(String text, {String? language}) {
+    final base = _cleanSpeechText ? speechTextForTts(text) : text;
+    return SpeechBrandLexicon.expandForLocale(
+      base,
+      locale: language ?? _language,
+    );
+  }
 
   /// Bật/tắt bỏ ký hiệu khi đọc (tắt = «Đọc nguyên văn»).
   Future<void> setCleanSpeechText(bool value) async {
@@ -616,8 +626,8 @@ class TtsService extends ChangeNotifier {
     if (_rejectBlockedPlayback() || text.trim().isEmpty) return;
     // TTS-CLEAN-001 — đọc NỘI DUNG, không đọc ký hiệu trình bày. Làm TRƯỚC
     // khi nhận diện ngôn ngữ, chia đoạn và tra cache: `**Xin chào**` và
-    // `Xin chào` dùng chung một bản ghi.
-    text = speechTextFor(text);
+    // `Xin chào` dùng chung một bản ghi (kèm mở rộng brand `In4Up` ADR-0100).
+    text = speechTextFor(text, language: language);
     if (text.trim().isEmpty) return;
     // TTS-PREFETCH-001: câu ĐANG đọc dành engine trước, đọc trước chờ tới
     // khi câu này có tiếng (xem [_releaseUpcoming]).

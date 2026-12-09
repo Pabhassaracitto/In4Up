@@ -29,11 +29,34 @@ import 'package:in4up/features/ocr/ocr_native_bridge.dart';
 import 'package:in4up/screens/ai_chat/ai_model_options_sheet.dart';
 import 'package:in4up_ai/in4up_ai.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 const int _mib = 1024 * 1024;
 const _sheetPath = 'lib/screens/ai_chat/ai_model_options_sheet.dart';
 const _listKey = material.Key('ai-model-options-sheet');
 const _openKey = material.Key('test-open-ai-model-sheet');
+
+/// Seam thuần Dart cho `launchUrl`: trên runner Linux, `url_launcher_linux`
+/// tự đăng ký qua Dart plugin registrant và có thể gọi `xdg-open` thật (treo
+/// chờ process hoặc trả `true` ngoài ý muốn). Thay `UrlLauncherPlatform.instance`
+/// để test ngoại vi tuyệt đối không mở trình duyệt thật trên host.
+class _FakeUrlLauncherPlatform extends UrlLauncherPlatform {
+  _FakeUrlLauncherPlatform({required this.result});
+
+  final bool result;
+  final List<({String url, PreferredLaunchMode mode})> calls = [];
+
+  // `LinkDelegate` không được export bởi barrel platform-interface; `Null` là
+  // subtype hợp lệ của `LinkDelegate?` nên không cần import nội bộ `link.dart`.
+  @override
+  Null get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    calls.add((url: url, mode: options.mode));
+    return result;
+  }
+}
 
 final RegExp _viOnly = RegExp(
   r'[đĐơƠưƯ]|[ảạằắẳẵặầấẩẫậ]|[ẻẽẹềếểễệ]|[ỉĩị]|[ỏọồốổỗộờớởỡợ]'
@@ -131,6 +154,13 @@ Future<AiServiceFacade> _openSheet(
   await tester.pumpWidget(
     material.MaterialApp(
       locale: locale,
+      // Mặc định `MaterialApp` chỉ có `supportedLocales: [Locale('en', 'US')]`
+      // ⇒ `Locale('vi')` bị resolve về `en` và `context.uiText` trả bản dịch
+      // Anh (CI run 48216312848). Khai tối thiểu 2 locale mà suite này đo.
+      supportedLocales: const [
+        material.Locale('vi'),
+        material.Locale('en'),
+      ],
       home: material.Scaffold(
         body: material.Builder(
           builder: (context) => material.Center(
@@ -149,6 +179,12 @@ Future<AiServiceFacade> _openSheet(
   await tester.pump(const Duration(milliseconds: 350));
   await tester.pumpAndSettle();
   expect(find.byKey(_listKey), findsOneWidget);
+  final sheetContext = tester.element(find.byKey(_listKey));
+  expect(
+    material.Localizations.localeOf(sheetContext).languageCode,
+    locale.languageCode,
+    reason: 'Harness phải resolve đúng locale ${locale.languageCode}',
+  );
   return facade;
 }
 
@@ -369,6 +405,14 @@ void registerAiModelOptionsSheetTests() {
 
     testWidgets('không mở được trình duyệt ⇒ snackbar kèm URL nguồn đã kiểm',
         (tester) async {
+      final previousLauncher = UrlLauncherPlatform.instance;
+      final launcher = _FakeUrlLauncherPlatform(result: false);
+      UrlLauncherPlatform.instance = launcher;
+      // Đăng ký TRƯỚC `_openSheet` để chạy SAU cùng (LIFO), khi cây đã gỡ.
+      addTearDown(() {
+        UrlLauncherPlatform.instance = previousLauncher;
+      });
+
       await _openSheet(tester, ramBytes: 6144 * _mib);
       const id = 'qwen2.5-7b-instruct-q4-k-m';
       final spec = AiLocalModelCatalog.byId(id)!;
@@ -377,6 +421,12 @@ void registerAiModelOptionsSheetTests() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
+      expect(launcher.calls, hasLength(1));
+      expect(launcher.calls.single.url, spec.verifiedSourceUrl);
+      expect(
+        launcher.calls.single.mode,
+        PreferredLaunchMode.externalApplication,
+      );
       expect(find.byType(material.SnackBar), findsOneWidget);
       final snackText = tester
           .widgetList<material.Text>(

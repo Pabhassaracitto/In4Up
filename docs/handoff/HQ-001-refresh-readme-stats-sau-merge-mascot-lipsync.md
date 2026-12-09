@@ -14,12 +14,12 @@
   quyền sở hữu với cổng; số liệu chỉ đúng tuyệt đối **sau** khi hợp các nhánh. Nhánh
   con cũng không được tự gán `✅` khi CI cổng còn đỏ (`AGENT-SYNC`).
 - **Đề xuất:**
-  - Số đo read-only tại nhánh `00d2626` (`refresh_readme_stats.py --check`):
+  - Số đo read-only tại nhánh `5bbd430` (`refresh_readme_stats.py --check`):
     version `1.38.0+43` · arb `26` · `app_en` `656` · lib **`1121`** file /
-    **`472919`** dòng · test **`570`** file · features `31` · ADR **`125`** ·
+    **`472,919`** dòng · test **`570`** file · features `31` · ADR **`125`** ·
     plans `61` · native `7822` · workflows `18` · KANBAN `305`
     (`proposed:26, done:155, doing:119, blocked:5`). Các mục README đang lệch:
-    `**1121**`, `**472919**` (`472.919` ở VI), `**570**`, `**125**`, `**665 files**`
+    `**1121**`, `**472,919**` (`472.919` ở VI), `**570**`, `**125**`, `**665 files**`
     (`**665 file**`). **Đo lại sau merge**, không chép cứng số này nếu cổng thay đổi.
   - Với `vocab_quick_save_forms_test`: kiểm tra diff cổng↔`main` quanh
     `showAppGlassModalSheet` / `VocabQuickSaveSheet.show` xem có nhánh nào đổi

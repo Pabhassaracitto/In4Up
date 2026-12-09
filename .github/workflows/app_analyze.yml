@@ -98,9 +98,9 @@ jobs:
       # khi đổi docs/tool, nên thợ sửa `lib/**` mà quên khai báo mã việc sẽ lọt
       # im lặng. Job này chạy trên MỌI push `arena/**` + `main`.
       # Tự kiểm cổng TRƯỚC khi chạy cổng (học MicroGems 2026-08-21): một cổng chỉ
-      # được thử trên bản sạch là cổng CHƯA được kiểm. 12 ca: 6 kiểu phá phải
+      # được thử trên bản sạch là cổng CHƯA được kiểm. 16 ca: các kiểu phá phải
       # ĐỎ, thiếu file phải XANH, và cổng không được tự tạo file.
-      - name: Tự kiểm cổng KHỚP LỆNH (12 ca phá)
+      - name: Tự kiểm cổng KHỚP LỆNH (16 ca phá)
         run: python3 tool/test_ma_viec_guard.py
 
       - name: KHỚP LỆNH — kiểm mã việc (mã trùng, prompt lệch, thiếu xưng danh)

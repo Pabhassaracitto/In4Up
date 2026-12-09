@@ -45,9 +45,11 @@ const Map<String, VisemeId> kIpaToViseme = {
   'r': VisemeId.rr,
   'ɝ': VisemeId.rr,
   'ɚ': VisemeId.rr,
-  // aa: /ɑ, ʌ, aɪ, aʊ/
+  // aa: /ɑ, ʌ, aɪ, aʊ/ + diphthong head /a/ & VI /a, ă(ɐ)/ (ADR-0100 D2/D3).
   'ɑ': VisemeId.aa,
   'ʌ': VisemeId.aa,
+  'a': VisemeId.aa,
+  'ɐ': VisemeId.aa,
   'aɪ': VisemeId.aa,
   'aʊ': VisemeId.aa,
   // E: /æ, ɛ, ə/ + mở rộng /e, eɪ, h/
@@ -61,8 +63,10 @@ const Map<String, VisemeId> kIpaToViseme = {
   'ɪ': VisemeId.ih,
   'i': VisemeId.ih,
   'j': VisemeId.ih,
-  // oh: /ɔ, oʊ, ɔɪ/
+  // oh: /ɔ, oʊ, ɔɪ/ + diphthong head /o/ & VI /ô(o), ɒ/ (ADR-0100 D2/D3).
   'ɔ': VisemeId.oh,
+  'o': VisemeId.oh,
+  'ɒ': VisemeId.oh,
   'oʊ': VisemeId.oh,
   'ɔɪ': VisemeId.oh,
   // ou: /ʊ, u, w/
@@ -75,7 +79,7 @@ const Map<String, VisemeId> kIpaToViseme = {
 String stripStress(String ipa) => ipa.replaceAll(RegExp(r'[ˈˌ]'), '');
 
 /// English tense/lax & short/long vowels used by [refineRigForPhoneme].
-const Set<String> kShortLaxVowelsIpa = {'ɪ', 'ʊ', 'ɛ', 'æ', 'ə', 'ʌ'};
+const Set<String> kShortLaxVowelsIpa = {'ɪ', 'ʊ', 'ɛ', 'æ', 'ə', 'ʌ', 'ɐ'};
 
 const Set<String> kVoicedConsonantsIpa = {
   'b', 'd', 'g', 'v', 'ð', 'z', 'ʒ', 'dʒ', 'm', 'n', 'ŋ', 'l', 'r', 'w', 'j',
@@ -100,9 +104,14 @@ ArticulatoryMeta metaForIpa(String ipa) {
   final clean = stripStress(ipa);
   final stress = prosodicStressFromIpa(ipa);
   VowelLength? vowelLength;
-  if (clean == 'i' || clean == 'u' || clean == 'ɑ' || clean == 'ɔ') {
+  if (clean == 'i' ||
+      clean == 'u' ||
+      clean == 'ɑ' ||
+      clean == 'ɔ' ||
+      clean == 'a' ||
+      clean == 'o') {
     vowelLength = VowelLength.long;
-  } else if (clean == 'ɪ' || clean == 'ʊ') {
+  } else if (clean == 'ɪ' || clean == 'ʊ' || clean == 'ɐ') {
     vowelLength = VowelLength.short;
   }
   TonguePlace? tonguePlace;

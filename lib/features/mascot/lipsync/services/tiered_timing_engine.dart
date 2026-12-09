@@ -15,6 +15,7 @@ import 'dart:math' as math;
 
 import '../domain/coarticulator.dart';
 import '../domain/viseme_event.dart';
+import 'bilingual_lip_sync_mapper.dart';
 import 'phoneme_viseme.dart';
 import 'tts_lip_sync_capability.dart';
 
@@ -40,12 +41,24 @@ class ProsodicWordAnchor {
   final int timelineStartMs;
   final int timelineEndMs;
 
+  /// Trọng âm mức từ (ADR-0100 D5; mặc định `none` giữ tương thích caller cũ).
+  final ProsodicStress stress;
+
+  /// Ngôn ngữ của riêng token này (`en-US` / `vi-VN`) trong câu hỗn hợp.
+  final String tokenLocale;
+
+  /// Từ này có ranh giới đổi ngôn ngữ ngay trước nó không.
+  final bool languageSwitchBefore;
+
   const ProsodicWordAnchor({
     required this.word,
     required this.charStart,
     required this.charEnd,
     required this.timelineStartMs,
     required this.timelineEndMs,
+    this.stress = ProsodicStress.none,
+    this.tokenLocale = '',
+    this.languageSwitchBefore = false,
   });
 }
 
@@ -319,6 +332,7 @@ class TieredTimingEngine {
           endMs: seg.$1 + segCursor + len,
           viseme: p.viseme,
           meta: p.meta,
+          phonemeIndex: phonemeIndex,
         ));
         lastEventIndex = events.length - 1;
         segCursor += len;
@@ -327,13 +341,7 @@ class TieredTimingEngine {
       // Âm vị hết sớm: kéo dài event cuối của đoạn tới hết đoạn (nguyên âm ngân).
       if (segCursor < segLen && lastEventIndex >= 0) {
         final last = events[lastEventIndex];
-        events[lastEventIndex] = VisemeEvent(
-          startMs: last.startMs,
-          endMs: seg.$2,
-          viseme: last.viseme,
-          weight: last.weight,
-          meta: last.meta,
-        );
+        events[lastEventIndex] = last.copyWith(endMs: seg.$2);
       }
       prevEnd = seg.$2;
     }
@@ -566,6 +574,7 @@ class TieredTimingEngine {
               endMs: evEnd,
               viseme: p.viseme,
               meta: p.meta,
+              phonemeIndex: st,
             ));
           }
           runStart = local + 1;
@@ -626,6 +635,7 @@ class TieredTimingEngine {
           endMs: cursor + len,
           viseme: p.viseme,
           meta: p.meta,
+          phonemeIndex: i,
         ));
         cursor += len;
       }
@@ -681,6 +691,7 @@ class TieredTimingEngine {
         endMs: cursor + len,
         viseme: p.viseme,
         meta: p.meta,
+        phonemeIndex: i,
       ));
       cursor += len;
     }
@@ -696,18 +707,94 @@ class TieredTimingEngine {
 
   // ── Ngữ điệu hội thoại tự nhiên (Edge MP3 / URL stream / System TTS) ──
 
-  static final RegExp _kWordTokenPattern =
-      RegExp(r"[\p{L}\p{N}']+|[.,!?;:—–\n]+", unicode: true);
+  /// Nghỉ dấu phẩy (ms, timebase nội dung 1.0×) — ADR-0100 D5.
+  static const int kCommaPauseMs = 150;
 
-  /// Dựng timeline ngữ điệu tự nhiên như người nói thật:
-  ///   * Chèn khoảng khép miệng lấy hơi (`VisemeId.sil`) tại dấu `,`, `;`, `.`,
-  ///     `!`, `?`, xuống dòng và đệm đầu/cuối file neural MP3.
-  ///   * Phân bổ độ mở/thời lượng theo sinh cơ học âm tiết (nguyên âm mở dài,
-  ///     phụ âm tắc ngắn sắc nét, Coarticulator bảo toàn ≥60 ms cho PP/FF/TH).
-  ///   * Khi biết [targetDurationMs] từ `AudioPlayer`, co giãn (time-warp) chính
-  ///     xác toàn bộ timeline khớp tới từng mili-giây của file âm thanh thật.
-  ///   * Xuất kèm [ProsodicWordAnchor] để `FlutterTts.setProgressHandler` nhảy
-  ///     pha tức thì vào từng từ đang phát (0 ms trôi tích lũy).
+  /// Nghỉ chấm phẩy / hai chấm / gạch ngang (ms).
+  static const int kSemicolonPauseMs = 190;
+
+  /// Nghỉ cuối câu `. ! ? …` (ms).
+  static const int kSentencePauseMs = 250;
+
+  /// Nghỉ tối thiểu khi xuống dòng (ms).
+  static const int kNewlinePauseMs = 220;
+
+  /// Ranh giới chuyển ngôn ngữ EN↔VI không có dấu câu (ms; ≥ sàn pause 80 ms).
+  static const int kLanguageSwitchPauseMs = 85;
+
+  /// Nghỉ cộng thêm khi chuyển ngôn ngữ ngay tại dấu câu sẵn có (ms).
+  static const int kLanguageSwitchBonusOnPunctMs = 70;
+
+  static bool _isVowelPv(PhonemeViseme pv) =>
+      pv.viseme == VisemeId.aa ||
+      pv.viseme == VisemeId.e ||
+      pv.viseme == VisemeId.ih ||
+      pv.viseme == VisemeId.oh ||
+      pv.viseme == VisemeId.ou ||
+      (pv.viseme == VisemeId.rr && (pv.ipa == 'ɝ' || pv.ipa == 'ɚ'));
+
+  static double _phoneBaseMs(
+    PhonemeViseme pv,
+    ProsodicStress wordStress, {
+    required bool isWordFinal,
+    required bool isClauseFinal,
+  }) {
+    final meta = pv.meta;
+    final ipa = stripStress(meta?.ipa ?? '');
+    final isGlide = (meta?.glide ?? false) || ipa == 'w' || ipa == 'j';
+    double ms;
+    if (isGlide) {
+      ms = 44.0;
+    } else if (_isVowelPv(pv)) {
+      final isShort = meta?.vowelLength == VowelLength.short ||
+          ipa == 'ə' ||
+          ipa == 'ɪ' ||
+          ipa == 'ʊ' ||
+          ipa == 'ɚ' ||
+          ipa == 'ɐ';
+      ms = isShort ? 72.0 : 86.0;
+      final stress = meta != null && meta.stress != ProsodicStress.none
+          ? meta.stress
+          : wordStress;
+      ms *= switch (stress) {
+        ProsodicStress.primary => 1.10,
+        ProsodicStress.secondary => 1.05,
+        ProsodicStress.unstressed => 0.86,
+        ProsodicStress.none => 1.0,
+      };
+    } else {
+      ms = switch (pv.viseme) {
+        VisemeId.ch || VisemeId.ss || VisemeId.ff || VisemeId.th => 68.0,
+        VisemeId.nn || VisemeId.rr => 62.0,
+        VisemeId.pp => 58.0,
+        VisemeId.dd || VisemeId.kk => 56.0,
+        _ => 60.0,
+      };
+      if (meta?.aspirated ?? false) ms += 8.0;
+    }
+    // Phrase-final & word-final lengthening tự nhiên.
+    if (isClauseFinal) {
+      ms *= 1.16;
+    } else if (isWordFinal) {
+      ms *= 1.08;
+    }
+    return ms;
+  }
+
+  /// Dựng timeline ngữ điệu tự nhiên hai lớp (ADR-0100 D2 + D5):
+  ///   * Định tuyến TỪNG TOKEN EN/VI qua [BilingualLipSyncMapper] (giữ nhãn gốc
+  ///     `In4Up`, `worklist`, `tạo`; không có `sil` giữa từ; tách diphthong/glide).
+  ///   * Trọng âm hư từ / thực từ / từ nhấn (`not`, `In4Up`, CMU `ˈ/ˌ`) điều
+  ///     khiển thờii lượng hạt nhân; nghỉ `,` 150 ms, `; : — –` 190 ms,
+  ///     `. ! ? …` 250 ms, xuống dòng ≥220 ms, chuyển EN↔VI +85 ms (+70 ms nếu
+  ///     đã có dấu câu).
+  ///   * Khi có [targetDurationMs] từ `AudioPlayer`, co giãn tách lớp: khoảng
+  ///     nghỉ dấu câu giữ hệ số trong `[0.85..1.30]` để không bị phình/chết khi
+  ///     ước lượng thô lệch xa file thật; phần tiếng hấp thụ phần dư để tổng
+  ///     khớp CHÍNH XÁC từng mili-giây.
+  ///   * Gắn `phonemeIndex` / `wordIndex` / `stress` lên từng event, chạy
+  ///     [Coarticulator.apply] rồi MỚI chốt [ProsodicWordAnchor] từ biên sau
+  ///     coarticulation (không còn lệch neo từ khi PP/FF mượn ms lân cận).
   static ProsodicTimelineResult buildNaturalProsody({
     required String text,
     required String locale,
@@ -716,116 +803,232 @@ class TieredTimingEngine {
     int? targetDurationMs,
     double speed = 1.0,
     bool includeMediaPadding = false,
+    BilingualMappingResult? bilingual,
+    String? speechText,
+    bool useBilingualRouter = true,
   }) {
-    final speedFactor = 1.0; // timebase của timeline là thời gian nội dung gốc
+    final mapping = bilingual ??
+        (useBilingualRouter
+            ? BilingualLipSyncMapper.mapText(
+                text,
+                hintLocale: locale,
+                speechText: speechText,
+              )
+            : null);
+
     final rawSegments = <({
       VisemeId viseme,
       double rawMs,
       ArticulatoryMeta? meta,
+      int? phonemeIdx,
       int? wordIdx,
+      ProsodicStress stress,
+      bool isPause,
     })>[];
     final allPhonemes = <PhonemeViseme>[];
-    final wordMeta = <({String word, int charStart, int charEnd})>[];
+    final wordMeta = <({
+      String word,
+      int charStart,
+      int charEnd,
+      ProsodicStress stress,
+      String tokenLocale,
+      bool languageSwitchBefore,
+    })>[];
 
-    if (includeMediaPadding) {
-      rawSegments.add((
-        viseme: VisemeId.sil,
-        rawMs: 36.0,
-        meta: null,
-        wordIdx: null,
-      ));
-    }
-
-    for (final match in _kWordTokenPattern.allMatches(text)) {
-      final token = match.group(0) ?? '';
-      if (token.isEmpty) continue;
-
-      final firstCode = token.codeUnitAt(0);
-      final isPunct = token.contains('.') ||
-          token.contains('!') ||
-          token.contains('?') ||
-          token.contains('\n') ||
-          token.contains(',') ||
-          token.contains(';') ||
-          token.contains(':') ||
-          token.contains('—') ||
-          token.contains('–') ||
-          firstCode == 0x0A;
-
-      if (isPunct && !RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(token)) {
-        final double pauseMs;
-        if (token.contains('.') ||
-            token.contains('!') ||
-            token.contains('?') ||
-            token.contains('\n')) {
-          pauseMs = 235.0;
-        } else if (token.contains(';') ||
-            token.contains(':') ||
-            token.contains('—') ||
-            token.contains('–')) {
-          pauseMs = 180.0;
-        } else {
-          pauseMs = 135.0;
-        }
+    void addPause(double ms) {
+      if (ms <= 0) return;
+      final last = rawSegments.isNotEmpty ? rawSegments.last : null;
+      if (last != null && last.viseme == VisemeId.sil && last.wordIdx == null) {
+        rawSegments[rawSegments.length - 1] = (
+          viseme: VisemeId.sil,
+          rawMs: last.rawMs + ms,
+          meta: null,
+          phonemeIdx: null,
+          wordIdx: null,
+          stress: ProsodicStress.none,
+          isPause: true,
+        );
+      } else {
         rawSegments.add((
           viseme: VisemeId.sil,
-          rawMs: pauseMs * speedFactor,
+          rawMs: ms,
           meta: null,
+          phonemeIdx: null,
           wordIdx: null,
+          stress: ProsodicStress.none,
+          isPause: true,
         ));
-        continue;
       }
+    }
 
-      final mapped = mapWord(token);
-      if (mapped.isEmpty) continue;
+    if (includeMediaPadding) addPause(36.0);
+
+    void emitWord({
+      required String surface,
+      required int charStart,
+      required int charEnd,
+      required List<PhonemeViseme> pvs,
+      required ProsodicStress wordStress,
+      required String tokenLocale,
+      required bool switchBefore,
+      required int punctPauseMs,
+      required bool isLastWord,
+    }) {
+      final clean = pvs.where((p) => p.viseme != VisemeId.sil).toList();
+      if (clean.isEmpty) return;
+
+      if (switchBefore && wordMeta.isNotEmpty) {
+        final last = rawSegments.isNotEmpty ? rawSegments.last : null;
+        if (last != null && last.viseme == VisemeId.sil) {
+          // Đã có dấu câu: cộng thêm ~70 ms nhưng trần 300 ms.
+          final boosted = math.min(300.0, last.rawMs + kLanguageSwitchBonusOnPunctMs);
+          rawSegments[rawSegments.length - 1] = (
+            viseme: VisemeId.sil,
+            rawMs: boosted,
+            meta: null,
+            phonemeIdx: null,
+            wordIdx: null,
+            stress: ProsodicStress.none,
+            isPause: true,
+          );
+        } else {
+          addPause(kLanguageSwitchPauseMs.toDouble());
+        }
+      }
 
       final wIdx = wordMeta.length;
       wordMeta.add((
-        word: token,
-        charStart: match.start,
-        charEnd: match.end,
+        word: surface,
+        charStart: charStart,
+        charEnd: charEnd,
+        stress: wordStress,
+        tokenLocale: tokenLocale,
+        languageSwitchBefore: switchBefore,
       ));
 
-      for (var i = 0; i < mapped.length; i++) {
-        final pv = mapped[i];
+      for (var i = 0; i < clean.length; i++) {
+        final pv = clean[i];
+        final pIdx = allPhonemes.length;
         allPhonemes.add(pv);
-        final baseMs = switch (pv.viseme) {
-          VisemeId.aa ||
-          VisemeId.e ||
-          VisemeId.ih ||
-          VisemeId.oh ||
-          VisemeId.ou =>
-            84.0,
-          VisemeId.ch || VisemeId.ss || VisemeId.ff || VisemeId.th => 68.0,
-          VisemeId.nn || VisemeId.rr => 62.0,
-          VisemeId.pp || VisemeId.dd || VisemeId.kk => 56.0,
-          VisemeId.sil => 110.0,
-        };
-        // Âm cuối câu/từ ngân nhẹ tự nhiên (phrase-final lengthening).
-        final lengthen = (i == mapped.length - 1) ? 1.12 : 1.0;
+        final isFinalPhone = i == clean.length - 1;
+        final isClauseFinal =
+            isFinalPhone && (punctPauseMs > 0 || isLastWord);
+        final ms = _phoneBaseMs(
+          pv,
+          wordStress,
+          isWordFinal: isFinalPhone,
+          isClauseFinal: isClauseFinal,
+        );
+        final effStress = (pv.meta?.stress ?? ProsodicStress.none) !=
+                ProsodicStress.none
+            ? pv.meta!.stress
+            : (_isVowelPv(pv) ? wordStress : ProsodicStress.none);
+
+        // Gộp hai âm liên tiếp CÙNG từ rơi vào cùng viseme + cùng IPA để không
+        // tạo cú giật vô hình trong một dáng miệng không đổi.
+        if (rawSegments.isNotEmpty) {
+          final prev = rawSegments.last;
+          if (prev.wordIdx == wIdx &&
+              prev.viseme == pv.viseme &&
+              (prev.meta?.ipa ?? '') == (pv.meta?.ipa ?? '') &&
+              (prev.meta?.glide ?? false) == (pv.meta?.glide ?? false)) {
+            rawSegments[rawSegments.length - 1] = (
+              viseme: prev.viseme,
+              rawMs: prev.rawMs + ms,
+              meta: prev.meta,
+              phonemeIdx: prev.phonemeIdx,
+              wordIdx: wIdx,
+              stress: prev.stress,
+              isPause: false,
+            );
+            continue;
+          }
+        }
         rawSegments.add((
           viseme: pv.viseme,
-          rawMs: baseMs * lengthen * speedFactor,
+          rawMs: ms,
           meta: pv.meta,
+          phonemeIdx: pIdx,
           wordIdx: wIdx,
+          stress: effStress,
+          isPause: false,
         ));
+      }
+      if (punctPauseMs > 0) addPause(punctPauseMs.toDouble());
+    }
+
+    if (mapping != null) {
+      for (var i = 0; i < mapping.words.length; i++) {
+        final w = mapping.words[i];
+        final pvs = w.phonemes.isNotEmpty
+            ? w.phonemes
+            : mapWord(w.displayWord);
+        emitWord(
+          surface: w.displayWord,
+          charStart: w.charStart >= 0 ? w.charStart : text.indexOf(w.displayWord),
+          charEnd: w.charEnd >= 0
+              ? w.charEnd
+              : text.indexOf(w.displayWord) + w.displayWord.length,
+          pvs: pvs,
+          wordStress: w.stress,
+          tokenLocale: w.locale,
+          switchBefore: w.languageSwitchBefore,
+          punctPauseMs: w.punctuationPauseMs,
+          isLastWord: i == mapping.words.length - 1,
+        );
+      }
+    } else {
+      // Chế độ tương thích khi caller tự tắt router (script ngoài EN/VI).
+      final tokens =
+          RegExp(r"\s+|[\p{L}\p{N}'’]+|[.,!?…;:—–]+|\S", unicode: true)
+              .allMatches(text)
+              .toList();
+      var pendingNewline = false;
+      for (var m = 0; m < tokens.length; m++) {
+        final tok = tokens[m].group(0) ?? '';
+        if (tok.trim().isEmpty) {
+          if (tok.contains('\n')) pendingNewline = true;
+          continue;
+        }
+        if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(tok)) {
+          var pause = 0;
+          if (tok.contains(RegExp(r'[.!?…]'))) {
+            pause = kSentencePauseMs;
+          } else if (tok.contains(RegExp(r'[;:—–]'))) {
+            pause = kSemicolonPauseMs;
+          } else if (tok.contains(',')) {
+            pause = kCommaPauseMs;
+          }
+          if (pendingNewline && pause < kNewlinePauseMs) {
+            pause = kNewlinePauseMs;
+          }
+          addPause(pause.toDouble());
+          pendingNewline = false;
+          continue;
+        }
+        final punctPause = pendingNewline ? kNewlinePauseMs : 0;
+        emitWord(
+          surface: tok,
+          charStart: tokens[m].start,
+          charEnd: tokens[m].end,
+          pvs: mapWord(tok),
+          wordStress: ProsodicStress.none,
+          tokenLocale: locale,
+          switchBefore: false,
+          punctPauseMs: punctPause,
+          isLastWord: m == tokens.length - 1,
+        );
+        pendingNewline = false;
       }
     }
 
-    if (includeMediaPadding && rawSegments.isNotEmpty) {
-      rawSegments.add((
-        viseme: VisemeId.sil,
-        rawMs: 52.0,
-        meta: null,
-        wordIdx: null,
-      ));
-    }
+    if (includeMediaPadding && rawSegments.isNotEmpty) addPause(52.0);
 
     if (rawSegments.isEmpty || allPhonemes.isEmpty) {
       final fallbackDur = math.max(0, targetDurationMs ?? 0);
       return ProsodicTimelineResult(
         timeline: VisemeTimeline(
-          locale: locale,
+          locale: mapping?.locale ?? locale,
           audioId: audioId,
           durationMs: fallbackDur,
           provenance: LipSyncProvenance.clauseIllustrative,
@@ -846,52 +1049,63 @@ class TieredTimingEngine {
 
     final rawTotalMs =
         rawSegments.fold<double>(0.0, (sum, seg) => sum + seg.rawMs);
-    // Nếu không có targetDurationMs (ví dụ Offline TTS chạy bằng Timer theo
-    // thời gian thực), dùng thời lượng tự nhiên chia cho tốc độ đọc `speed`.
     final effectiveSpeed = speed.clamp(0.35, 2.8);
-    final desiredTotalMs = (targetDurationMs != null && targetDurationMs > 40)
+    final hasTarget = targetDurationMs != null && targetDurationMs > 40;
+    final desiredTotalMs = hasTarget
         ? targetDurationMs
         : math.max(80, (rawTotalMs / effectiveSpeed).round());
+    final baseScale = rawTotalMs > 0 ? desiredTotalMs / rawTotalMs : 1.0;
 
-    final scale = rawTotalMs > 0 ? desiredTotalMs / rawTotalMs : 1.0;
+    var pauseScale = baseScale;
+    var speechScale = baseScale;
+    if (hasTarget && (baseScale > 1.30 || baseScale < 0.85)) {
+      final candidatePauseScale = baseScale.clamp(0.85, 1.30);
+      final rawPauseMs = rawSegments.fold<double>(
+        0.0,
+        (sum, seg) => sum + (seg.isPause ? seg.rawMs : 0.0),
+      );
+      final rawSpeechMs = rawTotalMs - rawPauseMs;
+      final speechBudget = desiredTotalMs - rawPauseMs * candidatePauseScale;
+      if (rawSpeechMs > 0 && speechBudget >= rawSpeechMs * 0.30) {
+        pauseScale = candidatePauseScale;
+        speechScale = speechBudget / rawSpeechMs;
+      }
+    }
 
-    final events = <VisemeEvent>[];
-    final wordStartMs = List<int?>.filled(wordMeta.length, null);
-    final wordEndMs = List<int?>.filled(wordMeta.length, null);
-
+    final preSmooth = <VisemeEvent>[];
     var cursor = 0;
+    var exactCursor = 0.0;
     for (var i = 0; i < rawSegments.length; i++) {
       final seg = rawSegments[i];
       final isLast = i == rawSegments.length - 1;
-      final len = isLast
-          ? math.max(1, desiredTotalMs - cursor)
-          : math.max(1, (seg.rawMs * scale).round());
-      final end = math.min(desiredTotalMs, cursor + len);
+      exactCursor += seg.rawMs * (seg.isPause ? pauseScale : speechScale);
+      final end = isLast
+          ? desiredTotalMs
+          : exactCursor.round().clamp(cursor, desiredTotalMs);
       if (end > cursor) {
-        events.add(VisemeEvent(
+        preSmooth.add(VisemeEvent(
           startMs: cursor,
           endMs: end,
           viseme: seg.viseme,
           meta: seg.meta,
+          phonemeIndex: seg.phonemeIdx,
+          wordIndex: seg.wordIdx,
+          stress: seg.stress,
         ));
-        final wIdx = seg.wordIdx;
-        if (wIdx != null) {
-          wordStartMs[wIdx] ??= cursor;
-          wordEndMs[wIdx] = end;
-        }
         cursor = end;
       }
     }
 
-    if (cursor < desiredTotalMs && events.isNotEmpty) {
-      final last = events.removeLast();
-      events.add(VisemeEvent(
-        startMs: last.startMs,
-        endMs: desiredTotalMs,
-        viseme: last.viseme,
-        weight: last.weight,
-        meta: last.meta,
-      ));
+    final smoothed = Coarticulator.apply(preSmooth);
+    final wordStartMs = List<int?>.filled(wordMeta.length, null);
+    final wordEndMs = List<int?>.filled(wordMeta.length, null);
+    for (final ev in smoothed) {
+      final w = ev.wordIndex;
+      if (w == null || w < 0 || w >= wordMeta.length) continue;
+      final s = wordStartMs[w];
+      if (s == null || ev.startMs < s) wordStartMs[w] = ev.startMs;
+      final e = wordEndMs[w];
+      if (e == null || ev.endMs > e) wordEndMs[w] = ev.endMs;
     }
 
     final anchors = <ProsodicWordAnchor>[];
@@ -899,20 +1113,23 @@ class TieredTimingEngine {
       final s = wordStartMs[w];
       final e = wordEndMs[w];
       if (s != null && e != null && e > s) {
+        final meta = wordMeta[w];
         anchors.add(ProsodicWordAnchor(
-          word: wordMeta[w].word,
-          charStart: wordMeta[w].charStart,
-          charEnd: wordMeta[w].charEnd,
+          word: meta.word,
+          charStart: meta.charStart < 0 ? 0 : meta.charStart,
+          charEnd: meta.charEnd < 0 ? 0 : meta.charEnd,
           timelineStartMs: s,
           timelineEndMs: e,
+          stress: meta.stress,
+          tokenLocale: meta.tokenLocale,
+          languageSwitchBefore: meta.languageSwitchBefore,
         ));
       }
     }
 
-    final smoothed = Coarticulator.apply(events);
     return ProsodicTimelineResult(
       timeline: VisemeTimeline(
-        locale: locale,
+        locale: mapping?.locale ?? locale,
         audioId: audioId,
         durationMs: desiredTotalMs,
         provenance: LipSyncProvenance.clauseIllustrative,

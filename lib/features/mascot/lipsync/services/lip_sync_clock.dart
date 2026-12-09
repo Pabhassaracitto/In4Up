@@ -60,7 +60,18 @@ class LipSyncClock {
 
   StreamSubscription<Duration>? _positionSub;
   Timer? _timer;
+  Timer? _subFrameTimer;
+  Duration? _timerInterval;
+  Duration _subFrameInterval = const Duration(milliseconds: 24);
+  double _fractionalMs = 0.0;
+  bool _hasHardwareAnchor = false;
   final Stopwatch _subFrameStopwatch = Stopwatch();
+
+  /// Ngưỡng lệch phần cứng được nới mượt thay vì giật (ADR-0100 D5).
+  static const int kEaseReanchorMaxMs = 48;
+
+  /// Trên ngưỡng này coi như seek / đổi chunk / buffer → khóa cứng ngay.
+  static const int kHardSnapReanchorMs = 120;
 
   /// Vị trí hiện tại (ms, theo timebase của timeline).
   int get positionMs => _positionMs;
@@ -76,20 +87,29 @@ class LipSyncClock {
         : pos + visualLeadMs;
   }
 
-  int get _effectivePositionMs {
+  double get _exactPositionMs {
+    final base = _positionMs + _fractionalMs;
     if (!_subFrameInterpolation || !_running || !_subFrameStopwatch.isRunning) {
-      return _positionMs;
+      return base;
     }
     final subMs =
-        (_subFrameStopwatch.elapsedMilliseconds * playbackSpeed.clamp(0.25, 3.0))
-            .round();
-    // Giới hạn tối đa 240 ms (~1 chu kỳ positionStream của just_audio) để
-    // không bao giờ tự trôi nếu stream tạm ngưng trong test.
-    final nextMs = _positionMs + subMs.clamp(0, 240);
+        _subFrameStopwatch.elapsedMilliseconds * playbackSpeed.clamp(0.25, 3.0);
+    return base + subMs.clamp(0.0, 240.0);
+  }
+
+  int get _effectivePositionMs {
+    final nextMs = _exactPositionMs.round();
     if (_timeline.durationMs > 0) {
-      return math.min<int>(nextMs, _timeline.durationMs - 1);
+      return nextMs.clamp(0, _timeline.durationMs - 1);
     }
-    return nextMs;
+    return math.max(0, nextMs);
+  }
+
+  void _setExactPosition(double exactMs) {
+    final maxMs = math.max(0, _timeline.durationMs);
+    final clamped = maxMs > 0 ? exactMs.clamp(0.0, maxMs.toDouble()) : math.max(0.0, exactMs);
+    _positionMs = clamped.floor();
+    _fractionalMs = clamped - _positionMs;
   }
 
   /// Event tại vị trí hiện tại (null nếu ngoài timeline / đã dừng).
@@ -108,7 +128,26 @@ class LipSyncClock {
   /// xong độ dài thực của file MP3) mà không làm đứt vị trí đang đọc.
   void updateTimeline(VisemeTimeline nextTimeline) {
     if (_disposed) return;
-    _timeline = nextTimeline;
+    final oldDur = _timeline.durationMs;
+    final newDur = nextTimeline.durationMs;
+    if (oldDur > 20 && newDur > 20 && oldDur != newDur) {
+      // Giữ tỷ lệ pha khi header MP3 vừa báo duration thật (không giật từ).
+      final exact = _exactPositionMs;
+      final ratio = (exact / oldDur).clamp(0.0, 1.0);
+      _timeline = nextTimeline;
+      _setExactPosition(ratio * math.max(0, newDur - 1));
+      if (_subFrameStopwatch.isRunning) {
+        _subFrameStopwatch
+          ..stop()
+          ..reset()
+          ..start();
+      }
+    } else {
+      _timeline = nextTimeline;
+      if (_positionMs > newDur && newDur > 0) {
+        _setExactPosition((newDur - 1).toDouble());
+      }
+    }
     if (_running) {
       onChanged?.call();
     }
@@ -118,8 +157,13 @@ class LipSyncClock {
   /// `FlutterTts.setProgressHandler` theo từng từ thời gian thực).
   void jumpToPositionMs(int targetMs) {
     if (_disposed) return;
-    final maxMs = math.max(0, _timeline.durationMs);
-    _positionMs = maxMs > 0 ? targetMs.clamp(0, maxMs) : math.max(0, targetMs);
+    _setExactPosition(targetMs.toDouble());
+    if (_subFrameStopwatch.isRunning) {
+      _subFrameStopwatch
+        ..stop()
+        ..reset()
+        ..start();
+    }
     if (_running) {
       onChanged?.call();
     }
@@ -136,11 +180,15 @@ class LipSyncClock {
     required int expectedEpoch,
     bool Function()? isEpochStillValid,
     bool enableSubFrameInterpolation = false,
-    Duration subFrameInterval = const Duration(milliseconds: 33),
+    Duration subFrameInterval = const Duration(milliseconds: 24),
   }) {
     if (_disposed || expectedEpoch != epoch) return;
     _epochValidator = isEpochStillValid;
     _subFrameInterpolation = enableSubFrameInterpolation;
+    _subFrameInterval = Duration(
+      milliseconds: subFrameInterval.inMilliseconds.clamp(16, 33),
+    );
+    _hasHardwareAnchor = false;
     _positionSub?.cancel();
     _positionSub = stream.listen((d) {
       if (_disposed || !_running) return;
@@ -148,34 +196,83 @@ class LipSyncClock {
         stop();
         return;
       }
-      _positionMs = d.inMilliseconds;
+      final hwMs = math.max(0, d.inMilliseconds);
+      if (!_subFrameInterpolation || !_hasHardwareAnchor) {
+        _setExactPosition(hwMs.toDouble());
+        _hasHardwareAnchor = true;
+      } else {
+        final predicted = _exactPositionMs;
+        final delta = hwMs - predicted;
+        final absDelta = delta.abs();
+        if (absDelta > kHardSnapReanchorMs) {
+          // Seek / đổi câu / nghẽn buffer thật → khóa cứng vào mốc phần cứng.
+          _setExactPosition(hwMs.toDouble());
+        } else if (absDelta > kEaseReanchorMaxMs) {
+          _setExactPosition(predicted + delta * 0.70);
+        } else if (absDelta > 2.0) {
+          // Sai số thường trực của positionStream → triệt tiêu mượt 35%/mốc
+          // thay vì giật lùi/tiến từng 200 ms.
+          _setExactPosition(predicted + delta * 0.35);
+        } else {
+          _setExactPosition(predicted);
+        }
+      }
       if (_subFrameInterpolation) {
         _subFrameStopwatch
+          ..stop()
           ..reset()
           ..start();
+        _ensureSubFrameTimer();
+      }
+      onChanged?.call();
+    });
+    if (_running && _subFrameInterpolation) {
+      _subFrameStopwatch
+        ..stop()
+        ..reset()
+        ..start();
+      _ensureSubFrameTimer();
+    }
+  }
+
+  void _ensureSubFrameTimer() {
+    if (_disposed || !_running || !_subFrameInterpolation) return;
+    if (_subFrameTimer?.isActive ?? false) return;
+    _subFrameTimer = Timer.periodic(_subFrameInterval, (_) {
+      if (_disposed || !_running) return;
+      final valid = _epochValidator;
+      if (valid != null && !valid()) {
+        stop();
+        return;
       }
       onChanged?.call();
     });
   }
 
-  /// Chạy đồng hồ Timer (offline / Tầng B–C). [interval] mặc định 33 ms (~30 FPS).
+  /// Chạy đồng hồ Timer (offline / Tầng B–C). [interval] mặc định 16 ms (~60 Hz).
   void startTimerClock({
-    Duration interval = const Duration(milliseconds: 33),
+    Duration interval = const Duration(milliseconds: 16),
     bool Function()? isEpochStillValid,
   }) {
     if (_disposed) return;
     _epochValidator = isEpochStillValid;
     _timer?.cancel();
+    final safeInterval = Duration(
+      milliseconds: math.max(4, interval.inMilliseconds),
+    );
+    _timerInterval = safeInterval;
     _running = true;
-    _timer = Timer.periodic(interval, (_) {
+    _timer = Timer.periodic(safeInterval, (_) {
       if (_disposed || !_running) return;
       if (isEpochStillValid != null && !isEpochStillValid()) {
         stop();
         return;
       }
-      final stepMs =
-          (interval.inMilliseconds * playbackSpeed.clamp(0.25, 3.0)).round();
-      _positionMs += math.max<int>(1, stepMs);
+      // Tích lũy phần lẻ để 0.65× / 1.25× không bị lượng tử hóa từng tick.
+      final nextExact = _positionMs +
+          _fractionalMs +
+          safeInterval.inMilliseconds * playbackSpeed.clamp(0.25, 3.0);
+      _setExactPosition(nextExact);
       if (_positionMs >= _timeline.durationMs) {
         stop();
         return;
@@ -188,28 +285,56 @@ class LipSyncClock {
   void start() {
     if (_disposed) return;
     _running = true;
-    if (_timer == null && _positionSub == null) {
-      startTimerClock(isEpochStillValid: _epochValidator);
+    if (_subFrameInterpolation && _positionSub != null) {
+      if (!_subFrameStopwatch.isRunning) {
+        _subFrameStopwatch
+          ..stop()
+          ..reset()
+          ..start();
+      }
+      _ensureSubFrameTimer();
+    } else if (_timer == null && _positionSub == null) {
+      startTimerClock(
+        interval: _timerInterval ?? const Duration(milliseconds: 16),
+        isEpochStillValid: _epochValidator,
+      );
     }
   }
 
-  /// Tạm dừng (giữ vị trí). just_audio tự dừng position khi pause.
+  /// Tạm dừng (giữ đúng vị trí sub-frame đang hiển thị, hủy mọi timer nền).
   void pause() {
+    if (!_running) return;
+    final frozen = _effectivePositionMs;
     _running = false;
-    _subFrameStopwatch.stop();
+    _subFrameStopwatch
+      ..stop()
+      ..reset();
+    _subFrameTimer?.cancel();
+    _subFrameTimer = null;
+    _timer?.cancel();
+    _timer = null;
+    _setExactPosition(frozen.toDouble());
     onChanged?.call();
   }
 
   /// Tiếp tục từ vị trí đã dừng.
   void resume() {
-    if (_disposed) return;
+    if (_disposed || _running) return;
     _running = true;
-    if (_timer == null && _positionSub == null) {
-      startTimerClock(isEpochStillValid: _epochValidator);
-    } else if (_subFrameInterpolation) {
+    final interval = _timerInterval;
+    if (interval != null && _positionSub == null) {
+      startTimerClock(
+        interval: interval,
+        isEpochStillValid: _epochValidator,
+      );
+    } else if (_subFrameInterpolation && _positionSub != null) {
       _subFrameStopwatch
+        ..stop()
         ..reset()
         ..start();
+      _ensureSubFrameTimer();
+    } else if (_positionSub == null) {
+      startTimerClock(isEpochStillValid: _epochValidator);
     }
     onChanged?.call();
   }
@@ -223,8 +348,11 @@ class LipSyncClock {
       ..reset();
     _timer?.cancel();
     _timer = null;
+    _subFrameTimer?.cancel();
+    _subFrameTimer = null;
     _positionSub?.cancel();
     _positionSub = null;
+    _hasHardwareAnchor = false;
     onChanged?.call();
   }
 

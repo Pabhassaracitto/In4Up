@@ -294,7 +294,7 @@ class EnglishCoreLexicon {
       }
     }
 
-    String voicedPlural(List<String> base) {
+    List<String> voicedPlural(List<String> base) {
       final last = base.isEmpty ? '' : stripStress(base.last);
       final suffix = const {'s', 'z', 'ʃ', 'ʒ', 'tʃ', 'dʒ'}.contains(last)
           ? const ['ɪ', 'z']

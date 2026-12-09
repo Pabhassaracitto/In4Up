@@ -197,9 +197,9 @@ void main() {
       final da = ViSyllablePhonemeMapper.mapSyllable('da');
       expect(da.first.viseme, VisemeId.ss);
       expect(da.first.ipa, 'z');
-      final đa = ViSyllablePhonemeMapper.mapSyllable('đa');
-      expect(đa.first.viseme, VisemeId.dd);
-      expect(đa.first.ipa, 'ɗ');
+      final daImplosive = ViSyllablePhonemeMapper.mapSyllable('daImplosive');
+      expect(daImplosive.first.viseme, VisemeId.dd);
+      expect(daImplosive.first.ipa, 'ɗ');
       expect(ViSyllablePhonemeMapper.mapSyllable('gia').first.viseme,
           VisemeId.ss);
     });
@@ -249,9 +249,9 @@ void main() {
       final bo = ViSyllablePhonemeMapper.mapSyllable('bo').last;
       final bô = ViSyllablePhonemeMapper.mapSyllable('bô').last;
       final rO = rigForArticulation(bo.viseme, bo.meta);
-      final rÔ = rigForArticulation(bô.viseme, bô.meta);
-      expect(rÔ.jawOpen, lessThan(rO.jawOpen));
-      expect(rÔ.lipRound, greaterThan(rO.lipRound));
+      final rOClose = rigForArticulation(bô.viseme, bô.meta);
+      expect(rOClose.jawOpen, lessThan(rO.jawOpen));
+      expect(rOClose.lipRound, greaterThan(rO.lipRound));
     });
 
     test('labialized -ng/-c after u/ô/o', () {

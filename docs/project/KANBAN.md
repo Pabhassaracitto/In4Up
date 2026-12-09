@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**304 card** — 🔨 **119** đang làm · 📋 **25** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+**304 card** — 🔨 **120** đang làm · 📋 **24** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
 Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -112,7 +112,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (119)
+### 🔨 Đang làm (120)
 
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
@@ -124,6 +124,7 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **VOCAB-MASTERY-001** — Hợp nhất Knowledge + giữ Venn, view sáu kỹ năng an toàn
 - **READ-UI-121** — Tab Đọc: khôi phục 5 nút cũ + tự cuộn theo dòng đọc + ABC→IPA
 - **PLAN-039** — Tab Nghe: queue phiên, chuyển bài và phát liên tiếp
+- **PIPER-SRC-001** — Piper: mở rộng nguồn rhasspy/piper-voices + thêm tiếng Sinhala — catalog hiện chỉ 7 ngôn ngữ ưu tiên và ghi…
 - **READ-GRAMMAR-001** — Read: chất lượng từ loại — bỏ fallback đoán theo đuôi -ing/-ed, giữ đúng POS theo ngữ cảnh; chú giải gọn cuộn…
 - **CABIN-BUBBLE-001** — PLAN-055 — bong bóng hai dòng, xem/nghe lại và tiết kiệm dung lượng
 - **TPI-LEARN-001** — Tipiṭaka: kế thừa thị giác học tập từ tab Đọc — đổi màu dễ–khó / độ thành thạo (study rail ở library +…
@@ -234,11 +235,10 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (25)
+### 📋 Đề xuất (chưa nhận) (24)
 
 - **NARROW-OVERFLOW-001** — Khung hẹp 400 dp: shell tràn ngang 108 px (RenderFlex overflow bên phải) — phát hiện khi thêm test hình học…
 - **MLKIT-GENAI-001** — Khảo sát GenAI như engine optional sau pipeline nền
-- **PIPER-SRC-001** — Piper: mở rộng nguồn rhasspy/piper-voices + thêm tiếng Sinhala — catalog hiện chỉ 7 ngôn ngữ ưu tiên và ghi…
 - **AI-MODEL-002** — AI chat: bổ sung model local phổ thông — hiện chỉ có Gemma; AiLocalProfile có 3 mức (lite/balanced/full)…
 - **VOCAB-IMG-002** — "Ảnh ý nghĩa" thiếu ở sheet lưu từ — VocabImagePicker chỉ có ở word_actions_sheet, word_mini_pop…
 - **DHRM-002** — Pháp thoại Drive (P2/P3): tải bền vững (audio_imports/dharma/) + sync chỉ mục + stream bằng header, dọn 13…
@@ -303,7 +303,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | MAIN-GUARD-001 | **Cổng `main`**: `main` không được đi trước bản đã đóng gói quá **4 commit** | ✅ done — `tool/main_guard.py` + policy, nối vào `docs_stats_guard.yml` (chỉ trên `refs/heads/main`); đo được **45 commit lệch / 22 commit feat+fix chưa từng build** | Nguyên nhân: fast-forward 251e→main khiến mọi commit vào 251e tự vào `main`, mà `App Analyze` chỉ chứng minh biên dịch, không chứng minh bản cài chạy |
 | MAIN-GUARD-002 | **Cổng `main` bị mù vì clone nông** — `main_guard` chạy trong CI không thấy tag nào nên báo đỏ SAI | ✅ done — `actions/checkout` nay có `fetch-depth: 0` + `fetch-tags: true`; `main_guard.py` phân biệt 3 nguyên nhân (shallow / tag không nối vào main / không có tag) thay vì luôn nói "chưa có tag" | Phát hiện 2026-12-08: `Docs stats guard` trên `main` = failure với thông điệp "chưa có tag phát hành nào trong lịch sử main". Sau khi `git fetch --unshallow`: **`1.37.0` LÀ ancestor của `main`**, `git describe` = `1.37.0-51-g639ea573` ⇒ cổng báo sai, lịch sử KHÔNG hỏng |
 | ORCH-001 | **Orchestrator tuần tự** cho luồng "Hỏi AI" — trạng thái theo bước (pending/running/completed/failed/skipped), timeout, mã lỗi, **retry cục bộ** | ✅ done — `lib/core/orchestrator/` (346 dòng Dart thuần, **0 import Flutter**) + `understand_ai_coach_sheet` +241 dòng + **385 dòng test** | 865 LOC gọi AI trước đây **không có mã lỗi, không timeout, không retry** — hỏng bước nào mất cả lượt |
-| PIPER-SRC-001 | **Piper: mở rộng nguồn `rhasspy/piper-voices` + thêm tiếng Sinhala** — catalog hiện chỉ 7 ngôn ngữ ưu tiên và ghi `si_LK` là "không có giọng" (sai) | 📋 proposed — owner 2026-12-08 | `packages/in4up_stt/lib/tts/piper_voice_catalog.dart` ghi `unavailableLanguages` có `si_LK` với chú thích "không có trong piper-voices (2026-11)". **Đo lại 2026-12-08: SAI** — HF commit `7d19129` "Add si_LK google voice" **10 ngày trước**; file thật `si/si_LK/google/medium/si_LK-google-medium.onnx` **76,8 MB** + `.onnx.json` 6,4 kB |
+| PIPER-SRC-001 | **Piper: mở rộng nguồn `rhasspy/piper-voices` + thêm tiếng Sinhala** — catalog hiện chỉ 7 ngôn ngữ ưu tiên và ghi `si_LK` là "không có giọng" (sai) | 🔨 doing — code + test + i18n xong (nhánh `arena/8490cea7-in4up`, 2026-12-09); chờ CI + nghiệm thu thiết bị | `packages/in4up_stt/lib/tts/piper_voice_catalog.dart` ghi `unavailableLanguages` có `si_LK` với chú thích "không có trong piper-voices (2026-11)". **Đo lại 2026-12-08: SAI** — HF commit `7d19129` "Add si_LK google voice" **10 ngày trước**; file thật `si/si_LK/google/medium/si_LK-google-medium.onnx` **76,8 MB** + `.onnx.json` 6,4 kB. **Đã sửa 2026-12-09:** `all` có `si_LK-google-medium` (77 MB, `si/si_LK/google/medium/si_LK-google-medium.onnx`), `si_LK` ra khỏi `unavailableLanguages`, chọn "Sinhala" trong sheet giờ MỞ đúng nhóm, chuỗi i18n "Sinhala is not in this catalog yet" → sự thật mới (en + 7 locale ưu tiên). Kiểm lại cùng ngày: `my_MM` (HF không có thư mục `my/`) và `ta_LK` (chỉ `ta_IN`) vẫn chưa có giọng — lưu ngày + 4 lệnh `curl` kiểm lại ngay trong file catalog |
 | AI-MODEL-002 | **AI chat: bổ sung model local phổ thông** — hiện chỉ có Gemma; `AiLocalProfile` có 3 mức (lite/balanced/full) nhưng `ai_model_options_sheet` chỉ liệt kê profile, **không có danh sách model cụ thể** để chọn | 📋 proposed — owner 2026-12-08 | Hạ tầng ước tính RAM **đã có sẵn** (`ai_local_model_fit.dart`: `estimatedPeakBytes` = file×1.25 + context, `guaranteedSafe` luôn false, RAM đo từ native). Thiếu phần **catalog model + tải/import** |
 | VOCAB-IMG-002 | **"Ảnh ý nghĩa" thiếu ở sheet lưu từ** — `VocabImagePicker` chỉ có ở `word_actions_sheet`, `word_mini_pop`, `word_list_screen`; **KHÔNG có** trong `selection_save_sheet` và `vocab_quick_save_sheet` | 📋 proposed — owner 2026-12-08 ("tôi chưa thấy phần picture ý nghĩa ở đâu trong bản này") | Người dùng lưu từ mới từ tab Đọc ⇒ không thấy chỗ gán ảnh; phải vào Danh sách từ mở lại mới thấy |
 | VOCAB-UNDO-001 | **Hoàn tác đợt cuối** ở màn Rà soát từ vựng — provider tạo được receipt bền vững, screen dựng lại từ provider state khi remount | ✅ done — 21 file từ `arena/6a2d230f-in4up` (provider + review screen + bridge pdf/web/cabin + save sheet + reconciliation + 6 test) | Agent báo nút undo "không xuất hiện" sau khi mở lại màn hình | **Nguyên nhân thật KHÁC điều agent tưởng:** nút VẪN hiện. `vocabulary_review_screen.dart` import `localized_material.dart`, trong đó `Text` bị **shadow bởi shim dịch** (`AppUITranslations.translateExact`) ⇒ ở locale test mặc định `en` nút render **"Undo last batch"**, không phải chuỗi Việt. `find.text('Hoàn tác đợt cuối')` tìm sai thứ. Provider đúng hoàn toàn (`isUndoable` = `hasAppliedTargets && state != 'undone'`, `operation.state='applied'` set sau vòng lặp). Đã sửa test dùng `AppUITranslations.translate(...)` thay vì chuỗi cứng |

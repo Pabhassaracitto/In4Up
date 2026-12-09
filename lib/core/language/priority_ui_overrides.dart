@@ -978,18 +978,26 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '收起其他語言',
     'si': 'අමතර භාෂා සඟවන්න',
   },
-  'Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala is not in this catalog yet.':
-      {
+  // PIPER-SRC-001 — Sinhala ĐÃ có giọng thật trên piper-voices (kiểm
+  // 2026-12-09: `si_LK-google-medium`). Chuỗi cũ "Sinhala is not in this
+  // catalog yet" là SAI và đã được thay; đủ en + 7 locale ưu tiên.
+  'Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala (si_LK) is in the catalog now — expand Sinhala under more languages to download si_LK-google-medium (~77 MB).': {
     'en':
-        'Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala is not in this catalog yet.',
-    'hi':
-        'प्राथमिकता: वियतनामी, अंग्रेज़ी, चीनी, हिंदी। और भाषाएँ नीचे। स्रोत: HuggingFace rhasspy/piper-voices। सिंहला अभी कैटलॉग में नहीं।',
+        'Priority: Vietnamese, English, Chinese, Hindi. More languages below. Source: HuggingFace rhasspy/piper-voices (k2-fsa bundle first). Sinhala (si_LK) is in the catalog now — expand Sinhala under more languages to download si_LK-google-medium (~77 MB).',
     'zh':
-        '优先：越南语、英语、中文、印地语。更多语言在下方。来源：HuggingFace rhasspy/piper-voices（先试 k2-fsa）。僧伽罗语暂未收录。',
+        '优先：越南语、英语、中文、印地语。更多语言见下方。来源：HuggingFace rhasspy/piper-voices（优先 k2-fsa 整合包）。僧伽罗语（si_LK）现已收录——在“更多语言”中展开僧伽罗语即可下载 si_LK-google-medium（约 77 MB）。',
     'zh_TW':
-        '優先：越南語、英語、中文、印地語。更多語言在下方。來源：HuggingFace rhasspy/piper-voices（先試 k2-fsa）。僧伽羅語暫未收錄。',
+        '優先：越南語、英語、中文、印地語。更多語言見下方。來源：HuggingFace rhasspy/piper-voices（優先 k2-fsa 整合包）。僧伽羅語（si_LK）現已收錄——在「更多語言」中展開僧伽羅語即可下載 si_LK-google-medium（約 77 MB）。',
+    'hi':
+        'प्राथमिकता: वियतनामी, अंग्रेज़ी, चीनी, हिंदी। नीचे और भाषाएँ। स्रोत: HuggingFace rhasspy/piper-voices (पहले k2-fsa bundle)। सिंहली (si_LK) अब इस सूची में है — “और भाषाएँ” में सिंहली खोलकर si_LK-google-medium (~77 MB) डाउनलोड करें।',
     'si':
-        'ප්‍රමුඛතාව: වියට්නාම, ඉංග්‍රීසි, චීන, හින්දි. තවත් භාෂා පහත. මූලාශ්‍රය: HuggingFace rhasspy/piper-voices. සිංහල තවම නැත.',
+        'ප්‍රමුඛතාව: වියට්නාම්, ඉංග්‍රීසි, චීන, හින්දි. තවත් භාෂා පහළින්. මූලාශ්‍රය: HuggingFace rhasspy/piper-voices (k2-fsa bundle මුලින්). සිංහල (si_LK) දැන් මෙම නාමාවලියේ ඇත — “තවත් භාෂා” යටතේ සිංහල විවෘත කර si_LK-google-medium (~77 MB) බාගන්න.',
+    'my':
+        'ဦးစားပေး − ဗီယက်နမ်၊ အင်္ဂလိပ်၊ တရုတ်၊ ဟိန္ဒီ။ နောက်ထပ် ဘာသာစကားများ အောက်တွင်။ ရင်းမြစ် − HuggingFace rhasspy/piper-voices (k2-fsa bundle အရင်)။ သီဟိုဠ် (si_LK) ယခု ဤစာရင်းတွင် ပါပြီ — “ဘာသာစကား ပိုမို” အောက်တွင် သီဟိုဠ်ကို ဖွင့်၍ si_LK-google-medium (~77 MB) ဒေါင်းလုဒ်လုပ်ပါ။',
+    'th':
+        'ลำดับความสำคัญ: เวียดนาม อังกฤษ จีน ฮินดี ภาษาอื่นด้านล่าง แหล่งที่มา: HuggingFace rhasspy/piper-voices (ใช้ชุด k2-fsa ก่อน) ตอนนี้มีภาษาสิงหล (si_LK) ในแคตตาล็อกแล้ว — เปิดสิงหลใน “ภาษาเพิ่มเติม” เพื่อดาวน์โหลด si_LK-google-medium (~77 MB)',
+    'ja':
+        '優先: ベトナム語・英語・中国語・ヒンディー語。他の言語は下に。出典: HuggingFace rhasspy/piper-voices（k2-fsaバンドル優先）。シンハラ語（si_LK）を収録しました — 「その他の言語」でシンハラ語を開き、si_LK-google-medium（約 77MB）をダウンロードできます。',
   },
   'en_US-libritts_r-medium (Anh, nữ)': {
     'en': 'en_US-libritts_r-medium (English, female)',
@@ -6692,6 +6700,18 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     "zh": "Piper 暂无这些语言的母语语音",
     "zh_TW": "Piper 暫無這些語言的母語語音",
     "si": "මෙම භාෂා සඳහා Piper ස්වදේශීය හඬක් නැත",
+  },
+  // PIPER-SRC-001 — ghi chú cuối sheet tải giọng: ngày kiểm phải khớp
+  // `PiperVoiceCatalog` (2026-12-09); Sinhala KHÔNG còn trong danh sách này.
+  'Piper chưa có giọng bản xứ cho các ngôn ngữ dưới đây (khảo sát rhasspy/piper-voices 2026-12-09). Hãy dùng Edge TTS/giọng hệ thống, hoặc tự import model tương thích — đừng tải nhầm giọng của ngôn ngữ khác.': {
+    'en': 'Piper has no native voice for the languages below (surveyed rhasspy/piper-voices 2026-12-09). Use Edge TTS/a system voice, or import a compatible model yourself — do not download a voice in another language by mistake.',
+    'zh': 'Piper 暂无下列语言的母语语音（2026-12-09 复查 rhasspy/piper-voices）。请改用 Edge TTS/系统语音，或自行导入兼容模型——切勿误下其他语言的语音。',
+    'zh_TW': 'Piper 暫無下列語言的母語語音（2026-12-09 複查 rhasspy/piper-voices）。請改用 Edge TTS/系統語音，或自行匯入相容模型——切勿誤下其他語言的語音。',
+    'hi': 'नीचे दी गई भाषाओं के लिए Piper का मूल स्वर नहीं है (rhasspy/piper-voices की 2026-12-09 को जाँच)। Edge TTS/सिस्टम आवाज़ इस्तेमाल करें, या खुद संगत मॉडल आयात करें — किसी दूसरी भाषा की आवाज़ गलती से डाउनलोड न करें।',
+    'si': 'පහත භාෂා සඳහා Piper ස්වදේශීය හඬක් නැත (rhasspy/piper-voices 2026-12-09 නැවත පරීක්ෂාව). Edge TTS/පද්ධති හඬ භාවිත කරන්න, නැතහොත් ගැළපෙන මාදිලියක් ඔබම ආනයනය කරන්න — වෙනත් භාෂාවක හඬක් වැරදීමෙන් බාගන්න එපා.',
+    'my': 'အောက်ပါ ဘာသာစကားများအတွက် Piper ၏ မူရင်းအသံ မရှိပါ (rhasspy/piper-voices ကို 2026-12-09 တွင် ပြန်စစ်သည်)။ Edge TTS/စနစ်အသံ သုံးပါ၊ သို့မဟုတ် ကိုက်ညီသော မော်ဒယ်ကို ကိုယ်တိုင်တင်သွင်းပါ — အခြားဘာသာစကား အသံကို မှားယွင်းမဒေါင်းလုဒ်ပါနှင့်။',
+    'th': 'Piper ยังไม่มีเสียงเจ้าของภาษาสำหรับภาษาด้านล่าง (ตรวจ rhasspy/piper-voices อีกครั้ง 2026-12-09) ใช้ Edge TTS/เสียงของระบบ หรือนำเข้าโมเดลที่เข้ากันเอง — อย่าดาวน์โหลดเสียงภาษาอื่นโดยพลาด',
+    'ja': '以下の言語には Piper のネイティブ音声がありません（rhasspy/piper-voices を 2026-12-09 に再確認）。Edge TTS やシステム音声を使うか、互換モデルを自分でインポートしてください — 別言語の音声を誤ってダウンロードしないでください。',
   },
   // PSRC-275 — báo khi bấm "Lặp câu tiếp" ở câu cuối của bài.
   "Đây là câu cuối của bài — không còn câu tiếp theo để lặp.": {

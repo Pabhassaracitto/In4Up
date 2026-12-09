@@ -629,6 +629,13 @@ void main() {
       );
       expect(find.text('kk · 3/3'), findsOneWidget);
       expect(find.text('kk · 1/3'), findsNothing);
+
+      // Mốc phần cứng đầu tiên bật `LipSyncClock._subFrameTimer` (24 ms) nằm
+      // NGOÀI widget tree; binding kiểm `!timersPending` TRƯỚC `addTearDown`,
+      // nên phải stop đồng bộ + unmount stage ngay cuối thân test.
+      coord.stop();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     testWidgets('MascotAvatar size≥76 settle ≤~240 ms rồi pumpAndSettle hoàn tất',

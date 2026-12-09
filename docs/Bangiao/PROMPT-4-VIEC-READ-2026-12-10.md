@@ -119,12 +119,19 @@ cái nào quan trọng.
 
 ## Việc phải làm — chọn **một** hướng, ghi lý do, kèm ảnh trước/sau
 
-**Hướng A (khuyến nghị) — tô theo cụm liên tiếp, không theo từng từ rời:**
-gom các từ cùng màu **liền nhau** thành một khối nền, bo góc theo dòng (12), bỏ
-padding riêng từng từ ⇒ mắt thấy "cụm từ loại X", không thấy "đường cắt răng cưa".
+### OWNER ĐÃ CHỐT (2026-12-10): HƯỚNG A
 
-**Hướng B — chuyển sang gạch chân mảnh:** bỏ nền hoàn toàn (đã có
-`WordColorStyle.underline`), chỉ giữ màu chữ + gạch chân 1.6, nhẹ nhất khi đọc lâu.
+**Tô theo cụm liên tiếp, KHÔNG theo từng từ rời.** Gom các từ cùng màu **liền
+nhau** thành MỘT khối nền, bo góc theo dòng (12 — khớp `text_line_widget.dart`),
+bỏ padding riêng từng từ ⇒ mắt thấy "cụm từ loại X", không thấy "đường cắt răng
+cưa". Không làm hướng B.
+
+Cách làm gợi ý: nhóm `AnalyzedWord` liên tiếp có cùng `getColor(colorMode)` thành
+một `List<AnalyzedWord>`, dựng **một** `Container` nền cho cả nhóm, bên trong vẫn
+là các từ chạm được riêng lẻ (giữ nguyên `onTap`/`onLongPressStart` của từng từ).
+
+**Phải giữ:** `HitTestBehavior.opaque` + `onLongPressMoveUpdate` cho chọn nhiều từ,
+và **cuộn trang dọc** (owner xác nhận đang tốt). Bắt buộc có test chứng minh cả hai.
 
 **Bắt buộc dù chọn hướng nào:**
 - **Giảm tín hiệu chồng:** tối đa **2** tín hiệu cùng lúc (màu loại từ + độ khó).
@@ -148,8 +155,33 @@ Test: cuộn trang vẫn hoạt động; chọn nhiều từ vẫn hoạt độn
 
 Câu đầu tiên trong báo cáo: **EM NHẬN `READ-HORIZ-001` — nhánh `{TEN_NHANH}`**
 
-**Đây là việc CẦN OWNER CHỐT PHẠM VI trước khi làm.** Chưa chốt thì chỉ được
-khảo sát + đề xuất, **không** viết code.
+### OWNER ĐÃ CHỐT (2026-12-10): phương án (a) — PHÂN TRANG NGANG, và là TUỲ CHỌN
+
+**Mặc định vẫn là đọc DỌC như hiện nay.** Người dùng nào muốn thì bật "Phân trang
+ngang" trong cài đặt đọc. Không ai bị đổi trải nghiệm mà không tự chọn.
+
+Nghĩa là:
+- Thêm một công tắc (mặc định **tắt**) — tên đề xuất `Phân trang ngang` /
+  `Horizontal paging`. Lưu bền như các cài đặt đọc khác.
+- Khi **tắt**: hành vi **Y HỆT hiện nay** — không được đổi gì, kể cả tốc độ cuộn,
+  vị trí neo, hay cách tô màu.
+- Khi **bật**: lật từng **trang** theo chiều ngang, kiểu sách. Văn bản trong mỗi
+  trang **vẫn chảy dọc** — chỉ cách CHUYỂN trang là ngang.
+- Bỏ phương án (b) "chữ chạy ngang thật" và (c) "chỉ ở chế độ một dòng" — không
+  làm, đã chốt.
+
+Ràng buộc bắt buộc khi bật:
+1. **Không phá tô màu / chạm từ / chọn nhiều từ** — mỗi trang vẫn là văn bản dọc
+   bình thường, chỉ khác khung nhìn.
+2. **Vị trí đọc phải giữ khi bật/tắt và khi mở lại app** — lưu theo `lineIndex`,
+   không theo số trang (số trang đổi khi người dùng đổi cỡ chữ).
+3. **Đổi cỡ chữ / giãn dòng khi đang bật** phải tính lại số trang mà **không nhảy
+   mất chỗ đang đọc**.
+4. **TTS đang đọc phải tự lật sang trang chứa câu đang đọc.**
+5. Vuốt ngang phải **không nuốt** cử chỉ chọn nhiều từ (giữ từ rồi kéo ngang là
+   chọn từ, không phải lật trang) — đây là chỗ dễ hỏng nhất, phải có test.
+
+**Không có mã phụ nào khác** — đây là một phần của `READ-HORIZ-001`, không tách.
 
 ## Hiện trạng đã ĐO
 
@@ -161,8 +193,7 @@ khảo sát + đề xuất, **không** viết code.
 
 ## Khảo sát phải làm (kèm số, không cảm tính)
 
-1. **Người dùng thật sự muốn "ngang" nghĩa là gì?** Ba khả năng — mô tả ưu/nhược
-   và chi phí cho từng cái:
+1. ~~Ba phương án~~ — **đã chốt (a)** ở trên; giữ lại phần mô tả để tra cứu lịch sử:
    - **(a) phân trang ngang** (lật từng trang như sách, giữ văn bản dọc trong
      trang) — dễ nhất, không phá logic tô màu;
    - **(b) chữ chạy ngang thật** (dòng dài, cuộn ngang) — phá vỡ gần như mọi giả
@@ -173,4 +204,5 @@ khảo sát + đề xuất, **không** viết code.
 3. **Đề xuất của bạn** — kèm lý do và cái giá.
 
 ## Nghiệm thu
-Chỉ là báo cáo khảo sát. **Không code** cho tới khi owner chốt (a)/(b)/(c).
+Owner đã chốt (a) + mặc định dọc. Làm đủ 5 ràng buộc ở trên, kèm test cho
+mục 2 (giữ vị trí), 3 (đổi cỡ chữ) và 5 (vuốt không nuốt chọn từ).

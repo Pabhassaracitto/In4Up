@@ -15,6 +15,7 @@ Cách dùng:
     python3 tool/ma_viec_guard.py --check     # cổng CI: sai ⇒ exit 1
     python3 tool/ma_viec_guard.py             # in bảng tổng hợp, luôn exit 0
     python3 tool/ma_viec_guard.py --verbose   # in cả mã hợp lệ
+    python3 tool/ma_viec_guard.py --pr        # kiểm DANH TÍNH PR (thân PR khai đúng mã + nhánh)
 
 5 phép kiểm (đặc tả ở mục 6 của MA-VIEC-KHOP-LENH.md):
 
@@ -77,6 +78,15 @@ YELLOW = "VÀNG"
 
 # Giá trị cột `Nhánh` khi chưa cấp nhánh — KHÔNG phải lỗi.
 UNASSIGNED = {"", "—", "-", "*(chưa cấp)*", "chưa cấp", "n/a"}
+
+# Câu khai danh tính trong THÂN PR. Chỉ nhận đúng dạng này, và chỉ đọc thân của
+# CHÍNH PR đang kiểm — không quét log agent. Lý do: log cũ của agent khác nằm
+# trong merge tree sẽ làm PR mới đỏ oan (lỗi MicroGems đã gặp và đã bỏ, THƯ 3).
+PR_CLAIM_RE = re.compile(
+    r"CON\s+NH\u1eacN\s+`?([A-Za-z0-9][A-Za-z0-9-]*)`?\s*[\u2014\u2013-]+\s*"
+    r"nh[aá]nh\s+`?([A-Za-z0-9._/-]+)`?",
+    re.IGNORECASE,
+)
 
 
 class Finding:
@@ -395,12 +405,92 @@ def run(check_only: bool, verbose: bool) -> int:
     return 0
 
 
+def check_pr_identity(body: str, head: str) -> list[Finding]:
+    """Phép 7 — danh tính PR: thân PR phải khai đúng MỘT mã việc + ĐÚNG nhánh nguồn.
+
+    Vì sao đọc THÂN PR chứ không quét log agent: log của agent khác nằm trong
+    merge tree, quét nó sẽ làm PR mới đỏ oan. Câu khai trong thân PR luôn gắn
+    với đúng một PR, nên không có chuyện đó (MicroGems THƯ 3, đã chạy thật với
+    3 PR song song #5/#6/#7 — cả 3 xanh).
+
+    Giá trị `body`/`head` do workflow truyền qua BIẾN MÔI TRƯỜNG, không nội suy
+    `${{ }}` vào chuỗi lệnh — nội suy thẳng là lỗ hổng chèn lệnh qua thân PR.
+    """
+    findings: list[Finding] = []
+    claims = PR_CLAIM_RE.findall(body or "")
+    if not claims:
+        findings.append(
+            Finding(
+                RED,
+                "DANH TÍNH PR",
+                "thân PR",
+                "thiếu câu khai danh tính. Thêm vào thân PR: "
+                'CON NHẬN `<MÃ VIỆC>` — nhánh `<nhánh>`',
+            )
+        )
+        return findings
+    if len(claims) > 1:
+        codes = ", ".join(c[0] for c in claims)
+        findings.append(
+            Finding(
+                RED,
+                "DANH TÍNH PR",
+                "thân PR",
+                f"khai {len(claims)} lần ({codes}) — mỗi PR chỉ MỘT việc. "
+                "Tách PR hoặc bỏ bớt câu khai.",
+            )
+        )
+        return findings
+
+    code, declared = claims[0]
+    if not is_valid_code(code):
+        findings.append(
+            Finding(
+                RED,
+                "DANH TÍNH PR",
+                "thân PR",
+                f"`{code}` không phải mã việc hợp lệ (dạng `<VÙNG>-<SỐ>-<VIỆC>` hoặc "
+                "`<VÙNG>-<CHỮ>-<SỐ>`, VÙNG phải có trong danh sách cho phép)",
+            )
+        )
+    if head and declared != head:
+        findings.append(
+            Finding(
+                RED,
+                "DANH TÍNH PR",
+                "thân PR",
+                f"khai nhánh `{declared}` nhưng PR từ nhánh `{head}` — nghiệm thu sẽ "
+                "đọc nhầm nhánh",
+            )
+        )
+    return findings
+
+
+def run_pr(body: str, head: str) -> int:
+    """Chế độ `--pr`: chỉ kiểm danh tính PR, không đụng tới tệp trong repo."""
+    for finding in check_pr_identity(body, head):
+        print(finding)
+    reds = check_pr_identity(body, head)
+    if reds:
+        print(f"\nTổng: {len(reds)} lỗi ĐỎ ở phần khai danh tính PR.")
+        return 1
+    print(f"OK: danh tính PR khớp lệnh (nhánh `{head}`)." if head else "OK: danh tính PR khớp lệnh.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Cổng kiểm mã việc khớp lệnh cho In4Up.")
     parser.add_argument("--check", action="store_true", help="exit 1 nếu có lỗi ĐỎ (dùng trong CI)")
     parser.add_argument("--verbose", action="store_true", help="in danh sách mã và bảng đối chiếu")
+    parser.add_argument(
+        "--pr",
+        action="store_true",
+        help="kiểm DANH TÍNH PR: đọc PR_BODY/PR_HEAD từ biến môi trường (dùng trong pr-identity.yml)",
+    )
     args = parser.parse_args()
-    return run(check_only=args.check, verbose=args.verbose)
+    if args.pr:
+        return run_pr(os.environ.get("PR_BODY", ""), os.environ.get("PR_HEAD", "").strip())
+    return run(args.check, args.verbose)
 
 
 if __name__ == "__main__":

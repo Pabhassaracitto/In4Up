@@ -49,19 +49,33 @@ def build(root: Path, *, sync: str, prompt: str = PROMPT_OK, kanban: str = "") -
     shutil.copy2(GUARD, root / "tool/ma_viec_guard.py")
 
 
-def run_guard(root: Path, env_extra: dict[str, str] | None = None) -> tuple[int, str]:
+def run_guard(root: Path, env_extra: dict[str, str] | None = None,
+              flag: str = "--check") -> tuple[int, str]:
     env = {k: v for k, v in os.environ.items()
-           if k not in {"GITHUB_HEAD_REF", "GITHUB_REF_NAME"}}
+           if k not in {"GITHUB_HEAD_REF", "GITHUB_REF_NAME", "PR_BODY", "PR_HEAD"}}
     if env_extra:
         env.update(env_extra)
     proc = subprocess.run(
-        [sys.executable, str(root / "tool/ma_viec_guard.py"), "--check"],
+        [sys.executable, str(root / "tool/ma_viec_guard.py"), flag],
         capture_output=True, text=True, cwd=str(root), env=env, timeout=120,
     )
     return proc.returncode, proc.stdout + proc.stderr
 
 
 CASES: list[tuple[str, callable, int]] = []
+
+
+PR_CASES: list[tuple[str, dict[str, str], int]] = []
+
+
+def pr_case(name: str, env_extra: dict[str, str], expect_exit: int):
+    """Ca cho chế độ `--pr`: dữ liệu PR đi qua BIẾN MÔI TRƯỜNG, không qua argv.
+
+    Đây cũng là ràng buộc an ninh: thân PR là dữ liệu người ngoài gửi vào, đưa nó
+    vào chuỗi lệnh là lỗ hổng chèn lệnh. Không ca nào được dùng argv cho body.
+    """
+    PR_CASES.append((name, env_extra, expect_exit))
+    return lambda fn: fn
 
 
 def case(name: str, expect_exit: int):
@@ -192,9 +206,55 @@ def _(root: Path):
     return {}
 
 
+# ---------- ca cho chế độ `--pr` (danh tính PR) ----------
+
+NHANH = "arena/01a0251e-in4up"
+
+
+@pr_case("pr: khai đúng mã + đúng nhánh ⇒ XANH", {"PR_BODY": f"CON NHẬN `READ-COLOR-004` — nhánh `{NHANH}`", "PR_HEAD": NHANH}, 0)
+def _(_):
+    return None
+
+
+@pr_case("pr: thân PR trống ⇒ ĐỎ (thiếu khai)", {"PR_BODY": "", "PR_HEAD": NHANH}, 1)
+def _(_):
+    return None
+
+
+@pr_case("pr: khai sai nhánh ⇒ ĐỎ", {"PR_BODY": "CON NHẬN `READ-COLOR-004` — nhánh `arena/khac`", "PR_HEAD": NHANH}, 1)
+def _(_):
+    return None
+
+
+@pr_case("pr: mã không có trong danh sách vùng ⇒ ĐỎ", {"PR_BODY": "CON NHẬN `FOO-9-X` — nhánh `arena/x`", "PR_HEAD": "arena/x"}, 1)
+def _(_):
+    return None
+
+
+@pr_case("pr: mã vùng hợp lệ nhưng sai dạng ⇒ ĐỎ", {"PR_BODY": "CON NHẬN `READ004` — nhánh `arena/x`", "PR_HEAD": "arena/x"}, 1)
+def _(_):
+    return None
+
+
+@pr_case("pr: khai 2 mã trong 1 PR ⇒ ĐỎ", {"PR_BODY": "CON NHẬN `READ-COLOR-004` — nhánh `arena/x`\nCON NHẬN `TTS-001-VOICE-FOLDER` — nhánh `arena/x`", "PR_HEAD": "arena/x"}, 1)
+def _(_):
+    return None
+
+
+@pr_case("pr: khai bằng dấu gạch nối thường + không backtick ⇒ vẫn XANH", {"PR_BODY": "CON NHẬN READ-COLOR-004 - nhánh arena/x", "PR_HEAD": "arena/x"}, 0)
+def _(_):
+    return None
+
+
+@pr_case("pr: PR_HEAD trống ⇒ bỏ phép kiểm nhánh, không đỏ oan", {"PR_BODY": "CON NHẬN `READ-COLOR-004` — nhánh `arena/x`", "PR_HEAD": ""}, 0)
+def _(_):
+    return None
+
+
 def main() -> int:
     failures = 0
-    print(f"Tự kiểm cổng KHỚP LỆNH — {len(CASES)} ca\n")
+    total = len(CASES) + len(PR_CASES)
+    print(f"Tự kiểm cổng KHỚP LỆNH — {total} ca ({len(CASES)} ca repo + {len(PR_CASES)} ca danh tính PR)\n")
     for name, fn, expect in CASES:
         tmp = Path(tempfile.mkdtemp(prefix="guard-test-"))
         try:
@@ -222,11 +282,27 @@ def main() -> int:
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    # Ca `--pr`: không cần dựng repo, chỉ cần một chỗ đặt ma_viec_guard.py.
+    for name, env_extra, expect in PR_CASES:
+        tmp = Path(tempfile.mkdtemp(prefix="guard-pr-"))
+        try:
+            (tmp / "tool").mkdir(parents=True, exist_ok=True)
+            shutil.copy(GUARD, tmp / "tool/ma_viec_guard.py")
+            code, out = run_guard(tmp, env_extra, flag="--pr")
+            ok = code == expect
+            print(f"{'✅' if ok else '❌'} {name} — exit {code} (mong {expect})")
+            if not ok:
+                failures += 1
+                for line in out.strip().splitlines()[-6:]:
+                    print(f"     | {line}")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     print()
     if failures:
         print(f"❌ {failures} ca hỏng — cổng chưa đáng tin, ĐỪNG dựa vào nó.")
         return 1
-    print(f"✅ {len(CASES)}/{len(CASES)} ca đạt — cổng bắt được lỗi thật và không đỏ oan.")
+    print(f"✅ {total}/{total} ca đạt — cổng bắt được lỗi thật và không đỏ oan.")
     return 0
 
 

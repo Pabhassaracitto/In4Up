@@ -9,10 +9,10 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **313** rows; **155** done, **118** in flight, **33** proposed, **6** blocked (**100** cards await on-device acceptance).
+- Kanban: **313** rows; **155** done, **118** in flight, **34** proposed, **5** blocked (**100** cards await on-device acceptance).
 - **1121** Dart files; **472,919** lines in `lib/`; **571** `*_test.dart` files.
 - **125** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
-- **31** self-contained domain modules; **665 files** in features; **7,822** lines native; 18 workflows.
+- **31** self-contained domain modules; **665 files** in features; **7,822** lines native; 19 workflows.
 - Roadmap: **118** cards in flight; CI/review/device gates remain per card.
 
 
@@ -84,7 +84,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 
 | Signal | Value |
 |---|---|
-| Work cards on the board | **313** rows — ✅ **155** done · 🔨 **118** in flight · 📋 **33** proposed · 🚫 **6** blocked · ⏳ **100** awaiting device |
+| Work cards on the board | **313** rows — ✅ **155** done · 🔨 **118** in flight · 📋 **34** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
 | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | App version in `pubspec.yaml` | `1.38.0+43` (`versionCode 43` ⇒ in-place update over 1.36.1 / 1.36.0 / 1.35.0) |
 | Architecture decisions | **125** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
@@ -92,7 +92,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Code size | **1121** Dart files · **472,919** lines in `lib/` · **571** `*_test.dart` files |
 | Hand-written native code | **7,822** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **656** message keys in `app_en.arb` |
-| CI oracles (18 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget) |
+| CI oracles (19 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget), `pr_identity.yml` (per-PR work-code + branch identity) |
 | Known blockers | None for **building**; several cards wait on the owner's **on-device acceptance** (each Kanban card lists its own) |
 
 **Legend used throughout this document:** ✅ shipped & CI green · 🔄 in progress · 📋 planned · 🚫 blocked.
@@ -613,7 +613,7 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
-Tracked live on the Kanban board (**118** cards in flight, **33** proposed, **100** waiting on device acceptance). The shape of the queue today:
+Tracked live on the Kanban board (**118** cards in flight, **34** proposed, **100** waiting on device acceptance). The shape of the queue today:
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 

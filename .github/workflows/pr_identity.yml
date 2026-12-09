@@ -1,0 +1,39 @@
+name: PR danh tính (mã việc + nhánh)
+
+# Học MicroGems (2026-08-21 / THƯ 3 hộp thư đa-agent): mỗi PR phải tự khai nó là
+# việc nào, làm trên nhánh nào. Không có bước này thì một PR lẫn có thể bị nghiệm
+# thu nhầm sang nhánh khác — lỗi im lặng, rất tốn công.
+#
+# Nguyên tắc an ninh: thân PR là dữ liệu NGƯỜI NGOÀI gửi vào. Vì vậy
+#   * giá trị đi qua BIẾN MÔI TRƯỜNG (env), KHÔNG nội suy `${{ }}` vào chuỗi lệnh
+#     — nội suy thẳng là lỗ hổng chèn lệnh;
+#   * cổng chỉ đọc thân của CHÍNH PR này, không quét log agent trong merge tree
+#     (log cũ của agent khác sẽ làm PR mới đỏ oan).
+#
+# Chạy thử tại máy:
+#   PR_BODY='CON NHẬN `READ-COLOR-004` — nhánh `arena/x`' PR_HEAD='arena/x' \
+#     python3 tool/ma_viec_guard.py --pr
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  danh-tinh:
+    name: Thân PR khai đúng mã việc + nhánh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Chỉ chạy sau khi đã kiểm cổng (một cổng chưa tự kiểm là cổng chưa đáng tin).
+      - name: Tự kiểm cổng (24 ca phá)
+        run: python3 tool/test_ma_viec_guard.py
+
+      - name: Kiểm danh tính PR
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+        run: python3 tool/ma_viec_guard.py --pr

@@ -37,6 +37,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 
 | Nhánh | Việc (1 mục tiêu) | Trạng thái | Commit đã push | CI | Chặn bởi |
 |---|---|---|---|---|---|
+| `arena/fcdda5a0-in4up` | **ZIPFORMER-LANG-001** — thêm 3 profile, thẻ UI, test và tài liệu | 🚫 đã push, chưa hoàn tất nghiệm thu | `3e78861` | Chưa thấy CI; 3 kiểm tra tĩnh đạt, 0 test Flutter chạy (sandbox thiếu SDK) | ZH là CTC, engine chỉ hỗ trợ transducer nên tải/import ZH đang tắt; test hộp xác nhận 438 MB chưa chạy; RU và EN trùng Parakeet theo yêu cầu profile |
 | `arena/01a0251e-in4up` | **Cổng tích hợp**: hợp nhất audit triage, nghiệm thu #281, Lexa→Sara, đồng bộ `main` | ✅ đã push | `a0ac89cd` | App Analyze 7/7 🟢 · Cabin native 🟢 · Docs stats 🟢 · Design 🟢 | — |
 | `arena/e91e0d8c-in4up` | PR **#281** Cabin native ML Kit + TTS đọc bản dịch | ✅ **đã nghiệm thu vào 251e** (`aa6be884`) | `aae0b660`..`f802a5a1` | 🟢 trên nhánh PR | không còn chặn — code đã lấy, chỉ còn nghiệm thu máy Android |
 | `main` | Bản phát hành | ✅ **= 251e**, tuyến tính, chỉ nhận fast-forward | = 251e | 🟢 | — |

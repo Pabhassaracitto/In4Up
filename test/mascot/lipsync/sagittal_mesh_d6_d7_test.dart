@@ -611,8 +611,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 30));
 
       expect(coord.currentPhonemeIndex, 2);
-      expect(find.text('KK · 3/3'), findsOneWidget);
-      expect(find.text('KK · 1/3'), findsNothing);
+      expect(find.text('kk · 3/3'), findsOneWidget);
+      expect(find.text('kk · 1/3'), findsNothing);
     });
 
     testWidgets('MascotAvatar size≥76 settle ≤~240 ms rồi pumpAndSettle hoàn tất',

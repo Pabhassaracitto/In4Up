@@ -607,11 +607,23 @@ void main() {
       final third = coord.timeline!.events.firstWhere(
         (e) => e.phonemeIndex == 2,
       );
-      posCtrl.add(Duration(milliseconds: third.startMs + 8));
+      // Clock tra timeline ở `hwMs + kNaturalVisualLeadMs` (+42 ms): bắn mốc
+      // phần cứng sao cho QUERY-TIME rơi chính giữa event `-c` cuối thay vì
+      // `startMs + 8 + 42 ms` sát mép phải / tràn sang khoảng `sil` đệm cuối.
+      final midQueryMs = third.startMs + (third.durationMs ~/ 2);
+      final hwMs = midQueryMs - LipSyncClock.kNaturalVisualLeadMs;
+      posCtrl.add(Duration(milliseconds: hwMs < 0 ? 0 : hwMs));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 30));
 
-      expect(coord.currentPhonemeIndex, 2);
+      expect(
+        coord.currentPhonemeIndex,
+        2,
+        reason: 'active=${coord.isActive} third=${third.startMs}..${third.endMs} '
+            'hw=$hwMs midQuery=$midQueryMs '
+            'ev=${coord.currentEvent.viseme}/${coord.currentEvent.phonemeIndex} '
+            'dur=${coord.timeline!.durationMs}',
+      );
       expect(find.text('kk · 3/3'), findsOneWidget);
       expect(find.text('kk · 1/3'), findsNothing);
     });

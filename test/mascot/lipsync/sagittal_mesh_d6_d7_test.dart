@@ -603,7 +603,7 @@ void main() {
       ));
       await tester.pump();
 
-      final third = coord.timeline.events.firstWhere(
+      final third = coord.timeline!.events.firstWhere(
         (e) => e.phonemeIndex == 2,
       );
       posCtrl.add(Duration(milliseconds: third.startMs + 8));

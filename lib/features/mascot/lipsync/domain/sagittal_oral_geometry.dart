@@ -321,7 +321,7 @@ class SagittalPoint {
 class SagittalTooth {
   final List<SagittalPoint> corners;
 
-  const SagittalTooth(this.corners) : assert(corners.length == 4);
+  const SagittalTooth(this.corners);
 
   SagittalPoint get incisalOuter => corners[2];
   SagittalPoint get incisalInner => corners[3];

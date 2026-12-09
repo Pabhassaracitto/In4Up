@@ -195,9 +195,10 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
       List<PhonemeViseme> mapped;
       List<ProsodicWordAnchor> anchors = const [];
       final bilingual = _mapBilingual(text, language);
-      final speechCopy = SpeechBrandLexicon.expandForSpeech(
+      final speechCopy = _expandBrandForUtterance(
         text,
-        vietnamese: bilingual.locale == 'vi-VN',
+        language,
+        bilingual.locale,
       );
 
       if (hasSidecar || wav != null) {
@@ -444,13 +445,21 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     notifyListeners();
   }
 
+  static String _expandBrandForUtterance(
+    String text,
+    String hintLocale,
+    String detectedLocale,
+  ) {
+    final hint = hintLocale.trim();
+    final effective =
+        (hint.isEmpty || hint.toLowerCase() == 'auto') ? detectedLocale : hint;
+    return SpeechBrandLexicon.expandForLocale(text, locale: effective);
+  }
+
   BilingualMappingResult _mapBilingual(String text, String language) {
     final dominant =
         BilingualLipSyncMapper.detectDominantLocale(text, hintLocale: language);
-    final speech = SpeechBrandLexicon.expandForSpeech(
-      text,
-      vietnamese: dominant == 'vi-VN',
-    );
+    final speech = _expandBrandForUtterance(text, language, dominant);
     return BilingualLipSyncMapper.mapText(
       text,
       hintLocale: language,

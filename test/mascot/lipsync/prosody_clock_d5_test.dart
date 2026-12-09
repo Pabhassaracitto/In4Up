@@ -49,9 +49,10 @@ void main() {
         expect(a.maxChannelDelta(b), lessThan(0.12), reason: 'L @$boundary');
         expect(b.maxChannelDelta(c), lessThan(0.12), reason: 'R @$boundary');
       }
-      // Anticipatory lip rounding begins inside /k/ before /u/ starts at 150.
-      final earlyK = coarticulateTimelineRig(timeline: tl, queryMs: 116);
-      final startK = coarticulateTimelineRig(timeline: tl, queryMs: 92);
+      // Anticipatory lip rounding begins inside /k/ before /u/ starts at 150;
+      // cửa sổ nhìn trước bị kẹp ≤0.45×60 ms = 27 ms để không tràn cả phụ âm.
+      final earlyK = coarticulateTimelineRig(timeline: tl, queryMs: 138);
+      final startK = coarticulateTimelineRig(timeline: tl, queryMs: 100);
       expect(earlyK.lipRound, greaterThan(startK.lipRound + 0.10));
       // /p/ seal reaches full pressure early and holds plateau.
       expect(
@@ -96,8 +97,19 @@ void main() {
         mapWord: ViSyllablePhonemeMapper.mapText,
         audioId: 'prosody-mix',
       );
-      expect(res.wordAnchors.map((a) => a.word),
-          ['tạo', 'worklist', 'trong', 'In4Up', 'không', 'In4Up']);
+      // Nhãn hiển thị giữ đúng substring gốc (`IN4UV`), nhưng âm vị vẫn là
+      // chuỗi brand chuẩn giống `In4Up` — tuyệt đối không đánh vần I-N-4-U-V.
+      expect(res.wordAnchors.map((a) => a.word).toList(),
+          ['tạo', 'worklist', 'trong', 'In4Up', 'không', 'IN4UV']);
+      final brandPhones = [
+        for (final e in res.timeline.events)
+          if (e.wordIndex == 3 && e.viseme != VisemeId.sil) e.viseme,
+      ];
+      final misspelledPhones = [
+        for (final e in res.timeline.events)
+          if (e.wordIndex == 5 && e.viseme != VisemeId.sil) e.viseme,
+      ];
+      expect(misspelledPhones, brandPhones);
       expect(res.wordAnchors[1].tokenLocale, 'en-US');
       expect(res.wordAnchors[1].languageSwitchBefore, isTrue);
       expect(res.wordAnchors[2].tokenLocale, 'vi-VN');

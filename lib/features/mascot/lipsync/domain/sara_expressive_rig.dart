@@ -101,6 +101,50 @@ class SaraExpressivePose {
   /// Tư thế nghỉ hoàn toàn (dùng khi idle để giữ nguyên chân dung gốc).
   static const SaraExpressivePose rest = SaraExpressivePose();
 
+  /// Bản sao thay một vài kênh (vd phủ xung chớp mắt nhàn rỗi một lần lên `rest`).
+  SaraExpressivePose copyWith({
+    double? headTiltRad,
+    double? headNodDy,
+    double? headScale,
+    double? blinkAmount,
+    double? browLift,
+    double? cheekGlow,
+    SaraHandGesture? handGesture,
+    double? leftHandX,
+    double? leftHandY,
+    double? leftHandRot,
+    double? rightHandX,
+    double? rightHandY,
+    double? rightHandRot,
+    double? auraIntensity,
+  }) {
+    return SaraExpressivePose(
+      headTiltRad: headTiltRad ?? this.headTiltRad,
+      headNodDy: headNodDy ?? this.headNodDy,
+      headScale: headScale ?? this.headScale,
+      blinkAmount: blinkAmount ?? this.blinkAmount,
+      browLift: browLift ?? this.browLift,
+      cheekGlow: cheekGlow ?? this.cheekGlow,
+      handGesture: handGesture ?? this.handGesture,
+      leftHandX: leftHandX ?? this.leftHandX,
+      leftHandY: leftHandY ?? this.leftHandY,
+      leftHandRot: leftHandRot ?? this.leftHandRot,
+      rightHandX: rightHandX ?? this.rightHandX,
+      rightHandY: rightHandY ?? this.rightHandY,
+      rightHandRot: rightHandRot ?? this.rightHandRot,
+      auraIntensity: auraIntensity ?? this.auraIntensity,
+    );
+  }
+
+  /// Giới hạn an toàn cho mọi mốc 6 diện mạo (ADR-0100 D6): nghiêng ≤0.024 rad
+  /// và phóng ≤1.010 để tai nghe / mí mắt / lá Bồ Đề không trượt khỏi khung.
+  SaraExpressivePose clampedHeadMotion() {
+    final tilt = headTiltRad.clamp(-maxHeadTiltRad, maxHeadTiltRad).toDouble();
+    final scale = headScale.clamp(0.995, maxHeadScale).toDouble();
+    if (tilt == headTiltRad && scale == headScale) return this;
+    return copyWith(headTiltRad: tilt, headScale: scale);
+  }
+
   bool get isRest =>
       headTiltRad == 0.0 &&
       headNodDy == 0.0 &&
@@ -112,6 +156,9 @@ class SaraExpressivePose {
       auraIntensity == 0.0;
 
   /// Tính tư thế biểu cảm tất định tại thời điểm [elapsedMs].
+  static const double maxHeadTiltRad = 0.024;
+  static const double maxHeadScale = 1.010;
+
   static SaraExpressivePose sample({
     required SaraCompanionMood mood,
     required ArticulatoryRig7 rig,
@@ -119,10 +166,23 @@ class SaraExpressivePose {
     double voiceAmplitude = 0.0,
     double stressLevel = 0.0,
   }) {
-    if (mood == SaraCompanionMood.idle) {
-      return rest;
-    }
+    if (mood == SaraCompanionMood.idle) return rest;
+    return _sampleUnclamped(
+      mood: mood,
+      rig: rig,
+      elapsedMs: elapsedMs,
+      voiceAmplitude: voiceAmplitude,
+      stressLevel: stressLevel,
+    ).clampedHeadMotion();
+  }
 
+  static SaraExpressivePose _sampleUnclamped({
+    required SaraCompanionMood mood,
+    required ArticulatoryRig7 rig,
+    required int elapsedMs,
+    required double voiceAmplitude,
+    required double stressLevel,
+  }) {
     final t = elapsedMs / 1000.0;
     final blink = _computeNaturalBlink(elapsedMs);
 
@@ -135,7 +195,7 @@ class SaraExpressivePose {
         // vẫn có dáng nghiêng đầu nhẹ + tay chống cằm + hào quang tuệ giác.
         final floatWave = elapsedMs == 0 ? 0.0 : math.sin(t * 2.1) * 0.008;
         return SaraExpressivePose(
-          headTiltRad: -0.072 + (elapsedMs == 0 ? 0.0 : math.sin(t * 1.4) * 0.018),
+          headTiltRad: -0.018 + (elapsedMs == 0 ? 0.0 : math.sin(t * 1.4) * 0.004),
           headNodDy: -0.008 + floatWave,
           headScale: 1.0,
           blinkAmount: elapsedMs == 0 ? 0.0 : blink,
@@ -153,12 +213,12 @@ class SaraExpressivePose {
 
       case SaraCompanionMood.listening:
         final amp = voiceAmplitude.clamp(0.0, 1.0);
-        final sway = math.sin(t * 2.2) * 0.022;
+        final sway = math.sin(t * 2.2) * 0.005;
         final nod = math.sin(t * 3.8) * (0.006 + 0.012 * amp);
         return SaraExpressivePose(
-          headTiltRad: 0.078 + sway,
+          headTiltRad: 0.017 + sway,
           headNodDy: nod,
-          headScale: 1.012 + 0.014 * amp,
+          headScale: 1.003 + 0.007 * amp,
           blinkAmount: blink,
           browLift: 0.42 + 0.25 * amp,
           cheekGlow: 0.28 + 0.22 * amp,
@@ -176,9 +236,9 @@ class SaraExpressivePose {
         // Cử chỉ vẫy tay chào vui tươi (420 ms spring).
         final wave = math.sin(t * 16.0);
         return SaraExpressivePose(
-          headTiltRad: 0.065 * math.sin(t * 7.5),
+          headTiltRad: 0.020 * math.sin(t * 7.5),
           headNodDy: -0.014 * math.sin(t * math.pi * 2.2).abs(),
-          headScale: 1.022,
+          headScale: 1.010,
           blinkAmount: blink,
           browLift: 0.55,
           cheekGlow: 0.52,
@@ -266,6 +326,21 @@ class SaraExpressivePose {
   static double idleBlinkPulse(int elapsedMs, {int offsetMs = 1450}) {
     if (elapsedMs <= 0) return 0.0;
     return _singleBlinkPulse(elapsedMs - offsetMs);
+  }
+
+  /// Tổng thởi lượng một xung chớp mắt nhàn rỗi (65 ms nhắm + 105 ms mở + 30 ms đệm).
+  static const int idleBlinkDurationMs = 200;
+
+  /// Khoảng nghỉ tới lần chớp mắt nhàn rỗi kế tiếp trong [3600..6000] ms,
+  /// tất định theo `(skinKey, cycle)` để 6 diện mạo không chớp đồng bộ rô-bốt.
+  /// Thuần hàm: widget dùng `Timer` MỘT LẦN rồi hẹn lại — 0 Ticker khi nghỉ.
+  static int nextIdleBlinkDelayMs(int skinKey, int cycle) {
+    var h = (skinKey + 1) * 0x9E3779B1;
+    h ^= (cycle + 1) * 0x85EBCA77;
+    h = (h ^ (h >> 15)) * 0xC2B2AE3D;
+    h = h ^ (h >> 13);
+    final positive = h & 0x7FFFFFFF;
+    return 3600 + (positive % 2401);
   }
 
   static double _singleBlinkPulse(int dtMs) {
@@ -602,3 +677,17 @@ ArticulatoryRig7 coarticulateTimelineRig({
     tongueBack: back,
   );
 }
+
+/// Hai rig coi như trùng nhau khi mọi kênh chênh < [eps] (dùng dừng settle Ticker).
+bool isArticulatoryRigClose(
+  ArticulatoryRig7 a,
+  ArticulatoryRig7 b, {
+  double eps = 0.015,
+}) =>
+    (a.jawOpen - b.jawOpen).abs() < eps &&
+    (a.lipRound - b.lipRound).abs() < eps &&
+    (a.lipSpread - b.lipSpread).abs() < eps &&
+    (a.lipPress - b.lipPress).abs() < eps &&
+    (a.lipBite - b.lipBite).abs() < eps &&
+    (a.tongueTip - b.tongueTip).abs() < eps &&
+    (a.tongueBack - b.tongueBack).abs() < eps;

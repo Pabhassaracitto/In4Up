@@ -25,7 +25,9 @@ import '../../../../core/language/localized_material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../mascot_skin_preference.dart';
 import '../domain/articulatory_rig.dart';
+import '../domain/sagittal_oral_geometry.dart';
 import '../domain/sara_expressive_rig.dart';
+import '../domain/viseme_event.dart';
 import 'sara_portrait_mesh.dart';
 
 /// Góc nhìn của renderer R0.
@@ -75,6 +77,11 @@ class SaraArticulatoryPainter extends CustomPainter {
   final bool overlayOnPortrait;
   final SaraExpressivePose pose;
 
+  /// Viseme & metadata cấu âm chính xác của âm vị hiện hành (ADR-0100 D6/D7).
+  /// `null` → suy ra từ 7 kênh [rig] nên mọi call site cũ tương thích 100%.
+  final VisemeId? viseme;
+  final ArticulatoryMeta? articulation;
+
   /// Ảnh `ui.Image` đã giải mã của chân dung 512×512 để biến dạng trực tiếp
   /// môi trên, môi dưới, má lúm và cằm 3D trên GPU kiểu Live2D.
   final ui.Image? portraitImage;
@@ -85,8 +92,17 @@ class SaraArticulatoryPainter extends CustomPainter {
     this.skin = MascotSkin.originLotusBoy,
     this.overlayOnPortrait = false,
     this.pose = SaraExpressivePose.rest,
+    this.viseme,
+    this.articulation,
     this.portraitImage,
   });
+
+  /// Hình học mặt cắt dọc thuần (cũng cung cấp `OralMannerProfile` cho chính diện).
+  SagittalOralGeometry resolveOralGeometry() => SagittalOralGeometry.sample(
+        rig,
+        viseme: viseme,
+        meta: articulation,
+      );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -117,6 +133,8 @@ class SaraArticulatoryPainter extends CustomPainter {
       oldDelegate.skin != skin ||
       oldDelegate.overlayOnPortrait != overlayOnPortrait ||
       oldDelegate.pose != pose ||
+      oldDelegate.viseme != viseme ||
+      oldDelegate.articulation != articulation ||
       !identical(oldDelegate.portraitImage, portraitImage);
 
   // ── Live2D Split-Seam GPU Facial Mesh (dung hợp 100% chân dung 3D thật) ──
@@ -181,57 +199,22 @@ class SaraArticulatoryPainter extends CustomPainter {
       final apH = mesh.apertureHeight;
       final apW = mesh.mouthWidthPx;
 
-      // 2b. Lưỡi 3D có khối sáng–tối nằm phía sau hàng răng cửa trên.
-      if (rig.tongueTip > 0.65) {
-        // Âm giữa răng TH (/θ, ð/): đầu lưỡi tiến nhẹ ra mép răng cửa.
-        final tipRect = Rect.fromCenter(
-          center: Offset(cx, holeBounds.top + apH * 0.56),
-          width: apW * 0.62,
-          height: math.max(3.0, apH * 0.88),
-        );
-        canvas.drawOval(
-          tipRect,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [tongueColor, tongueDeep],
-            ).createShader(tipRect),
-        );
-      } else if (rig.tongueTip > 0.32) {
-        // Âm đầu lưỡi lợi DD / nn / RR (/t, d, n, l, r/): đầu lưỡi nâng lên lợi trên.
-        final tipRect = Rect.fromCenter(
-          center: Offset(cx, cy + apH * 0.06),
-          width: apW * 0.66,
-          height: math.max(3.0, apH * 1.05),
-        );
-        canvas.drawOval(
-          tipRect,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [tongueColor, tongueDeep],
-            ).createShader(tipRect),
-        );
-      } else if (apH > size.height * 0.016 || rig.tongueBack > 0.38) {
-        // Nguyên âm mở / âm gốc lưỡi kk (/k, g, ŋ/): thân lưỡi tròn ấm dưới đáy miệng.
-        final backLift = rig.tongueBack * apH * 0.28;
-        final tongueRect = Rect.fromCenter(
-          center: Offset(cx, holeBounds.bottom - apH * 0.14 - backLift),
-          width: apW * 0.74,
-          height: math.max(3.0, apH * 0.96),
-        );
-        canvas.drawOval(
-          tongueRect,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [tongueDeep, tongueColor],
-            ).createShader(tongueRect),
-        );
-      }
+      // 2b. Lưỡi & khoang trong theo phương thức cấu âm (ADR-0100 D6).
+      final prof = resolveOralGeometry().profile;
+      _paintMannerInterior(
+        canvas: canvas,
+        profile: prof,
+        cx: cx,
+        cy: cy,
+        apertureW: apW,
+        apertureH: apH,
+        topY: holeBounds.top,
+        bottomY: holeBounds.bottom,
+        tongueColor: tongueColor,
+        tongueDeep: tongueDeep,
+        cavityShade: cavityBottom,
+        size: size,
+      );
 
       // 2c. Vòm răng cửa trên cong 3D theo cung hàm & đổ bóng trụ ở hai khóe răng nanh.
       final showUpperTeeth =
@@ -302,7 +285,9 @@ class SaraArticulatoryPainter extends CustomPainter {
       }
 
       // 2d. Mép răng dưới hé nhẹ khi bè môi phát âm /s, z, i, e/ hoặc há rộng.
-      if (rig.lipSpread > 0.38 || apH > size.height * 0.062) {
+      if (rig.lipSpread > 0.38 ||
+          prof.sibilantGroove ||
+          apH > size.height * 0.062) {
         final lowW = apW * 0.60;
         final lowH = math.min(size.height * 0.012, apH * 0.20);
         final botRefY = mesh.lowerLipPoints[mesh.lowerLipPoints.length ~/ 2].dy;
@@ -397,24 +382,186 @@ class SaraArticulatoryPainter extends CustomPainter {
     List<Offset> upper,
     List<Offset> lower,
     double pad,
-  ) {
-    final path = Path();
-    for (var i = 0; i < upper.length; i++) {
-      final edgeFactor = (i == 0 || i == upper.length - 1) ? 0.35 : 1.0;
-      final pt = Offset(upper[i].dx, upper[i].dy - pad * edgeFactor);
-      if (i == 0) {
-        path.moveTo(pt.dx, pt.dy);
-      } else {
-        path.lineTo(pt.dx, pt.dy);
-      }
+  ) =>
+      buildSymmetricAperturePath(upper, lower, pad: pad);
+
+  /// Khoang miệng chính diện phân biệt theo phương thức cấu âm: máng xì hẹp,
+  /// /l/ chạm lợi hạ trục giữa, /ɹ/ bầu lùi sau, /k,g,ŋ/ bóng ngạc mềm, TH dẹt.
+  void _paintMannerInterior({
+    required Canvas canvas,
+    required OralMannerProfile profile,
+    required double cx,
+    required double cy,
+    required double apertureW,
+    required double apertureH,
+    required double topY,
+    required double bottomY,
+    required Color tongueColor,
+    required Color tongueDeep,
+    required Color cavityShade,
+    required Size size,
+  }) {
+    final apW = apertureW;
+    final apH = apertureH;
+    Shader tongueShader(Rect rect, {bool flip = false}) => LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: flip
+              ? [tongueDeep, tongueColor]
+              : [tongueColor, tongueDeep],
+        ).createShader(rect);
+
+    switch (profile.manner) {
+      case OralManner.sibilantFricative:
+      case OralManner.affricate:
+        // Rãnh xì /s,z,ʃ,ʒ/ & pha xả /tʃ/: hai hàm răng gần khít, chỉ còn khe
+        // ngang hẹp ở giữa; lưỡi nằm thấp phía sau không phồng thành bầu lớn.
+        final floorRect = Rect.fromCenter(
+          center: Offset(cx, bottomY + apH * 0.18),
+          width: apW * 0.62,
+          height: math.max(2.0, apH * 0.42),
+        );
+        canvas.drawOval(
+          floorRect,
+          Paint()..shader = tongueShader(floorRect, flip: true),
+        );
+        final grooveW = apW * (profile.place == TonguePlace.palatal ? 0.52 : 0.34);
+        final grooveRect = Rect.fromCenter(
+          center: Offset(cx, cy),
+          width: grooveW,
+          height: math.max(1.2, apH * 0.16),
+        );
+        canvas.drawOval(grooveRect, Paint()..color = cavityShade);
+        return;
+      case OralManner.interdentalFricative:
+        // TH (/θ, ð/): phiến lưỡi DẸT lộ ngay dưới mép răng cửa trên.
+        final tipRect = Rect.fromCenter(
+          center: Offset(cx, topY + apH * 0.42),
+          width: apW * 0.54,
+          height: math.max(2.4, apH * 0.52),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(tipRect, Radius.circular(apH * 0.22)),
+          Paint()..shader = tongueShader(tipRect),
+        );
+        return;
+      case OralManner.lateralApproximant:
+        // /l/: đầu lưỡi nâng chạm lợi, thân phía sau hạ trục giữa (hai bờ bên cao).
+        final body = Rect.fromCenter(
+          center: Offset(cx, cy + apH * 0.12),
+          width: apW * 0.70,
+          height: math.max(3.0, apH * 1.10),
+        );
+        canvas.save();
+        canvas.drawOval(body, Paint()..shader = tongueShader(body));
+        final sulcus = Path()
+          ..moveTo(cx, topY + apH * 0.30)
+          ..quadraticBezierTo(
+            cx,
+            cy + apH * 0.10,
+            cx,
+            bottomY - apH * 0.12,
+          );
+        canvas.drawPath(
+          sulcus,
+          Paint()
+            ..color = tongueDeep.withValues(alpha: 0.55)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(0.9, apW * 0.035)
+            ..strokeCap = StrokeCap.round,
+        );
+        canvas.restore();
+        return;
+      case OralManner.rhoticApproximant:
+        // /ɹ/: thân lưỡi bầu lùi sâu, hẹp hơn & không vươn đầu lên răng.
+        final bunch = Rect.fromCenter(
+          center: Offset(cx, bottomY - apH * 0.05),
+          width: apW * 0.58,
+          height: math.max(3.0, apH * 0.92),
+        );
+        canvas.drawOval(bunch, Paint()..shader = tongueShader(bunch, flip: true));
+        canvas.drawLine(
+          Offset(cx, cy + apH * 0.10),
+          Offset(cx, bottomY - apH * 0.10),
+          Paint()
+            ..color = tongueDeep.withValues(alpha: 0.45)
+            ..strokeWidth = math.max(0.9, apW * 0.03)
+            ..strokeCap = StrokeCap.round,
+        );
+        return;
+      case OralManner.velarStop:
+      case OralManner.velarNasal:
+      case OralManner.velarFricative:
+        // Velar: bóng tối vòm sau che phần gốc lưỡi nâng; phần thân trước thấp.
+        final veil = Rect.fromLTWH(cx - apW * 0.5, topY, apW, apH * 0.46);
+        canvas.drawRect(
+          veil,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                cavityShade.withValues(alpha: 0.72),
+                cavityShade.withValues(alpha: 0.0),
+              ],
+            ).createShader(veil),
+        );
+        final lowDome = Rect.fromCenter(
+          center: Offset(cx, bottomY + apH * 0.10 - rig.tongueBack * apH * 0.12),
+          width: apW * 0.66,
+          height: math.max(2.6, apH * 0.66),
+        );
+        canvas.drawOval(lowDome, Paint()..shader = tongueShader(lowDome, flip: true));
+        return;
+      case OralManner.alveolarStop:
+      case OralManner.alveolarNasal:
+      case OralManner.palatalConsonant:
+        if (rig.tongueTip > 0.30 || profile.place == TonguePlace.palatal) {
+          final tipRect = Rect.fromCenter(
+            center: Offset(cx, cy + apH * 0.05),
+            width: apW * 0.66,
+            height: math.max(3.0, apH * 1.02),
+          );
+          canvas.drawOval(tipRect, Paint()..shader = tongueShader(tipRect));
+          return;
+        }
+        break;
+      case OralManner.bilabialClosure:
+      case OralManner.labiodentalFricative:
+      case OralManner.silence:
+        if (apH < size.height * 0.016 && rig.tongueBack <= 0.38) return;
+        break;
+      case OralManner.vowel:
+      case OralManner.glide:
+        break;
     }
-    for (var i = lower.length - 1; i >= 0; i--) {
-      final edgeFactor = (i == 0 || i == lower.length - 1) ? 0.35 : 1.0;
-      final pt = Offset(lower[i].dx, lower[i].dy + pad * edgeFactor);
-      path.lineTo(pt.dx, pt.dy);
+
+    if (rig.tongueTip > 0.65) {
+      final tipRect = Rect.fromCenter(
+        center: Offset(cx, topY + apH * 0.52),
+        width: apW * 0.60,
+        height: math.max(2.6, apH * 0.80),
+      );
+      canvas.drawOval(tipRect, Paint()..shader = tongueShader(tipRect));
+    } else if (rig.tongueTip > 0.32) {
+      final tipRect = Rect.fromCenter(
+        center: Offset(cx, cy + apH * 0.06),
+        width: apW * 0.66,
+        height: math.max(3.0, apH * 1.05),
+      );
+      canvas.drawOval(tipRect, Paint()..shader = tongueShader(tipRect));
+    } else if (apH > size.height * 0.016 || rig.tongueBack > 0.38) {
+      final backLift = rig.tongueBack * apH * 0.28;
+      final tongueRect = Rect.fromCenter(
+        center: Offset(cx, bottomY - apH * 0.14 - backLift),
+        width: apW * 0.74,
+        height: math.max(3.0, apH * 0.96),
+      );
+      canvas.drawOval(
+        tongueRect,
+        Paint()..shader = tongueShader(tongueRect, flip: true),
+      );
     }
-    path.close();
-    return path;
   }
 
   // ── Chớp mắt tự nhiên & má ửng ấm trên chân dung 5 diện mạo ─────────────
@@ -741,55 +888,43 @@ class SaraArticulatoryPainter extends CustomPainter {
       );
     }
 
-    // Lưỡi 3D có gradient chiều sâu theo từng nhóm âm vị:
-    if (rig.tongueTip > 0.68) {
-      // TH (/θ, ð/): đầu lưỡi hé rõ ngay dưới mép răng cửa trên.
-      final tipRect = Rect.fromCenter(
-        center: Offset(cx, mouthRect.top + ry * 0.58),
-        width: rx * 1.24,
-        height: ry * 0.86,
+    // Lưỡi & khoang trong theo phương thức cấu âm (dùng chung hồ sơ với GPU mesh).
+    final fp = resolveOralGeometry().profile;
+    if (!(fp.sibilantGroove && effectiveOpen < 0.30)) {
+      _paintMannerInterior(
+        canvas: canvas,
+        profile: fp,
+        cx: cx,
+        cy: mouthRect.center.dy,
+        apertureW: rx * 2.0,
+        apertureH: ry * 2.0,
+        topY: mouthRect.top,
+        bottomY: mouthRect.bottom,
+        tongueColor: tongueColor,
+        tongueDeep: tongueDeep,
+        cavityShade: cavityColor,
+        size: size,
       );
-      canvas.drawOval(
-        tipRect,
+    } else {
+      // Máng xì hẹp: nâng răng trên + hở răng dưới tạo khe /s,z/ mảnh.
+      final lowerSlit = RRect.fromRectAndCorners(
+        Rect.fromLTWH(
+          cx - rx * 0.62,
+          mouthRect.bottom - ry * 0.34,
+          rx * 1.24,
+          ry * 0.38,
+        ),
+        topLeft: Radius.circular(ry * 0.18),
+        topRight: Radius.circular(ry * 0.18),
+      );
+      canvas.drawRRect(lowerSlit, Paint()..color = _kIvory.withValues(alpha: 0.88));
+      canvas.drawLine(
+        Offset(cx - rx * 0.30, mouthRect.center.dy),
+        Offset(cx + rx * 0.30, mouthRect.center.dy),
         Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [tongueColor, tongueDeep],
-          ).createShader(tipRect),
-      );
-    } else if (rig.tongueTip > 0.35) {
-      // DD / nn / RR (/t, d, n, l, r/): đầu lưỡi vươn cao chạm lợi trên.
-      final tipRect = Rect.fromCenter(
-        center: Offset(cx, mouthRect.center.dy + ry * 0.14),
-        width: rx * 1.32,
-        height: ry * 1.22,
-      );
-      canvas.drawOval(
-        tipRect,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [tongueColor, tongueDeep],
-          ).createShader(tipRect),
-      );
-    } else if (effectiveOpen > 0.18 || rig.tongueBack > 0.42) {
-      // Nguyên âm mở / âm gốc lưỡi kk (/k, g, ng/).
-      final lift = rig.tongueBack * ry * 0.34;
-      final tongueRect = Rect.fromCenter(
-        center: Offset(cx, mouthRect.bottom - ry * 0.16 - lift),
-        width: rx * 1.48,
-        height: ry * 1.24,
-      );
-      canvas.drawOval(
-        tongueRect,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [tongueDeep, tongueColor],
-          ).createShader(tongueRect),
+          ..color = cavityColor
+          ..strokeWidth = math.max(1.0, ry * 0.16)
+          ..strokeCap = StrokeCap.round,
       );
     }
 
@@ -977,49 +1112,204 @@ class SaraArticulatoryPainter extends CustomPainter {
   // ── Mặt cắt dọc (dạy vị trí lưỡi – răng – ngạc mềm) ───────────────────
 
   void _paintSagittal(Canvas canvas, Size size) {
+    final g = resolveOralGeometry();
     final w = size.width;
     final h = size.height;
-    final upperY = h * 0.22;
-    final lowerBaseY = h * 0.78;
-    final lowerY = lowerBaseY + rig.jawOpen * h * 0.12;
+    Offset px(SagittalPoint p) => Offset(p.x * w, p.y * h);
+    List<Offset> pts(List<SagittalPoint> list) => list.map(px).toList();
 
-    final jawPaint = Paint()
-      ..color = _kJade
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * 0.08, upperY), Offset(w * 0.92, upperY), jawPaint);
-    canvas.drawLine(Offset(w * 0.08, lowerY), Offset(w * 0.92, lowerY), jawPaint);
+    Path smoothOpen(List<Offset> p) {
+      final path = Path();
+      if (p.isEmpty) return path;
+      path.moveTo(p.first.dx, p.first.dy);
+      if (p.length == 2) {
+        path.lineTo(p.last.dx, p.last.dy);
+        return path;
+      }
+      for (var i = 0; i < p.length - 1; i++) {
+        final p0 = i > 0 ? p[i - 1] : p[0];
+        final p1 = p[i];
+        final p2 = p[i + 1];
+        final p3 = i + 2 < p.length ? p[i + 2] : p[p.length - 1];
+        path.cubicTo(
+          p1.dx + (p2.dx - p0.dx) / 6.0,
+          p1.dy + (p2.dy - p0.dy) / 6.0,
+          p2.dx - (p3.dx - p1.dx) / 6.0,
+          p2.dy - (p3.dy - p1.dy) / 6.0,
+          p2.dx,
+          p2.dy,
+        );
+      }
+      return path;
+    }
 
-    final teethPaint = Paint()..color = _kIvory;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.68, upperY, w * 0.24, h * 0.1),
-        const Radius.circular(2),
-      ),
-      teethPaint,
+    Path smoothClosed(List<Offset> p) {
+      final path = Path();
+      if (p.length < 3) return path;
+      final n = p.length;
+      path.moveTo(p[0].dx, p[0].dy);
+      for (var i = 0; i < n; i++) {
+        final p0 = p[(i - 1 + n) % n];
+        final p1 = p[i];
+        final p2 = p[(i + 1) % n];
+        final p3 = p[(i + 2) % n];
+        path.cubicTo(
+          p1.dx + (p2.dx - p0.dx) / 6.0,
+          p1.dy + (p2.dy - p0.dy) / 6.0,
+          p2.dx - (p3.dx - p1.dx) / 6.0,
+          p2.dy - (p3.dy - p1.dy) / 6.0,
+          p2.dx,
+          p2.dy,
+        );
+      }
+      path.close();
+      return path;
+    }
+
+    Path poly(List<SagittalPoint> list) {
+      final o = pts(list);
+      final path = Path()..moveTo(o.first.dx, o.first.dy);
+      for (final q in o.skip(1)) {
+        path.lineTo(q.dx, q.dy);
+      }
+      path.close();
+      return path;
+    }
+
+    final warm = skin.isWarmPalette;
+    final tissue = Color.lerp(skin.skinBridgeTop, skin.skinBridgeBottom, 0.45)!;
+    final tongueColor = warm ? _kTongue : _kPorcelainTongue;
+    final tongueDeep = warm ? _kTongueDeep : _kPorcelainTongueDeep;
+
+    // 1. Khối môi trường mặt cắt: thành họng + nền vòm họng tối dịu.
+    final bounds = Offset.zero & size;
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            AppColors.glassDeep.withValues(alpha: 0.55),
+            _kPorcelainCavity.withValues(alpha: 0.42),
+          ],
+        ).createShader(bounds),
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.68, lowerY - h * 0.1, w * 0.24, h * 0.1),
-        const Radius.circular(2),
-      ),
-      teethPaint,
+
+    final pharynxBand = smoothOpen(pts(g.pharynxWall));
+    canvas.drawPath(
+      pharynxBand,
+      Paint()
+        ..color = tissue.withValues(alpha: 0.42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.075
+        ..strokeCap = StrokeCap.round,
     );
 
-    final backX = w * 0.18;
-    final backY = lowerY - rig.tongueBack * h * 0.35;
-    final tipX = w * (0.62 + 0.28 * rig.tongueTip);
-    final tipY = upperY + h * 0.06 + (1.0 - rig.tongueTip) * h * 0.28;
-    final midX = w * 0.45;
-    final midY = lowerY - h * 0.08 - rig.tongueBack * h * 0.1;
+    // 2. Xương hàm dưới xoay quanh khớp TMJ + môi dưới gắn với hàm.
+    canvas.drawPath(
+      smoothClosed(pts(g.mandible)),
+      Paint()..color = tissue.withValues(alpha: 0.30),
+    );
+    canvas.drawPath(
+      smoothOpen(pts(g.mandible.sublist(0, math.min(6, g.mandible.length)))),
+      Paint()
+        ..color = _kJade.withValues(alpha: 0.42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.0, w * 0.010),
+    );
+    canvas.drawCircle(px(SagittalOralGeometry.condyle), w * 0.016,
+        Paint()..color = _kJade.withValues(alpha: 0.70));
 
-    final tonguePath = Path()
-      ..moveTo(backX, backY)
-      ..quadraticBezierTo(midX, midY, tipX, tipY)
-      ..lineTo(tipX, tipY + h * 0.08)
-      ..quadraticBezierTo(midX, lowerY, backX, backY + h * 0.08)
-      ..close();
-    canvas.drawPath(tonguePath, Paint()..color = _kTongue);
+    // 3. Đường bao mặt hướng phải: trán – mũi – môi trên + ngạc cứng + vòm mềm.
+    final faceLine = smoothOpen(pts(g.upperFaceProfile));
+    canvas.drawPath(
+      faceLine,
+      Paint()
+        ..color = tissue.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.4, w * 0.022)
+        ..strokeCap = StrokeCap.round,
+    );
+    final palatePath = smoothOpen(pts(g.hardPalate));
+    canvas.drawPath(
+      palatePath,
+      Paint()
+        ..color = _kGold.withValues(alpha: 0.80)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.3, w * 0.018)
+        ..strokeCap = StrokeCap.round,
+    );
+    final velumPath = smoothOpen(pts(g.velum));
+    canvas.drawPath(
+      velumPath,
+      Paint()
+        ..color = tongueDeep.withValues(alpha: 0.90)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.6, w * 0.026)
+        ..strokeCap = StrokeCap.round,
+    );
+    if (g.nasalPortOpen > 0.5) {
+      // Cổng mũi–họng mở khi phát âm mũi m / n / ɲ / ŋ.
+      final port = smoothOpen(<Offset>[px(g.hardPalate.last), px(g.velum[1])]);
+      canvas.drawPath(
+        port,
+        Paint()
+          ..color = _kJade.withValues(alpha: 0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.0, w * 0.012),
+      );
+    }
+
+    // 4. Lưỡi khép kín theo quỹ đạo gốc – thân – phiến – đầu.
+    final tongueLoop = smoothClosed(pts(g.tongueLoop));
+    final tongueBounds = Rect.fromLTWH(w * 0.30, h * 0.30, w * 0.52, h * 0.42);
+    canvas.drawPath(
+      tongueLoop,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tongueColor, tongueDeep],
+        ).createShader(tongueBounds),
+    );
+    if (g.profile.lateralChannel || g.profile.bunchedRhotic) {
+      final d = pts(g.tongueDorsum);
+      canvas.drawPath(
+        smoothOpen(d.sublist(1)),
+        Paint()
+          ..color = tongueDeep.withValues(alpha: 0.50)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.8, w * 0.008),
+      );
+    }
+
+    // 5. Răng cửa trên (cố định hàm trên) & răng cửa dưới (xoay theo hàm dưới).
+    final toothOutline = Paint()
+      ..color = tissue.withValues(alpha: 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(0.6, w * 0.006);
+    final upperToothPath = poly(g.upperIncisor.corners);
+    final lowerToothPath = poly(g.lowerIncisor.corners);
+    final toothFill = Paint()..color = _kIvory;
+    canvas.drawPath(upperToothPath, toothFill);
+    canvas.drawPath(upperToothPath, toothOutline);
+    canvas.drawPath(lowerToothPath, toothFill);
+    canvas.drawPath(lowerToothPath, toothOutline);
+
+    // 6. Môi trên / môi dưới + chấm sáng điểm tiếp xúc cấu âm.
+    final lipPaint = Paint()
+      ..color = (warm ? const Color(0xFFD67867) : const Color(0xFF5D7E90))
+          .withValues(alpha: 0.85);
+    canvas.drawPath(smoothClosed(pts(g.upperLip)), lipPaint);
+    canvas.drawPath(smoothClosed(pts(g.lowerLip)), lipPaint);
+
+    final cp = g.contactPoint;
+    if (cp != null && g.contactKind != SagittalContactKind.none) {
+      final c = px(cp);
+      canvas.drawCircle(c, w * 0.026, Paint()..color = _kGold.withValues(alpha: 0.28));
+      canvas.drawCircle(c, w * 0.012, Paint()..color = _kGold);
+    }
   }
 }
 
@@ -1189,6 +1479,10 @@ class SaraArticulatoryView extends StatelessWidget {
   /// Vẽ thêm đôi bàn tay 2.5D & hào quang biểu cảm (bật trên Streamer Cam / Stage).
   final bool showCompanionGestures;
 
+  /// Viseme & metadata cấu âm hiện hành cho khoang miệng theo manner + X-Ray.
+  final VisemeId? viseme;
+  final ArticulatoryMeta? articulation;
+
   const SaraArticulatoryView({
     super.key,
     required this.rig,
@@ -1202,6 +1496,8 @@ class SaraArticulatoryView extends StatelessWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(18)),
     this.pose = SaraExpressivePose.rest,
     this.showCompanionGestures = false,
+    this.viseme,
+    this.articulation,
   });
 
   @override
@@ -1242,6 +1538,8 @@ class SaraArticulatoryView extends StatelessWidget {
             mode: SaraArticulatoryMode.sagittal,
             skin: skin,
             pose: effectivePose,
+            viseme: viseme,
+            articulation: articulation,
           ),
         ),
       );
@@ -1300,6 +1598,8 @@ class SaraArticulatoryView extends StatelessWidget {
                   skin: skin,
                   overlayOnPortrait: true,
                   pose: effectivePose,
+                  viseme: viseme,
+                  articulation: articulation,
                   portraitImage: portraitImg,
                 ),
               ),
@@ -1310,9 +1610,9 @@ class SaraArticulatoryView extends StatelessWidget {
             headStack = Transform.translate(
               offset: Offset(0.0, effectivePose.headNodDy * size),
               child: Transform.rotate(
-                angle: effectivePose.headTiltRad,
+                angle: effectivePose.headTiltRad.clamp(-0.024, 0.024),
                 child: Transform.scale(
-                  scale: effectivePose.headScale,
+                  scale: effectivePose.headScale.clamp(0.995, 1.010),
                   child: headStack,
                 ),
               ),

@@ -150,6 +150,11 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
   bool _heroStageExpanded = false;
   bool _didInitDesktopHeroStage = false;
 
+  /// ADR-0100 D5: giữ nhãn từ/viseme 220 ms đồng bộ pha khép miệng cuối câu
+  /// (không lật vội khi `speaking` tắt sớm hoặc khi qua khe `sil` giữa mệnh đề).
+  String _lastHeroLiveLabel = '';
+  Timer? _heroReleaseTimer;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -203,6 +208,8 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
     _voiceWiring?.controller.endDharmaConsultation(notify: false);
     unawaited(_voiceWiring?.dispose());
     _voiceWiring = null;
+    _heroReleaseTimer?.cancel();
+    _heroReleaseTimer = null;
     _input.dispose();
     _listScroll.dispose();
     super.dispose();
@@ -448,7 +455,23 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
         final coord = TtsLipSyncCoordinator.instance;
         final speaking = coord.isActive && !coord.isPaused;
         final word = coord.currentWord.trim();
-        final viseme = coord.currentEvent.viseme.jsonValue.toUpperCase();
+        final ev = coord.currentEvent;
+        final viseme = ev.viseme.jsonValue.toUpperCase();
+        if (coord.isActive) {
+          _heroReleaseTimer?.cancel();
+          _heroReleaseTimer = null;
+          if (ev.viseme != VisemeId.sil) {
+            _lastHeroLiveLabel =
+                word.isNotEmpty ? '$word · [$viseme]' : '[$viseme]';
+          }
+        } else if (_lastHeroLiveLabel.isNotEmpty && _heroReleaseTimer == null) {
+          _heroReleaseTimer = Timer(const Duration(milliseconds: 220), () {
+            _heroReleaseTimer = null;
+            if (!mounted) return;
+            setState(() => _lastHeroLiveLabel = '');
+          });
+        }
+        final showLive = _lastHeroLiveLabel.isNotEmpty;
         return Container(
           key: const Key('mascot-sheet-hero-stage'),
           margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -483,13 +506,13 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      speaking
-                          ? (word.isNotEmpty
-                              ? '$word · [$viseme]'
-                              : '[$viseme]')
+                      showLive
+                          ? _lastHeroLiveLabel
                           : context.uiText('Khung Streamer & Khẩu hình 3D'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: speaking ? _kJade : _kIvory,
+                        color: showLive ? _kJade : _kIvory,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -868,7 +891,7 @@ class _MascotChatSheetState extends State<_MascotChatSheet> {
               message: message,
               onSpeakText: (text) {
                 setState(() => _heroStageExpanded = true);
-                unawaited(TtsService().speak(text));
+                unawaited(TtsService().speak(text, language: widget.language));
               },
               onInspectMouth: (text) {
                 showSaraLiveStageSheet(context, initialText: text);

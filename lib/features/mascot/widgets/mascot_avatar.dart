@@ -29,6 +29,7 @@ import '../lipsync/domain/sara_expressive_rig.dart';
 import '../lipsync/domain/viseme_event.dart';
 import '../lipsync/services/tts_lip_sync_coordinator.dart';
 import '../lipsync/widgets/sara_articulatory_painter.dart';
+import '../lipsync/widgets/sara_idle_blink_driver.dart';
 import '../mascot_skin_preference.dart';
 
 /// Avatar tròn (hoặc khung Streamer) của linh vật chatbot I4U / Sara.
@@ -70,6 +71,7 @@ class _MascotAvatarState extends State<MascotAvatar>
     with SingleTickerProviderStateMixin {
   static const Duration _kFrameStep = Duration(milliseconds: 8);
   static const int _kPreviewCycleMs = 880;
+  static const int _kMaxSettleMs = 200;
 
   static final List<ArticulatoryRig7> _kPreviewKeyframes = <ArticulatoryRig7>[
     rigForViseme(VisemeId.pp),
@@ -79,24 +81,50 @@ class _MascotAvatarState extends State<MascotAvatar>
     rigForViseme(VisemeId.ou),
     rigForViseme(VisemeId.ih),
   ];
+  static const List<VisemeId> _kPreviewIds = <VisemeId>[
+    VisemeId.pp,
+    VisemeId.aa,
+    VisemeId.e,
+    VisemeId.oh,
+    VisemeId.ou,
+    VisemeId.ih,
+  ];
 
   ArticulatoryRig7 _displayRig = ArticulatoryRig7.sil;
   SaraExpressivePose _displayPose = SaraExpressivePose.rest;
   Ticker? _ticker;
   Duration? _lastTick;
+  int _settleMs = 0;
+  int _previewIndex = 0;
+  bool _idleBlinkActive = false;
+  bool _depsReady = false;
+  late final SaraIdleBlinkDriver _idleBlink;
 
   TtsLipSyncCoordinator get _coord =>
       widget.coordinator ?? TtsLipSyncCoordinator.instance;
 
   bool get _ttsSpeaking => _coord.isActive && !_coord.isPaused;
+  bool get _ttsPausedHold => _coord.isActive && _coord.isPaused;
   bool get _liveAnimated =>
       _ttsSpeaking || widget.speaking || widget.listening;
 
   @override
   void initState() {
     super.initState();
+    _idleBlink = SaraIdleBlinkDriver(
+      onStartPulse: _startIdleBlinkPulse,
+      onCancelPulse: _cancelIdleBlinkPulse,
+    );
+    _idleBlink.attach();
     _coord.addListener(_onCoordinatorChanged);
     _syncTicker();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _depsReady = true;
+    _syncIdleBlink();
   }
 
   @override
@@ -109,6 +137,8 @@ class _MascotAvatarState extends State<MascotAvatar>
     }
     if (oldWidget.speaking != widget.speaking ||
         oldWidget.listening != widget.listening ||
+        oldWidget.size != widget.size ||
+        oldWidget.dimmed != widget.dimmed ||
         oldWidget.coordinator != widget.coordinator) {
       _syncTicker();
     }
@@ -117,6 +147,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   @override
   void dispose() {
     _coord.removeListener(_onCoordinatorChanged);
+    _idleBlink.dispose();
     _ticker?.dispose();
     _ticker = null;
     super.dispose();
@@ -128,23 +159,79 @@ class _MascotAvatarState extends State<MascotAvatar>
     setState(() {});
   }
 
+  bool get _canIdleBlink {
+    if (!_depsReady || widget.size < 76.0 || widget.busy || widget.dimmed) {
+      return false;
+    }
+    if (_coord.isActive || widget.speaking || widget.listening) return false;
+    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil)) return false;
+    if (!_displayPose.isRest) return false;
+    return !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+  }
+
+  void _syncIdleBlink() {
+    if (!_depsReady || !mounted) return;
+    _idleBlink.sync(_canIdleBlink);
+  }
+
+  void _startIdleBlinkPulse() {
+    if (!mounted || !_canIdleBlink) {
+      _idleBlink.completePulse();
+      return;
+    }
+    _idleBlinkActive = true;
+    _ensureTicker();
+    setState(() {});
+  }
+
+  void _cancelIdleBlinkPulse() {
+    _idleBlinkActive = false;
+    if (!_liveAnimated) _displayPose = SaraExpressivePose.rest;
+  }
+
+  void _ensureTicker() {
+    _ticker ??= createTicker(_onTick);
+    if (!_ticker!.isActive) {
+      _lastTick = null;
+      _ticker!.start();
+    }
+  }
+
   void _syncTicker() {
+    if (_idleBlinkActive && !_liveAnimated && !_coord.isActive) {
+      _ensureTicker();
+      return;
+    }
     if (_liveAnimated) {
-      _ticker ??= createTicker(_onTick);
-      if (!_ticker!.isActive) {
-        _lastTick = null;
-        _ticker!.start();
-      }
+      _settleMs = 0;
+      _idleBlink.sync(false);
+      _ensureTicker();
       return;
     }
 
-    // Khi cả TTS lẫn cờ `speaking`/`listening` đều tắt → dừng Ticker ngay và trả
-    // miệng/tư thế về nghỉ để không chặn `pumpAndSettle()` và giữ 0% CPU.
+    // ADR-0100 D5/D6: pause giữ rig; khi ngừng nói settle CÓ GIỚI HẠN ≤200 ms
+    // về nghỉ thay vì cắt giật cục, sau đó dừng hẳn Ticker (0% CPU khi idle).
+    final restTarget = _ttsPausedHold ? _coord.targetRig : ArticulatoryRig7.sil;
+    if (_ttsPausedHold) {
+      _displayRig = restTarget;
+      _displayPose = SaraExpressivePose.rest;
+      _ticker?.stop();
+      _idleBlink.sync(false);
+      return;
+    }
+    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil) &&
+        _settleMs < _kMaxSettleMs) {
+      _idleBlink.sync(false);
+      _ensureTicker();
+      return;
+    }
     if (_ticker != null && _ticker!.isActive) {
       _ticker!.stop();
     }
     _displayRig = ArticulatoryRig7.sil;
     _displayPose = SaraExpressivePose.rest;
+    _settleMs = 0;
+    _syncIdleBlink();
   }
 
   void _onTick(Duration elapsed) {
@@ -156,13 +243,36 @@ class _MascotAvatarState extends State<MascotAvatar>
         : (elapsed - _lastTick!).inMicroseconds / 1000000.0;
     _lastTick = elapsed;
 
+    if (_idleBlinkActive) {
+      if (_coord.isActive || widget.speaking || widget.listening) {
+        _idleBlink.sync(false);
+        _idleBlinkActive = false;
+        _syncTicker();
+        return;
+      }
+      final ms = elapsed.inMilliseconds;
+      final pulse = SaraExpressivePose.idleBlinkPulse(ms, offsetMs: 0);
+      _displayPose = SaraExpressivePose.rest.copyWith(blinkAmount: pulse);
+      if (ms >= SaraExpressivePose.idleBlinkDurationMs ||
+          (ms > 170 && pulse <= 0.0)) {
+        _displayPose = SaraExpressivePose.rest;
+        _idleBlinkActive = false;
+        _ticker?.stop();
+        _idleBlink.completePulse();
+      }
+      if (mounted) setState(() {});
+      return;
+    }
+
     if (_ttsSpeaking) {
+      _settleMs = 0;
       _displayRig = smoothArticulatoryRigDt(
         _displayRig,
         _coord.targetRig,
         dtSec,
       );
     } else if (widget.speaking) {
+      _settleMs = 0;
       final phase =
           (elapsed.inMilliseconds % _kPreviewCycleMs) / _kPreviewCycleMs;
       final total = _kPreviewKeyframes.length;
@@ -171,18 +281,35 @@ class _MascotAvatarState extends State<MascotAvatar>
       final nextIndex = (index + 1) % total;
       final localT = scaled - scaled.floor();
       final smoothT = localT * localT * (3.0 - 2.0 * localT);
+      _previewIndex = localT < 0.5 ? index : nextIndex;
       _displayRig =
           _kPreviewKeyframes[index].lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
     } else if (widget.listening) {
+      _settleMs = 0;
       _displayRig = smoothArticulatoryRigDt(
         _displayRig,
         ArticulatoryRig7.sil,
         dtSec,
       );
     } else {
-      _displayRig = ArticulatoryRig7.sil;
+      _settleMs += (dtSec * 1000.0).round();
+      _displayRig = smoothArticulatoryRigDt(
+        _displayRig,
+        ArticulatoryRig7.sil,
+        dtSec,
+      );
+      if (isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil) ||
+          _settleMs >= _kMaxSettleMs) {
+        _displayRig = ArticulatoryRig7.sil;
+        _displayPose = SaraExpressivePose.rest;
+        _settleMs = 0;
+        _ticker?.stop();
+        if (mounted) setState(() {});
+        _syncIdleBlink();
+        return;
+      }
+      // Trong pha settle chỉ khép cơ miệng, không giữ cử chỉ tay / nghiêng đầu.
       _displayPose = SaraExpressivePose.rest;
-      _ticker?.stop();
       if (mounted) setState(() {});
       return;
     }
@@ -198,6 +325,7 @@ class _MascotAvatarState extends State<MascotAvatar>
       rig: _displayRig,
       elapsedMs: elapsed.inMilliseconds,
       voiceAmplitude: widget.voiceAmplitude,
+      stressLevel: _ttsSpeaking ? _coord.currentStressLevel : 0.0,
     );
 
     if (mounted) setState(() {});
@@ -206,8 +334,28 @@ class _MascotAvatarState extends State<MascotAvatar>
   @override
   Widget build(BuildContext context) {
     final showGestures = widget.showCompanionGestures ?? (widget.size >= 76.0);
+    final showRig = _liveAnimated ||
+        _ttsPausedHold ||
+        !isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil);
+    VisemeId? activeViseme;
+    ArticulatoryMeta? activeMeta;
+    if (_coord.isActive) {
+      final ev = _coord.currentEvent;
+      if (ev.viseme != VisemeId.sil) {
+        activeViseme = ev.viseme;
+        final idx = _coord.currentPhonemeIndex;
+        final list = _coord.phonemes;
+        activeMeta = (idx != null && idx >= 0 && idx < list.length)
+            ? (list[idx].meta ?? ev.meta)
+            : ev.meta;
+      } else {
+        activeViseme = VisemeId.sil;
+      }
+    } else if (widget.speaking && !_ttsSpeaking) {
+      activeViseme = _kPreviewIds[_previewIndex];
+    }
     return SaraArticulatoryView(
-      rig: (_ttsSpeaking || widget.speaking) ? _displayRig : ArticulatoryRig7.sil,
+      rig: showRig ? _displayRig : ArticulatoryRig7.sil,
       mode: SaraArticulatoryMode.front,
       size: widget.size,
       skinOverride: widget.skinOverride,
@@ -216,8 +364,12 @@ class _MascotAvatarState extends State<MascotAvatar>
       showBorder: widget.showBorder,
       circularClip: widget.circularClip,
       borderRadius: widget.borderRadius,
-      pose: _liveAnimated ? _displayPose : SaraExpressivePose.rest,
+      pose: (_liveAnimated || _idleBlinkActive)
+          ? _displayPose
+          : SaraExpressivePose.rest,
       showCompanionGestures: showGestures,
+      viseme: activeViseme,
+      articulation: activeMeta,
     );
   }
 }

@@ -12,13 +12,13 @@
 import 'dart:async';
 
 import '../../../core/language/localized_material.dart';
+import '../../../core/language/speech_brand_lexicon.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/surface_tone.dart';
 import '../../tts/tts_service.dart';
 import '../lipsync/domain/articulatory_rig.dart';
-import '../lipsync/domain/viseme_event.dart';
 import '../lipsync/services/phoneme_viseme.dart';
 import '../lipsync/services/tts_lip_sync_coordinator.dart';
 import '../lipsync/widgets/phoneme_scrubber.dart';
@@ -64,6 +64,8 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
   bool _showXRay = true;
   bool _previewLooping = false;
   int? _manualScrubIndex;
+  int _speakGen = 0;
+  double? _borrowedPrevSpeed;
 
   @override
   void initState() {
@@ -81,6 +83,8 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
 
   @override
   void dispose() {
+    _speakGen++;
+    _restoreBorrowedSpeed(TtsService());
     _coord.removeListener(_onCoordChanged);
     _textController.dispose();
     super.dispose();
@@ -96,11 +100,8 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
   }
 
   String _detectLang(String text) {
-    final hasViDiacritics = RegExp(
-      r'[ăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]',
-      caseSensitive: false,
-    ).hasMatch(text);
-    return hasViDiacritics ? 'vi-VN' : 'en-US';
+    // Nhận cả tiếng Việt có dấu lẫn không dấu phổ biến (`Uống nước…`/`tieng Viet`).
+    return SpeechBrandLexicon.looksVietnamese(text) ? 'vi-VN' : 'en-US';
   }
 
   List<PhonemeViseme> _currentPhonemes() {
@@ -109,51 +110,84 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
     return _coord.previewPhonemes(text, language: _detectLang(text));
   }
 
+  void _restoreBorrowedSpeed(TtsService tts) {
+    final prev = _borrowedPrevSpeed;
+    _borrowedPrevSpeed = null;
+    if (prev != null && (tts.speed - prev).abs() > 0.01) {
+      tts.configure(speed: prev);
+    }
+  }
+
   Future<void> _speakSample({required double speed}) async {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
+    final gen = ++_speakGen;
     setState(() {
       _manualScrubIndex = null;
       _previewLooping = false;
     });
     final tts = TtsService();
+    _restoreBorrowedSpeed(tts);
     final prevSpeed = tts.speed;
-    try {
+    if ((prevSpeed - speed).abs() > 0.01) {
+      _borrowedPrevSpeed = prevSpeed;
       tts.configure(speed: speed);
-      await tts.speak(text);
+    }
+    try {
+      final lang = _detectLang(text);
+      await tts.speak(text, language: lang);
+      // ADR-0100 D5: `speak()` kết thúc sớm hơn audio thật — CHỈ trả 1.0× sau
+      // khi câu phát xong (hoặc khi lượt này đã bị Stop / lượt mới thay thế).
+      if (gen == _speakGen) {
+        await tts.awaitLineFinished();
+      }
     } catch (_) {
       // Môi trường không có audio thiết bị: bật xem thử cử chỉ + khẩu hình offline.
-      if (mounted) {
+      if (mounted && gen == _speakGen) {
         setState(() => _previewLooping = true);
       }
     } finally {
-      if ((prevSpeed - speed).abs() > 0.01) {
-        tts.configure(speed: prevSpeed);
+      if (gen == _speakGen) {
+        _restoreBorrowedSpeed(tts);
       }
     }
   }
 
   void _stopAll() {
+    _speakGen++;
+    final tts = TtsService();
+    _restoreBorrowedSpeed(tts);
     setState(() {
       _previewLooping = false;
       _manualScrubIndex = null;
     });
-    unawaited(TtsService().stop());
+    unawaited(tts.stop());
   }
 
   @override
   Widget build(BuildContext context) {
     final phonemes = _currentPhonemes();
     final isSpeakingLive = _coord.isActive && !_coord.isPaused;
+    final isLiveHold = _coord.isActive && _manualScrubIndex == null;
     final activeIdx = _manualScrubIndex ??
-        (phonemes.isEmpty
-            ? 0
-            : _activeIndexFromEvent(_coord.currentEvent, phonemes));
-    final activeRig = (_manualScrubIndex != null && phonemes.isNotEmpty)
-        ? rigForViseme(
-            phonemes[_manualScrubIndex!.clamp(0, phonemes.length - 1)].viseme,
-          )
-        : (isSpeakingLive ? _coord.targetRig : ArticulatoryRig7.sil);
+        (phonemes.isEmpty ? 0 : _activeIndexFromCoord(phonemes));
+    PhonemeViseme? activePhoneme;
+    if (_manualScrubIndex != null && phonemes.isNotEmpty) {
+      activePhoneme = phonemes[_manualScrubIndex!.clamp(0, phonemes.length - 1)];
+    } else if (isLiveHold) {
+      final exact = _coord.currentPhonemeIndex;
+      final coordList = _coord.phonemes;
+      if (exact != null && exact >= 0 && exact < coordList.length) {
+        activePhoneme = coordList[exact];
+      }
+    }
+    final activeRig = activePhoneme != null && _manualScrubIndex != null
+        ? rigForArticulation(activePhoneme.viseme, activePhoneme.meta)
+        : (isLiveHold ? _coord.targetRig : ArticulatoryRig7.sil);
+    final activeViseme = activePhoneme?.viseme ??
+        (isLiveHold ? _coord.currentEvent.viseme : VisemeId.sil);
+    final activeMeta = activePhoneme?.meta ??
+        (isLiveHold ? _coord.currentEvent.meta : null);
 
     return SafeArea(
       top: false,
@@ -246,6 +280,8 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
                                 circularClip: false,
                                 borderRadius: BorderRadius.circular(22),
                                 showCompanionGestures: true,
+                                viseme: activeViseme,
+                                articulation: activeMeta,
                               )
                             : MascotAvatar(
                                 key: const Key('sara-live-stage-avatar'),
@@ -266,6 +302,8 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
                               size: 108,
                               circularClip: false,
                               borderRadius: BorderRadius.circular(18),
+                              viseme: activeViseme,
+                              articulation: activeMeta,
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -325,7 +363,6 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
                               context,
                               phonemes: phonemes,
                               activeIdx: activeIdx,
-                              isSpeakingLive: isSpeakingLive,
                             ),
                             style: const TextStyle(
                               color: AppColors.ivory,
@@ -494,26 +531,38 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
     );
   }
 
-  int _activeIndexFromEvent(VisemeEvent ev, List<PhonemeViseme> list) {
-    if (list.isEmpty || ev.viseme == VisemeId.sil) return 0;
-    final found = list.indexWhere((p) => p.viseme == ev.viseme);
-    return found >= 0 ? found : 0;
+  int _activeIndexFromCoord(List<PhonemeViseme> list) {
+    if (list.isEmpty || !_coord.isActive) return 0;
+    // ADR-0100 D5: ưu tiên chỉ số âm vị chính xác từ coordinator khi cùng câu.
+    final exact = _coord.currentPhonemeIndex;
+    if (exact != null && exact >= 0 && exact < list.length) return exact;
+    if (exact != null) return exact.clamp(0, list.length - 1);
+    return 0;
   }
 
   String _livePhonemeBadgeText(
     BuildContext context, {
     required List<PhonemeViseme> phonemes,
     required int activeIdx,
-    required bool isSpeakingLive,
   }) {
     if (_manualScrubIndex != null && phonemes.isNotEmpty) {
       final p = phonemes[activeIdx.clamp(0, phonemes.length - 1)];
       return '/${p.source}/ · ${p.viseme.jsonValue.toUpperCase()}';
     }
-    if (isSpeakingLive) {
+    if (_coord.isActive && _manualScrubIndex == null) {
+      final ev = _coord.currentEvent;
+      if (ev.viseme == VisemeId.sil) {
+        return _coord.isPaused ? 'PAUSE' : '[SIL]';
+      }
       final word = _coord.currentWord.trim();
-      final vis = _coord.currentEvent.viseme.jsonValue.toUpperCase();
-      return word.isNotEmpty ? '$word · [$vis]' : '[$vis]';
+      final idx = _coord.currentPhonemeIndex;
+      final coordList = _coord.phonemes;
+      final ipa = (idx != null && idx >= 0 && idx < coordList.length)
+          ? (coordList[idx].ipa ?? coordList[idx].source)
+          : (ev.meta?.ipa ?? '');
+      final vis = ev.viseme.jsonValue.toUpperCase();
+      final core = ipa.isNotEmpty ? '/$ipa/ · $vis' : vis;
+      return word.isNotEmpty ? '$word · $core' : core;
     }
     return context.uiText('Chạm thanh âm vị hoặc bấm Đọc để xem khẩu hình');
   }

@@ -143,6 +143,22 @@ class SaraPortraitMeshGeometry {
   static const int kMouthCenterCol = 10;
   static const int kMouthRightCol = 15;
 
+  /// ADR-0100 D6: hệ số bám rãnh môi trên (nhân trung dưới / viền môi trên).
+  @visibleForTesting
+  static const double upperPhiltrumFollow = 0.18;
+  @visibleForTesting
+  static const double upperVermilionFollow = 0.72;
+
+  /// Độ lệch nhẹ trái/phải của chân mày trong [0.98..1.02] theo trọng số 2 mắt.
+  @visibleForTesting
+  static double browLiftAsymmetry(double leftEyeW, double rightEyeW) {
+    final denom = leftEyeW + rightEyeW;
+    if (denom <= 1e-6) return 1.0;
+    return ((leftEyeW * 1.02 + rightEyeW * 0.98) / denom)
+        .clamp(0.98, 1.02)
+        .toDouble();
+  }
+
   // Các hàng từ đỉnh đầu xuống đáy ảnh:
   //   0..8  : nửa trên khuôn mặt đến sát mép môi trên (9 hàng đỉnh)
   //   9U    : mép rãnh môi trên (index hàng thứ 9)
@@ -362,9 +378,10 @@ class SaraPortraitMeshGeometry {
 
         // A. Biểu cảm lông mày & mí mắt trên (nhướn mày theo trọng âm + chớp mắt mượt).
         if (r == 2) {
-          final asym = u < 0.5 ? 1.08 : 0.92;
+          // ADR-0100 D6: hai chân mày gần như đối xứng (≤1.02 / ≥0.98 theo
+          // trọng số từng mắt) và TUYỆT ĐỐI không hạ mày khi chớp mắt.
+          final asym = browLiftAsymmetry(leftEyeW, rightEyeW);
           dy -= 0.013 * pose.browLift * asym * eyeWeightX;
-          dy += 0.004 * pose.blinkAmount * eyeWeightX;
         } else if (r == 3 && pose.blinkAmount > 0.005) {
           // Kéo nhẹ mí trên 3D xuống theo nhịp chớp mắt sinh học.
           dy += eyeH * 0.52 * pose.blinkAmount * eyeWeightX;
@@ -386,9 +403,12 @@ class SaraPortraitMeshGeometry {
 
           // Dịch chuyển dọc theo từng lớp giải phẫu môi trên / rãnh miệng / môi dưới / cằm:
           if (r == 7) {
-            dy += dyUpperSeam * 0.25;
+            // ADR-0100 D6: nhân trung dưới gần như neo (0.18), viền môi trên
+            // bám sát rãnh (0.72 < 1.0) để không gấp nếp lưới khi há lớn.
+            dy += dyUpperSeam * upperPhiltrumFollow;
           } else if (r == 8) {
-            dy += dyUpperSeam * 0.65 + 0.0042 * pressAmount * envUpper;
+            dy += dyUpperSeam * upperVermilionFollow +
+                0.0042 * pressAmount * envUpper;
           } else if (r == _kUpperSeamRowIdx) {
             dy += dyUpperSeam;
           } else if (r == _kLowerSeamRowIdx) {
@@ -432,27 +452,10 @@ class SaraPortraitMeshGeometry {
       lowerPts.add(Offset(positions[loIdx], positions[loIdx + 1]));
     }
 
-    // A.7 (phản biện kỹ thuật): thay chuỗi lineTo gãy khúc bằng quadratic Bézier
-    // đi qua midpoint (kỹ thuật làm mượt polyline), GIỮ NGUYÊN thứ tự đỉnh gốc
-    // (upper[0..n-1] → lower[n-2..0]) để không đổi topology clip khoang miệng.
-    // Không ảnh hưởng upperLipPoints / lowerLipPoints (chỉ đổi Path dùng để clip).
-    Offset mid(Offset a, Offset b) =>
-        Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
-    final loopPts = <Offset>[
-      ...upperPts,
-      ...lowerPts.sublist(0, lowerPts.length - 1).reversed,
-    ];
-    final aperturePath = Path();
-    if (loopPts.length >= 2) {
-      aperturePath.moveTo(mid(loopPts[0], loopPts[1]).dx,
-          mid(loopPts[0], loopPts[1]).dy);
-      for (var i = 1; i < loopPts.length - 1; i++) {
-        final m = mid(loopPts[i], loopPts[i + 1]);
-        aperturePath.quadraticBezierTo(loopPts[i].dx, loopPts[i].dy, m.dx, m.dy);
-      }
-      aperturePath.lineTo(loopPts.last.dx, loopPts.last.dy);
-      aperturePath.close();
-    }
+    // ADR-0100 D6: spline Catmull–Rom khép kín ĐỐI XỨNG qua cả hai khóe môi
+    // (bản cũ bắt đầu ở midpoint trái nhưng kết thúc ở đỉnh trái ⇒ ăn mất khóe
+    // phải / lệch biên trái–phải). `upperPts` / `lowerPts` giữ nguyên thứ tự.
+    final aperturePath = buildSymmetricAperturePath(upperPts, lowerPts);
 
     final centerUp = upperPts[kMouthCenterCol - kMouthLeftCol];
     final centerLo = lowerPts[kMouthCenterCol - kMouthLeftCol];
@@ -479,4 +482,75 @@ class SaraPortraitMeshGeometry {
       ),
     );
   }
+}
+
+/// Dựng `Path` khoang miệng khép kín đi QUA mọi đỉnh rãnh (gồm cả hai khóe môi
+/// `upper.first` == trái và `upper.last` == phải) bằng Catmull–Rom chuyển cubic
+/// Bézier với tiếp tuyến đầu/cuối nhân bản đối xứng (ADR-0100 D6).
+///
+/// [pad] > 0 đẩy dãy trên lên trên & dãy dưới xuống dưới cùng một hệ số hai phía
+/// (dùng cho lớp clip khoang miệng chồng lấn nhẹ dưới vành môi thật).
+Path buildSymmetricAperturePath(
+  List<Offset> upper,
+  List<Offset> lower, {
+  double pad = 0.0,
+}) {
+  final path = Path();
+  if (upper.isEmpty || lower.isEmpty) return path;
+  if (upper.length < 2 || lower.length < 2) {
+    path.moveTo(upper.first.dx, upper.first.dy - pad);
+    for (final p in upper.skip(1)) {
+      path.lineTo(p.dx, p.dy - pad);
+    }
+    for (final p in lower.reversed) {
+      path.lineTo(p.dx, p.dy + pad);
+    }
+    path.close();
+    return path;
+  }
+
+  List<Offset> shift(List<Offset> pts, double sign) {
+    if (pad == 0.0) return pts;
+    final n = pts.length;
+    return <Offset>[
+      for (var i = 0; i < n; i++)
+        Offset(
+          pts[i].dx,
+          pts[i].dy + sign * pad * ((i == 0 || i == n - 1) ? 0.35 : 1.0),
+        ),
+    ];
+  }
+
+  void emitOpenChain(List<Offset> p, {required bool moveToStart}) {
+    final n = p.length;
+    if (moveToStart) path.moveTo(p[0].dx, p[0].dy);
+    for (var i = 0; i < n - 1; i++) {
+      final p0 = i > 0 ? p[i - 1] : p[0];
+      final p1 = p[i];
+      final p2 = p[i + 1];
+      final p3 = i + 2 < n ? p[i + 2] : p[n - 1];
+      final c1 = Offset(
+        p1.dx + (p2.dx - p0.dx) / 6.0,
+        p1.dy + (p2.dy - p0.dy) / 6.0,
+      );
+      final c2 = Offset(
+        p2.dx - (p3.dx - p1.dx) / 6.0,
+        p2.dy - (p3.dy - p1.dy) / 6.0,
+      );
+      path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
+    }
+  }
+
+  final up = shift(upper, -1.0);
+  final down = shift(lower.reversed.toList(), 1.0);
+  // Đi từ khóe trái → khóe phải theo môi trên, rồi khóe phải → khóe trái theo
+  // môi dưới; `close()` nối đúng về khóe trái (trùng `down.last` khi khe khít).
+  emitOpenChain(up, moveToStart: true);
+  if ((up.last.dx - down.first.dx).abs() > 1e-6 ||
+      (up.last.dy - down.first.dy).abs() > 1e-6) {
+    path.lineTo(down.first.dx, down.first.dy);
+  }
+  emitOpenChain(down, moveToStart: false);
+  path.close();
+  return path;
 }

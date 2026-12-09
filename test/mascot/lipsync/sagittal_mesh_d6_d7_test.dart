@@ -633,7 +633,7 @@ void main() {
       // Mốc phần cứng đầu tiên bật `LipSyncClock._subFrameTimer` (24 ms) nằm
       // NGOÀI widget tree; binding kiểm `!timersPending` TRƯỚC `addTearDown`,
       // nên phải stop đồng bộ + unmount stage ngay cuối thân test.
-      coord.stop();
+      coord.onStopped();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });

@@ -73,7 +73,19 @@ void main() {
         final stem = profile.archiveName.replaceFirst('.tar.bz2', '');
         expect(SherpaModelManager.matchAsrProfile(isStreaming: false, bundleDir: stem)?.id, id);
       }
-      expect(AsrModelRouter.resolve('ru', isInstalled: installedOnly({kParakeetProfileId})).profile?.id, kParakeetProfileId);
+      // ZIPFORMER-LANG-001: sau khi có profile RU chuyên dụng (61MB), ngôn ngữ
+      // 'ru' KHÔNG còn rơi về Parakeet — `profileForLanguage('ru')` trả
+      // asr-ru-int8 (dedicated thắng multilingual). Parakeet vẫn là phương án
+      // dự phòng ĐÃ CÀI cho ngôn ngữ đó, thể hiện ở `installedAlternative`.
+      final ruSelection = AsrModelRouter.resolve(
+        'ru',
+        isInstalled: installedOnly({kParakeetProfileId}),
+      );
+      expect(ruSelection.profile?.id, 'asr-ru-int8');
+      expect(ruSelection.isInstalled, isFalse,
+          reason: 'profile RU chưa cài thì isInstalled phải false');
+      expect(ruSelection.installedAlternative?.id, kParakeetProfileId,
+          reason: 'máy đã cài Parakeet (có tiếng Nga) nên phải gợi ý được');
     });
 
     test('ngôn ngữ châu Âu chưa có profile riêng → Parakeet', () {

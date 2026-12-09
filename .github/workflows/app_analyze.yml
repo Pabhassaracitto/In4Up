@@ -1375,6 +1375,9 @@ jobs:
           fi
           # ZIPFORMER-LANG-001: 3 bundle ngôn ngữ mới + ngưỡng xác nhận 438MB
           # + khoá ZH (CTC) + hồi quy "RU không bị nhận nhầm Parakeet".
+          if [ -f test/zipformer_lang_routing_test.dart ]; then
+            files="$files test/zipformer_lang_routing_test.dart"
+          fi
           if [ -f test/zipformer_download_confirmation_test.dart ]; then
             files="$files test/zipformer_download_confirmation_test.dart"
           fi

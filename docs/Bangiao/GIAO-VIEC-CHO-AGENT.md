@@ -1,0 +1,107 @@
+# GIAO VIỆC CHO AGENT — lấy prompt ở đâu, nói gì (2026-12-10)
+
+> **Vì sao có tệp này:** owner hỏi *"giờ làm sao để tôi giao prompt, lấy ở đâu"*.
+> Trả lời ngắn: **anh không viết prompt nữa.** Anh chọn một mã việc còn trống, rồi
+> nói đúng một câu với agent mới. Mọi chỉ dẫn nằm trong repo.
+
+---
+
+## 1. CÂU DUY NHẤT anh cần nói với agent mới
+
+```
+Vào hộp thư Notion "MicroView ⇄ MicroGems — Thư trao đổi đa-agent",
+nhận việc <MÃ VIỆC>, làm theo đúng các bước trong thư, tự kiểm rồi báo lại.
+```
+
+Thế là hết. Không dán chỉ dẫn, không copy luật, không nhớ rebase nằm ở đâu — agent
+đọc thư, thư trỏ vào repo, repo là nguồn sự thật.
+
+**Nếu agent không truy cập được Notion:** thay câu trên bằng
+
+```
+Đọc docs/Bangiao/CHI-DAN-XUAT-LAI-2026-12-10.md rồi nhận việc <MÃ VIỆC>
+trong docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md.
+```
+
+---
+
+## 2. Anh cấp việc MỚI bằng 3 lệnh
+
+```bash
+# a) Xem mã nào còn trống (chỉ nhóm proposed là nhận được)
+python3 tool/hop_thu.py --trang-thai
+
+# b) Sinh thẻ THƯ để dán vào Notion (điền phần Việc / Ràng buộc / Nghiệm thu)
+python3 tool/hop_thu.py --xuat-mau READ-FOCUS-003 --so 7
+
+# c) Kiểm thư TRƯỚC khi dán (bắt cấp trùng, mã đã có người, sai dạng)
+python3 tool/hop_thu.py --kiem-thu --tep <tệp thư>
+```
+
+Lệnh (c) là chỗ chặn lỗi: nếu mã đang 🔨/✅/🚫 hoặc không có thẻ trong `KANBAN.md`,
+cổng **từ chối** — để hai agent không nhận trùng một việc.
+
+---
+
+## 3. Prompt đã có sẵn ở đâu (lấy ở đây, đừng viết lại)
+
+| Cần gì | Tệp |
+|---|---|
+| **Chỉ dẫn chung: thẩm mỹ · 4 prompt tab Đọc · luật rebase/land · trạng thái việc** | `docs/Bangiao/CHI-DAN-XUAT-LAI-2026-12-10.md` |
+| **4 prompt tab Đọc** (tự chứa, có mã việc, có câu xưng danh bắt buộc) | `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md` |
+| Điền rule Firestore / admin / API / YouTube | `docs/Bangiao/DIEN-RULE-O-DAU-2026-12-10.md` |
+| Giao thức cổng nhiều agent (4 cổng, cách nghiệm thu) | `docs/skills/multi-agent-gate-protocol/SKILL.md` |
+| Chuẩn thẩm mỹ (tối giản nhưng mạnh mẽ) | `docs/skills/aesthetic-consolidation/SKILL.md` |
+| Luật ghi / luật lịch sử / append-only | `docs/GOVERNANCE.md` |
+| Bảng việc + trạng thái | `docs/project/KANBAN.md` |
+| Ai đang làm việc gì, nhánh nào | `docs/project/AGENT-SYNC.md` |
+| Prompt cũ theo từng mảng (YouTube, từ điển, tipitaka, cabin…) | `docs/Bangiao/` — 27 tệp |
+
+**Nguyên tắc: prompt mới KHÔNG viết vào tin nhắn.** Viết thành tệp có mã việc, rồi
+chỉ nói mã. Lý do: tin nhắn trôi, tệp thì còn. Đây chính là lý do anh phải hỏi lại
+"lấy ở đâu" — nên từ nay prompt là tệp.
+
+---
+
+## 4. Điều kiện để một agent được coi là ĐÃ NHẬN việc
+
+Ba thứ, thiếu một là chưa nhận:
+
+1. Một **dòng mới** trong `docs/project/AGENT-SYNC.md` (chỉ thêm, không sửa dòng cũ).
+2. Nhánh `arena/<session-id>-in4up` tạo từ `origin/arena/01a0251e-in4up`.
+3. Commit đầu tiên có **tiền tố mã việc**.
+
+`KANBAN.md` **không** phải việc của agent — cổng `nam_cham.yml` chặn, và cổng đổi
+thẻ khi land. Agent nào tự sửa KANBAN là bị đỏ ngay.
+
+---
+
+## 5. "Nó tự chạy nếu có việc, không báo không" — chỗ này cần nói rõ
+
+Anh nói: *"chỉ cần nói vô agent sync nhận việc, nó tự chạy nếu có việc nó làm, không
+báo không"*. Đồng ý phần lớn, nhưng có **ba chỗ một agent bắt buộc phải báo**, vì im
+lặng ở đó là hỏng âm thầm:
+
+| Tình huống | Phải báo vì |
+|---|---|
+| Không có việc nào còn trống | Im lặng thì anh không biết nó đang chờ hay đã chết |
+| Không có `flutter`/`dart` để chạy | Sandbox không có SDK ⇒ **chỉ CI là oracle**; agent phải ghi rõ "chưa chạy" chứ không được nói "xong" |
+| Cổng đỏ mà nó cho là cổng sai | Nếu nó tự sửa cổng cho xanh thì mất luôn cổng — phải báo, không tự nới |
+
+Ngoài ba chỗ đó: cứ im lặng mà làm, xong thì một dòng trong `AGENT-SYNC`.
+
+---
+
+## 6. Trình tự land — nhắc lại 1 dòng
+
+Agent rebase nhánh mình lên `origin/arena/01a0251e-in4up` (KHÔNG merge commit), mở
+PR với base `arena/01a0251e-in4up`, thân PR có câu
+`CON NHẬN \`<MÃ>\` — nhánh \`<nhánh>\``. Chi tiết 7 bước:
+`docs/Bangiao/CHI-DAN-XUAT-LAI-2026-12-10.md` mục C.
+
+**CI xanh KHÔNG phải đã xong.** Thẻ chỉ sang ✅ khi có nghiệm thu trên máy thật
+(ảnh chụp / số đo / owner bấm thử).
+
+---
+
+*Ghi ngày 2026-12-10. Đọc trên điện thoại: mở tệp này trước, nó trỏ tới phần còn lại.*

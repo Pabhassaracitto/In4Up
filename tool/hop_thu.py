@@ -211,12 +211,15 @@ def xuat_mau(code: str, so: str, ngay: str, branch: str = "") -> str:
 
 ## Phải làm khi nhận — theo đúng thứ tự
 1. `python3 tool/hop_thu.py --kiem-thu --tep <tệp thư>` → phải hết lỗi ĐỎ.
-2. `python3 tool/hop_thu.py --nhan {code} --nhanh {nhanh_goi_y}` → đổi thẻ KANBAN
-   sang 🔨 và in dòng `AGENT-SYNC.md` cần chép. **Chạy được bước này = đã nhận.**
+2. `python3 tool/hop_thu.py --nhan {code} --nhanh {nhanh_goi_y}` → in ra dòng
+   `AGENT-SYNC.md` cần chép. **Chép được dòng đó vào AGENT-SYNC = đã nhận.**
 3. `git switch -c {nhanh_goi_y} origin/arena/01a0251e-in4up`
 4. Commit đầu tiên có tiền tố `{code}`.
 5. Sửa `> TRẠNG THÁI:` ở trên thành `🔨 doing — <nhánh>` (bản sao để đọc trên điện
-   thoại; nguồn sự thật vẫn là `KANBAN.md`).
+   thoại; nguồn sự thật vẫn là `KANBAN.md`, do CỔNG ghi khi land).
+
+**KHÔNG tự sửa `KANBAN.md`** — cổng `nam_cham.yml` chặn và `KANBAN.md` là file nam
+châm. Agent khai việc bằng một dòng trong `AGENT-SYNC.md`; cổng đổi thẻ khi land.
 """
 
 
@@ -291,14 +294,15 @@ def main() -> int:
             print("❌ --nhanh còn là mẫu; truyền nhánh thật (vd arena/ab12cd34-in4up).", file=sys.stderr)
             return 1
         print(f"Nhận `{code}` — nhánh `{args.nhanh}`.")
-        print("Việc phải làm (đủ 3 bước, thiếu bước nào là chưa nhận):")
-        print(f"  1. Sửa thẻ `{code}` trong docs/project/KANBAN.md: 📋 proposed → 🔨 doing")
-        print(f"  2. Thêm 1 dòng vào docs/project/AGENT-SYNC.md:")
-        print(f"     | `{code}` | `{args.nhanh}` | <việc> | 🟡 chờ | — | — | — |")
-        print(f"  3. git switch -c {args.nhanh} origin/arena/01a0251e-in4up")
         print()
-        print("Sau đó cổng KHỚP LỆNH kiểm: mã có trong prompt, có dòng AGENT-SYNC,")
-        print("và cột Nhánh trùng nhánh CI đang chạy.")
+        print("Việc phải làm — CHỈ 2 bước, vì KANBAN.md là file nam châm (cổng ghi):")
+        print(f"  1. Thêm ĐÚNG MỘT dòng mới vào docs/project/AGENT-SYNC.md (KHÔNG sửa dòng cũ):")
+        print(f"     | `{code}` | `{args.nhanh}` | <việc> | 🟡 chờ | — | — | — |")
+        print(f"  2. git switch -c {args.nhanh} origin/arena/01a0251e-in4up")
+        print()
+        print("KHÔNG sửa KANBAN.md — agent con không có quyền, cổng `nam_cham.yml` sẽ chặn.")
+        print("Cổng đổi thẻ 📋 → 🔨 khi land. Cổng KHỚP LỆNH kiểm mã trong prompt + dòng")
+        print("AGENT-SYNC + cột Nhánh trùng nhánh CI đang chạy.")
         return 0
 
     parser.print_help()

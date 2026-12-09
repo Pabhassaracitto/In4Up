@@ -109,3 +109,55 @@ agent — vì agent con chạy trong sandbox **không có mạng tới `googleap
 Khi agent con báo xong: tra **mã việc** ở cột 1 của AGENT-SYNC (hoặc Sổ cấp
 nhánh) → ra tên nhánh + số PR → cổng nghiệm thu → cổng đóng PR. Owner **không
 cần** mở nhánh nào.
+
+## 6. Chỗ nào ĐÃ được máy kiểm, chỗ nào CHƯA — đừng tin trí nhớ
+
+Góp ý từ dự án khác (2026-08-21) đề nghị siết 4 nơi xuất hiện mã việc + "có lệnh
+máy kiểm mã trùng". Đối chiếu với repo này, kết quả **không đều**:
+
+| Nơi | Trạng thái thật | Ai kiểm |
+|---|---|---|
+| Tiêu đề prompt | ✅ có, cả 4 prompt | người |
+| Cột `Mã việc` ở `AGENT-SYNC.md` | ✅ có | người |
+| Subject commit đầu | ⚠️ **mới có 1/4** (`9e725b8` cho TTS-001) | người |
+| Card `KANBAN.md` | ❌ **chưa có card nào** cho 4 mã việc | người |
+| Chống mã trùng | ⚠️ chỉ là **lệnh `grep` trong tài liệu**, không có cổng CI ⇒ ba tháng sau không ai chạy | **không ai** |
+
+**Đây là mức trung thực phải giữ:** "có lệnh kiểm" ≠ "có cổng kiểm". Một lệnh
+`grep` chép trong tài liệu sẽ bị bỏ qua đúng lúc cần nhất.
+
+### Vì sao KHÔNG làm cổng CI kiểm mã trùng ngay
+
+`docs_stats_guard.yml` chỉ chạy khi đổi `README*`, `docs/**`, `tool/*`, workflow —
+**không chạy khi đổi `lib/**`**. Thêm bước kiểm vào đó thì một thợ sửa code mà
+quên khai báo sẽ **lọt cổng im lặng** ⇒ cổng giả, tệ hơn không có cổng.
+
+Muốn cổng thật thì phải đúng **một** trong hai cách, và phải chọn có ý thức:
+
+- **(A) Cổng hẹp, đúng chỗ:** thêm `docs/project/AGENT-SYNC.md` + `docs/**` vào
+  đường dẫn kích hoạt của một job đã chạy trên **mọi** push `arena/**` — tức job
+  `app_analyze.yml` (nó chạy theo `lib/**` + `packages/**`, và đã có sẵn
+  `tool/main_guard.py` làm anh em). Đặt bước kiểm **sau** bước checkout, chạy
+  `python3 tool/ma_viec_guard.py --check`. Chi phí: ~1 giây, không cần Flutter.
+- **(B) Cổng riêng** `.github/workflows/ma_viec_guard.yml` chạy trên mọi push
+  `arena/**` **không lọc path** — chắc chắn nhất nhưng thêm 1 check vào mỗi PR.
+
+**Khuyến nghị: (A).** Nó dùng lại hạ tầng đã có, không tăng số check, và không
+lọc path nên không lọt.
+
+### `tool/ma_viec_guard.py` phải kiểm gì (đặc tả, đủ để viết)
+
+1. **Trùng mã:** cùng một mã việc xuất hiện ở **≥2 dòng** khác nhau trong bảng
+   `AGENT-SYNC.md` ⇒ đỏ (hai thợ cùng nhận một việc).
+2. **Mã mồ côi:** mã có trong `AGENT-SYNC.md` nhưng **không** có trong
+   `PROMPT-4-VIEC-*.md` ⇒ vàng (cảnh báo), vì có thể là việc cũ đã xong.
+3. **Prompt không có mã:** mỗi khối `# <MÃ> —` trong file prompt phải có dòng
+   `**Mã việc:** \`<MÃ>\`` trùng ký tự ⇒ đỏ nếu lệch.
+4. **Thiếu Bước 0:** mỗi khối prompt phải chứa `EM NHẬN` ⇒ đỏ nếu thiếu (đây là
+   luật chống "thợ không xưng danh").
+5. **Tiền tố vùng hợp lệ:** mã phải khớp `^(TTS|AI|WEB|DICT|[A-Z]{2,6})-\d{3}-[A-Z0-9-]+$`
+   ⇒ đỏ nếu sai, để không sinh ra mã rác kiểu `fix1`.
+
+Chưa viết file này là **cố ý**: nó là việc của cổng, không phải của thợ, và chỉ
+đáng viết khi owner đồng ý cách (A) hay (B). Ghi vào đây để lần sau không ai
+tưởng đã có.

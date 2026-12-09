@@ -9,7 +9,7 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **305** rows; **155** done, **119** in flight, **26** proposed, **5** blocked (**100** cards await on-device acceptance).
+- Kanban: **309** rows; **155** done, **119** in flight, **30** proposed, **5** blocked (**100** cards await on-device acceptance).
 - **1116** Dart files; **468,134** lines in `lib/`; **568** `*_test.dart` files.
 - **124** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
 - **31** self-contained domain modules; **661 files** in features; **7,822** lines native; 18 workflows.
@@ -84,7 +84,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 
 | Signal | Value |
 |---|---|
-| Work cards on the board | **305** rows — ✅ **155** done · 🔨 **119** in flight · 📋 **26** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
+| Work cards on the board | **309** rows — ✅ **155** done · 🔨 **119** in flight · 📋 **30** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
 | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | App version in `pubspec.yaml` | `1.38.0+43` (`versionCode 43` ⇒ in-place update over 1.36.1 / 1.36.0 / 1.35.0) |
 | Architecture decisions | **124** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0098 |
@@ -613,7 +613,7 @@ In4Up is not distributed through app stores.
 
 ## Roadmap
 
-Tracked live on the Kanban board (**119** cards in flight, **26** proposed, **100** waiting on device acceptance). The shape of the queue today:
+Tracked live on the Kanban board (**119** cards in flight, **30** proposed, **100** waiting on device acceptance). The shape of the queue today:
 
 **Now (in flight, code often already green — waiting on device acceptance or owner review)**
 

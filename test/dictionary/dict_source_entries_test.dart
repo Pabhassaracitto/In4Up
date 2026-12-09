@@ -184,6 +184,25 @@ void main() {
     expect(texts, contains('same first'));
     expect(texts, contains('same second'));
   });
+  testWidgets('DICT-CONTRAST-001: chip bản gốc chỉ hiện cho từ điển có tên thật',
+      (tester) async {
+    // Từ điển CHƯA đăng ký (chỉ có id thô) ⇒ KHÔNG hiện chip, để không trùng
+    // nhãn với tiêu đề ExpansionTile và không hiện id vô nghĩa.
+    const entries = <DictEntry>[
+      DictEntry(headword: 'a', definition: 'first', dictId: 'one'),
+    ];
+    await tester.pumpWidget(const material.MaterialApp(
+      home: material.Scaffold(
+        body: material.SingleChildScrollView(
+          child: DictSourceEntries(entries: entries, initiallyExpanded: true),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(material.ActionChip), findsNothing,
+        reason: 'từ điển chưa đăng ký không được hiện chip');
+  });
+
   testWidgets('empty cleaned preview still offers full source', (tester) async {
     var opened = false;
     await tester.pumpWidget(material.MaterialApp(home: material.Scaffold(

@@ -197,6 +197,10 @@ class _DictSourceEntriesState extends State<DictSourceEntries> {
     final seen = <String>{};
     final dictIds = <String>[];
     for (final entry in widget.entries) {
+      // Chỉ hiện chip cho từ điển ĐÃ ĐĂNG KÝ (có tên hiển thị thật). Từ điển
+      // chưa đăng ký chỉ có id thô — hiện id không giúp người dùng chọn, và
+      // còn làm trùng nhãn với tiêu đề ExpansionTile bên dưới.
+      if (!names.containsKey(entry.dictId)) continue;
       if (seen.add(entry.dictId)) dictIds.add(entry.dictId);
     }
     if (dictIds.isEmpty) return const material.SizedBox.shrink();

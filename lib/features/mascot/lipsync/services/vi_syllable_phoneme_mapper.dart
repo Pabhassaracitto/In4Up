@@ -1,32 +1,81 @@
 // lib/features/mascot/lipsync/services/vi_syllable_phoneme_mapper.dart
 //
 // LS-P0-2 — Mapper tiếng Việt: âm tiết → danh sách âm vị kèm viseme
-// (PLAN-062 D1). Tiếng Việt chính tả gần như âm vị nên ánh xạ theo quy tắc
-// chính tả (onset + nucleus + coda), KHÔNG dùng SEA-G2P native (nằm trong
-// audio.cpp, không expose qua Dart — xem S0 audit LS-S0-1c).
+// (PLAN-062 D1; tinh chỉnh ngữ âm & glide theo ADR-0100 D3).
 //
-// Quy tắc khóa theo V6 §5.2 + Q9 (bắt buộc pass):
-//   * `th` tiếng Việt → `DD` `[tʰ]` có bật hơi, KHÔNG phải `TH` `[θ]` tiếng Anh.
-//   * `ư`, `ơ` → không tròn môi (`ih` / `E`).
-//   * Cuối âm tiết `-p`, `-m` → khép môi `PP`; `-ng`, `-nh`, `-ch` → `kk`.
-//   * Dấu thanh (tone) không ảnh hưởng viseme — bỏ qua khi ánh xạ.
-//   * Nguyên âm đôi/triphthong → viseme của nguyên âm đầu (P0; timing engine
-//     có thể tách glide sau).
-//   * `gi` → `SS` `[z]` (giọng Bắc); giọng Nam `[j]` sẽ là `ih` — ghi nhận
-//     khác biệt phương ngữ, P0 chọn Bắc (chuẩn từ điển).
+// Tiếng Việt chính tả gần như âm vị nên ánh xạ theo cấu trúc âm tiết
+// (onset + nucleus + coda), KHÔNG dùng SEA-G2P native trong audio.cpp.
+//
+// Quy tắc khóa V6 §5.2 + Q9 GIỮ NGUYÊN ở chế độ mặc định (`expandGlides: false`):
+//   * `th` VI → `DD` `[tʰ]` bật hơi chân răng, KHÔNG phải `TH` `[θ]` tiếng Anh.
+//   * `ư`, `ơ` → không tròn môi (`ih` / `E`); cả 12 nguyên âm đơn giữ viseme V6.
+//   * `-p/-m` → `PP`; `-ng/-nh/-ch` → `kk`; `tiếng == tieng == [DD, ih, kk]`;
+//     `nghiêng == [kk, ih, kk]`; `xin chào == [SS, ih, nn, CH, aa]`.
+//   * Dấu thanh không đổi viseme.
+//
+// Tinh chỉnh ADR-0100 D3 (phương ngữ Bắc chuẩn từ điển):
+//   * Sửa `ArticulatoryMeta` mà không đổi bảng viseme Q9:
+//     - `d` → `SS [z]` (trước nhầm `[d]`); `đ` → `DD [ɗ]`; `gi` → `SS [z]`.
+//     - `nh` → `nn [ɲ]` ngạc cứng (trước nhầm `[ŋ]` ngạc mềm).
+//     - `ch/tr` → `CH [tɕ]` tắc-xát ngạc cứng; `s` → `SS [ʂ]` uốn lưỡi vs
+//       `x` → `SS [s]` răng; `kh` → `kk [x]` xát ngạc mềm (không phải tắc `kʰ`).
+//     - Coda `-ch → [c]` / `-nh → [ɲ]` mang `TonguePlace.palatal` (viseme vẫn `kk`).
+//     - Coda `-ng/-c` sau `u/ô/o` (kể cả `uô`) → `labialized: true` (`[ŋ͡m]/[k͡p]`).
+//     - Hạt nhân: `a [a]` dài vs `ă [a]` ngắn; `ơ [ɤ]` dài vs `â [ɤ̆]` ngắn;
+//       `e [ɛ]` vs `ê [e]`; `o [ɔ]` vs `ô [o]`; `u [u]`; `ư [ɯ]` cao-sau không tròn
+//       (`refineRigForPhoneme` hạ `lipSpread` & nâng lưng sau, không bè như `/i/`).
+//   * `expandGlides: true` (dùng bởi `BilingualLipSyncMapper` / prosody thật):
+//     tách `iê/yê`, `uô`, `ươ`, `ia/ua/ưa` không coda, offglide `-i/-y` & `-u/-o`,
+//     và onglide `[w]` trong `oa/oă/oe…` thành quỹ đạo liên tục.
 
 import '../domain/viseme_event.dart';
 import 'phoneme_viseme.dart';
 
-/// Mapper âm tiết tiếng Việt → âm vị + viseme.
+/// Mapper âm tiết tiếng Việt → âm vị + viseme (phương ngữ Bắc).
 class ViSyllablePhonemeMapper {
   ViSyllablePhonemeMapper._();
 
+  static final RegExp _edgePunct = RegExp(
+    r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$',
+    unicode: true,
+  );
+  static final RegExp _viLetters = RegExp(r'[a-zăâđêôơư]');
+
+  /// Bỏ dấu thanh & dấu câu bao quanh; giữ âm vị gốc `ă â đ ê ô ơ ư`.
+  static String normalizeSyllable(String syllable) =>
+      _stripTone(syllable.trim().toLowerCase().replaceAll(_edgePunct, ''));
+
+  /// True nếu chuỗi chứa chữ cái đặc trưng tiếng Việt (kể cả có dấu thanh).
+  static bool hasVietnameseSpecificLetters(String word) {
+    final lower = word.toLowerCase();
+    if (lower.contains(RegExp(r'[ăâđêôơư]'))) return true;
+    // Dấu thanh precomposed / combining (à á ả ã ạ …).
+    for (final rune in lower.runes) {
+      final ch = String.fromCharCode(rune);
+      if (_toneBase.containsKey(ch) || _toneCombining.contains(ch)) return true;
+    }
+    return false;
+  }
+
   /// Ánh xạ một âm tiết (vd `thanh`, `nghiêng`) sang danh sách âm vị.
-  /// Âm tiết rỗng / không phân tích được ⇒ danh sách rỗng.
-  static List<PhonemeViseme> mapSyllable(String syllable) {
-    final s = _stripTone(syllable.trim().toLowerCase());
-    if (s.isEmpty) return const [];
+  ///
+  /// `expandGlides: false` (mặc định) giữ chuỗi viseme V6 Q9; `true` tách nguyên
+  /// âm đôi / âm lướt cho chuyển động môi–lưỡi liên tục (ADR-0100 D3).
+  static List<PhonemeViseme> mapSyllable(
+    String syllable, {
+    bool expandGlides = false,
+  }) {
+    final s = normalizeSyllable(syllable);
+    if (s.isEmpty || !_viLetters.hasMatch(s)) return const [];
+
+    // Chữ `gi` đứng độc lập đọc [zi] ở miền Bắc (không phải [ɡi]).
+    if (s == 'gi') {
+      return [
+        _pv(VisemeId.ss, 'z', 'gi',
+            tonguePlace: TonguePlace.alveolar, voiced: true),
+        _singleVowel('i', source: 'i'),
+      ];
+    }
 
     // 1) Coda (hậu tố, dài nhất trước).
     var rest = s;
@@ -43,6 +92,9 @@ class ViSyllablePhonemeMapper {
     String? onset;
     for (final o in _onsets) {
       if (rest.length > o.length && rest.startsWith(o)) {
+        // `gh` chỉ đứng trước i/e/ê; `ngh` tương tự; `k` trước i/e/ê/y.
+        if (o == 'gh' && rest.length > 2 && !_frontVowelStart(rest[2])) continue;
+        if (o == 'ngh' && rest.length > 3 && !_frontVowelStart(rest[3])) continue;
         onset = o;
         rest = rest.substring(o.length);
         break;
@@ -55,20 +107,68 @@ class ViSyllablePhonemeMapper {
 
     final out = <PhonemeViseme>[];
     if (onset != null) out.addAll(_mapOnset(onset));
-    final nucleusViseme = _mapNucleus(nucleus);
-    if (nucleusViseme != null) out.add(nucleusViseme);
+    if (expandGlides) {
+      out.addAll(_mapNucleusExpanded(nucleus));
+    } else {
+      final nv = _mapNucleus(nucleus);
+      if (nv != null) out.add(nv);
+    }
+    if (out.isEmpty) return const [];
     if (coda != null) {
-      final codaViseme = _mapCoda(coda);
+      final codaViseme = _mapCoda(coda, nucleus: nucleus);
       if (codaViseme != null) out.add(codaViseme);
     }
     return out;
   }
 
-  /// Ánh xạ cả câu tiếng Việt (chia theo khoảng trắng — mỗi âm tiết là một từ
-  /// chính tả, giữ thứ tự).
-  static List<PhonemeViseme> mapText(String text) {
+  /// Ánh xạ cả câu tiếng Việt thuần (bỏ dấu câu quanh âm tiết, giữ thứ tự).
+  ///
+  /// Câu trộn EN/VI nên đi qua `BilingualLipSyncMapper` (ADR-0100 D2).
+  static List<PhonemeViseme> mapText(
+    String text, {
+    bool expandGlides = false,
+  }) {
     final syllables = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-    return syllables.expand(mapSyllable).toList();
+    return syllables
+        .expand((s) => mapSyllable(s, expandGlides: expandGlides))
+        .toList();
+  }
+
+  static bool _frontVowelStart(String ch) =>
+      ch == 'i' || ch == 'e' || ch == 'ê' || ch == 'y';
+
+  static const String _vowelChars = 'aăâeêioôơuưy';
+  static final RegExp _nonViAlphabet = RegExp(r'[^a-zăâđêôơư]');
+
+  /// True nếu [syllable] hợp lệ theo chính tả âm tiết tiếng Việt ở mức cấu trúc
+  /// onset + (nguyên âm) + coda (`-c/-ch/-m/-n/-ng/-nh/-p/-t`).
+  ///
+  /// Ngăn từ tiếng Anh như `have` (`av` trong hạt nhân), `god` (`od`), `will`,
+  /// `point`, `creator`, `worklist` bị VI mapper cắt bừa thành âm lẻ (ADR-0100 D2).
+  static bool isOrthographicallyValidViSyllable(String syllable) {
+    final s = normalizeSyllable(syllable);
+    if (s.isEmpty || s.length > 8) return false;
+    if (_nonViAlphabet.hasMatch(s)) return false;
+    if (s == 'gi' || s == 'y') return true;
+
+    var rest = s;
+    for (final c in _codas) {
+      if (rest.length > c.length && rest.endsWith(c)) {
+        rest = rest.substring(0, rest.length - c.length);
+        break;
+      }
+    }
+    for (final o in _onsets) {
+      if (rest.length > o.length && rest.startsWith(o)) {
+        rest = rest.substring(o.length);
+        break;
+      }
+    }
+    if (rest.isEmpty || rest.length > 3) return false;
+    for (var i = 0; i < rest.length; i++) {
+      if (!_vowelChars.contains(rest[i])) return false;
+    }
+    return true;
   }
 
   // ── Onset ──────────────────────────────────────────────────────────────
@@ -81,65 +181,113 @@ class ViSyllablePhonemeMapper {
   static List<PhonemeViseme> _mapOnset(String onset) {
     switch (onset) {
       case 'b':
-        return [_pv(VisemeId.pp, 'b', 'b')];
+        return [_pv(VisemeId.pp, 'b', 'b', voiced: true)];
       case 'c':
       case 'k':
-        return [_pv(VisemeId.kk, 'k', 'k', tonguePlace: TonguePlace.velar)];
+        return [
+          _pv(VisemeId.kk, 'k', onset,
+              tonguePlace: TonguePlace.velar, voiced: false),
+        ];
       case 'ch':
-        return [_pv(VisemeId.ch, 'ʃ', 'ch', tonguePlace: TonguePlace.palatal)];
+      case 'tr':
+        return [
+          _pv(VisemeId.ch, 'tɕ', onset,
+              tonguePlace: TonguePlace.palatal, voiced: false),
+        ];
       case 'd':
+        // Bắc: d → [z] (trước đây nhầm [d] → DD).
+        return [
+          _pv(VisemeId.ss, 'z', 'd',
+              tonguePlace: TonguePlace.alveolar, voiced: true),
+        ];
       case 'đ':
-        return [_pv(VisemeId.dd, 'd', onset, tonguePlace: TonguePlace.alveolar)];
+        return [
+          _pv(VisemeId.dd, 'ɗ', 'đ',
+              tonguePlace: TonguePlace.alveolar, voiced: true),
+        ];
       case 'g':
       case 'gh':
-        return [_pv(VisemeId.kk, 'g', onset, tonguePlace: TonguePlace.velar)];
-      case 'gi':
-        // Bắc [z] → SS; Nam [j] → ih (ghi nhận phương ngữ, P0 chọn Bắc).
-        return [_pv(VisemeId.ss, 'z', 'gi')];
-      case 'h':
-        return [_pv(VisemeId.e, 'h', 'h')];
-      case 'kh':
         return [
-          _pv(VisemeId.kk, 'kʰ', 'kh',
-              tonguePlace: TonguePlace.velar, aspirated: true),
+          _pv(VisemeId.kk, 'ɡ', onset,
+              tonguePlace: TonguePlace.velar, voiced: true),
+        ];
+      case 'gi':
+        return [
+          _pv(VisemeId.ss, 'z', 'gi',
+              tonguePlace: TonguePlace.alveolar, voiced: true),
+        ];
+      case 'h':
+        return [_pv(VisemeId.e, 'h', 'h', voiced: false)];
+      case 'kh':
+        // Bắc: kh → [x] xát ngạc mềm (trước mô hình nhầm thành tắc bật hơi kʰ).
+        return [
+          _pv(VisemeId.kk, 'x', 'kh',
+              tonguePlace: TonguePlace.velar, voiced: false),
         ];
       case 'l':
-        return [_pv(VisemeId.nn, 'l', 'l', tonguePlace: TonguePlace.alveolar)];
+        return [
+          _pv(VisemeId.nn, 'l', 'l',
+              tonguePlace: TonguePlace.alveolar, voiced: true),
+        ];
       case 'm':
-        return [_pv(VisemeId.pp, 'm', 'm')];
+        return [_pv(VisemeId.pp, 'm', 'm', voiced: true)];
       case 'n':
-        return [_pv(VisemeId.nn, 'n', 'n', tonguePlace: TonguePlace.alveolar)];
+        return [
+          _pv(VisemeId.nn, 'n', 'n',
+              tonguePlace: TonguePlace.alveolar, voiced: true),
+        ];
+      case 'nh':
+        // Bắc: nh → [ɲ] mũi ngạc cứng (trước nhầm [ŋ] ngạc mềm → kk).
+        return [
+          _pv(VisemeId.nn, 'ɲ', 'nh',
+              tonguePlace: TonguePlace.palatal, voiced: true),
+        ];
       case 'ngh':
       case 'ng':
-      case 'nh':
-        return [_pv(VisemeId.kk, 'ŋ', onset, tonguePlace: TonguePlace.velar)];
-      case 'p':
-        return [_pv(VisemeId.pp, 'p', 'p')];
-      case 'ph':
-        return [_pv(VisemeId.ff, 'f', 'ph')];
-      case 'qu':
-        // /kw/: k (kk) + w (ou).
         return [
-          _pv(VisemeId.kk, 'k', 'qu', tonguePlace: TonguePlace.velar),
-          _pv(VisemeId.ou, 'w', 'qu'),
+          _pv(VisemeId.kk, 'ŋ', onset,
+              tonguePlace: TonguePlace.velar, voiced: true),
+        ];
+      case 'p':
+        return [_pv(VisemeId.pp, 'p', 'p', voiced: false)];
+      case 'ph':
+        return [_pv(VisemeId.ff, 'f', 'ph', voiced: false)];
+      case 'qu':
+        return [
+          _pv(VisemeId.kk, 'k', 'qu',
+              tonguePlace: TonguePlace.velar, voiced: false),
+          _pv(VisemeId.ou, 'w', 'qu', glide: true, voiced: true),
         ];
       case 'r':
-        return [_pv(VisemeId.rr, 'r', 'r', tonguePlace: TonguePlace.retroflex)];
+        return [
+          _pv(VisemeId.rr, 'r', 'r',
+              tonguePlace: TonguePlace.retroflex, voiced: true),
+        ];
       case 's':
+        return [
+          _pv(VisemeId.ss, 'ʂ', 's',
+              tonguePlace: TonguePlace.retroflex, voiced: false),
+        ];
       case 'x':
-        return [_pv(VisemeId.ss, 's', onset)];
+        return [
+          _pv(VisemeId.ss, 's', 'x',
+              tonguePlace: TonguePlace.alveolar, voiced: false),
+        ];
       case 't':
-        return [_pv(VisemeId.dd, 't', 't', tonguePlace: TonguePlace.alveolar)];
+        return [
+          _pv(VisemeId.dd, 't', 't',
+              tonguePlace: TonguePlace.alveolar, voiced: false),
+        ];
       case 'th':
-        // CRITICAL: th tiếng Việt [tʰ] → DD, KHÔNG phải TH [θ].
+        // CRITICAL V6 Q9: th tiếng Việt [tʰ] → DD, KHÔNG phải TH [θ].
         return [
           _pv(VisemeId.dd, 'tʰ', 'th',
-              tonguePlace: TonguePlace.alveolar, aspirated: true),
+              tonguePlace: TonguePlace.alveolar,
+              aspirated: true,
+              voiced: false),
         ];
-      case 'tr':
-        return [_pv(VisemeId.ch, 'tɕ', 'tr', tonguePlace: TonguePlace.palatal)];
       case 'v':
-        return [_pv(VisemeId.ff, 'v', 'v')];
+        return [_pv(VisemeId.ff, 'v', 'v', voiced: true)];
       default:
         return const [];
     }
@@ -149,52 +297,175 @@ class ViSyllablePhonemeMapper {
 
   static PhonemeViseme? _mapNucleus(String nucleus) {
     if (nucleus.isEmpty) return null;
-    // Nguyên âm đôi/triphthong → viseme của nguyên âm đầu (P0).
-    final first = nucleus[0];
-    switch (first) {
+    // Chế độ V6 Q9 mặc định: lấy hạt nhân đầu nhưng gắn IPA & độ dài chính xác.
+    return _singleVowel(nucleus[0], source: nucleus);
+  }
+
+  static PhonemeViseme _singleVowel(
+    String v, {
+    required String source,
+    bool glide = false,
+    VowelLength? overrideLength,
+  }) {
+    switch (v) {
       case 'a':
+        return _pv(VisemeId.aa, 'a', source,
+            vowelLength: overrideLength ?? VowelLength.long,
+            glide: glide,
+            voiced: true);
       case 'ă':
+        return _pv(VisemeId.aa, 'a', source,
+            vowelLength: VowelLength.short, glide: glide, voiced: true);
       case 'â':
-        return _pv(VisemeId.aa, first, nucleus);
+        return _pv(VisemeId.aa, 'ɤ', source,
+            vowelLength: VowelLength.short, glide: glide, voiced: true);
       case 'e':
+        return _pv(VisemeId.e, 'ɛ', source, glide: glide, voiced: true);
       case 'ê':
+        return _pv(VisemeId.e, 'e', source, glide: glide, voiced: true);
       case 'ơ':
-        return _pv(VisemeId.e, first, nucleus);
+        return _pv(VisemeId.e, 'ɤ', source,
+            vowelLength: overrideLength ?? VowelLength.long,
+            glide: glide,
+            voiced: true);
       case 'i':
       case 'y':
-        return _pv(VisemeId.ih, first, nucleus);
+        return _pv(VisemeId.ih, 'i', source,
+            vowelLength: overrideLength ??
+                (glide ? VowelLength.short : VowelLength.long),
+            glide: glide,
+            voiced: true);
       case 'o':
+        return _pv(VisemeId.oh, 'ɔ', source, glide: glide, voiced: true);
       case 'ô':
-        return _pv(VisemeId.oh, first, nucleus);
+        return _pv(VisemeId.oh, 'o', source, glide: glide, voiced: true);
       case 'u':
-        return _pv(VisemeId.ou, first, nucleus);
+        return _pv(VisemeId.ou, 'u', source,
+            vowelLength: overrideLength ??
+                (glide ? VowelLength.short : VowelLength.long),
+            glide: glide,
+            voiced: true);
       case 'ư':
-        return _pv(VisemeId.ih, first, nucleus);
+        return _pv(VisemeId.ih, 'ɯ', source,
+            vowelLength: VowelLength.long, glide: glide, voiced: true);
       default:
-        return null;
+        return _pv(VisemeId.e, 'ə', source, glide: glide, voiced: true);
     }
+  }
+
+  /// Tách nguyên âm đôi/ba & onglide/offglide khi `expandGlides == true`.
+  static List<PhonemeViseme> _mapNucleusExpanded(String nucleus) {
+    var rest = nucleus;
+    final prefix = <PhonemeViseme>[];
+
+    // Onglide [w]: oa / oă / oe (hoa, khoẻ, oai, oanh, loan, …).
+    if (rest.length >= 2 && rest.startsWith('o') && 'aăe'.contains(rest[1])) {
+      prefix.add(
+        _pv(VisemeId.ou, 'w', 'o',
+            vowelLength: VowelLength.short, glide: true, voiced: true),
+      );
+      rest = rest.substring(1);
+    }
+
+    // Tách offglide từ phải sang trái (tối đa 3 bước: vd ươ+i, iê+u, o+a+i).
+    final suffix = <PhonemeViseme>[];
+    for (var guard = 0; guard < 3 && rest.length >= 2; guard++) {
+      final last = rest[rest.length - 1];
+      final prev = rest[rest.length - 2];
+      final two = '$prev$last';
+
+      if (two == 'iê' || two == 'yê') {
+        rest = rest.substring(0, rest.length - 1);
+        suffix.insert(0, _singleVowel('ê', source: two, glide: true));
+        continue;
+      }
+      if (two == 'uô') {
+        rest = rest.substring(0, rest.length - 1);
+        suffix.insert(0, _singleVowel('ô', source: two, glide: true));
+        continue;
+      }
+      if (two == 'ươ') {
+        rest = rest.substring(0, rest.length - 1);
+        suffix.insert(0, _singleVowel('ơ', source: two, glide: true));
+        continue;
+      }
+      if ((last == 'i' || last == 'y') && prev != 'i' && prev != 'y') {
+        rest = rest.substring(0, rest.length - 1);
+        suffix.insert(
+          0,
+          _singleVowel('i', source: last, glide: true),
+        );
+        continue;
+      }
+      if (last == 'u' && 'aăâeêiư'.contains(prev)) {
+        rest = rest.substring(0, rest.length - 1);
+        suffix.insert(0, _singleVowel('u', source: last, glide: true));
+        continue;
+      }
+      if (last == 'o' && (prev == 'a' || prev == 'e')) {
+        // -ao / -eo đọc [aw] / [ew]: offglide [u].
+        rest = rest.substring(0, rest.length - 1);
+        suffix.insert(0, _singleVowel('u', source: last, glide: true));
+        continue;
+      }
+      // Nguyên âm đôi không coda ia / ya / ua / ưa → hạt nhân + [ă].
+      if (rest.length == 2 &&
+          last == 'a' &&
+          (prev == 'i' || prev == 'y' || prev == 'u' || prev == 'ư')) {
+        rest = rest.substring(0, 1);
+        suffix.insert(
+          0,
+          _singleVowel('ă', source: two, glide: true),
+        );
+      }
+      break;
+    }
+
+    if (rest.isEmpty) rest = nucleus[0];
+    return [
+      ...prefix,
+      _singleVowel(rest[0], source: rest),
+      ...suffix,
+    ];
   }
 
   // ── Coda ───────────────────────────────────────────────────────────────
 
   static const List<String> _codas = ['ng', 'nh', 'ch', 'c', 'm', 'n', 'p', 't'];
 
-  static PhonemeViseme? _mapCoda(String coda) {
+  static PhonemeViseme? _mapCoda(String coda, {required String nucleus}) {
+    final lastVowel = nucleus.isEmpty ? '' : nucleus[nucleus.length - 1];
+    final roundedBefore =
+        lastVowel == 'u' || lastVowel == 'ô' || lastVowel == 'o';
     switch (coda) {
       case 'c':
-      case 'ch':
+        return _pv(VisemeId.kk, 'k', 'c',
+            tonguePlace: TonguePlace.velar,
+            labialized: roundedBefore,
+            voiced: false);
       case 'ng':
+        return _pv(VisemeId.kk, 'ŋ', 'ng',
+            tonguePlace: TonguePlace.velar,
+            labialized: roundedBefore,
+            voiced: true);
+      case 'ch':
+        // V6 Q9 giữ viseme kk; điểm cấu âm thật là ngạc cứng [c].
+        return _pv(VisemeId.kk, 'c', 'ch',
+            tonguePlace: TonguePlace.palatal, voiced: false);
       case 'nh':
-        return _pv(VisemeId.kk, coda == 'ng' || coda == 'nh' ? 'ŋ' : 'k', coda,
-            tonguePlace: TonguePlace.velar);
+        // V6 Q9 giữ viseme kk; điểm cấu âm thật là ngạc cứng [ɲ].
+        return _pv(VisemeId.kk, 'ɲ', 'nh',
+            tonguePlace: TonguePlace.palatal, voiced: true);
       case 'm':
-        return _pv(VisemeId.pp, 'm', 'm');
+        return _pv(VisemeId.pp, 'm', 'm', voiced: true);
       case 'p':
-        return _pv(VisemeId.pp, 'p', 'p');
+        return _pv(VisemeId.pp, 'p', 'p', voiced: false);
       case 'n':
-        return _pv(VisemeId.nn, 'n', 'n', tonguePlace: TonguePlace.alveolar);
+        return _pv(VisemeId.nn, 'n', 'n',
+            tonguePlace: TonguePlace.alveolar, voiced: true);
       case 't':
-        return _pv(VisemeId.dd, 't', 't', tonguePlace: TonguePlace.alveolar);
+        return _pv(VisemeId.dd, 't', 't',
+            tonguePlace: TonguePlace.alveolar, voiced: false);
       default:
         return null;
     }
@@ -205,14 +476,22 @@ class ViSyllablePhonemeMapper {
     String ipa,
     String source, {
     TonguePlace? tonguePlace,
+    VowelLength? vowelLength,
     bool aspirated = false,
+    bool? voiced,
+    bool labialized = false,
+    bool glide = false,
   }) {
     return PhonemeViseme(
       viseme: viseme,
       meta: ArticulatoryMeta(
         ipa: ipa,
+        vowelLength: vowelLength,
         tonguePlace: tonguePlace,
         aspirated: aspirated,
+        voiced: voiced,
+        labialized: labialized,
+        glide: glide,
       ),
       source: source,
     );

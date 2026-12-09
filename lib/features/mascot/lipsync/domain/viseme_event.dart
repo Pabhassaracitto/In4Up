@@ -87,6 +87,39 @@ enum VowelLength { short, long }
 /// Vị trí đầu lưỡi (cho `ArticulatoryMeta`).
 enum TonguePlace { interdental, alveolar, retroflex, palatal, velar }
 
+/// Mức trọng âm ngữ điệu (ADR-0100 D1/D5).
+///
+/// `none` = không gắn (mặc định, không ghi vào JSON v1 cũ);
+/// `unstressed` = hư từ / âm tiết lướt; `secondary` = `ˌ` CMU;
+/// `primary` = `ˈ` CMU, từ mang trọng tâm hoặc đỉnh mệnh đề.
+enum ProsodicStress { none, unstressed, secondary, primary }
+
+/// Đọc [ProsodicStress] từ tên enum một cách an toàn (lạ / null → `none`).
+ProsodicStress prosodicStressFromName(Object? raw) {
+  if (raw is! String) return ProsodicStress.none;
+  for (final s in ProsodicStress.values) {
+    if (s.name == raw) return s;
+  }
+  return ProsodicStress.none;
+}
+
+/// Trích dấu trọng âm IPA `ˈ` / `ˌ` (CMU gắn ngay trước nguyên âm).
+ProsodicStress prosodicStressFromIpa(String ipa) {
+  if (ipa.contains('ˈ')) return ProsodicStress.primary;
+  if (ipa.contains('ˌ')) return ProsodicStress.secondary;
+  return ProsodicStress.none;
+}
+
+T? _enumByNameSafe<T extends Enum>(List<T> values, Object? raw) {
+  if (raw is! String) return null;
+  for (final v in values) {
+    if (v.name == raw) return v;
+  }
+  return null;
+}
+
+const Object _kUnsetField = Object();
+
 /// Metadata phát âm tùy chọn kèm mỗi event (V6-MAX D1).
 ///
 /// Giúp phân biệt các cặp mà 15 viseme thuần túy gộp chung:
@@ -105,12 +138,54 @@ class ArticulatoryMeta {
   /// Có bật hơi không (vd `tʰ` tiếng Việt).
   final bool aspirated;
 
+  /// Hữu thanh (`true`) / vô thanh (`false`) khi biết; `null` khi không áp dụng.
+  final bool? voiced;
+
+  /// Việt hóa môi kèm cấu âm sau (`[ŋ͡m]`, `[k͡p]` sau `u/ô/o`) — ADR-0100 D3.
+  final bool labialized;
+
+  /// Là phần đích (offglide) của nguyên âm đôi / âm lướt — ADR-0100 D2/D3.
+  final bool glide;
+
+  /// Dấu trọng âm gắn với âm vị (từ CMU `ˈ`/`ˌ` hoặc tầng prosody).
+  final ProsodicStress stress;
+
   const ArticulatoryMeta({
     this.ipa,
     this.vowelLength,
     this.tonguePlace,
     this.aspirated = false,
+    this.voiced,
+    this.labialized = false,
+    this.glide = false,
+    this.stress = ProsodicStress.none,
   });
+
+  ArticulatoryMeta copyWith({
+    Object? ipa = _kUnsetField,
+    Object? vowelLength = _kUnsetField,
+    Object? tonguePlace = _kUnsetField,
+    bool? aspirated,
+    Object? voiced = _kUnsetField,
+    bool? labialized,
+    bool? glide,
+    ProsodicStress? stress,
+  }) {
+    return ArticulatoryMeta(
+      ipa: identical(ipa, _kUnsetField) ? this.ipa : ipa as String?,
+      vowelLength: identical(vowelLength, _kUnsetField)
+          ? this.vowelLength
+          : vowelLength as VowelLength?,
+      tonguePlace: identical(tonguePlace, _kUnsetField)
+          ? this.tonguePlace
+          : tonguePlace as TonguePlace?,
+      aspirated: aspirated ?? this.aspirated,
+      voiced: identical(voiced, _kUnsetField) ? this.voiced : voiced as bool?,
+      labialized: labialized ?? this.labialized,
+      glide: glide ?? this.glide,
+      stress: stress ?? this.stress,
+    );
+  }
 
   Map<String, Object?> toJson() {
     final json = <String, Object?>{};
@@ -118,25 +193,23 @@ class ArticulatoryMeta {
     if (vowelLength != null) json['vowelLength'] = vowelLength!.name;
     if (tonguePlace != null) json['tonguePlace'] = tonguePlace!.name;
     if (aspirated) json['aspirated'] = true;
+    if (voiced != null) json['voiced'] = voiced;
+    if (labialized) json['labialized'] = true;
+    if (glide) json['glide'] = true;
+    if (stress != ProsodicStress.none) json['stress'] = stress.name;
     return json;
   }
 
   factory ArticulatoryMeta.fromJson(Map<String, dynamic> json) {
-    VowelLength? vowelLength;
-    final vl = json['vowelLength'];
-    if (vl != null) {
-      vowelLength = VowelLength.values.byName(vl as String);
-    }
-    TonguePlace? tonguePlace;
-    final tp = json['tonguePlace'];
-    if (tp != null) {
-      tonguePlace = TonguePlace.values.byName(tp as String);
-    }
     return ArticulatoryMeta(
       ipa: json['ipa'] as String?,
-      vowelLength: vowelLength,
-      tonguePlace: tonguePlace,
+      vowelLength: _enumByNameSafe(VowelLength.values, json['vowelLength']),
+      tonguePlace: _enumByNameSafe(TonguePlace.values, json['tonguePlace']),
       aspirated: (json['aspirated'] as bool?) ?? false,
+      voiced: json['voiced'] as bool?,
+      labialized: (json['labialized'] as bool?) ?? false,
+      glide: (json['glide'] as bool?) ?? false,
+      stress: prosodicStressFromName(json['stress']),
     );
   }
 
@@ -146,10 +219,29 @@ class ArticulatoryMeta {
       other.ipa == ipa &&
       other.vowelLength == vowelLength &&
       other.tonguePlace == tonguePlace &&
-      other.aspirated == aspirated;
+      other.aspirated == aspirated &&
+      other.voiced == voiced &&
+      other.labialized == labialized &&
+      other.glide == glide &&
+      other.stress == stress;
 
   @override
-  int get hashCode => Object.hash(ipa, vowelLength, tonguePlace, aspirated);
+  int get hashCode => Object.hash(
+        ipa,
+        vowelLength,
+        tonguePlace,
+        aspirated,
+        voiced,
+        labialized,
+        glide,
+        stress,
+      );
+
+  @override
+  String toString() => 'ArticulatoryMeta(${ipa ?? '—'}'
+      '${vowelLength != null ? ', ${vowelLength!.name}' : ''}'
+      '${tonguePlace != null ? ', ${tonguePlace!.name}' : ''}'
+      '${stress != ProsodicStress.none ? ', ${stress.name}' : ''})';
 }
 
 /// Một khoảng khẩu hình `[startMs, endMs)` với trọng số và metadata tùy chọn.
@@ -163,19 +255,74 @@ class VisemeEvent {
 
   final ArticulatoryMeta? meta;
 
+  /// Chỉ số âm vị trong `ProsodicTimelineResult.phonemes` (ADR-0100 D1).
+  ///
+  /// Thay cho việc UI đoán bằng `indexWhere((p) => p.viseme == ev.viseme)` —
+  /// vốn luôn trúng âm ĐẦU TIÊN cùng viseme trong cả câu (`have [DD]`, `tạo [PP]`).
+  final int? phonemeIndex;
+
+  /// Chỉ số từ trong `ProsodicTimelineResult.wordAnchors` (null với pause).
+  final int? wordIndex;
+
+  /// Trọng âm mức event (nếu `none` thì rơi về `meta?.stress`).
+  final ProsodicStress stress;
+
   const VisemeEvent({
     required this.startMs,
     required this.endMs,
     required this.viseme,
     this.weight = 1.0,
     this.meta,
+    this.phonemeIndex,
+    this.wordIndex,
+    this.stress = ProsodicStress.none,
   });
 
   int get durationMs => endMs - startMs;
 
+  /// Trọng âm hiệu dụng (ưu tiên `stress` mức event, rồi `meta.stress`).
+  ProsodicStress get effectiveStress => stress != ProsodicStress.none
+      ? stress
+      : (meta?.stress ?? ProsodicStress.none);
+
   /// Viseme đóng/chạm rõ cần giữ tối thiểu (coarticulation, V6 §5.2).
   bool get needsHold =>
       viseme == VisemeId.pp || viseme == VisemeId.ff || viseme == VisemeId.th;
+
+  /// True nếu là nguyên âm / âm r-color (kể cả offglide).
+  bool get isVowelLike =>
+      viseme == VisemeId.aa ||
+      viseme == VisemeId.e ||
+      viseme == VisemeId.ih ||
+      viseme == VisemeId.oh ||
+      viseme == VisemeId.ou ||
+      ((viseme == VisemeId.rr) &&
+          (meta?.ipa == 'ɝ' || meta?.ipa == 'ɚ'));
+
+  VisemeEvent copyWith({
+    int? startMs,
+    int? endMs,
+    VisemeId? viseme,
+    double? weight,
+    Object? meta = _kUnsetField,
+    Object? phonemeIndex = _kUnsetField,
+    Object? wordIndex = _kUnsetField,
+    ProsodicStress? stress,
+  }) {
+    return VisemeEvent(
+      startMs: startMs ?? this.startMs,
+      endMs: endMs ?? this.endMs,
+      viseme: viseme ?? this.viseme,
+      weight: weight ?? this.weight,
+      meta: identical(meta, _kUnsetField) ? this.meta : meta as ArticulatoryMeta?,
+      phonemeIndex: identical(phonemeIndex, _kUnsetField)
+          ? this.phonemeIndex
+          : phonemeIndex as int?,
+      wordIndex:
+          identical(wordIndex, _kUnsetField) ? this.wordIndex : wordIndex as int?,
+      stress: stress ?? this.stress,
+    );
+  }
 
   Map<String, Object?> toJson() {
     final json = <String, Object?>{
@@ -185,6 +332,9 @@ class VisemeEvent {
       'weight': weight,
     };
     if (meta != null) json['meta'] = meta!.toJson();
+    if (phonemeIndex != null) json['phonemeIndex'] = phonemeIndex;
+    if (wordIndex != null) json['wordIndex'] = wordIndex;
+    if (stress != ProsodicStress.none) json['stress'] = stress.name;
     return json;
   }
 
@@ -199,6 +349,9 @@ class VisemeEvent {
           : ArticulatoryMeta.fromJson(
               Map<String, dynamic>.from(json['meta'] as Map),
             ),
+      phonemeIndex: (json['phonemeIndex'] as num?)?.toInt(),
+      wordIndex: (json['wordIndex'] as num?)?.toInt(),
+      stress: prosodicStressFromName(json['stress']),
     );
   }
 
@@ -209,10 +362,27 @@ class VisemeEvent {
       other.endMs == endMs &&
       other.viseme == viseme &&
       other.weight == weight &&
-      other.meta == meta;
+      other.meta == meta &&
+      other.phonemeIndex == phonemeIndex &&
+      other.wordIndex == wordIndex &&
+      other.stress == stress;
 
   @override
-  int get hashCode => Object.hash(startMs, endMs, viseme, weight, meta);
+  int get hashCode => Object.hash(
+        startMs,
+        endMs,
+        viseme,
+        weight,
+        meta,
+        phonemeIndex,
+        wordIndex,
+        stress,
+      );
+
+  @override
+  String toString() => 'VisemeEvent([$startMs..$endMs) ${viseme.jsonValue}'
+      '${meta?.ipa != null ? '/${meta!.ipa}' : ''}'
+      '${phonemeIndex != null ? ' #$phonemeIndex' : ''})';
 }
 
 /// Nguồn gốc (provenance) của timeline — 4 tầng timing (V6-MAX D2).
@@ -305,10 +475,54 @@ class VisemeTimeline {
 
   /// Event chứa [timeMs] (theo `[startMs, endMs)`), hoặc null nếu ngoài timeline.
   VisemeEvent? eventAt(int timeMs) {
-    for (final e in events) {
-      if (timeMs >= e.startMs && timeMs < e.endMs) return e;
+    final idx = eventIndexAt(timeMs);
+    return idx < 0 ? null : events[idx];
+  }
+
+  /// Chỉ số event chứa [timeMs] bằng tìm kiếm nhị phân (`O(log n)`), hoặc `-1`
+  /// khi ngoài timeline / rơi vào khoảng trống giữa hai event (ADR-0100 D5).
+  int eventIndexAt(num timeMs) {
+    if (events.isEmpty || timeMs < 0) return -1;
+    var lo = 0;
+    var hi = events.length - 1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      final e = events[mid];
+      if (timeMs < e.startMs) {
+        hi = mid - 1;
+      } else if (timeMs >= e.endMs) {
+        lo = mid + 1;
+      } else {
+        return mid;
+      }
     }
-    return null;
+    return -1;
+  }
+
+  /// Chỉ số event gần nhất tại [timeMs] (cho scrubber khi rơi vào gap < frame),
+  /// hoặc `-1` nếu timeline rỗng.
+  int nearestEventIndexAt(num timeMs) {
+    if (events.isEmpty) return -1;
+    final exact = eventIndexAt(timeMs);
+    if (exact >= 0) return exact;
+    if (timeMs <= events.first.startMs) return 0;
+    if (timeMs >= events.last.endMs) return events.length - 1;
+    var lo = 0;
+    var hi = events.length - 1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (events[mid].endMs <= timeMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    final nextIdx = lo.clamp(0, events.length - 1);
+    final prevIdx = (nextIdx - 1).clamp(0, events.length - 1);
+    final prev = events[prevIdx];
+    final next = events[nextIdx];
+    if (prevIdx == nextIdx) return prevIdx;
+    return (timeMs - prev.endMs) <= (next.startMs - timeMs) ? prevIdx : nextIdx;
   }
 
   Map<String, Object?> toJson() {

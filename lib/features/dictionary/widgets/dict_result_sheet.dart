@@ -1,5 +1,4 @@
 import 'package:in4up/core/language/localized_material.dart';
-import 'package:in4up/core/theme/app_colors.dart';
 import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +9,8 @@ import '../models/dict_info.dart';
 import '../services/dict_text_cleaner.dart';
 import '../services/dictionary_service.dart';
 import 'dict_definition_view.dart';
+import 'dict_entry_palette.dart';
+import 'dict_headword.dart';
 import 'dict_lookup_notice.dart';
 import 'dict_source_entries.dart';
 import 'dictionary_screen.dart';
@@ -76,6 +77,23 @@ class DictResultSheet extends StatelessWidget {
       return entries.any((entry) => modes[entry.dictId] == DictViewMode.original);
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Đọc một câu ví dụ bằng TTS (DICT-002-EUDIC-PARITY: icon loa trước câu).
+  ///
+  /// Lỗi TTS không được làm sập trang từ điển — chỉ báo một dòng.
+  Future<void> _speakExample(BuildContext context, String sentence) async {
+    try {
+      await TtsService().speak(sentence);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(context.uiText('Không phát âm được câu này.')),
+        ),
+      );
     }
   }
 
@@ -149,8 +167,10 @@ class DictResultSheet extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       context.uiText('${entries.length} kết quả'),
-                      style:
-                          TextStyle(color: Colors.grey[500], fontSize: 11.5),
+                      style: TextStyle(
+                        color: DictEntryPalette.dark.metaText,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                 ),
@@ -194,7 +214,7 @@ class DictResultSheet extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(color: Color(0xFF1E2A3A), height: 1),
+        Divider(color: DictEntryPalette.dark.divider, height: 1),
         if (report != null) DictLookupNotice(report: report!,
           onOpenDictionary: () => DictionaryScreen.open(context, query: word, source: 'dictionary_detail')),
         Expanded(
@@ -207,35 +227,23 @@ class DictResultSheet extends StatelessWidget {
                     child: Text(
                       context.uiText('Không tìm thấy "$word"'),
                       textAlign: TextAlign.center,
-                      style:
-                          TextStyle(color: Colors.grey[500], fontSize: 14),
+                      style: TextStyle(
+                        color: DictEntryPalette.dark.metaText,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
                   children: <Widget>[
-                    Text(
-                      headword,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
-                        height: 1.15,
-                      ),
+                    // DICT-002-EUDIC-PARITY: từ khoá hổ phách + phiên âm
+                    // trong hộp xám (ảnh Eudic 1 & 2). Màu đọc từ bảng vai.
+                    DictHeadword(
+                      headword: headword,
+                      phonetic: merged.ipa,
+                      palette: DictEntryPalette.dark,
                     ),
-                    if ((merged.ipa ?? '').trim().isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          merged.ipa!.trim(),
-                          style: TextStyle(
-                            color: Colors.grey[400],
-                            fontSize: 15,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ),
                     if (entryPoses.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -248,17 +256,19 @@ class DictResultSheet extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: AppColors.categoryGrammar
-                                      .withValues(alpha: 0.16),
+                                  color: DictEntryPalette.dark.posSurface,
                                   borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: DictEntryPalette.dark.posBorder,
+                                  ),
                                 ),
                                 child: Text(
                                   context.uiText(
                                     DictTextCleaner.posDisplaySource(pos) ??
                                         pos,
                                   ),
-                                  style: const TextStyle(
-                                    color: Color(0xFFCE93D8),
+                                  style: TextStyle(
+                                    color: DictEntryPalette.dark.posText,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -278,7 +288,9 @@ class DictResultSheet extends StatelessWidget {
                     DictDefinitionView(
                       groups: merged.groups,
                       compact: false,
-                      accentColor: const Color(0xFF64B5F6),
+                      palette: DictEntryPalette.dark,
+                      onSpeakExample: (sentence) =>
+                          _speakExample(context, sentence),
                     ),
                     if (!sourceFirst)
                       DictSourceEntries(
@@ -293,7 +305,9 @@ class DictResultSheet extends StatelessWidget {
                         child: Text(
                           context.uiText('Chưa có nội dung cho từ này'),
                           style: TextStyle(
-                              color: Colors.grey[500], fontSize: 13),
+                            color: DictEntryPalette.dark.metaText,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     if (sources.isNotEmpty)
@@ -302,7 +316,9 @@ class DictResultSheet extends StatelessWidget {
                         child: Text(
                           context.uiText('Nguồn: $sources'),
                           style: TextStyle(
-                              color: Colors.grey[600], fontSize: 11),
+                            color: DictEntryPalette.dark.metaText,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                   ],

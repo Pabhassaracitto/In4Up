@@ -16256,6 +16256,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'th': 'โหลดเข้าแท็บอ่านไม่ได้',
     'ja': '「読む」タブに読み込めません',
   },
+  'Không phát âm được câu này.': {
+    'en': 'Could not read this sentence aloud.',
+    'zh': '无法朗读这句话。',
+    'zh_TW': '無法朗讀這句話。',
+    'hi': 'यह वाक्य पढ़कर नहीं सुनाया जा सका।',
+    'si': 'මෙම වාක්‍යය ශබ්ද කළ නොහැක.',
+    'my': 'ဤစာကြောင်းကို အသံထွက်၍ မဖတ်နိုင်ပါ။',
+    'th': 'ไม่สามารถอ่านประโยคนี้เป็นเสียงได้',
+    'ja': 'この文を読み上げできませんでした。',
+  },
   'Không phát được VieNeu-TTS. Kiểm tra model, từ điển và mẫu giọng.': {
     'en': 'VieNeu-TTS could not play. Check the model, dictionary and voice sample.',
     'zh': 'VieNeu-TTS 无法播放。请检查模型、词典和声音样本。',
@@ -22665,6 +22675,16 @@ const Map<String, Map<String, String>> generatedPriorityNativePack = {
     'my': 'နမူနာဝါကျကို နားထောင်ပြီး ကိုယ်တိုင် လိုက်ပြောပါ။ အသံသွင်းခြင်းနှင့် အသံထွက် အမှတ်ပေးခြင်း မရသေးပါ။',
     'th': 'ฟังประโยคตัวอย่างแล้วพูดตามด้วยตัวเอง ยังไม่มีการบันทึกเสียงหรือให้คะแนนการออกเสียง',
     'ja': '例文を聞いて、自分で繰り返してください。録音と発音の採点はまだ利用できません。',
+  },
+  'Nghe câu ví dụ': {
+    'en': 'Play example sentence',
+    'zh': '播放例句',
+    'zh_TW': '播放例句',
+    'hi': 'उदाहरण वाक्य सुनें',
+    'si': 'උදාහරණ වාක්‍යය අහන්න',
+    'my': 'ဥပမာစာကြောင်းကို နားထောင်မည်',
+    'th': 'ฟังประโยคตัวอย่าง',
+    'ja': '例文を再生',
   },
   'Nghe kỹ nguồn rồi xác nhận bản dịch': {
     'en': 'Listen carefully to the source, then confirm the translation',

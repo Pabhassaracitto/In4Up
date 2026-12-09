@@ -4597,5 +4597,7 @@
   "Chưa nhận diện được. Kiểm tra model, mạng hoặc Play services; bạn vẫn có thể tự nhập.": "Recognition unavailable. Check model, network or Play services; manual entry still works.",
   "Dùng nhãn đồ vật offline": "Use offline object labels",
   "Model Android tùy chọn qua Google Play services. Không tự chuyển sang API.": "Optional Android model via Google Play services. No automatic API fallback.",
-  "Gợi ý đồ vật (tùy chọn)": "Suggest objects (optional)"
+  "Gợi ý đồ vật (tùy chọn)": "Suggest objects (optional)",
+  "Nghe câu ví dụ": "Play example sentence",
+  "Không phát âm được câu này.": "Could not read this sentence aloud."
 }

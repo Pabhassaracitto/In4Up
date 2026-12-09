@@ -584,6 +584,11 @@ jobs:
           path: tarbz2_stream_test.log
           if-no-files-found: ignore
 
+      # Isolated presentation widgets only: no dictionary DB, WebView or TTS plugin.
+      - name: "DICT-002 colour and block widget tests"
+        timeout-minutes: 3
+        run: flutter test test/dictionary/dict_eudic_parity_test.dart --reporter expanded
+
       # DICT-CLEAN-001 / WORD-INSIGHT-001: làm sạch nội dung từ điển (bỏ
       # CSS/script/entity, khử nghĩa trùng) + waterfall tra nghĩa/IPA
       # (mạng → MDX → offline). Bỏ qua nếu nhánh chưa có file.

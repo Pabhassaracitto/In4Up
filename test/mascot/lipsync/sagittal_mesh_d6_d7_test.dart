@@ -473,7 +473,15 @@ void main() {
 
     test('shouldRepaint đổi khi chỉ đổi ArticulatoryMeta (tʰ vs θ cùng rig)',
         () {
-      const rig = ArticulatoryRig7(jawOpen: 0.2, tongueTip: 0.6);
+      const rig = ArticulatoryRig7(
+        jawOpen: 0.2,
+        lipRound: 0.0,
+        lipSpread: 0.0,
+        lipPress: 0.0,
+        lipBite: 0.0,
+        tongueTip: 0.6,
+        tongueBack: 0.0,
+      );
       const a = SaraArticulatoryPainter(
         rig: rig,
         viseme: VisemeId.dd,
@@ -603,8 +611,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 30));
 
       expect(coord.currentPhonemeIndex, 2);
-      expect(find.text('kk · 3/3'), findsOneWidget);
-      expect(find.text('kk · 1/3'), findsNothing);
+      expect(find.text('KK · 3/3'), findsOneWidget);
+      expect(find.text('KK · 1/3'), findsNothing);
     });
 
     testWidgets('MascotAvatar size≥76 settle ≤~240 ms rồi pumpAndSettle hoàn tất',

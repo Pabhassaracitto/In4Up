@@ -20,6 +20,7 @@ import 'package:in4up_stt/stt_service_facade.dart';
 
 import '../../providers/player_provider.dart';
 import '../../core/language/app_ui_translations.dart';
+import '../../core/language/speech_brand_lexicon.dart';
 import '../tts/tts_service.dart';
 import 'mascot_controller.dart';
 import 'mascot_voice_loop.dart';
@@ -65,6 +66,7 @@ class MascotVoiceWiring {
   Timer? _silenceTimer;
   Timer? _maxTurnTimer;
   bool _duckedByVoice = false;
+  int _speakGen = 0;
 
   // ── Seam: mở mic hội thoại liên tục ──
   Future<bool> _startListening() async {
@@ -101,7 +103,10 @@ class MascotVoiceWiring {
       await _sttSubscription?.cancel();
       _sttSubscription = _stt.liveResultStream.listen(
         (result) {
-          final text = result.fullText.trim();
+          // ADR-0100 D2: ASR đôi khi nghe `In4Up` thành `IN4UV` / `in 4 u`.
+          final text = SpeechBrandLexicon.normalizeRecognizedBrand(
+            result.fullText.trim(),
+          );
           if (text.isEmpty) return;
           loop.onPartial(text);
           _scheduleTurnTimers();
@@ -133,7 +138,7 @@ class MascotVoiceWiring {
 
   // ── Seam: gửi vào não Sara, trả lời nói để phát ──
   Future<String?> _generateReply(String userText) async {
-    await _controller.send(userText);
+    await _controller.send(SpeechBrandLexicon.normalizeRecognizedBrand(userText));
     // MASCOT-008: lượt FAQ offline — đọc đáp án từ index nội bộ (send đã
     // reset per-turn nên không stale).
     final help = _controller.lastHelpAnswer;
@@ -154,28 +159,41 @@ class MascotVoiceWiring {
 
   // ── Seam: TTS + duck/restore playback học tập ──
   Future<void> _speak(String replyText) async {
-    final wasPlaying = _player.isPlaying;
-    if (wasPlaying) {
+    // ADR-0100 D5: `TtsService.speak()` trả về khi AudioPlayer MỚI BẮT ĐẦU phát.
+    // Phải chờ `awaitLineFinished()` (hoặc `_stopSpeaking` cắt sớm) mới unduck,
+    // và chỉ thế hệ nói mới nhất được trả nhạc nền (tránh lượt cũ bật nhạc đè
+    // lên lượt mới). Nếu lượt trước đã duck thì chuyển quyền restore cho lượt này.
+    final gen = ++_speakGen;
+    final shouldRestore = _duckedByVoice || _player.isPlaying;
+    if (_player.isPlaying) {
       await _player.pause(); // duck — không giọng đè lên bài học
-      _duckedByVoice = true;
     }
+    _duckedByVoice = shouldRestore;
     try {
-      await _tts.speak(replyText);
+      await _tts.speak(replyText, language: language);
+      await _tts.awaitLineFinished();
     } finally {
-      if (_duckedByVoice) {
-        _duckedByVoice = false;
-        try {
-          await _player.play(); // restore — kể cả khi bị nói đè
-        } catch (e) {
-          debugPrint('🎙️ MASCOT-005: restore playback lỗi $e');
-        }
+      if (gen == _speakGen) {
+        await _restoreDuckedPlayback();
       }
+    }
+  }
+
+  Future<void> _restoreDuckedPlayback() async {
+    if (!_duckedByVoice) return;
+    _duckedByVoice = false;
+    try {
+      await _player.play(); // restore — kể cả khi bị nói đè
+    } catch (e) {
+      debugPrint('🎙️ MASCOT-005: restore playback lỗi $e');
     }
   }
 
   // ── Seam: nói đè — dừng TTS ngay (epoch guard) ──
   Future<void> _stopSpeaking() async {
+    ++_speakGen;
     await _tts.stop();
+    await _restoreDuckedPlayback();
   }
 
   void _scheduleTurnTimers() {
@@ -206,5 +224,7 @@ class MascotVoiceWiring {
     }
     loop.dispose();
     _controller.detachVoiceLoop();
+    ++_speakGen;
+    await _restoreDuckedPlayback();
   }
 }

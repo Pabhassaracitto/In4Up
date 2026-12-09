@@ -88,5 +88,33 @@ class SpeechBrandLexicon {
 
   /// True if `In four Up` / `In bốn áp` (or `work list`) would change [text].
   static bool needsExpansion(String text) =>
-      containsBrand(text) || _worklistPattern.hasMatch(text);
+      text.isNotEmpty &&
+      (containsBrand(text) || _worklistPattern.hasMatch(text));
+
+  static final RegExp _viDiacritics = RegExp(
+    r'[ăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]',
+    caseSensitive: false,
+  );
+
+  static final RegExp _viTonelessCue = RegExp(
+    r'(?<![\p{L}])(?:va|nhung|khong|trong|tieng|nguoi|hoc|xin|chao|cam|ung dung)(?![\p{L}])',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// Heuristic VI detection used only when TTS locale is `auto`/empty.
+  static bool looksVietnamese(String text) =>
+      text.isNotEmpty &&
+      (_viDiacritics.hasMatch(text) || _viTonelessCue.hasMatch(text));
+
+  /// Locale-aware speech expansion for [TtsService.speechTextFor]:
+  /// explicit `vi*` → `In bốn áp`; other explicit locales → `In four Up`;
+  /// `auto`/empty → Vietnamese iff [looksVietnamese] says so.
+  static String expandForLocale(String text, {String? locale}) {
+    if (!needsExpansion(text)) return text;
+    final norm = (locale ?? '').trim().toLowerCase();
+    final vi = norm.startsWith('vi') ||
+        ((norm.isEmpty || norm == 'auto') && looksVietnamese(text));
+    return expandForSpeech(text, vietnamese: vi);
+  }
 }

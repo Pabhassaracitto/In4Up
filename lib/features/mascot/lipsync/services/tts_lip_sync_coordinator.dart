@@ -23,7 +23,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/language/speech_brand_lexicon.dart';
+import '../../../../core/language/speech_brand_lexicon.dart';
 import '../domain/articulatory_rig.dart';
 import '../domain/sara_expressive_rig.dart';
 import '../domain/viseme_event.dart';

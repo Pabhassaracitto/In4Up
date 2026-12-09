@@ -17,6 +17,7 @@ import '../domain/coarticulator.dart';
 import '../domain/viseme_event.dart';
 import 'bilingual_lip_sync_mapper.dart';
 import 'phoneme_viseme.dart';
+import 'phoneme_viseme_table.dart';
 import 'tts_lip_sync_capability.dart';
 
 /// Mốc từ cho Tầng B (word boundary).

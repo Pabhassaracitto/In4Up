@@ -18,9 +18,45 @@ class PhonemeAnalyzer {
 
   static bool get isInitialized => _initialized;
 
+  static const Map<String, String> _latin1Fold = {
+    'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a',
+    'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
+    'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
+    'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o',
+    'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
+    'ç': 'c', 'ñ': 'n', 'ý': 'y', 'ÿ': 'y',
+  };
+  static final RegExp _nonAscii = RegExp(r'[^\x00-\x7F]');
+  static final RegExp _edgeNonWord = RegExp(r"^[^a-z0-9']+|[^a-z0-9']+$");
+  static final RegExp _badInner = RegExp(r"[^a-z0-9']");
+
+  /// Chuẩn hóa MỘT từ cho G2P/CMU tiếng Anh (ADR-0100 D2):
+  ///   * Giữ dấu nháy nội từ (`don't`, `isn't`, `’` → `'`).
+  ///   * Gập dấu Latin-1 thường gặp (`café` → `cafe`, `naïve` → `naive`).
+  ///   * TUYỆT ĐỐI không xóa ký tự phi ASCII theo kiểu `RegExp(r'[^\w]')`
+  ///     (vốn biến `tạo→to`, `bài→bi`, `một→mt`): nếu sau khi gập vẫn còn ký tự
+  ///     phi ASCII (tiếng Việt có dấu / script khác) thì trả `''` để tầng song
+  ///     ngữ định tuyến đúng thay vì chấm/ghép âm tiếng Anh sai.
+  static String normalizeEnglishToken(String word) {
+    var lower = word.toLowerCase().replaceAll('’', "'").replaceAll('‘', "'");
+    if (_nonAscii.hasMatch(lower)) {
+      final buf = StringBuffer();
+      for (final ch in lower.split('')) {
+        buf.write(_latin1Fold[ch] ?? ch);
+      }
+      lower = buf.toString();
+      if (_nonAscii.hasMatch(lower)) return '';
+    }
+    final trimmed = lower
+        .replaceAll(_edgeNonWord, '')
+        .replaceAll(RegExp(r'(?<=[a-z])-(?=[a-z])'), '');
+    if (trimmed.isEmpty || _badInner.hasMatch(trimmed)) return '';
+    return trimmed;
+  }
+
   /// Lấy IPA cho BẤT KỲ từ tiếng Anh nào
   static PhonemeResult getPhonemes(String word) {
-    final cleanWord = word.toLowerCase().replaceAll(RegExp(r'[^\w]'), '');
+    final cleanWord = normalizeEnglishToken(word);
 
     if (cleanWord.isEmpty) {
       return PhonemeResult(
@@ -76,7 +112,7 @@ class PhonemeAnalyzer {
     final words = sentence.split(RegExp(r'\s+'));
     return words
         .where((w) => w.isNotEmpty)
-        .map((w) => getPhonemes(w.replaceAll(RegExp(r'[^\w]'), '')))
+        .map(getPhonemes)
         .where((r) => r.phonemes.isNotEmpty)
         .toList();
   }

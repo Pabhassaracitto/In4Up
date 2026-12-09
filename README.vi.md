@@ -10,9 +10,9 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **309** dòng; **155** xong, **119** đang làm, **30** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
-- **1116** file Dart; **468.134** dòng trong `lib/`; **568** file `*_test.dart`.
-- **124** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
-- **31** module nghiệp vụ; **661 file** trong features; **7.822** dòng native; 18 workflow.
+- **1121** file Dart; **472.919** dòng trong `lib/`; **571** file `*_test.dart`.
+- **125** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
+- **31** module nghiệp vụ; **665 file** trong features; **7.822** dòng native; 18 workflow.
 - Lộ trình: **119** thẻ đang làm; CI/review/QA theo từng thẻ.
 
 
@@ -87,9 +87,9 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Thẻ việc trên bảng | **309** dòng — ✅ **155** xong · 🔨 **119** đang làm · 📋 **30** đề xuất · 🚫 **5** nghẽn · ⏳ **100** chờ nghiệm thu máy |
 | Bản phát hành mới nhất | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 job nền tảng xanh** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | Phiên bản trong `pubspec.yaml` | `1.38.0+43` (`versionCode 43` ⇒ cài đè được lên 1.36.1 / 1.36.0 / 1.35.0) |
-| Quyết định kiến trúc | **124** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0098 |
+| Quyết định kiến trúc | **125** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Kế hoạch đã tiếp nhận | **61** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1116** file Dart · **468.134** dòng trong `lib/` · **568** file `*_test.dart` |
+| Quy mô mã nguồn | **1121** file Dart · **472.919** dòng trong `lib/` · **571** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (18 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release) |
@@ -438,7 +438,7 @@ flowchart TB
 | Đường dẫn | Chứa gì |
 |---|---|
 | `lib/screens/` | Vỏ app, năm tab, các chế độ Studio, tools, cài đặt — **646 file** |
-| `lib/features/` | **31** module nghiệp vụ độc lập — **649 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **31** module nghiệp vụ độc lập — **665 file** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Model tri thức MVA + sáu trục, kho ôn tập, điểm chú ý, grounding — **646 file** |
 | `lib/services/` | Lưu trữ, đồng bộ, giải IPA, thư viện audio, auto-TOC, loader văn bản, safe inset — **646 file** |
 | `lib/providers/` | Trạng thái player, text, từ vựng, waveform, focus — **646 file** |
@@ -449,8 +449,8 @@ flowchart TB
 | `third_party/` | Submodule `llama.cpp` và `audio.cpp` (CI checkout trước khi build native) |
 | `android/ ios/ windows/ linux/ web/` | Vỏ nền tảng, CMake native, flavors |
 | `assets/` | Icon, CMUdict, glossary, DB Tipiṭaka mẫu, thư mục thả model |
-| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **124** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
-| `test/`, `tool/`, `scripts/` | **568** file `*_test.dart`, công cụ i18n, script CI, importer |
+| `docs/` | Governance, Kanban (+ mục lục trạng thái tự sinh), **61** kế hoạch, **125** file ADR, skill agent, bàn giao, hướng dẫn người dùng |
+| `test/`, `tool/`, `scripts/` | **571** file `*_test.dart`, công cụ i18n, script CI, importer |
 
 ---
 

@@ -10,9 +10,9 @@ These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
 - Kanban: **309** rows; **155** done, **119** in flight, **30** proposed, **5** blocked (**100** cards await on-device acceptance).
-- **1116** Dart files; **468,134** lines in `lib/`; **568** `*_test.dart` files.
-- **124** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
-- **31** self-contained domain modules; **661 files** in features; **7,822** lines native; 18 workflows.
+- **1121** Dart files; **472,919** lines in `lib/`; **571** `*_test.dart` files.
+- **125** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
+- **31** self-contained domain modules; **665 files** in features; **7,822** lines native; 18 workflows.
 - Roadmap: **119** cards in flight; CI/review/device gates remain per card.
 
 
@@ -87,9 +87,9 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | Work cards on the board | **309** rows — ✅ **155** done · 🔨 **119** in flight · 📋 **30** proposed · 🚫 **5** blocked · ⏳ **100** awaiting device |
 | Latest release | **[1.37.0](https://github.com/Pabhassaracitto/In4Up/releases/tag/1.37.0)** — **5/5 platform jobs green** (Android · iOS · Windows · Linux · SHA256SUMS) |
 | App version in `pubspec.yaml` | `1.38.0+43` (`versionCode 43` ⇒ in-place update over 1.36.1 / 1.36.0 / 1.35.0) |
-| Architecture decisions | **124** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0098 |
+| Architecture decisions | **125** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Accepted plans | **61** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Code size | **1116** Dart files · **468,134** lines in `lib/` · **568** `*_test.dart` files |
+| Code size | **1121** Dart files · **472,919** lines in `lib/` · **571** `*_test.dart` files |
 | Hand-written native code | **7,822** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **656** message keys in `app_en.arb` |
 | CI oracles (18 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget) |
@@ -444,7 +444,7 @@ flowchart TB
 | Path | What lives there |
 |---|---|
 | `lib/screens/` | Shell, five tabs, Studio modes, tools, settings — **646 files** |
-| `lib/features/` | **31** self-contained domain modules — **649 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **31** self-contained domain modules — **665 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Knowledge MVA + six-axis models, review store, attention, grounding — **646 files** |
 | `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **646 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **646 files** |
@@ -455,8 +455,8 @@ flowchart TB
 | `third_party/` | Submodules `llama.cpp` and `audio.cpp` (checked out by CI before native builds) |
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
-| `docs/` | Governance, Kanban (+ self-generated status index), **61** plans, **124** ADR files, agent skills, handovers, user guide |
-| `test/`, `tool/`, `scripts/` | **568** `*_test.dart` files, i18n tooling, CI helpers, importers |
+| `docs/` | Governance, Kanban (+ self-generated status index), **61** plans, **125** ADR files, agent skills, handovers, user guide |
+| `test/`, `tool/`, `scripts/` | **571** `*_test.dart` files, i18n tooling, CI helpers, importers |
 
 ---
 

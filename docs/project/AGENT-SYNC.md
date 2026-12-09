@@ -37,7 +37,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 
 | Mã việc | Nhánh | Việc (1 mục tiêu) | Trạng thái | Commit đã push | CI | Chặn bởi |
 |---|---|---|---|---|---|---|
-| `TTS-001-VOICE-FOLDER` | *(chưa cấp)* | **VieNeu**: mẫu thu âm đọc sai + thư mục nhiều mẫu chỉ hiện 1 dòng + tối ưu UI đặt tên/tạo giọng/thêm mẫu | 🟡 **chờ nhận** — prompt: `docs/Bangiao/PROMPT-4-VIEC-2026-12-09.md` | — | — | mục Lỗi 2 cần owner quyết: 1 thư mục = 1 giọng hay nhiều giọng |
+| `TTS-001-VOICE-FOLDER` | *(chưa cấp)* | **VieNeu**: mẫu thu âm đọc sai + thư mục nhiều mẫu chỉ hiện 1 dòng + tối ưu UI đặt tên/tạo giọng/thêm mẫu | 🟠 **ĐÃ CÓ QUYẾT ĐỊNH — đọc mục "OWNER ĐÃ QUYẾT" trong prompt rồi làm, KHÔNG hỏi lại** — prompt: `docs/Bangiao/PROMPT-4-VIEC-2026-12-09.md` | — | — | mục Lỗi 2 cần owner quyết: 1 thư mục = 1 giọng hay nhiều giọng |
 | `AI-001-CHAT-DEPTH` | *(chưa cấp)* | **Chat AI**: 3 chế độ trả lời (ngắn/cân bằng/chuyên sâu) + chuyển MODEL trong cùng API trước khi chuyển API | 🟡 **chờ nhận** — prompt cùng file | — | — | cần owner chọn mặc định chế độ + có cần "Hỏi tôi" khi chuyển |
 | `WEB-001-RECENT-SITES` | *(chưa cấp)* | **Web**: lịch sử web gần đây + chọn web đang mở để thêm vào thư mục có sẵn hoặc tạo thư mục mới | 🟡 **chờ nhận** — prompt cùng file | — | — | — |
 | `DICT-002-EUDIC-PARITY` | *(chưa cấp)* | **Từ điển**: đối chiếu màu + bố cục với bản gốc trong Eudic (2 ảnh owner gửi) | 🟡 **chờ nhận** — prompt cùng file | — | — | nền đen của Eudic là theme hệ thống, KHÔNG phải yêu cầu |

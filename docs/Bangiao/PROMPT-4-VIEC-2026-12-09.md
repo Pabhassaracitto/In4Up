@@ -89,9 +89,59 @@ gộp **TOÀN BỘ** file `.wav` trong thư mục (đệ quy) vào **MỘT** vù
 đó. Rồi `_loadClonedVoices` (`voice_clone_section.dart:216-253`) chỉ đếm số file
 trong `samples/` — nên danh sách giọng chỉ có 1 dòng dù thư mục có nhiều giọng.
 
-**Cần owner quyết định — hỏi trong PR, đừng tự chọn:** một thư mục nhiều mẫu là
-**một giọng** (nhiều mẫu của cùng người nói) hay **nhiều giọng** (mỗi thư mục
-con là một người nói khác)? Ghi rõ cả hai cách bạn đã cân nhắc.
+### OWNER ĐÃ QUYẾT (2026-08-21) — làm đúng thế này, không hỏi lại
+
+**Mô hình đúng: 1 GIỌNG = 1 THƯ MỤC. Thư mục = nhiều mẫu của CÙNG MỘT người nói.**
+Thư mục nhiều giọng khác nhau là **SAI** — native chỉ tạo được **một** bộ ref
+codes cho cả thư mục (`vieneu_tts_clone_voice` sắp xếp theo tên rồi **GHÉP** mọi
+file `.wav` thành một buffer tham chiếu duy nhất), nên hai người nói bị trộn vào
+một giọng ⇒ đúng hiện tượng "giọng vừa kỳ" owner nghe thấy.
+
+**Bằng số đã đo trong repo (dùng, đừng đo lại):**
+
+| Sự thật | Chỗ đo |
+|---|---|
+| Trần tham chiếu **8,0 giây**; mẫu dài hơn bị **cắt cụt** ở giây thứ 8 | `native/tts_vieneu/vieneu_tts.cpp:568` `kMaxReferenceSeconds`, cắt ở `:1076-1082` |
+| Chỉ lấy các file **cùng sample rate** với file đầu tiên; file rate khác **bị bỏ** (ghi vào lỗi nhưng chỉ khi tổng rỗng) | `vieneu_tts.cpp:1058-1074` |
+| **Không có** bất kỳ bước cắt khoảng lặng / chuẩn hoá biên độ / kiểm độ dài nào | grep `silence\|trim\|rms\|normal` trong `vieneu_tts.cpp` = 0 |
+| Đường thu âm trong app ghi **16 kHz mono** | `voice_clone_section.dart:277-282` `RecordConfig` |
+| Nút thu cho ghi **tối đa 60 giây** nhưng chỉ 8 giây đầu được dùng | `voice_clone_section.dart:40` `_maxSampleSeconds` |
+| `.wav` là đuôi duy nhất được nhận | `vieneu_tts_paths.dart` `vieneuSupportedSampleExtensions` |
+
+**Hệ quả phải sửa (đây là gốc của "vừa kỳ, vừa lâu, nhiều khoảng trống"):**
+im lặng 2 s đầu + ghi 60 s ⇒ model chỉ nghe được 6 s nói, phần còn lại là tạp âm
+và lặng. Chính vì thế **luật mới**: xử lý mẫu TRƯỚC khi gộp.
+
+**Luật nhận/ghép mẫu (áp cho CẢ đường thu âm và đường import):**
+
+1. **Phát hiện nhiều người nói.** Nếu thư mục có ≥2 file mà **không** phải cùng
+   một người (đo bằng cách so embedding/độ tương đồng giọng, hoặc đơn giản hơn:
+   đo độ lệch cao độ trung bình + năng lượng), **KHÔNG** ghép. Hiện
+   `Thư mục "A" có nhiều giọng khác nhau — chọn 1 người nói` và để người dùng
+   chọn. Thà từ chối còn hơn tạo ra một giọng lai.
+2. **Cắt khoảng lặng** ở đầu/cuối **từng file** (ngưỡng đề xuất −45 dBFS, cửa sổ
+   20 ms, giữ 100 ms đệm hai đầu — chỉnh được, ghi số vào PR).
+3. **Ghép tới đúng 8,0 s**, ưu tiên **đoạn có tiếng nói liên tục**, không ưu tiên
+   file đầu theo bảng chữ cái. Không bao giờ để im lặng chiếm chỗ của tiếng nói.
+4. **Chuẩn hoá đỉnh** về −3 dBFS sau khi ghép, **một lần**, trên toàn buffer.
+5. **Mẫu lý tưởng: 1 file WAV, 16 kHz, mono, 6–10 giây, một hơi nói liền.** Với
+   mục tiêu đó **một file là đủ** — nhiều file cùng người chỉ có ích khi mỗi file
+   ngắn hơn 6 s (ghép lại cho đủ) hoặc khi muốn giọng ổn định hơn. **Không bắt
+   người dùng đưa nhiều file.**
+6. **Chặn ở UI, không để native báo lỗi:** file < 2 s ⇒ cảnh báo "mẫu quá ngắn";
+   file rate ≠ 16 kHz ⇒ vẫn nhận nhưng nói rõ "sẽ được chuyển về 16 kHz"; file
+   không phải `.wav` ⇒ từ chối ngay khi chọn.
+
+**Màn hình phải đổi theo (bỏ mô hình "một thư mục = một giọng"):**
+
+- `Chọn thư mục` ⇒ quét thư mục con; **mỗi thư mục con = một giọng**, tên thư mục
+  con = tên giọng; thư mục gốc chứa `.wav` trực tiếp = một giọng, lấy tên thư mục
+  gốc. Hiện bảng xem trước `tên giọng | số mẫu | tổng giây dùng được | cảnh báo`
+  để người dùng **xác nhận một lần** rồi mới tạo hàng loạt.
+- `Chọn nhiều file` ⇒ **một** giọng (nhiều mẫu cùng người), đúng luật trên.
+- Mỗi giọng tạo xong là **một dòng riêng** — hết hiện tượng "nhiều giọng chỉ ra
+  1 dòng". Tạo hàng loạt phải chạy **tuần tự**, báo tiến độ `2/5`, lỗi một giọng
+  không làm hỏng các giọng còn lại.
 
 ## Lỗi 3 — thiết kế chỗ đặt tên / tạo giọng / thêm mẫu: owner yêu cầu "nếu chưa tối ưu thì làm"
 

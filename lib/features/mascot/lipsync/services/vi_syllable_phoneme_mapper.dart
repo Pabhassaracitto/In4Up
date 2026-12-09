@@ -365,6 +365,16 @@ class ViSyllablePhonemeMapper {
             vowelLength: VowelLength.short, glide: true, voiced: true),
       );
       rest = rest.substring(1);
+    } else if (rest.length >= 3 &&
+        rest.startsWith('uy') &&
+        'êea'.contains(rest[2])) {
+      // uyê / uyết / tuyết / khuya: [w] + (iê / ia), KHÔNG tách ngược thành
+      // `u → i → ê` như khi bóc offglide từ phải sang trái (ADR-0100 D3).
+      prefix.add(
+        _pv(VisemeId.ou, 'w', 'u',
+            vowelLength: VowelLength.short, glide: true, voiced: true),
+      );
+      rest = rest.substring(1);
     }
 
     // Tách offglide từ phải sang trái (tối đa 3 bước: vd ươ+i, iê+u, o+a+i).
@@ -374,12 +384,20 @@ class ViSyllablePhonemeMapper {
       final prev = rest[rest.length - 2];
       final two = '$prev$last';
 
-      if (two == 'iê' || two == 'yê') {
+      if (two == 'iê' || two == 'yê' || two == 'ie' || two == 'ye') {
+        // `ie/ye` phủ cả cách gõ không dấu (`tieng`, `bien`, `quyen`) ở chế độ
+        // mở rộng; chế độ mặc định V6 Q9 không đi qua hàm này nên giữ nguyên.
+        final isClose = two == 'iê' || two == 'yê';
         rest = rest.substring(0, rest.length - 1);
-        suffix.insert(0, _singleVowel('ê', source: two, glide: true));
+        suffix.insert(
+          0,
+          _singleVowel(isClose ? 'ê' : 'e', source: two, glide: true),
+        );
         continue;
       }
-      if (two == 'uô') {
+      if (two == 'uô' || (two == 'uo' && rest.length == 2)) {
+        // `uo` đứng cuối hạt nhân = cách gõ không dấu của `uô` (kể cả `uong`,
+        // `buoc`, `tuoi` sau khi đã tách coda / offglide `-i`).
         rest = rest.substring(0, rest.length - 1);
         suffix.insert(0, _singleVowel('ô', source: two, glide: true));
         continue;

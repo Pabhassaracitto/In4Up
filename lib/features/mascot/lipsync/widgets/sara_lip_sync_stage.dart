@@ -23,6 +23,7 @@ import '../services/phoneme_viseme.dart';
 import '../services/tts_lip_sync_coordinator.dart';
 import 'phoneme_scrubber.dart';
 import 'sara_articulatory_painter.dart';
+import 'sara_idle_blink_driver.dart';
 
 /// Sân khấu khẩu hình & cử chỉ Sara (dùng trong Streamer Cam, Chat, Practice, Slot).
 class SaraLipSyncStage extends StatefulWidget {
@@ -92,6 +93,7 @@ class SaraLipSyncStage extends StatefulWidget {
 class SaraLipSyncStageState extends State<SaraLipSyncStage>
     with SingleTickerProviderStateMixin {
   static const Duration _kFrameStep = Duration(milliseconds: 8); // 60–120 FPS VSync
+  static const int _kMaxSettleMs = 220;
 
   late SaraArticulatoryMode _mode = widget.initialMode;
   ArticulatoryRig7 _displayRig = ArticulatoryRig7.sil;
@@ -99,9 +101,16 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
   Ticker? _ticker;
   Duration? _lastTick;
   int? _scrubIndex;
+  int _settleMs = 0;
+  bool _idleBlinkActive = false;
+  bool _depsReady = false;
+  late final SaraIdleBlinkDriver _idleBlink;
 
   @visibleForTesting
   bool get debugHasActiveTicker => _ticker?.isActive ?? false;
+
+  @visibleForTesting
+  SaraIdleBlinkDriver get debugIdleBlinkDriver => _idleBlink;
 
   TtsLipSyncCoordinator get _coord =>
       widget.coordinator ?? TtsLipSyncCoordinator.instance;
@@ -111,12 +120,27 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
   bool get _isLiveSpeaking =>
       _coord.isActive && !_coord.isPaused && _scrubIndex == null;
 
+  bool get _isPausedHold =>
+      _coord.isActive && _coord.isPaused && _scrubIndex == null;
+
   @override
   void initState() {
     super.initState();
+    _idleBlink = SaraIdleBlinkDriver(
+      onStartPulse: _startIdleBlinkPulse,
+      onCancelPulse: _cancelIdleBlinkPulse,
+    );
+    _idleBlink.attach();
     _coord.addListener(_onStateChanged);
     _settings.addListener(_onStateChanged);
     _syncTicker();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _depsReady = true;
+    _syncIdleBlink();
   }
 
   @override
@@ -143,6 +167,7 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
   void dispose() {
     _coord.removeListener(_onStateChanged);
     _settings.removeListener(_onStateChanged);
+    _idleBlink.dispose();
     _disposeTicker();
     super.dispose();
   }
@@ -160,12 +185,33 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
     final list = _effectivePhonemes();
     if (_scrubIndex != null && list.isNotEmpty) {
       final idx = _scrubIndex!.clamp(0, list.length - 1);
-      return rigForViseme(list[idx].viseme);
+      final p = list[idx];
+      return rigForArticulation(p.viseme, p.meta);
     }
-    if (_coord.isActive && !_coord.isPaused) {
+    // ADR-0100 D5: khi tạm dừng, giữ nguyên rig đã chốt tại thởi điểm pause.
+    if (_coord.isActive) {
       return _coord.targetRig;
     }
     return ArticulatoryRig7.sil;
+  }
+
+  (VisemeId?, ArticulatoryMeta?) _currentArticulation() {
+    final list = _effectivePhonemes();
+    if (_scrubIndex != null && list.isNotEmpty) {
+      final p = list[_scrubIndex!.clamp(0, list.length - 1)];
+      return (p.viseme, p.meta);
+    }
+    if (_coord.isActive) {
+      final ev = _coord.currentEvent;
+      if (ev.viseme == VisemeId.sil) return (VisemeId.sil, null);
+      final idx = _coord.currentPhonemeIndex;
+      final coordList = _coord.phonemes;
+      if (idx != null && idx >= 0 && idx < coordList.length) {
+        return (ev.viseme, coordList[idx].meta ?? ev.meta);
+      }
+      return (ev.viseme, ev.meta);
+    }
+    return (null, null);
   }
 
   List<PhonemeViseme> _effectivePhonemes() {
@@ -174,31 +220,75 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
     return _coord.phonemes;
   }
 
-  bool _isCloseTo(ArticulatoryRig7 a, ArticulatoryRig7 b) {
-    const eps = 0.015;
-    return (a.jawOpen - b.jawOpen).abs() < eps &&
-        (a.lipRound - b.lipRound).abs() < eps &&
-        (a.lipSpread - b.lipSpread).abs() < eps &&
-        (a.lipPress - b.lipPress).abs() < eps &&
-        (a.lipBite - b.lipBite).abs() < eps &&
-        (a.tongueTip - b.tongueTip).abs() < eps &&
-        (a.tongueBack - b.tongueBack).abs() < eps;
+  bool get _canIdleBlink {
+    if (!_depsReady || widget.size < 76.0 || _mode != SaraArticulatoryMode.front) {
+      return false;
+    }
+    if (!_settings.shouldShow(widget.surface) || widget.busy) return false;
+    if (_coord.isActive || widget.listening || _scrubIndex != null) return false;
+    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil)) return false;
+    if (!_displayPose.isRest) return false;
+    return !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+  }
+
+  void _syncIdleBlink() {
+    if (!_depsReady || !mounted) return;
+    _idleBlink.sync(_canIdleBlink);
+  }
+
+  void _startIdleBlinkPulse() {
+    if (!mounted || !_canIdleBlink) {
+      _idleBlink.completePulse();
+      return;
+    }
+    _idleBlinkActive = true;
+    _ensureTickerRunning();
+    setState(() {});
+  }
+
+  void _cancelIdleBlinkPulse() {
+    _idleBlinkActive = false;
+    if (!_isLiveSpeaking && !widget.listening) {
+      _displayPose = SaraExpressivePose.rest;
+    }
   }
 
   void _syncTicker() {
     if (!_settings.shouldShow(widget.surface)) {
+      _idleBlink.sync(false);
       _stopTickerAndReset();
       return;
     }
+    if (_idleBlinkActive) {
+      _ensureTickerRunning();
+      return;
+    }
     final target = _desiredRig();
-    final needsAnimation = _isLiveSpeaking ||
-        widget.listening ||
-        !_isCloseTo(_displayRig, target);
-
-    if (needsAnimation) {
+    final live = _isLiveSpeaking || widget.listening;
+    if (live) {
+      _settleMs = 0;
+      _idleBlink.sync(false);
+      _ensureTickerRunning();
+      return;
+    }
+    if (_isPausedHold || _scrubIndex != null) {
+      _idleBlink.sync(false);
+      if (!isArticulatoryRigClose(_displayRig, target) &&
+          _settleMs < _kMaxSettleMs) {
+        _ensureTickerRunning();
+      } else {
+        _stopTickerKeepRig(target);
+      }
+      return;
+    }
+    // Kết thúc câu: settle có GIỚI HẠN ≤220 ms về `sil`, rồi dừng hẳn Ticker.
+    if (!isArticulatoryRigClose(_displayRig, target) &&
+        _settleMs < _kMaxSettleMs) {
+      _idleBlink.sync(false);
       _ensureTickerRunning();
     } else {
       _stopTickerKeepRig(target);
+      _syncIdleBlink();
     }
   }
 
@@ -216,6 +306,7 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
     }
     _displayRig = snapped;
     _displayPose = SaraExpressivePose.rest;
+    _settleMs = 0;
   }
 
   void _stopTickerAndReset() {
@@ -224,6 +315,7 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
     }
     _displayRig = ArticulatoryRig7.sil;
     _displayPose = SaraExpressivePose.rest;
+    _settleMs = 0;
   }
 
   void _disposeTicker() {
@@ -240,15 +332,47 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
         : (elapsed - _lastTick!).inMicroseconds / 1000000.0;
     _lastTick = elapsed;
 
+    if (_idleBlinkActive) {
+      final ms = elapsed.inMilliseconds;
+      if (!_settings.shouldShow(widget.surface) ||
+          _coord.isActive ||
+          widget.listening ||
+          _scrubIndex != null) {
+        _idleBlink.sync(false);
+        _idleBlinkActive = false;
+        _syncTicker();
+        return;
+      }
+      final pulse = SaraExpressivePose.idleBlinkPulse(ms, offsetMs: 0);
+      _displayPose = SaraExpressivePose.rest.copyWith(blinkAmount: pulse);
+      if (ms >= SaraExpressivePose.idleBlinkDurationMs ||
+          (ms > 170 && pulse <= 0.0)) {
+        _displayPose = SaraExpressivePose.rest;
+        _idleBlinkActive = false;
+        _ticker?.stop();
+        _idleBlink.completePulse();
+      }
+      if (mounted) setState(() {});
+      return;
+    }
+
     final target = _desiredRig();
     final liveActive = _isLiveSpeaking || widget.listening;
 
-    if (!liveActive && _isCloseTo(_displayRig, target)) {
-      _displayRig = target;
-      _displayPose = SaraExpressivePose.rest;
-      _ticker?.stop();
-      if (mounted) setState(() {});
-      return;
+    if (!liveActive) {
+      _settleMs += (dtSec * 1000.0).round();
+      if (isArticulatoryRigClose(_displayRig, target) ||
+          _settleMs >= _kMaxSettleMs) {
+        _displayRig = target;
+        _displayPose = SaraExpressivePose.rest;
+        _settleMs = 0;
+        _ticker?.stop();
+        if (mounted) setState(() {});
+        _syncIdleBlink();
+        return;
+      }
+    } else {
+      _settleMs = 0;
     }
 
     _displayRig = smoothArticulatoryRigDt(_displayRig, target, dtSec);
@@ -264,6 +388,7 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
       rig: _displayRig,
       elapsedMs: elapsed.inMilliseconds,
       voiceAmplitude: widget.voiceAmplitude,
+      stressLevel: _isLiveSpeaking ? _coord.currentStressLevel : 0.0,
     );
 
     if (mounted) setState(() {});
@@ -275,6 +400,7 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
           ? SaraArticulatoryMode.sagittal
           : SaraArticulatoryMode.front;
     });
+    _syncIdleBlink();
   }
 
   /// Cho phép nút điều khiển ngoài (như HUD Streamer Cam) lật góc nhìn X-Ray.
@@ -290,6 +416,7 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
 
     final showGestures = widget.showCompanionGestures ?? (widget.size >= 76.0);
 
+    final art = _currentArticulation();
     final view = SaraArticulatoryView(
       rig: _displayRig,
       mode: _mode,
@@ -299,6 +426,8 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
       borderRadius: widget.borderRadius,
       pose: _displayPose,
       showCompanionGestures: showGestures,
+      viseme: art.$1,
+      articulation: art.$2,
     );
 
     final hasTouchHandler =
@@ -346,8 +475,12 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
           onChanged: (next) {
             setState(() {
               _scrubIndex = next;
-              _displayRig = rigForViseme(phonemes[next].viseme);
+              _displayRig = rigForArticulation(
+                phonemes[next].viseme,
+                phonemes[next].meta,
+              );
               _displayPose = SaraExpressivePose.rest;
+              _settleMs = 0;
             });
             _syncTicker();
           },
@@ -358,6 +491,13 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
 
   int _activePhonemeIndex(List<PhonemeViseme> phonemes) {
     if (phonemes.isEmpty) return 0;
+    // ADR-0100 D5: dùng chỉ số âm vị CHÍNH XÁC (hai âm cùng viseme như /k…k/
+    // hoặc /p…p/ không bao giờ bị nhảy ngược về lần xuất hiện đầu tiên).
+    if (widget.staticPhonemes == null && _coord.isActive) {
+      final exact = _coord.currentPhonemeIndex;
+      if (exact == null) return 0;
+      return exact.clamp(0, phonemes.length - 1);
+    }
     final ev = _coord.currentEvent;
     if (ev.viseme == VisemeId.sil) return 0;
     final idx = phonemes.indexWhere((p) => p.viseme == ev.viseme);

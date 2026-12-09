@@ -86,14 +86,19 @@ material.IconButton _sourceButton(WidgetTester tester, String id) {
 }
 
 Future<void> _scrollToTop(WidgetTester tester) async {
-  for (var i = 0; i < 15; i++) {
-    await tester.drag(
-      find.byKey(_listKey),
-      const material.Offset(0, 900),
-      warnIfMissed: false,
-    );
-    await tester.pump(const Duration(milliseconds: 40));
-  }
+  // KHÔNG lặp `tester.drag(list, Offset(0, +900))`: khi ListView đã chạm đỉnh
+  // (pixels == 0), các cú kéo XUỐNG tiếp theo bị `showModalBottomSheet`
+  // (`enableDrag: true`) nhận thành cử chỉ đóng sheet ⇒ pop route, lần drag sau
+  // báo `Found 0 widgets with key ai-model-options-sheet` (run 48219573798).
+  // `ListView(controller: controller)` nối với DraggableScrollableSheet nên
+  // `jumpTo(0)` về đúng đầu danh sách mà không tạo cử chỉ đóng modal.
+  final scrollable = find.descendant(
+    of: find.byKey(_listKey),
+    matching: find.byType(material.Scrollable),
+  );
+  expect(scrollable, findsOneWidget);
+  tester.state<material.ScrollableState>(scrollable).position.jumpTo(0);
+  await tester.pump();
   await tester.pumpAndSettle();
 }
 

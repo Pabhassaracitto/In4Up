@@ -29,8 +29,15 @@ enum LipSyncTokenLang { english, vietnamese }
 
 /// Một từ / âm tiết hiển thị kèm âm vị & ngữ cảnh mệnh đề của nó.
 class MappedWordToken {
-  /// Bề mặt gốc để hiển thị trên UI (`In4Up`, `worklist,`, `tạo`).
+  /// Bề mặt từ gốc (bỏ dấu câu bao quanh) để hiển thị trên UI (`In4Up`, `worklist`).
   final String displayWord;
+
+  /// Offset ký tự của từ trong văn bản gốc (cho `setProgressHandler`).
+  final int charStart;
+  final int charEnd;
+
+  /// Chỉ số âm vị đầu tiên của từ trong `BilingualMappingResult.phonemes`.
+  final int phonemeStart;
 
   /// Lõi chữ đã bỏ dấu câu bao quanh (`in4up`, `worklist`, `tạo`).
   final String cleanWord;
@@ -58,6 +65,9 @@ class MappedWordToken {
     required this.cleanWord,
     required this.lang,
     required this.phonemes,
+    this.charStart = -1,
+    this.charEnd = -1,
+    this.phonemeStart = -1,
     this.trailingPunct = '',
     this.newlineAfter = false,
     this.languageSwitchBefore = false,
@@ -98,7 +108,7 @@ class BilingualLipSyncMapper {
   /// Vietnamese function words (toneless comparison).
   static const Set<String> viFunctionWordsToneless = {
     'va', 'hoac', 'nhung', 'ma', 'thi', 'cua', 'la', 'o', 'trong', 'ngoai',
-    'voi', 'mot', 'cac', 'nhung', 'duoc', 'da', 'dang', 'se', 'bi', 'cho',
+    'voi', 'mot', 'cac', 'duoc', 'da', 'dang', 'se', 'bi', 'cho',
     've', 'tu', 'theo', 'nhu', 'cung', 'de', 'khi', 'neu', 'vi', 'nen', 'hay',
     'con', 'den', 'len', 'xuong', 'ra', 'vao', 'lai', 'di', 'the', 'nay', 'do',
     'ay', 'kia', 'nao', 'gi', 'ai', 'bao', 'rat', 'hon', 'nhat', 'qua',
@@ -156,18 +166,32 @@ class BilingualLipSyncMapper {
 
     // If caller supplies the already-expanded TTS speech copy (e.g. containing
     // `In four Up` or `In bốn áp`), use its brand language per brand occurrence.
-    final spoken = speechText ?? '';
-    final spokenHasViBrand = spoken.contains(SpeechBrandLexicon.brandSpokenVi);
-    final spokenHasEnBrand = spoken.contains(SpeechBrandLexicon.brandSpokenEn);
+    final spokenBrandLangs = <LipSyncTokenLang>[];
+    if (speechText != null && speechText.isNotEmpty) {
+      for (final m in RegExp(
+        r'In\s+four\s+Up|In\s+bốn\s+áp',
+        caseSensitive: false,
+      ).allMatches(speechText)) {
+        final g = (m.group(0) ?? '').toLowerCase();
+        spokenBrandLangs.add(g.contains('four')
+            ? LipSyncTokenLang.english
+            : LipSyncTokenLang.vietnamese);
+      }
+    }
+    var brandOrdinal = 0;
 
     final dominant = detectDominantLocale(trimmed, hintLocale: hintLocale);
     final hintIsVi = dominant == 'vi-VN';
 
-    final rawTokens = trimmed.split(RegExp(r'(\s+)')).where((s) => s.isNotEmpty);
+    // NOTE: Dart `String.split` discards captured delimiters, so iterate
+    // `allMatches` over the ORIGINAL `text` to retain whitespace/newlines and
+    // exact character offsets for `FlutterTts.setProgressHandler`.
     final raws = <_RawToken>[];
     var pendingNewline = false;
     var lastSigIdx = -1;
-    for (final chunk in rawTokens) {
+    for (final match in RegExp(r'\s+|\S+').allMatches(text)) {
+      final chunk = match.group(0) ?? '';
+      if (chunk.isEmpty) continue;
       if (chunk.trim().isEmpty) {
         if (chunk.contains('\n')) {
           pendingNewline = true;
@@ -188,9 +212,13 @@ class BilingualLipSyncMapper {
         pendingNewline = false;
         continue;
       }
+      final coreIdx = chunk.indexOf(core);
       raws.add(_RawToken(
         surface: chunk,
         core: core,
+        charStart: match.start + (coreIdx >= 0 ? coreIdx : 0),
+        charEnd: match.start +
+            (coreIdx >= 0 ? coreIdx + core.length : chunk.length),
         trailingPunct: trail,
         newlineAfter: false,
       ));
@@ -245,10 +273,9 @@ class BilingualLipSyncMapper {
       final lower = t.core.toLowerCase();
       final LipSyncTokenLang lang;
       if (t.isBrand) {
-        if (spokenHasViBrand && !spokenHasEnBrand) {
-          lang = LipSyncTokenLang.vietnamese;
-        } else if (spokenHasEnBrand && !spokenHasViBrand) {
-          lang = LipSyncTokenLang.english;
+        final ord = brandOrdinal++;
+        if (ord < spokenBrandLangs.length) {
+          lang = spokenBrandLangs[ord];
         } else {
           lang = _resolveByClause(raws, i, hintIsVi: hintIsVi);
         }
@@ -286,8 +313,11 @@ class BilingualLipSyncMapper {
       final stressedPvs = _applyWordStress(pvs, stress, lang);
       final switched = prevEmittedLang != null && prevEmittedLang != lang;
       words.add(MappedWordToken(
-        displayWord: t.surface,
+        displayWord: t.core,
         cleanWord: t.core,
+        charStart: t.charStart,
+        charEnd: t.charEnd,
+        phonemeStart: flat.length,
         lang: lang,
         phonemes: stressedPvs,
         trailingPunct: t.trailingPunct,
@@ -523,6 +553,8 @@ enum _Certainty { vi, en, ambiguous, neutral }
 class _RawToken {
   final String surface;
   final String core;
+  final int charStart;
+  final int charEnd;
   String trailingPunct;
   bool newlineAfter;
   bool validVi = false;
@@ -535,6 +567,8 @@ class _RawToken {
   _RawToken({
     required this.surface,
     required this.core,
+    required this.charStart,
+    required this.charEnd,
     required this.trailingPunct,
     required this.newlineAfter,
   });

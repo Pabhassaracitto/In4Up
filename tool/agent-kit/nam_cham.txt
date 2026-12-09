@@ -1,0 +1,44 @@
+# nam_cham.txt — danh sách file "nam châm" (chỉ cổng được ghi)
+#
+# Định dạng:  <LUẬT>|<mẫu đường dẫn (fnmatch)>|<lý do>
+#
+#   CAM  = KHÔNG ai được sửa, trừ nhánh cổng. Sửa là đỏ, không thương lượng.
+#   THEM = chỉ được THÊM dòng mới; xoá/sửa dòng cũ là đỏ.
+#
+# Vì sao có tệp này: owner ra luật "chỉ cổng được ghi README/KANBAN/AGENT-SYNC"
+# từ lâu, nhưng luật đó chỉ là một câu trong tài liệu — không có gì đỏ được.
+# Đúng nguyên tắc của dự án: một luật chỉ tính là CƯỠNG CHẾ khi có cổng CI có thể
+# chuyển ĐỎ. Tệp này là đầu vào của cổng đó (tool/nam_cham_guard.py).
+#
+# Thêm dòng vào đây = thêm một luật thật. Đừng thêm cho vui: mỗi dòng là một chỗ
+# có thể chặn oan một agent đang làm đúng.
+
+# ── 1. Số liệu và luật chung: chỉ cổng ghi, sau khi ĐO LẠI ───────────────────
+CAM|README.md|chứa số liệu đo (module/file/dòng/ADR/card) — chỉ cổng ghi sau khi đo lại
+CAM|README.vi.md|như trên, bản tiếng Việt — sửa lệch một bên là sai cả hai
+CAM|AGENTS.md|luật chung cho mọi agent
+CAM|docs/GOVERNANCE.md|luật ghi / luật lịch sử
+CAM|pubspec.yaml|version + build number: chỉ cổng bump (cổng G4)
+
+# ── 2. CI dùng chung ─────────────────────────────────────────────────────────
+CAM|.github/workflows/*|sửa workflow là sửa cổng của MỌI agent; một agent tự nới cổng là mất cổng
+
+# ── 3. Chính các cổng — dòng quan trọng nhất trong tệp này ───────────────────
+# Nếu không có mục này thì cả tệp này vô nghĩa: agent chỉ cần sửa
+# ma_viec_guard.py cho luôn exit 0 là mọi cổng khác thành đồ trang trí.
+CAM|tool/*.py|chính các cổng — sửa được là vô hiệu hoá cổng
+CAM|tool/nam_cham.txt|danh sách này — tự nới luật là tự cho phép mình
+CAM|tool/agent-kit/*|bản sao dùng chung cho dự án khác; lệch bản thật là gieo cổng hỏng sang dự án khác
+
+# ── 4. Bảng việc: trạng thái chỉ cổng sửa ────────────────────────────────────
+# Agent con KHÔNG đổi trạng thái thẻ. Agent khai việc của mình bằng một DÒNG mới
+# trong AGENT-SYNC; cổng đổi thẻ KANBAN khi land. Lý do: 10 agent cùng sửa cột
+# trạng thái = 10 xung đột, và tranh chấp "ai đang làm" không thể phân xử bằng
+# cách ai push sau cùng thắng.
+CAM|docs/project/KANBAN.md|trạng thái thẻ — cổng sửa khi land (agent khai ở AGENT-SYNC)
+
+# ── 5. Chỉ được THÊM, không được sửa/xoá dòng cũ ─────────────────────────────
+THEM|docs/project/AGENT-SYNC.md|mỗi agent THÊM dòng của mình; sửa/xoá dòng người khác là cướp việc
+THEM|docs/project/PLAN.md|kế hoạch chỉ thêm mục, không viết lại mục cũ
+THEM|docs/adr/*|ADR là append-only: chỉ thêm ADR mới
+THEM|docs/skills/*|skill chỉ thêm/sửa trong skill của chính việc mình, không viết lại skill người khác

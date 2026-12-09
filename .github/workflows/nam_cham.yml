@@ -1,0 +1,51 @@
+name: Nam châm (chỉ cổng được ghi)
+
+# Owner ra luật "chỉ cổng được ghi README/KANBAN/AGENT-SYNC/workflow/danh sách luật"
+# từ lâu, nhưng luật đó chỉ là một câu trong tài liệu ⇒ không gì đỏ được ⇒ PR #340
+# sửa README.md + README.vi.md + app_analyze.yml mà không cổng nào báo.
+# Workflow này biến câu đó thành cổng thật.
+#
+# Ba điều bắt buộc để cổng này không tự vô hiệu:
+#  1. CỔNG ĐƯỢC CHẠY TỪ BẢN CỦA NHÁNH NỀN (`git checkout $BASE_SHA -- tool/`).
+#     Không có bước này thì agent chỉ cần sửa tool/nam_cham_guard.py cho luôn exit 0
+#     là xong — đúng lỗ hổng mà bộ tự kiểm đã dựng ca để bắt.
+#  2. Giá trị PR đi qua BIẾN MÔI TRƯỜNG, không nội suy `${{ }}` vào chuỗi lệnh.
+#  3. Nhãn tin cậy `nam-cham:owner-duyet` = owner duyệt tường minh ⇒ hạ ĐỎ thành VÀNG.
+#     Không có nhãn thì ĐỎ, kể cả PR của chính agent viết cổng.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  nam-cham:
+    name: Không sửa file nam châm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tự kiểm cổng nam châm (11 ca phá)
+        # Chạy bản của NHÁNH NỀN — cổng phải được kiểm bằng chính nó, bản gốc.
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -e
+          git checkout "$BASE_SHA" -- tool/
+          python3 tool/test_nam_cham_guard.py
+
+      - name: Chặn sửa file nam châm
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -e
+          git checkout "$BASE_SHA" -- tool/
+          python3 tool/nam_cham_guard.py --ci

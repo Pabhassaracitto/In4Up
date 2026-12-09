@@ -29,6 +29,9 @@ khỏi hỏng âm thầm:
 | `don_nhanh.py` | Liệt kê (mặc định, an toàn) / xoá (`--xoa`) nhánh con đã hấp thụ. |
 | `hop_thu.py` | Hộp thư đa agent: kiểm một THƯ cấp việc trước khi giao, đánh dấu nhận, xuất thẻ dán Notion. Chặn hai agent nhận trùng một việc. |
 | `test_hop_thu.py` | Tự kiểm hộp thư: **19 ca phá**. |
+| `nam_cham_guard.py` | Chặn agent con sửa file nam châm (README, KANBAN, workflow, **và chính các cổng**). |
+| `nam_cham.txt` | Danh sách nam châm: `CAM` = cấm sửa, `THEM` = chỉ được thêm dòng. |
+| `test_nam_cham_guard.py` | Tự kiểm cổng nam châm: **11 ca phá**. |
 | `skills/SKILL.md` | Giao thức cổng nhiều agent: 4 cổng, cách nghiệm thu, cách gỡ khi kẹt. |
 | `workflows/pr_identity.yml` | Kiểm danh tính PR (xem mục dưới). Bản chạy thật của In4Up nằm ở `.github/workflows/pr_identity.yml`. |
 
@@ -139,6 +142,34 @@ Quy trình 3 bước cho agent nhận việc: `--kiem-thu` (thư phải hết Đ
 
 Cổng từ chối cấp việc khi: mã không có trong KANBAN · mã đang 🔨/✅/🚫 · một thư
 cấp 2 việc · nhánh còn để mẫu `{session-id}` · mã sai dạng.
+
+## Cổng nam châm — luật chỉ tính khi có cổng đỏ được
+
+Một luật viết trong tài liệu **không phải** luật. Muốn thành luật thì phải có cổng
+CI có thể chuyển ĐỎ. `nam_cham_guard.py` + `nam_cham.txt` làm việc đó: mỗi dòng
+trong `nam_cham.txt` là một luật thật.
+
+```
+CAM|README.md|chứa số liệu đo — chỉ cổng ghi sau khi đo lại
+THEM|docs/project/AGENT-SYNC.md|chỉ THÊM dòng của mình; xoá dòng người khác là cướp việc
+```
+
+**Dòng quan trọng nhất:** `CAM|tool/*.py` — chính các cổng cũng là nam châm. Nếu
+không có dòng đó, agent chỉ cần sửa cổng cho luôn `exit 0` là mọi luật thành đồ
+trang trí.
+
+**Nhưng như thế vẫn chưa đủ.** CI phải chạy cổng **từ bản của nhánh nền**:
+
+```bash
+git checkout "$BASE_SHA" -- tool/
+python3 tool/nam_cham_guard.py --ci
+```
+
+Không có bước `checkout` đó thì bản cổng đã bị sửa sẽ là thứ được chạy — và một file
+bị sửa thành comment vẫn thoát `0`. Bộ tự kiểm có ca dựng đúng tình huống này.
+
+Ngoại lệ duy nhất: PR có nhãn `nam-cham:owner-duyet` ⇒ hạ ĐỎ thành VÀNG. Không có
+nhãn thì đỏ, kể cả PR của chính người viết cổng.
 
 ## Phiên bản
 

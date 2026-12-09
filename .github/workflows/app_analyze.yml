@@ -53,6 +53,8 @@ on:
       - 'tool/agent-kit/**'
       - 'tool/hop_thu.py'
       - 'tool/test_hop_thu.py'
+      - 'tool/nam_cham_guard.py'
+      - 'tool/nam_cham.txt'
   pull_request:
     paths:
       - 'lib/**'
@@ -86,6 +88,8 @@ on:
       - 'tool/agent-kit/**'
       - 'tool/hop_thu.py'
       - 'tool/test_hop_thu.py'
+      - 'tool/nam_cham_guard.py'
+      - 'tool/nam_cham.txt'
   workflow_dispatch:
 
 jobs:
@@ -112,14 +116,14 @@ jobs:
       - name: Bản sao agent-kit khớp bản thật
         run: |
           set -e
-          for f in ma_viec_guard.py test_ma_viec_guard.py don_nhanh.py hop_thu.py test_hop_thu.py; do
+          for f in ma_viec_guard.py test_ma_viec_guard.py don_nhanh.py hop_thu.py test_hop_thu.py nam_cham_guard.py test_nam_cham_guard.py nam_cham.txt; do
             diff -u "tool/$f" "tool/agent-kit/$f" || {
               echo "::error::tool/agent-kit/$f lệch với tool/$f — chép lại: cp tool/$f tool/agent-kit/$f"
               exit 1
             }
           done
           diff -u docs/skills/multi-agent-gate-protocol/SKILL.md tool/agent-kit/skills/SKILL.md
-          echo "OK: 5 tệp agent-kit khớp bản thật."
+          echo "OK: 8 tệp agent-kit khớp bản thật."
 
       - name: Tự kiểm cổng KHỚP LỆNH (24 ca phá)
         run: python3 tool/test_ma_viec_guard.py

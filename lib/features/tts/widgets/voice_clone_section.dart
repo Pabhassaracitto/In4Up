@@ -668,7 +668,7 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
                         child: ListView.separated(
                           shrinkWrap: true,
                           itemCount: items.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 6),
+                          separatorBuilder: (_, __) => const SizedBox(height: 6),
                           itemBuilder: (ctx, index) {
                             final item = items[index];
                             return _buildBatchPreviewRow(

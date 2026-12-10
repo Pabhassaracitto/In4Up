@@ -284,11 +284,36 @@ def _xem(ma: str, hub: str) -> int:
     import subprocess
 
     ref = f"origin/{hub}"
+
+    def _co_ref() -> bool:
+        r = subprocess.run(["git", "rev-parse", "--short", ref], cwd=REPO,
+                           capture_output=True, text=True, timeout=60)
+        return r.returncode == 0
+
+    # ⚠️ BẪY CI THẬT (2026-12-10): `actions/checkout` mặc định `fetch-depth: 1`, và
+    # trên NHÁNH PR nó chỉ tạo ref cho chính nhánh đó — `origin/<nhánh hub>` KHÔNG
+    # tồn tại. Cổng cũ in "DỪNG: không có origin/… Chạy git fetch trước" ⇒ rc=2 ⇒
+    # 2 ca tự kiểm hộp thư đỏ, rồi vì bước này đỏ nên MỌI bước sau bị `skipped`
+    # (kể cả `flutter` setup) ⇒ hàng loạt "exit code 127" trông như code hỏng.
+    #
+    # Luật: cổng phải TỰ LẤY thứ nó cần, không bắt người chạy nhớ lệnh phụ. Nếu
+    # fetch không được thì mới báo DỪNG — kèm lý do thật.
+    if not _co_ref():
+        fetch = subprocess.run(
+            ["git", "fetch", "--no-tags", "origin",
+             f"+refs/heads/{hub}:refs/remotes/origin/{hub}"],
+            cwd=REPO, capture_output=True, text=True, timeout=300,
+        )
+        if fetch.returncode != 0 or not _co_ref():
+            print(f"DỪNG: không có `{ref}` và tự fetch cũng không được. "
+                  f"Chạy tay `git fetch origin {hub}` rồi thử lại.")
+            return 2
+
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", ref], cwd=REPO,
                              capture_output=True, text=True, timeout=60)
         if sha.returncode != 0:
-            print(f"DỪNG: không có `{ref}`. Chạy `git fetch origin {hub}` trước.")
+            print(f"DỪNG: không có `{ref}` sau khi fetch. Chạy `git fetch origin {hub}` trước.")
             return 2
         sha_tip = sha.stdout.strip()
 

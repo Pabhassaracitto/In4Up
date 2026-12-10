@@ -10,7 +10,7 @@
 nhánh đích trong phần giới thiệu bên dưới. Không coi đây là nghiệm thu thiết bị.
 
 - Kanban: **306** dòng; **154** xong, **117** đang làm, **29** đề xuất, **5** nghẽn (**100** thẻ chờ nghiệm thu máy).
-- **1128** file Dart; **475.411** dòng trong `lib/`; **574** file `*_test.dart`.
+- **1127** file Dart; **474.002** dòng trong `lib/`; **574** file `*_test.dart`.
 - **125** file ADR; **61** mục trong PLAN; **26** bộ ARB; **656** key.
 - **31** module nghiệp vụ; **666 file** trong features; **7.822** dòng native; 21 workflow.
 - Lộ trình: **117** thẻ đang làm; CI/review/QA theo từng thẻ.
@@ -89,7 +89,7 @@ flashcard. Mỗi lần chuyển tay là một lần mất chú ý — mà chú �
 | Phiên bản trong `pubspec.yaml` | `1.39.0+44` (`versionCode 44` ⇒ cài đè được lên 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Quyết định kiến trúc | **125** file ADR trong [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Kế hoạch đã tiếp nhận | **61** mục trong [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Quy mô mã nguồn | **1128** file Dart · **475.411** dòng trong `lib/` · **574** file `*_test.dart` |
+| Quy mô mã nguồn | **1127** file Dart · **474.002** dòng trong `lib/` · **574** file `*_test.dart` |
 | Mã native tự viết | **7.822** dòng C/C++ (DSP + keo FFI) nằm trên submodule `llama.cpp` / `audio.cpp` |
 | Ngôn ngữ giao diện | **26** bộ ARB · **656** key thông điệp trong `app_en.arb` |
 | Oracle CI (20 workflow) | `app_analyze.yml` (analyze + rule #5 locale + bộ test chuyên biệt), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 nền tảng), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, thêm `docs_stats_guard.yml` (bảo vệ số liệu README), `design_guard.yml` (bảo vệ bảng màu 5 tab + bốn cơ chế trỗi), `size_guard.yml` (ngân sách kích thước release), `pr_identity.yml` (danh tính mã việc + nhánh cho từng PR), `nam_cham.yml` (file nam châm: agent không được sửa README/KANBAN/workflow/chính các cổng) |

@@ -1211,7 +1211,11 @@ class _PresetSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 const Text(
                   'Chọn chế độ học',
@@ -1221,7 +1225,6 @@ class _PresetSheet extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Spacer(),
                 // Hint: long-press ↔ để custom
                 Container(
                   padding: const EdgeInsets.symmetric(

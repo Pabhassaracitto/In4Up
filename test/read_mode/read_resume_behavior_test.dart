@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
+import 'package:in4up/features/translation/glossary/glossary_store.dart';
+import 'package:in4up/features/translation/translation_service.dart';
 import 'package:in4up/core/theme/app_glass.dart';
 import 'package:in4up/models/read_chrome_layout.dart';
 import 'package:in4up/providers/text_provider.dart';
@@ -180,6 +184,20 @@ Widget _testApp(_Harness harness) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory hiveRoot;
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    hiveRoot = await Directory.systemTemp.createTemp('read_resume_test_');
+    Hive.init(hiveRoot.path);
+    await Hive.openBox('settings');
+    TranslationService();
+    await GlossaryStore().ensureInit();
+  });
+  tearDownAll(() async {
+    await Hive.close();
+    await hiveRoot.delete(recursive: true);
+  });
 
   test(
     'an old anchor with unchanged content is not expired by an invented age limit',
@@ -359,7 +377,10 @@ void main() {
       await tester.pump();
       expect(harness.tts.spoken, ['Third sentence.']);
 
-      await tester.tap(find.text('From start'));
+      await tester.pump(const Duration(milliseconds: 250));
+      final fromStartAction = find.byType(SnackBarAction);
+      expect(fromStartAction, findsOneWidget);
+      await tester.tap(fromStartAction);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();

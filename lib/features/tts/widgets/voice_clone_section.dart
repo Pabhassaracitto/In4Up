@@ -1466,84 +1466,318 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
             _cloneNotice == _CloneNotice.failed) &&
         _sampleCount > 0;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // ── HEADER ──
-        Row(
-          children: [
-            Icon(Icons.record_voice_over, size: 18, color: widget.primaryColor),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                l10n.ttsCloneVoiceTitle,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: widget.primaryColor,
-                  fontWeight: FontWeight.bold,
+    // Boc cuon: TTS-001 them danh sach mau nghe thu + canh bao inline, lam noi dung
+    // cao hon man hinh hep (320x640). Truoc day la Column tran => nut "Create voice
+    // from samples" bi day xuong y=748, NGOAI khung 640 => khong bam duoc. Test
+    // voice_clone_localization_test bat dung loi nay ("would not hit test").
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── HEADER ──
+          Row(
+            children: [
+              Icon(Icons.record_voice_over, size: 18, color: widget.primaryColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.ttsCloneVoiceTitle,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: widget.primaryColor,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // ── MÔ TẢ & MẪU LÝ TƯỞNG ──
+          Text(
+            l10n.ttsCloneVoiceDesc,
+            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.uiText(
+              'Mẫu lý tưởng: 1 file WAV · 16 kHz · mono · 6–10 giây nói liên tục (model dùng tối đa 8 giây sạch).',
+            ),
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+
+          // ── NHẬP TÊN GIỌNG + XEM TRƯỚC SANITIZE TRỰC TIẾP ──
+          TextField(
+            controller: _nameController,
+            decoration: InputDecoration(
+              labelText: l10n.ttsCloneVoiceNewName,
+              hintText: l10n.ttsCloneVoiceNewHint,
+              isDense: true,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.05),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
+            onChanged: (v) => setState(() => _newVoiceId = v),
+          ),
+          const SizedBox(height: 4),
+          _buildVoiceNameHelper(context),
+          const SizedBox(height: 10),
+
+          // ── THU ÂM MẪU ──
+          Text(
+            '${l10n.ttsCloneVoiceSamples} ($sampleStatus)',
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              if (!_isRecording)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isCloning ? null : _startRecording,
+                    icon: const Icon(Icons.mic, size: 16),
+                    label: Text(
+                      l10n.ttsCloneVoiceRecord,
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: widget.primaryColor,
+                      side: BorderSide(color: widget.primaryColor),
+                      minimumSize: const Size(44, 44),
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: Column(
+                    children: [
+                      LinearProgressIndicator(
+                        value: _recordingSeconds / _maxSampleSeconds,
+                        color: widget.primaryColor,
+                      ),
+                      const SizedBox(height: 4),
+                      material.Text(
+                        '${_recordingSeconds}s / ${_maxSampleSeconds}s',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_isRecording) ...[
+                const SizedBox(width: 8),
+                Column(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.stop, color: AppColors.danger),
+                      onPressed: _stopRecording,
+                      tooltip: l10n.ttsCloneVoiceStopRecording,
+                    ),
+                    Text(
+                      l10n.ttsCloneVoiceStop,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+          if (recordingError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                recordingError,
+                style: const TextStyle(fontSize: 11, color: AppColors.danger),
+              ),
+            ),
+          const SizedBox(height: 6),
+
+          // ── SỐ MẪU + CẢNH BÁO INLINE + DANH SÁCH NGHE THỬ TỪNG MẪU ──
+          Text(
+            l10n.ttsCloneVoiceSamplesCount(_sampleCount),
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          ..._buildInlineSampleWarnings(context),
+          if (_tempSamples.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              key: const Key('voice-clone-sample-list'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.borderSubtle),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final file in _tempSamples)
+                    Row(
+                      children: [
+                        IconButton(
+                          key: Key(
+                            'voice-clone-sample-play-${p.basename(file.path)}',
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          tooltip: context.uiText(
+                            _playingSamplePath == file.path
+                                ? 'Dừng nghe thử'
+                                : 'Nghe thử mẫu',
+                          ),
+                          icon: Icon(
+                            _playingSamplePath == file.path
+                                ? Icons.stop_circle_outlined
+                                : Icons.play_circle_outline,
+                            size: 18,
+                            color: widget.primaryColor,
+                          ),
+                          onPressed: () => _togglePlaySample(file),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              material.Text(
+                                p.basename(file.path),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              material.Text(
+                                _formatSampleMeta(file),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          key: Key(
+                            'voice-clone-sample-delete-${p.basename(file.path)}',
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          tooltip: context.uiText('Xoá mẫu này'),
+                          icon: const Icon(
+                            Icons.close,
+                            size: 15,
+                            color: AppColors.textMuted,
+                          ),
+                          onPressed: () => _deleteTempSample(file),
+                        ),
+                      ],
+                    ),
+                ],
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 8),
 
-        // ── MÔ TẢ & MẪU LÝ TƯỞNG ──
-        Text(
-          l10n.ttsCloneVoiceDesc,
-          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          context.uiText(
-            'Mẫu lý tưởng: 1 file WAV · 16 kHz · mono · 6–10 giây nói liên tục (model dùng tối đa 8 giây sạch).',
+          // ── HAI NÚT TÁCH BIỆT: CHỌN NHIỀU FILE (1 GIỌNG) vs CHỌN THƯ MỤC (NHIỀU GIỌNG) ──
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('voice-clone-pick-files-btn'),
+                onPressed:
+                    _isCloning ? null : _pickMultipleWavFilesForSingleVoice,
+                icon: const Icon(Icons.audio_file_outlined, size: 16),
+                label: Text(
+                  context.uiText('Chọn nhiều file WAV (1 giọng)'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  side: const BorderSide(color: AppColors.borderStrong),
+                  minimumSize: const Size(44, 40),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('voice-clone-pick-folder-btn'),
+                onPressed: _isCloning ? null : _importVoicesFromFolderBatch,
+                icon: const Icon(Icons.folder_open, size: 16),
+                label: Text(
+                  context.uiText('Chọn thư mục (nhiều giọng)'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  side: const BorderSide(color: AppColors.borderStrong),
+                  minimumSize: const Size(44, 40),
+                ),
+              ),
+            ],
           ),
-          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 10),
-
-        // ── NHẬP TÊN GIỌNG + XEM TRƯỚC SANITIZE TRỰC TIẾP ──
-        TextField(
-          controller: _nameController,
-          decoration: InputDecoration(
-            labelText: l10n.ttsCloneVoiceNewName,
-            hintText: l10n.ttsCloneVoiceNewHint,
-            isDense: true,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.05),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
+          const SizedBox(height: 4),
+          Text(
+            context.uiText(
+              'Chọn nhiều file tạo 1 giọng của cùng người nói. Chọn thư mục quét từng thư mục con thành 1 giọng riêng.',
             ),
+            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
           ),
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
-          onChanged: (v) => setState(() => _newVoiceId = v),
-        ),
-        const SizedBox(height: 4),
-        _buildVoiceNameHelper(context),
-        const SizedBox(height: 10),
+          const SizedBox(height: 8),
 
-        // ── THU ÂM MẪU ──
-        Text(
-          '${l10n.ttsCloneVoiceSamples} ($sampleStatus)',
-          style: const TextStyle(
-            fontSize: 11.5,
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            if (!_isRecording)
+          // ── NÚT TẠO GIỌNG + TIẾN ĐỘ LÔ ──
+          Row(
+            children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _isCloning ? null : _startRecording,
-                  icon: const Icon(Icons.mic, size: 16),
-                  label: Text(
-                    l10n.ttsCloneVoiceRecord,
+                  onPressed: _isCloning ? null : _createClonedVoice,
+                  icon: _isCloning
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.auto_awesome, size: 16),
+                  label: material.Text(
+                    _isCloning
+                        ? (_batchTotal > 0
+                            ? context
+                                .uiText(
+                                  'Đang tạo giọng {value0}/{value1}: {value2}…',
+                                )
+                                .replaceAll('{value0}', '$_batchDone')
+                                .replaceAll('{value1}', '$_batchTotal')
+                                .replaceAll('{value2}', _batchCurrentVoice)
+                            : l10n.ttsCloneVoiceCreating)
+                        : l10n.ttsCloneVoiceCreate,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11.5),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -1552,354 +1786,126 @@ class _VoiceCloneSectionState extends State<VoiceCloneSection> {
                     minimumSize: const Size(44, 44),
                   ),
                 ),
-              )
-            else
-              Expanded(
-                child: Column(
-                  children: [
-                    LinearProgressIndicator(
-                      value: _recordingSeconds / _maxSampleSeconds,
-                      color: widget.primaryColor,
-                    ),
-                    const SizedBox(height: 4),
-                    material.Text(
-                      '${_recordingSeconds}s / ${_maxSampleSeconds}s',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+              ),
+              if (_currentRecordingPath != null && _isRecording) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _cancelRecording,
+                  icon: const Icon(Icons.cancel, size: 16),
+                  label: Text(
+                    l10n.commonCancel,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.danger),
+                    minimumSize: const Size(44, 44),
+                  ),
                 ),
-              ),
-            if (_isRecording) ...[
-              const SizedBox(width: 8),
-              Column(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.stop, color: AppColors.danger),
-                    onPressed: _stopRecording,
-                    tooltip: l10n.ttsCloneVoiceStopRecording,
-                  ),
-                  Text(
-                    l10n.ttsCloneVoiceStop,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.danger,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-        if (recordingError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              recordingError,
-              style: const TextStyle(fontSize: 11, color: AppColors.danger),
-            ),
-          ),
-        const SizedBox(height: 6),
-
-        // ── SỐ MẪU + CẢNH BÁO INLINE + DANH SÁCH NGHE THỬ TỪNG MẪU ──
-        Text(
-          l10n.ttsCloneVoiceSamplesCount(_sampleCount),
-          style: const TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 2),
-        ..._buildInlineSampleWarnings(context),
-        if (_tempSamples.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Container(
-            key: const Key('voice-clone-sample-list'),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.borderSubtle),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final file in _tempSamples)
-                  Row(
-                    children: [
-                      IconButton(
-                        key: Key(
-                          'voice-clone-sample-play-${p.basename(file.path)}',
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                        tooltip: context.uiText(
-                          _playingSamplePath == file.path
-                              ? 'Dừng nghe thử'
-                              : 'Nghe thử mẫu',
-                        ),
-                        icon: Icon(
-                          _playingSamplePath == file.path
-                              ? Icons.stop_circle_outlined
-                              : Icons.play_circle_outline,
-                          size: 18,
-                          color: widget.primaryColor,
-                        ),
-                        onPressed: () => _togglePlaySample(file),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            material.Text(
-                              p.basename(file.path),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            material.Text(
-                              _formatSampleMeta(file),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        key: Key(
-                          'voice-clone-sample-delete-${p.basename(file.path)}',
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                        tooltip: context.uiText('Xoá mẫu này'),
-                        icon: const Icon(
-                          Icons.close,
-                          size: 15,
-                          color: AppColors.textMuted,
-                        ),
-                        onPressed: () => _deleteTempSample(file),
-                      ),
-                    ],
-                  ),
               ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-
-        // ── HAI NÚT TÁCH BIỆT: CHỌN NHIỀU FILE (1 GIỌNG) vs CHỌN THƯ MỤC (NHIỀU GIỌNG) ──
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            OutlinedButton.icon(
-              key: const Key('voice-clone-pick-files-btn'),
-              onPressed:
-                  _isCloning ? null : _pickMultipleWavFilesForSingleVoice,
-              icon: const Icon(Icons.audio_file_outlined, size: 16),
-              label: Text(
-                context.uiText('Chọn nhiều file WAV (1 giọng)'),
-                style: const TextStyle(fontSize: 11),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                side: const BorderSide(color: AppColors.borderStrong),
-                minimumSize: const Size(44, 40),
-              ),
-            ),
-            OutlinedButton.icon(
-              key: const Key('voice-clone-pick-folder-btn'),
-              onPressed: _isCloning ? null : _importVoicesFromFolderBatch,
-              icon: const Icon(Icons.folder_open, size: 16),
-              label: Text(
-                context.uiText('Chọn thư mục (nhiều giọng)'),
-                style: const TextStyle(fontSize: 11),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                side: const BorderSide(color: AppColors.borderStrong),
-                minimumSize: const Size(44, 40),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          context.uiText(
-            'Chọn nhiều file tạo 1 giọng của cùng người nói. Chọn thư mục quét từng thư mục con thành 1 giọng riêng.',
-          ),
-          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-        ),
-        const SizedBox(height: 8),
-
-        // ── NÚT TẠO GIỌNG + TIẾN ĐỘ LÔ ──
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _isCloning ? null : _createClonedVoice,
-                icon: _isCloning
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.auto_awesome, size: 16),
-                label: material.Text(
-                  _isCloning
-                      ? (_batchTotal > 0
-                          ? context
-                              .uiText(
-                                'Đang tạo giọng {value0}/{value1}: {value2}…',
-                              )
-                              .replaceAll('{value0}', '$_batchDone')
-                              .replaceAll('{value1}', '$_batchTotal')
-                              .replaceAll('{value2}', _batchCurrentVoice)
-                          : l10n.ttsCloneVoiceCreating)
-                      : l10n.ttsCloneVoiceCreate,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: widget.primaryColor,
-                  side: BorderSide(color: widget.primaryColor),
-                  minimumSize: const Size(44, 44),
-                ),
-              ),
-            ),
-            if (_currentRecordingPath != null && _isRecording) ...[
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: _cancelRecording,
-                icon: const Icon(Icons.cancel, size: 16),
-                label: Text(
-                  l10n.commonCancel,
-                  style: const TextStyle(fontSize: 11),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.danger,
-                  side: const BorderSide(color: AppColors.danger),
-                  minimumSize: const Size(44, 44),
-                ),
-              ),
             ],
-          ],
-        ),
-        if (_isCloning && _batchTotal > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: LinearProgressIndicator(
-              value: _batchDone / _batchTotal,
-              color: widget.primaryColor,
-            ),
           ),
-        if (cloneStatus != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: (cloneIsError ? AppColors.danger : AppColors.success)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: (cloneIsError ? AppColors.danger : AppColors.success)
-                      .withValues(alpha: 0.4),
-                ),
+          if (_isCloning && _batchTotal > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: LinearProgressIndicator(
+                value: _batchDone / _batchTotal,
+                color: widget.primaryColor,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        cloneIsError ? Icons.error : Icons.check_circle,
-                        size: 14,
-                        color:
-                            cloneIsError ? AppColors.danger : AppColors.success,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        // The success notice contains a user-provided voice name.
-                        child: material.Text(
-                          cloneStatus,
-                          style: TextStyle(
+            ),
+          if (cloneStatus != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: (cloneIsError ? AppColors.danger : AppColors.success)
+                      .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: (cloneIsError ? AppColors.danger : AppColors.success)
+                        .withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          cloneIsError ? Icons.error : Icons.check_circle,
+                          size: 14,
+                          color:
+                              cloneIsError ? AppColors.danger : AppColors.success,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          // The success notice contains a user-provided voice name.
+                          child: material.Text(
+                            cloneStatus,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cloneIsError
+                                  ? AppColors.danger
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (keptSamplesAfterFailure)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, left: 20),
+                        child: Text(
+                          context.uiText(
+                            'Mẫu thu âm vẫn được giữ nguyên — bạn có thể kiểm tra và bấm Tạo giọng lại.',
+                          ),
+                          style: const TextStyle(
                             fontSize: 11,
-                            color: cloneIsError
-                                ? AppColors.danger
-                                : AppColors.textPrimary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  if (keptSamplesAfterFailure)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4, left: 20),
-                      child: Text(
-                        context.uiText(
-                          'Mẫu thu âm vẫn được giữ nguyên — bạn có thể kiểm tra và bấm Tạo giọng lại.',
-                        ),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
 
-        // ── DANH SÁCH GIỌNG ĐÃ CLONE (MỖI GIỌNG 1 DÒNG RIÊNG) ──
-        Text(
-          l10n.ttsCloneVoiceVoices,
-          style: const TextStyle(
-            fontSize: 13,
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 6),
-        if (_loadingVoices)
-          const SizedBox(
-            height: 60,
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          )
-        else if (_clonedVoices.isEmpty)
+          // ── DANH SÁCH GIỌNG ĐÃ CLONE (MỖI GIỌNG 1 DÒNG RIÊNG) ──
           Text(
-            l10n.ttsCloneVoiceNoVoices,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-          )
-        else
-          Column(
-            children: [
-              for (final voice in _clonedVoices)
-                _ClonedVoiceTile(
-                  key: ValueKey('cloned-voice-row-${voice.id}'),
-                  voice: voice,
-                  primaryColor: widget.primaryColor,
-                  onDelete: _deleteClonedVoice,
-                ),
-            ],
+            l10n.ttsCloneVoiceVoices,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-      ],
+          const SizedBox(height: 6),
+          if (_loadingVoices)
+            const SizedBox(
+              height: 60,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (_clonedVoices.isEmpty)
+            Text(
+              l10n.ttsCloneVoiceNoVoices,
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            )
+          else
+            Column(
+              children: [
+                for (final voice in _clonedVoices)
+                  _ClonedVoiceTile(
+                    key: ValueKey('cloned-voice-row-${voice.id}'),
+                    voice: voice,
+                    primaryColor: widget.primaryColor,
+                    onDelete: _deleteClonedVoice,
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 

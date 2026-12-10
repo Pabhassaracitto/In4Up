@@ -19,9 +19,18 @@ Thế là hết. Không dán chỉ dẫn, không copy luật, không nhớ rebas
 **Nếu agent không truy cập được Notion:** thay câu trên bằng
 
 ```
-Đọc docs/Bangiao/CHI-DAN-XUAT-LAI-2026-12-10.md rồi nhận việc <MÃ VIỆC>
-trong docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md.
+Chạy: python3 tool/hop_thu.py --xem <MÃ VIỆC>
+rồi làm theo đúng thư in ra.
 ```
+
+> ### ⚠️ Bắt buộc: đọc thư từ **origin**, không đọc worktree
+> **Ca thật 2026-12-10:** thư đã `push` và có trên `origin/arena/01a0251e-in4up`,
+> nhưng agent báo *"không thấy THƯ 7, working tree sạch"* — **đúng**, vì checkout của
+> nó đứng ở commit cũ hơn, và nhánh `arena/<session-id>` của nó **không tồn tại trên
+> origin**. Đọc worktree là đọc một **bản chụp có thể cũ hàng giờ**.
+>
+> `--xem` đọc thẳng từ `origin/<nhánh cổng>` và **in ra commit đang đọc**. Không tìm
+> thấy thư ⇒ in SHA để agent tự thấy mình có cũ không, và nói rõ **"đừng nhận"**.
 
 ---
 

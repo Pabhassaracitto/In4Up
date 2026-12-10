@@ -137,7 +137,7 @@ jobs:
       # Hộp thư đa agent: owner cấp việc bằng THƯ, agent tự nhận. Nếu công cụ này
       # sai thì hai agent nhận trùng một việc — mất công gỡ hơn nhiều so với việc
       # viết cái cổng này. Tự kiểm TRƯỚC, như mọi cổng khác.
-      - name: Tự kiểm hộp thư đa agent (22 ca phá — gồm chặn thư mẫu và mã dự án khác)
+      - name: Tự kiểm hộp thư đa agent (24 ca phá — chặn thư mẫu, mã dự án khác, đọc bản cũ)
         run: python3 tool/test_hop_thu.py
 
       - name: Tự kiểm cổng bàn giao (13 ca phá — việc bỏ dở phải ĐỎ)

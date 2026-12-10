@@ -270,6 +270,67 @@ châm. Agent khai việc bằng một dòng trong `AGENT-SYNC.md`; cổng đổi
 """
 
 
+def _xem(ma: str, hub: str) -> int:
+    """In thư cấp việc của `ma`, ĐỌC TỪ origin tip — không đọc worktree.
+
+    Vì sao phải có lệnh này: agent bị lỗi thật 2026-12-10 — nó báo *"không thấy THƯ 7,
+    working tree sạch"*, và đúng là nó KHÔNG thấy, vì checkout của nó đứng ở một commit
+    cũ hơn commit chứa thư. Nhánh `arena/<session-id>` của nó thậm chí không tồn tại
+    trên origin. Đọc worktree là đọc bản chụp có thể cũ hàng giờ.
+
+    Luật: **thư giao việc phải đọc từ origin**, và phải in ra commit đang đọc để agent
+    tự thấy mình có cũ không.
+    """
+    import subprocess
+
+    ref = f"origin/{hub}"
+    try:
+        sha = subprocess.run(["git", "rev-parse", "--short", ref], cwd=REPO,
+                             capture_output=True, text=True, timeout=60)
+        if sha.returncode != 0:
+            print(f"DỪNG: không có `{ref}`. Chạy `git fetch origin {hub}` trước.")
+            return 2
+        sha_tip = sha.stdout.strip()
+
+        liet_ke = subprocess.run(
+            ["git", "ls-tree", "--name-only", ref, "docs/Bangiao/"],
+            cwd=REPO, capture_output=True, text=True, timeout=60,
+        )
+        if liet_ke.returncode != 0:
+            print(f"DỪNG: không đọc được `{ref}` (git ls-tree lỗi).")
+            return 2
+
+        tep = [t for t in liet_ke.stdout.split() if "THU-" in t]
+        khop = []
+        for t in tep:
+            noi_dung = subprocess.run(["git", "show", f"{ref}:{t}"], cwd=REPO,
+                                      capture_output=True, text=True, timeout=60)
+            if noi_dung.returncode != 0:
+                continue
+            if re.search(rf"CẤP VIỆC:\s*`?{re.escape(ma)}`?", noi_dung.stdout):
+                khop.append((t, noi_dung.stdout))
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"DỪNG: lỗi git khi đọc thư — {e}")
+        return 2
+
+    print(f"# Đọc từ {ref} @ {sha_tip}  (KHÔNG phải worktree)")
+    if not khop:
+        print("")
+        print(f"KHÔNG có thư nào cấp việc `{ma}` trên {ref} @ {sha_tip}.")
+        print("Nghĩa là việc này CHƯA được cấp bằng thư — đừng nhận.")
+        print(f"Kiểm lại xem checkout của bạn có cũ hơn {sha_tip}: "
+              f"`git fetch origin {hub} && git log --oneline -1 origin/{hub}`")
+        return 1
+
+    for ten, noi_dung in khop:
+        print("")
+        print(f"===== {ten} =====")
+        print(noi_dung)
+    print("")
+    print(f"# {len(khop)} thư cấp việc `{ma}` — đọc từ {ref} @ {sha_tip}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Hộp thư đa agent — kiểm thư, đánh dấu nhận việc.")
     parser.add_argument("--trang-thai", action="store_true", help="in mã việc theo nhóm trạng thái KANBAN")
@@ -281,7 +342,12 @@ def main() -> int:
     parser.add_argument("--so", default="6", help="số thư (mặc định 6, sau THƯ 4 đã gửi)")
     parser.add_argument("--ngay", default="2026-12-10", help="ngày ghi trên thư")
     parser.add_argument("--kho", action="store_true", help="với --nhan: chỉ in, KHÔNG ghi KANBAN")
+    parser.add_argument("--xem", metavar="MÃ", help="in thư cấp việc của MÃ này ĐỌC TỪ origin tip (không phải worktree)")
+    parser.add_argument("--hub", default="arena/01a0251e-in4up", help="nhánh cổng để đọc thư (mặc định 251e)")
     args = parser.parse_args()
+
+    if args.xem:
+        return _xem(args.xem, args.hub)
 
     if args.trang_thai:
         kanban = doc_kanban()

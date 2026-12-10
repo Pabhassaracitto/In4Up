@@ -174,6 +174,35 @@ def main() -> int:
     if not same:
         failures += 1
 
+    # ── Ca ghép `--xem`: phải đọc thư TỪ ORIGIN, không đọc worktree.
+    #
+    # Lịch sử: agent báo "không thấy THƯ 7, working tree sạch" trong khi thư đã push —
+    # vì checkout của nó cũ hơn. Cổng phải đọc origin và phải NÓI RÕ commit đang đọc.
+    out = subprocess.run(
+        [sys.executable, str(HOP_THU), '--xem', 'READ-FOCUS-003'],
+        capture_output=True, text=True, timeout=120,
+    )
+    co_sha = bool(__import__('re').search(r'@ [0-9a-f]{7,}', out.stdout))
+    co_dau = 'KHÔNG phải worktree' in out.stdout
+    ok = out.returncode == 0 and co_sha and co_dau and 'READ-FOCUS-003' in out.stdout
+    print(f"{'✅' if ok else '❌'} --xem đọc thư từ origin và in SHA đang đọc (chống đọc bản cũ)")
+    if not ok:
+        failures += 1
+        print(f"     | rc={out.returncode} sha={co_sha} dau={co_dau}")
+        for ln in out.stdout.splitlines()[:3]:
+            print(f"     |   {ln[:120]}")
+
+    # Và mã KHÔNG có thư ⇒ phải nói "đừng nhận", không được im lặng rồi trả 0.
+    out = subprocess.run(
+        [sys.executable, str(HOP_THU), '--xem', 'KHONG-CO-MA-999'],
+        capture_output=True, text=True, timeout=120,
+    )
+    ok = out.returncode == 1 and 'đừng nhận' in out.stdout
+    print(f"{'✅' if ok else '❌'} --xem với mã không có thư ⇒ rc=1 + nói rõ 'đừng nhận'")
+    if not ok:
+        failures += 1
+        print(f"     | rc={out.returncode}")
+
     # Ca ghép: KANBAN thật phải đọc được, và phải thấy cả 4 trạng thái.
     that = hop_thu.doc_kanban()
     states = set(that.values())
@@ -226,7 +255,7 @@ def main() -> int:
     if failures:
         print(f"❌ {failures} ca hỏng — hộp thư chưa đáng tin, ĐỪNG cấp việc qua nó.")
         return 1
-    total = len(CASES) + 4
+    total = len(CASES) + 6
     print(f"✅ {total}/{total} ca đạt — hộp thư bắt được cấp trùng và không chặn oan.")
     return 0
 

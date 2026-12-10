@@ -12125,3 +12125,17 @@ rename class công khai vì private identifier là library-scoped:
 - **Tự kiểm `tool/test_ban_giao_guard.py` 13/13:** chờ nhận không đỏ · ⏳ thiếu nhánh ⇒ đỏ · 🟡 đã nhận thiếu nhánh ⇒ đỏ · nhánh không có trên origin ⇒ đỏ · nhánh có nhưng không commit mang mã ⇒ đỏ · đủ cả hai ⇒ xanh · 🔴 cũng phải có nhánh · 🚫 có lý do ⇒ xanh · ✅ không tính · 1 tốt + 1 treo ⇒ vẫn đỏ · 2 nhánh riêng ⇒ xanh · remote đọc rỗng ⇒ đỏ · thiếu tệp ⇒ đỏ.
 - **CI:** thêm 2 bước vào `app_analyze.yml`; `tool/agent-kit` **10 → 12 tệp** (đã đồng bộ, loop kiểm khớp).
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | viết cổng → bị chính nó chặn oan 7 dòng → sửa luật trạng thái → 13/13 → nối CI + kit → THƯ 8 (READ-RESUME-002) qua `--kiem-thu`
+
+### HOP-THU-GATE-002 — (2026-12-10) Agent không thấy thư đã push: nó đọc bản chụp cũ
+- **Trạng thái:** ✅ done (`hop_thu.py --xem` + 24/24 tự kiểm, đã nối CI)
+- **Nguồn:** owner 2026-12-10 — chuyển phản hồi của agent: *"Không thấy THƯ 7… lần chỉnh sửa mới nhất vẫn là 2026-12-10 04:00 UTC… working tree sạch; tôi chưa nhận việc"*.
+- **Agent đó lại BÁO ĐÚNG, không bịa.** Em kiểm trực tiếp trên remote: `THU-7-READ-FOCUS-003-2026-12-10.md` **có** trên `origin/arena/01a0251e-in4up` (thêm bởi `107114a`), nội dung y hệt em dán. Nhưng:
+  - checkout của nó đứng ở commit **cũ hơn** `107114a` ⇒ worktree "sạch" và **không có tệp** — hai điều đó cùng đúng, không mâu thuẫn;
+  - nhánh `arena/5b1192b1-in4up` của nó **không tồn tại trên origin** ⇒ nó đọc một bản chụp cục bộ, không phải tip.
+- **Nguyên nhân gốc:** chỉ dẫn cũ nói *"đọc `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md`"* — đọc **worktree**. Worktree có thể cũ hàng giờ. Với 100 card treo và nhiều agent, đây là kiểu hỏng âm thầm đúng nghĩa.
+- **Đã sửa:**
+  - `tool/hop_thu.py --xem <MÃ>` — đọc thư **thẳng từ `origin/<nhánh cổng>`** bằng `git ls-tree` + `git show`, **in ra commit đang đọc** (`@ 9d64158b`) và in rõ `(KHÔNG phải worktree)`. Mã không có thư ⇒ **rc=1 + "đừng nhận"** + gợi ý `git fetch`.
+  - `docs/Bangiao/GIAO-VIEC-CHO-AGENT.md`: câu giao việc đổi thành `python3 tool/hop_thu.py --xem <MÃ VIỆC>`, kèm khối cảnh báo ca thật + luật **thư giao việc phải đọc từ origin**.
+  - `AGENT-SYNC.md`: **7 dòng** đang `🟡 chờ nhận` có cột *Nhánh* ghi `*(chưa cấp)*` ⇒ agent đọc ra "chưa được cấp" rồi bỏ qua. Đổi cột đó thành chính lệnh tự lấy thư `python3 tool/hop_thu.py --xem <MÃ>`. (Dòng `TTS-001-VOICE-FOLDER` giữ `chưa cấp` vì nó đang `🚫` chờ owner quyết — đúng.)
+- **Nghiệm thu đã kiểm:** `--xem READ-FOCUS-003` trả đúng nội dung THƯ 7 + SHA; `--xem KHONG-CO-MA-999` trả rc=1 + "đừng nhận". `test_hop_thu.py` **24/24** (thêm 2 ca ghép: phải có SHA + phải nói "đừng nhận"). `tool/agent-kit` đã đồng bộ.
+- **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | xác nhận thư có trên remote nhưng không có trên checkout agent → thêm `--xem` đọc từ origin → đổi chỉ dẫn + 7 dòng AGENT-SYNC → 24/24

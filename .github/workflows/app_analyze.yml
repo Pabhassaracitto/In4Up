@@ -53,6 +53,8 @@ on:
       - 'tool/agent-kit/**'
       - 'tool/hop_thu.py'
       - 'tool/test_hop_thu.py'
+      - 'tool/ban_giao_guard.py'
+      - 'tool/test_ban_giao_guard.py'
       - 'tool/nam_cham_guard.py'
       - 'tool/nam_cham.txt'
       - 'tool/readme_stats_fix.py'
@@ -89,6 +91,8 @@ on:
       - 'tool/agent-kit/**'
       - 'tool/hop_thu.py'
       - 'tool/test_hop_thu.py'
+      - 'tool/ban_giao_guard.py'
+      - 'tool/test_ban_giao_guard.py'
       - 'tool/nam_cham_guard.py'
       - 'tool/nam_cham.txt'
       - 'tool/readme_stats_fix.py'
@@ -118,14 +122,14 @@ jobs:
       - name: Bản sao agent-kit khớp bản thật
         run: |
           set -e
-          for f in ma_viec_guard.py test_ma_viec_guard.py don_nhanh.py hop_thu.py test_hop_thu.py nam_cham_guard.py test_nam_cham_guard.py nam_cham.txt readme_stats_fix.py test_readme_stats_fix.py; do
+          for f in ma_viec_guard.py test_ma_viec_guard.py don_nhanh.py hop_thu.py test_hop_thu.py nam_cham_guard.py test_nam_cham_guard.py nam_cham.txt readme_stats_fix.py test_readme_stats_fix.py ban_giao_guard.py test_ban_giao_guard.py; do
             diff -u "tool/$f" "tool/agent-kit/$f" || {
               echo "::error::tool/agent-kit/$f lệch với tool/$f — chép lại: cp tool/$f tool/agent-kit/$f"
               exit 1
             }
           done
           diff -u docs/skills/multi-agent-gate-protocol/SKILL.md tool/agent-kit/skills/SKILL.md
-          echo "OK: 10 tệp agent-kit khớp bản thật."
+          echo "OK: 12 tệp agent-kit khớp bản thật."
 
       - name: Tự kiểm cổng KHỚP LỆNH (24 ca phá)
         run: python3 tool/test_ma_viec_guard.py
@@ -135,6 +139,12 @@ jobs:
       # viết cái cổng này. Tự kiểm TRƯỚC, như mọi cổng khác.
       - name: Tự kiểm hộp thư đa agent (22 ca phá — gồm chặn thư mẫu và mã dự án khác)
         run: python3 tool/test_hop_thu.py
+
+      - name: Tự kiểm cổng bàn giao (13 ca phá — việc bỏ dở phải ĐỎ)
+        run: python3 tool/test_ban_giao_guard.py
+
+      - name: Cổng bàn giao — việc đang giữ phải có nhánh + commit trên origin
+        run: python3 tool/ban_giao_guard.py
 
       # Số liệu README do CỔNG ghi, không do agent (README là file nam châm). Cổng đó
       # phải tự kiểm trước, vì nó sửa file thật.

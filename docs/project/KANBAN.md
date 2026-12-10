@@ -12107,3 +12107,21 @@ rename class công khai vì private identifier là library-scoped:
 - **Kết quả:** `tool/test_hop_thu.py` **22/22** (trước 17 ca + 3 ca ghép). Đồng bộ `tool/agent-kit/hop_thu.py` + `test_hop_thu.py`.
 - **Đã tạo thư cấp việc THẬT:** `docs/Bangiao/THU-7-READ-FOCUS-003-2026-12-10.md` — điền hết Việc/Ràng buộc/Nghiệm thu, có số liệu đo sẵn; `--kiem-thu` **OK**. Owner dán thư này vào Notion là agent nhận được việc.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | đo lỗ hổng trên chính mẫu → vá 2 luật → đổi 1 ca test khoá hành vi sai thành 2 ca ngược + 1 ca dự án khác → 22/22 → tạo THƯ 7 thật đã qua cổng
+
+### BAN-GIAO-001 — (2026-12-10) Cơ chế nhận việc liên tục + bàn giao được khi gãy giữa đường
+- **Trạng thái:** ✅ done (`tool/ban_giao_guard.py` + 13/13 tự kiểm, đã nối CI)
+- **Nguồn:** owner 2026-12-10 — *"Agent bất kỳ nhận việc như bình thường, chỉ khác là xong rồi hỏi thêm việc thay vì nghỉ giữa chừng, nếu còn việc thì nhận và đánh dấu và làm, còn thấy hết thì dừng. Trường hợp làm tới prompt thứ 3 đã hoàn tất, qua prompt thứ 4 thì làm giữa chừng bị lỗi, bị hết hạn mức, thì sao hãy có phương án tối ưu"*
+- **Luật nhận việc liên tục** (đã thành văn bản: `docs/Bangiao/THU-8-NHAN-VIEC-LIEN-TUC-2026-12-10.md`): `LÀM → tự kiểm → ĐÁNH DẤU ĐÃ NHẬN việc kế (Git) → LÀM tiếp → hết mã proposed ⇒ DỪNG`. Đánh dấu **trước** khi viết code, kiểm "còn việc không" bằng `hop_thu.py --trang-thai` (không bằng cảm giác), giữ tối đa 2–3 việc/lượt, không nhận mã của dự án khác.
+- **Phương án khi gãy giữa đường — 4 mức, nguyên tắc: việc đang dở KHÔNG mất vì trạng thái nằm trong Git, không trong đầu agent.**
+  | Mức | Khi nào | Làm gì |
+  |---|---|---|
+  | 0 | trước khi làm | chia việc thành lát cắt ≤1 commit, push từng lát — đừng gộp 1 commit khổng lồ cuối buổi |
+  | 1 | thấy sắp hết hạn mức | **push nhánh ngay** dù chưa xong: `wip(<MÃ>): còn dở — <việc còn lại>`. Nhánh rác vẫn hơn công sức mất |
+  | 2 | đã bị cắt | agent mới đọc `AGENT-SYNC.md` → nhánh → `git log`, **tiếp quản từ commit cuối**, không làm lại |
+  | 3 | quá 1 ngày không tiến | dòng "đã nhận" mà nhánh không tiến ⇒ giao lại, ghi lý do |
+  Ràng buộc để mức 1–3 chạy được: commit WIP **phải nói còn gì**; **mỗi việc một nhánh** (gãy giữa chừng không mất cả 3); không `--amend` / `push --force` lên nhánh chia sẻ; **không nhận việc mới khi việc cũ chưa có commit nào**.
+- **Cổng `tool/ban_giao_guard.py`** — biến luật thành thứ ĐỎ ĐƯỢC. Kiểm mỗi dòng AGENT-SYNC đang giữ việc: phải có tên nhánh `arena/...`, nhánh phải có trên `origin`, và nhánh phải có ≥1 commit mang mã việc (kể cả `wip`). Đọc rỗng remote ⇒ **ĐỎ**, không in OK.
+- **Bẫy đã sập ngay trong lúc viết cổng (ghi lại):** bản đầu coi mọi `🟡` là "đang giữ" ⇒ **đỏ oan 7 dòng** `🟡 **chờ nhận**` (chưa ai nhận). Đúng câu `tool/nam_cham.txt` tự cảnh báo: *"có thể chặn oan một agent đang làm đúng"*. Đã sửa: `⏳`/`🔴` luôn là đang giữ; `🟡` phải đọc thêm chữ ("đã nhận"/"chờ nhận"); **"đã nhận" thắng "chưa cấp"** để dòng mâu thuẫn vẫn ĐỎ.
+- **Tự kiểm `tool/test_ban_giao_guard.py` 13/13:** chờ nhận không đỏ · ⏳ thiếu nhánh ⇒ đỏ · 🟡 đã nhận thiếu nhánh ⇒ đỏ · nhánh không có trên origin ⇒ đỏ · nhánh có nhưng không commit mang mã ⇒ đỏ · đủ cả hai ⇒ xanh · 🔴 cũng phải có nhánh · 🚫 có lý do ⇒ xanh · ✅ không tính · 1 tốt + 1 treo ⇒ vẫn đỏ · 2 nhánh riêng ⇒ xanh · remote đọc rỗng ⇒ đỏ · thiếu tệp ⇒ đỏ.
+- **CI:** thêm 2 bước vào `app_analyze.yml`; `tool/agent-kit` **10 → 12 tệp** (đã đồng bộ, loop kiểm khớp).
+- **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | viết cổng → bị chính nó chặn oan 7 dòng → sửa luật trạng thái → 13/13 → nối CI + kit → THƯ 8 (READ-RESUME-002) qua `--kiem-thu`

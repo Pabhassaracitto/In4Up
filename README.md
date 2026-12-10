@@ -9,10 +9,10 @@
 These are the current measurements for this branch. They supersede the inherited
 target-branch snapshot numbers in the overview below; they are not device acceptance.
 
-- Kanban: **306** rows; **154** done, **117** in flight, **29** proposed, **5** blocked (**101** cards await on-device acceptance).
-- **1125** Dart files; **473,651** lines in `lib/`; **573** `*_test.dart` files.
+- Kanban: **306** rows; **154** done, **117** in flight, **29** proposed, **5** blocked (**100** cards await on-device acceptance).
+- **1127** Dart files; **474,002** lines in `lib/`; **574** `*_test.dart` files.
 - **125** ADR files; **61** PLAN entries; **26** ARB catalogues; **656** message keys.
-- **31** self-contained domain modules; **665 files** in features; **7,822** lines native; 21 workflows.
+- **31** self-contained domain modules; **666 files** in features; **7,822** lines native; 21 workflows.
 - Roadmap: **117** cards in flight; CI/review/device gates remain per card.
 
 
@@ -89,7 +89,7 @@ one to drill flashcards. Every switch costs attention, and attention is the scar
 | App version in `pubspec.yaml` | `1.39.0+44` (`versionCode 44` ⇒ in-place update over 1.38.0-Beta / 1.37.0 / 1.36.1) |
 | Architecture decisions | **125** ADR files in [`docs/adr/`](docs/adr) — ADR-0001 → ADR-0100 |
 | Accepted plans | **61** PLAN entries in [`docs/project/PLAN.md`](docs/project/PLAN.md) |
-| Code size | **1125** Dart files · **473,651** lines in `lib/` · **573** `*_test.dart` files |
+| Code size | **1127** Dart files · **474,002** lines in `lib/` · **574** `*_test.dart` files |
 | Hand-written native code | **7,822** lines C/C++ (DSP + FFI glue) on top of the `llama.cpp` / `audio.cpp` submodules |
 | UI locales | **26** ARB catalogues · **656** message keys in `app_en.arb` |
 | CI oracles (20 workflows) | `app_analyze.yml` (analyze + rule #5 locale + targeted suites), `listen_queue_tests.yml`, `read_translation_tests.yml`, `build.yml`, `build_final_complete.yml` (4 platforms), `deploy-web.yml`, `cabin-android-native.yml`, `cabin-windows-native.yml`, `glib_seed_release.yml`, `vieneu_engine_build.yml`, `vieneu-render-android.yml`, `vieneu-engine-windows.yml`, `web-core-validation.yml`, `web_preview_branch.yml`, plus `docs_stats_guard.yml` (README number guard), `design_guard.yml` (5-tab palette + four shout mechanisms), `size_guard.yml` (release size budget), `pr_identity.yml` (per-PR work-code + branch identity), `nam_cham.yml` (magnet files: agents may not edit README/KANBAN/workflows/the gates themselves) |
@@ -444,7 +444,7 @@ flowchart TB
 | Path | What lives there |
 |---|---|
 | `lib/screens/` | Shell, five tabs, Studio modes, tools, settings — **646 files** |
-| `lib/features/` | **31** self-contained domain modules — **665 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
+| `lib/features/` | **31** self-contained domain modules — **666 files** (`pdf_reader`, `web_reader`, `tipitaka`, `dictionary`, `video`, `youtube`, `media_tools`, `tts`, `translation`, `cabin`, `shadowing`, `vad`, `ocr`, `screen_translate`, `learn_by_heart`, `writing`, `grammar`, `word_lookup`, `vocab_image`, `voice_command`, `understand_ai`, `dharma`, `canon`, `text`, `background_removal`) |
 | `lib/knowledge/` | Knowledge MVA + six-axis models, review store, attention, grounding — **646 files** |
 | `lib/services/` | Storage, sync, IPA resolution, audio library, auto-TOC, text loaders, system insets — **646 files** |
 | `lib/providers/` | Player, text, vocabulary, waveform, focus state — **646 files** |
@@ -456,7 +456,7 @@ flowchart TB
 | `android/ ios/ windows/ linux/ web/` | Platform shells, native CMake, flavors |
 | `assets/` | Icons, CMUdict, glossary, Tipiṭaka demo DB, model drop-folders |
 | `docs/` | Governance, Kanban (+ self-generated status index), **61** plans, **125** ADR files, agent skills, handovers, user guide |
-| `test/`, `tool/`, `scripts/` | **573** `*_test.dart` files, i18n tooling, CI helpers, importers |
+| `test/`, `tool/`, `scripts/` | **574** `*_test.dart` files, i18n tooling, CI helpers, importers |
 
 ---
 

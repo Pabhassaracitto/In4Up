@@ -37,6 +37,7 @@ import 'widgets/empty_state_widget.dart';
 import 'widgets/ipa_legend_strip.dart';
 import 'widgets/read_bottom_bar.dart';
 import 'widgets/read_bottom_dock.dart';
+import 'widgets/read_focus_view.dart';
 import 'widgets/read_source_picker.dart';
 import 'widgets/read_text_action_hooks.dart';
 import 'widgets/read_top_bar.dart';
@@ -816,46 +817,12 @@ class _ReadModeScreenState extends State<ReadModeScreen> {
 
   Widget _buildTextList(TextProvider textProvider, bool isFocusMode) {
     if (_controller.singleLineMode) {
-      final playback = context.read<PlaybackController>();
-      return ValueListenableBuilder<int>(
-        valueListenable: playback.activeLineNotifier,
-        builder: (context, activeLine, _) {
-          final followPlayback = _controller.autoSyncEnabled && playback.isRunning &&
-              activeLine >= 0 && activeLine < textProvider.lines.length;
-          final index = followPlayback ? activeLine :
-              textProvider.currentLineIndex.clamp(0, textProvider.lines.length - 1).toInt();
-          void move(int delta) {
-            if (followPlayback) {
-              unawaited(playback.skip(delta));
-            } else {
-              textProvider.setCurrentLine(index + delta);
-            }
-          }
-          return Column(children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              IconButton(
-                tooltip: context.uiText('Trước'),
-                onPressed: index > 0 ? () => move(-1) : null,
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Text('${index + 1} / ${textProvider.lines.length}'),
-              IconButton(
-                tooltip: context.uiText('Sau'),
-                onPressed: index + 1 < textProvider.lines.length ? () => move(1) : null,
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ]),
-            Expanded(child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: TextLineWidget(
-                key: ValueKey('single_line_$index'),
-                index: index,
-                scrollController: _scrollController,
-              ),
-            )),
-          ]);
-        },
-      );
+      // READ-FOCUS-003 — «Một dòng» nay là chế độ TẬP TRUNG thật: dòng đang
+      // đọc 1.6× + nền/viền đậm, các dòng khác mờ 0.35, dòng chính luôn ở
+      // giữa, nút chuyển câu xuống đáy vùng đọc (56 dp). Trước đây nhánh này
+      // chỉ dựng đúng một dòng kèm hai IconButton ở TRÊN — không khác gì
+      // danh sách thường ngoài việc ngừng tự cuộn.
+      return const ReadFocusView();
     }
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {

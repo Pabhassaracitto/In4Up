@@ -12154,3 +12154,37 @@ rename class công khai vì private identifier là library-scoped:
 - **Tự kiểm `tool/test_hang_doi.py` 8/8:** chỉ `proposed` vào hàng đợi · mã bị khoá không lọt · mã đang có người giữ không lọt · vừa giữ vừa khoá vẫn loại · nhiều mã thì danh sách ổn định · hết việc ⇒ rỗng · **`hang_doi.txt` PHẢI còn khoá `READ-HORIZ-001`** (ca này khoá lại việc ai đó xoá fence) · repo thật đúng thứ tự P1→P2 và không có HORIZ.
 - **CI:** thêm 2 bước; bước chạy thật có `|| true` vì **hết việc là exit 1, không phải lỗi** — không bọc thì CI đỏ oan đúng lúc làm đúng. `tool/agent-kit` **12 → 15 tệp**.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | xây hàng đợi có fence → chạy trên dữ liệu thật ra đúng P1→P2→P3, khoá HORIZ → 8/8 → nối CI + kit + cập nhật luật trong THƯ 8
+
+### QUET-NGHIEM-THU-2026-12-10 — Quét nhánh cần nghiệm thu + đối chiếu Firestore rules
+- **Trạng thái:** 🔨 doing (đã quét xong và có kết luận; **việc land là quyết định của owner**)
+- **Nguồn:** owner 2026-12-10 — dán Firestore rules hiện hành đã publish + *"Như vậy đã ổn chưa. Hãy quét xem các nhánh cần nghiệm thu"*.
+
+#### A. Đối chiếu RULES với CODE — 1 chỗ CHẮC CHẮN SAI, không thể "tuỳ"
+- Liệt kê mọi `collection('...')` trong `lib/`: **chỉ 7 vùng**, và **tất cả** đều là `users/{uid}/…` hoặc `config/ai_shared_pool`. App **không** đọc `gl_*`, không đọc `public_configs`, không đọc `temporary_data`.
+- Đối chiếu từng vùng: `users/{uid}/vocabulary · vocab_meta · text_library · web_core_vocab · …` đều khớp nhờ nhánh con `match /users/{userId}/{allChildren=**}`. `gl_config/admins` (ảnh owner gửi) là **document có field `uids` array** ⇒ khớp `glIsAdmin()`.
+- **CHẮC CHẮN SAI — `config/ai_shared_pool`:** code khai `static const String docPath = 'config/ai_shared_pool/current'` (`lib/services/ai_shared_key_pool.dart:212`) và gọi `FirebaseFirestore.instance.doc(docPath)`. Đường dẫn **3 đoạn** ⇒ Firestore SDK hiểu là `collection config` → `document ai_shared_pool` → **`collection current`** ⇒ `doc()` nhận một **collection reference** ⇒ đọc/ghi **sẽ ném lỗi**, không cần biết rules viết gì. Rules hiện tại `match /config/ai_shared_pool` lại khớp **document 2 đoạn** ⇒ hai bên lệch nhau.
+  - Đã cảnh báo từ trước ở `docs/FIRESTORE_RULES_OWNER_GUIDE.md` §"Một điểm code có thể đang sai". Giờ **owner đã chốt bằng dữ liệu thật**: rules đã publish là dạng **2 đoạn**. Vậy **code sai**, sửa code chứ không sửa rules.
+  - Cách sửa (1 dòng): `docPath = 'config/ai_shared_pool'` + gọi `.doc('current')`, **hoặc** đổi thành `doc('config/ai_shared_pool')`. Xem ghi chú dưới về chỗ gọi.
+- **Rules thừa nhưng vô hại:** `public_configs`, `temporary_data`, `gl_pack_versions` (read: true). Không xoá — giữ cho tương lai, không ảnh hưởng.
+- **`request.auth.token.email`**: bắt buộc `email_verified == true`; tài khoản Google có, nhưng nếu owner đăng nhập bằng provider khác thì `i4uAdminEmail()` false ⇒ **lưu kho API dùng chung sẽ hỏng**. Cần kiểm 1 lần bằng tài khoản thật.
+
+#### B. QUÉT NHÁNH — 308 nhánh `arena/*` trên origin, **11 nhánh có commit chưa nghiệm thu vào 251e**
+| Nhánh | Cũ/mới | Tệp | `lib/` | Mã việc | Kết luận |
+|---|---|---|---|---|---|
+| `28595a7c` | 2026-12-10 · 7 | 16 | **+860/−166 · 9 tệp** | READ-RESUME-002 **+ READ-FOCUS-003** | code thật, **đáng nghiệm thu** |
+| `5b1192b1` | 2026-12-10 · 6 | 10 | **+308/−97 · 5 tệp** | READ-RESUME-002 **trùng** | ⚠️ **xung đột lane** |
+| `660eff79` | 2026-12-10 · 1 | 1 | — | READ-FOCUS-003 (chỉ khai nhận) | PR #342 **đỏ** (nam châm) — bỏ |
+| `ec1978f1` | 2026-12-09 · 21 | 35 | **+5443/−658 · 26 tệp** | MASCOT-LIPSYNC-001 | lớn nhất, **đáng nghiệm thu** |
+| `6eccfa26` | 2026-12-09 · 8 | 17 | +734/−62 · 2 tệp | AI-MODEL-002 | code thật, đáng nghiệm thu |
+| `65d5126b` | 2026-12-09 · 4 | 10 | +1675/−266 · 4 tệp | TTS-001-VOICE-FOLDER | PR #341 **24 check đỏ** |
+| `fcdda5a0` | 2026-12-09 · 2 | 9 | +30/−12 · 1 tệp | ZIPFORMER-LANG-001 | nhỏ, đáng nghiệm thu |
+| `8490cea7` | 2026-12-09 · 2 | 14 | +78/−27 · 4 tệp | PIPER-SRC-001 | đáng nghiệm thu |
+| `2950fe23` | 2026-12-09 · 2 | 3 | +34 | VOCAB-IMG-002 | chỉ docs/i18n? — kiểm |
+| `92c80c93` | 2026-12-09 · 1 | 17 | +692/−118 · 10 tệp | DICT-002-EUDIC-PARITY | PR #340 **24/24 xanh**, chưa land |
+| `acb0a601` | 2026-12-08 · 1 | 1 | — | (docs) | **bỏ** — chỉ 1 tệp docs, đã lỗi thời |
+
+#### C. PHÁT HIỆN PHẢI CHẶN NGAY — hai nhánh cùng làm một việc
+- `28595a7c` và `5b1192b1` **cùng làm `READ-RESUME-002`** và **cùng sửa `smart_playback_bar.dart`**. `28595a7c` làm rộng hơn (FOCUS-003 + RESUME-002, `+860`), `5b1192b1` làm hẹp hơn (RESUME-002, `+308`).
+- **Cả hai KHÔNG có dòng nào trong `AGENT-SYNC.md`** ⇒ dấu nhận việc chưa bao giờ được ghi ⇒ cổng `ban_giao_guard` không thấy gì để chặn. Đây đúng là kiểu hỏng mà cổng đó sinh ra để bắt, nhưng nó chỉ bắt được **sau khi** dấu tồn tại.
+- ⇒ **Khuyến nghị: land `28595a7c` (bản rộng, đã gộp cả FOCUS-003), đóng `5b1192b1`.** Làm ngược lại thì mất phần FOCUS-003.
+- **Lịch sử:** 2026-12-10 | created→doing | agent `arena/01a0251e-in4up` | rà 7 collection vs rules → xác định `config/ai_shared_pool` chắc chắn sai (3 đoạn) → fetch 308 nhánh, lọc 11 nhánh vượt 251e → phát hiện 2 nhánh trùng READ-RESUME-002, cả hai thiếu dòng AGENT-SYNC

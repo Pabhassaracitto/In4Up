@@ -153,6 +153,44 @@ def kiem_thu(text: str, kanban: dict[str, str] | None = None) -> list[Loi]:
             )
         )
 
+    # ── Chỗ giữ chỗ: mẫu `--xuat-mau` TỰ QUA ĐƯỢC cổng này vì phần máy đọc đã điền
+    # hết. Hậu quả thật (2026-12-10): owner dán mẫu vào Notion, agent đọc thấy
+    # `> CẤP VIỆC:` + `proposed` nên báo "đã có thư giao việc", nhưng phần Việc /
+    # Ràng buộc / Nghiệm thu vẫn là `<...>` ⇒ không ai làm được gì. Thư mẫu KHÔNG
+    # phải thư cấp việc: phải có phần thân thật mới cấp được.
+    _gio = re.findall(r"(?m)^\s*(?:-\s*)?<[^>\n]{3,}>\s*$", text)
+    if _gio:
+        errors.append(
+            Loi(
+                RED,
+                "chỗ giữ chỗ",
+                f"còn {len(_gio)} dòng còn là mẫu (`<...>`). Đây là thư MẪU, KHÔNG cấp được "
+                "việc — điền hết phần Việc / Ràng buộc / Nghiệm thu bằng nội dung thật rồi kiểm lại",
+            )
+        )
+    for _ten, _mau in (("bên giao", r"<bên giao>"), ("bên nhận", r"<bên nhận>")):
+        if re.search(_mau, text):
+            errors.append(
+                Loi(RED, "chỗ giữ chỗ", f"tiêu đề còn `{_mau}` — phải ghi tên thật của {_ten}")
+            )
+
+    # ── Chặn nhầm DỰ ÁN: hộp thư Notion dùng chung với MicroView/MicroGems, nên mã
+    # của dự án khác cũng nằm trong cùng luồng. Agent In4Up đọc thấy mã lạ rồi đi tìm
+    # trong KANBAN sẽ lạc. Luật: KHÔNG có thẻ trong KANBAN của In4Up ⇒ coi là mã dự án
+    # khác, không phải việc ở đây. (Ca thật: SCI-003-SCIENCE-PACK.)
+    for code, _branch in claims:
+        if kanban.get(code) is None:
+            errors.append(
+                Loi(
+                    RED,
+                    "sai dự án",
+                    f"`{code}` KHÔNG có trong KANBAN.md của In4Up ⇒ đây là mã của dự án KHÁC "
+                    "(hộp thư Notion dùng chung với MicroView/MicroGems). Việc ở đây phải có thẻ "
+                    "trước khi cấp; mã lạ thì KHÔNG nhận, và phải báo lại owner",
+                )
+            )
+            break
+
     for code, branch in claims:  # branch có thể là "" — nhánh là tuỳ chọn
         if not CODE_RE.fullmatch(code):
             errors.append(Loi(RED, "cấp việc", f"`{code}` không phải mã việc đúng dạng"))
@@ -188,10 +226,16 @@ def kiem_thu(text: str, kanban: dict[str, str] | None = None) -> list[Loi]:
 
 
 def xuat_mau(code: str, so: str, ngay: str, branch: str = "") -> str:
-    """Khối THƯ để dán vào Notion — dùng được NGAY, không còn chỗ giữ chỗ ở phần máy đọc.
+    """Khối THƯ MẪU để dán vào Notion.
 
-    Mẫu này tự qua được `--kiem-thu`: nếu mẫu không qua được cổng của chính nó thì
-    owner dán vào rồi mới phát hiện sai — đúng kiểu hỏng muộn.
+    Phần máy đọc (dòng `> CẤP VIỆC:`, trạng thái) đã điền sẵn; phần Việc / Ràng buộc /
+    Nghiệm thu + tên bên giao/bên nhận vẫn là `<...>`.
+
+    ⚠️ Mẫu này **CỐ Ý KHÔNG qua** `--kiem-thu` (ĐỎ "chỗ giữ chỗ") — và đó là hành vi
+    đúng. Trước 2026-12-10 nó qua được, hậu quả: owner dán nguyên mẫu vào Notion, agent
+    đọc thấy `> CẤP VIỆC:` + `proposed` nên báo "đã có thư giao việc", trong khi phần
+    Việc vẫn là `<một mục tiêu, kèm mã việc>` ⇒ không ai làm được gì.
+    Quy tắc: **mẫu chưa điền mà qua cổng = cổng hỏng.**
     """
     dong_cap = f"> CẤP VIỆC: `{code}`" + (f" → `{branch}`" if branch else "")
     nhanh_goi_y = branch or "arena/<session-id-của-bạn>-in4up"
@@ -208,6 +252,9 @@ def xuat_mau(code: str, so: str, ngay: str, branch: str = "") -> str:
 
 ## Nghiệm thu
 - <cái gì phải CÓ thì thẻ mới được đổi sang ✅>
+
+## ⚠️ ĐIỀN HẾT CÁC CHỖ `<...>` TRƯỚC KHI DÁN
+Còn `<...>` nào thì `--kiem-thu` sẽ ĐỎ và **không được cấp việc**.
 
 ## Phải làm khi nhận — theo đúng thứ tự
 1. `python3 tool/hop_thu.py --kiem-thu --tep <tệp thư>` → phải hết lỗi ĐỎ.

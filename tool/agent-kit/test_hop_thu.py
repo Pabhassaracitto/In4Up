@@ -132,6 +132,19 @@ case(
     True,
 )
 case(
+    # Ca thật 2026-12-10: agent In4Up đọc hộp thư Notion dùng chung, thấy mã của
+    # MicroView rồi đi tìm trong KANBAN In4Up (không có) và mất thời gian phân vân.
+    "mã của DỰ ÁN KHÁC (không có thẻ trong KANBAN) ⇒ ĐỎ, không được nhận",
+    thu(f"> CẤP VIỆC: `SCI-003-SCIENCE-PACK` → `{NHANH}`"),
+    True,
+)
+case(
+    "mẫu còn chỗ giữ chỗ `<...>` phần Việc ⇒ ĐỎ (mẫu chưa điền KHÔNG phải cấp việc)",
+    "# THƯ 9 — <bên giao> → <bên nhận>: READ-FOCUS-003 (2026-12-10)\n\n"
+    "> CẤP VIỆC: `READ-FOCUS-003`\n\n## Việc\n<một mục tiêu, kèm mã việc>\n",
+    True,
+)
+case(
     "viết `CẤP NHÁNH` (kiểu cũ) vẫn nhận ⇒ KHÔNG ĐỎ",
     thu(f"> CẤP NHÁNH: `READ-FOCUS-003` → `{NHANH}`"),
     False,
@@ -169,18 +182,41 @@ def main() -> int:
     if not du:
         failures += 1
 
-    # Ca ghép: --xuat-mau phải sinh ra thư mà --kiem-thu ĐẠT (không thì mẫu vô dụng).
+    # ── Ca ghép QUAN TRỌNG NHẤT: mẫu `--xuat-mau` PHẢI BỊ CHẶN.
+    #
+    # Lịch sử: trước 2026-12-10 ca này kiểm ngược lại ("mẫu phải qua được cổng").
+    # Vì phần máy đọc của mẫu đã điền sẵn (`> CẤP VIỆC:` + `proposed`) nên mẫu qua
+    # cổng, dù phần Việc / Ràng buộc / Nghiệm thu vẫn là `<...>`. Hậu quả thật: owner
+    # dán mẫu vào Notion, agent đọc thấy dòng cấp việc nên BÁO "đã có thư giao việc",
+    # kiểm tra thì không có việc nào làm được — và owner tưởng đã giao việc.
+    # Đúng phải là: mẫu chưa điền ⇒ cổng ĐỎ.
     out = subprocess.run(
         [sys.executable, str(HOP_THU), "--xuat-mau", "READ-FOCUS-003", "--nhanh", NHANH],
         capture_output=True, text=True, timeout=60,
     )
     mau = out.stdout
-    # mẫu dùng chỗ giữ chỗ cho ngày/số thư nên thay để kiểm phần máy đọc được
-    mau_kiem = mau  # mẫu đã dùng số thư/ngày thật — tự nó phải qua cổng
-    errors = hop_thu.kiem_thu(mau_kiem, kanban)
+    errors = hop_thu.kiem_thu(mau, kanban)
+    reds = [e for e in errors if e.level == hop_thu.RED]
+    ok = bool(reds) and any("chỗ giữ chỗ" in e.where for e in reds)
+    print(f"{'✅' if ok else '❌'} mẫu --xuat-mau CHƯA điền phải bị cổng CHẶN (ĐỎ)")
+    if not ok:
+        failures += 1
+        print("     | mẫu qua được cổng ⇒ owner dán vào Notion rồi tưởng đã cấp việc")
+
+    # Và khi ĐÃ ĐIỀN HẾT chỗ giữ chỗ thì phải qua — nếu không thì cổng chặn oan.
+    da_dien = (
+        mau.replace("<bên giao>", "owner")
+        .replace("<bên nhận>", "agent")
+        .replace("<một mục tiêu, kèm mã việc>", "làm rõ vùng chạm của một dòng khi đọc")
+        .replace("- <ràng buộc đo được, không phải cảm tính>",
+                 "- giữ cuộn trang mượt, không đổi cỡ chữ mặc định")
+        .replace("- <cái gì phải CÓ thì thẻ mới được đổi sang ✅>",
+                 "- có ảnh chụp tab Đọc một dòng trên máy thật")
+    )
+    errors = hop_thu.kiem_thu(da_dien, kanban)
     reds = [e for e in errors if e.level == hop_thu.RED]
     ok = not reds
-    print(f"{'✅' if ok else '❌'} thư do --xuat-mau sinh ra phải qua được --kiem-thu")
+    print(f"{'✅' if ok else '❌'} mẫu ĐÃ ĐIỀN HẾT chỗ giữ chỗ thì phải QUA (không chặn oan)")
     if not ok:
         failures += 1
         for e in reds:
@@ -190,7 +226,7 @@ def main() -> int:
     if failures:
         print(f"❌ {failures} ca hỏng — hộp thư chưa đáng tin, ĐỪNG cấp việc qua nó.")
         return 1
-    total = len(CASES) + 3
+    total = len(CASES) + 4
     print(f"✅ {total}/{total} ca đạt — hộp thư bắt được cấp trùng và không chặn oan.")
     return 0
 

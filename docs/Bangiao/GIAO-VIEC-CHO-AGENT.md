@@ -38,8 +38,27 @@ python3 tool/hop_thu.py --xuat-mau READ-FOCUS-003 --so 7
 python3 tool/hop_thu.py --kiem-thu --tep <tệp thư>
 ```
 
-Lệnh (c) là chỗ chặn lỗi: nếu mã đang 🔨/✅/🚫 hoặc không có thẻ trong `KANBAN.md`,
-cổng **từ chối** — để hai agent không nhận trùng một việc.
+Lệnh (c) là chỗ chặn lỗi. Cổng **từ chối** khi:
+
+| Tình huống | Cổng báo |
+|---|---|
+| mã đang 🔨/✅/🚫 | ĐỎ — hai thợ cùng làm một việc |
+| mã **không có thẻ** trong `KANBAN.md` | ĐỎ — **sai dự án** (xem dưới) |
+| còn `<...>` ở phần Việc / Ràng buộc / Nghiệm thu | ĐỎ — **thư mẫu chưa điền, không phải cấp việc** |
+| tiêu đề còn `<bên giao>` / `<bên nhận>` | ĐỎ — phải ghi tên thật |
+
+> ### ⚠️ Bài học 2026-12-10 — chỗ giữ chỗ làm agent báo nhầm
+> Anh dán **nguyên mẫu** `--xuat-mau` vào Notion. Phần máy đọc của mẫu đã điền sẵn
+> (`> CẤP VIỆC:` + `📋 proposed`), nên một agent đọc thấy và **báo "đã có thư giao
+> việc"**, trong khi phần Việc vẫn là `<một mục tiêu, kèm mã việc>` ⇒ không có gì để làm.
+> Cổng cũ còn **cho mẫu đó qua** vì nó chỉ kiểm phần máy đọc.
+> Đã sửa: **mẫu chưa điền ⇒ cổng ĐỎ.** Quy tắc: *mẫu mà qua cổng được là cổng hỏng.*
+>
+> ### ⚠️ Hộp thư Notion là DÙNG CHUNG — đừng nhầm dự án
+> Hộp thư này có cả thư của **MicroView / MicroGems**. Mã việc của họ (ví dụ
+> `SCI-003-SCIENCE-PACK`) **không** nằm trong `KANBAN.md` của In4Up.
+> Luật: **không có thẻ trong KANBAN.md của In4Up ⇒ không phải việc ở đây** ⇒ không
+> nhận, và báo lại owner. Cổng giờ chặn sẵn bằng lỗi ĐỎ *"sai dự án"*.
 
 ---
 

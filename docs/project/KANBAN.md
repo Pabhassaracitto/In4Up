@@ -12091,3 +12091,19 @@ rename class công khai vì private identifier là library-scoped:
   2. Nếu vẫn muốn dùng SAI: đừng mở APK từ trong MiXplorer. Copy APK vào thư mục máy tự cấp (`Download/`) rồi mở từ SAI.
 - **Cạm bẫy ghi lại:** `com.aefyr.sai` chỉ dùng được khi APK nằm trong nguồn `exported` (SAF, `/sdcard`, hoặc SAF-picker). **Split APK cũng không cần SAI** với bản này vì CI xuất **1 ABI duy nhất** (`--target-platform android-arm64`) ⇒ 1 file `.apk` thường, cài trực tiếp được.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | đọc stack → xác định 2 UID bên thứ ba; grep repo 0 kết quả; xác nhận gate chữ ký 🟢 trong run 48468333626; kết luận không sửa code
+
+### HOP-THU-GATE-001 — (2026-12-10) Hộp thư để lọt thư MẪU và mã dự án khác ⇒ agent báo nhầm
+- **Trạng thái:** ✅ done (đã vá + 22/22 ca tự kiểm)
+- **Nguồn:** owner 2026-12-10 — *"Đã nói agent ngẫu nhiên nhận việc qua hộp thư nhưng nó báo. Và lưu ý đừng nhầm với việc của dự án khác"* + nội dung báo cáo của agent đó.
+- **Agent đó BÁO ĐÚNG, không bịa:** `READ-FOCUS-003` trong Git đúng là mới ở mức đề xuất. Nó còn tự kiểm *"nhánh hiện tại vẫn là `arena/5b1192b1-in4up`, working tree sạch"* và từ chối chạy `--nhan` — hành vi đúng. **Lỗi ở cổng, không ở agent.**
+- **Hai lỗ hổng đo được:**
+  1. **Thư mẫu qua được cổng.** `hop_thu.py --xuat-mau` sinh thư mà phần máy đọc đã điền sẵn (`> CẤP VIỆC:` + `📋 proposed`), chỉ phần Việc/Ràng buộc/Nghiệm thu còn `<...>`. Cổng cũ chỉ kiểm phần máy đọc ⇒ **mẫu CHƯA ĐIỀN vẫn được báo "OK: thư đúng dạng và mã còn nhận được"** (đã đo lại đúng hiện tượng). Owner dán mẫu vào Notion ⇒ agent đọc thấy dòng cấp việc ⇒ báo "đã có thư giao việc" ⇒ thực tế không có gì để làm.
+  2. **Không phân biệt dự án.** Hộp thư Notion dùng chung với MicroView/MicroGems. `SCI-003-SCIENCE-PACK` **không có** trong `KANBAN.md` In4Up (grep = 0) nhưng cổng chỉ báo ĐỎ "không có thẻ" mà không nói *vì sao* — agent phải tự suy ra là mã dự án khác.
+- **Đã sửa (`tool/hop_thu.py`):**
+  - Luật **chỗ giữ chỗ**: còn dòng `<...>` ở phần thân, hoặc `<bên giao>`/`<bên nhận>` ở tiêu đề ⇒ **ĐỎ**, không cấp việc. Quy tắc ghi trong docstring: ***mẫu mà qua cổng được là cổng hỏng.***
+  - Luật **sai dự án**: mã không có thẻ trong `KANBAN.md` ⇒ ĐỎ với thông điệp nói rõ *đây là mã của dự án khác, không phải việc ở đây*.
+  - Mẫu `--xuat-mau` in thêm khối `⚠️ ĐIỀN HẾT CÁC CHỖ <...> TRƯỚC KHI DÁN`.
+- **Sửa luôn cái test đang KHOÁ hành vi sai:** ca cũ *"thư do `--xuat-mau` sinh ra phải qua được `--kiem-thu`"* chính là thứ khiến lỗi tồn tại. Đổi thành **2 ca ngược**: mẫu chưa điền ⇒ phải ĐỎ; mẫu đã điền hết ⇒ phải QUA (để không chặn oan). Thêm ca thật `SCI-003-SCIENCE-PACK` ⇒ ĐỎ.
+- **Kết quả:** `tool/test_hop_thu.py` **22/22** (trước 17 ca + 3 ca ghép). Đồng bộ `tool/agent-kit/hop_thu.py` + `test_hop_thu.py`.
+- **Đã tạo thư cấp việc THẬT:** `docs/Bangiao/THU-7-READ-FOCUS-003-2026-12-10.md` — điền hết Việc/Ràng buộc/Nghiệm thu, có số liệu đo sẵn; `--kiem-thu` **OK**. Owner dán thư này vào Notion là agent nhận được việc.
+- **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | đo lỗ hổng trên chính mẫu → vá 2 luật → đổi 1 ca test khoá hành vi sai thành 2 ca ngược + 1 ca dự án khác → 22/22 → tạo THƯ 7 thật đã qua cổng

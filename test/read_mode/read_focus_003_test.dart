@@ -27,6 +27,10 @@ import 'package:in4up/screens/read_mode/services/read_focus_policy.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
 
 void main() {
+  // Bắt buộc: file này TRỘN `test()` thuần với `testWidgets()`. Thiếu binding thì
+  // `setSurfaceSize`/`pumpWidget` ném "Binding has not yet been initialized" — đúng
+  // lỗi làm Agent F tests đỏ ở CI lần đầu 2 test này được chạy.
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('readFocusTextSpec — số đo dòng đang đọc vs dòng khác', () {
     const base = 18.0;
 

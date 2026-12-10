@@ -396,11 +396,19 @@ void registerVieneuVoiceFolderChecks() {
           );
         }
         // Kiểm tra AppUITranslations.translate giải đúng cả ở T3 locale (ví dụ 'bn' -> English).
-        final sampleInput = entry.key
+        //
+        // ⚠️ SỬA 2026-12-10 (CI run #350): bản cũ thay `{value0}` -> 'Demo' RỒI mới
+        // tra. Nhưng `priorityUiOverrides` được tra theo ĐÚNG key nguồn, mà key nguồn
+        // chứa `{value0}` (11 key như vậy). Sau khi thay, chuỗi không còn là key ⇒
+        // translate() trả lại nguyên chuỗi tiếng Việt ⇒ test đỏ, trong khi bản dịch
+        // 'en' hoàn toàn đúng. Đây là test hỏng, không phải bản dịch hỏng.
+        //
+        // Cách đúng: tra bằng KEY GỐC (đúng đường đi thật của app — app tra key gốc
+        // rồi mới nội suy giá trị), và chỉ thay placeholder trên KẾT QUẢ trả về.
+        final bnText = AppUITranslations.translate(entry.key, 'bn')
             .replaceAll('{value0}', 'Demo')
             .replaceAll('{value1}', '3')
             .replaceAll('{value2}', '5.4');
-        final bnText = AppUITranslations.translate(sampleInput, 'bn');
         expect(
           _viOnly.hasMatch(bnText),
           isFalse,

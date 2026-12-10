@@ -12065,3 +12065,10 @@ rename class công khai vì private identifier là library-scoped:
   - Nghiệm thu máy thật 8 mục §12.5 trên bản `1.39.0` (cài đè 1.37.0 · trộn 80/20 · khẩu hình Sara · từ điển Lạc Việt · hoàn tác từ vựng · tải model · RAM · Sinhala).
 - **Lịch sử:**
   - 2026-12-10 | created→doing | agent `arena/01a0251e-in4up` | quét `hop_thu.py` + 6 card liên quan; bump `1.39.0+44` (pubspec + 2 README); `refresh_readme_stats.py --check` OK; **chưa tag, chưa đẩy tag**
+  - 2026-12-10 | doing | agent `arena/01a0251e-in4up` | tag `1.39.0-Beta` → `70c1684` (bump `1.39.0+44`); `build_final_complete.yml` run **48468333626 — 4/4 job + SHA256SUMS 🟢**; release `1.39.0-Beta` **Pre-release** (KHÔNG chiếm Latest — `1.37.0` vẫn là Latest, đúng luật §12.6):
+    - `in4up-Android-arm64-v8a-1.39.0-Beta-70c16.apk` — 210.085.392 B
+    - `in4up-iOS-1.39.0-Beta.ipa` — 102.928.032 B
+    - `in4up-Linux-1.39.0-Beta.tar.gz` — 53.745.671 B
+    - `in4up-Windows-1.39.0-Beta.zip` — 59.615.098 B
+    - `SHA256SUMS.txt` — 853 B (có kích thước byte để so trên điện thoại)
+  - **Vì sao là `-Beta` chứ không phải `1.39.0` thẳng:** 61 commit gồm ADR-0100 khẩu hình Sara D1–D8 (hình học miệng, coarticulation, IPA rig), model AI mới, TTS Sinhala — theo `VAN-HANH-AGENT` §10.2 đây là **hành vi người dùng đổi nhiều chỗ** ⇒ **bắt buộc beta**. `1.39.0` chỉ tag sau khi 8/8 mục §12.5 đạt trên máy thật.

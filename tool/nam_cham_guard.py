@@ -146,6 +146,36 @@ def dong_bi_xoa(base: str, head: str, path: str) -> list[str]:
     return removed
 
 
+# Email của bot cổng (workflow "Số liệu README (cổng tự ghi)" cấu hình
+# `git config user.email`). Đổi ở đây nếu workflow đổi.
+EMAIL_BOT_CONG = "297053741+arena-agent@users.noreply.github.com"
+
+
+def _chi_bot_cong_ghi(base: str, head: str) -> set[str]:
+    """Tệp mà MỌI commit chạm nó — trong khoảng base..head — đều của bot cổng.
+
+    Vì sao xét theo TỪNG commit chứ không theo tác giả commit đầu/cuối: một PR có
+    5 commit, 4 của agent + 1 của bot, vẫn là agent sửa nam châm. Chỉ khi tệp đó
+    KHÔNG có bất kỳ commit nào của người khác thì mới coi là cổng ghi.
+    """
+    proc = _git("log", "--format=%H%x00%ae", f"{base}..{head}")
+    if proc.returncode != 0:
+        return set()
+    tac_gia: dict[str, set[str]] = {}
+    for dong in proc.stdout.splitlines():
+        if "\x00" not in dong:
+            continue
+        sha, email = dong.split("\x00", 1)
+        files = _git("show", "--pretty=format:", "--name-only", sha)
+        if files.returncode != 0:
+            continue
+        for f in files.stdout.splitlines():
+            f = f.strip()
+            if f:
+                tac_gia.setdefault(f, set()).add(email.strip())
+    return {f for f, emails in tac_gia.items() if emails == {EMAIL_BOT_CONG}}
+
+
 def kiem(
     base: str,
     head: str,
@@ -181,12 +211,29 @@ def kiem(
 
     cong = la_nhanh_cong(nhanh)
     duyet = NHAN_TIN_CAY in nhan
+    # Tệp nào chỉ bị đổi bởi CHÍNH BOT CỔNG (workflow "Số liệu README (cổng tự ghi)"
+    # ghi README.md/README.vi.md rồi push thẳng lên nhánh arena/*) thì không phải
+    # "agent con tự sửa nam châm".
+    #
+    # ⚠️ LỖ HỔNG THẬT ĐO ĐƯỢC (2026-12-10): cổng README chạy đúng, ghi đúng số liệu
+    # đo, push commit `arena-agent` — rồi cổng nam châm chặn CHÍNH NÓ trên PR
+    # (#346/#347: 3 ĐỎ là README.md + README.vi.md + workflow). Hệ quả: agent không
+    # có đường nào để PR xanh — sửa README thì bị chặn, không sửa thì `--check` đỏ.
+    # Cổng tự chặn cổng là cổng hỏng, không phải cổng chặt.
+    bot_ghi = _chi_bot_cong_ghi(base, head)
 
     vi_pham_cam: list[tuple[str, str]] = []
     vi_pham_them: list[tuple[str, list[str], str]] = []
 
     for status, path in changes:
         if mien(path):
+            continue
+        if path in bot_ghi:
+            # Cổng README ghi tệp này, không phải agent con. In ra để còn dấu vết.
+            errors.append(
+                Loi(WARN, path, "cổng 'Số liệu README' đã tự ghi tệp này (commit "
+                                "arena-agent) — không tính là agent con sửa nam châm")
+            )
             continue
         hit = khop_luat(path, rules)
         if not hit:

@@ -202,8 +202,59 @@ def main() -> int:
               sua_readme, 0, "arena/agent-x", nhan="nam-cham:owner-duyet"):
         failures += 1
 
+    # ── Ca cổng tự chặn mình (lỗ hổng đo được 2026-12-10, PR #346/#347) ─────────
+    # Workflow "Số liệu README (cổng tự ghi)" ghi README rồi push thẳng lên nhánh
+    # arena/*. Nếu cổng nam châm vẫn ĐỎ thì agent không có đường nào để PR xanh:
+    # sửa README thì bị chặn, không sửa thì `--check` đỏ. Cổng tự chặn cổng = hỏng.
+    def _ca_bot_ghi(ten: str, email: str, ky_vong: int) -> bool:
+        tmp = Path(tempfile.mkdtemp(prefix="namcham-"))
+        ok = True
+        try:
+            dung_repo(tmp)
+            git(tmp, "checkout", "-q", "-b", "arena/agent-x")
+            sua_readme(tmp)
+            git(tmp, "add", "-A")
+            # KHÔNG dùng git(): hàm đó ép GIT_AUTHOR_EMAIL=t@t qua env, đè mọi
+            # `-c user.email`. Ca này cần tác giả THẬT để kiểm miễn trừ bot.
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "docs(readme): cap nhat so lieu"],
+                cwd=str(tmp), check=True, capture_output=True, text=True,
+                env={**os.environ,
+                     "GIT_AUTHOR_NAME": "tac-gia", "GIT_AUTHOR_EMAIL": email,
+                     "GIT_COMMITTER_NAME": "tac-gia", "GIT_COMMITTER_EMAIL": email},
+            )
+            # KHÔNG khôi phục nam_cham_guard.py ở đây: ca này kiểm HÀNH VI của bản
+            # cổng hiện tại (miễn trừ commit bot), không kiểm việc chống sửa cổng —
+            # việc đó đã có 2 ca riêng phía trên.
+            goc = subprocess.run(
+                ["git", "show", "base:tool/nam_cham.txt"], cwd=str(tmp),
+                capture_output=True, text=True,
+            )
+            if goc.returncode == 0:
+                (tmp / "tool" / "nam_cham.txt").write_text(goc.stdout, encoding="utf-8")
+            code, out = chay(
+                tmp, "--base", "base", "--head", "HEAD",
+                "--nhanh", "arena/agent-x", "--nhan", "",
+            )
+            ok = code == ky_vong
+            print(f"{'✅' if ok else '❌'} {ten} — exit {code} (mong {ky_vong})")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return ok
+
+    if not _ca_bot_ghi(
+        "README chỉ do BOT CỔNG ghi ⇒ VÀNG, KHÔNG ĐỎ (cổng không tự chặn mình)",
+        "297053741+arena-agent@users.noreply.github.com", 0,
+    ):
+        failures += 1
+    if not _ca_bot_ghi(
+        "README do AGENT khác ghi ⇒ vẫn ĐỎ (không được lợi dụng miễn trừ bot)",
+        "agent-khac@example.com", 1,
+    ):
+        failures += 1
+
     print()
-    total = 2 + len(ket_qua) + 1
+    total = 2 + len(ket_qua) + 1 + 2
     if failures:
         print(f"❌ {failures}/{total} ca hỏng — cổng nam châm chưa đáng tin, ĐỪNG bật CI.")
         return 1

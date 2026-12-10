@@ -22,7 +22,6 @@ import 'read_text_action_hooks.dart';
 import 'read_word_ipa.dart';
 import 'word_mini_pop.dart';
 import '../../../core/theme/tab_palette.dart';
-import '../../../core/theme/app_colors.dart';
 /// Chế độ ô chữ (tô màu / IPA) của tab Đọc — mỗi từ một ô chạm được.
 ///
 /// READ-SELECT-002 (audit 1.e — "chọn nhiều từ thường thất bại"): trước đây
@@ -155,16 +154,38 @@ class _ColoredTextWidgetState extends State<ColoredTextWidget> {
       (tp) => tp.wordColorStyle,
     );
 
-    final wrap = Wrap(
-      // IN4: Wrap mặc định `WrapAlignment.start` ⇒ MỖI hàng (kể cả hàng
-      // rớt xuống khi dòng quá dài) đều canh TRÁI, trong khi hàng đầu
-      // được `Align` bên ngoài canh giữa ⇒ nhìn rất lệch. Canh theo
-      // textAlign để MỌI hàng đều giống nhau.
+    final grammarSettings = context.select<TextProvider, GrammarHighlightSettings>(
+      (tp) => tp.grammarSettings,
+    );
+    final palette = context.select<TextProvider, GrammarPalette>(
+      (tp) => tp.activeGrammarPalette,
+    );
+    // Paint AFTER Wrap layout: long groups still break at every word, including
+    // IPA/details at large text scales. No nested, unbreakable group Rows.
+    final backgrounds = <Color>[];
+    final outlines = <Color?>[];
+    for (final word in widget.words) {
+      final resolved = widget.colorMode == ColorMode.wordType &&
+              grammarSettings.enabled
+          ? GrammarStyleMapper.resolve(
+              category: grammarCategoryForWord(word),
+              palette: palette,
+              settings: grammarSettings,
+              defaultTextColor: Colors.white,
+            )
+          : null;
+      backgrounds.add(colorStyle == WordColorStyle.fill
+          ? resolved?.background ?? word.getBackgroundColor(widget.colorMode)
+          : Colors.transparent);
+      outlines.add(resolved?.outline);
+    }
+    final wrap = ReadColorWrap(
       alignment: widget.textAlign == TextAlign.center
           ? WrapAlignment.center
           : WrapAlignment.start,
-      spacing: 3,
-      runSpacing: 4,
+      textDirection: Directionality.of(context),
+      backgrounds: backgrounds,
+      outlines: outlines,
       children: [
         for (var i = 0; i < widget.words.length; i++)
           _buildWord(context, i, range, colorStyle),
@@ -548,7 +569,6 @@ class _ColoredWord extends StatelessWidget {
       (tp) => tp.activeGrammarPalette,
     );
     final hasDifficulty = word.userDifficulty != null;
-    final hasRecall = word.isSaved || word.hasSavedNotes || word.hasDueReview;
 
     final grammarCategory = grammarCategoryForWord(word);
     final useGrammarStyle =
@@ -562,16 +582,13 @@ class _ColoredWord extends StatelessWidget {
           )
         : null;
 
-    final baseBackground =
-        grammarResolved?.background ?? word.getBackgroundColor(colorMode);
     final baseForeground =
         grammarResolved?.foreground ?? word.getColor(colorMode);
 
     // READ-WORDSTYLE-001: kiểu hiển thị do người dùng chọn ở Cài đặt.
-    //  • fill      = nền màu (mặc định cũ)
+    //  • fill      = shared run background painted by ReadColorWrap
     //  • textOnly  = KHÔNG nền, chỉ đổi màu chữ (dịu mắt khi đọc lâu)
     //  • underline = KHÔNG nền, chữ màu + gạch chân màu (nhẹ nhất)
-    final filled = colorStyle == WordColorStyle.fill;
     final underlined = colorStyle == WordColorStyle.underline;
     final hasNestedUnderline = grammarResolved?.underline != null;
 
@@ -579,7 +596,7 @@ class _ColoredWord extends StatelessWidget {
     // "giữ" để chọn, không phải đang đọc màu ngữ pháp).
     final bgColor = selected
         ? TabPalette.read.color.withValues(alpha: isAnchor ? 0.45 : 0.30)
-        : (filled ? baseBackground : Colors.transparent);
+        : Colors.transparent;
     final textColor =
         selected && grammarResolved == null ? Colors.white : baseForeground;
     final decoration = !selected && (underlined || hasNestedUnderline)
@@ -589,24 +606,11 @@ class _ColoredWord extends StatelessWidget {
         ? grammarResolved?.underline
         : (underlined ? baseForeground : null);
 
-    final borderColor = hasDifficulty
-        ? word.userDifficulty!.color.withValues(alpha: 0.5)
-        : word.hasDueReview
-            ? Colors.redAccent.withValues(alpha: 0.45)
-            : word.hasSavedNotes
-                ? Colors.amber.withValues(alpha: 0.38)
-                : word.isSaved
-                    ? AppColors.success.withValues(alpha: 0.28)
-                    : grammarResolved?.outline ?? Colors.transparent;
-
+    // Recall metadata remains in the word pop/details, not four competing
+    // borders/marks. Selection is an interaction overlay, not a category.
     final Border? border = isAnchor
-        ? Border.all(color: const Color(0xFF64B5F6), width: 2)
-        : hasDifficulty || hasRecall || grammarResolved?.outline != null
-            ? Border.all(
-                color: borderColor,
-                width: hasDifficulty ? 1.5 : 1,
-              )
-            : null;
+        ? Border.all(color: TabPalette.read.color, width: 2)
+        : null;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -614,18 +618,17 @@ class _ColoredWord extends StatelessWidget {
       onLongPressStart: (_) => onLongPressStart(),
       onLongPressMoveUpdate: (details) =>
           onLongPressMoveUpdate(details.globalPosition),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        // Khi tắt nền, thu padding ngang để dòng chữ chảy như văn bản thường
-        // (vẫn giữ vùng chạm đủ lớn nhờ GestureDetector opaque).
-        padding: EdgeInsets.symmetric(
-          horizontal: filled ? 4 : 2,
-          vertical: 2,
+      child: Container(
+        // Identical geometry for fill/textOnly/underline; border is painted
+        // in the foreground so selecting never shifts word positions.
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: border,
         ),
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(4),
-          border: border,
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -637,7 +640,7 @@ class _ColoredWord extends StatelessWidget {
                 fontFamily: fontFamily,
                 color: textColor,
                 fontWeight: grammarResolved?.fontWeight ??
-                    (hasDifficulty || word.isSaved
+                    (hasDifficulty
                         ? FontWeight.bold
                         : FontWeight.normal),
                 decoration: decoration,
@@ -665,24 +668,106 @@ class _ColoredWord extends StatelessWidget {
                   ),
                 ),
               ),
-            if (hasDifficulty || hasRecall)
-              Wrap(
-                spacing: 3,
-                runSpacing: 2,
-                children: [
-                  if (hasDifficulty)
-                    _MiniMark(color: word.userDifficulty!.color),
-                  if (word.isSaved)
-                    const _MiniMark(color: AppColors.success, width: 6),
-                  if (word.hasSavedNotes)
-                    const _MiniMark(color: Colors.amber, width: 6),
-                  if (word.hasDueReview)
-                    const _MiniMark(color: Colors.redAccent, width: 6),
-                ],
-              ),
+            // A single secondary signal, never recall + difficulty stacks.
+            if (hasDifficulty && colorMode != ColorMode.difficulty)
+              _MiniMark(color: word.userDifficulty!.color),
           ],
         ),
       ),
     );
+  }
+}
+
+/// READ-COLOR-004: one background per adjacent same-color run on each visual
+/// row. RenderWrap owns wrapping/hit testing; painting never participates in
+/// the gesture arena or changes child constraints/selection GlobalKeys.
+class ReadColorWrap extends MultiChildRenderObjectWidget {
+  final List<Color> backgrounds;
+  final List<Color?> outlines;
+  final WrapAlignment alignment;
+  final TextDirection textDirection;
+
+  const ReadColorWrap({
+    super.key,
+    required this.backgrounds,
+    required this.outlines,
+    required this.alignment,
+    required this.textDirection,
+    required super.children,
+  });
+
+  @override
+  RenderReadColorWrap createRenderObject(BuildContext context) =>
+      RenderReadColorWrap(
+        backgrounds: backgrounds,
+        outlines: outlines,
+        alignment: alignment,
+        textDirection: textDirection,
+      );
+
+  @override
+  void updateRenderObject(BuildContext context, RenderReadColorWrap renderObject) {
+    renderObject
+      ..backgrounds = backgrounds
+      ..outlines = outlines
+      ..alignment = alignment
+      ..textDirection = textDirection
+      ..markNeedsPaint();
+  }
+}
+
+class RenderReadColorWrap extends RenderWrap {
+  List<Color> backgrounds;
+  List<Color?> outlines;
+
+  RenderReadColorWrap({
+    required this.backgrounds,
+    required this.outlines,
+    required super.alignment,
+    required super.textDirection,
+  }) : super(spacing: 3, runSpacing: 4);
+
+  /// Actual painted segments, useful for geometry/count regression tests.
+  List<({Rect rect, Color background, Color? outline})> get colorRuns {
+    final runs = <({Rect rect, Color background, Color? outline})>[];
+    RenderBox? child = firstChild;
+    var index = 0;
+    while (child != null) {
+      final data = child.parentData! as WrapParentData;
+      final rect = data.offset & child.size;
+      final background = backgrounds[index];
+      final outline = outlines[index];
+      if (runs.isNotEmpty &&
+          runs.last.background == background &&
+          runs.last.outline == outline &&
+          runs.last.rect.top == rect.top) {
+        final previous = runs.removeLast();
+        runs.add((rect: previous.rect.expandToInclude(rect),
+          background: background, outline: outline));
+      } else {
+        runs.add((rect: rect, background: background, outline: outline));
+      }
+      index++;
+      child = data.nextSibling;
+    }
+    return runs;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    for (final run in colorRuns) {
+      final shape = RRect.fromRectAndRadius(
+        run.rect.shift(offset), const Radius.circular(12));
+      if (run.background.a > 0) {
+        context.canvas.drawRRect(shape, Paint()..color = run.background);
+      }
+      if (run.outline case final color?) {
+        context.canvas.drawRRect(shape.deflate(0.5), Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1);
+      }
+    }
+    super.paint(context, offset);
   }
 }

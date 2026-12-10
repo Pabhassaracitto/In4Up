@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart' show Color;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/tab_palette.dart';
 import 'dict_audio_policy.dart';
 import 'dict_css_policy.dart';
 import 'dict_image_policy.dart';
@@ -30,6 +33,20 @@ class DictOriginalHtml {
   };
   static const Set<String> _void = <String>{'br', 'hr'};
 
+  /// `#RRGGBB` của một `Color` để nội suy vào CSS.
+  ///
+  /// CSS là chuỗi nên không nhúng được token; đổi lại, mọi mã màu trong khung
+  /// bản gốc đều đi qua hàm này từ một token thật ⇒ không có hex tự đặt, và
+  /// test `dict_eudic_parity_test.dart` so lại chuỗi sinh ra với token.
+  static String cssHex(Color color) {
+    String two(double channel) => (channel * 255)
+        .round()
+        .clamp(0, 255)
+        .toRadixString(16)
+        .padLeft(2, '0');
+    return '#${two(color.r)}${two(color.g)}${two(color.b)}'.toUpperCase();
+  }
+
   static String build({
     required String definition,
     required String stylesheet,
@@ -47,15 +64,29 @@ class DictOriginalHtml {
     for (final node in fragment.nodes) {
       _render(node, body, images, audio, playedAudio, 0);
     }
+    // DICT-002-EUDIC-PARITY — nền / chữ / link của khung bản gốc lấy từ TOKEN
+    // thay vì ba mã hex tự đặt (`#10151c`, `#e8eef5`, `#90caf9`):
+    //   · `#10151C` là tầng nền thứ tư không có trong hệ ba tầng;
+    //   · `#E8EEF5` lệch khỏi chữ chính của app (ngà `#F8F4EA`);
+    //   · `#90CAF9` là một lam không thuộc bảng nào.
+    // Link dùng tab Đọc (lam). Ở theme sáng, chính lam đó chỉ 2.94:1 trên nền
+    // trắng nên đi qua `readableOnLightSurface` (đo lại bằng test).
+    final linkColor = darkSurface
+        ? TabPalette.read.color
+        : readableOnLightSurface(TabPalette.read.color);
     final base = darkSurface
         ? 'html{color-scheme:dark}'
-            'body{margin:0;padding:12px 12px 28px;background:#10151c;'
-            'color:#e8eef5;font:15px/1.55 system-ui,-apple-system,'
+            'body{margin:0;padding:12px 12px 28px;'
+            'background:${cssHex(AppColors.surfaceModal)};'
+            'color:${cssHex(AppColors.textPrimary)};'
+            'font:15px/1.55 system-ui,-apple-system,'
             '"Segoe UI",sans-serif;overflow-wrap:anywhere}'
-            'a{color:#90caf9}'
-        : 'body{margin:0;padding:12px 12px 28px;background:#ffffff;'
-            'color:#111111;font:15px/1.55 system-ui,-apple-system,'
-            '"Segoe UI",sans-serif;overflow-wrap:anywhere}';
+            'a{color:${cssHex(linkColor)}}'
+        : 'body{margin:0;padding:12px 12px 28px;'
+            'background:#FFFFFF;color:#111111;'
+            'font:15px/1.55 system-ui,-apple-system,'
+            '"Segoe UI",sans-serif;overflow-wrap:anywhere}'
+            'a{color:${cssHex(linkColor)}}';
     final safeCss = DictCssPolicy.sanitizeStylesheet(stylesheet);
     return '<!doctype html><html><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'

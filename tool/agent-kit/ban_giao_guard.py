@@ -109,8 +109,29 @@ def nhanh_tren_remote() -> set[str]:
     return names
 
 
+def _history_san_sang(nhanh: str) -> bool:
+    """Bảo đảm có lịch sử của `nhanh` để `git log --grep` tìm được.
+
+    ⚠️ BẪY CI THẬT (2026-12-10): `actions/checkout` mặc định fetch **depth=1**, nên
+    `git ls-remote` thấy nhánh (nó chỉ hỏi server) nhưng `git log origin/<nhánh>`
+    KHÔNG có commit nào để tìm ⇒ cổng báo ĐỎ oan "nhánh không có commit mang mã",
+    trong khi commit đó có thật. Cổng đỏ oan là cổng bị bỏ qua — đúng cái phải tránh.
+    """
+    for ref in (f"origin/{nhanh}", nhanh):
+        r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref],
+                           cwd=REPO, capture_output=True, text=True, timeout=60)
+        if r.returncode == 0:
+            return True
+    # Chưa có ref ⇒ fetch đúng một nhánh (không --depth ⇒ lấy đủ lịch sử).
+    r = subprocess.run(["git", "fetch", "--no-tags", "origin",
+                        f"+refs/heads/{nhanh}:refs/remotes/origin/{nhanh}"],
+                       cwd=REPO, capture_output=True, text=True, timeout=300)
+    return r.returncode == 0
+
+
 def co_commit_mang_ma(nhanh: str, ma: str) -> bool:
     """Nhánh có ≥1 commit nhắc tới mã việc (kể cả `wip(<MÃ>)`)."""
+    _history_san_sang(nhanh)
     for ref in (f"origin/{nhanh}", nhanh):
         try:
             out = subprocess.run(

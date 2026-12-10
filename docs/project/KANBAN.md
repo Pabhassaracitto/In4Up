@@ -12202,3 +12202,14 @@ rename class công khai vì private identifier là library-scoped:
 - **`5b1192b1` KHÔNG land** — cùng làm `READ-RESUME-002`, bản hẹp hơn, không có FOCUS-003. Giữ nguyên nhánh, không xoá (luật: không xoá nhánh chưa khai).
 - **Đã nối 2 test mới vào CI:** `read_focus_003_test.dart` + `read_resume_002_test.dart` được thêm vào danh sách `agent-f-tests` của `app_analyze.yml` — trước đó **chúng chưa được chạy ở đâu cả** (test có mà không có cổng = không tính là đã kiểm).
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | rebase 7 commit → 3 lỗi Đỏ của nam_châm được đánh giá (2 do số liệu, 1 do sửa trạng thái dòng của chính nó) → land `79d6ab64` → nối 2 test vào CI
+
+### BAN-GIAO-002 — (2026-12-10) Cổng bàn giao ĐỎ OAN trên CI vì clone shallow
+- **Trạng thái:** ✅ done (14/14 tự kiểm; đã tái hiện + sửa + khoá lại bằng test)
+- **Nguồn:** CI run **48560572169** (`c50af9ab`) đỏ ở bước *"Cổng bàn giao — việc đang giữ phải có nhánh + commit trên origin"*, trong khi chạy y hệt ở máy thì **xanh**.
+- **Tái hiện được, không đoán:** clone y như `actions/checkout` (`git clone --depth 1 --single-branch`) rồi chạy → **ĐỎ** với 2 dòng:
+  *"`READ-FOCUS-003` đang `⏳`, nhánh `arena/28595a7c-in4up` có trên origin nhưng KHÔNG có commit nào nhắc `READ-FOCUS-003`"*.
+- **Nguyên nhân gốc:** `actions/checkout` mặc định **`fetch-depth: 1`**. `git ls-remote` **hỏi server** nên vẫn thấy nhánh — nhưng `git log origin/<nhánh>` không có lịch sử để `--grep`. Cổng kết luận "không có commit mang mã" trong khi commit **có thật**. Hai kết luận đều sai nhưng đều trông rất chắc chắn.
+- **Nguy hiểm của loại lỗi này:** cổng đỏ oan ⇒ agent thấy đỏ vô lý ⇒ bỏ qua cả cổng ⇒ mất luôn tác dụng chặn. Đúng câu `tool/nam_cham.txt` tự cảnh báo: *"có thể chặn oan một agent đang làm đúng"*.
+- **Đã sửa:** thêm `_history_san_sang(nhanh)` — nếu chưa có ref của nhánh thì **tự `git fetch` đúng một nhánh** (không `--depth`, lấy đủ lịch sử) rồi mới `git log --grep`. Kiểm lại trong clone shallow: **xanh**.
+- **Khoá bằng test:** thêm ca *"chưa có ref nhánh ⇒ cổng TỰ FETCH nhánh đó"* (giả lập `rev-parse` fail, bắt lệnh fetch). `test_ban_giao_guard` **13 → 14 ca**.
+- **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | CI đỏ ở bước bàn giao → clone --depth 1 tái hiện → fetch-on-demand + 1 ca test → 14/14

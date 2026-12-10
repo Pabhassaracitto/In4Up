@@ -154,6 +154,37 @@ def main() -> int:
         failures += 1
     print(f"{'✅' if ok else '❌'} đọc rỗng remote ⇒ phải ĐỎ, KHÔNG được in OK")
 
+    # Ca ghép C — BẪY CI THẬT (2026-12-10): clone shallow.
+    # `ls-remote` thấy nhánh, nhưng lịch sử chưa fetch ⇒ `git log --grep` không tìm
+    # thấy gì ⇒ cổng ĐỎ oan. Cổng phải tự fetch rồi mới kết luận.
+    goi_fetch = []
+    goc_run = g.subprocess.run
+
+    class _Gia:
+        returncode = 1
+        stdout = ""
+        stderr = ""
+
+    def _run_gia(cmd, **kw):
+        if cmd[:3] == ["git", "rev-parse", "--verify"]:
+            return _Gia()                      # gia lap: chua co ref
+        if cmd[:2] == ["git", "fetch"]:
+            goi_fetch.append(cmd[-1])
+            return _Gia()                      # fetch "thanh cong"
+        return goc_run(cmd, **kw)
+
+    g.subprocess.run = _run_gia
+    try:
+        g._history_san_sang("arena/abc123-in4up")
+    finally:
+        g.subprocess.run = goc_run
+    ok = len(goi_fetch) == 1 and "arena/abc123-in4up" in goi_fetch[0]
+    if not ok:
+        failures += 1
+    print(f"{'✅' if ok else '❌'} chưa có ref nhánh ⇒ cổng TỰ FETCH nhánh đó (chống đỏ oan do clone shallow)")
+    if not ok:
+        print(f"     | lệnh fetch đã gọi: {goi_fetch}")
+
     # Ca ghép B: thiếu hẳn AGENT-SYNC.md ⇒ phải ĐỎ.
     g.SYNC = Path("/tmp/__khong_ton_tai__.md")
     try:
@@ -171,7 +202,7 @@ def main() -> int:
     if failures:
         print(f"❌ {failures} ca hỏng — cổng bàn giao chưa đáng tin.")
         return 1
-    total = len(CASES) + 2
+    total = len(CASES) + 3
     print(f"✅ {total}/{total} ca đạt — cổng bắt được việc bỏ dở và không chặn oan.")
     return 0
 

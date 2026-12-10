@@ -146,7 +146,7 @@ jobs:
       - name: Tự kiểm hộp thư đa agent (24 ca phá — chặn thư mẫu, mã dự án khác, đọc bản cũ)
         run: python3 tool/test_hop_thu.py
 
-      - name: Tự kiểm cổng bàn giao (13 ca phá — việc bỏ dở phải ĐỎ)
+      - name: Tự kiểm cổng bàn giao (14 ca phá — việc bỏ dở phải ĐỎ, và chống đỏ oan do clone shallow)
         run: python3 tool/test_ban_giao_guard.py
 
       - name: Cổng bàn giao — việc đang giữ phải có nhánh + commit trên origin

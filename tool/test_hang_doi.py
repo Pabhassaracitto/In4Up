@@ -109,20 +109,28 @@ def main() -> int:
     if not ok:
         print("     | mất khoá ⇒ agent xong P1 sẽ nhận READ-HORIZ-001 và phá fence")
 
-    # ── Ca ghép B: trên repo thật, hàng đợi phải trả về thứ tự P1→P2→P3 và
-    # KHÔNG được có READ-HORIZ-001.
+    # ── Ca ghép B: trên repo THẬT, hai BẤT BIẾN — không phụ thuộc vòng đời mã việc.
+    #
+    # ⚠️ Bản đầu của ca này hard-code "READ-FOCUS-003 phải đứng trước READ-RESUME-002".
+    # Đúng lúc 2 mã đó còn proposed. Sau khi chúng được nhận + LAND, hàng đợi **đúng**
+    # khi loại chúng ra — và ca test đỏ. Cổng đúng, test sai: test đang đo vòng đời
+    # thay vì đo luật. Sửa thành 2 bất biến không đổi theo thời gian.
     duoc, _loai = hd.hang_doi(so_luong=50)
-    ok = (
-        "READ-FOCUS-003" in duoc
-        and "READ-RESUME-002" in duoc
-        and "READ-HORIZ-001" not in duoc
-        and duoc.index("READ-FOCUS-003") < duoc.index("READ-RESUME-002")
-    )
+
+    # (B1) Fence: READ-HORIZ-001 KHÔNG BAO GIỜ được vào hàng đợi.
+    ok1 = "READ-HORIZ-001" not in duoc
+
+    # (B2) Mã đang có người giữ (dòng AGENT-SYNC ⏳/🔴) không được vào hàng đợi.
+    giu_that = hd.dang_bi_giu()
+    lot = sorted(set(giu_that) & set(duoc))
+    ok2 = not lot
+
+    ok = ok1 and ok2
     if not ok:
         failures[0] += 1
-    print(f"{'✅' if ok else '❌'} repo thật: thứ tự READ-FOCUS-003 → READ-RESUME-002, không có READ-HORIZ-001")
+    print(f"{'✅' if ok else '❌'} repo thật: fence HORIZ giữ + mã đang có người giữ không lọt vào hàng đợi")
     if not ok:
-        print(f"     | nhận được: {duoc[:6]}")
+        print(f"     | HORIZ lọt: {not ok1} · mã đang giữ mà lọt: {lot}")
 
     print()
     if failures[0]:

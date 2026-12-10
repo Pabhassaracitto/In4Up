@@ -6,11 +6,13 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**313 card** — 🔨 **118** đang làm · 📋 **34** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
-Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
+**313 card** — 🔨 **120** đang làm · 📋 **32** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **155** đã xong.
+Cờ ⏳ **102** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
-### ⏳ Chờ nghiệm thu máy thật (100) — code/CI xong, **chưa ai bấm thử trên máy thật**
+### ⏳ Chờ nghiệm thu máy thật (102) — code/CI xong, **chưa ai bấm thử trên máy thật**
 
+- **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
+- **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
 - **WIN-SHELL-001** — Bản Windows/Linux vỡ bố cục: 5 tab thành MỘT CỘT DỌC 96 pt giữa đáy cửa sổ, nội dung bị ép ~0 pt, bấm tab…
 - **REL-1.37.0** — Release 1.37.0 (1.37.0+42, MINOR) — Trộn 80/20 · 6-skill output lab · VieNeu «Tạo bản đọc» + engine Windows…
 - **REL-1.36.1** — Release 1.36.1 (1.36.1+41, PATCH) — sửa rail dọc 5 tab trên desktop, thay bản 1.36.0 bị lỗi
@@ -112,8 +114,10 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **MASCOT-SKIN-009** — Diện mạo thứ 6 mittaBodhiBoy — Mitta Bồ Đề (bạn nam hoodie trắng, tai nghe CÓ MIC CẦN, lá Bồ Đề vàng): asset…
 - **REL-1.34.0-Beta** — Release 1.34.0-Beta (1.34.0+37, prerelease đủ 4 nền tảng + SHA256SUMS.txt) rebase tuyến tính từ 251e (1.33.0)…
 
-### 🔨 Đang làm (118)
+### 🔨 Đang làm (120)
 
+- **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
+- **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
 - **ISSUE-TRACKER-001** — Bỏ Linear khỏi đường găng: GitHub Issues là cửa vào, KANBAN.md là sổ cái + mục lục trạng thái tự sinh có cổng…
 - **ISSUE-TRACKER-002** — Đóng 3 issue probe #209–#211 và 8 issue audit #212–#219 đã có card KANBAN, nối GitHub #n hai chiều
 - **SARA-DOC-001** — Sara: PDF gần nhất, tên sách và trang có xác thực
@@ -233,10 +237,8 @@ Cờ ⏳ **100** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (34)
+### 📋 Đề xuất (chưa nhận) (32)
 
-- **READ-FOCUS-003** — Đọc — chế độ một dòng chưa tập trung: singleLineMode chỉ tắt auto-scroll (read_auto_scroll_policy.dart:28)…
-- **READ-RESUME-002** — Đọc — hộp thoại «Tiếp tục phát?» chặn mỗi lần bấm phát khi có mốc (smart_playback_bar.dart:135-152…
 - **READ-COLOR-004** — Đọc — tô màu loại từ/mức khó chưa thẩm mỹ: mỗi từ một AnimatedContainer nền alpha 0.12 + padding riêng + bo…
 - **READ-HORIZ-001** — Đọc — có nên thêm đọc theo chiều ngang? Ba phương án: (a) phân trang ngang, (b) chữ chạy ngang thật, (c) lật…
 - **TTS-001-VOICE-FOLDER** — VieNeu: mẫu thu âm đọc kỳ + thư mục nhiều mẫu chỉ ra 1 dòng. Owner đã quyết: 1 giọng = 1 thư mục (nhiều mẫu…
@@ -292,8 +294,8 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
-| READ-FOCUS-003 | **Đọc** — chế độ một dòng chưa tập trung: `singleLineMode` chỉ **tắt auto-scroll** (`read_auto_scroll_policy.dart:28`), không đổi cỡ chữ/bố cục; dòng hiện tại chỉ được đánh dấu nền alpha 0.08 (`text_line_widget.dart:252-270`). Nút chuyển câu ở trên gây bất lợi trên tablet. Cần: dòng hiện tại ≥1.6× + làm mờ dòng khác + dải nút câu ở 1/3 dưới (≥48 dp) hoặc vuốt dọc | 📋 proposed — có prompt `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md` | `AGENT-SYNC.md`, prompt 4 việc Đọc |
-| READ-RESUME-002 | **Đọc** — hộp thoại «Tiếp tục phát?» chặn **mỗi lần** bấm phát khi có mốc (`smart_playback_bar.dart:135-152`, `AlertDialog` giữa màn hình), làm giảm nhịp nghe. Đổi sang phát tiếp + SnackBar «Từ đầu»; thêm cài đặt «Hỏi lại» (mặc định tắt); mốc quá cũ thì phát từ đầu | 📋 proposed — cùng file prompt | `AGENT-SYNC.md`, prompt 4 việc Đọc |
+| READ-FOCUS-003 | **Đọc** — chế độ một dòng chưa tập trung: `singleLineMode` chỉ **tắt auto-scroll** (`read_auto_scroll_policy.dart:28`), không đổi cỡ chữ/bố cục; dòng hiện tại chỉ được đánh dấu nền alpha 0.08 (`text_line_widget.dart:252-270`). Nút chuyển câu ở trên gây bất lợi trên tablet. Cần: dòng hiện tại ≥1.6× + làm mờ dòng khác + dải nút câu ở 1/3 dưới (≥48 dp) hoặc vuốt dọc | 🔨 **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** (cuộn mượt, ảnh trước/sau, nút câu trên tablet) · trước: 📋 proposed — có prompt `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md` | `AGENT-SYNC.md`, prompt 4 việc Đọc 
+| READ-RESUME-002 | **Đọc** — hộp thoại «Tiếp tục phát?» chặn **mỗi lần** bấm phát khi có mốc (`smart_playback_bar.dart:135-152`, `AlertDialog` giữa màn hình), làm giảm nhịp nghe. Đổi sang phát tiếp + SnackBar «Từ đầu»; thêm cài đặt «Hỏi lại» (mặc định tắt); mốc quá cũ thì phát từ đầu | 🔨 **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** · trước: 📋 proposed — cùng file prompt | `AGENT-SYNC.md`, prompt 4 việc Đọc 
 | READ-COLOR-004 | **Đọc** — tô màu loại từ/mức khó chưa thẩm mỹ: mỗi từ một `AnimatedContainer` nền alpha **0.12** + padding riêng + bo góc **4** (lệch bo góc **12** của dòng) + **4** tín hiệu viền chồng (`colored_text_widget.dart:594-624`). Phải **giữ cuộn trang** (owner xác nhận đang tốt) | 📋 proposed — cùng file prompt | `AGENT-SYNC.md`, prompt 4 việc Đọc |
 | READ-HORIZ-001 | **Đọc** — có nên thêm đọc theo chiều ngang? Ba phương án: (a) phân trang ngang, (b) chữ chạy ngang thật, (c) lật ngang chỉ ở chế độ một dòng. **Chỉ khảo sát + đề xuất, KHÔNG code** tới khi owner chốt | 📋 proposed — owner chốt (a) phân trang ngang là **tuỳ chọn**, mặc định vẫn dọc | `AGENT-SYNC.md`, prompt 4 việc Đọc |
 | TTS-001-VOICE-FOLDER | VieNeu: mẫu thu âm đọc kỳ + thư mục nhiều mẫu chỉ ra 1 dòng. **Owner đã quyết**: 1 giọng = 1 thư mục (nhiều mẫu CÙNG người nói); thư mục nhiều người nói là SAI vì native ghép mọi `.wav` thành MỘT buffer tham chiếu (trần **8,0 s**, `vieneu_tts.cpp:568`). Luật: cắt lặng từng file → ghép đúng 8 s ưu tiên tiếng nói → chuẩn hoá đỉnh −3 dBFS → từ chối thư mục nhiều người nói. UI: mỗi thư mục con = một giọng, có bảng xem trước, tạo hàng loạt tuần tự. | 📋 proposed — đã có quyết định của owner, chờ thợ nhận (`docs/Bangiao/PROMPT-4-VIEC-2026-12-09.md`) | `AGENT-SYNC.md`, prompt 4 việc |
@@ -12213,3 +12215,15 @@ rename class công khai vì private identifier là library-scoped:
 - **Đã sửa:** thêm `_history_san_sang(nhanh)` — nếu chưa có ref của nhánh thì **tự `git fetch` đúng một nhánh** (không `--depth`, lấy đủ lịch sử) rồi mới `git log --grep`. Kiểm lại trong clone shallow: **xanh**.
 - **Khoá bằng test:** thêm ca *"chưa có ref nhánh ⇒ cổng TỰ FETCH nhánh đó"* (giả lập `rev-parse` fail, bắt lệnh fetch). `test_ban_giao_guard` **13 → 14 ca**.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | CI đỏ ở bước bàn giao → clone --depth 1 tái hiện → fetch-on-demand + 1 ca test → 14/14
+
+### CONG-DONG-THE-KHI-LAND-001 — (2026-12-10) Land xong nhưng cổng KHỚP LỆNH đỏ: dòng AGENT-SYNC trỏ nhánh agent
+- **Trạng thái:** ✅ done
+- **Nguồn:** sau khi land `28595a7c` (→ `79d6ab64`), CI đỏ ở `KHỚP LỆNH`: *"`READ-FOCUS-003` khai nhánh `arena/28595a7c-in4up` nhưng CI đang chạy trên `arena/01a0251e-in4up`"*.
+- **Đây là cổng ĐÚNG, và là lỗ hổng thật trong quy trình của chính em:** em land code nhưng **không đổi dấu vết của việc đó**. Cổng `ban_giao_guard` vẫn đòi "dòng đang giữ việc phải có nhánh + commit" — nên nếu em xoá sạch dấu thì mất khả năng truy vết, còn nếu để nguyên thì `ma_viec_guard` đỏ vì nhánh khai ≠ nhánh cổng. **Hai cổng kéo ngược nhau.**
+- **Cách giải đúng (đã áp dụng):**
+  1. `AGENT-SYNC`: cột **Nhánh** trả về `*(chưa cấp)*` (giá trị `UNASSIGNED` hợp lệ mà cổng bỏ qua); cột **Trạng thái** đổi sang `✅ đã land 251e 79d6ab64 — còn chờ nghiệm thu máy thật; trước: ⏳ …` và **giữ tên nhánh cũ** trong chính cột đó ⇒ không mất truy vết, cổng không đỏ.
+  2. `KANBAN` **Tổng quan**: đổi thẻ `📋 proposed` → `🔨 doing` + ghi `đã land … · trước: …` — đúng luật "cổng đổi thẻ khi land".
+- **Bẫy tự gây ra, ghi để không lặp:** lần sửa đầu em **chèn chữ vào CỘT VIỆC** thay vì đặt trạng thái vào **CỘT TRẠNG THÁI** ⇒ bảng Tổng quan từ 4 cột rơi còn 3 cột, và `hop_thu` vẫn đọc ra `proposed`. Đã kiểm lại bằng cách in **số cột** và giá trị `doc_kanban()` chứ không nhìn bằng mắt.
+- **Hệ quả tốt:** sau khi KANBAN đúng, `hang_doi.py` **tự** bỏ 2 mã đã land khỏi hàng đợi và đưa `READ-COLOR-004` (=P3) lên đầu — đúng hành vi mong muốn, không phải sửa tay.
+- **Bàn giao `5b1192b1`:** nhánh trùng vẫn giữ, không xoá. Không land (không có FOCUS-003).
+- **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | CI đỏ KHỚP LỆNH → sửa cột Nhánh + Trạng thái → sửa bảng Tổng quan (lần đầu làm hỏng cột, sửa lại + kiểm bằng số cột) → 6 bộ test xanh

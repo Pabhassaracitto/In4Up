@@ -23,6 +23,9 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
   final TtsNotificationService _notification;
   final String Function() _uiLocaleCode;
 
+  static const askBeforeResumePreferenceKey =
+      'read_resume_ask_before_playing';
+
   final ValueNotifier<int> activeLineNotifier = ValueNotifier(-1);
   final ValueNotifier<bool> isSourceNotifier = ValueNotifier(true);
 
@@ -33,19 +36,23 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
   PlaybackSnapshot? snapshot;
   String? _lastError;
   PlaybackRunToken? _activeToken;
+  int _startRequestId = 0;
   Timer? _snapBackTimer;
 
   // ★ TextItem thay TextLine
   List<TextItem>? _currentLines;
   String? _currentFileId;
+  String? _currentDocumentFingerprint;
   String _sourceLanguageCode = 'EN';
   String _targetLanguageCode = 'VI';
   bool _disposed = false;
 
   /// Tốc độ của phiên phát hiện tại (nguồn: `TextProvider.ttsSpeed`).
   double? _activeSpeed;
+  bool _askBeforeResume = false;
 
   bool get isRunning => _activeToken != null;
+  bool get askBeforeResume => _askBeforeResume;
   PlaybackRecipe get recipe => _recipe;
   String? get lastError => _lastError;
 
@@ -57,6 +64,8 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
   ) {
     WidgetsBinding.instance.addObserver(this);
     _loadRecipe();
+    _askBeforeResume =
+        _prefs.getBool(askBeforeResumePreferenceKey) ?? false;
   }
 
   String _uiText(String sourceText) =>
@@ -86,6 +95,7 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
     required String sourceLanguageCode,
     required String targetLanguageCode,
     PlaybackAnchor? anchor,
+    String? documentFingerprint,
     // READ-UI-120 P0: tốc độ do `TextProvider.ttsSpeed` (key `tts_speed`)
     // sở hữu. Controller chỉ nhận giá trị này cho phiên phát, KHÔNG lưu riêng
     // nữa ⇒ đọc 1 dòng và đọc cả bài luôn dùng cùng một tốc độ.
@@ -98,6 +108,8 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
 
     _currentLines = lines;
     _currentFileId = fileId;
+    _currentDocumentFingerprint =
+        documentFingerprint ?? anchor?.documentFingerprint;
     _sourceLanguageCode = sourceLanguageCode;
     _targetLanguageCode = targetLanguageCode;
     _lastError = null;
@@ -109,9 +121,11 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
       _recipe = _recipe.copyWith(speed: speed);
     }
 
+    final startRequestId = ++_startRequestId;
     _activeToken = null;
     _engine.stop();
     await Future.delayed(const Duration(milliseconds: 80));
+    if (_disposed || startRequestId != _startRequestId) return;
 
     final token = PlaybackRunToken(DateTime.now().microsecondsSinceEpoch);
     _activeToken = token;
@@ -169,6 +183,7 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
 
     final fileId = _currentFileId!;
     _saveAnchor(fileId);
+    ++_startRequestId;
     _activeToken = null;
     _engine.stop();
     await Future.delayed(const Duration(milliseconds: 80));
@@ -178,6 +193,7 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
       lineIndex: target,
       lineRepeatIndex: 0,
       savedAt: DateTime.now(),
+      documentFingerprint: _currentDocumentFingerprint,
     );
     await start(
       _currentLines!,
@@ -185,6 +201,7 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
       sourceLanguageCode: _sourceLanguageCode,
       targetLanguageCode: _targetLanguageCode,
       anchor: anchor,
+      documentFingerprint: _currentDocumentFingerprint,
       speed: _activeSpeed,
     );
   }
@@ -216,6 +233,13 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
     _safeNotify();
   }
 
+  Future<void> setAskBeforeResume(bool enabled) async {
+    if (_askBeforeResume == enabled) return;
+    _askBeforeResume = enabled;
+    _safeNotify();
+    await _prefs.setBool(askBeforeResumePreferenceKey, enabled);
+  }
+
   void scheduleSnapBack(VoidCallback onSnap) {
     _snapBackTimer?.cancel();
     _snapBackTimer = Timer(const Duration(milliseconds: 2500), () {
@@ -243,7 +267,7 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void clearAnchor(String fileId) => _prefs.remove('anchor_$fileId');
+  Future<void> clearAnchor(String fileId) => _prefs.remove('anchor_$fileId');
 
   // ── Private ───────────────────────────────────────────────
 
@@ -283,11 +307,13 @@ class PlaybackController extends ChangeNotifier with WidgetsBindingObserver {
       lineIndex: snapshot!.line,
       lineRepeatIndex: snapshot!.lineRepeat,
       savedAt: DateTime.now(),
+      documentFingerprint: _currentDocumentFingerprint,
     );
     _prefs.setString('anchor_$fileId', jsonEncode(anchor.toJson()));
   }
 
   void _forceStop() {
+    ++_startRequestId;
     _activeToken = null;
     _engine.stop();
     _cleanupAfterRun();

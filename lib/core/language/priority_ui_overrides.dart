@@ -10867,4 +10867,32 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '撤回分享的副本',
     'si': 'බෙදාගත් පිටපත ආපසු ගන්න',
   },
+  'Hỏi lại khi phát tiếp': {
+    'en': 'Ask before resuming',
+    'hi': 'फिर से शुरू करने से पहले पूछें',
+    'zh': '继续播放前询问',
+    'zh_TW': '繼續播放前詢問',
+    'si': 'නැවත ආරම්භ කිරීමට පෙර අසන්න',
+  },
+  '▶ Tiếp tục phát?': {
+    'en': '▶ Resume playback?',
+    'hi': '▶ क्या प्लेबैक फिर शुरू करें?',
+    'zh': '▶ 继续播放？',
+    'zh_TW': '▶ 繼續播放？',
+    'si': '▶ නැවත වාදනය කරන්නද?',
+  },
+  'Đang phát tiếp từ câu {value0}': {
+    'en': 'Resuming from sentence {value0}',
+    'hi': 'वाक्य {value0} से फिर शुरू कर रहे हैं',
+    'zh': '正在从第 {value0} 句继续播放',
+    'zh_TW': '正在從第 {value0} 句繼續播放',
+    'si': 'වාක්‍යය {value0} සිට නැවත ධාවනය කරයි',
+  },
+  'Tài liệu đã thay đổi, đang phát từ đầu': {
+    'en': 'This document changed. Starting from the beginning.',
+    'hi': 'दस्तावेज़ बदल गया है। शुरुआत से चला रहे हैं।',
+    'zh': '文档已更改，正在从头播放。',
+    'zh_TW': '文件已變更，正在從頭播放。',
+    'si': 'ලේඛනය වෙනස් කර ඇත. මුල සිට ධාවනය කරයි.',
+  },
 };

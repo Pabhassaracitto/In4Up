@@ -19,6 +19,7 @@ import '../models/playback_anchor.dart';
 import '../models/playback_recipe.dart';
 import '../models/playback_snapshot.dart';
 import '../services/playback_controller.dart';
+import '../services/playback_resume_policy.dart';
 import '../sheets/read_voice_settings_page.dart';
 import '../../../core/theme/tab_palette.dart';
 // ══════════════════════════════════════════════════════════════
@@ -60,6 +61,29 @@ void _readSnack(BuildContext context, String message) {
   );
 }
 
+void _resumeSnack(
+  BuildContext context, {
+  required PlaybackAnchor anchor,
+  required Future<void> Function() onFromStart,
+}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 4),
+      content: Text(
+        context.uiText('Đang phát tiếp từ câu ${anchor.lineIndex + 1}'),
+      ),
+      action: SnackBarAction(
+        label: context.uiText('Từ đầu'),
+        onPressed: () => unawaited(onFromStart()),
+      ),
+    ),
+  );
+}
+
 /// Bấm nút «Đọc» duy nhất: đang phát ⇒ dừng MỌI phiên TTS; chưa phát ⇒ phát
 /// ngay (không chờ bản dịch).
 Future<void> toggleReadPlayback(
@@ -94,6 +118,9 @@ Future<void> startReadPlayback(
   final sourceLanguage = tp.translationSourceLanguage;
   final targetLanguage = tp.translationTargetLanguage;
   final fileId = tp.currentDocument?.id ?? 'unknown';
+  final documentFingerprint = PlaybackResumePolicy.fingerprintLines(
+    tp.lines.map((line) => line.content),
+  );
 
   final needsTarget = recipe.mode != PlaybackMode.enOnly;
   final hasTranslations = tp.translatedLineCount > 0;
@@ -126,6 +153,7 @@ Future<void> startReadPlayback(
       sourceLanguageCode: sourceLanguage.translationCode,
       targetLanguageCode: targetLanguage.translationCode,
       anchor: anchor,
+      documentFingerprint: documentFingerprint,
       // Nguồn tốc độ duy nhất — không còn đọc từ recipe.speed.
       speed: tp.ttsSpeed,
       recipeOverride: recipeOverride,
@@ -134,15 +162,41 @@ Future<void> startReadPlayback(
 
   final anchor = controller.loadAnchor(fileId);
   if (anchor != null) {
+    final staleReason = PlaybackResumePolicy.staleReason(
+      anchor: anchor,
+      fileId: fileId,
+      lineCount: tp.lines.length,
+      documentFingerprint: documentFingerprint,
+    );
+    if (staleReason != null) {
+      await controller.clearAnchor(fileId);
+      if (!context.mounted) return;
+      _readSnack(context, 'Tài liệu đã thay đổi, đang phát từ đầu');
+      startFrom();
+      return;
+    }
+
     if (!context.mounted) return;
+    Future<void> startFromBeginning() async {
+      await controller.clearAnchor(fileId);
+      startFrom();
+    }
+
+    if (!controller.askBeforeResume) {
+      _resumeSnack(
+        context,
+        anchor: anchor,
+        onFromStart: startFromBeginning,
+      );
+      startFrom(anchor: anchor);
+      return;
+    }
+
     showDialog<void>(
       context: context,
       builder: (_) => _ResumeDialog(
         anchor: anchor,
-        onFromStart: () {
-          controller.clearAnchor(fileId);
-          startFrom();
-        },
+        onFromStart: startFromBeginning,
         onResume: () => startFrom(anchor: anchor),
       ),
     );
@@ -158,6 +212,7 @@ void showPlaybackPresetSheet(BuildContext context) {
   final tp = context.read<TextProvider>();
   showAppGlassModalSheet<void>(
     context: context,
+    isScrollControlled: true,
     backgroundColor: AppSurfaceTone.modal,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -1149,97 +1204,122 @@ class _PresetSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<PlaybackController>();
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'Chọn chế độ học',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              // Hint: long-press ↔ để custom
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: TabPalette.read.color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'Giữ 🔄 để tuỳ chỉnh',
-                  style: TextStyle(color: Color(0xFFA5B4FC), fontSize: 11),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          ..._presets.map((p) {
-            final isActive = controller.recipe == p.recipe;
-            return GestureDetector(
-              onTap: () {
-                SafeHaptics.selectionClick();
-                onApplySpeed?.call(p.recipe.speed);
-                unawaited(controller.updateRecipe(
-                  p.recipe.copyWith(speed: p.recipe.speed),
-                ));
-                Navigator.pop(context);
-              },
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? TabPalette.read.color.withValues(alpha: 0.15)
-                      : Colors.white.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color:
-                        isActive ? TabPalette.read.color : Colors.transparent,
+    return SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Text(
+                  'Chọn chế độ học',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Text(p.icon, style: const TextStyle(fontSize: 20)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.uiText(p.label),
-                            style: TextStyle(
-                              color: isActive ? Colors.white : Colors.white70,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            context.uiText(p.sub),
-                            style: TextStyle(
-                              color: Colors.grey[600],
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isActive)
-                      Icon(Icons.check_circle,
-                          color: TabPalette.read.color, size: 18),
-                  ],
+                const Spacer(),
+                // Hint: long-press ↔ để custom
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: TabPalette.read.color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'Giữ 🔄 để tuỳ chỉnh',
+                    style: TextStyle(color: Color(0xFFA5B4FC), fontSize: 11),
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ..._presets.map((p) {
+              final isActive = controller.recipe == p.recipe;
+              return GestureDetector(
+                onTap: () {
+                  SafeHaptics.selectionClick();
+                  onApplySpeed?.call(p.recipe.speed);
+                  unawaited(controller.updateRecipe(
+                    p.recipe.copyWith(speed: p.recipe.speed),
+                  ));
+                  Navigator.pop(context);
+                },
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  decoration: BoxDecoration(
+                    color: isActive
+                        ? TabPalette.read.color.withValues(alpha: 0.15)
+                        : Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isActive
+                          ? TabPalette.read.color
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(p.icon, style: const TextStyle(fontSize: 20)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.uiText(p.label),
+                              style: TextStyle(
+                                color: isActive
+                                    ? Colors.white
+                                    : Colors.white70,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              context.uiText(p.sub),
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (isActive)
+                        Icon(
+                          Icons.check_circle,
+                          color: TabPalette.read.color,
+                          size: 18,
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+            Divider(color: Colors.white.withValues(alpha: 0.06), height: 20),
+            SwitchListTile.adaptive(
+              key: const Key('read-resume-ask-before-playback'),
+              contentPadding: EdgeInsets.zero,
+              minVerticalPadding: 12,
+              title: Text(
+                context.uiText('Hỏi lại khi phát tiếp'),
+                style: const TextStyle(color: Colors.white, fontSize: 14),
               ),
-            );
-          }),
-        ],
+              value: controller.askBeforeResume,
+              activeThumbColor: TabPalette.read.color,
+              onChanged: (value) =>
+                  unawaited(controller.setAskBeforeResume(value)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1251,7 +1331,7 @@ class _PresetSheet extends StatelessWidget {
 
 class _ResumeDialog extends StatelessWidget {
   final PlaybackAnchor anchor;
-  final VoidCallback onFromStart;
+  final Future<void> Function() onFromStart;
   final VoidCallback onResume;
 
   const _ResumeDialog({
@@ -1265,8 +1345,10 @@ class _ResumeDialog extends StatelessWidget {
     return AlertDialog(
       backgroundColor: const Color(0xFF1A1F35),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('▶ Tiếp tục phát?',
-          style: TextStyle(color: Colors.white, fontSize: 16)),
+      title: Text(
+        context.uiText('▶ Tiếp tục phát?'),
+        style: const TextStyle(color: Colors.white, fontSize: 16),
+      ),
       content: Text(
         context.uiText(
           'Câu ${anchor.lineIndex + 1}  •  ${context.uiText(anchor.ageText)}',
@@ -1275,19 +1357,32 @@ class _ResumeDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(88, 48),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
           onPressed: () {
             Navigator.pop(context);
-            onFromStart();
+            unawaited(onFromStart());
           },
-          child: const Text('Từ đầu', style: TextStyle(color: Colors.grey)),
+          child: Text(
+            context.uiText('Từ đầu'),
+            style: const TextStyle(color: Colors.grey),
+          ),
         ),
         TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(88, 48),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
           onPressed: () {
             Navigator.pop(context);
             onResume();
           },
-          child: Text('Tiếp tục',
-              style: TextStyle(color: TabPalette.read.color)),
+          child: Text(
+            context.uiText('Tiếp tục'),
+            style: TextStyle(color: TabPalette.read.color),
+          ),
         ),
       ],
     );

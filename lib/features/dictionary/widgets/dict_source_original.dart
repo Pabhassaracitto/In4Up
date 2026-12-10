@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart' hide Text;
 import 'package:in4up/core/language/localized_material.dart';
+import 'package:in4up/core/theme/app_colors.dart';
+import 'package:in4up/core/theme/surface_tone.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../models/dict_entry.dart';
@@ -16,6 +18,8 @@ import '../services/dict_mdd_worker.dart';
 import '../services/dict_media_issue.dart';
 import '../services/dict_original_html.dart';
 import '../services/dictionary_service.dart';
+import 'dict_breadcrumb.dart';
+import 'dict_entry_palette.dart';
 import 'dict_media_issue_text.dart';
 
 /// The sandboxed "original" reader is Android/iOS only for now. It deliberately
@@ -64,7 +68,7 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
     }
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.disabled)
-      ..setBackgroundColor(const Color(0xFF10151C))
+      ..setBackgroundColor(AppColors.surfaceModal)
       ..setNavigationDelegate(NavigationDelegate(
         onNavigationRequest: (request) {
           // Only the initial about:blank document is allowed. Dictionary links
@@ -227,10 +231,10 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
   Widget build(BuildContext context) {
     final controller = _controller;
     return Scaffold(
-      backgroundColor: const Color(0xFF0B1017),
+      backgroundColor: AppSurfaceTone.base,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101820),
-        foregroundColor: Colors.white,
+        backgroundColor: AppSurfaceTone.elevated,
+        foregroundColor: AppColors.textPrimary,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -239,8 +243,21 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
             Text(widget.dictionaryName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey[400], fontSize: 11)),
+                style: TextStyle(
+                  color: DictEntryPalette.dark.metaText,
+                  fontSize: 11,
+                )),
           ],
+        ),
+        // DICT-002-EUDIC-PARITY — breadcrumb `📖 » bộ » H » happy` dưới
+        // AppBar, đúng thứ tự khối của ảnh Eudic thứ hai.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(26),
+          child: DictBreadcrumb(
+            dictionaryName: widget.dictionaryName,
+            headword: widget.entry.headword,
+            palette: DictEntryPalette.dark,
+          ),
         ),
       ),
       body: !DictSourceOriginal.supported
@@ -273,7 +290,7 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
                     right: 8,
                     bottom: 8,
                     child: Material(
-                      color: const Color(0xE6192029),
+                      color: AppColors.surfaceModal.withValues(alpha: 0.90),
                       borderRadius: BorderRadius.circular(8),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -282,7 +299,10 @@ class _DictSourceOriginalPageState extends State<DictSourceOriginalPage> {
                           _notice ??
                               '${dictMediaIssueText(context, _issue!)}'
                                   '${_issueCode == null ? '' : ' [$_issueCode]'}',
-                          style: TextStyle(color: Colors.grey[300], fontSize: 12),
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),

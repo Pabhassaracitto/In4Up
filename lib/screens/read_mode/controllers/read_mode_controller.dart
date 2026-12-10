@@ -9,6 +9,7 @@ import '../../../providers/player_provider.dart';
 import '../../../services/syntax_highlighter_service.dart';
 import '../../../services/storage_service.dart';
 import '../services/read_auto_scroll_policy.dart';
+import '../services/read_resume_policy.dart';
 import '../services/read_line_sync.dart';
 
 /// Controller quản lý business logic cho Read Mode
@@ -25,6 +26,12 @@ class ReadModeController extends ChangeNotifier {
     if (storage.isInitialized) {
       _singleLineMode = storage.getSetting<bool>('read_single_line', defaultValue: false) ?? false;
       _autoSyncEnabled = storage.getSetting<bool>('read_auto_sync', defaultValue: true) ?? true;
+      // READ-RESUME-002: mặc định TẮT ⇒ bấm phát là phát tiếp, không hỏi.
+      _resumeAskEnabled = storage.getSetting<bool>(
+            readResumeAskKey,
+            defaultValue: false,
+          ) ??
+          false;
     }
     _init();
   }
@@ -137,6 +144,21 @@ class ReadModeController extends ChangeNotifier {
     _autoSyncEnabled = !_autoSyncEnabled;
     final storage = StorageService();
     if (storage.isInitialized) unawaited(storage.saveSetting('read_auto_sync', _autoSyncEnabled));
+    SafeHaptics.selectionClick();
+    notifyListeners();
+  }
+
+  // ── READ-RESUME-002: «Hỏi lại khi phát tiếp» (mặc định TẮT) ──────────
+  bool _resumeAskEnabled = false;
+  bool get resumeAskEnabled => _resumeAskEnabled;
+
+  void setResumeAskEnabled(bool value) {
+    if (_resumeAskEnabled == value) return;
+    _resumeAskEnabled = value;
+    final storage = StorageService();
+    if (storage.isInitialized) {
+      unawaited(storage.saveSetting(readResumeAskKey, value));
+    }
     SafeHaptics.selectionClick();
     notifyListeners();
   }

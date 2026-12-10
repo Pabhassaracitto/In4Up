@@ -14,11 +14,13 @@ import 'package:in4up/core/platform/safe_haptics.dart';
 import '../../../core/language/app_language.dart';
 import '../../../models/read_chrome_layout.dart';
 import '../../../providers/text_provider.dart';
+import '../../../services/storage_service.dart';
 import '../../../widgets/pulsing_icon.dart';
 import '../models/playback_anchor.dart';
 import '../models/playback_recipe.dart';
 import '../models/playback_snapshot.dart';
 import '../services/playback_controller.dart';
+import '../services/read_resume_policy.dart';
 import '../sheets/read_voice_settings_page.dart';
 import '../../../core/theme/tab_palette.dart';
 // ══════════════════════════════════════════════════════════════
@@ -132,23 +134,88 @@ Future<void> startReadPlayback(
     ));
   }
 
-  final anchor = controller.loadAnchor(fileId);
-  if (anchor != null) {
-    if (!context.mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (_) => _ResumeDialog(
-        anchor: anchor,
-        onFromStart: () {
-          controller.clearAnchor(fileId);
-          startFrom();
-        },
-        onResume: () => startFrom(anchor: anchor),
-      ),
-    );
-    return;
+  // READ-RESUME-002 — mặc định KHÔNG hỏi: bấm phát là phát tiếp, kèm một
+  // SnackBar có «Từ đầu» (hoàn tác được ⇒ không cần hộp thoại chặn).
+  // Hộp thoại chỉ còn khi người dùng tự bật «Hỏi lại khi phát tiếp».
+  final storage = StorageService();
+  final askOnResume = storage.isInitialized &&
+      (storage.getSetting<bool>(readResumeAskKey, defaultValue: false) ??
+          false);
+  final plan = planReadResume(
+    anchor: controller.loadAnchor(fileId),
+    fileId: fileId,
+    askOnResume: askOnResume,
+    now: DateTime.now(),
+  );
+
+  void playFromHead() {
+    controller.clearAnchor(fileId);
+    startFrom();
   }
-  startFrom();
+
+  switch (plan.action) {
+    case ReadResumeAction.ask:
+      if (!context.mounted) return;
+      final anchor = plan.anchor!;
+      showDialog<void>(
+        context: context,
+        builder: (_) => _ResumeDialog(
+          anchor: anchor,
+          onFromStart: () {
+            controller.clearAnchor(fileId);
+            startFrom();
+          },
+          onResume: () => startFrom(anchor: anchor),
+        ),
+      );
+      return;
+
+    case ReadResumeAction.resume:
+      final anchor = plan.anchor!;
+      if (plan.dropAnchor) controller.clearAnchor(fileId);
+      startFrom(anchor: anchor);
+      _showResumeSnack(
+        context,
+        anchor: anchor,
+        onFromStart: playFromHead,
+      );
+      return;
+
+    case ReadResumeAction.playFromStart:
+      if (plan.dropAnchor) controller.clearAnchor(fileId);
+      if (plan.notice != null) _readSnack(context, plan.notice!);
+      startFrom();
+      return;
+  }
+}
+
+/// SnackBar «Phát tiếp từ câu N · Từ đầu» — thay cho hộp thoại chặn.
+///
+/// `hitTestBehavior`/action của SnackBar không chen cử chỉ vùng đọc vì nó nằm
+/// ở overlay của Scaffold. Chọn 4 giây: đủ để người đang cầm máy bấm «Từ đầu»
+/// nếu phát sai chỗ, ngắn để không che thanh công cụ đáy quá lâu.
+void _showResumeSnack(
+  BuildContext context, {
+  required PlaybackAnchor anchor,
+  required VoidCallback onFromStart,
+}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 4),
+      content: Text(
+        context.uiText(readResumeNotice(anchor)),
+        style: const TextStyle(fontSize: 13),
+      ),
+      action: SnackBarAction(
+        label: context.uiText('Từ đầu'),
+        onPressed: onFromStart,
+      ),
+    ),
+  );
 }
 
 /// Mở sheet chọn preset — dùng chung cho thanh cũ (long-press ▶) và dock.
@@ -1273,12 +1340,20 @@ class _ResumeDialog extends StatelessWidget {
         ),
         style: const TextStyle(color: Colors.grey, fontSize: 13),
       ),
+      // READ-RESUME-002: hộp thoại chỉ còn khi người dùng TỰ bật «Hỏi lại khi
+      // phát tiếp» ⇒ hai nút phải đủ lớn để bấm một tay (≥48 dp, trước đây là
+      // nút chữ nhỏ mặc định của TextButton).
+      actionsPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       actions: [
         TextButton(
           onPressed: () {
             Navigator.pop(context);
             onFromStart();
           },
+          style: TextButton.styleFrom(
+            minimumSize: const Size(88, readResumeDialogButtonHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+          ),
           child: const Text('Từ đầu', style: TextStyle(color: Colors.grey)),
         ),
         TextButton(
@@ -1286,6 +1361,10 @@ class _ResumeDialog extends StatelessWidget {
             Navigator.pop(context);
             onResume();
           },
+          style: TextButton.styleFrom(
+            minimumSize: const Size(88, readResumeDialogButtonHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+          ),
           child: Text('Tiếp tục',
               style: TextStyle(color: TabPalette.read.color)),
         ),

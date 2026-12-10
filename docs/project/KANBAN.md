@@ -12140,3 +12140,17 @@ rename class công khai vì private identifier là library-scoped:
 - **Nghiệm thu đã kiểm:** `--xem READ-FOCUS-003` trả đúng nội dung THƯ 7 + SHA; `--xem KHONG-CO-MA-999` trả rc=1 + "đừng nhận". `test_hop_thu.py` **24/24** (thêm 2 ca ghép: phải có SHA + phải nói "đừng nhận"). `tool/agent-kit` đã đồng bộ.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | xác nhận thư có trên remote nhưng không có trên checkout agent → thêm `--xem` đọc từ origin → đổi chỉ dẫn + 7 dòng AGENT-SYNC → 24/24
   - 2026-12-10 | doing | agent `arena/01a0251e-in4up` | **CI đỏ thật ở `ma_viec_guard` bước KHỚP LỆNH** — em đã nhét lệnh `--xem` vào **cột Nhánh** của 7 dòng AGENT-SYNC, cổng đọc cột đó là tên nhánh nên báo *"khai nhánh `python3 tool/hop_thu.py --xem ...`"* ⇒ 7 lỗi ĐỎ. **Cổng đúng, em sai.** Sửa: trả cột Nhánh về `*(chưa cấp)*`, chuyển lệnh sang **đầu cột Việc**. Sau khi sửa: `ma_viec_guard --check` (với `GITHUB_REF_NAME`) = **0 lỗi ĐỎ**, in đúng `nhánh khai trùng nhánh thật arena/01a0251e-in4up`. Bốn cổng khác vẫn xanh: ma_viec 24/24 · hộp thư 24/24 · bàn giao 13/13 · kanban 313.
+
+### HANG-DOI-001 — (2026-12-10) Agent tự đòi việc kế khi xong, hết thì dừng — nhưng không phá fence
+- **Trạng thái:** ✅ done (`tool/hang_doi.py` + 8/8 tự kiểm, đã nối CI)
+- **Nguồn:** owner 2026-12-10 — *"Tôi muốn agent cứ đăng ký và làm trọn vẹn prompt, nhưng khi xong có thể đòi thêm, khi hết thì ngừng, bạn thấy sao, như vậy tận dụng thời gian."*
+- **Đồng ý — nhưng "cứ nhận thêm" có một cái bẫy, và chính owner đã tự đặt fence cho nó:** `READ-GRAMMAR-001` phải **P1 → P2 → P3 tuần tự**; `READ-HORIZ-001` đã chốt **chỉ khảo sát, CHƯA code**. Agent xong P1 rồi "tiện tay" nhận `READ-HORIZ-001` là **phá fence trong im lặng** — không cổng nào đỏ, tới lúc nghiệm thu mới biết.
+- **Đã xây `tool/hang_doi.py`:** trả về việc **được phép nhận NGAY**, sau khi loại 3 nhóm (dùng lại đúng luật của hai cổng kia, không nói hai kiểu):
+  1. **đang có người giữ** — đọc dòng AGENT-SYNC qua `ban_giao_guard.doc_sync`;
+  2. **bị khoá** trong `tool/hang_doi.txt` kèm lý do;
+  3. trạng thái KANBAN không phải `proposed`.
+- **`tool/hang_doi.txt`** — chỗ owner đặt fence bằng dữ liệu, không bằng lời dặn. Đang khoá 1 mã: `READ-HORIZ-001|owner đã chốt (a) phân trang ngang CHỈ SAU khi 3 việc Read xong — hiện là khảo sát, CHƯA được code`.
+- **Chạy trên repo thật:** trả đúng thứ tự `READ-FOCUS-003 → READ-RESUME-002 → READ-COLOR-004`, **loại** `READ-HORIZ-001` kèm lý do. Hết việc ⇒ in `HẾT VIỆC` + **im lặng** (đúng luật "no news"), exit 1.
+- **Tự kiểm `tool/test_hang_doi.py` 8/8:** chỉ `proposed` vào hàng đợi · mã bị khoá không lọt · mã đang có người giữ không lọt · vừa giữ vừa khoá vẫn loại · nhiều mã thì danh sách ổn định · hết việc ⇒ rỗng · **`hang_doi.txt` PHẢI còn khoá `READ-HORIZ-001`** (ca này khoá lại việc ai đó xoá fence) · repo thật đúng thứ tự P1→P2 và không có HORIZ.
+- **CI:** thêm 2 bước; bước chạy thật có `|| true` vì **hết việc là exit 1, không phải lỗi** — không bọc thì CI đỏ oan đúng lúc làm đúng. `tool/agent-kit` **12 → 15 tệp**.
+- **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | xây hàng đợi có fence → chạy trên dữ liệu thật ra đúng P1→P2→P3, khoá HORIZ → 8/8 → nối CI + kit + cập nhật luật trong THƯ 8

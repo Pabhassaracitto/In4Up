@@ -1,0 +1,14 @@
+# hang_doi.txt — mã việc CHƯA được phép nhận, dù KANBAN còn ghi proposed
+#
+# Định dạng:  <MÃ>|<lý do>
+#   Mỗi dòng là một khoá. Có lý do, không có khoá suông.
+#
+# Vì sao cần: owner ra luật 2026-12-10 "xong thì đòi thêm việc" để tận dụng
+# thời gian. Nhưng có việc KHÔNG được nhận dù nó còn proposed — vì owner đã
+# đặt fence thứ tự hoặc đã chốt "chỉ khảo sát, chưa code". Agent xong P1 rồi
+# "tiện tay" nhận tiếp là phá fence, mà phá fence thì im lặng.
+#
+# Luật dùng tệp này: chỉ THÊM dòng mới. Gỡ khoá = quyết định của owner, và
+# phải ghi lý do gỡ ngay trên dòng đó.
+
+READ-HORIZ-001|owner đã chốt (a) phân trang ngang CHỈ SAU khi 3 việc Read xong — hiện là khảo sát, CHƯA được code

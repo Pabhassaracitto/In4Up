@@ -19,10 +19,23 @@ Nhận việc **như bình thường**. Khác đúng **một** điểm: **xong m
 mà tự hỏi "còn việc không?"**
 
 ```
-LÀM → tự kiểm → ĐÁNH DẤU ĐÃ NHẬN việc kế (Git) → LÀM tiếp → ...
+LÀM TRỌN VẸN một việc → tự kiểm → ĐÁNH DẤU ĐÃ NHẬN việc kế (Git) → LÀM tiếp → ...
                                               ↓
-                              không còn mã proposed nào ⇒ DỪNG
+                              python3 tool/hang_doi.py trả rỗng ⇒ DỪNG
 ```
+
+**Đòi việc bằng lệnh, không bằng mắt:** xong một việc thì chạy
+
+```bash
+python3 tool/hang_doi.py
+```
+
+Nó trả về việc **được phép nhận NGAY**, sau khi đã trừ: việc đang có người giữ,
+việc **bị khoá** trong `tool/hang_doi.txt` (owner đặt fence), việc của dự án khác.
+Không tự chọn mã proposed đầu tiên trong KANBAN — làm thế là phá fence một cách
+im lặng (`READ-HORIZ-001` hiện là khảo sát, CHƯA được code).
+
+Hết việc ⇒ lệnh trả về `HẾT VIỆC` và **im lặng**, không báo "không có việc".
 
 1. **Đánh dấu trước khi làm, không sau.** Mỗi việc mới phải có dấu nhận trong Git
    *trước* khi viết code (dòng `AGENT-SYNC.md` + commit đầu tiên mang mã việc).

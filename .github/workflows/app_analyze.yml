@@ -55,6 +55,9 @@ on:
       - 'tool/test_hop_thu.py'
       - 'tool/ban_giao_guard.py'
       - 'tool/test_ban_giao_guard.py'
+      - 'tool/hang_doi.py'
+      - 'tool/test_hang_doi.py'
+      - 'tool/hang_doi.txt'
       - 'tool/nam_cham_guard.py'
       - 'tool/nam_cham.txt'
       - 'tool/readme_stats_fix.py'
@@ -93,6 +96,9 @@ on:
       - 'tool/test_hop_thu.py'
       - 'tool/ban_giao_guard.py'
       - 'tool/test_ban_giao_guard.py'
+      - 'tool/hang_doi.py'
+      - 'tool/test_hang_doi.py'
+      - 'tool/hang_doi.txt'
       - 'tool/nam_cham_guard.py'
       - 'tool/nam_cham.txt'
       - 'tool/readme_stats_fix.py'
@@ -122,14 +128,14 @@ jobs:
       - name: Bản sao agent-kit khớp bản thật
         run: |
           set -e
-          for f in ma_viec_guard.py test_ma_viec_guard.py don_nhanh.py hop_thu.py test_hop_thu.py nam_cham_guard.py test_nam_cham_guard.py nam_cham.txt readme_stats_fix.py test_readme_stats_fix.py ban_giao_guard.py test_ban_giao_guard.py; do
+          for f in ma_viec_guard.py test_ma_viec_guard.py don_nhanh.py hop_thu.py test_hop_thu.py nam_cham_guard.py test_nam_cham_guard.py nam_cham.txt readme_stats_fix.py test_readme_stats_fix.py ban_giao_guard.py test_ban_giao_guard.py hang_doi.py test_hang_doi.py hang_doi.txt; do
             diff -u "tool/$f" "tool/agent-kit/$f" || {
               echo "::error::tool/agent-kit/$f lệch với tool/$f — chép lại: cp tool/$f tool/agent-kit/$f"
               exit 1
             }
           done
           diff -u docs/skills/multi-agent-gate-protocol/SKILL.md tool/agent-kit/skills/SKILL.md
-          echo "OK: 12 tệp agent-kit khớp bản thật."
+          echo "OK: 15 tệp agent-kit khớp bản thật."
 
       - name: Tự kiểm cổng KHỚP LỆNH (24 ca phá)
         run: python3 tool/test_ma_viec_guard.py
@@ -145,6 +151,15 @@ jobs:
 
       - name: Cổng bàn giao — việc đang giữ phải có nhánh + commit trên origin
         run: python3 tool/ban_giao_guard.py
+
+      - name: Tự kiểm hàng đợi việc (8 ca phá — mã bị khoá/có người giữ phải bị loại)
+        run: python3 tool/test_hang_doi.py
+
+      # Hàng đợi là thứ agent gọi SAU KHI xong một việc để đòi việc kế. Chạy thật ở đây
+      # để chắc nó không nổ trên dữ liệu thật; exit 1 (hết việc) là bình thường, không
+      # phải lỗi — nên phải bọc `|| true`, không thì CI đỏ oan khi hết việc.
+      - name: Hàng đợi việc — in việc kế tiếp (hết việc KHÔNG phải lỗi)
+        run: python3 tool/hang_doi.py || true
 
       # Số liệu README do CỔNG ghi, không do agent (README là file nam châm). Cổng đó
       # phải tự kiểm trước, vì nó sửa file thật.

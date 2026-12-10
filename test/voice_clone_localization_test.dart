@@ -100,6 +100,17 @@ void main() {
     await tester.pump();
     expect(find.text('Clone a VieNeu-TTS voice'), findsOneWidget);
     expect(find.text('Enter a voice name.'), findsOneWidget);
+    expect(
+      find.textContaining('Ideal sample: 1 WAV file · 16 kHz · mono'),
+      findsOneWidget,
+    );
+    // Live sanitize preview when typing special folder characters (`/` or `:`).
+    await tester.enterText(find.byType(TextField), 'Cô:Mai/1');
+    await tester.pump();
+    expect(
+      find.text('Contains special characters — will be saved as "Cô_Mai_1".'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

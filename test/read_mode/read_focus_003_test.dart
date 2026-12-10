@@ -209,9 +209,24 @@ void main() {
       expect(prev, 1);
     });
 
-    testWidgets('ở dòng đầu: «Câu trước» khoá; ở dòng cuối: «Câu sau» khoá',
+    testWidgets('nút khoá theo callback bên gọi truyền — null ⇒ khoá',
         (tester) async {
-      await pumpNav(tester, index: 0, lineCount: 10);
+      // `ReadFocusSentenceNav` KHÔNG tự suy ra khoá từ `index`/`lineCount`:
+      // `onPrevious`/`onNext` là `VoidCallback?` do bên gọi (ReadFocusView) quyết
+      // định. Vì vậy ca này phải nói RÕ callback, không thể chỉ truyền index.
+      //
+      // ⚠️ Bản đầu của test này gọi `pumpNav(index: 0)` rồi kỳ vọng
+      // `onNext isNotNull` — SAI: `pumpNav` mặc định truyền `null` cho cả hai
+      // callback, nên `onPressed` là null và assert đỏ
+      // (`Expected: not null / Actual: <null>`, CI 2026-12-10).
+      // Test sai, code đúng — sửa test, giữ nguyên widget.
+      await pumpNav(
+        tester,
+        index: 0,
+        lineCount: 10,
+        onPrevious: null,          // đầu dòng ⇒ khoá «Câu trước»
+        onNext: () {},             // còn câu sau ⇒ bấm được
+      );
       TextButton buttonOf(Key key) => tester.widget<TextButton>(
             find.descendant(
               of: find.byKey(key),
@@ -220,6 +235,17 @@ void main() {
           );
       expect(buttonOf(ReadFocusSentenceNav.previousKey).onPressed, isNull);
       expect(buttonOf(ReadFocusSentenceNav.nextKey).onPressed, isNotNull);
+
+      // Ca ngược: ở dòng CUỐI thì «Câu sau» khoá.
+      await pumpNav(
+        tester,
+        index: 9,
+        lineCount: 10,
+        onPrevious: () {},
+        onNext: null,
+      );
+      expect(buttonOf(ReadFocusSentenceNav.previousKey).onPressed, isNotNull);
+      expect(buttonOf(ReadFocusSentenceNav.nextKey).onPressed, isNull);
     });
 
     testWidgets('chỉ số «dòng / tổng» hiện đúng', (tester) async {

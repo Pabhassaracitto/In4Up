@@ -47,3 +47,24 @@ Theo hướng A đã chốt trong `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md
 - Sandbox không có Flutter/Dart SDK; kết quả compile/widget phải dựa CI.
 - **Chưa kiểm:** ảnh trước/sau thật cho wordType và difficulty, Android/tablet,
   cảm giác chạm/cuộn; chưa tuyên bố thẩm mỹ đã được owner nghiệm thu.
+
+## Kết quả CI gửi HUB (2026-12-10)
+
+- **Xanh — run `48613977524` @ `5bcfdaf`:** workflow mới
+  `.github/workflows/read_color_tests.yml`, job `read-color-regressions`:
+  `Analyze changed reader renderer` **success**; `Read color, IPA, scrolling
+  and range selection` **success**, job exit **0**, thời gian 1m24s.
+  Chạy đủ 3 file: `read_line_ipa_test.dart`, `read_word_style_align_test.dart`,
+  `word_range_selection_test.dart`. Không suy đoán số test từ metadata.
+- **Xanh — Deploy Flutter web:** run `48613977174` @ `5bcfdaf` success.
+- App Analyze @ `4b2e72a`, run `48612984072`: đỏ ở bước 5
+  `Tự kiểm hộp thư đa agent`; Flutter chưa chạy ở lane đó. Không dùng kết quả
+  này để kết luận renderer đúng/sai. Lane độc lập bên trên chạy thật Flutter.
+- Cổng danh tính PR (`48613059424`) chưa đạt; đề nghị HUB đăng ký nhánh/mã
+  trong file trạng thái do HUB giữ theo quyền trực tiếp của owner ở đầu thư.
+- README đã được **bot cổng** tự ghi bằng `ba542d9` và `219701c`; các thay đổi
+  đó không do thợ sửa tay. Khi hấp thụ, HUB giữ README cây hợp và đo lại stats.
+- PR **#344** base `arena/01a0251e-in4up` đã mở; lời cấp quyền đã được gửi
+  riêng qua comment `https://github.com/Pabhassaracitto/In4Up/pull/344#issuecomment-7595904472`.
+- Không tự merge. **Chưa nghiệm thu:** ảnh thật wordType + difficulty và QA
+  Android/tablet; cần owner/HUB xác nhận trước khi đánh dấu hoàn thành toàn bộ.

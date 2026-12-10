@@ -326,14 +326,18 @@ Không có virtual desktop, không có DPI theo màn hình.
 D-4 đã chốt phương án (b), nhưng ba điều sau phải có trước, nếu không code viết
 ra **không được máy nào kiểm**:
 
-1. **Oracle Dart đang chết trên mọi nhánh con.** Job `analyze-and-locale-test`
-   dừng ở bước `Tự kiểm hộp thư đa agent`: clone depth-1 của CI không có ref
-   `origin/arena/01a0251e-in4up` ⇒ `hop_thu.py --xem` thoát mã 2 ⇒
-   `test_hop_thu.py` hỏng 2/24 ca; `flutter analyze` và
-   `flutter test test/screen_translate/` **không chạy** (run 48600494342; tái
-   hiện bằng `git clone --depth 1 --branch <nhánh con>`). Sửa nằm ở workflow
-   hoặc `tool/` — việc của cổng. Hiện chỉ còn job `web-build-validation` biên
-   dịch Dart.
+1. **Oracle Dart cho `test/screen_translate/` đang chết trên nhánh con.** Job
+   `analyze-and-locale-test` đỏ ở bước `Tự kiểm hộp thư đa agent`: clone depth-1
+   của CI không có ref `origin/arena/01a0251e-in4up` ⇒ `hop_thu.py --xem` thoát
+   mã 2 ⇒ `test_hop_thu.py` hỏng 2/24 ca. Hệ quả: bước cài Flutter bị bỏ qua;
+   trong 109 bước có 45 bị bỏ qua và 15 bước `if: always()` chết vì
+   `flutter: command not found` (mã 127) — tức `flutter analyze` và
+   `flutter test test/screen_translate/` (`app_analyze.yml:1298`, nơi duy nhất
+   chạy thư mục test này) **chưa hề thực thi**. Thấy ở run 48600494342 và run PR
+   48610256401 của nhánh này, và ở nhánh `arena/65d5126b-in4up`; tái hiện bằng
+   `git clone --depth 1 --branch <nhánh con>`. Sửa nằm ở workflow hoặc `tool/`
+   — việc của cổng. Các job khác của workflow (ví dụ `web-build-validation`)
+   vẫn xanh, nhưng không job nào chạy `test/screen_translate/` `[repo]`.
 2. **Oracle native phải do owner bấm.** `build.yml` và
    `build_final_complete.yml` khi bấm tay sẽ **đẩy sản phẩm lên GitHub Release**
    mang nhãn `version_name` (`build.yml:140`, `:301`) `[repo]`. Agent không tự

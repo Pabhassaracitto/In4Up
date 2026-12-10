@@ -27,7 +27,6 @@ import '../../../core/theme/surface_tone.dart';
 import '../../../providers/text_provider.dart';
 import '../controllers/read_mode_controller.dart';
 import '../services/playback_controller.dart';
-import '../services/read_focus_policy.dart';
 import 'read_focus_sentence_nav.dart';
 import 'text_line_widget.dart';
 

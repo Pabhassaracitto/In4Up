@@ -89,3 +89,52 @@ lib/screens/read_mode/read_mode_screen.dart                 (nhánh một dòng 
 test/read_mode/read_focus_003_test.dart                     (mới — 15 ca)
 README.md / README.vi.md                                    (số liệu sinh lại)
 ```
+
+## 8. Trạng thái CI khi bàn giao (đo thật, không suy đoán)
+
+| Làn | Kết quả | Ghi chú |
+|---|---|---|
+| Design guard | ✅ success | `design_lint` 0 lỗi, README stats khớp |
+| Số liệu README (cổng tự ghi) | ✅ success | số liệu sinh lại bằng `readme_stats_lib --ap-dung` |
+| Read translation regression tests | ✅ success | làn này **không** chạy `read_focus_003_test.dart` (xem mục 9) |
+| App Analyze + Locale Test | ❌ failure | **dừng ở bước `--kiểm` hộp thư, TRƯỚC khi tới analyze** — xem dưới |
+
+**Vì sao App Analyze đỏ (không phải do mã này):** bước
+`Tự kiểm hộp thư đa agent` (`python3 tool/test_hop_thu.py`) chạy ca
+`hop_thu.py --xem READ-FOCUS-003`, mà `--xem` đọc `origin/arena/01a0251e-in4up`
+theo đường dẫn git **local** (`tool/hop_thu.py:286`). `actions/checkout@v4` mặc
+định `fetch-depth: 1` ⇒ trên nhánh agent, ref `origin/arena/01a0251e-in4up`
+**không tồn tại** ⇒ `--xem` trả rc=2 ⇒ ca tự kiểm đỏ.
+
+Bằng chứng: commit `1a70e6d` **chỉ sửa 1 dòng `AGENT-SYNC.md`** cũng đỏ đúng
+bước đó (run 48519072768); trên nhánh gốc `arena/01a0251e-in4up` (nơi ref trùng
+tên nhánh nên có tồn tại) bước này xanh. Chạy local 24/24 ca đạt.
+
+→ Đây là **lỗi hạ tầng có sẵn** của làn CI, không phải hồi quy của
+`READ-FOCUS-003`. Hai cách sửa (owner hoặc agent sau chốt, **ngoài phạm vi
+`lib/` + `test/`** mà thư cho phép):
+1. thêm `git fetch origin arena/01a0251e-in4up:refs/remotes/origin/arena/01a0251e-in4up`
+   trước bước tự kiểm; **hoặc**
+2. cho `--xem` chấp nhận `HEAD` khi thiếu ref origin (in rõ "đang đọc HEAD").
+
+## 9. Việc còn treo cho owner (1 dòng YAML)
+
+`test/read_mode/read_focus_003_test.dart` **chưa nằm trong làn CI nào**: các làn
+`flutter test` trong `app_analyze.yml` / `read_translation_tests.yml` dùng danh
+sách file tường minh, không glob `test/read_mode/`. Thư giới hạn phạm vi ở
+`lib/` + `test/` nên tôi **không** tự sửa workflow. Miếng vá đề nghị (thêm 1
+dòng vào làn `read-act-tests`, `app_analyze.yml:1290`):
+
+```yaml
+                   test/read_mode/read_focus_003_test.dart \
+```
+
+Cho tới khi thêm, test chạy được bằng tay:
+`flutter test test/read_mode/read_focus_003_test.dart`.
+
+## 10. `chưa kiểm` — không có Flutter SDK trong sandbox
+
+- `flutter analyze` và `flutter test`: **chưa chạy được** (`which flutter` rỗng,
+  sandbox chỉ có node/python). Đã thay bằng: kiểm ngoặc bằng máy, `design_lint`,
+  `dart_glass_lint` (1124 file, 0 lỗi), `check_commit_ready.py` → xanh.
+- Toàn bộ mục 6 (cảm giác máy thật) giữ nguyên trạng thái `chưa kiểm`.

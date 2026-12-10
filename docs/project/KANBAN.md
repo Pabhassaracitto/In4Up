@@ -12072,3 +12072,22 @@ rename class công khai vì private identifier là library-scoped:
     - `in4up-Windows-1.39.0-Beta.zip` — 59.615.098 B
     - `SHA256SUMS.txt` — 853 B (có kích thước byte để so trên điện thoại)
   - **Vì sao là `-Beta` chứ không phải `1.39.0` thẳng:** 61 commit gồm ADR-0100 khẩu hình Sara D1–D8 (hình học miệng, coarticulation, IPA rig), model AI mới, TTS Sinhala — theo `VAN-HANH-AGENT` §10.2 đây là **hành vi người dùng đổi nhiều chỗ** ⇒ **bắt buộc beta**. `1.39.0` chỉ tag sau khi 8/8 mục §12.5 đạt trên máy thật.
+
+### REL-1.39.0-ERR-01 — (2026-12-10) "Lỗi gói cài đặt" trên Android: là SAI CÔNG CỤ, không phải lỗi APK
+- **Trạng thái:** ✅ done (chẩn đoán xong bằng chứng; **không có mã nguồn nào phải sửa**)
+- **Nguồn:** owner 2026-12-10 — *"Ngay khi cài đặt thì bị lỗi gói cài đặt trên android"* + stack `java.lang.SecurityException`.
+- **Chẩn đoán:** lỗi **không xảy ra bên trong In4Up**. Hai UID trong stack đều không phải app:
+  - `com.alphainventor.filemanager` (UID 10370) — **trình quản lý file bên thứ ba** (MiXplorer). Là bên cấp `ContentProvider` `MyFileProvider`.
+  - `com.aefyr.sai` (UID 10396) — **SAI (Split APKs Installer)**, app đóng vai trò *trình cài*. Là bên bị từ chối.
+  - `MyFileProvider` khai `exported=false` ⇒ Android chặn SAI mở file qua URI của MiXplorer. Đây là tranh chấp quyền **giữa 2 app bên thứ ba**, xảy ra trước khi file APK được đọc.
+- **Bằng chứng loại trừ (đo trong repo):**
+  - `grep -rn "MyFileProvider\|alphainventor\|aefyr"` toàn repo ⇒ **0 kết quả**. App không khai một provider nào (`<provider>` trong `android/app/src/main/AndroidManifest.xml` = **0**).
+  - `applicationId = com.in4up` — không liên quan 2 UID trên.
+  - Job Android của run **48468333626**: `Prepare Android release signing` 🟢 · `Verify APKs are signed` 🟢 · `Verify VieNeu native libs` 🟢 ⇒ APK **có chữ ký hợp lệ**, arm64-v8a.
+  - `android_verify_apk_signed.sh` chạy `apksigner verify --print-certs` (kiểm thật v1/v2/v3), fallback zip-scan nếu thiếu build-tools ⇒ gate không phải loại "in OK vô nghĩa".
+  - Asset GitHub: `in4up-Android-arm64-v8a-1.39.0-Beta-70c16.apk` 210.085.392 B · sha256 `04501aed4f9cb3fa08635bae692dd63974c21485fa2245e96a4a7cd57ba41847`.
+- **Việc phải làm (owner):** cài bằng **trình cài của hệ thống**, không qua SAI:
+  1. Mở bằng *Files* / *Trình quản lý file của máy* → chạm APK → *Cài đặt*. Hoặc `adb install -r <apk>`.
+  2. Nếu vẫn muốn dùng SAI: đừng mở APK từ trong MiXplorer. Copy APK vào thư mục máy tự cấp (`Download/`) rồi mở từ SAI.
+- **Cạm bẫy ghi lại:** `com.aefyr.sai` chỉ dùng được khi APK nằm trong nguồn `exported` (SAF, `/sdcard`, hoặc SAF-picker). **Split APK cũng không cần SAI** với bản này vì CI xuất **1 ABI duy nhất** (`--target-platform android-arm64`) ⇒ 1 file `.apk` thường, cài trực tiếp được.
+- **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | đọc stack → xác định 2 UID bên thứ ba; grep repo 0 kết quả; xác nhận gate chữ ký 🟢 trong run 48468333626; kết luận không sửa code

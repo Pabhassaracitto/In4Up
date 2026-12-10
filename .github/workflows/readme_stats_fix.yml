@@ -1,0 +1,57 @@
+name: Số liệu README (cổng tự ghi)
+
+# Vì sao có workflow này (owner chốt "cách 2", 2026-12-10):
+#   README.md là file nam châm — agent con KHÔNG được sửa (cổng nam_cham.yml chặn).
+#   Nhưng mọi PR đều làm đổi số liệu: thêm file, thêm ADR, thêm workflow, đổi số thẻ
+#   KANBAN. Nếu không ai cập nhật thì `refresh_readme_stats.py --check` đỏ, và agent
+#   bị kẹt: sửa README thì bị chặn, không sửa thì đỏ.
+#   ⇒ Việc cập nhật do CỔNG làm, ngay trên nhánh arena/*, sau khi land.
+#
+# AN NINH: chỉ chạy trên `arena/*`. `main` KHÔNG BAO GIỜ (GOVERNANCE §4b: main đã bị
+# rewrite 3 lần, cam kết không dựng lại lần nữa). Không force-push. Cổng từ chối nếu
+# tệp còn dấu "đang sửa" của lần chạy trước bị gián đoạn.
+
+on:
+  push:
+    branches: ['arena/**']
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'docs/adr/**'
+      - 'docs/project/PLAN.md'
+      - 'docs/project/KANBAN.md'
+      - '.github/workflows/*.yml'
+      - 'tool/refresh_readme_stats.py'
+      - 'tool/readme_stats_fix.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-stats-fix-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  so-lieu:
+    name: Ghi lại số liệu README nếu lệch
+    if: startsWith(github.ref_name, 'arena/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Cấu hình git
+        run: |
+          git config user.name "arena-agent"
+          git config user.email "297053741+arena-agent@users.noreply.github.com"
+
+      - name: Tự kiểm cổng (5 ca)
+        run: python3 tool/test_readme_stats_fix.py
+
+      - name: Ghi số liệu nếu lệch
+        env:
+          NHANH: ${{ github.ref_name }}
+        run: python3 tool/readme_stats_fix.py --ci "$NHANH"

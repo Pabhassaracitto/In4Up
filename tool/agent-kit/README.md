@@ -32,6 +32,8 @@ khỏi hỏng âm thầm:
 | `nam_cham_guard.py` | Chặn agent con sửa file nam châm (README, KANBAN, workflow, **và chính các cổng**). |
 | `nam_cham.txt` | Danh sách nam châm: `CAM` = cấm sửa, `THEM` = chỉ được thêm dòng. |
 | `test_nam_cham_guard.py` | Tự kiểm cổng nam châm: **11 ca phá**. |
+| `readme_stats_fix.py` | Cổng TỰ CẬP NHẬT số liệu README sau khi land — để agent không bao giờ phải sửa README. |
+| `test_readme_stats_fix.py` | Tự kiểm cổng cập nhật số liệu: **5 ca**. |
 | `skills/SKILL.md` | Giao thức cổng nhiều agent: 4 cổng, cách nghiệm thu, cách gỡ khi kẹt. |
 | `workflows/pr_identity.yml` | Kiểm danh tính PR (xem mục dưới). Bản chạy thật của In4Up nằm ở `.github/workflows/pr_identity.yml`. |
 

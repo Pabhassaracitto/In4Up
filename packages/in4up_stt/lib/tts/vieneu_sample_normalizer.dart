@@ -678,12 +678,18 @@ VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
     energySamples += frameLen;
 
     // Autocorrelation chuẩn hoá để tìm chu kỳ cơ bản F0.
-    var bestLag = 0;
-    var bestCorr = 0.0;
-    // Bỏ qua sườn giảm đầu tiên từ lag 0.
-    var passedFirstDip = false;
-    var prevCorr = 1.0;
-
+    //
+    // ⚠️ BẪY QUÃNG TÁM (octave error) — ĐO ĐƯỢC 2026-12-10: cách cũ chọn lag có
+    // `corr` CAO NHẤT trong toàn dải, nên với giọng cao (F0 = 225 Hz, chu kỳ 71
+    // mẫu) nó chọn nhầm lag 142 = 2×71 (một chu kỳ đôi cũng tương quan gần bằng
+    // một chu kỳ đơn). Kết quả: F0 đọc ra 112.7 Hz — đúng một quãng tám dưới.
+    // Hậu quả thật: phát hiện "nhiều người nói" KHÔNG bật khi một nam (110 Hz) và
+    // một nữ (225 Hz) cùng thư mục, vì cả hai bị đọc thành ~110 Hz ⇒ hệ thống gộp
+    // hai người khác nhau vào một giọng. Đó đúng là lỗi mà TTS-001 phải chặn.
+    //
+    // Luật sửa: quét cả dải trước, rồi lấy lag NHỎ NHẤT có `corr` đạt 95% mức cao
+    // nhất. Chu kỳ thật luôn là bội số nhỏ nhất; lag lớn hơn chỉ là bội số của nó.
+    final corrByLag = <int, double>{};
     for (var lag = minLag; lag <= maxLag; lag += 2) {
       var sum = 0.0;
       var e1 = 0.0;
@@ -697,15 +703,22 @@ VieneuSpeakerProfile computeVieneuSpeakerProfile(Float32List samples16k) {
         e2 += b * b;
       }
       final denom = math.sqrt(e1 * e2);
-      final corr = denom > 1e-9 ? sum / denom : 0.0;
-      if (!passedFirstDip && corr < prevCorr) {
-        passedFirstDip = true;
+      corrByLag[lag] = denom > 1e-9 ? sum / denom : 0.0;
+    }
+
+    var bestLag = 0;
+    var bestCorr = 0.0;
+    if (corrByLag.isNotEmpty) {
+      final maxCorr = corrByLag.values.reduce(math.max);
+      final nguong = maxCorr * 0.95;
+      for (final entry in corrByLag.entries) {
+        if (entry.value >= nguong) {
+          bestLag = entry.key; // entries đi từ lag nhỏ đến lớn ⇒ lần đầu là nhỏ nhất
+          bestCorr = entry.value;
+          break;
+        }
       }
-      if (passedFirstDip && corr > bestCorr) {
-        bestCorr = corr;
-        bestLag = lag;
-      }
-      prevCorr = corr;
+      bestCorr = corrByLag[bestLag] ?? 0.0;
     }
 
     // Tinh chỉnh từng mẫu quanh bestLag.

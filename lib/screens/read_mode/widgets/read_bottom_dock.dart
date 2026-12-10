@@ -729,6 +729,25 @@ class _AudioPanel extends StatelessWidget {
             value: controller.autoSyncEnabled,
             onChanged: (_) => controller.toggleAutoSync(),
           ),
+        // READ-RESUME-002 — mặc định TẮT: bấm phát là phát tiếp ngay (kèm
+        // SnackBar «Từ đầu»). Bật ⇒ quay lại hộp thoại hỏi như bản cũ.
+        SwitchListTile(
+          key: const Key('read-resume-ask-toggle'),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            context.uiText('Hỏi lại khi phát tiếp'),
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          subtitle: Text(
+            context.uiText(
+              'Tắt: bấm phát là phát tiếp ngay, có nút «Từ đầu» để quay lại.',
+            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          value: controller.resumeAskEnabled,
+          onChanged: controller.setResumeAskEnabled,
+        ),
         SmartPlaybackBar(
           showMainRow: false,
           forceExpanded: true,

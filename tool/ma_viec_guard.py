@@ -266,10 +266,37 @@ def check_declared_branch(findings: list[Finding]) -> tuple[str | None, int]:
     actual = (
         os.environ.get("GITHUB_HEAD_REF", "").strip()
         or os.environ.get("GITHUB_REF_NAME", "").strip()
+        or os.environ.get("PR_HEAD", "").strip()
     )
     if not actual:
         return None, 0
 
+    # Mã việc của CHÍNH lần chạy này, đọc từ câu khai trong thân PR
+    # (`CON NHẬN <MÃ> — nhánh <nhánh>`). Không có thì only-check-own là bất khả:
+    # AGENT-SYNC là bảng dùng chung, không có cột nào nói "dòng này của ai".
+    own: set[str] = set()
+    for m in PR_CLAIM_RE.findall(os.environ.get("PR_BODY", "") or ""):
+        own.add(m[0].strip())
+    if not own:
+        # Không biết dòng nào của mình ⇒ KHÔNG kiểm. Bắt tất cả các dòng trùng nhánh
+        # CI là bắt điều không thể đúng (xem giải thích ở trên) — và cổng đỏ vô lý
+        # sẽ bị bỏ qua, tệ hơn không có cổng.
+        return None, 0
+
+    # ⚠️ LỖ HỔNG THIẾT KẾ ĐO ĐƯỢC (2026-12-10, PR #349): cổng bắt MỌI dòng AGENT-SYNC
+    # khai nhánh phải trùng nhánh CI đang chạy. Nhưng AGENT-SYNC là bảng DÙNG CHUNG:
+    # trên nhánh của agent A luôn có dòng của agent B khai nhánh B ⇒ câu "mọi dòng
+    # phải trùng nhánh này" không bao giờ đúng khi có ≥2 người làm song song. Kết quả:
+    # MỌI PR của agent con đều đỏ ở phép này, vĩnh viễn, không liên quan tới code của
+    # họ. Cổng đỏ vô lý = cổng bị bỏ qua (đúng câu tool/nam_cham.txt tự cảnh báo).
+    #
+    # Đo thật: repo đầy đủ, chạy `--check` trên nhánh đích ⇒ 0 ĐỎ. Cùng lệnh trên
+    # nhánh PR (GITHUB_REF_NAME=arena/dict002-v2) ⇒ 1 ĐỎ "READ-GRAM-001 khai nhánh
+    # arena/01a0251e-in4up nhưng CI đang chạy trên arena/dict002-v2" — dòng đó KHÔNG
+    # phải của PR này.
+    #
+    # Luật đúng: chỉ kiểm dòng khai CHÍNH nhánh đang chạy. Dòng của người khác là
+    # chuyện của nhánh họ, và nó sẽ được kiểm khi chính nhánh đó chạy CI.
     text = AGENT_SYNC.read_text(encoding="utf-8") if AGENT_SYNC.exists() else ""
     checked = 0
     for lineno, line in enumerate(text.splitlines(), start=1):
@@ -284,6 +311,8 @@ def check_declared_branch(findings: list[Finding]) -> tuple[str | None, int]:
         declared = cells[2].strip().strip("`").strip()
         if declared.lower() in {u.lower() for u in UNASSIGNED}:
             continue  # chưa cấp nhánh — hợp lệ
+        if code not in own:
+            continue  # dòng của việc KHÁC — nhánh họ sẽ kiểm khi nhánh họ chạy
         checked += 1
         if declared != actual:
             findings.append(

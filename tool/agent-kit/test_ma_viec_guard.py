@@ -142,7 +142,27 @@ def _(root: Path):
 @case("phá 6: khai sai nhánh so với nhánh CI ⇒ ĐỎ", 1)
 def _(root: Path):
     build(root, sync=HEADER + row("TTS-001-VOICE-FOLDER", branch="`arena/deadbeef-in4up`"))
-    return {"GITHUB_HEAD_REF": "arena/2950fe23-in4up"}
+    # PR_BODY phải có câu khai: cổng chỉ kiểm dòng của CHÍNH việc mình, và cách duy
+    # nhất để biết "việc của mình" là câu khai trong thân PR. Thiếu nó thì cổng bắt
+    # mọi dòng AGENT-SYNC trùng nhánh CI — điều không thể đúng khi nhiều agent làm
+    # song song (lỗ hổng đo được 2026-12-10, PR #349 đỏ oan vì dòng của người khác).
+    return {
+        "GITHUB_HEAD_REF": "arena/2950fe23-in4up",
+        "PR_BODY": "CON NHẬN `TTS-001-VOICE-FOLDER` — nhánh `arena/2950fe23-in4up`",
+    }
+
+
+@case("phá 6d: dòng của việc KHÁC khai nhánh khác ⇒ KHÔNG đỏ oan", 0)
+def _(root: Path):
+    # Đúng cảnh PR #349: bảng dùng chung có dòng của người khác. Việc của mình khai
+    # đúng nhánh; việc người khác khai nhánh họ. Cổng KHÔNG được đỏ.
+    build(root, sync=HEADER
+          + row("TTS-001-VOICE-FOLDER", branch="`arena/2950fe23-in4up`")
+          + row("READ-GRAM-001", branch="`arena/01a0251e-in4up`"))
+    return {
+        "GITHUB_HEAD_REF": "arena/2950fe23-in4up",
+        "PR_BODY": "CON NHẬN `TTS-001-VOICE-FOLDER` — nhánh `arena/2950fe23-in4up`",
+    }
 
 
 @case("phá 6b: khai ĐÚNG nhánh ⇒ XANH", 0)

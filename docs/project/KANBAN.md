@@ -12047,3 +12047,21 @@ rename class công khai vì private identifier là library-scoped:
   không tự lưu từ hoặc ghi đè từ đã có. Kiểm thử runtime/thiết bị vẫn mở.
 - Lịch sử:
   - 2026-12-03 | proposed→doing | agent `arena/2e233497-in4up` | rebase 251e `281ef2e`; owner chốt API mặc định + tùy chọn offline; thêm transport ảnh, UI xác nhận, Android model install/label và host/widget/native compile tests.
+
+### REL-1.39.0 — (2026-12-10) Release 1.39.0 sau khi quét nghiệm thu: chốt beta 1.38.0-Beta + 61 commit
+- **Trạng thái:** 🔨 doing (bump xong, chờ build 4 nền tảng 🟢 rồi nghiệm thu máy thật theo `VAN-HANH-AGENT` §12.5)
+- **Nguồn:** owner 2026-12-10 — *"Quét xem nào cần nghiệm thu không, nếu không thì tạo release với version phù hợp."*
+- **Kết quả quét "có gì cần nghiệm thu không":** KHÔNG có mã việc nào **đang chờ máy để được nghiệm thu lần đầu** (`hop_thu.py` không còn mục await-accept). Thứ duy nhất chặn chính thức hoá là **`1.38.0-Beta` chưa có kết quả audit 8 mục** (§12.5) — nhưng nó đã là tag beta, không phải việc đang dở.
+  - `READ-GRAMMAR-001`: 🔨 doing — code đã nghiệm thu (`7/7 job App Analyze 🟢`), còn QA máy (EN/VI/JA, 320px, dock, palette tuỳ biến).
+  - `MASCOT-LIPSYNC-001`: ⏳ chờ nghiệm thu máy thật — cổng đã hợp PR #339 (`c475022`), code vào `lib/` rồi.
+  - `ZIPFORMER-LANG-001` / `PIPER-SRC-001` / `AI-MODEL-002`: 📋 proposed (owner tự đề 2026-12-08/09) — code đã vào nhưng card chưa mở vòng nghiệm thu riêng.
+  - Kết luận: **không có gì phải làm xong trước khi tag**; 61 commit sau `1.38.0-Beta` là nội dung đã hợp, CI xanh.
+- **Vì sao bump MINOR `1.38.0+43` → `1.39.0+44`, KHÔNG promote `1.38.0`:**
+  `1.38.0-Beta` đóng băng tại `21af2f5`. 61 commit sau đó gồm **6 nhóm tính năng** (ADR-0100 / MASCOT-LIPSYNC-001 D1–D8, AI-MODEL-002, ZIPFORMER-LANG-001, PIPER-SRC-001 Sinhala `si_LK`, DICT-CONTRAST-001, VOCAB-IMG-002) — tag `1.38.0` trên commit khác `21af2f5` sẽ làm chính cái beta đã kiểm thành vô nghĩa. Beta là mốc đóng băng, không phải bản nháp dùng lại số.
+- **`versionCode 43 → 44`** ⇒ Android cài đè được lên `1.38.0-Beta` / `1.37.0` / `1.36.1`, dữ liệu giữ nguyên.
+- **Đổi:** `pubspec.yaml` `version: 1.39.0+44` · `README.md` + `README.vi.md` 2 dòng mỗi tệp (badge + bảng) — cổng `refresh_readme_stats.py --check` **OK** sau khi sửa.
+- **Còn lại (chưa được gọi là xong):**
+  - Tag `1.39.0` + `build_final_complete.yml` 4/4 job — chỉ làm sau khi owner đồng ý (release không hoàn tác được).
+  - Nghiệm thu máy thật 8 mục §12.5 trên bản `1.39.0` (cài đè 1.37.0 · trộn 80/20 · khẩu hình Sara · từ điển Lạc Việt · hoàn tác từ vựng · tải model · RAM · Sinhala).
+- **Lịch sử:**
+  - 2026-12-10 | created→doing | agent `arena/01a0251e-in4up` | quét `hop_thu.py` + 6 card liên quan; bump `1.39.0+44` (pubspec + 2 README); `refresh_readme_stats.py --check` OK; **chưa tag, chưa đẩy tag**

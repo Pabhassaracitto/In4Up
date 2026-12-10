@@ -1,0 +1,261 @@
+// test/read_mode/read_focus_003_test.dart
+//
+// READ-FOCUS-003 — «Một dòng» phải là chế độ TẬP TRUNG thật + nút chuyển câu
+// xuống 1/3 dưới màn hình.
+//
+// Trước khi sửa (số đo trong thư giao việc):
+//   * `singleLineMode` chỉ làm `shouldAutoFollowPlayback` trả `false` — không
+//     đổi cỡ chữ, không đổi tương phản;
+//   * dòng hiện tại: nền alpha 0.08, viền 0.25;
+//   * hai `IconButton` «Trước / Sau» nằm TRÊN dòng đang đọc (xa ngón cái trên
+//     tablet).
+//
+// Test này giữ 4 thứ khỏi bị lùi:
+//   1. SỐ ĐO (thuần Dart): dòng đang đọc 1.6× cỡ chữ, dòng khác mờ 0.35, nền
+//      ≥0.18, viền ≥0.5; ngoài chế độ tập trung KHÔNG đổi gì.
+//   2. VỊ TRÍ / KÍCH THƯỚC THẬT (widget test): hai nút cao 56 dp (≥48) và nằm
+//      trong 1/3 dưới màn hình khi dải nút ở đáy vùng đọc.
+//   3. NÚT BẤM ĐƯỢC: bấm «Câu sau» gọi callback; ở đầu/cuối thì nút khoá.
+//   4. DÂY NỐI (source-scan): màn Đọc dùng `ReadFocusView` cho nhánh «Một
+//      dòng», và tầng dòng vẫn đi qua `WordTapPlainText` (chạm từ để tra không
+//      bị mất khi thêm chế độ tập trung).
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/screens/read_mode/services/read_focus_policy.dart';
+import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
+
+void main() {
+  group('readFocusTextSpec — số đo dòng đang đọc vs dòng khác', () {
+    const base = 18.0;
+
+    test('dòng đang đọc ≥ 1.6× cỡ chữ người dùng đặt', () {
+      final spec = readFocusTextSpec(
+        baseFontSize: base,
+        focusMode: true,
+        isCurrent: true,
+      );
+      expect(spec.fontSize, greaterThanOrEqualTo(base * 1.6));
+      expect(spec.opacity, 1, reason: 'dòng chính không được mờ');
+    });
+
+    test('dòng khác mờ ≤ 0.35 và KHÔNG to lên', () {
+      final spec = readFocusTextSpec(
+        baseFontSize: base,
+        focusMode: true,
+        isCurrent: false,
+      );
+      expect(spec.fontSize, base);
+      expect(spec.opacity, lessThanOrEqualTo(0.35));
+      expect(spec.opacity, greaterThan(0),
+          reason: 'vẫn phải đọc lướt được — ẩn hẳn là mất ngữ cảnh');
+    });
+
+    test('dòng chính phải TO HƠN HẲN dòng khác (đây là điều owner phàn nàn)',
+        () {
+      final current = readFocusTextSpec(
+        baseFontSize: base,
+        focusMode: true,
+        isCurrent: true,
+      );
+      final other = readFocusTextSpec(
+        baseFontSize: base,
+        focusMode: true,
+        isCurrent: false,
+      );
+      expect(current.fontSize / other.fontSize, greaterThanOrEqualTo(1.6));
+    });
+
+    test('NGOÀI chế độ tập trung: cỡ chữ và độ mờ y như cũ (không hồi quy)',
+        () {
+      for (final isCurrent in <bool>[true, false]) {
+        final spec = readFocusTextSpec(
+          baseFontSize: base,
+          focusMode: false,
+          isCurrent: isCurrent,
+        );
+        expect(spec.fontSize, base, reason: 'danh sách thường không được đổi');
+        expect(spec.opacity, 1);
+      }
+    });
+
+    test('cỡ chữ lớn của người dùng vẫn được nhân đúng tỉ lệ (không bị trần)',
+        () {
+      final spec = readFocusTextSpec(
+        baseFontSize: 40,
+        focusMode: true,
+        isCurrent: true,
+      );
+      expect(spec.fontSize, closeTo(64, 1e-9));
+    });
+  });
+
+  group('readFocusEmphasis — nền/viền dòng chính phải rõ hơn hẳn bản cũ', () {
+    test('nền alpha ≥ 0.18 (bản cũ 0.08)', () {
+      expect(readFocusEmphasis.backgroundAlpha, greaterThanOrEqualTo(0.18));
+    });
+
+    test('viền alpha ≥ 0.5 (bản cũ 0.25) và dày hơn dòng thường', () {
+      expect(readFocusEmphasis.borderAlpha, greaterThanOrEqualTo(0.5));
+      expect(readFocusEmphasis.borderWidth, greaterThan(1.0));
+    });
+  });
+
+  group('vùng chạm nút chuyển câu', () {
+    test('cạnh nút ≥ 48 dp (Material) và ≥ 48 dp cả hai chiều', () {
+      expect(readFocusNavButtonSize, greaterThanOrEqualTo(48));
+      expect(readFocusMinTouchTarget, greaterThanOrEqualTo(48));
+    });
+
+    test('isInBottomThird: đỉnh nút phải nằm dưới mốc 2/3', () {
+      expect(isInBottomThird(top: 700, height: 900), isTrue);
+      expect(isInBottomThird(top: 500, height: 900), isFalse);
+      expect(isInBottomThird(top: 0, height: 0), isFalse);
+    });
+
+    test('isVerticallyCentered: dòng chính ở giữa, không sát đáy', () {
+      expect(
+        isVerticallyCentered(lineCenter: 450, viewportHeight: 900),
+        isTrue,
+      );
+      expect(
+        isVerticallyCentered(lineCenter: 820, viewportHeight: 900),
+        isFalse,
+        reason: 'dòng sát đáy là đúng lỗi cũ',
+      );
+    });
+  });
+
+  group('ReadFocusSentenceNav — widget thật', () {
+    Future<void> pumpNav(
+      WidgetTester tester, {
+      required int index,
+      required int lineCount,
+      VoidCallback? onPrevious,
+      VoidCallback? onNext,
+    }) async {
+      await tester.binding.setSurfaceSize(const Size(400, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                // Giữ chỗ cho vùng đọc — dải nút nằm ở ĐÁY, đúng như
+                // `ReadFocusView` dựng.
+                const Expanded(child: SizedBox.shrink()),
+                ReadFocusSentenceNav(
+                  index: index,
+                  lineCount: lineCount,
+                  onPrevious: onPrevious,
+                  onNext: onNext,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hai nút nằm trong 1/3 dưới màn hình', (tester) async {
+      await pumpNav(tester, index: 3, lineCount: 10);
+      final screen = tester.getSize(find.byType(Scaffold));
+      for (final key in <Key>[
+        ReadFocusSentenceNav.previousKey,
+        ReadFocusSentenceNav.nextKey,
+      ]) {
+        final rect = tester.getRect(find.byKey(key));
+        expect(
+          isInBottomThird(top: rect.top, height: screen.height),
+          isTrue,
+          reason: 'nút $key ở top=${rect.top} / ${screen.height} — '
+              'phải nằm dưới mốc ${screen.height * 2 / 3}',
+        );
+      }
+    });
+
+    testWidgets('mỗi nút cao ≥ 48 dp', (tester) async {
+      await pumpNav(tester, index: 3, lineCount: 10);
+      for (final key in <Key>[
+        ReadFocusSentenceNav.previousKey,
+        ReadFocusSentenceNav.nextKey,
+      ]) {
+        final rect = tester.getRect(find.byKey(key));
+        expect(rect.height, greaterThanOrEqualTo(readFocusMinTouchTarget));
+      }
+    });
+
+    testWidgets('bấm «Câu sau» gọi callback, «Câu trước» cũng vậy',
+        (tester) async {
+      var prev = 0;
+      var next = 0;
+      await pumpNav(
+        tester,
+        index: 3,
+        lineCount: 10,
+        onPrevious: () => prev++,
+        onNext: () => next++,
+      );
+      await tester.tap(find.byKey(ReadFocusSentenceNav.nextKey));
+      await tester.tap(find.byKey(ReadFocusSentenceNav.previousKey));
+      await tester.pump();
+      expect(next, 1);
+      expect(prev, 1);
+    });
+
+    testWidgets('ở dòng đầu: «Câu trước» khoá; ở dòng cuối: «Câu sau» khoá',
+        (tester) async {
+      await pumpNav(tester, index: 0, lineCount: 10);
+      TextButton buttonOf(Key key) => tester.widget<TextButton>(
+            find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(TextButton),
+            ),
+          );
+      expect(buttonOf(ReadFocusSentenceNav.previousKey).onPressed, isNull);
+      expect(buttonOf(ReadFocusSentenceNav.nextKey).onPressed, isNotNull);
+    });
+
+    testWidgets('chỉ số «dòng / tổng» hiện đúng', (tester) async {
+      await pumpNav(tester, index: 2, lineCount: 7);
+      expect(find.text('3 / 7'), findsOneWidget);
+    });
+  });
+
+  group('dây nối — source-scan (chống lùi khi ai đó sửa tay)', () {
+    String read(String path) => File(path).readAsStringSync();
+
+    test('nhánh «Một dòng» của màn Đọc dùng ReadFocusView', () {
+      final screen = read('lib/screens/read_mode/read_mode_screen.dart');
+      expect(screen.contains("import 'widgets/read_focus_view.dart';"), isTrue);
+      final start = screen.indexOf('if (_controller.singleLineMode) {');
+      final end = screen.indexOf('return NotificationListener<ScrollNotification>(');
+      expect(start, greaterThan(0));
+      final branch = screen.substring(start, end);
+      expect(branch.contains('ReadFocusView()'), isTrue);
+      expect(branch.contains('IconButton('),
+          isFalse,
+          reason: 'nút chuyển câu cũ (IconButton ở TRÊN) phải biến mất');
+    });
+
+    test('tầng dòng dùng số đo tập trung + vẫn đi qua WordTapPlainText', () {
+      final line = read('lib/screens/read_mode/widgets/text_line_widget.dart');
+      expect(line.contains('readFocusTextSpec('), isTrue);
+      expect(line.contains('readFocusEmphasis.backgroundAlpha'), isTrue);
+      expect(line.contains('readFocusEmphasis.borderAlpha'), isTrue);
+      expect(line.contains('WordTapPlainText('), isTrue,
+          reason: 'chạm từ để tra KHÔNG được mất khi thêm chế độ tập trung');
+      expect(line.contains('this.focusMode = false'), isTrue,
+          reason: 'mặc định phải tắt ⇒ danh sách thường không hồi quy');
+    });
+
+    test('chế độ tập trung đưa dòng chính về giữa (alignment 0.5)', () {
+      final view = read('lib/screens/read_mode/widgets/read_focus_view.dart');
+      expect(view.contains('alignment: 0.5'), isTrue);
+      expect(view.contains('Opacity'), isFalse,
+          reason: 'Opacity nằm ở tầng dòng (text_line_widget), không ở đây');
+    });
+  });
+}

@@ -78,8 +78,8 @@
 
 | # | Mã việc | Việc | Vì sao thứ tự này | Trạng thái |
 |---|---|---|---|---|
-| 1 | `DICT-002-EUDIC-PARITY` | Land PR #340 — rebase lên tip 251e, CI đã 24/24 xanh | Code xong, chỉ kẹt conflict sau khi P2 push | 📬 CHỜ NHẬN |
-| 2 | `MASCOT-LIPSYNC-001` | **Nghiệm thu** P0/P1 trên máy thật — xem mục riêng dưới | Cần thiết bị, không phải code | 📬 CHỜ NHẬN |
+| 1 | `DICT-002-EUDIC-PARITY` | **PR #340 ĐÃ REBASE** lên tip 251e (Hub làm 2026-12-10) | `mergeable=MERGEABLE`, hết conflict. Còn `action_required` = workflow chờ duyệt tay | 🔨 CHỜ DUYỆT CI |
+| 2 | `MASCOT-LIPSYNC-001` | **QA thiết bị 6 hạng mục** — Hub đã khảo sát code, xem THU-02 | Code ĐÃ land 26 file; chỉ còn QA máy thật + nghi vấn `text 200%` | 📬 CHỜ NHẬN |
 | 3 | `TTS-001-VOICE-FOLDER` | PR #341 — rebase + xử 24 check đỏ | Conflict + đỏ, nặng nhất trong 2 PR | 📬 CHỜ NHẬN |
 | 4 | `AI-MODEL-002` | Land nhánh `6eccfa26` (+734/2 tệp, code thật) | Không PR, chỉ cần mở PR | 📬 CHỜ NHẬN |
 | 5 | `PIPER-SRC-001` | Land nhánh `8490cea7` (+78/4 tệp) | Nhỏ | 📬 CHỜ NHẬN |
@@ -88,37 +88,64 @@
 | 8 | `READ-GRAM-001` | P2 còn nợ: port (A2)+(C) sang Dart | Cần Flutter SDK — sandbox không có | 📬 CHỜ NHẬN |
 | 9 | `READ-RESUME-002` | Bỏ hộp thoại "▶ Tiếp tục phát?" chắn giữa màn hình | Có thư riêng `docs/Bangiao/THU-8-...` | 📬 CHỜ NHẬN |
 
-### THU-02 — NGHIỆM THU MASCOT-LIPSYNC-001 (P0 & P1) — thư chi tiết
+> **ĐÍNH CHÍNH so với bản trước:** bảng cũ ghi MASCOT là "land nhánh ec1978f1".
+> SAI. Hub đã đo: nội dung lipsync trong nhánh đó **giống hệt** tip 251e
+> (`git diff ... -- lib/features/mascot/lipsync/` trả RỖNG) và 26 file đã có
+> trong `lib/`. Merge nhánh đó sẽ **xoá** code mới. Việc thật chỉ còn QA máy thật.
+>
+> **Xác nhận của cổng MicroView có hiệu lực:** PR #339 tuy `CLOSED` nhưng
+> comment cổng ghi "ĐÃ NGHIỆM THU & HỢP: rebase tuyến tính 20 commit lên 251e,
+> không merge commit". Ở repo này đóng PR sau rebase-merge là ĐÚNG quy trình.
+> MASCOT đã ở trong 251e.
+
+### THU-02 — NGHIỆM THU MASCOT-LIPSYNC-001 — **HUB ĐÃ KHẢO SÁT XONG 2026-12-10**
 
 > CẤP VIỆC: `MASCOT-LIPSYNC-001`
 
-**Tình trạng đo được (2026-12-10, không suy đoán):**
+**KẾT LUẬN CỦA HUB SAU KHI ĐO (không suy đoán) — đọc mục này trước, đừng làm lại:**
 
-- `KANBAN.md` dòng 594 ghi: **⏳ chờ nghiệm thu máy thật** — cổng ĐÃ hợp
-  PR #339 (rebase tuyến tính 20 commit lên 251e `c475022`), các cổng
-  `ma_viec_guard`/`kanban_index`/`refresh_readme_stats` đều xanh.
-- Nghĩa là: **code ĐÃ vào `lib/`**, không phải "chưa làm". Cái thiếu là **QA
-  thiết bị**.
-- Nhánh `arena/ec1978f1-in4up` còn sống trên origin (21 commit trên tip 251e,
-  35 tệp, +7760/−658) và **CHƯA merge** vào `arena/01a0251e-in4up`. Đây là
-  điểm cần xác minh TRƯỚC khi làm bất cứ gì: nếu `c475022` đã chứa nội dung
-  nhánh này thì nhánh là bản sao cũ; nếu chưa thì phải land trước mới QA được.
+**1. MASCOT ĐÃ LAND, không phải "chưa làm".** Kiểm bằng nội dung file, không
+bằng hash (rebase đổi hash nên `git merge-base --is-ancestor <hash>` trả SAI):
 
-**Việc phải làm — theo đúng thứ tự:**
+| Kiểm | Lệnh | Kết quả |
+|---|---|---|
+| 26 file lipsync có trong tip 251e | `git ls-tree -r --name-only origin/arena/01a0251e-in4up lib/features/mascot/lipsync/ \| wc -l` | **26** |
+| Nội dung lipsync giống hệt nhánh `ec1978f1` | `git diff 251e ec1978f1 -- lib/features/mascot/lipsync/` | **rỗng** |
+| ADR-0100 có trong tip | `git cat-file -e 251e:docs/adr/0100-...md` | **CO** |
+| PR #339 | `gh pr view 339` | **CLOSED** — nhưng comment cổng ghi rõ "ĐÃ NGHIỆM THU & HỢP: rebase tuyến tính 20 commit, không merge commit" |
 
-1. **Xác minh trạng thái thật của MASCOT** (KHÔNG đoán):
-   ```bash
-   git merge-base --is-ancestor origin/arena/ec1978f1-in4up origin/arena/01a0251e-in4up
-   git diff --stat c475022 origin/arena/ec1978f1-in4up | tail -5
-   grep -rn "MascotModelGate\|PhonemeScrubber\|i4u.viseme" lib/ | head
-   ```
-   Ba kết quả này quyết định: (a) đã land rồi ⇒ chỉ QA; (b) chưa land ⇒ land
-   trước rồi QA; (c) code không có trong `lib/` ⇒ KANBAN ghi sai, phải sửa
-   nhận định trong log.
-2. **Nếu chưa land:** mở PR từ `arena/ec1978f1-in4up` → `arena/01a0251e-in4up`,
-   chờ CI xanh, rebase-merge. Đây là nhánh LỚN NHẤT (+7760/35 tệp) nên làm
-   riêng một PR, không gộp.
-3. **QA thiết bị — đúng 6 hạng mục KANBAN đã liệt kê, ghi kết quả từng cái:**
+⇒ **Việc "land MASCOT" KHÔNG cần làm nữa.** Nhánh `arena/ec1978f1-in4up` là
+bản sao lịch sử; diff của nó so với 251e là **âm** (thiếu code mới), nên
+**ĐỪNG merge nhánh đó** — merge sẽ xoá code.
+
+**2. Sáu diện mạo: ĐỦ 6, gồm Mitta áo trắng.** `lib/features/mascot/mascot_skin_preference.dart`
+enum `MascotSkin` có đúng 6 giá trị: `originLotusBoy`, `waterLotusBoy`,
+`saraBodhiGirl`, `sunnyBodhiSprout`, `kalyanaLotusKid`, **`mittaBodhiBoy`**
+(09 · Mitta, hoodie trắng, tai nghe có mic cần — đúng hạng mục KANBAN yêu cầu).
+
+**3. Các mảnh code cho 6 hạng mục QA đều CÓ (đã grep ra):**
+
+| Hạng mục QA | Mảnh code | Trạng thái code |
+|---|---|---|
+| X-Ray chính diện | `lipsync/domain/sagittal_oral_geometry.dart`, `widgets/sara_articulatory_painter.dart` | ✅ có |
+| `disableAnimations` | `sara_lip_sync_stage.dart:231`, `mascot_avatar.dart:169` | ✅ có |
+| barge-in (ngắt lời) | `mascot_voice_wiring.dart` `stopSpeaking` + `_sttSubscription.cancel()` | ✅ có |
+| unduck cuối câu | `mascot_voice_wiring.dart:160-171` (`_duckedByVoice`, chờ `awaitLineFinished`) | ✅ có |
+| nền ↔ tiền cảnh | `sara_idle_blink_driver.dart` `didChangeAppLifecycleState` + `resumed` | ✅ có |
+| ASR tên app / brand hook | `lib/core/language/speech_brand_lexicon.dart` (ADR-0100 D2, bất biến: brand `In4Up` KHÔNG BAO GIỜ đọc thành "IN4UV") | ✅ có |
+| text 200% | **KHÔNG tìm thấy** `TextScaler`/`textScaleFactor` trong `lib/features/mascot/` | ⚠️ **CẦN THỢ KIỂM** |
+
+**Việc CÒN LẠI của thư này — chỉ có 2 điều, cả hai đều cần máy thật:**
+
+1. **QA thiết bị 6 hạng mục** (không chạy được trong sandbox — không có
+   Flutter SDK, không có máy Android). Ghi ✅/❌/`chưa kiểm` cho TỪNG hạng mục
+   + ảnh chụp hoặc logcat. Hạng mục nào ❌ phải ghi rõ tái hiện thế nào.
+2. **Hạng mục `text 200%`** là nghi vấn thật: grep không thấy `TextScaler`
+   trong `lib/features/mascot/`. Có 3 khả năng — (a) mascot không có chữ nào
+   nên không cần; (b) chữ nằm ở widget ngoài thư mục mascot; (c) thiếu thật.
+   Phải xác định là cái nào TRƯỚC khi ghi nghiệm thu, đừng ghi "đã kiểm".
+
+**Bối cảnh cũ (giữ để đối chiếu):**
    - 6 diện mạo (gồm Mitta áo trắng): chính diện & X-Ray
    - tỉ lệ `0.65× / 1.0× / 1.25×` với EdgeTts và ExoPlayer **thật**
    - barge-in (ngắt lời) & unduck (trả âm lượng) cuối câu

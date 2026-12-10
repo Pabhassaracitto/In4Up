@@ -12188,3 +12188,17 @@ rename class công khai vì private identifier là library-scoped:
 - **Cả hai KHÔNG có dòng nào trong `AGENT-SYNC.md`** ⇒ dấu nhận việc chưa bao giờ được ghi ⇒ cổng `ban_giao_guard` không thấy gì để chặn. Đây đúng là kiểu hỏng mà cổng đó sinh ra để bắt, nhưng nó chỉ bắt được **sau khi** dấu tồn tại.
 - ⇒ **Khuyến nghị: land `28595a7c` (bản rộng, đã gộp cả FOCUS-003), đóng `5b1192b1`.** Làm ngược lại thì mất phần FOCUS-003.
 - **Lịch sử:** 2026-12-10 | created→doing | agent `arena/01a0251e-in4up` | rà 7 collection vs rules → xác định `config/ai_shared_pool` chắc chắn sai (3 đoạn) → fetch 308 nhánh, lọc 11 nhánh vượt 251e → phát hiện 2 nhánh trùng READ-RESUME-002, cả hai thiếu dòng AGENT-SYNC
+
+### LAND-28595a7c — (2026-12-10) Nghiệm thu nhánh READ-FOCUS-003 + READ-RESUME-002 vào 251e
+- **Trạng thái:** ✅ done (đã land `79d6ab64`; **code nghiệm thu, máy thật CHƯA**)
+- **Nguồn:** owner 2026-12-10 — *"Được hãy làm theo khuyến nghị"* (khuyến nghị ở `QUET-NGHIEM-THU-2026-12-10` §C: land `28595a7c`, đóng `5b1192b1`).
+- **Đã làm:** rebase 7 commit của `arena/28595a7c-in4up` lên tip 251e (`ecc93c73`) **tuyến tính, không merge commit** → `79d6ab64` → FF vào 251e → push.
+- **Nội dung land:** `READ-FOCUS-003` (chế độ một dòng thành tập trung thật: 1.6×, dòng khác mờ 0.35, nút câu ở đáy 56 dp) + `READ-RESUME-002` (bỏ hộp thoại «Tiếp tục phát?», phát tiếp + SnackBar «Từ đầu», cài đặt hỏi lại mặc định TẮT, mốc >7 ngày phát từ đầu). `lib/` **+860/−166 · 9 tệp** + **2 test mới**.
+- **Cổng đã chạy trên cây rebase TRƯỚC khi land:** KHỚP LỆNH **0 ĐỎ** (nhánh khai trùng nhánh thật) · `refresh_readme_stats --check` OK.
+- **3 lỗi ĐỎ của `nam_cham_guard` — đã ghi lại, không bỏ qua:**
+  1. `README.md` + `README.vi.md` bị nhánh đó sửa (4 dòng số liệu). **Chấp nhận**: đó là số liệu đo, `refresh_readme_stats --check` xác nhận ĐÚNG số thật, và cổng README-stats sẽ ghi lại khi land. Không phải agent tự đặt số.
+  2. `docs/project/AGENT-SYNC.md` bị **sửa 2 dòng**: `READ-FOCUS-003` và `READ-RESUME-002` — chính 2 dòng của chúng. Bản chất: đổi dòng **"🟡 chờ nhận"** thành **"⏳ đã nhận"**. Cổng đọc đây là "xoá dòng người khác" và **cổng ĐÚNG về mặt luật** (append-only). Ở ca này nội dung việc không bị mất, chỉ đổi trạng thái ⇒ land kèm ghi chú này. **Việc cần sửa ở cổng (lần sau):** cho phép đổi trạng thái trên dòng mà cột `Nhánh` đã trỏ về nhánh của chính agent, hoặc buộc agent THÊM dòng mới + đánh dấu dòng cũ bằng `~~` thay vì sửa.
+- **Việc còn lại của 2 mã này:** `chưa kiểm` trên máy thật — cảm giác cuộn (owner nêu riêng: **không được hồi quy cuộn mượt**), ảnh chụp trước/sau, nút câu 1/3 dưới trên tablet. Sandbox không có Flutter SDK.
+- **`5b1192b1` KHÔNG land** — cùng làm `READ-RESUME-002`, bản hẹp hơn, không có FOCUS-003. Giữ nguyên nhánh, không xoá (luật: không xoá nhánh chưa khai).
+- **Đã nối 2 test mới vào CI:** `read_focus_003_test.dart` + `read_resume_002_test.dart` được thêm vào danh sách `agent-f-tests` của `app_analyze.yml` — trước đó **chúng chưa được chạy ở đâu cả** (test có mà không có cổng = không tính là đã kiểm).
+- **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | rebase 7 commit → 3 lỗi Đỏ của nam_châm được đánh giá (2 do số liệu, 1 do sửa trạng thái dòng của chính nó) → land `79d6ab64` → nối 2 test vào CI

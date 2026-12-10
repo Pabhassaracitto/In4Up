@@ -1119,6 +1119,8 @@ jobs:
           files=""
           for f in test/read_mode/docx_line_mode_test.dart \
                    test/read_mode/read_line_hint_test.dart \
+                   test/read_mode/read_focus_003_test.dart \
+                   test/read_mode/read_resume_002_test.dart \
                    test/ocr/ocr_cancel_token_test.dart \
                    test/pdf_reader/pdf_text_layer_probe_test.dart \
                    test/pdf_reader/pdf_tts_machine_test.dart \

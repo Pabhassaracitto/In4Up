@@ -117,6 +117,16 @@ def _history_san_sang(nhanh: str) -> bool:
     KHÔNG có commit nào để tìm ⇒ cổng báo ĐỎ oan "nhánh không có commit mang mã",
     trong khi commit đó có thật. Cổng đỏ oan là cổng bị bỏ qua — đúng cái phải tránh.
     """
+    # ⚠️ BẪY THỨ HAI, CÙNG HỌ (2026-12-10, sập thật trên CI): ref CÓ TỒN TẠI không
+    # có nghĩa là có ĐỦ lịch sử. Trong clone nông (`--depth 1`), `origin/<nhánh>`
+    # vẫn tồn tại nhưng chỉ trỏ đúng 1 commit. Hàm cũ thấy ref là `return True`,
+    # không fetch gì ⇒ `git log --grep` soi 1 commit ⇒ không thấy commit mang mã
+    # (commit đó nằm sâu hơn) ⇒ cổng báo ĐỎ OAN. Đo thật: nhánh đích `251e` xanh ở
+    # `33eb1801`, đỏ từ `b465059e` dù `AGENT-SYNC.md` không đổi một byte — vì
+    # `READ-GRAM-001` đang `⏳` mà commit mang mã nằm quá `depth`.
+    # Luật: repo nông thì phải làm sâu TRƯỚC khi soi lịch sử.
+    if _la_clone_nong():
+        _lam_sau()
     for ref in (f"origin/{nhanh}", nhanh):
         r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref],
                            cwd=REPO, capture_output=True, text=True, timeout=60)
@@ -129,8 +139,42 @@ def _history_san_sang(nhanh: str) -> bool:
     return r.returncode == 0
 
 
-def co_commit_mang_ma(nhanh: str, ma: str) -> bool:
-    """Nhánh có ≥1 commit nhắc tới mã việc (kể cả `wip(<MÃ>)`)."""
+def _la_clone_nong() -> bool:
+    """Repo hiện tại có phải clone nông (`--depth`) không."""
+    try:
+        r = subprocess.run(["git", "rev-parse", "--is-shallow-repository"],
+                           cwd=REPO, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0 and r.stdout.strip() == "true"
+
+
+def _lam_sau() -> bool:
+    """Bỏ giới hạn `--depth` để `git log --grep` soi được cả lịch sử.
+
+    `--unshallow` hỏng khi repo đã đủ sâu, nên thử nó trước rồi lùi về `--deepen`.
+    Không làm sâu được (mạng, quyền) thì trả False — hàm gọi vẫn soi tiếp phần
+    lịch sử đang có, nhưng KHÔNG được coi là "đã đủ" (xem `_history_san_sang`).
+    """
+    for lenh in (["--unshallow"], ["--deepen=500"]):
+        try:
+            r = subprocess.run(["git", "fetch", "--no-tags", *lenh, "origin"],
+                               cwd=REPO, capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if r.returncode == 0 and not _la_clone_nong():
+            return True
+    return False
+
+
+def co_commit_mang_ma(nhanh: str, ma: str) -> bool | None:
+    """Nhánh có ≥1 commit nhắc tới mã việc (kể cả `wip(<MÃ>)`).
+
+    Trả `None` khi KHÔNG KẾT LUẬN ĐƯỢC: repo vẫn là clone nông sau khi đã cố làm
+    sâu ⇒ `git log --grep` chỉ soi được phần đỉnh, "không thấy commit" không có
+    nghĩa là "không có commit". Trả False lúc đó là bịa ra bằng chứng — cổng đỏ
+    oan đúng kiểu đã sập ngày 2026-12-10 (xem `_history_san_sang`).
+    """
     _history_san_sang(nhanh)
     for ref in (f"origin/{nhanh}", nhanh):
         try:
@@ -142,6 +186,9 @@ def co_commit_mang_ma(nhanh: str, ma: str) -> bool:
             continue
         if out.returncode == 0 and out.stdout.strip():
             return True
+    # Không thấy commit: chỉ kết luận ĐỎ khi chắc chắn đã soi cả lịch sử.
+    if _la_clone_nong():
+        return None
     return False
 
 
@@ -187,7 +234,15 @@ def kiem(nhanh_loc: str = "") -> tuple[list[str], int]:
                 "(kể cả `wip(<MÃ>): ...`) hoặc sửa lại tên nhánh."
             )
             continue
-        if not co_commit_mang_ma(nhanh, ma):
+        co_commit = co_commit_mang_ma(nhanh, ma)
+        if co_commit is None:
+            # Repo nông, không làm sâu được ⇒ không được đoán. Im lặng cũng sai
+            # (cổng mù), nên in cảnh báo để người đọc biết cổng đã bỏ qua dòng này.
+            print(f"CẢNH BÁO: dòng {so_dong} · `{ma}` — repo là clone NÔNG và không làm "
+                  f"sâu được ⇒ không soi được lịch sử nhánh `{nhanh}`. Bỏ qua dòng này "
+                  "thay vì báo ĐỎ oan (xem ban_giao_guard.py:_history_san_sang).")
+            continue
+        if not co_commit:
             errors.append(
                 f"dòng {so_dong} · `{ma}` đang `{tt}`, nhánh `{nhanh}` có trên origin "
                 f"nhưng KHÔNG có commit nào nhắc `{ma}` ⇒ người tiếp quản không tìm được "

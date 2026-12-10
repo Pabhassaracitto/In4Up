@@ -166,6 +166,8 @@ def main() -> int:
         stderr = ""
 
     def _run_gia(cmd, **kw):
+        if cmd[:3] == ["git", "rev-parse", "--is-shallow-repository"]:
+            return _Gia()                      # gia lap: repo day du, khong nong
         if cmd[:3] == ["git", "rev-parse", "--verify"]:
             return _Gia()                      # gia lap: chua co ref
         if cmd[:2] == ["git", "fetch"]:
@@ -185,6 +187,45 @@ def main() -> int:
     if not ok:
         print(f"     | lệnh fetch đã gọi: {goi_fetch}")
 
+    # Ca ghép D — BẪY CI THẬT (2026-12-10, sập lần hai): repo NÔNG.
+    # `origin/<nhánh>` VẪN tồn tại trong clone `--depth 1` nhưng chỉ trỏ 1 commit.
+    # Cổng cũ thấy ref là tưởng đủ lịch sử ⇒ không fetch ⇒ `git log --grep` soi 1
+    # commit ⇒ báo ĐỎ oan. Cổng phải gọi `--unshallow` (hoặc `--deepen`) TRƯỚC.
+    goi_sau = []
+    goc_run2 = g.subprocess.run
+
+    class _Nong:
+        returncode = 0
+        stdout = "true"                        # repo nong
+        stderr = ""
+
+    class _Sau:
+        returncode = 0
+        stdout = "false"                       # da lam sau xong
+        stderr = ""
+
+    def _run_nong(cmd, **kw):
+        if cmd[:3] == ["git", "rev-parse", "--is-shallow-repository"]:
+            return _Nong()
+        if cmd[:2] == ["git", "fetch"]:
+            goi_sau.append(cmd)
+            return _Sau()
+        return goc_run2(cmd, **kw)
+
+    g.subprocess.run = _run_nong
+    try:
+        g._history_san_sang("arena/abc123-in4up")
+    finally:
+        g.subprocess.run = goc_run2
+    da_lam_sau = any("--unshallow" in c or any(x.startswith("--deepen") for x in c)
+                     for c in goi_sau)
+    ok = da_lam_sau
+    if not ok:
+        failures += 1
+    print(f"{'✅' if ok else '❌'} repo NÔNG ⇒ cổng phải LÀM SÂU trước khi soi lịch sử")
+    if not ok:
+        print(f"     | lệnh fetch đã gọi: {goi_sau}")
+
     # Ca ghép B: thiếu hẳn AGENT-SYNC.md ⇒ phải ĐỎ.
     g.SYNC = Path("/tmp/__khong_ton_tai__.md")
     try:
@@ -202,7 +243,7 @@ def main() -> int:
     if failures:
         print(f"❌ {failures} ca hỏng — cổng bàn giao chưa đáng tin.")
         return 1
-    total = len(CASES) + 3
+    total = len(CASES) + 4
     print(f"✅ {total}/{total} ca đạt — cổng bắt được việc bỏ dở và không chặn oan.")
     return 0
 

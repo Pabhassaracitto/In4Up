@@ -36,6 +36,11 @@ CAM|tool/agent-kit/*|bản sao dùng chung cho dự án khác; lệch bản th�
 # trạng thái = 10 xung đột, và tranh chấp "ai đang làm" không thể phân xử bằng
 # cách ai push sau cùng thắng.
 CAM|docs/project/KANBAN.md|trạng thái thẻ — cổng sửa khi land (agent khai ở AGENT-SYNC)
+# SKILL-001-MAILBOX (MicroView truyền 2026-12-10, HUB-THU-001): hai hòm thư cũng
+# là nam châm. Lý do y hệt KANBAN: 10 agent cùng ghi vào một bảng thì bảng thành
+# rác. Agent ghi nhận việc bằng dòng AGENT-SYNC + PR khai báo, KHÔNG sửa hòm.
+CAM|docs/project/MAILBOX.md|hòm thư NỘI BỘ — chỉ cổng ghi (SKILL-001 lớp chống đọc nhầm 2)
+CAM|docs/hub/HUB-MAILBOX.md|hòm thư ĐA DỰ ÁN — chỉ cổng ghi (SKILL-001 lớp chống đọc nhầm 3)
 
 # ── 5. Chỉ được THÊM, không được sửa/xoá dòng cũ ─────────────────────────────
 THEM|docs/project/AGENT-SYNC.md|mỗi agent THÊM dòng của mình; sửa/xoá dòng người khác là cướp việc

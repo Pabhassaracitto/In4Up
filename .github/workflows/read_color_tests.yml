@@ -1,0 +1,55 @@
+name: Read color layout and gestures
+
+on:
+  push:
+    branches: ['arena/**', 'main']
+    paths:
+      - 'lib/screens/read_mode/widgets/colored_text_widget.dart'
+      - 'test/read_mode/read_line_ipa_test.dart'
+      - 'test/read_mode/read_word_style_align_test.dart'
+      - '.github/workflows/read_color_tests.yml'
+  pull_request:
+    paths:
+      - 'lib/screens/read_mode/widgets/colored_text_widget.dart'
+      - 'test/read_mode/read_line_ipa_test.dart'
+      - 'test/read_mode/read_word_style_align_test.dart'
+      - '.github/workflows/read_color_tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: read-color-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  read-color-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: 'stable'
+          cache: true
+      - run: flutter pub get
+      - name: Analyze changed reader renderer
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib/screens/read_mode/widgets/colored_text_widget.dart
+      - name: Read color, IPA, scrolling and range selection
+        run: |
+          set +e
+          flutter test --no-pub test/read_mode/read_line_ipa_test.dart test/read_mode/read_word_style_align_test.dart test/read_mode/word_range_selection_test.dart --concurrency=1 -r expanded > read_color_test.log 2>&1
+          code=$?
+          cat read_color_test.log
+          if [ "$code" -ne 0 ]; then
+            python3 scripts/ci/emit_failure_annotation.py read_color_test.log "Read color tests" 8
+          fi
+          exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: read-color-test-log
+          path: read_color_test.log
+          if-no-files-found: ignore

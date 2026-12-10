@@ -199,6 +199,42 @@ class StorageService {
         'hidden';
   }
 
+  // ── READ-GRAM-001 P2 — nhãn cấu trúc câu ──────────────────────────────
+  //
+  // Key `sentence_structure_settings_v1` gói CẢ HAI thứ vào một JSON để lần
+  // sau thêm lựa chọn không phải đẻ key mới. Mặc định: mode = `hidden`
+  // (owner chốt 2026-09-24 §10.3: nhãn cấp dòng mặc định OFF).
+  static const String sentenceStructureSettingsKey =
+      'sentence_structure_settings_v1';
+
+  Future<void> saveSentenceStructureMode(String mode) async {
+    final hienTai = getSentenceStructureSettingsJson();
+    final map = Map<String, dynamic>.from(hienTai)
+      ..['mode'] = mode;
+    await saveSetting(sentenceStructureSettingsKey, jsonEncode(map));
+  }
+
+  /// Toàn bộ cài đặt đã lưu (map rỗng nếu chưa có / hỏng).
+  Map<String, dynamic> getSentenceStructureSettingsJson() {
+    final raw = getSetting<String>(sentenceStructureSettingsKey);
+    if (raw == null || raw.isEmpty) return <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    } catch (_) {
+      // Dữ liệu hỏng ⇒ coi như chưa có, KHÔNG ném lỗi: cài đặt hỏng không
+      // được làm sập màn Đọc.
+      return <String, dynamic>{};
+    }
+  }
+
+  /// Chế độ nhãn cấu trúc câu đã lưu; mặc định `hidden`.
+  String getSentenceStructureMode() {
+    final map = getSentenceStructureSettingsJson();
+    final v = map['mode'];
+    return v is String && v.isNotEmpty ? v : 'hidden';
+  }
+
   Future<void> saveIpaSaveSource(String source) async {
     await saveSetting('ipa_save_source', source);
   }

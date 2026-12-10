@@ -867,7 +867,8 @@ jobs:
           for f in test/sentence_structure_golden_test.dart \
                    test/sentence_structure_perf_test.dart \
                    test/read_sentence_structure_i18n_test.dart \
-                   test/sentence_structure_language_gate_test.dart; do
+                   test/sentence_structure_language_gate_test.dart \
+                   test/sentence_joiner_test.dart; do
             [ -f "$f" ] && files="$files $f"
           done
           if [ -z "$files" ]; then

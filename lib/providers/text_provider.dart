@@ -25,6 +25,7 @@ import '../models/color_mode.dart';
 import '../models/ipa_color_visibility.dart';
 import '../models/read_chrome_layout.dart';
 import '../models/ipa_display_mode.dart';
+import '../models/sentence_structure_display_mode.dart';
 import '../models/text_item.dart';
 import '../models/text_segment.dart';
 import '../models/vocab_context.dart';
@@ -173,6 +174,9 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
   List<List<AnalyzedWord>> _analyzedLines = [];
   ColorMode _colorMode = ColorMode.difficulty;
   IpaDisplayMode _ipaDisplayMode = IpaDisplayMode.hidden;
+  // READ-GRAM-001 P2 — nhãn cấu trúc câu (mặc định TẮT, owner chốt).
+  SentenceStructureDisplayMode _sentenceStructureMode =
+      SentenceStructureDisplayMode.hidden;
   bool _ipaColorByType = false; // READ-IPA-004: tô màu phoneme (default OFF)
   bool _ipaFadeKnown = false; // READ-IPA-004: mờ IPA từ đã thuộc (OFF)
   bool _phonemeEngineLoading = false;
@@ -444,6 +448,14 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
       _ipaDisplayMode = IpaDisplayMode.values.firstWhere(
         (m) => m.name == savedIpaMode,
         orElse: () => IpaDisplayMode.hidden,
+      );
+      // READ-GRAM-001 P2 — nhãn cấu trúc câu. Mặc định `hidden`: owner đã chốt
+      // nhãn cấp dòng OFF, bật bằng nút nhanh trên thanh công cụ đáy.
+      final savedStructureMode = _storage.getSentenceStructureMode();
+      _sentenceStructureMode =
+          SentenceStructureDisplayMode.values.firstWhere(
+        (m) => m.name == savedStructureMode,
+        orElse: () => SentenceStructureDisplayMode.hidden,
       );
       _ipaColorByType = _storage.getIpaColorByType();
       _ipaFadeKnown = _storage.getIpaFadeKnown();
@@ -1292,6 +1304,34 @@ class TextProvider extends ChangeNotifier with TranslationMixin {
 
     notifyListeners();
   }
+
+  // ============ SENTENCE STRUCTURE (READ-GRAM-001 P2) ============
+
+  /// Chế độ hiển thị nhãn cấu trúc câu (mặc định `hidden`).
+  SentenceStructureDisplayMode get sentenceStructureMode =>
+      _sentenceStructureMode;
+
+  /// Đặt chế độ + persist. Không làm gì nếu trùng chế độ hiện tại
+  /// (tránh rebuild vô ích — cùng quy ước với [setIpaDisplayMode]).
+  void setSentenceStructureMode(SentenceStructureDisplayMode mode) {
+    if (_sentenceStructureMode == mode) return;
+    _sentenceStructureMode = mode;
+    _storage.saveSentenceStructureMode(mode.name);
+    notifyListeners();
+  }
+
+  /// Cycle: Tắt → Dòng hiện tại → Toàn văn bản → Tắt …
+  void cycleSentenceStructureMode() {
+    setSentenceStructureMode(_sentenceStructureMode.next);
+  }
+
+  /// Dòng [lineIndex] có được vẽ nhãn không, theo chế độ hiện tại và
+  /// dòng đang đọc [activeLineIndex]. Hàm thuần ⇒ test được không cần widget.
+  bool shouldShowStructureFor(
+    int lineIndex, {
+    required int activeLineIndex,
+  }) =>
+      _sentenceStructureMode.showsLine(lineIndex, activeLineIndex);
 
   // ==================== IPA DISPLAY (READ-IPA-001) ====================
 

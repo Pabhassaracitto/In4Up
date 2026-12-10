@@ -35,8 +35,23 @@ void main() {
     });
 
     test('holdout2: không thấp hơn mốc đóng băng 17/25; known-gap registry chính xác', () {
-      const knownGaps = <String>{'F01', 'F05', 'F09', 'F14', 'F15', 'F17', 'F21'};
-      expect(knownGaps.length, 7);
+      // READ-GRAM-001 P2 — BẢN DART ĐÃ SỬA CẢ 7 CA NÀY, nên registry rỗng.
+      //
+      // Trước đây 7 ca dưới đây được ghi là "known gaps" vì bản Dart trượt
+      // chúng. Khi port 4 nguyên nhân gốc A–D sang Dart (chúng vốn đã có sẵn
+      // trong phrase_builder.dart / sentence_typer.dart / verb_group_reader.dart),
+      // cả 7 ca đều qua. Giữ registry cũ sẽ che mất hồi quy thật: nếu một ca
+      // trong số đó trượt lần nữa, test vẫn xanh vì bị coi là "đã biết".
+      //
+      // F01 outer.span 'under the bed'      → (A)  _findOuter nhánh NP+PP
+      // F15 'Walking in the rain'           → (A2) _findGerundPhrase + _consumePreposition
+      // F21 'would rather stay'             → (B)  VerbGroupReader._readSemiModal
+      // F14 clause_role relative            → (C)  SentenceTyper zero-relative
+      // F09 'was born' / F17 'will cancel'  → (D)  verb_group_reader irregulars + modal
+      // F05 'had already left' aspect       → (D)  _skipAdverbsAndNegators
+      const knownGaps = <String>{};
+      expect(knownGaps.length, 0,
+          reason: 'Cả 7 ca A–D đã sửa; mọi lệch mới đều phải làm đỏ test.');
 
       var correct = 0;
       final unexpected = <String>[];

@@ -412,7 +412,7 @@ void registerVieneuVoiceFolderChecks() {
         expect(
           _viOnly.hasMatch(bnText),
           isFalse,
-          reason: 'Fallback T3 (bn) còn tiếng Việt cho: $sampleInput -> $bnText',
+          reason: 'Fallback T3 (bn) còn tiếng Việt cho: ${entry.key} -> $bnText',
         );
       }
     });

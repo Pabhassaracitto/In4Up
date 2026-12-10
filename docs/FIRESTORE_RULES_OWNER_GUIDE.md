@@ -36,31 +36,45 @@ lấy lại ở trang Authentication → Users.
 |---|---|---|---|---|
 | **Thư viện văn bản** (cá nhân) | `users/{uid}/text_library/{docId}` | chủ tài khoản | chủ tài khoản | `lib/services/text_library_service.dart:1–12` |
 | **Web channel** — từ vựng web | `users/{uid}/web_core_vocab/{docId}` | chủ tài khoản | chủ tài khoản | `lib/features/web_core/web_cloud_service.dart:82–101` |
-| **API dùng chung** (admin) | `config/ai_shared_pool/current` ⚠️ xem dưới | **chỉ admin** | mọi user đã đăng nhập | `lib/services/ai_shared_key_pool.dart:212` |
+| **API dùng chung** (admin) | collection `config` → document `ai_shared_pool` (2 đoạn, đã sửa 2026-12-10) | **chỉ admin** | mọi user đã đăng nhập | `lib/services/ai_shared_key_pool.dart:212` |
 | **Thư viện chung** (great library) | `gl_packs`, `gl_pack_versions`, `gl_contributions`, `gl_config/admins` | admin (`gl_config` sửa tay) | tùy collection | `docs/great_library_firestore_schema.md` |
 
-### ⚠️ Một điểm code có thể đang sai — cần bạn quyết
+### ✅ ĐÃ CHỐT (2026-12-10) — `config/ai_shared_pool` là DOCUMENT **2 đoạn**; code đã sửa
 
-`lib/services/ai_shared_key_pool.dart:212` khai:
+Trước đây mục này để ngỏ ("phải nhìn Console mới biết"). Không cần nữa, vì có một
+bất biến đúng **bất kể** dữ liệu thật nằm ở đâu:
+
+**1. Một đường dẫn document Firestore phải có SỐ ĐOẠN CHẴN** (`collection/document/…`).
+Bản cũ khai `'config/ai_shared_pool/current'` = **3 đoạn (lẻ)** ⇒ `doc()` trả về
+**collection reference** ⇒ `.get()/.set()/.delete()` ném lỗi **ngay trên máy thật**.
+Đây là lỗi *loại trừ được*, không phải chuyện "tuỳ Console".
+
+**2. Khối `match /config/ai_shared_pool/{docId}` là 3 đoạn ⇒ trỏ tới COLLECTION,
+không phải document.** Đoạn phải xen kẽ collection/document; một mẫu `match` dừng ở
+collection thì không khai được quyền cho document nào cả. (Lưu ý: `{document=**}` là
+wildcard **đệ quy** nên nó phủ nhiều tầng — đó là ngoại lệ có thật, dùng cho
+`/users/{uid}/{document=**}`, không áp cho `config`.)
+
+Vì vậy "giữ code 3 đoạn cho khớp rules" là **bất khả thi** — khối 3 đoạn kia không
+mô tả được document nào. Hai bên buộc phải cùng **2 đoạn**.
+
+⇒ **Đường dẫn đúng: collection `config`, document `ai_shared_pool`.** Code đã sửa:
 
 ```dart
-static const String docPath = 'config/ai_shared_pool/current';
+static const String collectionPath = 'config';
+static const String docId = 'ai_shared_pool';
+static const String docPath = '$collectionPath/$docId';   // 'config/ai_shared_pool' — 2 đoạn
 ```
 
-Đường dẫn **ba đoạn** với Firestore SDK nghĩa là
-`collection config` → `document ai_shared_pool` → **`collection current`** — tức
-nó trỏ tới **một collection tên `current`**, không phải một document. Trong khi
-ADR-0034 (`docs/adr/0034-…:100`) và `docs/project/AI_BYOK_QUOTA_PLAN.md:178`
-đều ghi là **collection `config/ai_shared_pool`, document `current`**.
+Kèm `assert` chặn số đoạn lẻ ở `_hasPlugin()` (chỗ DUY NHẤT rẽ nhánh plugin/REST) và
+test `test/ai_shared_key_pool_test.dart` khoá cả bất biến lẫn khối rules.
 
-⇒ **Hai bên đang nói khác nhau về cùng một chỗ.** Trước khi dán rules, xác nhận
-trên Console (Bước 1) doc `current` **nằm ở đâu**:
+**Tên `current` KHÔNG còn trong đường dẫn.** Nếu dữ liệu thật trên Console đang là
+`config` → `ai_shared_pool` → `current` (subcollection), thì đó là mô hình 4 đoạn và
+phải khai lại rules — nhưng mẫu 4 đoạn cũng phải CHẴN (`config/ai_shared_pool/x/y`).
+Trường hợp đó cần owner xác nhận; xem ghi chú cuối mục.
 
-- Nếu thấy `config` → `ai_shared_pool` → **`current`** *nằm cuối như một document*: code sai, cần sửa thành
-  `'config/ai_shared_pool'` + `.doc('current')`.
-- Nếu thấy `config` → `ai_shared_pool` → `current` → *các document con khác*: rules khai theo dạng **3 tầng** (đã ghi chú trong khối dưới).
-
-Đừng tự sửa cả hai bên cùng lúc rồi mất dấu — ghi lại kết quả bạn thấy.
+⇒ Dùng khối **3a** bên dưới. Khối 3b để trong comment, **không bật**.
 
 ---
 
@@ -115,19 +129,19 @@ Giữ nguyên mọi `match` hiện có của app.
     // ── 3. KHO API DÙNG CHUNG (admin phát hành, mọi user đọc) ────
     // Doc chỉ chứa MÔ TẢ (relayBaseUrl, chatModel, expiresAtMs…),
     // KHÔNG BAO GIỜ chứa apiKey — key thật nằm ở Secret Manager của relay.
-    // Đường dẫn: xem cảnh báo ở Bước 0 trước khi chọn 3a hay 3b.
+    // Đường dẫn: ĐÃ CHỐT ở Bước 0 — document 2 đoạn ⇒ dùng 3a, KHÔNG bật 3b.
     //
-    // 3a — nếu Console cho thấy collection config/ai_shared_pool, doc current:
+    // 3a — ĐÚNG: collection `config`, document `ai_shared_pool` (2 đoạn):
     match /config/ai_shared_pool {
       allow read:  if request.auth != null;
       allow write: if i4uAdminEmail();
     }
-    // 3b — nếu Console cho thấy current là COLLECTION (đúng như code hiện tại):
+    // 3b — KHÔNG dùng (code cũ từng khai kiểu này; đã sửa 2026-12-10). Giữ để tham khảo:
     // match /config/ai_shared_pool/current/{docId} {
     //   allow read:  if request.auth != null;
     //   allow write: if i4uAdminEmail();
     // }
-    // ⚠️ Chỉ bật MỘT trong 3a / 3b. Bật cả hai không sai nhưng dễ mở nhầm.
+    // ⚠️ Chỉ bật 3a. 3b để nguyên comment.
 
     // ── 4. THƯ VIỆN CHUNG (GLIB-003) ─────────────────────────────
     match /gl_packs/{packId} {
@@ -191,7 +205,7 @@ quả đúng **trước khi** bấm Publish:
 | User thường đọc kho API dùng chung | `config/ai_shared_pool` | uid bất kỳ, đã đăng nhập | **Allow** |
 | User thường ghi kho API dùng chung | `config/ai_shared_pool` | email ≠ owner | **Deny** |
 
-Nếu ca 3 báo `null` / lỗi đường dẫn ⇒ bạn đang dùng nhầm 3a/3b — quay lại Bước 0.
+Nếu ca 3 báo `null` / lỗi đường dẫn ⇒ kiểm lại đã dán khối 3a (không phải 3b) chưa.
 
 ---
 

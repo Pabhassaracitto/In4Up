@@ -1140,6 +1140,15 @@ jobs:
           flutter test $files > agent_f_test.log 2>&1
           code=$?
           cat agent_f_test.log
+          # Phơi lỗi ra ANNOTATION: ở một số môi trường log job bị chặn tải,
+          # còn annotation thì đọc được qua API. Không có bước này thì người
+          # sửa buộc phải ĐOÁN — đã xảy ra 3 lần ngày 2026-12-10.
+          if [ $code -ne 0 ]; then
+            grep -E "^[0-9]+:[0-9]+|Expected:|Actual:|Test failed|EXCEPTION|\[E\]" agent_f_test.log \
+              | tail -40 | while IFS= read -r ln; do
+                  echo "::error::${ln}"
+                done
+          fi
           # Phơi lỗi ra ANNOTATION: log job bị chặn tải ở một số môi trường, còn
           # annotation thì đọc được qua API (`gh api .../check-runs/.../annotations`).
           # Không có bước này thì người sửa phải đoán mò — đã xảy ra 2026-12-10.

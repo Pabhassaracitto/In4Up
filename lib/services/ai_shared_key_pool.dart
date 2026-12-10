@@ -208,8 +208,35 @@ class AiSharedKeyPool extends ChangeNotifier {
 
   static final AiSharedKeyPool instance = AiSharedKeyPool._();
 
-  /// Đường dẫn document Firestore (collection `config`).
-  static const String docPath = 'config/ai_shared_pool/current';
+  /// Đường dẫn DOCUMENT Firestore của kho dùng chung.
+  ///
+  /// PHẢI là **số đoạn CHẴN** (collection/document xen kẽ). Bản cũ khai
+  /// `'config/ai_shared_pool/current'` — **3 đoạn** ⇒ SDK hiểu là
+  /// `collection config` → `document ai_shared_pool` → **`collection current`**,
+  /// tức `FirebaseFirestore.instance.doc(...)` nhận một *collection reference*
+  /// và `.get()/.set()/.delete()` **ném lỗi ngay**, không cần biết rules viết gì.
+  /// Lỗi này không lộ ra ở test vì test chỉ kiểm phần parse dữ liệu.
+  ///
+  /// Ba nguồn thiết kế đều khai **2 đoạn**: ADR-0034 §kho API dùng chung,
+  /// `docs/project/AI_BYOK_QUOTA_PLAN.md`, `docs/Bangiao/DIEN-RULE-O-DAU-2026-12-10.md`
+  /// (khối `match /config/ai_shared_pool/{docId}`) — và chính comment ở đầu tệp
+  /// này. Vậy sửa CODE cho khớp thiết kế, KHÔNG sửa rules.
+  ///
+  /// Đường dẫn đúng là **collection `config`, document `ai_shared_pool`** — 2 đoạn,
+  /// khớp khối rules `match /config/ai_shared_pool` (khối "3a" trong
+  /// `docs/FIRESTORE_RULES_OWNER_GUIDE.md`).
+  ///
+  /// Vì sao KHÔNG phải `config/ai_shared_pool/current`: đó là **3 đoạn** ⇒ đoạn
+  /// cuối là *collection* ⇒ `doc()` trả về collection reference ⇒ luôn ném lỗi.
+  /// Vì sao cũng KHÔNG phải `config/ai_shared_pool/current/current` (4 đoạn, cũng
+  /// chẵn): 4 đoạn là *document nằm trong subcollection* ⇒ cần khối rules
+  /// `match /config/ai_shared_pool/{docId}` — mà mẫu đó có **3 đoạn (lẻ)** nên
+  /// bản thân nó không thể publish được. Hai bên phải cùng 2 đoạn.
+  static const String collectionPath = 'config';
+  static const String docId = 'ai_shared_pool';
+
+  /// Đường dẫn document đầy đủ (2 đoạn — luôn chẵn).
+  static const String docPath = '$collectionPath/$docId';
 
   AiSharedProvider? _current;
   bool _loading = false;
@@ -242,7 +269,18 @@ class AiSharedKeyPool extends ChangeNotifier {
     }
   }
 
+  /// Chốt bất biến "đường dẫn document phải CHẴN đoạn" ngay tại biên dịch-gần
+  /// nhất có thể: sai số đoạn là lỗi chỉ nổ ở máy thật (không test nào bắt),
+  /// nên chặn bằng assert để lần sửa sau không tái phạm.
+  static void _chotDuongDanHopLe() {
+    assert(
+      docPath.split('/').where((s) => s.isNotEmpty).length.isEven,
+      'docPath phải có SỐ ĐOẠN CHẴN (collection/document): "$docPath"',
+    );
+  }
+
   bool _hasPlugin() {
+    _chotDuongDanHopLe();
     try {
       FirebaseFirestore.instance;
       return true;

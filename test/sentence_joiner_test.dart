@@ -205,12 +205,20 @@ void main() {
       final src = File(
         'lib/features/grammar/services/sentence_joiner.dart',
       ).readAsStringSync();
+      // BỎ CHÚ THÍCH trước khi soi: file này CỐ Ý nhắc 'TextItem' trong
+      // comment để giải thích vì sao không đụng vào nó. Bản đầu của test soi
+      // thẳng cả comment nên đỏ oan trên CI. Ta chỉ quan tâm MÃ THẬT.
+      final code = src
+          .split('\n')
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
       // Không được đụng tới model dòng của tab Đọc.
-      expect(src.contains('text_item'), isFalse,
+      expect(code.contains('text_item'), isFalse,
           reason: 'joiner không được import TextItem — ghép phải ở tầng phân '
               'tích, schema giữ nguyên (owner chốt 2026-09-24 §10.2).');
-      expect(src.contains('TextItem'), isFalse,
-          reason: 'joiner không được tham chiếu TextItem.');
+      expect(code.contains('TextItem'), isFalse,
+          reason: 'joiner không được tham chiếu TextItem trong MÃ (comment '
+              'giải thích thì được phép).');
     });
 
     test('TextItem không bị thêm field ghép câu', () {

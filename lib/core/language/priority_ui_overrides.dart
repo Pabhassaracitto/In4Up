@@ -456,13 +456,6 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '下載音色',
     'si': 'හඬ බාගන්න',
   },
-  'Sẵn sàng': {
-    'en': 'Ready',
-    'hi': 'तैयार',
-    'zh': '就绪',
-    'zh_TW': '就緒',
-    'si': 'සූදානම්',
-  },
   'Chưa tải': {
     'en': 'Not downloaded',
     'hi': 'डाउनलोड नहीं',

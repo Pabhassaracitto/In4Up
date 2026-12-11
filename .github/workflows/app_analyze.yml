@@ -558,7 +558,10 @@ jobs:
           if not log.exists():
               raise SystemExit(0)
           lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
-          failed = [i for i, line in enumerate(lines) if '[E]' in line]
+          # CI=true nên dart test dùng GITHUB reporter: test đỏ = dòng chứa
+          # '❌' (không phải '[E]' của reporter expanded như step DICT).
+          failed = [i for i, line in enumerate(lines)
+                    if ('❌' in line) or ('[E]' in line)]
 
           def emit(title, text):
               text = text[:3600]
@@ -567,13 +570,15 @@ jobs:
                              .replace('\n', '%0A'))
               print('::error title=' + title + '::' + escaped)
 
-          if not failed:
-              emit('iconize-tests', '\n'.join(lines[-60:]))
-          # MỖI test đỏ MỘT annotation riêng (annotation bị GitHub cắt ~4KB —
-          # một cục gộp sẽ mất các fail đầu, đã dính khi chẩn đoán vòng 2).
+          # Index gọn TRƯỚC: mỗi dòng ❌ là tên test đỏ — đọc được ngay cả
+          # khi block chi tiết bị cắt.
+          emit('iconize-failed-index',
+               '\n'.join(lines[i] for i in failed) or '\n'.join(lines[-40:]))
+          # MỖI test đỏ MỘT annotation chi tiết riêng (annotation bị GitHub
+          # cắt ~4KB — một cục gộp sẽ mất các fail đầu).
           for n, i in enumerate(failed[:8]):
               emit('iconize-fail-%d' % (n + 1),
-                   '\n'.join(lines[max(0, i - 6):i + 30]))
+                   '\n'.join(lines[i:i + 45]))
           PYEOF
 
 

@@ -130,6 +130,9 @@ class _IconizeToggleButtonState extends State<IconizeToggleButton> {
         : context.uiText('Icon hóa — nhấn giữ để chỉnh mật độ');
     final sheetActionLabel = context.uiText('Mở cài đặt mật độ icon hóa');
     return Semantics(
+      // container: node riêng — cấu hình button/toggled/custom action gộp
+      // chắc chắn với tap/focus của InkWell thành MỘT nút đọc được.
+      container: true,
       button: true,
       enabled: !disabled,
       toggled: active,

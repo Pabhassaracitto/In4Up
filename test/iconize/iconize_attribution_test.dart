@@ -39,6 +39,9 @@ void main() {
     final creditRow = find.byIcon(Icons.workspace_premium_outlined);
     expect(creditRow, findsOneWidget);
 
+    // Sheet có thể cao hơn viewport test — kéo hàng vào tầm trước khi tap.
+    await tester.ensureVisible(creditRow);
+    await tester.pumpAndSettle();
     await tester.tap(creditRow);
     await tester.pumpAndSettle();
 

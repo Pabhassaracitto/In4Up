@@ -549,6 +549,26 @@ jobs:
           path: iconize_test.log
           if-no-files-found: ignore
 
+      - name: "ICONIZE — đưa lỗi lên annotation khi đỏ"
+        if: always() && steps.iconize-tests.outcome != 'success'
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          log = pathlib.Path('iconize_test.log')
+          if not log.exists():
+              raise SystemExit(0)
+          lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+          failed = [i for i, line in enumerate(lines) if '[E]' in line]
+          text = '\n'.join(
+              line for i in failed for line in lines[max(0, i-8):i+22]
+          )[-12000:] if failed else '\n'.join(lines[-60:])[-12000:]
+          escaped = (text.replace('%', '%25')
+                         .replace('\r', '')
+                         .replace('\n', '%0A'))
+          print('::error title=iconize-tests::' + escaped)
+          PYEOF
+
+
       - name: Rule 5 test — chrome UI không tiếng Việt (locale ≠ vi)
         id: locale-test
         run: |

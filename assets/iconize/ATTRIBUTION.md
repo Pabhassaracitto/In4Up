@@ -16,8 +16,29 @@ Iconize phát hành (tiêu chí nghiệm thu Khối E, blueprint mục 7.2).
 
 Dẫn xuất từ: Brysbaert, M., Warriner, A.B., & Kuperman, V. (2014).
 *Concreteness ratings for 40 thousand generally known English word lemmas.*
-Behavior Research Methods, 46, 904–911. Dữ liệu công bố miễn phí cho
-nghiên cứu/sử dụng; citation bắt buộc giữ nguyên.
+Behavior Research Methods, 46, 904–911. Citation bắt buộc giữ nguyên.
+
+**Điều khoản phân phối — XÁC MINH 2026-12-11 (nghiệm thu HUB #355 vòng 2
+mục 5), không còn ghi chung chung "miễn phí cho nghiên cứu":**
+
+- Trang phát hành của nhóm tác giả (crr.ugent.be/archives/1330, bản lưu
+  web.archive.org/web/20230925032140/http://crr.ugent.be/archives/1330)
+  ghi giấy phép **CC BY-NC-ND 3.0 Unported**. Mirror GitHub
+  `ArtsEngine/concreteness` (nguồn tải của build tool) **không có file
+  LICENSE** → không cấp thêm quyền gì.
+- NC-ND = phi thương mại + **không phân phối bản dẫn xuất**.
+  `concreteness.bin` là bản dẫn xuất (lọc ≥3.5, làm tròn ×10, gộp POS)
+  được đóng gói trong app ⇒ **trạng thái phân phối: CHỜ OWNER QUYẾT**,
+  các phương án: (a) xin phép tác giả qua email — tiền lệ: wordfreq đã
+  được Marc Brysbaert cho phép phân phối SUBTLEX "for any purpose" qua
+  email (github.com/rspeer/wordfreq, mục License); (b) thay nguồn bằng
+  Lancaster Sensorimotor Norms 2020 — **CC BY 4.0** trên OSF
+  (osf.io/7emr6), cho dẫn xuất + phân phối, cần rebuild asset; (c) không
+  bundle, nhận bảng do người dùng tự cung cấp.
+- SUBTLEX-US: app **không bundle** giá trị tần suất — build tool chỉ dùng
+  THỨ TỰ xếp hạng để cắt top icon. Giấy phép nguồn ghi không thống nhất
+  (OpenLexicon: CC BY-SA; trang OSF chính thức osf.io/djpqz: "Other");
+  ghi nhận ở đây để minh bạch mức phơi nhiễm (chỉ thứ tự, không dữ liệu).
 
 ## icon_index.bin
 

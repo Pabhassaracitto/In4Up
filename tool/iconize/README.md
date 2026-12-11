@@ -31,9 +31,12 @@ Chạy lại cho output **tất định** (sort ổn định mọi bước) — 
 - Động từ KHÔNG vào index v1 (chốt #1 — default giữ chữ).
 - Xếp hạng: điểm match (tts exact 100 > "X face" 90 > keyword 60) →
   SUBTLEX giảm dần → alphabet. Cắt tại `--max-icons`.
-- Tần suất dùng cột **SUBTLEX ngay trong file Brysbaert** (CC0) — thay cho
+- Tần suất dùng cột **SUBTLEX ngay trong file Brysbaert** — thay cho
   COCA ở câu hỏi mở #5 (COCA không tải tự do; SUBTLEX-US chính là nguồn
-  blueprint chỉ định để xếp hạng, nay khỏi cần file thứ hai).
+  blueprint chỉ định để xếp hạng, nay khỏi cần file thứ hai). Giấy phép:
+  KHÔNG phải CC0 như bản nháp trước ghi nhầm — xem mục điều khoản phân
+  phối đã xác minh trong `assets/iconize/ATTRIBUTION.md` (Brysbaert
+  CC BY-NC-ND 3.0; SUBTLEX chỉ dùng thứ tự lúc build, không bundle).
 - Loại emoji da (skin-tone) + cờ quốc gia (regional indicator) từ gốc.
 
 ## Đặc tả format (little-endian, mọi file .bin)

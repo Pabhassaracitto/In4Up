@@ -10990,4 +10990,11 @@ const Map<String, Map<String, String>> priorityUiOverrides = {
     'zh_TW': '無法開啟連結。',
     'si': 'සබැඳිය විවෘත කළ නොහැකි විය.',
   },
+  'Mở cài đặt mật độ icon hóa': {
+    'en': 'Open iconize density settings',
+    'hi': 'आइकन घनत्व सेटिंग खोलें',
+    'zh': '打开图标化密度设置',
+    'zh_TW': '開啟圖示化密度設定',
+    'si': 'අයිකන ඝනත්ව සැකසුම් විවෘත කරන්න',
+  },
 };

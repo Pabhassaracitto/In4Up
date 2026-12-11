@@ -12436,3 +12436,24 @@ rename class công khai vì private identifier là library-scoped:
     duyệt; (5) phần kích thước chạm 30×30 + bàn phím + TalkBack là
     nghiệm thu máy thật (30×30 đồng bộ _HeaderBtn của panel — đổi kích
     thước là quyết định design chung, không tự ý trong lane này).
+  - 2026-12-11: **nghiệm thu HUB #355 vòng 2: CHƯA ĐẠT → vòng sửa 2.**
+    (1) Nền trôi 4 commit (lane khác) + bot cổng tự ghi push README lên
+    nhánh thợ → CONFLICTING thật; rebase #5 lên `84f3d4d` (bỏ commit bot
+    — cổng sẽ tự ghi lại trên tip mới), replay sạch 0 conflict. (2) Đổi/
+    xóa ảnh KHI ĐANG BẬT: IconizeToggleButton nghe VocabularyProvider
+    (didChangeDependencies, gộp microtask, chỉ khi enabled) → không còn
+    phụ thuộc mỗi _activate(); test luồng THẬT qua updateImageUrl (đổi +
+    xóa + đang-tắt-không-nạp). (3) A11y: GestureDetector → InkWell
+    (focus ring + Space/Enter), Shift+Enter & phím menu mở sheet mật độ
+    (Shortcuts/Actions + OpenIconizeDensityIntent), custom semantics
+    action cho TalkBack, toggled state, vùng chạm 40×40 (sàn guard);
+    4 test a11y (semantics/bàn phím/sheet/màn hẹp). (4) GIẤY PHÉP xác
+    minh tại nguồn, hết "miễn phí cho nghiên cứu" chung chung: Brysbaert
+    2014 = CC BY-NC-ND 3.0 (trang crr.ugent.be/1330, mirror GitHub không
+    LICENSE) ⇒ concreteness.bin là bản DẪN XUẤT đang bundle — rủi ro ND,
+    3 phương án trình owner (xin phép email như wordfreq từng được với
+    SUBTLEX / thay Lancaster Sensorimotor Norms CC BY 4.0 + rebuild /
+    user-supplied); SUBTLEX-US chỉ dùng THỨ TỰ lúc build, không bundle
+    giá trị; sửa luôn dòng "(CC0)" ghi nhầm trong tool/iconize/README.
+    Ghi đủ vào ATTRIBUTION.md + test mở/đọc sheet ghi công từ UI thật.
+    3 file test mới nối vào step CI ICONIZE.

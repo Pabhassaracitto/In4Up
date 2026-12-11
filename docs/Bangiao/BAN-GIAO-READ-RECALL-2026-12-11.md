@@ -156,8 +156,35 @@ Bảng cũ **251 cặp** + **30 cặp** dưới ⇒ đo lại **0/75** · **0/14
 | Có **test Dart** tại head này? | **CHƯA.** Viết khi vào `lib/` |
 | Test bắt buộc | cả **hai thứ tự** × cả **chữ hoa / thường** |
 
-**Việc của người sửa `lib/`:** thêm 30 cặp + test Dart. Việc của nhánh tài liệu: nói đúng **bản
-chất** — chính sách so khớp riêng, phạm vi tiếng Việt, **không** phải NFC.
+### Chọn cục bộ hay dùng chung — **chưa chốt, và tôi không tự chốt**
+
+HUB chỉ đúng chỗ tôi mâu thuẫn: tôi vừa nói *"sửa `composeNfc` sẽ đổi hành vi chung"*, vừa bảo
+*"thêm 30 cặp"* — mà không nói **thêm vào đâu**. Ba đường, **cần HUB/owner chọn**:
+
+| | Đường | Đổi hành vi chung? | Rủi ro |
+|---|---|---|---|
+| **A** | Thêm 30 cặp vào `_nfcPairs` của `ShadowingTextScorer` | ⚠️ **CÓ** — shadowing dùng chung | Mọi nơi gọi `composeNfc` đổi cách so khớp. **Phải có test hồi quy shadowing** |
+| **B** | Hàm **cục bộ** `vietnameseMatchKey()` trong tab Đọc, **không** đụng `composeNfc` | ✅ KHÔNG | Trùng lặp logic; hai nơi cùng xử lý tiếng Việt theo hai kiểu |
+| **C** | Tách lõi: `composeNfc` giữ nguyên + thêm tham số `khopTiengViet` | ⚠️ CÓ (mặc định đổi) hoặc không (mặc định tắt) | Sửa chữ ký hàm dùng chung |
+
+**Khuyến nghị của tôi: B** — làm cục bộ trước, vì:
+- Không đổi hành vi shadowing đang chạy ⇒ **không cần test hồi quy** cho phần chưa ai yêu cầu đổi
+- Nhánh này là **tài liệu**; quyết định đổi hàm dùng chung là việc của HUB, không phải của tôi
+- Nếu sau này cần dùng chung, nâng B → A **có kiểm soát** (lúc đó mới cần test hồi quy shadowing)
+
+**Nhưng nếu làm A**, bắt buộc thêm:
+1. **Test hồi quy shadowing** — mọi ca đang dùng `composeNfc` phải cho kết quả **không đổi**
+2. Nêu rõ trong PR đổi hành vi chung, không giấu trong "sửa lỗi tab Đọc"
+
+### Không xem 75 ca là bằng chứng đầy đủ
+
+75 ca = 9 chữ nền × 5 thanh × 2 thứ tự, **chỉ chữ thường**, **chỉ tiếng Việt**. Nó chứng minh:
+*"30 cặp này vá đúng 30 ca đã biết"*. Nó **không** chứng minh: chữ hoa (chưa quét), chuỗi trộn
+ngôn ngữ, Unicode ngoài tiếng Việt, hay tổ hợp 3 dấu trở lên. **Test thật phải rộng hơn 75.**
+
+**Việc của nhánh tài liệu (này):** nói đúng **bản chất** — chính sách so khớp riêng, phạm vi tiếng
+Việt, **không** phải NFC. **Việc của người sửa `lib/`:** chọn A/B/C, viết 30 cặp + test Dart
+(cả chữ **hoa/thường**, cả **hai thứ tự**).
 
 ## 5. Những chỗ tôi đã SAI — ghi lại để không lặp
 
@@ -168,7 +195,7 @@ chất** — chính sách so khớp riêng, phạm vi tiếng Việt, **không**
 | 3 | "chia theo trần từng bậc là đủ" | **Không.** `0,4×bậc + 0,3×độ-đúng` là hằng số ⇒ bloom 3650 ngày vẫn 0,700 |
 | 4 | "test A4: bloom sau 10 half-life = **0,60**" | **0,700293**. `0,60` là trần của seed |
 | 5 | "`normalize()` để chuẩn hoá NFC" | **Hàm không tồn tại** trong Dart |
-| 6 | "`composeNfc` thiếu 4 tổ hợp ⇒ NFC và NFD ra hai khoá" | **Sai cả hai vế.** (a) Không phải 4 — đo được **30/75**. (b) "NFD chuẩn đi qua đủ" chỉ đúng **vì** NFD luôn xếp biến âm trước thanh; dạng **thanh trước** thì NFD cũng hỏng. Xem mục 4 |
+| 6 | "`composeNfc` thiếu 4 tổ hợp ⇒ NFC và NFD ra hai khoá" | **Sai cả hai vế.** (a) Không phải 4 — đo được **30/75**. (b) Câu tôi viết sau đó — *"NFD luôn xếp biến âm trước thanh"* — **cũng sai** (HUB bắt ở nghiệm thu `54fa9a5`): NFD sắp theo **ccc tăng dần**, không theo "biến âm trước". `NFD('ệ') = e + U+0323 + U+0302` — **nặng (220) TRƯỚC mũ (230)**. Với `ế` thì `sắc (230)` và `mũ (230)` **bằng nhau** ⇒ NFD **giữ nguyên** thứ tự gốc. Xem mục 4 |
 | 7 | "test `.inHours` bị giòn" | **Sai.** Cắt cụt làm test **ổn định**; cái mất là **độ phân giải** |
 | 8 | "mã phải là `READ-RECALL-EXP-001`" | HUB đã chốt **`VOCAB-EXP-001`**. Mã cũ là mã chết |
 | 9 | "nút **Thêm vào Nhớ** cho từ chưa ôn" | Vô dụng — `addWord` chặn trùng ⇒ `false` im lặng |
@@ -181,7 +208,8 @@ chất** — chính sách so khớp riêng, phạm vi tiếng Việt, **không**
 | Việc | Ai quyết | Ghi chú |
 |---|---|---|
 | **Nhãn `nam-cham:owner-duyet`** | owner | ✅ **đã gắn trên PR #357** (2026-12-11) |
-| **4 xung đột với HUB** | HUB | README ×2 (cổng ghi) · KANBAN (đã chép 2 thẻ) · **prompt: HUB giữ v1, nhánh này có v4** |
+| ~~**4 xung đột với HUB**~~ | — | ✅ **ĐÃ HẾT** — Git báo `MERGEABLE`; nhánh đã squash thành **1 commit trên nền HUB** (lịch sử tuyến tính). Prompt: nhánh này giữ **v4** + phụ lục nêu 7 thứ v1 thiếu |
+| **README: `1.40.0+45` cạnh `versionCode 44`** | **HUB/cổng** | `refresh_readme_stats.py --check` **vẫn xanh** — guard chỉ kiểm "có mặt", không kiểm mâu thuẫn. **Không sửa README tay**; phải sửa ở cổng. Xem `GHI-NHAN-CONG-README-2026-12-12.md` |
 | **`agent-kit/hop_thu.py` hỏng 2/28 ca tại chỗ** | HUB | `REPO = parent.parent` trỏ vào `tool/`. **Có sẵn từ trước.** CI chỉ `diff` nên không lộ |
 | **QA máy thật** | owner | Chưa ai bấm thử. Mockup chỉ là bản vẽ |
 

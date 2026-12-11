@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Ba tab sau khi tái điều phối — Đọc · Nghe · Hiểu</title>
+<style>
+  :root{
+    --bg:#070A11; --card:#111826; --card2:#161F2E; --line:#232D3D; --line2:#2E3A4D;
+    --ink:#F5F1E8; --muted:#98A7BD; --dim:#69788E;
+    --jade:#4FD0B4; --gold:#EFC55C; --rose:#F09A9A; --amber:#E0843E;
+    --read:#53C7E8; --listen:#A886E1; --under:#C38D17; --remember:#4BA964;
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  body{
+    background:radial-gradient(1200px 700px at 18% -10%,#101E29 0%,var(--bg) 58%);
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;
+    line-height:1.55;-webkit-font-smoothing:antialiased;margin:0;
+  }
+  .wrap{max-width:1400px;margin:0 auto;padding:22px 20px 64px}
+  header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .brand b{font-size:20px;letter-spacing:-.01em}
+  .brand span{color:var(--jade);font-weight:700}
+  .brand small{color:var(--dim);font-size:12.5px}
+  .back{margin-left:auto;font-size:12.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:6px 13px}
+  .back:hover{border-color:var(--jade);color:var(--jade)}
+
+  h1{font-size:26px;letter-spacing:-.02em;margin:24px 0 6px}
+  h1 em{font-style:normal;color:var(--gold)}
+  .lede{color:var(--muted);font-size:14px;max-width:920px;margin:0}
+  .lede b{color:var(--ink)}
+
+  /* ---------- bố cục 3 nút + 1 điện thoại ---------- */
+  .stage{display:grid;grid-template-columns:300px 400px minmax(0,1fr);gap:26px;margin-top:24px;align-items:start}
+  @media(max-width:1240px){.stage{grid-template-columns:290px minmax(0,1fr);gap:22px}
+    .device-col{grid-column:2;grid-row:1}
+    .panel{grid-column:1/-1}}
+  @media(max-width:820px){.stage{grid-template-columns:1fr}
+    .device-col{grid-column:auto}}
+
+  .picker{display:flex;flex-direction:column;gap:9px}
+  .pk{
+    display:flex;gap:11px;align-items:flex-start;text-align:left;background:var(--card);
+    border:1px solid var(--line);border-left:3px solid var(--line);border-radius:13px;
+    padding:12px 13px;cursor:pointer;transition:.16s;font:inherit;color:inherit;width:100%;
+  }
+  .pk:hover{background:var(--card2);border-color:var(--line2)}
+  .pk .k{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);font-weight:750}
+  .pk b{display:block;font-size:15.5px;margin-top:1px}
+  .pk small{display:block;font-size:11.5px;color:var(--dim);margin-top:2px;line-height:1.45}
+  .pk[data-on="1"]{background:var(--card2)}
+  .pk[data-k="read"][data-on="1"]{border-left-color:var(--read)}
+  .pk[data-k="listen"][data-on="1"]{border-left-color:var(--listen)}
+  .pk[data-k="under"][data-on="1"]{border-left-color:var(--under)}
+  .pk[data-k="read"][data-on="1"] .k{color:var(--read)}
+  .pk[data-k="listen"][data-on="1"] .k{color:var(--listen)}
+  .pk[data-k="under"][data-on="1"] .k{color:var(--under)}
+
+  .toggles{margin-top:14px;border:1px solid var(--line);border-radius:13px;padding:12px 13px;background:#0C121B}
+  .toggles h4{margin:0 0 3px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .tg{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:12.5px;color:var(--muted);cursor:pointer}
+  .tg input{accent-color:var(--jade);width:15px;height:15px;cursor:pointer}
+  .tg .hint{font-size:10.5px;color:var(--dim);display:block;margin-left:24px;margin-top:-3px;line-height:1.4}
+  .toggles .note{font-size:10.5px;color:var(--dim);margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);line-height:1.5}
+
+  /* ---------- device ---------- */
+  .device-col{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .device{
+    width:390px;max-width:100%;background:linear-gradient(160deg,#1A2230,#0B1019);
+    border:1px solid #2C3746;border-radius:46px;padding:11px;
+    box-shadow:0 34px 70px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.03) inset;
+  }
+  .screen{
+    background:#0A0F17;border-radius:36px;overflow:hidden;position:relative;
+    height:700px;display:flex;flex-direction:column;
+  }
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:100px;height:20px;background:#000;border-radius:12px;z-index:9}
+  .statusbar{display:flex;justify-content:space-between;padding:11px 24px 4px;font-size:11px;color:var(--dim)}
+  .body{flex:1;overflow-y:auto;padding:4px 14px 10px;scrollbar-width:thin}
+  .body::-webkit-scrollbar{width:4px}
+  .body::-webkit-scrollbar-thumb{background:#27313F;border-radius:3px}
+
+  /* tab bar thật của app — 3 tab */
+  .tabbar{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:#080D15;padding:6px 4px 10px}
+  .tabbar div{text-align:center;font-size:9.5px;color:var(--dim);padding:3px 0;border-radius:9px}
+  .tabbar div b{display:block;font-size:15px;font-weight:400;margin-bottom:1px}
+  .tabbar div.on[data-t="read"]{color:var(--read)}
+  .tabbar div.on[data-t="listen"]{color:var(--listen)}
+  .tabbar div.on[data-t="under"]{color:var(--under)}
+  .tabbar div.on b{filter:drop-shadow(0 0 7px currentColor)}
+
+  /* ---------- màn Đọc ---------- */
+  .doc-h{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding:6px 2px 4px}
+  .doc-h b{font-size:13px;color:var(--ink)}
+  .doc-h .pct{margin-left:auto;font-size:10.5px;color:var(--read);font-variant-numeric:tabular-nums}
+  .toolrow{display:flex;gap:5px;flex-wrap:wrap;padding:4px 0 8px}
+  .tool{font-size:10px;padding:4px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim);background:#0E141E;cursor:pointer;font-family:inherit}
+  .tool.on{border-color:var(--remember);color:var(--remember);background:rgba(75,169,100,.10)}
+  .tool.moved{border-color:var(--under);color:var(--under);background:rgba(195,141,23,.08)}
+  .tool.moved::after{content:" → Hiểu";font-size:9px}
+
+  .reading{font-size:16.5px;line-height:2.15;color:#D8DCE4;padding:6px 2px 2px}
+  .reading .w{cursor:pointer;padding:1px 0;transition:.12s}
+  .reading .w:hover{color:#fff}
+  .reading .u1{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--remember)}
+  .reading .u2{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--gold)}
+  .reading .u3{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--rose);text-decoration-style:wavy}
+  .reading .sel{background:rgba(83,199,232,.22);border-radius:4px}
+  .transblock{margin-top:8px;padding:9px 10px;border-left:2px solid var(--read);background:#0D141D;border-radius:0 10px 10px 0}
+  .transblock .lb{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
+  .tline{font-size:12.5px;color:#8FA0B6;line-height:1.68;transition:.15s}
+  .tline.blurred{filter:blur(3.6px);user-select:none;color:#4E5A6C}
+  .tline.hidden{visibility:hidden}
+  .transblock.hiddenbox::after{content:"▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁";font-size:12px;color:#3A4658;letter-spacing:1px;display:block}
+  .transblock.hiddenbox .tline{display:none}
+  .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:9px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg3 button{font-family:inherit;font-size:10.5px;padding:6px 4px;border:0;border-right:1px solid var(--line);background:#0B1119;color:var(--dim);cursor:pointer;transition:.14s}
+  .seg3 button:last-child{border-right:0}
+  .seg3 button:hover{background:#111A25;color:var(--muted)}
+  .seg3 button.on{background:rgba(83,199,232,.14);color:var(--read);font-weight:750}
+  .merge{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:7px;font-size:9.5px;color:var(--dim);line-height:1.5}
+  .merge s{color:#5A6678;text-decoration-color:var(--rose)}
+  .merge b{color:var(--jade);font-weight:700}
+  .legend{display:flex;gap:11px;flex-wrap:wrap;margin-top:10px;font-size:10px;color:var(--dim)}
+  .legend i{display:inline-block;width:16px;height:2px;border-radius:2px;vertical-align:middle;margin-right:4px}
+  .hintline{font-size:10.5px;color:var(--dim);margin-top:6px;font-style:italic}
+
+  .pop{
+    margin-top:12px;background:#161E2A;border:1px solid var(--remember);border-radius:12px;padding:11px 12px;
+    font-size:11.5px;color:var(--muted);
+  }
+  .pop .pw{display:flex;align-items:baseline;gap:8px}
+  .pop .pw b{font-size:16px;color:var(--ink)}
+  .pop .pw span{font-size:10.5px;color:var(--dim)}
+  .pop .mean{font-size:12.5px;color:var(--ink);margin-top:3px}
+  .pop .ret{margin-top:7px;font-size:11px;color:var(--remember)}
+  .pop .bar{height:4px;border-radius:3px;background:#1E2836;margin-top:4px;overflow:hidden}
+  .pop .bar i{display:block;height:100%;background:var(--remember);border-radius:3px}
+  .pop .skills{margin-top:9px;display:grid;gap:4px}
+  .pop .sk{display:grid;grid-template-columns:44px 1fr 32px;align-items:center;gap:6px;font-size:10px;color:var(--dim)}
+  .pop .sk .b{height:3px;border-radius:2px;background:#1E2836;overflow:hidden}
+  .pop .sk .b i{display:block;height:100%;border-radius:2px}
+  .pop .dom{margin-top:8px;font-size:10px;color:var(--gold)}
+  .pop .act{display:flex;gap:6px;margin-top:9px}
+  .pop .act span{font-size:10px;border:1px solid var(--line2);border-radius:20px;padding:3px 9px;color:var(--muted)}
+
+  /* ---------- màn Nghe ---------- */
+  .audio{background:#0E141E;border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-top:4px}
+  .audio .t{font-size:12.5px;font-weight:700}
+  .audio .s{font-size:10.5px;color:var(--dim)}
+  .wave{height:38px;display:flex;align-items:center;gap:2px;margin:9px 0 4px}
+  .wave i{flex:1;background:#243044;border-radius:2px;display:block}
+  .wave i.p{background:var(--listen)}
+  .time{display:flex;justify-content:space-between;font-size:9.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .ctrl{display:flex;align-items:center;justify-content:center;gap:15px;margin-top:7px;font-size:15px;color:var(--muted)}
+  .ctrl .play{width:34px;height:34px;border-radius:50%;background:var(--listen);color:#160B26;display:grid;place-items:center;font-size:15px}
+
+  .seg2{display:flex;gap:0;margin:11px 0 2px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg2 button{flex:1;background:transparent;border:0;color:var(--dim);font:inherit;font-size:10.5px;padding:6px 4px;cursor:pointer}
+  .seg2 button.on{background:rgba(168,134,225,.15);color:var(--listen);font-weight:700}
+
+  .lyr{margin-top:10px;display:flex;flex-direction:column;gap:2px}
+  .ln{
+    padding:6px 9px;border-radius:9px;font-size:13px;color:#8C99AC;line-height:1.5;
+    border-left:2px solid transparent;cursor:pointer;transition:.14s;
+  }
+  .ln:hover{background:#111825;color:#B9C3D2}
+  .ln.cur{background:rgba(168,134,225,.10);border-left-color:var(--listen);color:var(--ink);font-weight:600}
+  .ln .tr{display:block;font-size:10.5px;color:var(--dim);font-weight:400;margin-top:1px}
+  .ln .kw{color:var(--listen)}
+  .ln.blurred{filter:blur(4.2px);user-select:none;color:#4B5566}
+  .ln.blurred .tr{opacity:.45}
+  .ln.hidden .txt,.ln.hidden .tr{visibility:hidden}
+  .ln.hidden::before{content:"▁▁▁▁▁▁▁  ▁▁▁▁▁   ▁▁▁▁";font-size:12px;color:#3A4658;letter-spacing:1px;display:block}
+  .ln.hidden{min-height:34px}
+
+  .vistog{display:flex;gap:5px;margin-top:8px;align-items:center;font-size:10px;color:var(--dim)}
+  .vistog button{font-family:inherit;font-size:10px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);background:#0E141E;color:var(--dim);cursor:pointer}
+  .vistog button.on{border-color:var(--listen);color:var(--listen);background:rgba(168,134,225,.10)}
+
+  .lrcnote{margin-top:9px;font-size:10.5px;color:var(--dim);line-height:1.5;border-left:2px solid var(--line2);padding-left:8px}
+  .lrcnote b{color:var(--muted)}
+
+  /* ---------- màn Hiểu ---------- */
+  .ctx{background:#0E141E;border:1px solid var(--line);border-left:3px solid var(--under);border-radius:12px;padding:9px 11px;margin-top:4px}
+  .ctx .k{font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+  .ctx b{display:block;font-size:12.5px;margin-top:1px}
+  .ctx .caret{font-size:10px;color:var(--dim);margin-top:2px}
+
+  .qtab{display:flex;gap:4px;margin:11px 0 4px}
+  .qtab button{flex:1;font-family:inherit;font-size:10px;padding:6px 2px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--dim);cursor:pointer;line-height:1.25}
+  .qtab button b{display:block;font-size:14px;font-weight:400;margin-bottom:1px}
+  .qtab button.on{border-color:var(--under);color:var(--under);background:rgba(195,141,23,.10)}
+
+  .ans{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:8px;font-size:12.5px;color:var(--muted);line-height:1.62}
+  .ans b{color:var(--ink)}
+  .ans .hl{color:var(--under);font-weight:700}
+  table.t td.hl{color:var(--rose);font-weight:700}
+  .ans .tip{display:block;margin-top:7px;font-size:11px;color:var(--dim);border-top:1px dashed var(--line);padding-top:6px}
+  .chat{display:flex;gap:6px;margin-top:10px}
+  .chat input{
+    flex:1;background:#0E141E;border:1px solid var(--line);border-radius:20px;padding:8px 12px;
+    color:var(--ink);font:inherit;font-size:11.5px;min-width:0
+  }
+  .chat input::placeholder{color:var(--dim)}
+  .chat button{width:34px;height:34px;border-radius:50%;border:0;background:var(--under);color:#241A05;font-size:14px;cursor:pointer;flex:0 0 auto}
+  .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+  .chips span{font-size:10px;border:1px solid var(--line2);border-radius:20px;padding:3px 9px;color:var(--dim);cursor:pointer}
+  .chips span:hover{border-color:var(--under);color:var(--under)}
+  .priv{margin-top:9px;font-size:10px;color:var(--dim);display:flex;gap:5px;align-items:flex-start;line-height:1.45}
+  .priv b{color:var(--remember)}
+
+  /* ---------- panel phải ---------- */
+  .panel{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .block{background:linear-gradient(165deg,#121924,#0D131D);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+  .block h2{margin:0 0 2px;font-size:17px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+  .block h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--jade);box-shadow:0 0 0 4px rgba(79,208,180,.12);flex:0 0 auto}
+  .block .kick{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--jade);font-weight:750;margin-bottom:5px}
+  .block p{margin:8px 0 0;font-size:13.5px;color:var(--muted);line-height:1.62}
+  .block p b{color:var(--ink)}
+  .block p em{font-style:normal;color:var(--gold)}
+
+  .vlist{display:grid;gap:8px;margin-top:10px}
+  .vrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:#0E141E;border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-size:12.5px;color:var(--muted)}
+  .vrow b{color:var(--ink);font-weight:650}
+  .vrow code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--dim)}
+  .tag{font-size:9.5px;padding:2px 8px;border-radius:20px;font-weight:750;white-space:nowrap}
+  .tag.have{background:rgba(75,169,100,.14);color:var(--remember)}
+  .tag.half{background:rgba(195,141,23,.14);color:var(--under)}
+  .tag.no{background:rgba(240,154,154,.12);color:var(--rose)}
+
+  table.t{width:100%;border-collapse:collapse;margin-top:9px;font-size:12px}
+  table.t th{text-align:left;color:var(--jade);font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);font-weight:750}
+  table.t td{padding:7px 8px 7px 0;border-bottom:1px solid rgba(35,45,61,.55);color:var(--muted);vertical-align:top;line-height:1.5}
+  table.t td:first-child{color:var(--ink);font-weight:650}
+  table.t tr:last-child td{border-bottom:0}
+  table.t code{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--dim)}
+
+  .verdict{margin-top:11px;padding:9px 12px;border-radius:11px;font-size:12.5px;line-height:1.55}
+  .verdict.ok{background:rgba(79,208,180,.08);border:1px solid rgba(79,208,180,.28);color:#B9EBDD}
+  .verdict.warn{background:rgba(224,132,62,.09);border:1px solid rgba(224,132,62,.3);color:#F3D0B2}
+  .verdict b{color:inherit}
+
+  .principle{background:#12201C;border:1px solid #2A5A3A;border-radius:13px;padding:13px 15px;margin-top:4px}
+  .principle .k{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--jade);font-weight:750}
+  .principle b{display:block;font-size:14px;margin-top:3px}
+  .principle span{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+
+  .foot{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.7}
+  .foot b{color:var(--muted)}
+
+  .why{margin-top:10px;display:grid;gap:7px}
+  .why .wx{font-size:12px;color:var(--muted);line-height:1.55;display:flex;gap:8px}
+  .why .wx i{font-style:normal;color:var(--rose);flex:0 0 auto}
+  .why .wx.g i{color:var(--remember)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand"><b>In4Up</b><span>·</span><small>bản mẫu bấm thử &nbsp;|&nbsp; tái điều phối Đọc · Nghe · Hiểu</small></div>
+  <a class="back" href="../../index.html">← tất cả tài liệu</a>
+  <a class="back" href="../shell/index.html" style="margin-left:6px">shell 4 tab →</a>
+</header>
+
+<h1>Ba tab sau khi tái điều phối — <em>mỗi tab giữ đúng một việc</em></h1>
+<p class="lede">Bấm ba nút bên trái để đổi tab. Gạt hai công tắc để xem <b>quãng nhớ</b> và <b>chữ che</b>.
+Không có gì mới được vẽ ra — chỉ là những thứ <b>đã có trong code</b> được đặt đúng chỗ, cộng một chỗ trống đã được lấp.</p>
+
+<div class="stage">
+
+  <!-- ================= LEFT: chọn tab + công tắc ================= -->
+  <div>
+    <div class="picker">
+      <button class="pk" data-k="read" data-on="1" onclick="pickTab('read')">
+        <span><span class="k">tab 1 · cửa mắt</span><b>Đọc</b>
+        <small>đọc là chính · chữ hiện rõ · quãng nhớ vẽ trên chữ · từ khó, phiên âm, dịch trong bảng nhỏ khi chạm</small></span>
+      </button>
+      <button class="pk" data-k="listen" data-on="0" onclick="pickTab('listen')">
+        <span><span class="k">tab 2 · cửa tai</span><b>Nghe</b>
+        <small>nghe là chính · lời khớp thời gian (karaoke) · chạm dòng để nhảy · che chữ ba mức để luyện tai</small></span>
+      </button>
+      <button class="pk" data-k="under" data-on="0" onclick="pickTab('under')">
+        <span><span class="k">tab 3 · cửa ý</span><b>Hiểu</b>
+        <small>bốn câu hỏi · trao đổi với AI về nội dung đang học · ngữ pháp sống ở đây</small></span>
+      </button>
+    </div>
+
+    <div class="toggles">
+      <h4>hai công tắc để thử</h4>
+      <label class="tg" for="mem"><input type="checkbox" id="mem" checked onchange="paint()"> quãng nhớ trên chữ <span style="color:var(--dim)">(chỉ ở Đọc)</span></label>
+      <span class="hint">tắt → chữ trơn, đúng như hiện nay</span>
+      <label class="tg" for="lrc"><input type="checkbox" id="lrc" checked onchange="paint()"> có lời khớp thời gian <span style="color:var(--dim)">(chỉ ở Nghe)</span></label>
+      <span class="hint">tắt → nghe mà không có chữ, đúng khi file chưa được “tạo lời”</span>
+      <div class="note">Cả hai công tắc mô phỏng <b>trạng thái đang có / chưa có</b> trong code — không phải tuỳ chọn mới của sản phẩm.</div>
+    </div>
+  </div>
+
+  <!-- ================= DEVICE ================= -->
+  <div class="device-col">
+    <div class="device">
+      <div class="screen">
+        <div class="notch"></div>
+        <div class="statusbar"><span>9:41</span><span>▮▮▮ ⌁ ▰</span></div>
+        <div class="body" id="body"></div>
+        <div class="tabbar" id="tabbar">
+          <div data-t="read" class="on"><b>◉</b>Đọc</div>
+          <div data-t="listen"><b>♪</b>Nghe</div>
+          <div data-t="under"><b>◇</b>Hiểu</div>
+        </div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--dim);text-align:center;max-width:390px">
+      Ba tab, không phải năm. Nhớ không phải tab — nó là <b style="color:var(--muted)">phiên ôn</b> mở từ quãng nhớ.
+    </div>
+  </div>
+
+  <!-- ================= RIGHT: giải thích ================= -->
+  <div class="panel">
+
+    <div class="block">
+      <div class="kick">Đo lại trong code — trước khi sửa</div>
+      <h2><span class="dot"></span><span id="pT">Đang xem: tab Đọc</span></h2>
+      <p id="pB"></p>
+      <div class="vlist" id="pV"></div>
+      <div class="verdict ok" id="pC"></div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Tái tạo chữ từ âm — chỗ tôi đổi ý</div>
+      <h2><span class="dot" style="background:var(--listen);box-shadow:0 0 0 4px rgba(168,134,225,.12)"></span>Nó không phải một tính năng, nó là một <span style="color:var(--listen)">bản thể thứ hai</span></h2>
+      <p>Bạn nói đúng, và tôi đã sai ở lượt trước. “Tạo lời” không phải một cái <b>phụ</b> để đem đi chỗ khác — nó là <em>cùng một nội dung được nhìn bằng mắt thay vì nghe bằng tai</em>.</p>
+      <p><code style="font-size:11.5px;color:var(--gold)">ContentId.audioFingerprint</code> là chìa khoá: cùng một file âm thanh ⇒ cùng một fingerprint ⇒ <b>cùng một bản ghi</b>. Vậy tạo lời <b>một lần</b>, mở được ở cả ba nơi:</p>
+      <table class="t">
+        <tr><th>Nơi mở</th><th>Lời dùng để làm gì</th><th>Có sẵn?</th></tr>
+        <tr><td>Nghe</td><td>chạy karaoke, chạm dòng để nhảy, che chữ luyện tai</td><td><span class="tag have">đã có</span></td></tr>
+        <tr><td>Đọc</td><td>nạp như văn bản thường, đọc + quãng nhớ + tra từ</td><td><span class="tag half">thiếu cầu</span></td></tr>
+        <tr><td>Hiểu</td><td>ngữ cảnh cho bốn câu hỏi + AI</td><td><span class="tag have">đã có</span></td></tr>
+      </table>
+      <p><b>Cầu đó đã có một nửa:</b> <code style="font-size:11.5px;color:var(--gold)">CabinReadBridge</code> đã đưa <code>.lrc</code> vào tab Đọc. Và <code>ReadModeController</code> đã gọi <code>playerProvider.seek()</code> khi chạm dòng. Nghĩa là <b>phần khó nhất đã xong</b> — chỉ thiếu đường nối từ bản ghi âm đến nó.</p>
+      <div class="verdict ok"><b>Đề xuất:</b> một bản ghi, ba cửa — <b>không</b> chuyển “tạo lời” khỏi Nghe, và <b>không</b> nhân đôi nó sang Đọc.</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Gạch chân hay nền?</div>
+      <h2><span class="dot" style="background:var(--remember);box-shadow:0 0 0 4px rgba(75,169,100,.12)"></span>Gạch chân — và <span style="color:var(--gold)">không</span> đổi nền ở shell</h2>
+      <p>Bạn nói thật: <em>“tôi theo kiểu tham, hay muốn nhiều nhưng ít xử lý xuể, nên hiệu suất chưa tốt.”</em> Tôi trả lời thẳng.</p>
+      <div class="why">
+        <div class="wx g"><i>✓</i><span><b>Gạch chân là miễn phí về hiệu suất.</b> Code đã có ba kiểu <code style="color:var(--dim)">fill · textOnly · underline</code>, và <code style="color:var(--dim)">underline</code> đã được chọn làm “nhẹ nhất” cho người đọc lâu. Không phải viết gì mới — chỉ dùng <code style="color:var(--dim)">decorationColor</code> theo giá trị strength thay vì theo màu chữ.</span></div>
+        <div class="wx g"><i>✓</i><span><b>Gạch chân không xếp chồng tín hiệu.</b> Ngữ pháp cũng là gạch chân — nhưng có <em>ưu tiên lượt</em>: khi bật quãng nhớ, quãng nhớ thắng; ngữ pháp tự ẩn đi (nó đã có cửa riêng ở Hiểu). Đây là lý do <code style="color:var(--dim)">hasNestedUnderline</code> đã tồn tại.</span></div>
+        <div class="wx"><i>✗</i><span><b>Đổi nền ở shell là đắt gấp ba lần bạn tưởng.</b> <code style="color:var(--dim)">BackgroundDarkness</code> không phải một biến màu — nó là <em>ba tầng</em> (canvas/card/modal) đã đo tương phản cho <b>năm màu tab + màu phụ</b>, có test riêng. Thêm tầng thứ tư “nền theo vùng nhớ” nghĩa là mọi cặp (nền × tín hiệu) phải đo lại. Đó chính xác là kiểu “tham” ăn mất η.</span></div>
+        <div class="wx"><i>✗</i><span><b>Và nó phá đúng thứ vừa xây.</b> Nền là <em>không gian của tab</em>; quãng nhớ là <em>trạng thái của từng từ</em>. Cho trạng thái từng từ chiếm nền = lặp lại lỗi cũ: hai thứ khác tầng nằm cùng tầng.</span></div>
+      </div>
+      <div class="verdict warn"><b>Chốt:</b> gạch chân theo 3 vùng, lái bằng đúng một giá trị. Không thêm cài đặt nền mới. Nếu sau này muốn tô nền, đó là <b>một PR riêng</b> có đo tương phản — không trộn vào thay đổi này.</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Đo lại — tôi đã nói sai ở lượt trước</div>
+      <h2><span class="dot" style="background:var(--under);box-shadow:0 0 0 4px rgba(195,141,23,.12)"></span>Che chữ <span style="color:var(--listen)">đã có</span> — nằm sau icon “Tuỳ chỉnh”</h2>
+      <p>Tôi đã định nói “enum có mà chưa có nút”. Đọc kỹ lại thì <b>sai</b>: <code style="font-size:11.5px;color:var(--gold)">KaraokeSettingsSheet.show()</code> đã có <code>_LayerVisibilitySegmented</code> cho cả <b>Bản gốc</b> và <b>Bản dịch</b>, kèm ba preset có tên: <b>Song ngữ · Luyện nghe · Chép chính tả</b>. Nút tồn tại — nó chỉ nằm sau icon <code>Icons.tune</code> trong rèm lời, <b>hai lần chạm</b> và không có chữ nào nói nó làm gì.</p>
+      <p>Với mục đích “vừa nghe pháp vừa luyện tiếng Anh”, ba mức đó chính là ba nấc luyện tai:</p>
+      <table class="t">
+        <tr><th>Mức</th><th>Nghe thấy gì</th><th>Luyện gì</th></tr>
+        <tr><td>rõ</td><td>chữ + nghĩa</td><td>đọc song song, khớp âm–chữ</td></tr>
+        <tr><td>mờ</td><td>chỉ thấy hình chữ</td><td>đoán từ trước khi nhìn — <b>nấc quan trọng nhất</b></td></tr>
+        <tr><td>ẩn</td><td>chỉ nghe</td><td>nghe thuần, tự tái tạo trong đầu</td></tr>
+      </table>
+      <p><b>Vì sao không tách sang Đọc:</b> nếu tách, Nghe sẽ phải mở <em>hai</em> tab để làm <em>một</em> việc. Che chữ là một phần của <em>việc nghe</em> — nó không phải việc đọc. Còn phần “đối chiếu chữ” thì Đọc đã có sẵn, và cùng một bản ghi mở được ở cả hai.</p>
+      <div class="verdict warn"><b>Đây lại đúng bệnh của ngữ pháp:</b> năng lực có, tên có, preset có — nhưng nằm sau một icon vô danh. Sửa không phải viết thêm, mà <b>nâng lên một chạm</b>: một nút cạnh dòng đang phát, xoay đúng <code>SubtitleVisibility.next</code>. Cùng enum, cùng icon, cùng nhãn — không thêm trạng thái thứ tư.</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Owner chốt: gộp</div>
+      <h2><span class="dot" style="background:var(--read);box-shadow:0 0 0 4px rgba(83,199,232,.12)"></span>Ba nấc <span style="color:var(--read)">rõ · mờ · ẩn</span> thay cho hai chip nói cùng một việc</h2>
+      <p>Đo trong code: tab Đọc đang có <b>bốn</b> chỗ nói về bản dịch, và <b>hai</b> trong đó là preset trùng ý nhau:</p>
+      <table class="t">
+        <tr><th>Chỗ</th><th>Nói gì</th><th>Thao tác thật</th></tr>
+        <tr><td>chip «Đọc song ngữ»</td><td>hiện bản dịch</td><td><code>stackedBelow</code> + <code>blur=false</code></td></tr>
+        <tr><td>chip «Luyện nghe»</td><td class="hl">nghe??</td><td><code>stackedBelow</code> + <code>blur=true</code> + autoSync</td></tr>
+        <tr><td>long-press nút dịch</td><td>không nhãn</td><td>bật/tắt <code>blur</code></td></tr>
+        <tr><td>sheet «Bố cục đọc»</td><td>Ẩn · Dưới · Cột · Trộn + switch mờ</td><td>gốc — <b>giữ</b></td></tr>
+      </table>
+      <p>Hai chip đầu <b>là cùng một biến</b> (<code>blurTranslations</code>) mặc hai cái tên khác nhau. Đó là lý do người dùng không đoán được bấm cái nào thì ra cái gì.</p>
+      <h4 style="margin:14px 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--jade)">Cụm gộp — ánh xạ 1:1, không thêm trạng thái</h4>
+      <table class="t">
+        <tr><th>Nấc</th><th>= code hiện có</th><th>Nghĩa với người học</th></tr>
+        <tr><td><b>rõ</b></td><td><code>stackedBelow</code> + <code>blur=false</code></td><td>đọc song ngữ</td></tr>
+        <tr><td><b>mờ</b></td><td><code>stackedBelow</code> + <code>blur=true</code></td><td>tự dịch trước — <b>nấc học</b></td></tr>
+        <tr><td><b>ẩn</b></td><td><code>hidden</code></td><td>đọc thuần ngoại ngữ</td></tr>
+      </table>
+      <p><b>Điểm quan trọng:</b> ba nấc này <b>không phải ba biến mới</b>. Chúng chỉ là ba tổ hợp của hai biến đã có (<code>translationDisplayMode</code> + <code>blurTranslations</code>). Vì vậy đây là <b>gộp điều khiển</b>, không phải gộp engine — đúng D12.</p>
+      <p><b>Cái gì không gộp:</b> <code>sideBySide</code> (cột) và <code>mixed8020</code> (trộn) là <b>trục khác</b> — bố cục, không phải độ hiện của lớp phụ. Chúng hiếm dùng và đã nằm đúng trong sheet «Bố cục đọc». Nhét chúng vào cụm ba nấc là biến một quyết định thành năm.</p>
+      <div class="verdict ok"><b>Kết quả:</b> 4 chỗ nói về bản dịch → <b>1 cụm 3 nấc trên màn hình</b> + 1 sheet cho trường hợp hiếm. Bớt đúng <b>một quyết định mỗi lần mở tab</b> — và bớt luôn cái nhãn nói dối («Luyện nghe»).</div>
+      <div class="verdict warn"><b>Ràng buộc khi code:</b> <code>blurTranslations</code> phải <b>tự tắt</b> khi chọn <code>hidden</code>, và chọn <b>rõ</b> từ trạng thái ẩn phải <b>về <code>stackedBelow</code></b>. Không thì máy sẽ có trạng thái thứ tư không ai chọn được — đúng lỗi cũ của <code>karaoke_settings_provider</code> (migrate bool → trục).</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Bạn vừa chỉ ra một chỗ tôi nói chưa đủ</div>
+      <h2><span class="dot" style="background:var(--read);box-shadow:0 0 0 4px rgba(83,199,232,.12)"></span>Đọc cũng có “che” — nhưng che <span style="color:var(--read)">bản dịch</span>, không che chữ</h2>
+      <p>Bạn đúng: trong tab Đọc đã có phần nghe và ẩn/hiện. Nhưng phải tách <b>hai lớp khác nhau</b> — và code đã tách đúng:</p>
+      <table class="t">
+        <tr><th></th><th>Che lớp <b>phụ</b></th><th>Che lớp <b>chính</b></th></tr>
+        <tr><td>Che cái gì</td><td>bản dịch · nghĩa tiếng Việt</td><td>chữ gốc · câu đang đọc</td></tr>
+        <tr><td>Có trong Đọc?</td><td><b>có</b> — <code>blurTranslations</code></td><td><b>không</b> — và đúng là không nên</td></tr>
+        <tr><td>Có trong Nghe?</td><td>có — trục “Bản dịch”</td><td><b>có</b> — trục “Bản gốc”</td></tr>
+        <tr><td>Để làm gì</td><td>tự dịch trước khi xem đáp án</td><td><b>nghe</b> rồi mới đối chiếu</td></tr>
+      </table>
+      <p><b>Vì sao Đọc không nên che chữ gốc:</b> Đọc là <em>cửa mắt</em>. Che chữ ở tab Đọc là <b>tắt chính cái cửa đó</b> — người dùng còn lại một màn hình trống, không có việc gì làm. Còn che bản dịch thì ngược lại: chữ vẫn đọc được, chỉ <b>hoãn phần cho không</b>. Đó là lý do `blurTranslations` tồn tại ở Đọc mà không có `blurSource`.</p>
+      <p><b>Cùng một nguyên tắc:</b> che lớp <b>phụ</b> thì hợp ở mọi tab (nó chỉ hoãn phần trợ giúp). Che lớp <b>chính</b> thì chỉ hợp ở nơi có <em>kênh khác</em> đang gánh việc — ở Nghe là tai, ở Đọc thì không có gì gánh.</p>
+      <div class="verdict ok"><b>Kết luận:</b> bạn đúng — <b>Đọc đã có “che”</b>, và nó <b>đã đúng là che bản dịch</b>. Việc cần làm không phải thêm, mà <b>nâng long-press lên một chạm</b>: <code>TranslationDisplayMode {hidden · stackedBelow · sideBySide · mixed8020}</code> + <code>blur</code> đã có đủ.</div>
+      <div class="verdict warn"><b>Nhưng có một chỗ đang lệch:</b> chip <b>“Luyện nghe”</b> ở tab Đọc <b>chỉ làm mờ bản dịch</b> — nó không liên quan đến nghe. Tên gọi hứa một việc, nút làm việc khác. Nên đổi tên thành <b>“Tự dịch trước”</b> (đúng việc nó làm), và để “Luyện nghe” lại cho nơi thật sự nghe.</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Hiểu — bốn câu hỏi, và một người để hỏi</div>
+      <h2><span class="dot" style="background:var(--gold);box-shadow:0 0 0 4px rgba(239,197,92,.12)"></span>Đúng như bạn nói: <span style="color:var(--gold)">nơi trao đổi với AI về nội dung</span></h2>
+      <p>Bạn chốt: bốn câu hỏi, cộng một chỗ để <b>hỏi tiếp</b>. Code cũng đã nghĩ giống vậy — <code style="font-size:11.5px;color:var(--gold)">understand_ai_context.dart</code> ghi rõ:</p>
+      <p style="border-left:2px solid var(--line2);padding-left:10px"><em>“AI là <b>action</b>, không phải mode thứ ba.”</em></p>
+      <p>Đó là câu khoá. AI <b>không</b> phải một kênh, <b>không</b> phải một tab con, <b>không</b> phải cửa thứ tư. Nó là <em>người trả lời</em> đứng cạnh bốn câu hỏi. Và nó đã có sẵn hàng rào đúng:</p>
+      <div class="vlist">
+        <div class="vrow"><span>Context chỉ gửi <b>văn bản</b> — không audio, không lịch sử</span><span class="tag have">đã có</span></div>
+        <div class="vrow"><span>Cắt theo ngân sách ký tự: <code>600 / 1200 / 1600</code></span><span class="tag have">đã có</span></div>
+        <div class="vrow"><span>Hiện <b>nguyên văn</b> những gì sẽ gửi trước khi gửi</span><span class="tag have">đã có</span></div>
+        <div class="vrow"><span>Bốn câu hỏi là bốn <b>nút</b>, không bốn tab con</span><span class="tag half">đề xuất</span></div>
+        <div class="vrow"><span>Ngữ pháp sống ở đây, không ẩn trong Đọc</span><span class="tag no">cần chuyển</span></div>
+      </div>
+      <p><b>Gợi ý thêm cho Hiểu</b> (không thêm tab): sau khi AI trả lời, câu trả lời <b>chảy ngược</b> thành một KnowledgeUnit và thành thẻ ôn — nếu không, hỏi AI là tạo nhiệt. Đây là chỗ η của Hiểu được cứu: <em>câu 4 (nhớ bằng gì) phải để lại dấu vết</em>.</p>
+      <div class="verdict ok"><b>Chốt:</b> Hiểu = 4 câu hỏi (cửa) + 1 ô trao đổi AI (người trả lời). Không có tab con nào.</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Vì sao “tham” làm η tụt — đo được</div>
+      <h2><span class="dot" style="background:var(--rose);box-shadow:0 0 0 4px rgba(240,154,154,.1)"></span>Bạn đã tự chẩn đúng: <span style="color:var(--rose)">muốn nhiều, xử lý không xuể</span></h2>
+      <p>Trong công thức, đó không phải lời tự trách — đó là <b>λ cao, η thấp</b>. Năng lực tạo ra (λ) vượt năng lực chuyển hoá (η). Ba dấu hiệu, và cả ba đều đang có trong ba tab:</p>
+      <table class="t">
+        <tr><th>Dấu hiệu</th><th>Ở đâu</th><th>Nên làm gì</th></tr>
+        <tr><td>12 nút trên một thanh</td><td><code>read_top_bar.dart</code></td><td>không thêm nút; gom về dock</td></tr>
+        <tr><td>Năng lực có, không ai tới</td><td>ngữ pháp sau nút ẩn</td><td>chuyển cửa (sang Hiểu)</td></tr>
+        <tr><td>Enum đủ, không có nút</td><td><code>SubtitleVisibility</code></td><td>1 nút — rẻ nhất trong cả ba</td></tr>
+      </table>
+      <p>Ngược lại, <b>quãng nhớ</b> là ví dụ của việc “tham” đúng cách: thuật toán đã có, chỉ chưa vẽ. Việc rẻ nhất trong bốn việc — và là việc đổi trạng thái nhiều nhất.</p>
+      <div class="verdict warn"><b>Luật cho giai đoạn này:</b> một vòng lặp chỉ nhận <b>một</b> thay đổi hình. Muốn thêm cái thứ hai thì phải bỏ cái thứ nhất ra. Đó là γ.</div>
+    </div>
+
+    <div class="principle">
+      <div class="k">Nguyên tắc, viết lại sau lượt này</div>
+      <b>Không chuyển thứ đang làm đúng việc — chỉ chuyển thứ đang làm sai cửa.</b>
+      <span>Quãng nhớ sai cửa · ngữ pháp sai cửa · «Luyện nghe» nói sai việc. Còn tạo lời, karaoke, che bản dịch đang đúng cửa — chỉ thiếu dây nối và một chỗ đứng gọn.</span>
+    </div>
+
+  </div>
+</div>
+
+<div class="foot">
+  <b>Bản mẫu này làm gì:</b> dựng lại đúng ba tab hiện có, với hai thay đổi <i>đề xuất</i> (quãng nhớ vẽ bằng gạch chân trên chữ Đọc, và nút che chữ ở Nghe), cộng một chỗ trống đã lấp (cầu <code>.lrc</code> → Đọc cho mọi bản ghi, không chỉ Cabin).
+  <br><b>Không có mã sản phẩm nào bị sửa.</b> Mọi tên class/enum trong trang này đều đọc từ repo thật: <code>SubtitleVisibility</code>, <code>WordColorStyle.underline</code>, <code>ContentId.audioFingerprint</code>, <code>CabinReadBridge</code>, <code>UnderstandAiContext</code>, <code>memory_item.strength</code>.
+  <br><b>Trạng thái:</b> chưa code · chờ owner duyệt · thẻ NOBEL-READ-001 và NOBEL-TABS-001.
+</div>
+</div>
+
+<script>
+const S = { tab:'read', mem:true, lrc:true, readLayer:'clear' };
+
+/* ================= ĐỌC ================= */
+function screenRead(){
+  const memOn = S.mem;
+  const u = (cls) => memOn ? cls : '';
+  return `
+  <div class="doc-h"><b>Đọc</b><span>·</span><span>The Teacher and the Door</span><span class="pct">${memOn?'17 từ đang ôn':'chế độ đọc trơn'}</span></div>
+
+  <div class="toolrow">
+    <button class="tool ${memOn?'on':''}" onclick="toggleMem()">◉ Quãng nhớ</button>
+    <button class="tool">Loại từ</button>
+    <button class="tool">CEFR</button>
+    <button class="tool">Độ khó</button>
+    <button class="tool moved" title="chuyển sang tab Hiểu">◇ Ngữ pháp</button>
+    <button class="tool">Aa</button>
+  </div>
+
+  <div class="reading">
+    The <span class="w ${u('u1')}">teacher</span> <span class="w ${u('u1')}">opened</span> the
+    <span class="w ${u('u3')}">door</span> to the <span class="w ${u('u2')}">library</span> and
+    <span class="w ${u('u3')}">said</span> nothing for a <span class="w ${u('u1')}">long</span>
+    <span class="w ${u('u2')}">moment</span>. Then the <span class="w ${u('u3')}">rain</span>
+    began to <span class="w ${u('u2')}">speak</span> against the <span class="w ${u('u1')}">roof</span>,
+    and every <span class="w ${u('u1')}">word</span> in the <span class="w ${u('u2')}">room</span>
+    became <span class="w ${u('u1')}">quiet</span>… <span class="w sel">door</span>
+  </div>
+
+  <div class="transblock ${S.readLayer==='hidden'?'hiddenbox':''}">
+    <div class="lb">lớp phụ · bản dịch · một cụm duy nhất</div>
+    <div class="tline ${S.readLayer==='blurred'?'blurred':''}">Người thầy mở cánh cửa bước vào thư viện và không nói gì trong một khoảng lâu. Rồi mưa bắt đầu nói trên mái nhà, và mọi từ trong phòng trở nên im.</div>
+  </div>
+
+  <div class="seg3">
+    <button class="${S.readLayer==='clear'?'on':''}" onclick="setReadLayer('clear')">rõ</button>
+    <button class="${S.readLayer==='blurred'?'on':''}" onclick="setReadLayer('blurred')">mờ</button>
+    <button class="${S.readLayer==='hidden'?'on':''}" onclick="setReadLayer('hidden')">ẩn</button>
+  </div>
+  <div class="merge">
+    <span>trước:</span><s>Đọc song ngữ</s><s>Luyện nghe</s>
+    <span>→ nay:</span><b>một cụm ba nấc</b>
+    <span style="width:100%;color:#5F6E82">cột · trộn 80/20 vẫn ở sheet “Bố cục” — trục khác, hiếm dùng</span>
+  </div>
+
+  ${memOn ? `
+  <div class="legend">
+    <span><i style="background:var(--remember)"></i>vững · ≥ 70%</span>
+    <span><i style="background:var(--gold)"></i>đang phai · 40–70%</span>
+    <span><i style="background:var(--rose)"></i>sắp quên · &lt; 40%</span>
+  </div>
+  <div class="hintline">không có con số nào trên chữ — số hiện khi chạm.</div>` : `
+  <div class="hintline">chữ trơn — đúng trạng thái hiện nay của tab Đọc.</div>`}
+
+  <div class="pop">
+    <div class="pw"><b>door</b><span>/dɔːr/ · n · A2 · 3 nguồn</span></div>
+    <div class="mean">cửa · cổng · ngưỡng vào</div>
+    <div class="ret">nhớ 38% · quên sau ~2 ngày</div>
+    <div class="bar"><i style="width:38%"></i></div>
+    <div class="skills">
+      <div class="sk"><span>Hiểu</span><span class="b"><i style="width:74%;background:var(--gold)"></i></span><span>74%</span></div>
+      <div class="sk"><span>Nghe</span><span class="b"><i style="width:61%;background:var(--gold)"></i></span><span>61%</span></div>
+      <div class="sk"><span>Đọc</span><span class="b"><i style="width:38%;background:var(--rose)"></i></span><span>38%</span></div>
+    </div>
+    <div class="dom">3 chiều kỹ năng tách riêng — SM-2 riêng cho hiểu · nghe · đọc</div>
+    <div class="act"><span>▶ Nghe đoạn này</span><span>▤ Dịch</span><span>◇ Ngữ pháp → Hiểu</span></div>
+  </div>`;
+}
+
+/* ================= NGHE ================= */
+const LINES = [
+  {t:'The teacher opened the door', tr:'Người thầy mở cánh cửa', s:'clear', cur:false},
+  {t:'to the library and said nothing', tr:'bước vào thư viện và không nói gì', s:'clear', cur:true},
+  {t:'for a long moment.', tr:'trong một khoảng lâu.', s:'clear', cur:false},
+  {t:'Then the rain began to speak', tr:'Rồi mưa bắt đầu nói', s:'clear', cur:false},
+  {t:'against the roof,', tr:'trên mái nhà,', s:'clear', cur:false},
+];
+
+function screenListen(){
+  const has = S.lrc;
+  const lyr = LINES.map(l=>{
+    let cls = 'ln' + (l.cur ? ' cur' : '');
+    if(S.vis==='blurred') cls += ' blurred';
+    if(S.vis==='hidden') cls += ' hidden';
+    return `<div class="${cls}" onclick="seekLine()">
+      <span class="txt">${l.t}</span>
+      <span class="tr">${l.tr}</span>
+    </div>`;
+  }).join('');
+
+  const v = S.vis || 'clear';
+  return `
+  <div class="doc-h"><b style="color:var(--listen)">Nghe</b><span>·</span><span>Dharma talk · buổi 42</span><span class="pct" style="color:var(--listen)">42:07</span></div>
+
+  <div class="audio">
+    <div class="t">Lắng nghe như dòng nước</div>
+    <div class="s">Thầy Minh Niệm · 42 phút · tiếng Anh + phụ đề</div>
+    <div class="wave">${Array.from({length:44},(_,i)=>`<i class="${i<19?'p':''}" style="height:${6+Math.abs(Math.sin(i*0.9))*30}px"></i>`).join('')}</div>
+    <div class="time"><span>12:04</span><span>-30:03</span></div>
+    <div class="ctrl"><span>⏮</span><span>−15</span><span class="play">▶</span><span>+30</span><span>☰</span></div>
+  </div>
+
+  ${has ? `<div class="vistog">
+    <span style="margin-right:2px">chữ:</span>
+    <button class="${v==='clear'?'on':''}" onclick="setVis('clear')">rõ</button>
+    <button class="${v==='blurred'?'on':''}" onclick="setVis('blurred')">mờ</button>
+    <button class="${v==='hidden'?'on':''}" onclick="setVis('hidden')">ẩn</button>
+  </div>` : ''}
+
+  ${has ? `
+  <div class="lyr">${lyr}</div>
+  <div class="lrcnote"><b>Đề xuất:</b> ba nút rõ · mờ · ẩn nằm <b>ngay đây</b>, một chạm.
+  Hiện nay chúng nằm sau icon “Tuỳ chỉnh” (2 chạm) và mang tên Song ngữ · Luyện nghe · Chép chính tả.<br>
+  <b>Lời khớp thời gian.</b> Chạm dòng nào → nhảy đúng thời điểm đó.
+  Dòng đang phát chạy nền tím. Khi “mờ” hoặc “ẩn”, chạm dòng vẫn nhảy được — <b>tai dẫn, mắt theo sau</b>.</div>` : `
+  <div class="lrcnote" style="border-left-color:var(--rose)"><b style="color:var(--rose)">Chưa có lời.</b>
+  Bấm “Tạo lời” để sinh lời từ file âm thanh. Đây là tình trạng hiện nay — nghe mà không có chữ để đối chiếu.</div>`}
+  `;
+}
+
+/* ================= HIỂU ================= */
+const QS = [
+  {k:'LÀ GÌ', ico:'◈', body:`<b>“door”</b> — danh từ đếm được, /dɔːr/. Trong câu này là <b>vật thể thật</b>, không phải ẩn dụ… <span class="hl">trừ khi</span> xét cả đoạn: “ngưỡng vào thư viện” + “im lặng” gợi một nghĩa thứ hai.`, tip:'câu hỏi này thường chỉ cần một câu trả lời — đừng biến nó thành bài giảng.'},
+  {k:'NGHĨA GÌ', ico:'◇', body:`Nghĩa đen: <b>cửa</b>. Nghĩa trong đoạn: <b>cổng vào của tri thức</b> — cánh cửa mở ra nhưng người thầy không nói gì, để người học tự bước.`, tip:'“nghĩa gì” khác “là gì” ở chỗ <b>phải bám ngữ cảnh</b>, không tra từ điển là xong.'},
+  {k:'DÙNG SAO', ico:'▱', body:`So sánh: <b>“open the door <em>to</em> something”</b> — cụm cố định dùng cho cả nghĩa đen và nghĩa bóng. Ví dụ: “This book opened the door to a new way of thinking.”`, tip:'một câu ví dụ tự viết > mười ví dụ có sẵn.'},
+  {k:'NHỚ BẰNG GÌ', ico:'◉', body:`Neo: <b>hình ảnh người thầy đứng im ở ngưỡng cửa</b> + âm /dɔːr/ ngắn. Câu 4 <b>buộc phải làm</b> — ba câu trên có thể hiểu bằng cách đọc tiếp, câu này thì không.`, tip:'trả lời xong câu 4 → tự động thành thẻ ôn. Không có thẻ thì đây chưa phải “hiểu”, mới là “đã đọc”.'},
+];
+
+function screenUnder(){
+  const q = S.q ?? 0;
+  const cur = QS[q];
+  return `
+  <div class="doc-h"><b style="color:var(--under)">Hiểu</b><span>·</span><span>đoạn đang mở</span><span class="pct" style="color:var(--under)">2/4 đã trả lời</span></div>
+
+  <div class="ctx">
+    <div class="k">đang hỏi về</div>
+    <b>“The teacher opened the door to the library…”</b>
+    <div class="caret">◀ ▶ đổi câu · lấy từ tab Đọc hoặc Nghe — cùng một nội dung</div>
+  </div>
+
+  <div class="qtab">
+    ${QS.map((x,i)=>`<button class="${i===q?'on':''}" onclick="setQ(${i})"><b>${x.ico}</b>${x.k}</button>`).join('')}
+  </div>
+
+  <div class="ans">${cur.body}<span class="tip">${cur.tip}</span></div>
+
+  <div class="chips">
+    <span>↳ cấu trúc câu này là gì?</span>
+    <span>↳ ví dụ khác</span>
+    <span>↳ vì sao dùng “to” ?</span>
+  </div>
+
+  <div class="chat">
+    <input id="ask" placeholder="hỏi AI về đoạn này…" onkeydown="if(event.key==='Enter')toastAsk()">
+    <button onclick="toastAsk()">➤</button>
+  </div>
+
+  <div class="priv"><b>🔒</b><span>Chỉ gửi <b>văn bản</b> của câu này + 2 dòng quanh nó. Không gửi âm thanh, không gửi lịch sử học. Bấm gửi là thấy nguyên văn trước.</span></div>
+
+  <div class="lrcnote" style="margin-top:10px"><b>Ngữ pháp sống ở đây.</b>
+  Trước đây nó nằm sau một nút ẩn trong tab Đọc — năng lực có mà không ai tới.
+  Nay nó là một trong bốn câu, và nó cũng là chỗ AI có thể trả lời ngay.</div>`;
+}
+
+/* ================= PAINT ================= */
+function pickTab(k){
+  S.tab = k;
+  S.q = 0;
+  document.querySelectorAll('.pk').forEach(el=>el.dataset.on = (el.dataset.k===k)?'1':'0');
+  document.querySelectorAll('#tabbar div').forEach(el=>el.classList.toggle('on', el.dataset.t===k));
+  paint();
+}
+function toggleMem(){ S.mem=!S.mem; document.getElementById('mem').checked=S.mem; paint(); }
+function setVis(v){ S.vis=v; paint(); }
+function setReadLayer(v){ S.readLayer=v; paint(); }
+function setQ(i){ S.q=i; paint(); }
+function seekLine(){ S.vis = S.vis==='clear' ? 'blurred' : 'clear'; paint(); }
+function toastAsk(){ const el=document.getElementById('ask'); if(el){ el.value=''; el.placeholder='(bản mẫu — AI không chạy ở đây)'; } }
+
+const PTEXT = {
+  read: {
+    t:'Đang xem: tab Đọc',
+    b:'Đọc là tab <b>nhiều thứ nhất</b> — và đó là lý do nó là tab <b>ít người hoàn thành nhất</b>. Nhưng phần lớn thứ trong đây không cần chuyển đi: chúng thuộc về <b>từ</b>, và đúng chỗ của một cái bảng nhỏ khi chạm. Chỉ có hai thứ đang sai chỗ: <em>quãng nhớ</em> (không được vẽ) và <em>ngữ pháp</em> (ẩn sau một nút).',
+    v:[['Quãng nhớ <code>memory_item.strength</code>','có sẵn, không vẽ','have'],
+       ['3 chiều kỹ năng <code>SkillReviewData</code>','có, hiện trong popup','have'],
+       ['3 kiểu hiển thị <code>fill·textOnly·underline</code>','có sẵn','have'],
+       ['Chặn xếp chồng tín hiệu','<code>:671</code> đã chặn','have'],
+       ['Che <b>bản dịch</b> (rõ/mờ/ẩn)','có — nhưng giấu ở long-press','half'],
+       ['Che <b>chữ gốc</b>','<b>không có, và đúng là không nên có</b>','have'],
+       ['Ngữ pháp trong Đọc','ẩn sau nút — <b>chuyển Hiểu</b>','no']],
+    c:'ok', ct:'<b>Đọc đã có "che"</b> — nhưng che <b>bản dịch</b>, không che chữ gốc. Đó là <b>lớp phụ của chính nó</b>. Đúng nguyên tắc; chỉ cần nâng long-press lên một chạm.'
+  },
+  listen: {
+    t:'Đang xem: tab Nghe',
+    b:'Nghe là tab <b>đúng nhất</b> trong ba tab — một cửa, một việc. Nhưng nó thiếu đúng thứ mà bạn vừa nói: <b>che chữ</b>. Và cái đó đã có sẵn trong code, chỉ chưa có nút.',
+    v:[['Karaoke <code>KaraokeTranscriptView</code>','chạy theo dòng + từ','have'],
+       ['Chạm dòng để nhảy','<code>onLineTap</code> có sẵn','have'],
+       ['Ba mức chữ + 3 preset','có, sau icon “Tuỳ chỉnh”','half'],
+       ['Dịch song song dưới dòng','có sẵn','have'],
+       ['Tạo lời (LRC) từ file âm','có — Whisper + sherpa offline','have']],
+    c:'ok', ct:'<b>Thêm một nút:</b> xoay <code>clear → blurred → hidden</code>. Rẻ nhất trong cả bốn việc — không có lý do để trì hoãn.'
+  },
+  under: {
+    t:'Đang xem: tab Hiểu',
+    b:'Hiểu đúng như bạn chốt: <b>bốn câu hỏi + một người để hỏi</b>. Và code đã tự viết đúng nguyên tắc đó — <em>“AI là action, không phải mode thứ ba”</em>. Việc còn lại là làm bốn câu hỏi <b>thành bốn nút</b> thay vì một danh sách cuộn.',
+    v:[['Bốn câu hỏi','có, dạng danh sách','half'],
+       ['AI coach <code>showUnderstandAiCoachSheet</code>','có sẵn, đủ rào chắn','have'],
+       ['Nguyên văn trước khi gửi','<code>_ContextPreviewCard</code>','have'],
+       ['Ngữ pháp nổi bật','đang ẩn ở Đọc','no'],
+       ['Trả lời AI → thẻ ôn','<b>chưa có</b> — cần bắc cầu','no']],
+    c:'ok', ct:'<b>Cần chuyển:</b> ngữ pháp từ Đọc sang đây. <b>Cần thêm:</b> kết quả câu 4 rơi vào phiên ôn — nếu không, Hiểu là tạo nhiệt.'
+  }
+};
+
+function paint(){
+  const b = document.getElementById('body');
+  b.scrollTop = 0;
+  if(S.tab==='read')   b.innerHTML = screenRead();
+  if(S.tab==='listen') b.innerHTML = screenListen();
+  if(S.tab==='under')  b.innerHTML = screenUnder();
+
+  const p = PTEXT[S.tab];
+  document.getElementById('pT').textContent = p.t;
+  document.getElementById('pB').innerHTML = p.b;
+  document.getElementById('pV').innerHTML = p.v.map(([n,tag,cls])=>
+    `<div class="vrow"><span>${n}</span><span class="tag ${cls}">${tag}</span></div>`).join('');
+  const c = document.getElementById('pC');
+  c.className = 'verdict ' + p.c;
+  c.innerHTML = p.ct;
+}
+
+pickTab('read');
+</script>
+</body>
+</html>

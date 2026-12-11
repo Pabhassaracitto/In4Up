@@ -42,7 +42,15 @@ NHAN_TIN_CAY = "nam-cham:owner-duyet"
 
 # File sinh tự động: cổng khác đã canh (bản sao agent-kit phải khớp bản thật).
 # Nếu vẫn chặn ở đây thì một lần tái sinh là một lần cần owner duyệt — phiền vô ích.
-MIEN = ["lib/core/language/generated_*.dart"]
+MIEN = [
+    "lib/core/language/generated_*.dart",
+    # SCRIPT CHẨN ĐOÁN của tài liệu — chỉ ĐỌC, không nằm trong đường thi hành.
+    # Vì sao miễn: luật `CAM|tool/*.py` tồn tại để "sửa được là vô hiệu hoá cổng".
+    # Một script chỉ-đọc không có gì để vô hiệu hoá — nhưng nó VẪN chịu luật
+    # `CAM|docs/project/KANBAN.md` (nó chỉ được đọc KANBAN, không ghi).
+    # Thêm 2026-12-11 cùng `tool/qa_phan_loai.py` (D26 ④).
+    "tool/qa_phan_loai.py",
+]
 
 RED = "ĐỎ"
 WARN = "VÀNG"

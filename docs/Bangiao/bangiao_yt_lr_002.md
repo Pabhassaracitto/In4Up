@@ -1,7 +1,7 @@
 # Bàn giao YT-LR-002 — Chế độ YouTube: bộ tính năng học kiểu Language Reactor
 
 **Ngày:** 2026-10-19 · **Branch:** `arena/9498c207-in4up` · **Commit:** `75601e0`
-**Epic Linear:** [IN4-85](https://linear.app/in4up/issue/IN4-85/yt-lr-002-che-djo-youtube-bo-tinh-nang-hoc-kieu-language-reactor-phu)
+**Epic Linear:** `IN4-85`
 **Trạng thái:** lõi code xong → **In Review**, chờ nghiệm thu máy thật.
 
 ---
@@ -122,10 +122,10 @@ không server `yt-dlp` · không thêm package · không gọi mạng.
 
 | Issue | Tên |
 | --- | --- |
-| [IN4-89](https://linear.app/in4up/issue/IN4-89) | Preset Quick-Switch — nhấn giữ Play hiện radial menu |
-| [IN4-90](https://linear.app/in4up/issue/IN4-90) | Nối từ đã lưu vào Vườn Trí Nhớ (Memory Garden) với SM-2 |
-| [IN4-91](https://linear.app/in4up/issue/IN4-91) | Shadowing theo câu + chấm điểm phát âm mức âm vị |
-| [IN4-92](https://linear.app/in4up/issue/IN4-92) | Luồng lưu từ 2 cấp (1 chạm + inline mini-form) |
+| `IN4-89` | Preset Quick-Switch — nhấn giữ Play hiện radial menu |
+| `IN4-90` | Nối từ đã lưu vào Vườn Trí Nhớ (Memory Garden) với SM-2 |
+| `IN4-91` | Shadowing theo câu + chấm điểm phát âm mức âm vị |
+| `IN4-92` | Luồng lưu từ 2 cấp (1 chạm + inline mini-form) |
 
 ---
 

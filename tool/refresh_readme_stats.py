@@ -70,11 +70,18 @@ def measure():
             kanban_rows += 1
             cells = [x.strip() for x in l.split("|")[1:-1]]
             st = cells[2] if len(cells) >= 3 else ""
-            for e, name in [("✅", "done"), ("🔨", "doing"), ("🔄", "doing"),
-                            ("📋", "proposed"), ("🚫", "blocked")]:
-                if e in st:
-                    kanban_status[name] += 1
-                    break
+            # Marker QUYẾT ĐỊNH = marker xuất hiện SỚM NHẤT trong ô (đúng nghĩa
+            # "emoji đầu tiên"). Phải khớp y hệt tool/kanban_index.py:classify.
+            best, best_pos = None, None
+            for e, name in [("⏳", "waiting"), ("✅", "done"), ("🔨", "doing"),
+                            ("🔄", "doing"), ("📋", "proposed"), ("🚫", "blocked")]:
+                pos = st.find(e)
+                if pos < 0:
+                    continue
+                if best_pos is None or pos < best_pos:
+                    best, best_pos = name, pos
+            if best is not None:
+                kanban_status[best] += 1
     except StopIteration:
         pass
 
@@ -112,6 +119,7 @@ def check(s, text, label):
         "kanban rows": f"**{s['kanban_rows']}** rows",
         "kanban done": f"**{k.get('done', 0)}** done",
         "kanban in flight": f"**{k.get('doing', 0)}** in flight",
+        "kanban waiting": f"**{k.get('waiting', 0)}** awaiting QA",
         "kanban proposed": f"**{k.get('proposed', 0)}** proposed",
         "kanban blocked": f"**{k.get('blocked', 0)}** blocked",
         "lib files": f"**{s['lib_files']}** Dart files",

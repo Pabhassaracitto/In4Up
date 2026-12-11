@@ -32,6 +32,10 @@ KANBAN_GIA = """## Tổng quan
 | READ-COLOR-004 | việc có người làm | 🔨 doing | `arena/abc-in4up` |
 | READ-HORIZ-001 | việc xong rồi | ✅ done | — |
 | TTS-001-VOICE-FOLDER | việc nghẽn | 🚫 blocked | — |
+| READ-RESUME-002 | đã land, chờ máy thật | ⏳ **đã land 251e `79d6ab64`** — còn chờ nghiệm thu máy thật | — |
+| READ-BG-001 | đã land + có lịch sử proposed | ⏳ **đã land 251e `ab12cd`** — còn chờ máy thật · trước: 📋 proposed | — |
+| READ-MO-005 | trạng thái lạ, mô tả có chữ proposed | 🟡 chờ duyệt | — |
+| READ-RO-006 | mở lại | 🔄 reopened | — |
 """
 
 
@@ -65,6 +69,32 @@ case(
 case(
     "mã đã ✅ xong ⇒ ĐỎ",
     thu(f"> CẤP VIỆC: `READ-HORIZ-001` → `{NHANH}`"),
+    True,
+)
+# ⏳ = đã land code, chỉ còn chờ nghiệm thu máy thật. Nhận việc này = làm trùng.
+# Ô trạng thái của nhóm này hay ghi kèm lịch sử "... · trước: 📋 proposed", nên
+# nếu cổng không hiểu ⏳ thì nó sẽ rơi xuống 📋 và CHO NHẬN — đúng lỗi đã gặp.
+case(
+    "mã đã land, chỉ còn ⏳ chờ máy thật ⇒ ĐỎ (không được nhận trùng)",
+    thu(f"> CẤP VIỆC: `READ-RESUME-002` → `{NHANH}`"),
+    True,
+)
+case(
+    "mã ⏳ nhưng ô trạng thái có kèm lịch sử 'trước: 📋 proposed' ⇒ vẫn ĐỎ",
+    thu(f"> CẤP VIỆC: `READ-BG-001` → `{NHANH}`"),
+    True,
+)
+# Hai lần hỏng CÙNG MỘT GỐC (HUB bắt liên tiếp): cổng suy trạng thái từ CỘT KHÁC
+# khi cột Trạng thái không đọc được. Nguyên tắc: không đoán — không đọc được thì
+# KHÔNG cho nhận, vì để owner đọc lại một thẻ rẻ hơn hai agent làm trùng.
+case(
+    "ô trạng thái LẠ + cột Việc chứa chữ 'proposed' ⇒ KHÔNG được suy ra proposed ⇒ ĐỎ",
+    thu(f"> CẤP VIỆC: `READ-MO-005` → `{NHANH}`"),
+    True,
+)
+case(
+    "mã 🔄 reopened (đã xong nhưng mở lại, chưa chắc còn nhận) ⇒ ĐỎ",
+    thu(f"> CẤP VIỆC: `READ-RO-006` → `{NHANH}`"),
     True,
 )
 case(

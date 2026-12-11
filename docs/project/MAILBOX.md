@@ -69,6 +69,7 @@
 
 | Thư | Mã việc | Nội dung | Trạng thái |
 |---|---|---|---|
+| THU-10 | `READ-BG-001` | [Nền đọc kế thừa Tipiṭaka — xem thư](../Bangiao/THU-10-READ-BG-001.md) | 📬 CHỜ NHẬN |
 | THU-01 | `HUB-THU-001` | Nhận SKILL-001-MAILBOX từ MicroView, dựng 2 hòm thư | ✅ ĐÃ XONG (2026-12-10) |
 
 ## HÀNG ĐỢI VIỆC — giao cho thợ (agent đọc mục này để nhận)

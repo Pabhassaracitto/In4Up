@@ -31,7 +31,7 @@ adb logcat | grep -iE "in4up|screentranslate|MediaProjection|ActivityTaskManager
 ## 3. Checklist từng card
 
 ### XLAT-SCR-002 (core)
-- [ ] Tiêu chí #1–#7 trong `PROMPT_AGENT_DICH_MAN_HINH.md` đều xanh trên Android 12/13/14.
+- [ ] Tiêu chí #1–#7 trong `docs/prompts/PROMPT_AGENT_DICH_MAN_HINH.md` đều xanh trên Android 12/13/14.
 - [ ] Dùng đúng engine đang chọn trong Cài đặt; lặp lại cùng màn hình KHÔNG tốn thêm request (cache — xem `[in4up-xlat]`/`cacheHits`).
 
 ### XLAT-SCR-003 (consent)

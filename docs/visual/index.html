@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Bộ tài liệu trực quan — g = η · λ · n · ln(γ)</title>
+<style>
+  :root{
+    --bg:#070A11; --card:#111826; --card2:#161F2E; --line:#232D3D; --line2:#2E3A4D;
+    --ink:#F5F1E8; --muted:#98A7BD; --dim:#69788E;
+    --jade:#4FD0B4; --gold:#EFC55C; --rose:#F09A9A;
+    --read:#419DE2; --listen:#A886E1; --under:#C38D17; --remember:#4BA964;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 620px at 18% -10%,#101E29 0%,var(--bg) 58%);
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;
+    line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:30px 22px 70px}
+  header{padding-bottom:15px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .brand b{font-size:22px;letter-spacing:-.02em}
+  .brand span{color:var(--jade);font-weight:700}
+  .brand small{color:var(--dim);font-size:12.5px}
+  h1{font-size:27px;letter-spacing:-.02em;margin:20px 0 6px}
+  h1 em{font-style:normal;color:var(--gold)}
+  .lede{color:var(--muted);font-size:14px;max-width:760px;margin:0}
+  .lede b{color:var(--ink)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:26px}
+  a.card{display:block;text-decoration:none;color:inherit;background:linear-gradient(165deg,#121924,#0D131D);
+    border:1px solid var(--line);border-left:3px solid var(--line);border-radius:16px;padding:17px 19px;
+    transition:.16s}
+  a.card:hover{background:var(--card2);border-color:var(--line2);transform:translateY(-1px)}
+  a.card .kick{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:750;color:var(--dim)}
+  a.card b{display:block;font-size:16.5px;margin-top:3px;letter-spacing:-.01em}
+  a.card p{font-size:12.5px;color:var(--muted);margin:6px 0 0;line-height:1.55}
+  a.card code{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--dim);display:block;margin-top:8px}
+  a.card .tag{display:inline-block;font-size:9px;font-weight:750;border-radius:20px;padding:1.5px 8px;margin-top:9px}
+
+  a.c-read{border-left-color:var(--read)} a.c-read .kick{color:var(--read)}
+  a.c-listen{border-left-color:var(--listen)} a.c-listen .kick{color:var(--listen)}
+  a.c-under{border-left-color:var(--under)} a.c-under .kick{color:var(--under)}
+  a.c-remember{border-left-color:var(--remember)} a.c-remember .kick{color:var(--remember)}
+  a.c-gold{border-left-color:var(--gold)} a.c-gold .kick{color:var(--gold)}
+  a.c-rose{border-left-color:var(--rose)} a.c-rose .kick{color:var(--rose)}
+  a.c-jade{border-left-color:var(--jade)} a.c-jade .kick{color:var(--jade)}
+
+  .tag.ok{background:rgba(79,208,180,.14);color:var(--jade)}
+  .tag.old{background:rgba(240,154,154,.13);color:var(--rose)}
+
+  .note{margin-top:28px;padding:14px 16px;border-radius:13px;background:#0C121B;border:1px dashed #26313F;
+    font-size:12.5px;color:var(--muted);line-height:1.65}
+  .note b{color:var(--ink)}
+  .note code{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--gold)}
+  .foot{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="brand">
+    <b>In4Up</b><span>·</span><small>bộ tài liệu trực quan &nbsp;|&nbsp; g = η · λ · n · ln(γ)</small>
+    <span id="build" style="margin-left:auto;font-size:11px;color:#4FD0B4;border:1px solid #234A44;border-radius:20px;padding:3px 10px;font-variant-numeric:tabular-nums">bản dựng: …</span>
+  </div>
+</header>
+
+<h1>Ba bản mẫu, <em>một bộ não</em></h1>
+<p class="lede">Tài liệu chiến lược thì đọc trong repo. Còn đây là <b>bản bấm thử</b> — mỗi trang chứng minh một câu hỏi đã có đáp án.
+Bản nào cũng là <b>đề xuất</b>: chưa có mã sản phẩm nào bị sửa.</p>
+
+<div class="grid">
+
+  <a class="card c-gold" href="./docs-map/index.html">
+    <div class="kick">tài liệu · trả lời "phân mảnh quá"</div>
+    <b>Bản đồ tài liệu — đọc từ đây</b>
+    <p>350 file, <b>36 file .md lạc trong <code>docs/</code></b>, và <b>23 số ADR bị dùng 2–3 lần</b> (dư 25 file) — đó là lý do không tra được. Ba loại tài liệu (sự thật · quyết định · vết) + kế hoạch phân loại.</p>
+    <code>docs/tai-lieu/BAN-DO.md</code>
+    <span class="tag ok">có chỉ mục ADR sinh tự động</span>
+  </a>
+
+  <a class="card c-jade" href="./test-auto/index.html">
+    <div class="kick">QA · trả lời "test thay tôi được không"</div>
+    <b>Test tự động thay QA máy thật — tới đâu</b>
+    <p>Đo: <b>106 widget test</b> + <b>470 test logic thuần</b> đã có, nhưng <b>0 golden test</b>. Nên <b>~65/104 card</b> tự động được, <b>39 card</b> phải có máy thật. Ước tính: 2 ngày code + 5 buổi 45 phút.</p>
+    <code>docs/strategy/TEST-TU-DONG.md</code>
+    <span class="tag ok">có ước tính thời gian</span>
+  </a>
+
+  <a class="card c-listen" href="./tracker/index.html">
+    <div class="kick">quản lý việc · Linear hay Notion hay GitHub</div>
+    <b>Một sự thật, một chỗ</b>
+    <p>ADR-0087 đã chốt từ 2026-08: <b>GitHub Issues là cửa vào, KANBAN.md là sổ cái</b>. Đo hôm nay: <b>1 issue mở</b> / 319 card, và <b>52 link Linear chết</b>. Vì sao Notion không nên làm sổ cái.</p>
+    <code>docs/strategy/QUAN-LY-VIEC.md</code>
+    <span class="tag ok">đã có quyết định từ trước</span>
+  </a>
+
+  <a class="card c-gold" href="./planning/index.html">
+    <div class="kick">chiến lược · đọc trước khi làm tiếp</div>
+    <b>Quy hoạch phát triển — sau 1.40.0</b>
+    <p>Quét toàn repo: <b>476 069 dòng</b>, 68 màn hình, 126 ADR, <b>101 card chờ QA</b>. Phát hiện: <b>89 % việc "đang làm" thật ra là "đang chờ"</b>. Năm luật + ba chặng để đóng trước khi mở.</p>
+    <code>docs/strategy/QUY-HOACH.md</code>
+    <span class="tag ok">có số liệu tái lập được</span>
+  </a>
+
+  <a class="card c-gold" href="./plan/index.html">
+    <div class="kick">từ vựng · đọc trước mọi thứ</div>
+    <b>Mặt bằng: pha · cửa · đường · nền</b>
+    <p>Bốn phòng, không hành lang. Sơ đồ ngôi nhà + <b>máy phân loại 6 nhánh</b> để bạn tự phán “thứ này có xứng một nút không”, 13 thẻ tự kiểm, và bảng <b>nơi nào không cần thanh dưới</b>.</p>
+    <code>docs/visual/plan/</code>
+    <span class="tag ok">bấm được · tự quyết được</span>
+  </a>
+
+  <a class="card c-rose" href="./use/index.html">
+    <div class="kick">mới · trả lời "có nên thêm tab Dùng"</div>
+    <b>Bếp của bạn đúng — nhưng tủ lạnh đang tên là nhà bếp</b>
+    <p>Mua · nấu · trữ · <b>ăn</b>: ẩn dụ chính xác hơn 4 tab. Nhưng đầu ra <b>đã có</b> (shadowing chấm điểm, viết, đọc lên) — chỉ chưa nối vào lịch ôn. Ba phương án, kèm phát hiện: <b>Thư viện chung 8/8 card xong mà cửa vào đang nằm ở Home sắp bỏ</b>.</p>
+    <code>docs/visual/use/</code>
+    <span class="tag ok">thẳng thắn · có kiểm code</span>
+  </a>
+
+  <a class="card c-remember" href="./mirror/index.html">
+    <div class="kick">mới · trả lời "gương đi đâu"</div>
+    <b>Không có Home thì gương treo ở Nhớ</b>
+    <p>Chín khối của Home không cùng bản chất: bốn là <b>cửa</b>, ba là <b>lớp nền</b>. Gương (λ·n·γ·η) tan vào <b>quạt gấp đầu Nhớ</b> — kèm bản mẫu bấm thử so sánh Home cũ với Nhớ mới.</p>
+    <code>docs/visual/mirror/</code>
+    <span class="tag ok">bấm được · có câu hỏi chờ bạn chốt tên tab</span>
+  </a>
+
+  <a class="card c-read" href="./prototype/shell/index.html">
+    <div class="kick">mới nhất · đọc trước</div>
+    <b>Shell 4 tab + một cửa ⚙</b>
+    <p>Đọc · Nghe · Hiểu · Nhớ dưới đáy. Bốn công cụ cũ của Home (tìm kiếm · model · đăng nhập · cài đặt) gom vào <b>một cửa</b> trên appbar. “Tiếp tục học” về dải <b>đang dở</b> ở đầu tab.</p>
+    <code>docs/visual/prototype/shell/</code>
+    <span class="tag ok">đúng hướng · bấm được 4 màn</span>
+  </a>
+
+  <a class="card c-listen" href="./prototype/tabs/index.html">
+    <div class="kick">tái điều phối 3 tab</div>
+    <b>Đọc · Nghe · Hiểu — mỗi tab một việc</b>
+    <p>Quãng nhớ vẽ bằng <b>gạch chân</b> trên chữ Đọc (không đổi nền shell). Che bản dịch gộp thành <b>3 nấc</b>. Nghe có chữ khớp thời gian + che chữ. Hiểu = 4 câu hỏi + một ô trao đổi AI.</p>
+    <code>docs/visual/prototype/tabs/</code>
+    <span class="tag ok">có công tắc để thử từng thay đổi</span>
+  </a>
+
+  <a class="card c-gold" href="./nobel-g/slides/deck.html">
+    <div class="kick">15 slide · bấm ← →</div>
+    <b>Bộ slide chiến lược</b>
+    <p>Công thức, ba tầng, đo η, 8 chánh đạo, quạt gấp, chánh mạng, an toàn dữ liệu, tái điều phối. Dùng để trình bày hoặc gửi nhận xét.</p>
+    <code>docs/visual/nobel-g/slides/deck.html</code>
+    <span class="tag ok">15 trang · có bản PDF</span>
+  </a>
+
+  <a class="card c-under" href="./nobel-g/index.html">
+    <div class="kick">bản dài · cuộn một mạch</div>
+    <b>Sơ đồ chuyển hoá</b>
+    <p>Toàn bộ lập luận dạng trang dài: nghịch lý, điện trở, dashboard gương soi, lộ trình gieo trồng.</p>
+    <code>docs/visual/nobel-g/index.html</code>
+    <span class="tag ok">đọc liền</span>
+  </a>
+
+  <a class="card c-rose" href="./prototype/index.html">
+    <div class="kick">giữ lại làm ví dụ</div>
+    <b>Bản “3 pha” — cái sai</b>
+    <p>Trang này vẽ <b>IN · 4 · UP thành một thanh điều hướng thứ hai</b>, khiến mỗi màn hình có hai thanh. Giữ lại để nhớ vì sao <b>pha là nhãn, không phải cửa</b>.</p>
+    <code>docs/visual/prototype/index.html</code>
+    <span class="tag old">đừng triển khai theo</span>
+  </a>
+
+</div>
+
+<div class="note">
+  <b>Vì sao gộp về một server:</b> ba bản mẫu trước đây mỗi cái một cổng, nên gốc cổng 8090 lại là trang <em>sai</em>.
+  Nay một server phục vụ cả cây <code>docs/visual/</code> — mọi link tương đối vẫn đúng, và gốc là trang này.
+  <br><b>Đọc bản chữ:</b> <code>docs/strategy/NOBEL-G-FORMULA.md</code> (§15 · §15b · §20) và <code>docs/adr/0101-…md</code> (D1–D19).
+</div>
+
+<div class="foot">
+  <b>Không có mã sản phẩm nào bị sửa</b> từ bất kỳ trang nào trong bộ này. Mọi tên class/enum đều đọc từ repo thật:
+  <code>_PrimaryTab</code>, <code>tab_palette.dart</code>, <code>WordColorStyle.underline</code>, <code>SubtitleVisibility</code>,
+  <code>ContentId.audioFingerprint</code>, <code>memory_item.strength</code>, <code>UnderstandAiContext</code>.
+  <br><b>Trạng thái:</b> ADR-0101 đề xuất · các thẻ <code>NOBEL-*</code> đang ở <i>proposed</i> · chờ owner duyệt trước khi code.
+</div>
+</div>
+<script>
+  // Đọc dấu bản dựng do tool/preview_server.py bơm vào <head>.
+  // Nếu dòng này KHÔNG hiện số ⇒ bạn đang xem bản cũ bị cache.
+  (function () {
+    var m = document.querySelector('meta[name="in4up-preview-build"]');
+    var el = document.getElementById('build');
+    if (!el) return;
+    if (m && m.content) {
+      el.textContent = 'bản dựng: ' + m.content;
+    } else {
+      el.textContent = 'bản dựng: KHÔNG có (đang xem bản cache cũ)';
+      el.style.color = '#F09A9A';
+      el.style.borderColor = '#5A2A2A';
+    }
+  })();
+</script>
+</body>
+</html>

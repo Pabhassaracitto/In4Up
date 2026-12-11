@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Quản lý công việc</title>
+<style>
+:root{--bg:#070A11;--ink:#F5F1E8;--muted:#98A7BD;--dim:#69788E;--line:#232D3D;--line2:#2E3A4D;--jade:#4FD0B4;--gold:#EFC55C;--rose:#F09A9A}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 600px at 20% -8%,#101E29 0%,var(--bg) 58%);color:var(--ink);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:900px;margin:0 auto;padding:26px 22px 90px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.top b{font-size:19px}.top small{color:var(--dim);font-size:12.5px}
+.top a{margin-left:auto;font-size:12px;text-decoration:none;border:1px solid var(--line2);border-radius:20px;padding:5px 12px;color:var(--muted)}
+.top a:hover{border-color:var(--jade);color:var(--jade)}
+h1{font-size:30px;letter-spacing:-.03em;margin:26px 0 6px;line-height:1.22}
+h2{font-size:20px;letter-spacing:-.015em;margin:38px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;margin:26px 0 8px;color:var(--gold)}
+h4{font-size:14px;margin:18px 0 6px}
+p{font-size:14px;color:var(--muted);margin:10px 0}
+b{color:var(--ink)}
+i{color:#C6D2E0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--gold);background:#0C121B;padding:1px 5px;border-radius:4px}
+pre{background:#0A0F18;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;margin:14px 0}
+pre code{background:none;padding:0;color:#B9C7D6;font-size:11.5px;line-height:1.6}
+blockquote{margin:16px 0;padding:13px 16px;background:linear-gradient(165deg,#121924,#0C121B);border-left:3px solid var(--jade);border-radius:0 12px 12px 0;font-size:14px;color:var(--muted)}
+blockquote b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:12.5px}
+th{text-align:left;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);
+ padding:7px 10px;border-bottom:1px solid var(--line2);font-weight:750;background:#0C121B}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+td b{color:var(--ink)}
+tr:hover td{background:#0D131D}
+ul,ol{font-size:14px;color:var(--muted);padding-left:22px;margin:10px 0}
+li{margin:5px 0}
+li b{color:var(--ink)}
+</style></head><body><div class="wrap">
+<div class="top"><b>In4Up</b><small>2026-12-11</small>
+<a href="../index.html">← tất cả tài liệu</a></div>
+
+<div class="top"><b>In4Up</b><small>quy hoạch phát triển · 2026-12-11</small>
+<a href="../index.html">← tất cả tài liệu</a></div>
+<h1>Quản lý công việc — chọn cái nào, và vì sao <b>không</b> cần thêm công cụ</h1>
+<blockquote><b>Ngày:</b> 2026-12-11 · <b>Trạng thái:</b> đề xuất (dựa trên ADR-0087 đã chốt 2026-08-21)<br><b>Câu hỏi của owner:</b> <i>&quot;Trước check bên Linear rất tiện, nhưng nay nó hết cho mở thêm issue, nên đang xem quản lý qua Notion (kết nối Arena AI) hay GitHub.&quot;</i></blockquote>
+<hr>
+<h2>0. Trả lời ngắn</h2>
+<p><b>Đã quyết rồi — từ 2026-08-21, trong ADR-0087.</b> Và điều đó đúng, không cần đổi:</p>
+<blockquote><b>GitHub Issues là CỬA VÀO. <code>KANBAN.md</code> là SỔ CÁI.</b></blockquote>
+<table><thead><tr><th>Câu hỏi</th><th>Trả lời</th></tr></thead><tbody>
+<tr><td>Linear?</td><td><b>Chết vì quota</b> (250 issue/workspace, đã chạm trần 7 lần liên tiếp 2026-12-04→05). Chỉ còn để <b>đọc lịch sử</b></td></tr>
+<tr><td>Notion?</td><td><b>Không nên làm sổ cái.</b> Sẽ thành <b>bản sao thứ ba</b> của cùng một sự thật</td></tr>
+<tr><td>GitHub Issues?</td><td><b>Đúng</b> — và agent <b>đã có toàn quyền</b>: tạo/sửa/comment/label/đóng</td></tr>
+</tbody></table>
+<hr>
+<h2>1. Số đo hôm nay (2026-12-11)</h2>
+<table><thead><tr><th>Kiểm tra</th><th>Kết quả</th></tr></thead><tbody>
+<tr><td>Token agent trên GitHub</td><td>✅ <b>Pabhassaracitto</b>, quyền đầy đủ</td></tr>
+<tr><td>Issues bật trên repo</td><td>✅ <code>hasIssuesEnabled: true</code></td></tr>
+<tr><td>Issue đang mở</td><td><b>1</b> (<code>#354</code>)</td></tr>
+<tr><td>Issue đã đóng</td><td><b>11</b></td></tr>
+<tr><td>Link Linear còn sót trong KANBAN</td><td><b>52</b> (41 issue duy nhất) — <b>link chết</b>: <code>linear.app/in4up/issue/IN4-17</code>…</td></tr>
+</tbody></table>
+<blockquote><b>Nghĩa là:</b> cơ chế đã chạy, nhưng <b>rất ít dùng</b>. 319 card KANBAN đối lại <b>1</b> issue mở.</blockquote>
+<hr>
+<h2>2. Vì sao Notion không nên làm sổ cái — dù nó tiện</h2>
+<p>Notion tiện để <b>đọc</b> và <b>trình bày</b>. Nhưng nếu đặt nó làm sổ cái:</p>
+<table><thead><tr><th>Vấn đề</th><th>Hệ quả</th></tr></thead><tbody>
+<tr><td>Sự thật nằm ở <b>2 nơi</b> (Notion + KANBAN.md)</td><td>Chúng sẽ lệch. Đây <b>đúng là bệnh</b> đang có với Linear</td></tr>
+<tr><td><b>Không nằm trong git</b></td><td>Không có lịch sử commit, không <code>git blame</code>, không review được thay đổi trạng thái</td></tr>
+<tr><td><b>Không có cổng CI</b></td><td><code>kanban_index.py --check</code> và <code>refresh_readme_stats.py --check</code> chỉ đọc được file trong repo</td></tr>
+<tr><td>Agent đọc được KANBAN.md bằng <code>grep</code> trong 0,1 giây</td><td>Notion phải qua connector, chậm hơn, và <b>có thể mất kết nối</b></td></tr>
+</tbody></table>
+<blockquote><b>Nguyên tắc (ADR-0087):</b> một sự thật, một chỗ. Notion <b>được</b> dùng để <i>xem</i>, không được dùng để <i>là</i>.</blockquote>
+<hr>
+<h2>3. Ba tầng — mỗi tầng một công cụ, đừng trộn</h2>
+<pre><code>┌──────────────────────────────────────────────────────────┐
+│  TẦNG 1 — CỬA VÀO:  GitHub Issues                        │
+│  Nơi THẢ một ý / một lỗi / một yêu cầu, từ điện thoại    │
+│  Nhẹ, nhanh, có số #, có thể đóng                         │
+└───────────────────────┬──────────────────────────────────┘
+                        │  agent biến issue → card KANBAN
+                        ▼
+┌──────────────────────────────────────────────────────────┐
+│  TẦNG 2 — SỔ CÁI:  docs/project/KANBAN.md                │
+│  Sự thật duy nhất về trạng thái: 15 xây · 104 chờ QA     │
+│  Nằm trong git · có cổng CI · append-only                │
+└───────────────────────┬──────────────────────────────────┘
+                        │  tool/kanban_index.py sinh mục lục
+                        ▼
+┌──────────────────────────────────────────────────────────┐
+│  TẦNG 3 — ĐỌC:  README · trang preview · Notion (tuỳ)    │
+│  Chỉ để NHÌN. Không sửa ở đây. Không ai ghi ở đây.       │
+└──────────────────────────────────────────────────────────┘</code></pre>
+<p><b>Luật:</b> nếu bạn sửa trạng thái ở <b>tầng 3</b>, nó sẽ bị tầng 2 ghi đè ở lần chạy cổng sau. Đó là <b>cách hoạt động đúng</b>, không phải lỗi.</p>
+<hr>
+<h2>4. Việc cụ thể để cái này chạy thật</h2>
+<table><thead><tr><th>#</th><th>Việc</th><th>Ai</th><th>Vì sao</th></tr></thead><tbody>
+<tr><td>1</td><td><b>Xử 52 link Linear chết</b> (41 issue) — thay bằng <code>GitHub #n</code> nếu có, hoặc bỏ link giữ mã <code>IN4-nn</code></td><td>agent</td><td>Link chết làm tài liệu mất tin cậy</td></tr>
+<tr><td>2</td><td><b>Mẫu issue</b> (<code>.github/ISSUE_TEMPLATE/</code>) có sẵn: <i>loại</i> · <i>tab nào</i> · <i>cách nghiệm thu</i></td><td>agent</td><td>Thả ý nhanh từ điện thoại, không phải viết văn</td></tr>
+<tr><td>3</td><td><b>Agent quét issue mở mỗi phiên</b> → nếu là việc thật thì tạo card KANBAN, gắn <code>GitHub #n</code></td><td>agent</td><td>Nối hai chiều, không phải nhớ</td></tr>
+<tr><td>4</td><td><b>Đóng issue khi card <code>✅ done</code></b></td><td>agent</td><td>Không để issue mồ côi</td></tr>
+<tr><td>5</td><td>Notion (nếu muốn): <b>chỉ đồng bộ một chiều</b> KANBAN → Notion, để đọc trên điện thoại</td><td>owner duyệt</td><td>Không ghi ngược</td></tr>
+</tbody></table>
+<blockquote><b>Một điều quan trọng:</b> bạn <b>không cần</b> một công cụ mới. Cần <b>dùng cái đã có</b> — và hiện <b>1 issue mở</b> trên 319 card là dấu hiệu cửa vào đang bị bỏ không, không phải thiếu công cụ.</blockquote>
+<hr>
+<h2>5. Vì sao chuyện này khớp với việc bạn vừa nói</h2>
+<blockquote><i>&quot;Có lẽ vẫn là do tôi đi chợ nhiều hơn là chế biến.&quot;</i></blockquote>
+<p>Chọn công cụ mới <b>cũng là đi chợ</b>. Ba công cụ (Linear → Notion → GitHub) cho cùng một việc là <b>ba cái chợ</b>, và mỗi lần đổi chợ là một lần <b>mất dấu</b>.</p>
+<p>Việc đúng không phải chọn chợ, mà là <b>dùng một cái cửa thật rẻ</b>: mở GitHub trên điện thoại, bấm <b>New issue</b>, gõ một dòng, gửi. Agent làm phần còn lại.</p>
+<blockquote><b>Đo được:</b> nếu cửa vào rẻ, số issue mở sẽ tăng từ 1 lên 5–10 trong hai tuần. Nếu không tăng, thì vấn đề không phải công cụ — mà là <b>chưa có gì cần thả vào</b>.</blockquote>
+<hr>
+<h2>6. Nếu vẫn muốn Notion</h2>
+<p>Được, nhưng theo đúng <b>một</b> cách:</p>
+<table><thead><tr><th>Làm</th><th>Không làm</th></tr></thead><tbody>
+<tr><td>Đồng bộ <b>một chiều</b> KANBAN.md → Notion, mỗi ngày</td><td>Sửa trạng thái trong Notion</td></tr>
+<tr><td>Dùng để <b>đọc trên điện thoại</b></td><td>Dùng làm nguồn cho agent</td></tr>
+<tr><td>Trang &quot;tuần này&quot; cho owner xem</td><td>Tạo card mới trong Notion</td></tr>
+</tbody></table>
+<p>Script đề xuất: <code>tool/kanban_to_notion.py</code> — đọc bảng <code>## Tổng quan</code>, đẩy sang Notion, <b>chỉ đọc</b>. Không có chiều ngược lại, nên <b>không thể lệch</b>.</p>
+<hr>
+<p><i>Nguồn: ADR-0087 (chốt 2026-08-21) · đo lại 2026-12-11: <b>1</b> issue mở / <b>11</b> đóng · <b>52</b> link Linear chết (41 issue) · token agent đủ quyền. Tái lập: <code>gh issue list --state open</code> · <code>grep -o &#x27;linear.app/in4up/issue/[A-Z0-9-]</i>&#x27; docs/project/KANBAN.md | wc -l</code>.*</p>
+
+</div></body></html>

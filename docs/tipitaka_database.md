@@ -130,4 +130,4 @@ rules that keep it that way:
 
 Anything that caches must stay fingerprint-keyed: imports install files through
 an atomic rename, so a changed size/mtime always invalidates the cache. See
-`docs/tipitaka_performance_plan.md` for the measurements behind these rules.
+`docs/plans/tipitaka_performance_plan.md` for the measurements behind these rules.

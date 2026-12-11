@@ -24,7 +24,7 @@ thuật** sẽ làm hỏng dữ liệu người dùng nếu làm y nguyên:
 |---|---|---|
 | `driveFileId` là khóa chính | Đang phát qua **file cache tạm** (`getTemporaryDirectory()/drive_cache`), vị trí nghe/LRC/lời vàng đều key bằng **path** (đã là vấn đề có thật: PLAN-039 §1.3, ADR-0019 §3). Cache bị Android dọn bất kỳ lúc nào ⇒ `lastPosition` mất. | Khóa = danh tính nội dung (`driveFileId` + `md5(size)` + `modifiedTime`), KHÔNG phải path cache |
 | `isCompleted` + `lastPosition` nằm trong `DharmaTalk` | `PlayerProvider.saveCurrentPosition()` chỉ ghi khi > 5 s và ghi theo path (`StorageService.savePosition`) | Tách **tiến độ nghe** thành store riêng, có bản ghi "đã nghe xong" chủ đích |
-| "Không tự động gọi STT" | Đúng, nhưng lý do kỹ thuật mạnh hơn: 1 bài 60–90 phút × whisper tiny = rất tốn pin/nhiệt (đã có cảnh báo `qa_heavy_task_thermal_audit.md`) | STT là hành động có chủ đích cho **đoạn đang nghe**, không phải cho cả file |
+| "Không tự động gọi STT" | Đúng, nhưng lý do kỹ thuật mạnh hơn: 1 bài 60–90 phút × whisper tiny = rất tốn pin/nhiệt (đã có cảnh báo `docs/design/qa_heavy_task_thermal_audit.md`) | STT là hành động có chủ đích cho **đoạn đang nghe**, không phải cho cả file |
 
 Ngoài ra bản nháp bỏ sót **dữ liệu thật của Drive**: 7 collection (A–G) gồm cả
 **kinh tụng**, **sách nói**, **Ebook/PDF**, **biểu đồ tu tập** — không chỉ pháp

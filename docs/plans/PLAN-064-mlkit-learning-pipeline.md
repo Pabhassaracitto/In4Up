@@ -72,7 +72,7 @@ Chi tiết và hạn chế ở ADR-0074. Không tuyên bố mọi caller TTS/vi�
 
 ## 3. P2 — Quét sách thành bài học (chưa triển khai trong nhánh này)
 
-Prompt giao việc: [MLKIT-STUDY-001](../../PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md).
+Prompt giao việc: [MLKIT-STUDY-001](../../docs/prompts/PROMPT_AGENT_MLKIT_STUDY_PIPELINE.md).
 
 Phải audit lại code hiện hành: OCR đã có cancellation, scanner guard, batch
 PDF và lớp AI refine; không làm lại tính năng chỉ vì tài liệu cũ chưa cập nhật.
@@ -93,7 +93,7 @@ Không tự commit ảnh mẫu cá nhân, PDF thật hoặc dữ liệu nhạy c
 
 ## 4. P3 — OCR đa hệ chữ (chưa triển khai trong nhánh này)
 
-Prompt giao việc: [MLKIT-SCRIPT-001](../../PROMPT_AGENT_MLKIT_OCR_SCRIPTS.md).
+Prompt giao việc: [MLKIT-SCRIPT-001](../../docs/prompts/PROMPT_AGENT_MLKIT_OCR_SCRIPTS.md).
 
 - V1: `latin`, `chinese`, `devanagari`; default Latin, lựa chọn theo request,
   không mutable global có thể làm thay script của tác vụ đang chạy.

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Shell thật — 5 tab hiện nay (đo từ main_shell.dart)</title>
+<style>
+  :root{
+    --bg:#070A11; --panel:#111826; --line:#232D3D; --line2:#2E3A4D;
+    --ink:#F5F1E8; --muted:#98A7BD; --dim:#69788E;
+    --home:#979797; --listen:#A886E1; --read:#419DE2; --under:#C38D17; --remember:#4BA964;
+    --cream:#EFE9DC; --jade:#4FD0B4; --rose:#F09A9A; --gold:#F8DC9A;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 640px at 15% -8%,#0F1C27 0%,var(--bg) 58%);
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;line-height:1.55}
+  .wrap{max-width:1320px;margin:0 auto;padding:22px 20px 64px}
+  header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:13px;border-bottom:1px solid var(--line)}
+  .brand b{font-size:20px}.brand span{color:var(--jade);font-weight:700}.brand small{color:var(--dim);font-size:12.5px}
+  a.back,.nav{margin-left:auto;font-size:12.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:6px 12px}
+  a.nav{margin-left:0}
+  a.back:hover,a.nav:hover{border-color:var(--jade);color:var(--jade)}
+  .navs{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}
+  h1{font-size:25px;letter-spacing:-.02em;margin:20px 0 4px}h1 em{font-style:normal;color:var(--gold)}
+  .lede{color:var(--muted);font-size:14px;max-width:900px;margin:0}.lede b{color:var(--ink)}
+
+  .stage{display:grid;grid-template-columns:346px minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+  @media(max-width:980px){.stage{grid-template-columns:1fr}}
+  .device-col{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .device{width:346px;background:linear-gradient(160deg,#1A2230,#0B1019);border:1px solid #2C3746;border-radius:44px;padding:10px;
+    box-shadow:0 30px 64px -18px rgba(0,0,0,.9)}
+  .screen{background:#0A0F17;border-radius:35px;overflow:hidden;height:672px;display:flex;flex-direction:column;position:relative}
+  .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:96px;height:19px;background:#000;border-radius:11px;z-index:9}
+  .status{display:flex;justify-content:space-between;padding:10px 22px 3px;font-size:10.5px;color:var(--dim)}
+  .body{flex:1;overflow-y:auto;scrollbar-width:thin}
+  .body::-webkit-scrollbar{width:4px}.body::-webkit-scrollbar-thumb{background:#27313F;border-radius:3px}
+
+  /* header 2 tầng */
+  .appbar{display:flex;align-items:center;gap:7px;padding:9px 11px 6px}
+  .ibtn{width:29px;height:29px;border-radius:9px;display:grid;place-items:center;font-size:13px;background:#0E141E;border:1px solid var(--line);color:var(--muted)}
+  .titlewrap{flex:1;text-align:center;min-width:0}
+  .titlewrap b{font-size:14px;letter-spacing:-.2px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .modechip{display:inline-flex;gap:4px;align-items:center;margin-top:2px;font-size:9px;padding:1px 7px;border-radius:20px;border:1px solid var(--line2);color:var(--dim)}
+  /* 4 thứ từng ở Home → một cửa công cụ trên appbar */
+  .doorbtn{position:relative;display:flex;align-items:center;gap:2px;height:29px;padding:0 6px;
+    border-radius:9px;background:#0E141E;border:1px solid var(--line)}
+  .doorbtn i{font-style:normal;font-size:11.5px;color:var(--muted);line-height:1}
+  .doorbtn::after{content:"";width:0;height:0;border-left:2.5px solid transparent;border-right:2.5px solid transparent;border-top:3px solid #5C6A7E;margin-left:1px}
+  .doorbtn.open{border-color:var(--jade)}
+  .doorbtn.open::after{border-top-color:var(--jade)}
+  .sheet{position:absolute;left:8px;right:8px;top:44px;z-index:30;background:#121A26;border:1px solid var(--line2);
+    border-radius:13px;padding:7px;box-shadow:0 22px 50px -14px #000}
+  .sheet .h{font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);padding:3px 6px 5px}
+  .srow{display:flex;align-items:center;gap:9px;padding:7px 6px;border-radius:9px;font-size:10.5px;color:var(--muted)}
+  .srow:hover{background:#18212E;color:var(--ink)}
+  .srow i{font-style:normal;font-size:12px;width:15px;text-align:center}
+  .srow small{display:block;font-size:8.5px;color:var(--dim);margin-top:0px}
+  .srow .hint{margin-left:auto;font-size:8px;color:var(--dim);border:1px solid var(--line);border-radius:20px;padding:0 5px}
+
+  /* "đang dở" gọn trong tab */
+  .recents{margin:0 11px 7px;padding:8px 10px;border-radius:11px;background:linear-gradient(150deg,#131C28,#0E1621);border:1px solid #26313F}
+  .recents .k{font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+  .rrow{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:10px;color:var(--muted)}
+  .rrow i{font-style:normal;font-size:11px}
+  .rrow .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rrow .p{font-size:8.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+
+  .secbar{display:flex;gap:5px;padding:0 11px 7px;overflow-x:auto;scrollbar-width:none}
+  .secbar::-webkit-scrollbar{display:none}
+  .pill{flex:0 0 auto;font-size:10px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);background:#0C121B;color:var(--dim)}
+  .pill.on{color:var(--ink)}
+
+  /* bottom nav 5 tab */
+  .nav5{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;border-top:1px solid var(--line);background:#080D15;padding:6px 3px 9px}
+  .nv{text-align:center;font-size:8.5px;color:#5C6A7E;padding:2px 0;border-radius:8px;position:relative}
+  .nv b{display:block;font-size:15px;font-weight:400;margin-bottom:1px;line-height:1}
+  .nv .badge{position:absolute;top:-2px;right:50%;transform:translateX(17px);font-size:7px;background:var(--rose);color:#25100F;border-radius:20px;padding:0 3px;font-weight:800}
+  .nv[data-t="read"].on{color:var(--read)}
+  .nv[data-t="listen"].on{color:var(--listen)}.nv[data-t="under"].on{color:var(--under)}
+  .nv[data-t="remember"].on{color:var(--remember)}
+  .nv.on b{filter:drop-shadow(0 0 6px currentColor)}
+
+  /* --- HOME --- */
+  .hero{margin:8px 11px;padding:11px 12px;border-radius:14px;border:1px solid var(--line);
+    background:linear-gradient(150deg,#151E2B,#0F1622)}
+  .hero .k{font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+  .hero b{display:block;font-size:13px;margin-top:2px}
+  .hero .sm{font-size:10px;color:var(--dim);margin-top:2px}
+  .hero .row{display:flex;gap:5px;margin-top:8px}
+  .hero .row span{flex:1;text-align:center;font-size:9.5px;padding:5px 0;border-radius:8px;border:1px solid var(--line2);color:var(--muted)}
+  .goal{margin:0 11px 8px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);display:flex;gap:9px;align-items:center}
+  .ring{width:36px;height:36px;border-radius:50%;border:3px solid var(--remember);border-right-color:#1E2836;display:grid;place-items:center;font-size:9.5px;font-weight:800}
+  .goal .t b{display:block;font-size:11.5px}.goal .t small{font-size:9.5px;color:var(--dim)}
+  .bento{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 11px 8px}
+  .bt{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 10px}
+  .bt b{font-size:10.5px;display:block}.bt small{font-size:9px;color:var(--dim)}
+  .lrow{display:flex;align-items:center;gap:8px;margin:0 11px 6px;padding:8px 10px;border-radius:11px;background:#0E151F;border:1px solid #1B2431}
+  .lrow i{font-size:12px}.lrow span{font-size:10px;color:var(--muted)}
+
+  /* --- ĐỌC --- */
+  .dochead{display:flex;justify-content:space-between;align-items:center;padding:5px 11px 6px;font-size:9.5px;color:var(--dim)}
+  .toolrow{display:flex;gap:4px;flex-wrap:wrap;padding:0 11px 7px}
+  .tool{font-size:9px;padding:3px 8px;border-radius:20px;border:1px solid var(--line);color:var(--dim);background:#0D141D}
+  .tool.on{border-color:var(--remember);color:var(--remember)}
+  .tool.moved{border-color:#5B4715;color:#C9992A}
+  .reading{font-size:14.5px;line-height:2.05;color:#CFD6E0;padding:2px 11px 6px}
+  .reading .u1{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--remember)}
+  .reading .u2{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--gold)}
+  .reading .u3{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--rose)}
+  .legend{display:flex;gap:9px;flex-wrap:wrap;padding:0 11px 6px;font-size:8.5px;color:var(--dim)}
+  .legend i{display:inline-block;width:11px;height:2px;vertical-align:middle;margin-right:3px;border-radius:2px}
+  .transblk{margin:0 11px 7px;padding:8px 9px;border-left:2px solid var(--read);background:#0D141D;border-radius:0 9px 9px 0}
+  .transblk .lb{font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);margin-bottom:2px}
+  .tline{font-size:11.5px;color:#8496AC;line-height:1.6}
+  .seg3{display:grid;grid-template-columns:repeat(3,1fr);margin:0 11px 7px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg3 span{text-align:center;font-size:10px;padding:5px 0;color:var(--dim);border-right:1px solid var(--line);background:#0B1119}
+  .seg3 span:last-child{border-right:0}
+  .seg3 span.on{background:rgba(65,157,226,.16);color:var(--read);font-weight:750}
+  .docknote{margin:0 11px;font-size:8.5px;color:var(--dim);line-height:1.5}
+  .pop{margin:7px 11px;padding:9px 10px;border-radius:11px;background:#151E2A;border:1px solid var(--remember)}
+  .pop .w{font-size:13.5px;font-weight:700}.pop .ph{font-size:9px;color:var(--dim);margin-left:5px}
+  .pop .m{font-size:10.5px;margin-top:2px}
+  .pop .bar{height:3px;border-radius:2px;background:#1E2836;margin-top:5px;overflow:hidden}
+  .pop .bar i{display:block;height:100%;background:var(--remember);width:38%}
+
+  /* --- NGHE --- */
+  .player{margin:6px 11px;padding:10px;border-radius:13px;background:#0E141E;border:1px solid var(--line)}
+  .player .t{font-size:11.5px;font-weight:700}.player .s{font-size:9px;color:var(--dim)}
+  .wave{height:30px;display:flex;align-items:center;gap:2px;margin:7px 0 3px}
+  .wave i{flex:1;background:#243044;border-radius:2px}.wave i.p{background:var(--listen)}
+  .ptime{display:flex;justify-content:space-between;font-size:8.5px;color:var(--dim)}
+  .pctrl{display:flex;align-items:center;justify-content:center;gap:13px;margin-top:5px;font-size:12px;color:var(--muted)}
+  .pctrl .pl{width:28px;height:28px;border-radius:50%;background:var(--listen);color:#160B26;display:grid;place-items:center;font-size:12px}
+  .lyr{margin:7px 11px 0;display:flex;flex-direction:column;gap:1px}
+  .ln{padding:4px 8px;border-radius:8px;font-size:11.5px;color:#7E8B9E;border-left:2px solid transparent}
+  .ln.cur{background:rgba(168,134,225,.10);border-left-color:var(--listen);color:var(--ink);font-weight:600}
+  .ln .tr{display:block;font-size:9px;color:var(--dim);font-weight:400}
+  .ln.bl{filter:blur(3.4px)}
+
+  /* --- HIỂU --- */
+  .ctx{margin:6px 11px;padding:8px 10px;border-radius:11px;background:#0E141E;border-left:3px solid var(--under);border:1px solid var(--line)}
+  .ctx .k{font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  .ctx b{font-size:11px;display:block;margin-top:1px}
+  .qtab{display:flex;gap:3px;margin:7px 11px}
+  .qtab span{flex:1;text-align:center;font-size:8.5px;padding:5px 1px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--dim);line-height:1.2}
+  .qtab span b{display:block;font-size:12px;font-weight:400}
+  .qtab span.on{border-color:var(--under);color:var(--under);background:rgba(195,141,23,.10)}
+  .qtab span.on b{color:var(--under)}
+  .ans{margin:6px 11px;padding:9px 10px;border-radius:11px;background:var(--panel);border:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.6}
+  .ans b{color:var(--ink)}
+  .chat{margin:7px 11px;display:flex;gap:5px}
+  .chat div{flex:1;background:#0E141E;border:1px solid var(--line);border-radius:20px;padding:6px 10px;font-size:10.5px;color:var(--dim)}
+  .chat button{width:27px;height:27px;border-radius:50%;border:0;background:var(--under);color:#241A05;font-size:11px}
+  .priv{margin:6px 11px;font-size:8.5px;color:var(--dim);line-height:1.45}
+  .priv b{color:var(--remember)}
+
+  /* --- NHỚ --- */
+  .due{margin:8px 11px;padding:10px 12px;border-radius:13px;background:linear-gradient(150deg,#12201A,#0E1A15);border:1px solid #2A4A34}
+  .due b{font-size:12px}.due small{display:block;font-size:9.5px;color:var(--dim);margin-top:1px}
+  .due .big{font-size:23px;font-weight:800;color:var(--remember);line-height:1.1;margin-top:4px}
+  .garden{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 11px 8px}
+  .gd{background:#0E151F;border:1px solid #1D2634;border-radius:9px;padding:6px 4px;text-align:center}
+  .gd b{display:block;font-size:9px;color:var(--muted)}.gd small{font-size:8px;color:var(--dim)}
+  .cta{margin:8px 11px;padding:9px;border-radius:11px;background:var(--remember);color:#06210F;font-size:11.5px;font-weight:800;text-align:center}
+
+  /* right panel */
+  .panel{display:flex;flex-direction:column;gap:13px;min-width:0}
+  .block{background:linear-gradient(165deg,#121924,#0D131D);border:1px solid var(--line);border-radius:17px;padding:17px 19px}
+  .block h2{margin:0 0 3px;font-size:16.5px;display:flex;gap:8px;align-items:center}
+  .block h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--jade);box-shadow:0 0 0 4px rgba(79,208,180,.12);flex:0 0 auto}
+  .kick{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--jade);font-weight:750;margin-bottom:5px}
+  .block p{margin:7px 0 0;font-size:13px;color:var(--muted);line-height:1.6}
+  .block p b{color:var(--ink)}
+  .block p code{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--gold)}
+  table.t{width:100%;border-collapse:collapse;margin-top:8px;font-size:11.5px}
+  table.t th{text-align:left;color:var(--jade);font-size:9px;letter-spacing:.06em;text-transform:uppercase;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);font-weight:750}
+  table.t td{padding:6px 8px 6px 0;border-bottom:1px solid rgba(35,45,61,.55);color:var(--muted);vertical-align:top;line-height:1.5}
+  table.t td:first-child{color:var(--ink);font-weight:650}
+  table.t tr:last-child td{border-bottom:0}
+  table.t code{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--dim)}
+  .verdict{margin-top:10px;padding:9px 11px;border-radius:10px;font-size:12px;line-height:1.55}
+  .verdict.ok{background:rgba(79,208,180,.08);border:1px solid rgba(79,208,180,.28);color:#B9EBDD}
+  .verdict.warn{background:rgba(224,132,62,.09);border:1px solid rgba(224,132,62,.3);color:#F3D0B2}
+  .verdict.no{background:rgba(240,154,154,.07);border:1px solid #5A2A2A;color:#F3C4C4}
+  .swatch{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+  .foot{margin-top:22px;padding-top:13px;border-top:1px solid var(--line);font-size:11px;color:var(--dim);line-height:1.7}
+  .foot b{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand"><b>In4Up</b><span>·</span><small>shell thật — đo từ <code style="font-size:11px">main_shell.dart</code></small></div>
+  <div class="navs">
+    <a class="nav" href="../../index.html">← tất cả tài liệu</a>
+    <a class="nav" href="../index.html">3 pha (bản cũ)</a>
+    <a class="nav" href="../tabs/index.html">3 tab</a>
+    <a class="nav" href="./index.html" style="border-color:var(--jade);color:var(--jade)">shell 5 tab</a>
+  </div>
+</header>
+
+<h1>Bốn tab — <em>Home đã bỏ, bốn thứ của nó thành một cửa</em></h1>
+<p class="lede">Bạn chỉ ra Home giữ <b>bốn thứ</b>: tìm kiếm · đăng nhập · cài đặt tổng · quản lý model. Bốn thứ đó <b>không phải một pha học</b> — chúng là <b>công cụ của vỏ máy</b>. Vậy chúng không cần một tab. Chúng cần <b>một cửa</b>, có mặt ở mọi tab. Còn “3 pha” là <b>nhãn</b> đọc thứ tự, không phải thanh thứ hai.</p>
+
+<div class="stage">
+
+  <!-- ============== DEVICE ============== -->
+  <div class="device-col">
+    <div class="device">
+      <div class="screen">
+        <div class="notch"></div>
+        <div class="status"><span>9:41</span><span>▮▮▮ ⌁ ▰</span></div>
+        <div class="body" id="body"></div>
+        <div class="nav5" id="nav5"></div>
+      </div>
+    </div>
+    <div style="font-size:10.5px;color:var(--dim);text-align:center;max-width:346px;line-height:1.5">
+      Bấm 5 tab dưới đáy. Màu tab lấy đúng từ <code style="color:var(--muted)">tab_palette.dart</code>.
+    </div>
+  </div>
+
+  <!-- ============== PANEL ============== -->
+  <div class="panel">
+
+    <div class="block">
+      <div class="kick">Owner chốt — và đo lại bốn thứ đó ở đâu</div>
+      <h2><span class="dot"></span>Home chứa <b>4 công cụ</b>, không phải một pha</h2>
+      <p>Đo trong <code>home_screen.dart</code> — đúng bốn thứ bạn kể, không hơn:</p>
+      <table class="t">
+        <tr><th>Home đang giữ</th><th>Code</th><th>Nay đi đâu</th></tr>
+        <tr><td>Tìm kiếm</td><td><code>showQuickSearchSheet()</code> · key <code>home-quick-search</code></td><td rowspan="2"><b>một cửa công cụ</b> trên appbar — có ở <b>mọi</b> tab</td></tr>
+        <tr><td>Quản lý Model AI</td><td><code>SttModelSettingsScreen</code> · key <code>home-model-ai</code></td></tr>
+        <tr><td>Đăng nhập</td><td><code>_FirebaseAuthButton</code> · <code>AuthService().signInWithGoogle()</code></td><td rowspan="2">cùng cửa đó — <b>Settings tổng</b> đã có sẵn <code>ShellUiSettingsScreen</code> (shell gọi qua <code>_openShellUiSettings</code>)</td></tr>
+        <tr><td>Cài đặt tổng</td><td><code>ShellUiSettingsScreen</code></td></tr>
+        <tr><td><b>Tiếp tục học</b></td><td><code>ContinueLearningCard</code></td><td><b>không vào cửa</b> — nó không phải công cụ</td></tr>
+      </table>
+      <p><b>Bốn thứ đầu là công cụ của vỏ máy.</b> Chúng không đổi trạng thái hiểu biết — nên chúng <b>không xứng một tab</b>, và cũng <b>không được nằm trong một pha</b>.</p>
+      <div class="verdict ok"><b>“Tiếp tục học” đi đâu:</b> về đúng cửa của nó — dải <b>đang dở</b> ở đầu tab <b>Đọc</b> và tab <b>Nghe</b>. Nó là dữ liệu thật từ <code>PlayerProvider</code> / <code>TextProvider</code> / <code>VocabularyProvider</code> (đúng như <code>ContinueLearningCard</code> đang đọc), nên nó không cần một trang riêng để tồn tại.</div>
+      <div class="verdict warn"><b>Một chỗ đang lệch:</b> nút ⚙ trong shell hiện chỉ mở ở một số đường (<code>_openShellUiSettings</code> gọi từ <code>handleTool('shell_ui_settings')</code>). Muốn có “cửa công cụ ở mọi tab” thì ⚙ đó phải là <b>cùng một cửa</b> — không thêm nút thứ sáu.</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Vậy “3 pha” là gì</div>
+      <h2><span class="dot" style="background:var(--gold);box-shadow:0 0 0 4px rgba(248,220,154,.10)"></span>Ba pha là <span style="color:var(--gold)">cách đọc</span> năm tab — không phải thanh thứ hai</h2>
+      <p>Đây là chỗ tôi vẽ sai ở bản đầu. Tôi đặt một hàng “IN · 4 · UP” <b>trên</b> màn hình, khiến nó trông như một thanh điều hướng nữa. Nhưng nếu vậy thì mỗi màn hình có <b>hai</b> thanh — đúng thứ D12 cấm.</p>
+      <table class="t">
+        <tr><th>Pha</th><th>Tab nằm trong</th><th>Nghĩa</th></tr>
+        <tr><td><b>IN</b> — vào</td><td>Đọc · Nghe <span style="color:var(--dim)">(+ Xem)</span></td><td>đưa nội dung vào qua mắt/tai</td></tr>
+        <tr><td><b>4</b> — xử lý</td><td>Hiểu</td><td>bốn câu hỏi</td></tr>
+        <tr><td><b>UP</b> — ra</td><td>Nhớ <span style="color:var(--dim)">(+ Nói · Viết)</span></td><td>recall, interval đổi</td></tr>
+        <tr><td><span style="color:var(--dim)">không còn tab</span></td><td>4 công cụ</td><td>một <b>cửa ⚙</b> trên appbar — không phải pha, không phải tab</td></tr>
+      </table>
+      <p><b>Cách hiển thị:</b> <b>4 tab dưới đáy</b> + <b>một cửa ⚙</b> trên appbar. Pha hiện thành <b>nhãn nhỏ</b> dưới tên tab đang mở (“IN · Đọc”). Không thêm hàng nút nào.</p>
+      <div class="verdict ok"><b>Nguyên tắc:</b> pha là <b>nhãn</b>, không phải <b>cửa</b>. Thêm cửa cho pha = thêm một tầng điều hướng cho thứ không phải đích đến.</div>
+      <div class="verdict warn"><b>Đánh đổi đã trả lời:</b> mất một chỗ chạm quen tay, nhưng <b>app mở thẳng vào việc học</b> (Đọc) thay vì một dashboard. “Tiếp tục học” không mất — nó về đầu tab Đọc/Nghe. <b>Rủi ro còn lại:</b> cửa ⚙ phải dễ thấy; nếu ẩn quá thì người dùng mới sẽ không tìm ra đăng nhập/model.</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Bảng ánh xạ — 7 cửa cũ về 5 tab</div>
+      <h2><span class="dot" style="background:var(--listen);box-shadow:0 0 0 4px rgba(168,134,225,.12)"></span>Cái gì biến mất, cái gì chỉ đổi chỗ</h2>
+      <table class="t">
+        <tr><th>Cửa cũ</th><th>Nay</th><th>Thay đổi thật</th></tr>
+        <tr><td>Đọc</td><td>tab 2</td><td>giữ</td></tr>
+        <tr><td>Nghe</td><td>tab 3</td><td>giữ (đảo được với Đọc)</td></tr>
+        <tr><td>Xem</td><td><b>mode trong Nghe</b></td><td><code>_listenModeIndex == 2</code> — đã đúng sẵn, chỉ chưa ai gọi tên</td></tr>
+        <tr><td>Hiểu</td><td>tab 4</td><td>giữ, thêm 4 câu hỏi</td></tr>
+        <tr><td>Nhớ</td><td>tab 5</td><td>giữ, gộp 2 ngăn (D12)</td></tr>
+        <tr><td>Nói</td><td><b>trong Hiểu</b></td><td>shadowing — D15</td></tr>
+        <tr><td>Viết</td><td><b>trong Đọc</b></td><td><code>write_studio_screen.dart</code> đã ở đó</td></tr>
+        <tr><td><b>Home</b></td><td><b>cửa ⚙ + dải “đang dở”</b></td><td>4 công cụ → 1 cửa · “Tiếp tục học” → đầu Đọc/Nghe</td></tr>
+      </table>
+      <p><b>Điều đáng chú ý:</b> shell đã có sẵn chỗ cho cả năm việc này. Bảy cửa cũ <b>không phải bảy chỗ</b> — chúng là <b>bảy cái tên cho năm chỗ</b>. Không cần xây gì mới, chỉ cần thôi gọi tên trùng.</p>
+      <div class="verdict ok"><b>Đo được:</b> <code>_primaryTab</code> có 5 giá trị. Nav 5 mục. Không có tab thứ 6, không có tab Nói/Viết/Xem riêng — chúng đã là <b>mode</b> bên trong.</div>
+    </div>
+
+    <div class="block">
+      <div class="kick">Vì sao tôi vẽ sai — và bài học</div>
+      <h2><span class="dot" style="background:var(--rose);box-shadow:0 0 0 4px rgba(240,154,154,.1)"></span>“3 pha” khiến tôi tưởng phải dựng <span style="color:var(--rose)">thanh mới</span></h2>
+      <p>Vì công thức nói <b>3 khâu</b>, tôi vẽ 3 nút. Nhưng khâu không phải cửa. Vẽ 3 nút cho 3 khâu là <b>lặp lại đúng lỗi</b> mà D8 đã chỉ ra với 4 nền: <em>biến một chiều phân tích thành một chỗ để bấm</em>.</p>
+      <p><b>Sửa:</b> 3 pha chỉ được xuất hiện ở <b>hai nơi</b> — (1) nhãn nhỏ dưới tiêu đề tab đang mở, (2) màn Home như một tấm gương. Không bao giờ là thanh điều hướng thứ hai.</p>
+      <div class="verdict no"><b>Bản mẫu <a href="../index.html" style="color:#F3C4C4">../index.html</a> có lỗi này</b> — nó vẽ hàng IN · 4 · UP như một thanh thứ hai. Giữ lại làm <b>ví dụ về cái sai</b>, không phải bản để triển khai. Bản đúng là trang này + <a href="../tabs/index.html" style="color:#F3C4C4">../tabs/</a>.</div>
+    </div>
+
+  </div>
+</div>
+
+<div class="foot">
+  <b>Trang này dựng gì:</b> thanh 5 tab thật của app, cùng màu thật (<code>tab_palette.dart</code>) và cùng thứ tự thật (<code>_buildBottomNav</code>), để thấy “3 pha” không cần thanh riêng. Mọi nội dung màn hình là mô phỏng rút gọn — không có mã sản phẩm nào bị sửa.
+  <br><b>Chưa dựng:</b> rail dọc cho tablet (<code>_buildSideRail</code>, cùng 5 mục), và “nghe trước/đọc trước” (chỉ đảo vị trí 2–3, không đổi gì khác).
+</div>
+</div>
+
+<script>
+const S = { tab:'read', tools:false };
+
+const NAV = [
+  ['read','▤','Đọc','read'],
+  ['listen','♪','Nghe','listen'],
+  ['under','◇','Hiểu','under'],
+  ['remember','✿','Nhớ','remember'],
+];
+
+/* Bốn thứ từng nằm ở Home — nay là MỘT cửa trên appbar, có mặt ở mọi tab */
+const TOOLS = [
+  ['search','⌕','Tìm nhanh','mọi nội dung · từ vựng · bài nghe'],
+  ['model','◉','Quản lý Model AI','STT · TTS · kiểm tra dung lượng'],
+  ['auth','◍','Đăng nhập','đồng bộ · sao lưu'],
+  ['settings','⚙','Cài đặt','giao diện shell · thông báo · dữ liệu'],
+];
+
+function navBar(){
+  return NAV.map(([k,ic,lab])=>`
+    <div class="nv ${S.tab===k?'on':''}" data-t="${k}" onclick="pick('${k}')">
+      <b>${ic}</b>${lab}${k==='remember'?'<span class="badge">12</span>':''}
+    </div>`).join('');
+}
+
+const APPBAR = {
+  read:   {t:'Đọc',      c:'#419DE2', chip:'IN · vào',  sec:['PDF','Web','Ảnh','Tam tạng']},
+  listen: {t:'Nghe',     c:'#A886E1', chip:'IN · vào',  sec:['Audio','Live Cabin','Xem video']},
+  under:  {t:'Hiểu',     c:'#C38D17', chip:'4 · xử lý', sec:['Đồng bộ','Shadowing','Ngữ pháp']},
+  remember:{t:'Nhớ',     c:'#4BA964', chip:'UP · ra',   sec:['Từ vựng','Bài kinh']},
+};
+
+function appbar(){
+  const a = APPBAR[S.tab];
+  return `
+  <div class="appbar">
+    <div class="ibtn">▤</div>
+    <div class="titlewrap">
+      <b style="color:${a.c}">${a.t}</b>
+      ${a.chip?`<span class="modechip" style="color:${a.c};border-color:${a.c}44">${a.chip}</span>`:`<span class="modechip">ngoài vòng · gương soi</span>`}
+    </div>
+    <div class="doorbtn ${S.tools?'open':''}" onclick="toggleTools()"><i>⚙</i><i style="font-size:10px">⌕</i></div>
+  </div>
+  ${S.tools?toolSheet():''}
+  ${a.sec.length?`<div class="secbar">${a.sec.map((s,i)=>`<span class="pill ${i===0?'on':''}">${s}</span>`).join('')}</div>`:''}`;
+}
+
+function toolSheet(){
+  return `<div class="sheet">
+    <div class="h">bốn cửa từng nằm ở Home — nay luôn ở đây</div>
+    ${TOOLS.map(([k,ic,lab,sub])=>`
+      <div class="srow" onclick="hit('${lab}')">
+        <i>${ic}</i>
+        <span>${lab}<small>${sub}</small></span>
+        ${k==='settings'?'<span class="hint">8 tab</span>':''}
+      </div>`).join('')}
+  </div>`;
+}
+function toggleTools(){ S.tools=!S.tools; paint(); }
+function hit(x){ S.tools=false; paint(); flash(x); }
+let tmr;
+function flash(msg){
+  let el=document.getElementById('toast');
+  if(!el){ el=document.createElement('div'); el.id='toast';
+    el.style.cssText='position:absolute;left:14px;right:14px;bottom:74px;background:#12202B;border:1px solid #4FD0B4;color:#F5F1E8;font-size:10.5px;padding:7px 11px;border-radius:10px;z-index:60;text-align:center';
+    document.querySelector('.screen').appendChild(el); }
+  el.textContent='(bản mẫu) mở: '+msg;
+  clearTimeout(tmr); tmr=setTimeout(()=>{ if(el) el.remove(); }, 1900);
+}
+
+/* ---------- "ĐANG DỞ" — dải gọn đặt ĐẦU tab nội dung, thay cho Home ---------- */
+function recents(kind){
+  if(kind==='read') return `
+  <div class="recents">
+    <div class="k">đang dở</div>
+    <div class="rrow"><i style="color:var(--read)">▤</i><span class="t">The Teacher and the Door</span><span class="p">62%</span></div>
+    <div class="rrow"><i style="color:var(--read)">▤</i><span class="t">Kinh Nikāya · bài 12</span><span class="p">hôm qua</span></div>
+  </div>`;
+  if(kind==='listen') return `
+  <div class="recents">
+    <div class="k">đang dở</div>
+    <div class="rrow"><i style="color:var(--listen)">♪</i><span class="t">Lắng nghe như dòng nước · 12:04</span><span class="p">42:07</span></div>
+  </div>`;
+  return '';
+}
+
+/* ---------- ĐỌC ---------- */
+function readBody(){
+  return recents('read') + `
+  <div class="dochead"><span>The Teacher and the Door</span><span style="color:var(--remember)">17 từ đang ôn</span></div>
+  <div class="toolrow">
+    <span class="tool on">◉ Quãng nhớ</span>
+    <span class="tool">Loại từ</span>
+    <span class="tool">CEFR</span>
+    <span class="tool moved">◇ Ngữ pháp → Hiểu</span>
+    <span class="tool">Aa</span>
+  </div>
+
+  <div class="reading">
+    The <span class="u1">teacher</span> <span class="u1">opened</span> the <span class="u3">door</span>
+    to the <span class="u2">library</span> and <span class="u3">said</span> nothing for a
+    <span class="u1">long</span> <span class="u2">moment</span>. Then the
+    <span class="u3">rain</span> began to <span class="u2">speak</span> against the
+    <span class="u1">roof</span>, and every <span class="u1">word</span> in the
+    <span class="u2">room</span> became <span class="u1">quiet</span>…
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--remember)"></i>vững ≥70%</span>
+    <span><i style="background:var(--gold)"></i>đang phai</span>
+    <span><i style="background:var(--rose)"></i>sắp quên &lt;40%</span>
+  </div>
+
+  <div class="transblk">
+    <div class="lb">lớp phụ · bản dịch</div>
+    <div class="tline">Người thầy mở cánh cửa bước vào thư viện và không nói gì trong một khoảng lâu.</div>
+  </div>
+  <div class="seg3">
+    <span class="on">rõ</span><span>mờ</span><span>ẩn</span>
+  </div>
+
+  <div class="pop">
+    <span class="w">door</span><span class="ph">/dɔːr/ · n · A2</span>
+    <div class="m">cửa · cổng · ngưỡng vào — nhớ 38%</div>
+    <div class="bar"><i></i></div>
+  </div>
+  <div class="docknote">▶ Đọc bằng giọng máy · nút “nghe đoạn này” nằm ở dock đáy</div>
+  <div style="height:8px"></div>`;
+}
+
+/* ---------- NGHE ---------- */
+function listenBody(){
+  const r = recents('listen');
+  const L=[['The teacher opened the door','Người thầy mở cánh cửa',0],
+           ['to the library and said nothing','bước vào thư viện và không nói gì',1],
+           ['for a long moment.','trong một khoảng lâu.',0],
+           ['Then the rain began to speak','Rồi mưa bắt đầu nói',0]];
+  return r + `
+  <div class="player">
+    <div class="t">Lắng nghe như dòng nước</div>
+    <div class="s">Thầy Minh Niệm · 42 phút</div>
+    <div class="wave">${Array.from({length:38},(_,i)=>`<i class="${i<16?'p':''}" style="height:${5+Math.abs(Math.sin(i*0.85))*22}px"></i>`).join('')}</div>
+    <div class="ptime"><span>12:04</span><span>-30:03</span></div>
+    <div class="pctrl"><span>⏮</span><span>−15</span><span class="pl">▶</span><span>+30</span><span>☰</span></div>
+  </div>
+  <div class="lyr">
+    ${L.map(([t,tr,cur])=>`<div class="ln ${cur?'cur':''}">${t}<span class="tr">${tr}</span></div>`).join('')}
+  </div>
+  <div class="docknote" style="margin-top:6px">chữ rõ · chạm dòng để nhảy · 3 nấc che ở đây (D14)</div>
+  <div style="height:8px"></div>`;
+}
+
+/* ---------- HIỂU ---------- */
+function underBody(){
+  return `
+  <div class="ctx">
+    <div class="k">đang hỏi về</div>
+    <b>“The teacher opened the door to the library…”</b>
+  </div>
+  <div class="qtab">
+    <span class="on"><b>◈</b>LÀ GÌ</span><span><b>◇</b>NGHĨA GÌ</span>
+    <span><b>▱</b>DÙNG SAO</span><span><b>◉</b>NHỚ GÌ</span>
+  </div>
+  <div class="ans"><b>“door”</b> — danh từ đếm được, /dɔːr/. Trong đoạn này là <b>vật thật</b>, nhưng đứng cạnh “im lặng” nên mang nghĩa thứ hai: <b>ngưỡng vào</b>.</div>
+  <div class="chat"><div>hỏi AI về đoạn này…</div><button>➤</button></div>
+  <div class="priv"><b>🔒</b> chỉ gửi văn bản của câu này + 2 dòng quanh nó. Không gửi âm thanh, không gửi lịch sử.</div>
+  <div style="height:8px"></div>`;
+}
+
+/* ---------- NHỚ ---------- */
+function rememberBody(){
+  return `
+  <div class="due">
+    <b>Đến hạn hôm nay</b>
+    <small>một con số — chi tiết chia hai ngăn bên trong (D12)</small>
+    <div class="big">12</div>
+  </div>
+  <div class="garden">
+    <div class="gd"><b>Từ vựng</b><small>SM-2 · 9</small></div>
+    <div class="gd"><b>Bài kinh</b><small>FSRS · 3</small></div>
+    <div class="gd"><b>Đang nở</b><small>27 hôm nay</small></div>
+  </div>
+  <div class="cta">▶ Ôn 12 mục</div>
+  <div class="docknote">quãng nhớ của từng từ sống ở đây, và trên chữ ở tab Đọc (D13)</div>
+  <div style="height:8px"></div>`;
+}
+
+const BODY = { read:readBody, listen:listenBody, under:underBody, remember:rememberBody };
+
+function paint(){
+  document.getElementById('body').innerHTML = appbar() + BODY[S.tab]();
+  document.getElementById('nav5').innerHTML = navBar();
+}
+function pick(k){ S.tab=k; document.getElementById('body').scrollTop=0; paint(); }
+paint();
+</script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Quy hoạch phát triển</title>
+<style>
+:root{--bg:#070A11;--ink:#F5F1E8;--muted:#98A7BD;--dim:#69788E;--line:#232D3D;--line2:#2E3A4D;--jade:#4FD0B4;--gold:#EFC55C;--rose:#F09A9A}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 600px at 20% -8%,#101E29 0%,var(--bg) 58%);color:var(--ink);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:900px;margin:0 auto;padding:26px 22px 90px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.top b{font-size:19px}.top small{color:var(--dim);font-size:12.5px}
+.top a{margin-left:auto;font-size:12px;text-decoration:none;border:1px solid var(--line2);border-radius:20px;padding:5px 12px;color:var(--muted)}
+.top a:hover{border-color:var(--jade);color:var(--jade)}
+h1{font-size:30px;letter-spacing:-.03em;margin:26px 0 6px;line-height:1.22}
+h2{font-size:20px;letter-spacing:-.015em;margin:38px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;margin:26px 0 8px;color:var(--gold)}
+h4{font-size:14px;margin:18px 0 6px}
+p{font-size:14px;color:var(--muted);margin:10px 0}
+b{color:var(--ink)}
+i{color:#C6D2E0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--gold);background:#0C121B;padding:1px 5px;border-radius:4px}
+pre{background:#0A0F18;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;margin:14px 0}
+pre code{background:none;padding:0;color:#B9C7D6;font-size:11.5px;line-height:1.6}
+blockquote{margin:16px 0;padding:13px 16px;background:linear-gradient(165deg,#121924,#0C121B);border-left:3px solid var(--jade);border-radius:0 12px 12px 0;font-size:14px;color:var(--muted)}
+blockquote b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:12.5px}
+th{text-align:left;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);
+ padding:7px 10px;border-bottom:1px solid var(--line2);font-weight:750;background:#0C121B}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+td b{color:var(--ink)}
+tr:hover td{background:#0D131D}
+ul,ol{font-size:14px;color:var(--muted);padding-left:22px;margin:10px 0}
+li{margin:5px 0}
+li b{color:var(--ink)}
+</style></head><body><div class="wrap">
+<div class="top"><b>In4Up</b><small>quy hoạch phát triển · 2026-12-11</small>
+<a href="../index.html">← tất cả tài liệu</a></div>
+<h1>QUY HOẠCH PHÁT TRIỂN — In4Up sau 1.40.0</h1>
+<blockquote><b>Loại:</b> chiến lược dài hạn · <b>Ngày:</b> 2026-12-11 · <b>Nhánh:</b> <code>arena/15fe4d7b-in4up</code><br><b>Trạng thái:</b> đề xuất cho owner chốt. <b>Không đụng mã nguồn.</b><br><b>Nguồn số liệu:</b> đo trực tiếp trên cây <code>c94fdfe</code> (1.40.0+45). Mọi con số đều tái lập được bằng lệnh ghi kèm.</blockquote>
+<hr>
+<h2>0. Một câu</h2>
+<blockquote><b>In4Up không thiếu tính năng. Nó thiếu một cửa ra cho những thứ đã làm xong.</b></blockquote>
+<p>Ba năm qua, dự án đã xây một khối lượng rất lớn — và đúng hướng. Nhưng <b>dòng chảy đang bị chặn ở một chỗ duy nhất</b>, và chỗ đó không nằm trong code.</p>
+<hr>
+<h2>1. Toàn cảnh — đo được</h2>
+<table><thead><tr><th>Chỉ số</th><th>Số đo</th><th>Ý nghĩa</th></tr></thead><tbody>
+<tr><td>Dòng Dart trong <code>lib/</code></td><td><b>476 069</b></td><td>gấp ~4× test (116 976)</td></tr>
+<tr><td>Số màn hình (<code>*Screen</code>)</td><td><b>68</b></td><td>nhưng chỉ <b>4</b> có nút ở thanh dưới</td></tr>
+<tr><td>File trong <code>lib/</code></td><td><b>1 131</b></td><td>trung bình ~421 dòng/file</td></tr>
+<tr><td>File lớn nhất (code tay)</td><td><code>main_shell.dart</code> <b>3 991</b> · <code>reader_screen.dart</code> 3 859 · <code>listen_mode_screen.dart</code> 3 764</td><td>3 file &gt; 3 700 dòng</td></tr>
+<tr><td>Dependencies (runtime)</td><td><b>65</b></td><td>trên một app offline-first</td></tr>
+<tr><td>Locale</td><td><b>26</b></td><td>4 097 điểm gọi <code>uiText(</code></td></tr>
+<tr><td>ADR</td><td><b>126</b></td><td>+ 31 plan + 40 tài liệu trong <code>docs/project/</code></td></tr>
+<tr><td>TODO / FIXME trong <code>lib/</code></td><td><b>10</b></td><td><b>rất thấp</b> — code sạch</td></tr>
+<tr><td>Màn hình mồ côi</td><td><b>1</b> (<code>providers/in4up_main_screen.dart</code>)</td><td>gần như không có code chết</td></tr>
+<tr><td>Card KANBAN</td><td><b>317</b></td><td>117 doing · 40 proposed · 5 blocked · 154 done</td></tr>
+</tbody></table>
+<p><b>Điều đáng nói nhất:</b> TODO thấp, code chết gần như bằng không, 586 file test cho 476k dòng. <b>Đây không phải một repo ẩu.</b> Kỷ luật kỹ thuật đang rất tốt.</p>
+<hr>
+<h2>2. Phát hiện trung tâm — nút thắt là <b>QA</b>, không phải code</h2>
+<p>Tôi đếm phần đuôi trạng thái của từng card đang <code>doing</code>:</p>
+<table><thead><tr><th></th><th>Số</th><th>Tỉ lệ</th></tr></thead><tbody>
+<tr><td>Card <code>doing</code> ở bảng tổng quan</td><td><b>97</b></td><td></td></tr>
+<tr><td>Trong đó có chữ <b>&quot;chờ&quot;</b> hoặc <b>&quot;còn …&quot;</b></td><td><b>86</b></td><td><b>89 %</b></td></tr>
+<tr><td>Card đang ở danh sách <b>&quot;Chờ nghiệm thu máy thật&quot;</b></td><td><b>101</b></td><td></td></tr>
+<tr><td>Card có ghi <b>&quot;CI 🟢&quot;</b></td><td><b>158</b></td><td></td></tr>
+</tbody></table>
+<blockquote><b>89 % việc &quot;đang làm&quot; thật ra là việc &quot;đã code xong, đang chờ một người bấm thử trên máy thật&quot;.</b></blockquote>
+<p>Ví dụ đọc được trong KANBAN:</p>
+<ul>
+<li><code>🔨 doing — code + test thuần xong; <b>CHỜ logcat + nghiệm thu máy thật</b> — sandbox không có thiết bị/adb</code></li>
+<li><code>🔨 doing — <b>kéo-xuống-để-đóng đã xong ở tag 1.37.0</b>; còn CI/QA và P2–P3</code></li>
+<li><code>🔨 doing — code nghiệm thu vào 251e, 7/7 job App Analyze 🟢; còn <b>QA máy thật</b> (EN/VI/JA, 320px, dock…)</code></li>
+</ul>
+<p><b>Hệ quả về mặt tổ chức:</b> trạng thái <code>doing</code> đã <b>mất nghĩa</b>. Nó không còn nói &quot;ai đó đang gõ phím&quot; — nó nói &quot;xong rồi, chưa ai xác nhận&quot;. Vì thế:</p>
+<ul>
+<li>Bảng việc <b>không còn phân biệt</b> &quot;đang xây&quot; với &quot;đang chờ&quot;.</li>
+<li>Không ai biết <b>cái gì sẽ vào bản tiếp theo</b>.</li>
+<li>Thêm tính năng mới <b>không làm con số đó nhỏ đi</b> — nó làm to ra.</li>
+</ul>
+<p>Và đây là <b>cùng một lỗi</b> mà ta vừa gặp ở UI, chỉ khác tầng:</p>
+<table><thead><tr><th>Tầng</th><th>Lỗi</th><th>Triệu chứng</th></tr></thead><tbody>
+<tr><td><b>UI</b></td><td>Home là <b>phòng không có việc làm ngay</b></td><td>người dùng phải bấm thêm</td></tr>
+<tr><td><b>Quy trình</b></td><td><code>doing</code> là <b>trạng thái không có chủ</b></td><td>việc phải chờ thêm</td></tr>
+</tbody></table>
+<blockquote><b>Cùng một bệnh: một chỗ đứng không dẫn tới hành động.</b></blockquote>
+<hr>
+<h2>3. Ba điều đang kéo ngược</h2>
+<h3>3.1. Tài liệu đã vượt quá khả năng đọc của một người</h3>
+<p><b>126 ADR + 31 plan + 40 file project + 350 file docs.</b> Không ai đọc hết. Nhưng nghịch lý là: <b>càng nhiều tài liệu, càng dễ mất sự thật</b> — vì mỗi tài liệu là một chỗ có thể lệch.</p>
+<p>Bằng chứng ngay trong phiên này: tôi đã ghi <code>Home giữ 4 công cụ</code> và phải <b>tự sửa</b> thành <code>9 khối</code>. Tài liệu sai không phải vì ai dốt — mà vì <b>số chỗ phải đồng bộ đã vượt số chỗ một người kiểm nổi</b>.</p>
+<h3>3.2. 68 màn hình, 4 nút</h3>
+<p>Mỗi màn hình là một <b>bề mặt phải dịch (26 locale), phải test, phải QA trên máy thật</b>. 68 bề mặt với một người QA là <b>tỉ lệ nghẽn 17:1</b>.</p>
+<p>Đây không phải lời kêu gọi xoá tính năng. Đây là: <b>cửa vào phải ít, còn hơn nội dung phải nhiều.</b> <code>tools_overlay.dart</code> (631 dòng) đã chết và không ai gọi — đó là ví dụ lành mạnh: nó chết mà không gây hại. Nhưng nó cho thấy <b>chi phí của việc mở một bề mặt mới</b> chưa được tính vào quyết định.</p>
+<h3>3.3. Mọi thứ đều &quot;gần xong&quot;</h3>
+<p><code>doing</code> = 97 thẻ, trong đó 86 thẻ gần xong. Đây là trạng thái tệ nhất để ra quyết định, vì:</p>
+<ul>
+<li>Không thứ nào <b>đủ chín</b> để ban.</li>
+<li>Không thứ nào <b>đủ non</b> để bỏ.</li>
+<li>Nên mỗi tuần đều có lý do để <b>bắt đầu thêm một cái mới</b> thay vì đóng cái cũ.</li>
+</ul>
+<hr>
+<h2>4. Phương châm — năm câu để tự quyết</h2>
+<p>Đây là phần &quot;kiến thức hữu ích&quot; bạn cần: <b>không phải danh sách việc, mà là bộ lọc</b>.</p>
+<h3>4.1. Một câu gốc</h3>
+<blockquote><b>&quot;Cái này làm con số <i>chờ</i> nhỏ đi, hay làm nó to ra?&quot;</b></blockquote>
+<p>Mọi đề xuất, mọi tính năng, mọi ý tưởng mới đều đi qua câu này trước. Nếu làm số chờ <b>to ra</b>, nó phải chứng minh được vì sao.</p>
+<h3>4.2. Năm luật</h3>
+<table><thead><tr><th>#</th><th>Luật</th><th>Vì sao</th></tr></thead><tbody>
+<tr><td><b>1</b></td><td><b>Đóng trước, mở sau.</b> Mỗi tính năng mới phải trả bằng <b>một tính năng cũ được đóng</b> (ban hoặc bỏ).</td><td>Dòng chảy chỉ sạch khi cửa <b>vào = cửa ra</b>. Hiện tại vào ≫ ra.</td></tr>
+<tr><td><b>2</b></td><td><b><code>doing</code> phải có chủ.</b> Một card chỉ được <code>doing</code> nếu có <b>người + ngày + việc kế tiếp cụ thể</b>. Còn lại là <code>chờ QA</code>.</td><td>89 % <code>doing</code> hiện là <code>chờ</code>. Đổi tên là <b>thấy ngay</b> nút thắt.</td></tr>
+<tr><td><b>3</b></td><td><b>Bề mặt mới phải trả giá.</b> Thêm một màn hình = mất một màn hình. Trần: <b>không quá 4 cửa</b> ở thanh dưới; số màn hình không tăng trong một quý.</td><td>68 màn hình / 1 người QA = 17:1.</td></tr>
+<tr><td><b>4</b></td><td><b>Tài liệu phải gộp, không phải thêm.</b> Mỗi ADR mới phải <b>sửa hoặc thay</b> một ADR cũ, hoặc ghi rõ nó là <b>lớp trên</b> của cái cũ. Trần: <b>một tài liệu &quot;sự thật hiện tại&quot;</b> luôn đúng.</td><td>126 ADR ⇒ tài liệu lệch code đã xảy ra (D19 → D21).</td></tr>
+<tr><td><b>5</b></td><td><b>Một tuần = một vòng.</b> Mỗi tuần chọn <b>một</b> trong bốn phòng (Đọc · Nghe · Hiểu · Nhớ), đưa nó từ &quot;gần xong&quot; tới &quot;đã ban&quot;. Không chuyển giữa tuần.</td><td>Chống phân tán; khớp luật η của công thức g.</td></tr>
+</tbody></table>
+<h3>4.3. Ba câu hỏi cho mọi quyết định</h3>
+<ol>
+<li><b>Nó đóng hay mở?</b> (mở ⇒ phải trả giá)</li>
+<li><b>Nó phục vụ phòng nào trong bốn?</b> (không thuộc phòng nào ⇒ là <b>cửa</b> hoặc <b>lớp nền</b> — xem D20)</li>
+<li><b>Ai xác nhận nó xong?</b> (không có ai ⇒ chưa xong)</li>
+</ol>
+<hr>
+<h2>5. Chiều dài phát triển — ba chặng</h2>
+<h3>Chặng A — <b>Làm sạch dòng chảy</b> (2–3 tuần)</h3>
+<p><b>Mục tiêu duy nhất:</b> 101 card &quot;chờ nghiệm thu&quot; → <b>&lt; 60</b>.</p>
+<p>Không viết tính năng mới. Chỉ:</p>
+<ol>
+<li><b>Đổi tên trạng thái:</b> <code>doing</code> → tách thành <code>building</code> (có chủ) và <code>waiting-qa</code>. Dùng <code>tool/kanban_index.py</code> để đếm.</li>
+<li><b>Chọn 20 card chờ rẻ nhất</b> (CI xanh, chỉ cần mở app bấm) → QA theo lô, ghi một report.</li>
+<li><b>Ban 1.41.0</b> từ những card đó.</li>
+<li><b>Đo lại:</b> nếu số chờ giảm ≥ 30 %, quy trình đúng.</li>
+</ol>
+<blockquote><b>Thành công của chặng A không phải &quot;thêm được gì&quot; — mà là &quot;bảng việc nói đúng sự thật&quot;.</b></blockquote>
+<h3>Chặng B — <b>Siết bề mặt</b> (4–6 tuần)</h3>
+<ol>
+<li>Chốt <b>D20/D21</b>: 4 tab, cửa ⚙, gương vào Nhớ. Đây là đợt <b>giảm 68 → ít hơn</b> về mặt <i>cửa vào</i>, không phải xoá tính năng.</li>
+<li><b>Gộp tài liệu:</b> một file <code>docs/strategy/TRUTH.md</code> — sự thật hiện tại, ≤ 300 dòng, mọi ADR trỏ về đây.</li>
+<li><b>Đóng <code>tools_overlay.dart</code> v1</b> và bất kỳ file chết nào (đã tìm: 1 màn hình mồ côi).</li>
+<li><b>Trần mới:</b> không quá 20 bề mặt &quot;cấp 1&quot; (mở từ cửa hoặc tab).</li>
+</ol>
+<h3>Chặng C — <b>Đo để biết mình đúng</b> (liên tục)</h3>
+<ol>
+<li><b>Instrument η thật:</b> tỉ lệ phiên có thay đổi trạng thái hiểu biết / tổng phiên. Không phải KPI marketing — là <b>một con số để tự phán</b>.</li>
+<li><b>Gương vào Nhớ</b> (D21) — chỉ khi chặng A xong, vì gương đo bằng dữ liệu thật.</li>
+<li><b>Mỗi quý một lần đọc lại năm luật.</b> Không sửa luật giữa quý — sửa luật là cách trì hoãn tinh vi nhất.</li>
+</ol>
+<hr>
+<h2>6. Điều tôi khuyên <b>đừng</b> làm</h2>
+<table><thead><tr><th>Đừng</th><th>Vì sao</th></tr></thead><tbody>
+<tr><td>Mở tính năng mới khi 101 card còn chờ</td><td>Mỗi cái mới làm số chờ to ra; không có cơ chế nào rút nó xuống</td></tr>
+<tr><td>Thêm màn hình để &quot;giải quyết&quot; sự phân tán</td><td>Đây là dùng thêm lửa để chữa cháy</td></tr>
+<tr><td>Cố gắng đưa mọi thứ vào một tài liệu khổng lồ</td><td>Nó sẽ lệch y như 126 ADR hiện tại</td></tr>
+<tr><td>Đo bằng số người dùng trước khi η ổn định</td><td>Sẽ tối ưu cho &quot;mở app nhiều&quot; — đúng thứ công thức g gọi là n nhiệt</td></tr>
+<tr><td>Bỏ QA máy thật để &quot;đi nhanh&quot;</td><td>89 % nút thắt nằm ở đó; bỏ nó là bỏ đúng chỗ đang tắc</td></tr>
+</tbody></table>
+<hr>
+<h2>7. Rủi ro của chính bản quy hoạch này</h2>
+<table><thead><tr><th>Rủi ro</th><th>Cách nhận ra</th><th>Đối trị</th></tr></thead><tbody>
+<tr><td><b>Chặng A biến thành &quot;dọn dẹp vô tận&quot;</b></td><td>3 tuần trôi qua, số chờ không giảm</td><td>Mốc cứng: <b>20 card đầu trong 3 ngày</b></td></tr>
+<tr><td><b>Luật 1 bị dùng để cấm mọi thứ mới</b></td><td>Không có gì được ban trong 2 tháng</td><td>Luật 1 chỉ áp cho <b>bề mặt mới</b>, không áp cho <b>sửa lỗi trong bề mặt cũ</b></td></tr>
+<tr><td><b>Đổi tên trạng thái mà không ai QA</b></td><td><code>waiting-qa</code> cũng tăng đều</td><td>Phải có <b>một người + một ngày</b> mỗi tuần cho QA, ghi vào lịch</td></tr>
+<tr><td><b>Gộp tài liệu thành một file khổng lồ mới</b></td><td><code>TRUTH.md</code> &gt; 1000 dòng</td><td>Trần cứng 300 dòng; phần còn lại phải là bảng trỏ</td></tr>
+</tbody></table>
+<hr>
+<h2>8. Việc kế tiếp — cụ thể, làm được ngay</h2>
+<table><thead><tr><th>#</th><th>Việc</th><th>Ai</th><th>Xong khi</th></tr></thead><tbody>
+<tr><td>1</td><td>Tách <code>doing</code> → <code>building</code> / <code>waiting-qa</code> trong KANBAN</td><td>agent</td><td><code>kanban_index.py --check</code> xanh, bảng tổng quan có 5 trạng thái</td></tr>
+<tr><td>2</td><td>Chọn 20 card chờ rẻ nhất, ghi danh sách</td><td>agent</td><td>danh sách ≤ 20 dòng, mỗi dòng có mã card + điều kiện QA</td></tr>
+<tr><td>3</td><td>Chốt D20/D21 (4 tab · cửa ⚙ · gương vào Nhớ)</td><td><b>owner</b></td><td>owner trả lời tên tab + &quot;tra từ&quot; là sheet hay phòng</td></tr>
+<tr><td>4</td><td>Viết <code>TRUTH.md</code> ≤ 300 dòng</td><td>agent</td><td>mọi câu đều trỏ được về code hoặc ADR</td></tr>
+<tr><td>5</td><td>Lịch QA: 1 buổi/tuần cố định</td><td><b>owner</b></td><td>có ngày trong lịch</td></tr>
+</tbody></table>
+<hr>
+<h2>9. Tóm tắt một trang</h2>
+<pre><code>In4Up đang khoẻ về kỹ thuật (476k dòng, TODO thấp, test dày)
+        ↓
+Nhưng 101 card chờ QA, 89% &quot;doing&quot; thật ra là &quot;chờ&quot;
+        ↓
+Nút thắt KHÔNG phải code — là cửa ra
+        ↓
+Phương châm: &quot;Cái này làm số chờ nhỏ đi, hay to ra?&quot;
+        ↓
+Ba chặng: A. làm sạch dòng chảy · B. siết bề mặt · C. đo lại
+        ↓
+Không mở tính năng mới cho tới khi số chờ &lt; 60</code></pre>
+<blockquote><b>Câu cuối:</b> dự án này đã chứng minh nó <b>xây được</b>. Giai đoạn này cần chứng minh nó <b>đóng được</b>. Hai kỹ năng khác nhau, và cái thứ hai mới quyết định sản phẩm có tới tay người học hay không.</blockquote>
+<hr>
+<p><i>Số liệu đo trên <code>c94fdfe</code> (1.40.0+45). Lệnh tái lập: xem <code>docs/strategy/QUY-HOACH.md</code> §10.</i></p>
+<hr>
+<h2>10. Lệnh tái lập số liệu</h2>
+<p>Mọi con số trong tài liệu này đều đo lại được. Chạy trong gốc repo:</p>
+<pre><code># quy mô
+find lib -name &#x27;*.dart&#x27; | wc -l
+find lib -name &#x27;*.dart&#x27; -exec cat {} + | wc -l
+find test -name &#x27;*.dart&#x27; -exec cat {} + | wc -l
+
+# dependency runtime (không tính dev)
+sed -n &#x27;/^dependencies:/,/^dev_dependencies:/p&#x27; pubspec.yaml | grep -cE &#x27;^  [a-z_]+:&#x27;
+
+# 20 file lớn nhất
+find lib -name &#x27;*.dart&#x27; -exec wc -l {} + | sort -rn | head -21
+
+# độ sạch
+grep -rn &quot;TODO\|FIXME\|HACK&quot; lib/ --include=*.dart | wc -l
+
+# màn hình mồ côi
+for f in $(find lib -name &#x27;*_screen.dart&#x27;); do
+  b=$(basename $f); r=$(grep -rl &quot;import.*$b&quot; lib/ --include=*.dart | grep -v &quot;^$f$&quot; | wc -l)
+  [ &quot;$r&quot; -eq 0 ] &amp;&amp; echo &quot;MỒ CÔI: $f&quot;
+done
+
+# nút thắt QA
+grep -E &quot;^\| [A-Z][A-Z0-9-]+ \|&quot; docs/project/KANBAN.md | grep &quot;🔨 doing&quot; | wc -l
+grep -E &quot;^\| [A-Z][A-Z0-9-]+ \|&quot; docs/project/KANBAN.md | grep &quot;🔨 doing&quot; | grep -cE &quot;chờ|Chờ|CHỜ|còn&quot;
+grep -oE &quot;Chờ nghiệm thu máy thật \([0-9]+\)&quot; docs/project/KANBAN.md
+
+# i18n
+grep -oE &quot;^\s+&#x27;[a-z]{2}(_[A-Z]{2})?&#x27;:&quot; lib/core/language/generated_ui_translations.dart \
+  | sed &quot;s/[ &#x27;:]//g&quot; | sort -u | wc -l
+grep -rc &quot;context.uiText(&quot; lib/ --include=*.dart | awk -F: &#x27;{s+=$2} END {print s}&#x27;</code></pre>
+<p><b>Kết quả tham chiếu (cây <code>c94fdfe</code>):</b> 1131 file · 476 069 dòng · test 116 976 dòng · TODO 10 · mồ côi 1 · doing 97 (86 có &quot;chờ&quot;) · chờ QA 101 · CI 🟢 158 · 26 locale · 4 097 <code>uiText(</code> · 65 dependency runtime · 68 màn hình · 126 ADR.</p>
+<hr>
+<h2>11. Liên hệ với các quyết định khác</h2>
+<table><thead><tr><th>Tài liệu</th><th>Liên quan</th></tr></thead><tbody>
+<tr><td><code>NOBEL-G-FORMULA.md</code></td><td>công thức g · §10 bốn lớp nền · §12 quạt gấp · §15b/c/d mặt bằng</td></tr>
+<tr><td><code>ADR-0101</code> D19–D21</td><td>bỏ Home · từ vựng phòng/cửa · gương vào Nhớ</td></tr>
+<tr><td><code>KANBAN.md</code></td><td>317 card, nguồn sự thật về trạng thái</td></tr>
+<tr><td><code>GOVERNANCE.md</code></td><td>luật cập nhật KANBAN (chỉ đổi trạng thái + append lịch sử)</td></tr>
+</tbody></table>
+<p><b>Nguyên tắc chung:</b> bản quy hoạch này <b>không thay</b> ADR nào. Nó là <b>lớp trên</b> — trả lời câu &quot;làm gì tiếp&quot;, trong khi ADR trả lời &quot;vì sao như thế&quot;.</p>
+<hr>
+<h2>12. Hai điều tôi muốn nói thẳng, không phải số liệu</h2>
+<p><b>① Dự án này đang được xây bởi một người rất kỷ luật.</b> 10 TODO trên 476 000 dòng là con số mà nhiều repo thương mại không đạt được. Điều đó có nghĩa: <b>vấn đề không phải năng lực</b> — nên đừng sửa bằng cách &quot;làm chăm hơn&quot;.</p>
+<p><b>② Rủi ro lớn nhất không phải là app hỏng.</b> App đang chạy, 1.40.0 vừa được ban. Rủi ro là <b>những thứ tốt đã xong nhưng không ai biết</b> — 101 card nằm trong bóng tối, mỗi card là một tính năng người học không bao giờ gặp.</p>
+<blockquote>Với một sản phẩm học tập, <b>một tính năng chưa QA = một tính năng chưa tồn tại</b>. Và 101 tính năng chưa tồn tại là một con số đáng lo hơn mọi lỗi biên dịch.</blockquote>
+</div></body></html>

@@ -99,9 +99,9 @@ KHÔNG LỖI APP — là do main mất wave 1 (mục C). Build lại từ
 1. **Tải model STT khi bấm** (`6388114`): Home → Quản lý Model AI →
    bấm tải → chỉ báo hướng dẫn, không tự download HuggingFace;
    model có trong máy → dùng được ngay.
-2. **Chấm viết 2 tầng** (`dfe81f7`) + **sổ tay chữ** (`fc824f6`/`SO_TAY_CHU.md`):
+2. **Chấm viết 2 tầng** (`dfe81f7`) + **sổ tay chữ** (`fc824f6`/`docs/prompts/SO_TAY_CHU.md`):
    Tab Viết → bài viết tay → chấm điểm (2 tầng) + mở sổ tay chữ xem mẫu.
-   (Chi tiết theo `SO_TAY_CHU.md` trong repo.)
+   (Chi tiết theo `docs/prompts/SO_TAY_CHU.md` trong repo.)
 
 ---
 

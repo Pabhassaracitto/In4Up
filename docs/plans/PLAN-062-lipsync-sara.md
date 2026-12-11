@@ -1,7 +1,7 @@
 # PLAN-062 — Khẩu hình Sara (Lip-Sync): từ Spec V6-MAX tới triển khai
 
 > **Nguồn quyết định:** Hội đồng AI V6-MAX (`v1.0-MAX`, **94/100, 0 lỗi High**,
-> D1–D8 D-LOCKED). Prompt hội đồng: `PROMPT_COUNCIL_I4U_MASCOT_LIPSYNC.md`.
+> D1–D8 D-LOCKED). Prompt hội đồng: `docs/prompts/PROMPT_COUNCIL_I4U_MASCOT_LIPSYNC.md`.
 > **Kết luận rà soát (2026-11-30):** Đủ điều kiện dừng theo protocol B.7
 > (≥85 + 0 High) — **KHÔNG cần thêm vòng hội đồng**. Tiến hành theo thứ tự
 > **S0 (audit) → P0 (core) → P1 (mic + 3D)**. Mọi giả định chưa đo trong V6

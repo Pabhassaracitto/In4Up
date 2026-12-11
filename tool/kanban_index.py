@@ -29,7 +29,8 @@ OVERVIEW_HEADING = "## Tổng quan"
 # Thứ tự ưu tiên đọc: đang chạy → chờ máy → đề xuất → nghẽn → xong.
 # (emoji, tên nhóm, khoá đếm dùng chung với refresh_readme_stats.py)
 GROUPS = [
-    ("🔨", "Đang làm", "doing"),
+    ("🔨", "Đang xây", "doing"),
+    ("⏳", "Chờ QA (code xong)", "waiting"),
     ("📋", "Đề xuất (chưa nhận)", "proposed"),
     ("🚫", "Nghẽn", "blocked"),
     ("✅", "Đã xong", "done"),
@@ -48,7 +49,10 @@ AWAIT_EMOJI = "⏳"
 # Dòng trạng thái có thể chứa nhiều emoji; cả hai script phải chọn cùng một cái,
 # nếu không số trong mục lục và số trong README sẽ cãi nhau (đo 2026-08-21:
 # lệch đúng 1 card vì khác thứ tự ưu tiên ✅/🔨).
+# Thứ tự dưới đây chỉ để TIE-BREAK khi hai marker nằm CÙNG một vị trí.
+# Marker QUYẾT ĐỊNH là marker xuất hiện SỚM NHẤT trong ô trạng thái (xem classify).
 STATUS_MARKERS = [
+    ("⏳", "waiting"),
     ("✅", "done"),
     ("🔨", "doing"),
     ("🔄", "doing"),
@@ -72,11 +76,20 @@ def overview_bounds(lines):
 
 
 def classify(status_cell):
-    """Nhóm của một ô trạng thái — lấy marker ĐẦU TIÊN theo STATUS_MARKERS."""
+    """Nhóm của một ô trạng thái — lấy marker xuất hiện SỚM NHẤT trong chuỗi.
+
+    Đây là "emoji ĐẦU TIÊN" đúng nghĩa. Bản cũ duyệt theo thứ tự mảng, nên một
+    ô như «✅ done … ⏳ chờ máy» vẫn ra done (đúng), nhưng «⏳ chờ QA … ✅» cũng
+    ra done (sai). Duyệt theo vị trí sửa cả hai. Tie-break theo thứ tự mảng.
+    """
+    best, best_pos = None, None
     for emoji, key in STATUS_MARKERS:
-        if emoji in status_cell:
-            return key
-    return None
+        pos = status_cell.find(emoji)
+        if pos < 0:
+            continue
+        if best_pos is None or pos < best_pos:
+            best, best_pos = key, pos
+    return best
 
 
 def scan(lines):

@@ -189,7 +189,7 @@ Không tuyên bố done nếu chỉ có code mà chưa báo trạng thái CI tru
   - Dọn `sound_auto_toc_dialog.dart` (bỏ PlayerProvider import + biến unused),
     `stt_model_settings_screen.dart` (bỏ import googleapis/analytics auto-import
     nhầm + material trùng — 0855cb3).
-  - `docs/soundlist_ci_workflow.yml` v5 (commit-back log khi đỏ + paths đủ
+  - `docs/ci/soundlist_ci_workflow.yml` v5 (commit-back log khi đỏ + paths đủ
     Audio Library + pubspec) — **workflow đang chạy vẫn là bản cũ**; owner copy
     v5 vào `.github/workflows/soundlist_tests.yml` nếu muốn (agent không có
     quyền workflows).

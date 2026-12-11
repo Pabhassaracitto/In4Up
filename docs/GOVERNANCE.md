@@ -31,7 +31,7 @@ Không bao giờ giả định bản trên branch mình là mới nhất.
 
 > Ghi nhận 2026-08-22 (session Beta `arena/01a02a12-in4up`): agent được tạo từ
 > tip 251e nhưng `git branch -r` chỉ thấy `main`, và
-> `git show origin/arena/01a0251e-in4up:SO_TAY_CHU.md` báo `fatal: path ... does not exist`.
+> `git show origin/arena/01a0251e-in4up:docs/prompts/SO_TAY_CHU.md` báo `fatal: path ... does not exist`.
 > **KHÔNG phải nhánh gốc bị mất.** Nguyên nhân: sandbox clone có
 > `remote.origin.fetch = +refs/heads/main:refs/remotes/origin/main`
 > (single-branch), nên `git fetch origin` chỉ kéo `main` mà không kéo các
@@ -52,7 +52,7 @@ git fetch origin arena/01a0251e-in4up:refs/remotes/origin/arena/01a0251e-in4up
 git fetch origin arena/01a01580-in4up:refs/remotes/origin/arena/01a01580-in4up
 git fetch origin arena/019fe630-vipsound:refs/remotes/origin/arena/019fe630-vipsound
 git branch -a
-git show origin/arena/01a0251e-in4up:SO_TAY_CHU.md
+git show origin/arena/01a0251e-in4up:docs/prompts/SO_TAY_CHU.md
 ```
 
 Lưu ý thêm:
@@ -74,6 +74,24 @@ Lưu ý thêm:
    `Trạng thái: proposed`, nguồn ghi rõ.
 5. Conflict khi merge hai nhánh cùng cập nhật KANBAN: giữ NGUYÊN cả hai dòng
    lịch sử; trường `Trạng thái` lấy theo dòng lịch sử MỚI NHẤT theo thời gian.
+
+## 3b. Năm trạng thái — và vì sao "đang làm" phải tách
+
+> Chốt 2026-12-11 (ADR-0101 D24). Đo trước khi tách: **99 card `🔨 doing`, trong đó 82 ô trạng thái đã ghi rõ "chờ …"** (chờ nghiệm thu máy, chờ CI, chờ review) và 93 ô có "chờ/còn/cần/chưa". Chỉ **6 ô** thật sự mơ hồ.
+
+| Emoji | Trạng thái | Nghĩa chính xác | Ai đang chờ? |
+|---|---|---|---|
+| 🔨 | `doing` — **đang xây** | Có người (agent/owner) đang viết code **ngay bây giờ** | không ai — việc đang chạy |
+| ⏳ | `waiting` — **chờ QA** | **Code đã xong**; đang chờ CI / review / nghiệm thu máy thật | CI hoặc **owner trên máy thật** |
+| 📋 | `proposed` | Chưa nhận; chưa ai bắt đầu | owner quyết |
+| 🚫 | `blocked` | Không thể tiến; có lý do bên ngoài | owner/bên thứ ba |
+| ✅ | `done` | Đã nghiệm thu | — |
+
+**Luật:** một card **chỉ được `🔨 doing`** nếu có *người + việc kế tiếp cụ thể*. Hễ ô trạng thái bắt đầu bằng "code xong / CI xanh / đã merge / chờ…" thì **phải** là `⏳ waiting`.
+
+> Vì sao: khi `doing` gộp cả hai, bảng việc **không nói được** "ai đang làm gì" — nó chỉ nói "có 99 thứ lửng lơ". Sau khi tách: **15 đang xây · 104 chờ QA**. Nút thắt hiện ra ở đúng chỗ nó nằm: **không phải code, mà là nghiệm thu trên máy thật**.
+
+**Cách đếm (đã đồng bộ hai tool):** marker quyết định là marker **xuất hiện sớm nhất** trong ô trạng thái, không phải theo thứ tự mảng. `tool/kanban_index.py:classify` và `tool/refresh_readme_stats.py` dùng **cùng một phép**.
 
 ## 4. Luật đồng bộ đa-nhánh
 

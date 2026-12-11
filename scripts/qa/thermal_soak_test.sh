@@ -5,7 +5,7 @@
 # chạy nhiều tác vụ nặng của in4up cùng lúc (AI chat local, dịch Hy-MT
 # offline, Whisper on-device). KHÔNG chạy được trong sandbox/CI — cần máy
 # Android thật cắm qua `adb` (tốt nhất: máy KHÔNG phải flagship, RAM thấp,
-# vì đó là nhóm có nguy cơ cao nhất theo audit docs/qa_heavy_task_thermal_audit.md).
+# vì đó là nhóm có nguy cơ cao nhất theo audit docs/design/qa_heavy_task_thermal_audit.md).
 #
 # Cách dùng:
 #   1. Cài app lên máy, bật "Dừng tối ưu mức sử dụng pin" (BATTERY-OPT-001)

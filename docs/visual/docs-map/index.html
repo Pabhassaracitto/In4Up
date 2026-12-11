@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Bản đồ tài liệu</title>
+<style>
+:root{--bg:#070A11;--ink:#F5F1E8;--muted:#98A7BD;--dim:#69788E;--line:#232D3D;--line2:#2E3A4D;--jade:#4FD0B4;--gold:#EFC55C;--rose:#F09A9A}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 600px at 20% -8%,#101E29 0%,var(--bg) 58%);color:var(--ink);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:900px;margin:0 auto;padding:26px 22px 90px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.top b{font-size:19px}.top small{color:var(--dim);font-size:12.5px}
+.top a{margin-left:auto;font-size:12px;text-decoration:none;border:1px solid var(--line2);border-radius:20px;padding:5px 12px;color:var(--muted)}
+.top a:hover{border-color:var(--jade);color:var(--jade)}
+h1{font-size:30px;letter-spacing:-.03em;margin:26px 0 6px;line-height:1.22}
+h2{font-size:20px;letter-spacing:-.015em;margin:38px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;margin:26px 0 8px;color:var(--gold)}
+h4{font-size:14px;margin:18px 0 6px}
+p{font-size:14px;color:var(--muted);margin:10px 0}
+b{color:var(--ink)}
+i{color:#C6D2E0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--gold);background:#0C121B;padding:1px 5px;border-radius:4px}
+pre{background:#0A0F18;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;margin:14px 0}
+pre code{background:none;padding:0;color:#B9C7D6;font-size:11.5px;line-height:1.6}
+blockquote{margin:16px 0;padding:13px 16px;background:linear-gradient(165deg,#121924,#0C121B);border-left:3px solid var(--jade);border-radius:0 12px 12px 0;font-size:14px;color:var(--muted)}
+blockquote b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:12.5px}
+th{text-align:left;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);
+ padding:7px 10px;border-bottom:1px solid var(--line2);font-weight:750;background:#0C121B}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+td b{color:var(--ink)}
+tr:hover td{background:#0D131D}
+ul,ol{font-size:14px;color:var(--muted);padding-left:22px;margin:10px 0}
+li{margin:5px 0}
+li b{color:var(--ink)}
+</style></head><body><div class="wrap">
+<div class="top"><b>In4Up</b><small>bản đồ tài liệu · 2026-12-11</small>
+<a href="../index.html">← tất cả tài liệu</a></div>
+<h1>Bản đồ tài liệu In4Up — đọc từ đây</h1>
+<blockquote><b>Tạo:</b> 2026-12-11 · <b>Trạng thái:</b> ✅ <b>ĐÃ THI HÀNH</b> — dời 27 file, giữ 9, vá ~100 tham chiếu<br><b>Vấn đề gây ra nó:</b> 350 file tài liệu, <b>36 file <code>.md</code> nằm trực tiếp trong <code>docs/</code></b> không có thư mục,<br><b>126 ADR nhưng 23 số bị dùng 2–3 lần</b>, và <b>không có <code>docs/README.md</code></b> để biết bắt đầu từ đâu.</blockquote>
+<p>&gt;</p>
+<blockquote><b>Đo lại sau khi thi hành:</b> <code>docs/</code> gốc <b>36 → 10 file <code>.md</code></b>, <b>0 file lẻ</b> (chỉ còn thư mục).<br>Gốc repo vẫn đúng <b>3 file <code>.md</code></b>. Còn <b>3 file lạc ở gốc</b> (<code>build.yml</code> · <code>build_final_complete_fixed.yml</code> ·<br><code>replace_dropdown.py</code>) — xem mục 4, <b>chưa xử lý</b>, vì là quyết định của owner.</blockquote>
+<hr>
+<h2>0. Ba câu để đọc đúng tài liệu</h2>
+<table><thead><tr><th>Câu hỏi</th><th>Đọc file này</th><th>Ghi nhớ</th></tr></thead><tbody>
+<tr><td><b>&quot;Việc này xong chưa?&quot;</b></td><td><code>docs/project/KANBAN.md</code></td><td>Nguồn sự thật duy nhất về trạng thái. 322 card, 5 trạng thái</td></tr>
+<tr><td><b>&quot;Vì sao làm thế?&quot;</b></td><td><code>docs/adr/0101-…md</code> (D1–D24) + <code>docs/strategy/NOBEL-G-FORMULA.md</code></td><td>ADR trả lời <i>vì sao</i>, KANBAN trả lời <i>xong chưa</i></td></tr>
+<tr><td><b>&quot;Làm gì tiếp?&quot;</b></td><td><code>docs/strategy/QUY-HOACH.md</code></td><td>Phương châm + 5 luật + 3 chặng</td></tr>
+</tbody></table>
+<blockquote><b>Nếu chỉ đọc một file:</b> <code>docs/strategy/QUY-HOACH.md</code>. Nó tóm tắt toàn cảnh + nói nút thắt nằm ở đâu.</blockquote>
+<hr>
+<h2>1. Cấu trúc hiện tại — 22 thư mục, <b>10 file ở <code>docs/</code> gốc</b> (đều bị nam châm/hồ sơ đóng băng trói)</h2>
+<h3>Thư mục (đúng chỗ)</h3>
+<table><thead><tr><th>Thư mục</th><th>File</th><th>Giữ gì</th><th>Ai đọc</th></tr></thead><tbody>
+<tr><td><code>docs/adr/</code></td><td>126</td><td>Quyết định kiến trúc (ADR-0001 → 0101)</td><td>khi cần biết <i>vì sao</i></td></tr>
+<tr><td><code>docs/plans/</code></td><td>31</td><td>PLAN-001 → 064, kế hoạch triển khai</td><td>khi nhận việc</td></tr>
+<tr><td><code>docs/project/</code></td><td>40</td><td>KANBAN · PLAN tổng · audit · bàn giao</td><td>hàng ngày</td></tr>
+<tr><td><code>docs/strategy/</code></td><td>4</td><td><code>NOBEL-G-FORMULA.md</code> · <code>QUY-HOACH.md</code> · <code>QUAN-LY-VIEC.md</code> · <code>TEST-TU-DONG.md</code></td><td>khi quyết định</td></tr>
+<tr><td><code>docs/visual/</code></td><td>8 trang</td><td>Bản mẫu bấm thử (preview)</td><td>khi cần thấy</td></tr>
+<tr><td><code>docs/skills/</code></td><td>9</td><td>Kỹ năng agent</td><td>khi giao việc</td></tr>
+<tr><td><code>docs/language/</code> · <code>docs/translation/</code> · <code>docs/dictionary/</code></td><td>7</td><td>i18n, 26 locale</td><td>khi sửa chuỗi</td></tr>
+<tr><td><code>docs/ci/</code> · <code>docs/handoff/</code> · <code>docs/reports/</code> · <code>docs/hub/</code></td><td>9</td><td>CI, bàn giao, báo cáo</td><td>theo việc</td></tr>
+<tr><td><code>docs/Bangiao/</code></td><td>37</td><td>Bàn giao cũ (2026-09)</td><td><b>lịch sử — không đọc</b></td></tr>
+<tr><td><code>docs/great_library/</code></td><td>5</td><td>schema + rules + setup + ideation (Feed, <code>gl_*</code>)</td><td>khi đụng dữ liệu chung</td></tr>
+<tr><td><code>docs/design/</code></td><td>7</td><td>HIG · blueprint hiệu năng · audit UI/UX</td><td>khi sửa giao diện</td></tr>
+<tr><td><code>docs/preview/</code> · <code>docs/web/</code> · <code>docs/server_box/</code></td><td>3</td><td>Lẻ tẻ</td><td>theo việc</td></tr>
+</tbody></table>
+<h3>✅ ĐÃ DỜI — 35 file <code>PROMPT_*</code> khỏi gốc repo (2026-12-11)</h3>
+<p><b>Gốc repo trước:</b> 38 file <code>.md</code> — trong đó <b>32 file <code>PROMPT_*</code></b> lẫn với <code>README.md</code> và <code>pubspec.yaml</code>.</p>
+<p><b>Gốc repo sau:</b> <b>3 file</b> — <code>README.md</code> · <code>README.vi.md</code> · <code>AGENTS.md</code>.</p>
+<p>Lý do quan trọng: <code>tool/ma_viec_guard.py</code> quét <code>docs/Bangiao/PROMPT-*.md</code> và <b>bắt mỗi khối phải có <code></b>Mã việc:<b></code></b>.</p>
+<p>32 prompt cũ <b>không có</b> dòng đó ⇒ nếu dời nguyên vào <code>docs/Bangiao/</code> thì <b>CI đỏ ngay</b>.</p>
+<p>Vì vậy chúng vào <b><code>docs/prompts/</code></b> — hai quy ước tên, hai thư mục, hai mục đích:</p>
+<table><thead><tr><th>Tên</th><th>Là gì</th><th>Guard</th><th>Chỗ</th></tr></thead><tbody>
+<tr><td><code>PROMPT-&lt;mã&gt;-&lt;ngày&gt;.md</code></td><td><b>lệnh đang chạy</b> (<code><b>Mã việc:</b></code>)</td><td>✅</td><td><code>docs/Bangiao/</code></td></tr>
+<tr><td><code>PROMPT_AGENT_&lt;việc&gt;.md</code></td><td><b>bản giao việc cũ</b></td><td>❌</td><td><b><code>docs/prompts/</code></b></td></tr>
+</tbody></table>
+<p><b>Đo sau khi dời:</b> 10 prompt còn sống (mã việc <code>⏳</code>/<code>🔨</code>) · 3 đã chết (<code>✅ done</code>) · 19 không rõ mã.</p>
+<p><b>11 file</b> phải sửa tham chiếu. Chi tiết: <code>docs/prompts/README.md</code>.</p>
+<h3>✅ ĐÃ DỜI — <b>26 file <code>.md</code></b> khỏi <code>docs/</code> gốc (2026-12-11, cùng ngày với 35 prompt)</h3>
+<p><b>Trước:</b> <code>docs/</code> gốc có <b>36 file <code>.md</code></b> không thư mục ⇒ không ai tìm thấy khi cần.</p>
+<p><b>Sau:</b> <b>10 file</b>, và cả 10 đều <b>bị trói vào đường dẫn</b> — bởi <i>file nam châm</i> hoặc bởi <i>hồ sơ đóng băng</i>. Dời được thì đã dời.</p>
+<p><b>0 file lẻ</b> (chỉ còn thư mục). Dời thêm <code>docs/soundlist_ci_workflow.yml</code> → <code>docs/ci/</code>.</p>
+<p><b>26 file đã dời — theo đích:</b></p>
+<table><thead><tr><th>Về</th><th>File</th><th>Vì sao về đó</th></tr></thead><tbody>
+<tr><td><b><code>docs/plans/</code></b> (13)</td><td><code>audio_library_plan</code> · <code>background_removal_phase1</code> · <code>design2_p0_plan</code> · <code>mlkit_ocr_integration_plan</code> · <code>navigation_update_plan</code> · <code>pdf_ocr_batch_va_dich_man_hinh_plan</code> · <code>server_api_tu_van</code> · <code>tipitaka_display_optimization_plan</code> · <code>tipitaka_learning_visuals_plan</code> · <code>tipitaka_performance_plan</code> · <code>tipitaka_vocab_karaoke_plan</code> · <code>tipitaka_worklist_learning_plan</code> · <code>write_tab_blueprint</code></td><td><b>kế hoạch</b> — sống tới khi xong, rồi thành vết</td></tr>
+<tr><td><b><code>docs/design/</code></b> (6)</td><td><code>INTEGRATION_GUIDE</code> · <code>lottie_flashcard_plan</code> · <code>pdf_reader_readera_upgrade</code> · <code>qa_heavy_task_thermal_audit</code> · <code>read_tab_audio_ui_audit_1_20_0</code> · <code>responsive_ui_system</code></td><td><b>luật giao diện / blueprint</b> — còn hiệu lực khi sửa UI (có test đọc)</td></tr>
+<tr><td><b><code>docs/great_library/</code></b> (4)</td><td><code>FIRESTORE_RULES_OWNER_GUIDE</code> · <code>great_library_firestore_schema</code> · <code>great_library_owner_setup_guide</code> · <code>curated_feed_firestore</code></td><td><b>một cụm dữ liệu</b> — <code>gl_*</code>, rules, setup phải nằm cạnh nhau</td></tr>
+<tr><td><b><code>docs/reports/</code></b> (2)</td><td><code>screen_translate_bubble_audit_2026-10-24</code> · <code>video_transcript_qa</code></td><td><b>báo cáo</b> — vết, không dùng hàng ngày</td></tr>
+<tr><td><b><code>docs/Bangiao/</code></b> (1)</td><td><code>handoff_soundlist_v1</code></td><td><b>bàn giao</b> — việc đã trao tay</td></tr>
+</tbody></table>
+<p><b>10 file GIỮ ở <code>docs/</code> gốc — và lý do cứng (không phải &quot;cho tiện&quot;):</b></p>
+<table><thead><tr><th>File</th><th>Bị ai trói</th></tr></thead><tbody>
+<tr><td><code>GOVERNANCE.md</code></td><td><code>tool/nam_cham.txt</code> (<b>CAM</b>) · <code>.github/ISSUE_TEMPLATE/card-viec.yml</code> + <code>config.yml</code> · <code>.github/pull_request_template.md</code> · <code>tool/nam_cham.txt</code></td></tr>
+<tr><td><code>USER_GUIDE.md</code> · <code>USER_GUIDE.vi.md</code></td><td><code>README.md</code> + <code>README.vi.md</code> (đều <b>CAM</b>)</td></tr>
+<tr><td><code>manual_qa_I4U18_DOCS_001.md</code> · <code>shell_manual_qa_checklist.md</code></td><td><code>README.md</code> + <code>README.vi.md</code> (<b>CAM</b>)</td></tr>
+<tr><td><code>tipitaka_database.md</code></td><td><code>README.md</code> + <code>README.vi.md</code> (<b>CAM</b>)</td></tr>
+<tr><td><code>HANDOFF_MVA_v2.md</code></td><td><code>AGENTS.md</code> (<b>CAM</b>) + <code>GOVERNANCE.md</code> (<b>CAM</b>) — tài liệu <b>IMMUTABLE</b></td></tr>
+<tr><td><code>background_removal_phase2.md</code></td><td><code>pubspec.yaml</code> (<b>CAM</b> — version + build number)</td></tr>
+<tr><td><code>tipitaka-book-integration.md</code></td><td><code>lib/features/tipitaka/models/README.md</code> — pha này <b>không được đụng <code>lib/</code></b></td></tr>
+<tr><td><code>great_library_ideation_v1.md</code></td><td><b>ADR-0036</b> trích bằng <b>link markdown</b> <code>../great_library_ideation_v1.md</code> — ADR là append-only ⇒ dời nó là làm gãy link trong hồ sơ <b>vĩnh viễn</b></td></tr>
+</tbody></table>
+<blockquote><b>Đây là bài học thật:</b> <code>background_removal_phase1</code> dời được vì chỉ <code>phase2</code> bị <code>pubspec.yaml</code> trói.<br>Hai file cùng một bộ mà phải <b>tách đôi</b> — vì một cái là <i>nam châm</i>, một cái thì không.<br>Muốn dọn 9 file này thì phải sửa <b>nam châm trước</b> (owner duyệt), không phải dời file.</blockquote>
+<p><b>Thi hành — đã vá gì:</b></p>
+<table><thead><tr><th>Dạng tham chiếu</th><th>Số chỗ</th><th>Ví dụ</th></tr></thead><tbody>
+<tr><td>(a) trần trong backtick <code>\</code>tên_file.md\``</td><td>~90</td><td>→ <code>docs/plans/tên_file.md</code> (script, 30 file)</td></tr>
+<tr><td>(b) link markdown tương đối <code>../</code></td><td>5</td><td><code>../great_library_ideation_v1.md</code> → <code>../plans/…</code></td></tr>
+<tr><td>(c) câu văn tả vị trí</td><td>3</td><td>&quot;</td><td><code>INTEGRATION_GUIDE.md</code></td><td>&quot; trong bảng bản đồ này</td></tr>
+</tbody></table>
+<p><b>Sửa luôn 3 link gãy CÓ TỪ TRƯỚC</b> (không do việc dời, nhưng cùng vùng):</p>
+<p><code>PLAN-042</code> (<code>\d{1,2}</code> — dương tính giả, giữ) · <code>PLAN-047</code> trỏ <b>ADR-0025</b> trong khi file thật là <b><code>0026-cong-cu-media-tren-ffmpeg-co-san.md</code></b> ⇒ đã sửa thành 0026 ·</p>
+<p><code>docs/project/PLAN.md</code> trỏ <code>plans/PLAN-042…</code> (thiếu <code>../</code>) ⇒ đã sửa.</p>
+<p><b>Kiểm sau khi vá:</b> <code>0</code> tham chiếu sai đường dẫn · <code>0</code> link markdown nội bộ gãy thật</p>
+<p>(chỉ còn <code>\d{1,2}</code> trong code block — không phải link).</p>
+<h3>⚠️ ĐÍNH CHÍNH — 8 file append-only KHÔNG được sửa</h3>
+<p>Lần vá đầu (2026-12-11) đã sửa đường dẫn trong <b>8 file bị luật <code>THEM</code></b>:</p>
+<p><code>docs/adr/0003</code> · <code>0008</code> · <code>0013</code> · <code>0021</code> · <code>0036</code> · <code>0082</code> · <code>0084</code> · <code>docs/project/PLAN.md</code>.</p>
+<p><code>tool/nam_cham_guard.py --ci</code> bắt <b>13 ĐỎ</b>. <b>Đã phục hồi nguyên văn.</b></p>
+<p><b>Vì sao phục hồi chứ không &quot;sửa cho đúng&quot;:</b> ADR và PLAN là <b>ảnh chụp thời điểm</b> — sửa đường dẫn</p>
+<p>trong chúng là <b>viết lại lịch sử</b>, kể cả khi đường dẫn mới đúng hơn. Một ADR nói <i>&quot;xem <code>docs/server_api_tu_van.md</code>&quot;</i></p>
+<p>là đúng <b>vào ngày nó được viết</b>; người đọc hôm nay tra bảng dưới đây sẽ ra chỗ mới.</p>
+<p><b>Ánh xạ cũ → mới (một chỗ duy nhất, áp dụng cho mọi file còn trích đường dẫn cũ):</b></p>
+<table><thead><tr><th>Đường dẫn cũ</th><th>Đường dẫn mới</th></tr></thead><tbody>
+<tr><td><code>docs/server_api_tu_van.md</code></td><td><code>docs/plans/server_api_tu_van.md</code></td></tr>
+<tr><td><code>docs/mlkit_ocr_integration_plan.md</code></td><td><code>docs/plans/mlkit_ocr_integration_plan.md</code></td></tr>
+<tr><td><code>docs/pdf_ocr_batch_va_dich_man_hinh_plan.md</code></td><td><code>docs/plans/pdf_ocr_batch_va_dich_man_hinh_plan.md</code></td></tr>
+<tr><td><code>docs/pdf_reader_readera_upgrade.md</code></td><td><code>docs/design/pdf_reader_readera_upgrade.md</code></td></tr>
+<tr><td><code>docs/read_tab_audio_ui_audit_1_20_0.md</code></td><td><code>docs/design/read_tab_audio_ui_audit_1_20_0.md</code></td></tr>
+<tr><td><code>docs/lottie_flashcard_plan.md</code></td><td><code>docs/design/lottie_flashcard_plan.md</code></td></tr>
+<tr><td><code>docs/design2_p0_plan.md</code></td><td><code>docs/plans/design2_p0_plan.md</code></td></tr>
+<tr><td><code>docs/great_library_ideation_v1.md</code></td><td><b>giữ nguyên</b> (ADR-0036 trích bằng link)</td></tr>
+<tr><td><code>docs/great_library_firestore_schema.md</code></td><td><code>docs/great_library/great_library_firestore_schema.md</code></td></tr>
+<tr><td><code>docs/curated_feed_firestore.md</code></td><td><code>docs/great_library/curated_feed_firestore.md</code></td></tr>
+</tbody></table>
+<p><i>(Bảng đầy đủ 26 dòng: xem «26 file đã dời» ở §1. Tái lập bằng <code>git log --diff-filter=R --name-status -1</code>.)</i></p>
+<p><b>Luật rút ra:</b> dời file ⇒ <b>①</b> vá thân tài liệu <i>sống</i> · <b>②</b> <b>KHÔNG</b> vá hồ sơ đóng băng ·</p>
+<p><b>③</b> ghi bảng ánh xạ. Thiếu ③ thì người đọc hồ sơ cũ bị dẫn tới ngõ cụt.</p>
+<p>: <b>23 số ADR bị dùng 2–3 lần</b></p>
+<table><thead><tr><th>Số</th><th>Các file cùng số</th></tr></thead><tbody>
+<tr><td><code>0005</code></td><td><code>ipa-display-and-save-source</code> · <code>nhip-dieu-hoc-tap-su-kien-hoc-that</code> · <code>rest-auth-firestore-linux</code></td></tr>
+<tr><td><code>0008</code></td><td>…</td></tr>
+<tr><td>…</td><td><b>23 số · dư 25 file</b></td></tr>
+</tbody></table>
+<p><b>Hệ quả:</b> trích dẫn <code>ADR-0005</code> trong KANBAN <b>không biết trỏ về cái nào</b>. Đây là lý do thật khiến tài liệu &quot;không tra được&quot; — không phải vì thiếu, mà vì <b>địa chỉ bị trùng</b>.</p>
+<p><b>Không sửa bằng cách đổi số</b> (sẽ phá mọi trích dẫn cũ). Sửa bằng:</p>
+<ol>
+<li>Một bảng <b>ánh xạ số → file</b> thật (<code>docs/adr/INDEX.md</code>), sinh tự động.</li>
+<li>Từ nay: số mới <b>tuần tự và duy nhất</b>, có guard trong CI.</li>
+<li>Trích dẫn phải dùng <b>đường dẫn file</b>, không chỉ số.</li>
+</ol>
+<hr>
+<h2>3. Ba loại tài liệu — và tuổi thọ của chúng</h2>
+<p>Đây là phần &quot;phân loại để tận dụng&quot; bạn cần:</p>
+<table><thead><tr><th>Loại</th><th>Tuổi thọ</th><th>Ví dụ</th><th>Chỗ đúng</th></tr></thead><tbody>
+<tr><td><b>Sự thật</b> — còn đúng tới khi bị sửa</td><td>sống</td><td><code>KANBAN.md</code> · <code>GOVERNANCE.md</code> · <code>QUY-HOACH.md</code></td><td>gốc, luôn cập nhật</td></tr>
+<tr><td><b>Quyết định</b> — đóng băng khi chốt</td><td>vĩnh viễn</td><td><code>ADR-0101</code> D19–D24</td><td><code>docs/adr/</code>, <b>không sửa</b>, chỉ thêm</td></tr>
+<tr><td><b>Vết</b> — chỉ để tra khi cần</td><td>chết sau 30 ngày</td><td>audit · bàn giao · mail · báo cáo</td><td><code>docs/Bangiao/</code> · <code>docs/reports/</code></td></tr>
+</tbody></table>
+<p><b>Luật:</b> một file chỉ được ở <b>một</b> loại. <code>AUDIT-...</code> không được nằm cùng chỗ với <code>GOVERNANCE</code>.</p>
+<hr>
+<h2>4. Việc cụ thể, làm được ngay</h2>
+<table><thead><tr><th>#</th><th>Việc</th><th>Ai</th><th>Xong khi</th></tr></thead><tbody>
+<tr><td>1</td><td>Sinh <code>docs/adr/INDEX.md</code> — bảng số → file, đánh dấu số trùng</td><td>agent</td><td>có bảng, mọi ADR trích được</td></tr>
+<tr><td>2</td><td>Guard CI: ADR mới phải có số <b>chưa dùng</b></td><td>agent</td><td><code>.github/workflows/docs_stats_guard.yml</code> bắt được số trùng</td></tr>
+<tr><td>3</td><td>✅ <b>XONG 2026-12-11</b> — dời 26 file (13 plans · 6 design · 4 great_library · 2 reports · 1 Bangiao)</td><td>agent</td><td><code>docs/</code> còn 10 file <code>.md</code> (nam châm / hồ sơ đóng băng trói)</td></tr>
+<tr><td>4</td><td>Thêm mục lục vào đầu mỗi thư mục (hoặc sinh tự động)</td><td>agent</td><td>mỗi <code>docs/*/</code> có <code>README.md</code></td></tr>
+<tr><td>6</td><td><b>3 file lạc còn ở gốc repo</b>: <code>build.yml</code> · <code>build_final_complete_fixed.yml</code> · <code>replace_dropdown.py</code></td><td><b>owner quyết</b></td><td>xoá hay lưu trữ — xem khuyến nghị bên dưới</td></tr>
+<tr><td>5</td><td><code>TRUTH.md</code> ≤ 300 dòng — sự thật hiện tại (D22 luật 4)</td><td>agent</td><td>mọi câu trỏ được về code/ADR</td></tr>
+</tbody></table>
+<blockquote><b>Không làm:</b> gộp 126 ADR thành một file. Chúng là <b>quyết định đã đóng băng</b> — gộp là viết lại lịch sử.</blockquote>
+<hr>
+<h2>5. Vì sao chuyện này quan trọng hơn nó có vẻ</h2>
+<p>Owner nói: <i>&quot;Tài liệu hay chưa được phân loại, để tận dụng khi cần.&quot;</i></p>
+<p>Và nói đúng hơn: <i>&quot;Có lẽ vẫn là do tôi đi chợ nhiều hơn là chế biến.&quot;</i></p>
+<blockquote><b>Tài liệu không phân loại cũng là &quot;đi chợ&quot;.</b> 350 file là <b>nguyên liệu</b>; thứ còn thiếu là <b>cái bếp</b>: một chỗ để tra, ba loại rõ ràng, và một cửa vào duy nhất.</blockquote>
+<p>Nhưng đây là điểm quan trọng: <b>dọn tài liệu không phải là chế biến</b>. Nó là <i>rửa bát</i>. Chế biến là <b>đóng 104 card chờ QA</b> và <b>nối shadowing vào lịch ôn</b>.</p>
+<p>Thứ tự đúng: <b>① rửa bát (1–2 ngày) → ② nấu (đóng card) → ③ mới mua tiếp.</b></p>
+<p>Đảo thứ tự này là lý do dự án có 104 card chờ.</p>
+<hr>
+<h3>4a. Ba file lạc ở gốc — đo, không đoán</h3>
+<table><thead><tr><th>File</th><th>Là gì</th><th>Nên làm</th><th>Vì sao</th></tr></thead><tbody>
+<tr><td><code>build.yml</code></td><td>Bản <b>CŨ</b> của <code>.github/workflows/build.yml</code>. Thiếu <code>workflow_dispatch</code>, thiếu gate verify chữ ký, build <b>universal</b> không <code>--target-platform</code> ⇒ cùng tên APK với bản đúng</td><td><b>XOÁ</b></td><td>Workflow thật đã có bản mới hơn; file gốc <b>không được nạp</b> (GitHub chỉ đọc <code>.github/workflows/</code>) ⇒ chỉ còn tác dụng <b>đánh lừa người đọc</b></td></tr>
+<tr><td><code>build_final_complete_fixed.yml</code></td><td>Bản cũ hơn <code>.github/workflows/build_final_complete.yml</code> (bản trong <code>.github/</code> có thêm <code>[0-9]*</code> tag, gate submodule VieNeu, verify lib native)</td><td><b>XOÁ</b></td><td>Tên có chữ <code>_fixed</code> là dấu hiệu tệ nhất: <b>hai bản cùng tồn tại</b>, người sau sửa nhầm bản chết</td></tr>
+<tr><td><code>replace_dropdown.py</code></td><td>Script <b>vá một lần</b> vào <code>lib/screens/settings/stt_model_settings_screen.dart</code>; không có ai gọi</td><td><b>XOÁ</b></td><td>Script sửa code bằng <code>open().write()</code> là <b>bẫy chạy lại</b> — lần 2 sẽ ghi đè thay đổi thật</td></tr>
+</tbody></table>
+<blockquote><b>Khuyến nghị thẳng:</b> cả 3 là <b>rác lịch sử</b>, không phải tài liệu. Git đã giữ vết (<code>git log -- build.yml</code>).<br>Nhưng <b>tôi không tự xoá</b> — đây là quyết định của owner. Nếu muốn giữ, chúng phải vào <code>docs/reports/</code>.<br><b>Riêng <code>generate_arbs.py</code></b> cũng là file lạc, nhưng <b>KHÁC BẢN CHẤT</b>: nó tự <code>exit 1</code> và tự giải thích<br>vì sao không được chạy (đã vô hiệu 2026-08-22). Nó là <b>guard tự thân</b> — xoá đi thì mất một lớp chặn<br>(ai đó viết lại bootstrap ARB). Đề nghị <b>GIỮ</b>, hoặc dời <code>tool/</code> nếu owner muốn gốc sạch tuyệt đối.</blockquote>
+<hr>
+<p><i>Sinh từ đo thật ngày 2026-12-11. Mọi con số tái lập được bằng lệnh đã ghi cạnh nó — không có con số ước lượng.</i></p>
+<p><i><code>docs/strategy/INVENTORY.md</code> được nhắc ở bản trước nhưng <b>không tồn tại</b> — đã bỏ tham chiếu ngày 2026-12-11.</i></p>
+</div></body></html>

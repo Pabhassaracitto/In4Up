@@ -181,7 +181,7 @@ Anh chốt "được hãy sửa". **Sửa code, không sửa rules.**
 - **Chống tái phạm:** `assert` chốt bất biến "số đoạn phải chẵn" tại `_hasPlugin()`
   (chỗ duy nhất rẽ nhánh plugin/REST) + **3 test mới** trong
   `test/ai_shared_key_pool_test.dart` (12 → 15 ca).
-- **Tài liệu:** `docs/FIRESTORE_RULES_OWNER_GUIDE.md` đổi từ "⚠️ có thể sai, cần
+- **Tài liệu:** `docs/great_library/FIRESTORE_RULES_OWNER_GUIDE.md` đổi từ "⚠️ có thể sai, cần
   bạn quyết" sang "✅ đã chốt".
 
 **Hai lỗi em tự mắc trong lúc sửa — ghi lại, không giấu:**

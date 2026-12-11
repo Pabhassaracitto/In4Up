@@ -56,7 +56,7 @@ CAP_VIEC_RE = re.compile(
 TRANG_THAI_RE = re.compile(r"^\s*>\s*TRẠNG THÁI:\s*(.+)$", re.MULTILINE)
 
 # Trạng thái đọc được của một thẻ KANBAN.
-NHAN_DUOC = {"proposed"}          # 🔨 đã có người, ✅ xong, 🚫 nghẽn → không cấp nữa
+NHAN_DUOC = {"proposed"}          # 🔨 đã có người, ✅ xong, 🚫 nghẽn, ⏳ đã land → không cấp nữa
 
 RED = "ĐỎ"
 WARN = "VÀNG"
@@ -71,6 +71,32 @@ class Loi:
     def __str__(self) -> str:
         icon = "❌" if self.level == RED else "⚠️ "
         return f"{icon} [{self.level}] {self.where}: {self.message}"
+
+
+def _state_of_cell(cell: str) -> str | None:
+    """Đọc trạng thái của MỘT ô. `None` = ô này không nói gì về trạng thái.
+
+    Thứ tự kiểm QUAN TRỌNG: `⏳` (đã land, chờ máy thật) phải đứng trước `📋`,
+    vì ô trạng thái của nhóm này hay ghi kèm lịch sử "... · trước: 📋 proposed".
+    """
+    if not cell:
+        return None
+    low = cell.lower()
+    if "✅" in cell or low.startswith("done") or "đã xong" in low:
+        return "done"
+    if "⏳" in cell:
+        return "waiting"
+    # 🔄 reopened = việc đã từng xong nhưng bị mở lại. Có thể CÒN VIỆC, nhưng
+    # không chắc còn nhận được (người mở lại có thể đang giữ). Không cho nhận.
+    if "🔄" in cell or "reopened" in low:
+        return "reopened"
+    if "🚫" in cell or "blocked" in low or "nghẽn" in low:
+        return "blocked"
+    if "🔨" in cell or "doing" in low or "đang làm" in low:
+        return "doing"
+    if "📋" in cell or "proposed" in low or "đề xuất" in low:
+        return "proposed"
+    return None
 
 
 def _card_rows(kanban_text: str) -> dict[str, str]:
@@ -90,23 +116,18 @@ def _card_rows(kanban_text: str) -> dict[str, str]:
         code_match = CODE_RE.fullmatch(cells[0].strip("`").strip())
         if not code_match:
             continue
-        # Cột trạng thái: ô chứa ký hiệu hoặc từ khoá. Quét mọi ô (trừ ô đầu)
-        # vì độ rộng bảng thay đổi theo thời gian.
-        state = None
-        for cell in cells[1:]:
-            low = cell.lower()
-            if "✅" in cell or low.startswith("done") or "đã xong" in low:
-                state = "done"
-                break
-            if "🚫" in cell or "blocked" in low or "nghẽn" in low:
-                state = "blocked"
-                break
-            if "🔨" in cell or "doing" in low or "đang làm" in low:
-                state = "doing"
-                break
-            if "📋" in cell or "proposed" in low or "đề xuất" in low:
-                state = "proposed"
-                break
+        # Cột trạng thái = ĐÚNG `cells[2]` (bảng `| ID | Việc | Trạng thái | ... |`).
+        #
+        # ⚠️ KHÔNG quét các cột khác khi cột này không nhận diện được. Hai lần sai
+        # cùng một gốc (HUB bắt, 2026-12-11):
+        #   lần 1 — quét mọi ô ⇒ chữ "proposed" ở CỘT VIỆC đè lên `⏳` của cột
+        #            Trạng thái ⇒ cổng CHO NHẬN việc đã land.
+        #   lần 2 — fallback sang cột khác khi ô trạng thái không nhận diện được
+        #            ⇒ hàng `🟡 chờ duyệt` + mô tả "có lịch sử proposed" vẫn ra
+        #            `proposed` ⇒ lại cho nhận.
+        # Nguyên tắc: KHÔNG ĐOÁN. Không đọc được trạng thái thì trả `unknown`, và
+        # `kiem_thu` xử `unknown` theo hướng AN TOÀN (không cho nhận).
+        state = _state_of_cell(cells[2]) if len(cells) > 2 else None
         out[cells[0].strip("`").strip()] = state or "unknown"
     return out
 
@@ -209,18 +230,31 @@ def kiem_thu(text: str, kanban: dict[str, str] | None = None) -> list[Loi]:
                     "trước khi cấp, nếu không nghiệm thu không biết đóng vào đâu",
                 )
             )
-        elif state in {"doing", "done", "blocked"}:
+        elif state in {"doing", "done", "blocked", "waiting", "reopened"}:
+            # `waiting` (⏳) = CODE ĐÃ LAND, chỉ còn chờ nghiệm thu máy thật. Cấp lại
+            # cho một agent khác là làm trùng đúng phần đã xong — lỗi tốn kém nhất
+            # vì người nhận sẽ "sửa" một file đã đúng.
             errors.append(
                 Loi(
                     RED,
                     "KANBAN",
                     f"`{code}` đang là `{state}` trong KANBAN — mã đã có người nhận (hoặc đã "
-                    "xong/nghẽn). Cấp lại là hai thợ cùng làm một việc.",
+                    "xong/nghẽn/đã land chờ máy thật). Cấp lại là hai thợ cùng làm một việc.",
                 )
             )
         elif state == "unknown":
+            # KHÔNG ĐOÁN. Cột trạng thái không đọc được ⇒ không biết việc còn nhận
+            # được hay không ⇒ mặc định TỪ CHỐI. Trước đây chỉ VÀNG, nghĩa là thư
+            # vẫn qua và agent vẫn nhận — đúng kiểu "cổng mù": nó báo có vấn đề
+            # nhưng không chặn. Việc để owner đọc lại một thẻ rẻ hơn nhiều so với
+            # hai agent làm trùng một việc đã land.
             errors.append(
-                Loi(WARN, "KANBAN", f"`{code}` có trong KANBAN nhưng không đọc được ô trạng thái")
+                Loi(
+                    RED,
+                    "KANBAN",
+                    f"`{code}` có trong KANBAN nhưng KHÔNG đọc được ô trạng thái (cột 3). "
+                    "Không đoán trạng thái từ cột khác — sửa ô trạng thái trong KANBAN rồi cấp lại.",
+                )
             )
     return errors
 
@@ -382,7 +416,7 @@ def main() -> int:
         groups: dict[str, list[str]] = {}
         for code, state in kanban.items():
             groups.setdefault(state, []).append(code)
-        for state in ("proposed", "doing", "blocked", "done", "unknown"):
+        for state in ("proposed", "doing", "blocked", "done", "waiting", "reopened", "unknown"):
             codes = sorted(groups.get(state, []))
             if not codes:
                 continue

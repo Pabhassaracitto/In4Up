@@ -8,7 +8,7 @@
 > *"tham khảo nội dung phản hồi của gemini sau đó khảo sát dự án để lên kế hoạch
 > tối ưu phù hợp nhất để tích hợp thông minh các chức năng vào app"*.
 > **Nền khảo sát:** nhánh `arena/c231303f-in4up` tại `aaba876` (= tip 251e,
-> version `1.23.0+23`). **ADR:** [0025](../adr/0025-cong-cu-media-tren-ffmpeg-co-san.md).
+> version `1.23.0+23`). **ADR:** [0026](../adr/0026-cong-cu-media-tren-ffmpeg-co-san.md).
 > **Card:** `AVTOOL-001` … `AVTOOL-005` (KANBAN).
 
 ---
@@ -381,7 +381,7 @@ String buildConcatList(List<String> paths) => paths
 ### P4 — Hoàn thiện · card `AVTOOL-005`
 - `HeavyTaskKind.mediaExport` + banner (hiện `HeavyTaskWarningBanner` **chưa được
   gắn** vào shell — gắn ở đây), i18n đủ 8 locale, QA thiết bị 4 nền tảng,
-  đo dung lượng, mục Tools overlay, hướng dẫn trong `SO_TAY_CHU.md`.
+  đo dung lượng, mục Tools overlay, hướng dẫn trong `docs/prompts/SO_TAY_CHU.md`.
 - **DoD:** i18n `--check` ✅, không còn chuỗi Việt ở locale ≠ vi; QA checklist
   §8 xong; release note.
 

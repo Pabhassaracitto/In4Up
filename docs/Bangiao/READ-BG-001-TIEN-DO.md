@@ -4,6 +4,7 @@
 
 - Nhận THƯ-10 trên nhánh `arena/1cf3d64e-in4up`; PR nháp #356.
 - Thêm kiểu lựa chọn và lưu trữ riêng của tab Đọc. Giá trị chưa có hoặc không hợp lệ được biểu diễn bằng `null`, để giữ diện mạo cũ thay vì tự bật nền mới; `system` là lựa chọn tường minh, khác `null`. Không thay đổi cài đặt Tipiṭaka.
+- Chuẩn bị bộ giải màu độc lập theo sáng/tối hệ thống, kế thừa nền sepia/tối Tipiṭaka và hàm điều chỉnh tương phản; đã bổ sung test đơn vị nhưng chưa chạy. Bộ màu **chưa được nối vào UI**.
 - Thêm test phân tích giá trị lưu, mở lại Hive và đối chiếu lựa chọn Tipiṭaka trong SharedPreferences; kiểm thử này **chưa chạy** ở máy cục bộ.
 
 ## Khảo sát

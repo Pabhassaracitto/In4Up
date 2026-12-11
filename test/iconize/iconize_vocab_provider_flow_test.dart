@@ -75,9 +75,12 @@ void main() {
 
   tearDownAll(() async {
     // Phòng hộ: nếu còn put Hive dở dang giữ lock (zone fake async của
-    // testWidgets không tự hoàn tất IO thật), close không được treo suite
-    // — timeout nhả ra, file tạm dọn sync.
-    await Hive.close().timeout(const Duration(seconds: 20), onTimeout: () {});
+    // testWidgets không tự hoàn tất IO thật), close không được treo suite.
+    // try/catch thay vì onTimeout: Hive.close() trả Future<List<void>> —
+    // closure () {} sai kiểu generic lúc runtime (CI đã bắt).
+    try {
+      await Hive.close().timeout(const Duration(seconds: 20));
+    } catch (_) {}
     try {
       root.deleteSync(recursive: true);
     } catch (_) {}

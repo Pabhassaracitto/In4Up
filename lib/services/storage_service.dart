@@ -182,7 +182,10 @@ class StorageService {
     await saveSetting(readBackgroundKey, value);
   }
 
-  String? getReadBackground() => getSetting<String>(readBackgroundKey);
+  String? getReadBackground() {
+    final value = getSetting<dynamic>(readBackgroundKey);
+    return value is String ? value : null;
+  }
 
   Future<void> saveTtsSpeed(double speed) async {
     await saveSetting('tts_speed', speed);

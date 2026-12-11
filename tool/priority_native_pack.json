@@ -1,4 +1,24 @@
 {
+  "Không phát âm được câu này.": {
+    "en": "Could not read this sentence aloud.",
+    "hi": "यह वाक्य पढ़कर नहीं सुनाया जा सका।",
+    "zh": "无法朗读这句话。",
+    "zh_TW": "無法朗讀這句話。",
+    "si": "මෙම වාක්‍යය ශබ්ද කළ නොහැක.",
+    "my": "ဤစာကြောင်းကို အသံထွက်၍ မဖတ်နိုင်ပါ။",
+    "th": "ไม่สามารถอ่านประโยคนี้เป็นเสียงได้",
+    "ja": "この文を読み上げできませんでした。"
+  },
+  "Nghe câu ví dụ": {
+    "en": "Play example sentence",
+    "hi": "उदाहरण वाक्य सुनें",
+    "zh": "播放例句",
+    "zh_TW": "播放例句",
+    "si": "උදාහරණ වාක්‍යය අහන්න",
+    "my": "ဥပမာစာကြောင်းကို နားထောင်မည်",
+    "th": "ฟังประโยคตัวอย่าง",
+    "ja": "例文を再生"
+  },
   "Phiên có thể thiếu dữ liệu do lỗi lưu trữ. Hãy kiểm tra dung lượng và quyền lưu trữ.": {
     "en": "This session may be incomplete because of a storage error. Check free space and storage permissions.",
     "hi": "स्टोरेज की त्रुटि के कारण यह सत्र अधूरा हो सकता है। खाली जगह और स्टोरेज की अनुमतियाँ जाँचें।",

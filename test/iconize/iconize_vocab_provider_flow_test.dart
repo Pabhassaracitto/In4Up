@@ -43,6 +43,15 @@ final List<int> _pngBytes = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
 
+/// Chạy mutation provider trong vùng ASYNC THẬT: _saveWord ghi Hive bằng
+/// IO thật — trong FakeAsync của testWidgets các future đó không về đích,
+/// put giữ lock làm Hive.close() ở tearDownAll treo 12 phút (CI bắt được).
+Future<void> _io(WidgetTester tester, void Function() action) =>
+    tester.runAsync(() async {
+      action();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+
 String _imagePath(WidgetTester tester) {
   final img = tester.widget<Image>(find.byType(Image));
   return (img.image as FileImage).file.path;
@@ -65,8 +74,13 @@ void main() {
   });
 
   tearDownAll(() async {
-    await Hive.close();
-    await root.delete(recursive: true);
+    // Phòng hộ: nếu còn put Hive dở dang giữ lock (zone fake async của
+    // testWidgets không tự hoàn tất IO thật), close không được treo suite
+    // — timeout nhả ra, file tạm dọn sync.
+    await Hive.close().timeout(const Duration(seconds: 20), onTimeout: () {});
+    try {
+      root.deleteSync(recursive: true);
+    } catch (_) {}
   });
 
   setUp(() async {
@@ -106,13 +120,13 @@ void main() {
       'nhật; XÓA ảnh → rơi về icon bundle (không gọi refresh tay)',
       (tester) async {
     final provider = VocabularyProvider();
-    provider.addWord(WordEntry(
-      id: 'w-cat',
-      word: 'cat',
-      meaning: 'mèo',
-      imageUrl: img1.path,
-    ));
     addTearDown(provider.dispose);
+    await _io(tester, () => provider.addWord(WordEntry(
+          id: 'w-cat',
+          word: 'cat',
+          meaning: 'mèo',
+          imageUrl: img1.path,
+        )));
 
     await tester.pumpWidget(host(provider));
     await tester.pumpAndSettle();
@@ -126,12 +140,12 @@ void main() {
     expect(_imagePath(tester), img1.path);
 
     // ĐỔI ảnh qua đúng API production — không đụng IconizeService.
-    provider.updateImageUrl('w-cat', img2.path);
+    await _io(tester, () => provider.updateImageUrl('w-cat', img2.path));
     await tester.pumpAndSettle();
     expect(_imagePath(tester), img2.path);
 
     // XÓA ảnh → quay về icon bundle cho "cat".
-    provider.updateImageUrl('w-cat', null);
+    await _io(tester, () => provider.updateImageUrl('w-cat', null));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNothing);
     expect(find.byType(SvgPicture), findsWidgets);
@@ -140,18 +154,18 @@ void main() {
   testWidgets('đang TẮT thì notify provider không nạp gì; bật lại mới refresh',
       (tester) async {
     final provider = VocabularyProvider();
-    provider.addWord(WordEntry(
-      id: 'w-cat',
-      word: 'cat',
-      meaning: 'mèo',
-    ));
     addTearDown(provider.dispose);
+    await _io(tester, () => provider.addWord(WordEntry(
+          id: 'w-cat',
+          word: 'cat',
+          meaning: 'mèo',
+        )));
 
     await tester.pumpWidget(host(provider));
     await tester.pumpAndSettle();
 
     // Gán ảnh khi đang tắt — listener phải BỎ QUA (không nạp khi tắt).
-    provider.updateImageUrl('w-cat', img1.path);
+    await _io(tester, () => provider.updateImageUrl('w-cat', img1.path));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNothing);
 

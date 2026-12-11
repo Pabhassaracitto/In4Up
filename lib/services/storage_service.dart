@@ -174,6 +174,19 @@ class StorageService {
         'serif';
   }
 
+  /// Independent of Tipiṭaka's SharedPreferences key. Absence preserves the
+  /// legacy appearance until a reader explicitly selects a background.
+  static const String readBackgroundKey = 'read_background_v1';
+
+  Future<void> saveReadBackground(String value) async {
+    await saveSetting(readBackgroundKey, value);
+  }
+
+  String? getReadBackground() {
+    final value = getSetting<dynamic>(readBackgroundKey);
+    return value is String ? value : null;
+  }
+
   Future<void> saveTtsSpeed(double speed) async {
     await saveSetting('tts_speed', speed);
   }

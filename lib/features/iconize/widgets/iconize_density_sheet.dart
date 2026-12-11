@@ -42,7 +42,12 @@ class _IconizeDensitySheetBodyState extends State<_IconizeDensitySheetBody> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
+        // Sheet phải CUỘN được: modal cao tối đa ~9/16 màn hình — màn thấp/
+        // landscape (và viewport test 600px) không chứa đủ 6 hàng nội dung,
+        // Column trần sẽ overflow (CI bắt được: tràn 4.5px khi thêm hàng
+        // ghi công). Cuộn cũng là hành vi đúng cho màn hẹp (HUB vòng 2).
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -110,6 +115,7 @@ class _IconizeDensitySheetBodyState extends State<_IconizeDensitySheetBody> {
                   size: 16, color: Colors.grey[600]),
             ),
           ],
+        ),
         ),
       ),
     );

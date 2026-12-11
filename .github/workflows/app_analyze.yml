@@ -559,13 +559,21 @@ jobs:
               raise SystemExit(0)
           lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
           failed = [i for i, line in enumerate(lines) if '[E]' in line]
-          text = '\n'.join(
-              line for i in failed for line in lines[max(0, i-8):i+22]
-          )[-12000:] if failed else '\n'.join(lines[-60:])[-12000:]
-          escaped = (text.replace('%', '%25')
-                         .replace('\r', '')
-                         .replace('\n', '%0A'))
-          print('::error title=iconize-tests::' + escaped)
+
+          def emit(title, text):
+              text = text[:3600]
+              escaped = (text.replace('%', '%25')
+                             .replace('\r', '')
+                             .replace('\n', '%0A'))
+              print('::error title=' + title + '::' + escaped)
+
+          if not failed:
+              emit('iconize-tests', '\n'.join(lines[-60:]))
+          # MỖI test đỏ MỘT annotation riêng (annotation bị GitHub cắt ~4KB —
+          # một cục gộp sẽ mất các fail đầu, đã dính khi chẩn đoán vòng 2).
+          for n, i in enumerate(failed[:8]):
+              emit('iconize-fail-%d' % (n + 1),
+                   '\n'.join(lines[max(0, i - 6):i + 30]))
           PYEOF
 
 

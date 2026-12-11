@@ -1,4 +1,4 @@
-# Attribution — assets/iconize (ICONIZE-001, ADR-0013)
+# Attribution — assets/iconize (ICONIZE-001, ADR-0101)
 
 Nội dung thư mục này do `tool/iconize/build_icon_assets.py` sinh ra.
 KHÔNG sửa tay — chạy lại tool để tái sinh (output tất định).

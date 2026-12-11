@@ -53,6 +53,10 @@ class _IconizeToggleButtonState extends State<IconizeToggleButton> {
   }
 
   void _activate() {
+    // Hai việc chạy song song CHỦ ĐÍCH — thứ tự về đích không cần đoán:
+    // mỗi bên tự bump IconizeService.sourcesRevision khi xong, nên dù ảnh
+    // nạp xong TRƯỚC hay SAU engine ready, IconizeSentenceText đều thấy
+    // khóa cache lệch và tính lại (nghiệm thu HUB #355 mục 2).
     _service.ensureLoaded();
     _service.refreshVocabIcons(
       Provider.of<VocabularyProvider>(context, listen: false).allWords,
@@ -74,29 +78,33 @@ class _IconizeToggleButtonState extends State<IconizeToggleButton> {
     final tooltip = disabled
         ? context.uiText('Icon hóa tạm tắt do lỗi dữ liệu')
         : context.uiText('Icon hóa — nhấn giữ để chỉnh mật độ');
-    return Tooltip(
-      message: tooltip,
-      child: GestureDetector(
-        onTap: _onTap,
-        onLongPress: () {
-          if (disabled) return;
-          HapticFeedback.mediumImpact();
-          IconizeDensitySheet.show(context);
-        },
-        child: Container(
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          child: Icon(
-            disabled
-                ? Icons.image_not_supported_outlined
-                : Icons.emoji_symbols_rounded,
-            size: 17,
-            color: disabled
-                ? Colors.grey[700]
-                : active
-                    ? const Color(0xFF66BB6A)
-                    : Colors.white70,
+    return Semantics(
+      button: true,
+      enabled: !disabled,
+      child: Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          onTap: _onTap,
+          onLongPress: () {
+            if (disabled) return;
+            HapticFeedback.mediumImpact();
+            IconizeDensitySheet.show(context);
+          },
+          child: Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            child: Icon(
+              disabled
+                  ? Icons.image_not_supported_outlined
+                  : Icons.emoji_symbols_rounded,
+              size: 17,
+              color: disabled
+                  ? Colors.grey[700]
+                  : active
+                      ? const Color(0xFF66BB6A)
+                      : Colors.white70,
+            ),
           ),
         ),
       ),

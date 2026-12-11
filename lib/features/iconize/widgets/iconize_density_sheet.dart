@@ -13,6 +13,7 @@ import 'package:in4up/core/language/localized_material.dart';
 
 import '../iconize_settings.dart';
 import '../models/iconize_span.dart';
+import 'iconize_attribution.dart';
 
 class IconizeDensitySheet {
   static Future<void> show(BuildContext context) {
@@ -91,6 +92,22 @@ class _IconizeDensitySheetBodyState extends State<_IconizeDensitySheetBody> {
                 style: TextStyle(
                     color: Colors.grey[500], fontSize: 11, height: 1.4),
               ),
+            ),
+            // Ghi công đọc được trong app (blueprint §7.2 — Twemoji CC-BY
+            // 4.0; nghiệm thu HUB #355 mục 3). App chưa có màn About riêng
+            // nên điểm vào v1 đặt tại đây, một chạm từ chính tính năng.
+            ListTile(
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              onTap: () => IconizeAttributionSheet.show(context),
+              leading: const Icon(Icons.workspace_premium_outlined,
+                  size: 16, color: Color(0xFF66BB6A)),
+              title: Text(
+                context.uiText('Nguồn icon & giấy phép (Twemoji CC-BY 4.0)'),
+                style: TextStyle(color: Colors.grey[400], fontSize: 11.5),
+              ),
+              trailing: Icon(Icons.chevron_right_rounded,
+                  size: 16, color: Colors.grey[600]),
             ),
           ],
         ),

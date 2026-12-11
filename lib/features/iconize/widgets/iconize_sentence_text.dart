@@ -56,8 +56,12 @@ class _IconizeSentenceTextState extends State<IconizeSentenceText> {
       _service.isReady &&
       (!widget.isTranslation || _settings.iconizeTranslation);
 
+  // Khóa cache GỒM sourcesRevision: khi service báo nguồn icon đổi (ảnh
+  // user nạp xong/đổi sau đó), khóa lệch → tính lại; thiếu nó thì
+  // `_resultKey == key` nuốt mất lần notify (nghiệm thu HUB #355 mục 2).
   String get _key =>
-      '${widget.text}|${widget.declaredLang}|${_settings.density.name}';
+      '${widget.text}|${widget.declaredLang}|${_settings.density.name}'
+      '|r${_service.sourcesRevision}';
 
   @override
   void initState() {

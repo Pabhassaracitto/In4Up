@@ -113,6 +113,11 @@ class IconizedRichText extends StatelessWidget {
           bundle.svgBytes(id),
           width: size,
           height: size,
+          // SVG hỏng chỉ lộ KHI DECODE (bất đồng bộ) — try/catch quanh
+          // constructor không bắt được. errorBuilder đưa về đúng nguyên
+          // tắc keep-text (nghiệm thu HUB #355 mục 5; có test riêng).
+          errorBuilder: (_, __, ___) =>
+              Text(span.surfaceForm, style: style),
         );
       } catch (_) {
         return null; // TOC hỏng giữa chừng → giữ chữ

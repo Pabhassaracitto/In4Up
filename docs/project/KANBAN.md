@@ -12411,3 +12411,28 @@ rename class công khai vì private identifier là library-scoped:
     version còn 1.39.0+44, thiếu `1.40.0+45`) + readme_stats_fix.py chưa
     phủ 2 mẫu câu (badge version, "cards in flight") — nợ upstream, không
     phải lỗi nhánh này. CI XANH sau rebase: run 48784568428 (oracle 10m50s; Listen queue + Read translation + cổng tự ghi cùng xanh).
+  - 2026-10-07: **nghiệm thu HUB #355: CHƯA ĐẠT → vòng sửa 1.** Rebase #4
+    lên tip `0da2b44` (BỎ commit bot README khỏi nhánh — không tự sửa
+    README/KANBAN phần cổng ở nhánh thợ; KANBAN chỉ còn card/row ICONIZE
+    của mình, replay sạch không conflict). Sửa theo 5 mục: (2) RACE ảnh
+    từ vựng — thêm `IconizeService.sourcesRevision`, bump khi engine
+    ready/refreshVocabIcons (kể cả đổi/xóa ảnh); IconizeSentenceText đưa
+    revision vào cache key → notify kèm revision mới buộc tính lại, hết
+    cảnh `_resultKey == key` nuốt ảnh về muộn; refreshVocabIcons resolve
+    docsDir LƯỜI (test thuần không cần plugin) + existsSync như hợp đồng;
+    3 widget test mới (ảnh về sau ready / trước ready / đổi+gỡ ảnh).
+    (3) GHI CÔNG trong app: `iconize_attribution.dart` (Twemoji CC-BY 4.0
+    + Brysbaert 2014 + CLDR Unicode License v3 + ghi chú ảnh cá nhân,
+    link mở được, pattern OpenTipitakaCredit PSRC-256), điểm vào = hàng
+    "Nguồn icon & giấy phép" trong sheet mật độ — app CHƯA có màn About;
+    khi có thì nhúng lại `IconizeAttributionBody` là xong; sửa luôn
+    header ATTRIBUTION.md còn ghi ADR-0013 sót từ 2 lần đổi số.
+    (5) SVG hỏng bất đồng bộ: errorBuilder trên SvgPicture.memory trả
+    CHỮ (try/catch quanh constructor không bắt được lỗi decode) + test
+    bundle ICNB0001 thật chứa bytes rác; Semantics(button) cho nút
+    toggle. 2 file test mới nối vào step CI ICONIZE (siết cổng).
+    CÒN THEO REVIEW: (1) hết conflict sau rebase #4; (4) nam châm
+    (pubspec/workflow/KANBAN-card) chờ owner phân loại ở PR — không tự
+    duyệt; (5) phần kích thước chạm 30×30 + bàn phím + TalkBack là
+    nghiệm thu máy thật (30×30 đồng bộ _HeaderBtn của panel — đổi kích
+    thước là quyết định design chung, không tự ý trong lane này).

@@ -149,10 +149,14 @@ class SaraArticulatoryPainter extends CustomPainter {
         warm ? const Color(0xFFFFE2D8) : const Color(0xFFEAF7FF);
 
     // 1. Nền tối chuẩn đo từ góc ảnh để biên cằm hạ xuống không lộ viền.
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = skin.portraitBgColor,
-    );
+    //    Với mẫu tách nền trong suốt (`hasTransparentCutout == true`), tuyệt đối
+    //    không vẽ mảng nền đặc phía sau để giữ vùng quanh linh vật thoáng 100%.
+    if (!skin.hasTransparentCutout) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()..color = skin.portraitBgColor,
+      );
+    }
 
     final mesh = SaraPortraitMeshGeometry.build(
       skin: skin,
@@ -1568,7 +1572,9 @@ class SaraArticulatoryView extends StatelessWidget {
                     key: ValueKey<String>(skin.id),
                     width: size,
                     height: size,
-                    fit: BoxFit.cover,
+                    fit: skin.hasTransparentCutout
+                        ? BoxFit.contain
+                        : BoxFit.cover,
                     gaplessPlayback: true,
                     filterQuality: FilterQuality.medium,
                     errorBuilder: (_, __, ___) => DecoratedBox(
@@ -1638,6 +1644,45 @@ class SaraArticulatoryView extends StatelessWidget {
           }
           return headStack;
         },
+      );
+    }
+
+    // Diện mạo tách nền trong suốt (`in4upSignature`): hiển thị trực tiếp khối 3D
+    // không nền tối, không viền tròn và không cắt `ClipOval` mất chóp mũi tên Bồ Đề
+    // hay tai nghe hai bên — giúp linh vật gọn thoáng, không che chữ trên màn đọc.
+    if (skin.hasTransparentCutout && mode == SaraArticulatoryMode.front) {
+      return AnimatedOpacity(
+        duration: const Duration(milliseconds: 220),
+        opacity: dimmed ? 0.68 : 1.0,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: activeGlow
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Center(
+                      child: IgnorePointer(
+                        child: Container(
+                          width: size * 0.68,
+                          height: size * 0.68,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: _kJade.withValues(alpha: 0.34),
+                                blurRadius: 12,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    inner,
+                  ],
+                )
+              : inner,
+        ),
       );
     }
 

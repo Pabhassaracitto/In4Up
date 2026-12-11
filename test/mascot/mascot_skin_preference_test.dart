@@ -69,8 +69,12 @@ void main() {
       }
     });
 
-    test('lưu bền & khôi phục chuẩn xác cả 6 diện mạo qua Hive settings',
+    test('lưu bền & khôi phục chuẩn xác cả 7 diện mạo qua Hive settings',
         () async {
+      expect(MascotSkin.values.length, 7);
+      expect(MascotSkin.in4upSignature.hasTransparentCutout, isTrue);
+      expect(MascotSkin.originLotusBoy.hasTransparentCutout, isFalse);
+
       final box = await Hive.openBox<dynamic>('settings');
       try {
         final pref = MascotSkinPreference.instance;
@@ -280,7 +284,7 @@ void main() {
       },
     );
 
-    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 6 mẫu linh vật',
+    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 7 mẫu linh vật',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -301,6 +305,10 @@ void main() {
       await tester.tap(find.byKey(const Key('mascot-skin-water')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.waterLotusBoy);
+
+      await tester.tap(find.byKey(const Key('mascot-skin-in4up')));
+      await tester.pumpAndSettle();
+      expect(MascotSkinPreference.instance.skin, MascotSkin.in4upSignature);
 
       await tester.tap(find.byKey(const Key('mascot-skin-sara-bodhi')));
       await tester.pumpAndSettle();
@@ -323,9 +331,51 @@ void main() {
       expect(MascotSkinPreference.instance.skin, MascotSkin.originLotusBoy);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'in4upSignature tách nền trong suốt: không ClipOval, không khung nền tối che chữ',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SaraArticulatoryView(
+                  rig: ArticulatoryRig7.sil,
+                  skinOverride: MascotSkin.in4upSignature,
+                  size: 54,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(ClipOval), findsNothing);
+        expect(find.byType(Container), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        // Khi đang xử lý (busy=true) chỉ bật vầng sáng ngọc nhỏ phía sau đầu, vẫn không cắt ClipOval.
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SaraArticulatoryView(
+                  rig: ArticulatoryRig7.sil,
+                  skinOverride: MascotSkin.in4upSignature,
+                  busy: true,
+                  size: 54,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(ClipOval), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
-  group('i18n 6 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
+  group('i18n 7 diện mạo linh vật (không lộ tiếng Việt khi locale != vi)', () {
     const sources = <String>[
       'Diện mạo linh vật',
       'Đổi diện mạo linh vật',
@@ -335,6 +385,9 @@ void main() {
       'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà',
       'Cậu bé tóc sen nước',
       'Cánh sen nước trong suốt phát sáng nhụy vàng',
+      'In4Up Không Nền',
+      'Không nền',
+      'Gọn thoáng không che chữ · búp mũi tên Bồ Đề ngọc vàng & tai nghe kính',
       'Sara Bồ Đề',
       'Đời & Đạo',
       'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng',

@@ -1,0 +1,420 @@
+// test/tts/support/vieneu_voice_folder_checks.dart — TTS-001-VOICE-FOLDER
+//
+// Kiểm thử tự động cho toàn bộ 3 nhóm sửa của TTS-001-VOICE-FOLDER:
+//   1. Chuẩn hoá mẫu WAV thuần Dart:
+//      - Giải mã PCM 16-bit / float32 / stereo → mono.
+//      - Resample cửa sổ Hann-sinc về 16000 Hz.
+//      - Cắt khoảng lặng đầu/cuối (-45 dBFS, cửa sổ 20 ms, đệm 100 ms) và không
+//        để khoảng lặng chiếm chỗ tiếng nói.
+//      - Ưu tiên đoạn nói liên tục dài nhất trong trần 8.0 s (không lấy theo thứ tự ABC).
+//      - Peak normalize 1 lần trên toàn bộ buffer đã ghép về -3.0 dBFS (~0.707946).
+//      - Phát hiện đa người nói (>= 2 file lệch F0 / phổ / năng lượng): ném
+//        `multipleSpeakersDetected`, chỉ ghép khi người dùng đã chọn 1 cụm người nói.
+//   2. Quét thư mục hàng loạt theo đúng mô hình **1 GIỌNG = 1 THƯ MỤC**:
+//      - Mỗi thư mục con chứa `.wav` = 1 giọng riêng (tên giọng = tên thư mục con).
+//      - `.wav` ở thư mục gốc = 1 giọng riêng (tên giọng = tên thư mục gốc).
+//      - Báo đúng cảnh báo: mẫu ngắn < 2s, khác 16 kHz, đa người nói, bỏ qua file khác `.wav`.
+//   3. Khoá cấu trúc UI & đa ngôn ngữ (8 locale trong `vieneuVoiceFolderUiLabels`):
+//      - Hiện trực tiếp quy tắc `sanitizeVieneuVoiceId` khi gõ tên.
+//      - Nghe thử từng mẫu bằng lazy `AudioPlayer` (không khởi tạo trong `initState`).
+//      - Tách 2 nút Chọn nhiều file (1 giọng) và Chọn thư mục (nhiều giọng, có preview + tiến độ `i/N`).
+//      - Giữ nguyên mẫu tạm khi tạo giọng thất bại.
+
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/core/language/app_ui_translations.dart';
+import 'package:in4up/core/language/vieneu_voice_folder_ui_labels.dart';
+import 'package:in4up_stt/tts/vieneu_sample_normalizer.dart';
+import 'package:in4up_stt/tts/vieneu_tts_core.dart';
+import 'package:path/path.dart' as p;
+
+String _read(String path) => File(path).readAsStringSync();
+
+String _codeOnly(String src) => src
+    .split('\n')
+    .where((line) => !line.trimLeft().startsWith('//'))
+    .join('\n');
+
+final RegExp _viOnly = RegExp(
+  r'[đĐơƠưƯ]|[ảạằắẳẵặầấẩẫậẻẽẹềếểễệỉĩịỏọồốổỗộờớởỡợủũụừứửữựỳỷỹỵ]',
+);
+
+/// Tạo sóng tuần hoàn giàu hài âm (giống dây thanh người) với F0 cho trước.
+Float32List _synthVoicedSpeech({
+  required int sampleRate,
+  required double f0Hz,
+  required double durationSec,
+  double amplitude = 0.25,
+  double leadSilenceSec = 0.0,
+  double tailSilenceSec = 0.0,
+}) {
+  final lead = (leadSilenceSec * sampleRate).round();
+  final body = (durationSec * sampleRate).round();
+  final tail = (tailSilenceSec * sampleRate).round();
+  final out = Float32List(lead + body + tail);
+  for (var i = 0; i < body; i++) {
+    final t = i / sampleRate;
+    final fundamental = math.sin(2.0 * math.pi * f0Hz * t);
+    final h2 = 0.45 * math.sin(2.0 * math.pi * 2.0 * f0Hz * t);
+    final h3 = 0.22 * math.sin(2.0 * math.pi * 3.0 * f0Hz * t);
+    out[lead + i] = ((fundamental + h2 + h3) / 1.67 * amplitude).toDouble();
+  }
+  return out;
+}
+
+/// Tạo WAV stereo 16-bit PCM để kiểm thử downmix 2 kênh → mono.
+Uint8List _encodeStereoWav16(
+  Float32List left,
+  Float32List right,
+  int sampleRate,
+) {
+  assert(left.length == right.length);
+  final frames = left.length;
+  final dataBytes = frames * 4;
+  final out = ByteData(44 + dataBytes);
+  const riff = <int>[0x52, 0x49, 0x46, 0x46];
+  const wave = <int>[0x57, 0x41, 0x56, 0x45];
+  const fmt = <int>[0x66, 0x6d, 0x74, 0x20];
+  const data = <int>[0x64, 0x61, 0x74, 0x61];
+  for (var i = 0; i < 4; i++) {
+    out.setUint8(i, riff[i]);
+    out.setUint8(8 + i, wave[i]);
+    out.setUint8(12 + i, fmt[i]);
+    out.setUint8(36 + i, data[i]);
+  }
+  out.setUint32(4, 36 + dataBytes, Endian.little);
+  out.setUint32(16, 16, Endian.little);
+  out.setUint16(20, 1, Endian.little); // PCM
+  out.setUint16(22, 2, Endian.little); // 2 channels
+  out.setUint32(24, sampleRate, Endian.little);
+  out.setUint32(28, sampleRate * 4, Endian.little);
+  out.setUint16(32, 4, Endian.little);
+  out.setUint16(34, 16, Endian.little);
+  out.setUint32(40, dataBytes, Endian.little);
+  for (var i = 0; i < frames; i++) {
+    final l = (left[i].clamp(-1.0, 1.0) * 32767.0).round();
+    final r = (right[i].clamp(-1.0, 1.0) * 32767.0).round();
+    out.setInt16(44 + i * 4, l, Endian.little);
+    out.setInt16(44 + i * 4 + 2, r, Endian.little);
+  }
+  return out.buffer.asUint8List();
+}
+
+void registerVieneuVoiceFolderChecks() {
+  group('TTS-001-VOICE-FOLDER — Error 1: WAV DSP & sample normalization', () {
+    test('stereo 48 kHz WAV is downmixed to mono, resampled to 16 kHz, silence-trimmed, and peak-normalized to -3 dBFS', () {
+      final left = _synthVoicedSpeech(
+        sampleRate: 48000,
+        f0Hz: 140.0,
+        durationSec: 3.0,
+        amplitude: 0.20,
+        leadSilenceSec: 1.2,
+        tailSilenceSec: 1.5,
+      );
+      final right = Float32List(left.length); // kênh phải im lặng => mono = 0.5 * left
+      final wavBytes = _encodeStereoWav16(left, right, 48000);
+
+      final analysis = analyzeVieneuSampleBytes(
+        wavBytes,
+        path: '/tmp/sample_48k_stereo.wav',
+      );
+      expect(analysis.isValidWav, isTrue);
+      expect(analysis.originalSampleRate, 48000);
+      expect(analysis.originalChannels, 2);
+      expect(analysis.needsResample, isTrue);
+      expect(analysis.issues, contains(VieneuSampleIssue.willResampleTo16k));
+      expect(analysis.isTooShort, isFalse);
+      // 3.0s tiếng nói + tối đa 0.1s đệm đầu + 0.1s đệm cuối = ~3.2s (đã cắt ~2.5s im lặng!).
+      expect(analysis.trimmedDurationSeconds, closeTo(3.2, 0.15));
+
+      final prepared = prepareVieneuVoiceSamplesFromAnalyses(<VieneuSampleAnalysis>[analysis]);
+      expect(prepared.sampleRate, 16000);
+      // -3.0 dBFS = 10^(-3/20) ≈ 0.707946
+      expect(prepared.peakLinearAfterNorm, closeTo(0.707946, 0.005));
+
+      final redecoded = decodeVieneuWavBytes(prepared.wavBytes);
+      expect(redecoded, isNotNull);
+      expect(redecoded!.sampleRate, 16000);
+      expect(redecoded.channels, 1);
+      expect(redecoded.bitsPerSample, 16);
+    });
+
+    test('prioritizes longer continuous speech over alphabetical filename order and caps at 8.0s', () {
+      // `a_short.wav` đứng đầu bảng chữ cái nhưng chỉ có 1.2s nói (kèm 4s lặng).
+      // `z_clean.wav` đứng cuối bảng chữ cái nhưng có 7.2s nói liên tục cùng người nói (135 Hz).
+      final shortRaw = _synthVoicedSpeech(
+        sampleRate: 16000,
+        f0Hz: 135.0,
+        durationSec: 1.2,
+        amplitude: 0.18,
+        leadSilenceSec: 2.0,
+        tailSilenceSec: 2.0,
+      );
+      final longRaw = _synthVoicedSpeech(
+        sampleRate: 16000,
+        f0Hz: 138.0,
+        durationSec: 7.2,
+        amplitude: 0.22,
+        leadSilenceSec: 0.5,
+        tailSilenceSec: 0.5,
+      );
+
+      final aShort = analyzeVieneuSampleBytes(
+        encodeWav16MonoFloat(shortRaw, 16000),
+        path: '/tmp/a_short.wav',
+      );
+      final zClean = analyzeVieneuSampleBytes(
+        encodeWav16MonoFloat(longRaw, 16000),
+        path: '/tmp/z_clean.wav',
+      );
+
+      expect(aShort.isTooShort, isTrue);
+      expect(aShort.issues, contains(VieneuSampleIssue.tooShort));
+
+      final prepared = prepareVieneuVoiceSamplesFromAnalyses(
+        <VieneuSampleAnalysis>[aShort, zClean],
+      );
+      expect(
+        prepared.selectedFiles.first,
+        'z_clean.wav',
+        reason: 'Phải chọn đoạn nói liên tục dài hơn trước, không theo thứ tự ABC',
+      );
+      expect(prepared.usedDurationSeconds, lessThanOrEqualTo(kVieneuMaxReferenceSeconds));
+      expect(prepared.usedDurationSeconds, greaterThan(7.3));
+    });
+
+    test('multi-speaker detection blocks automatic merging until 1 speaker cluster is chosen', () {
+      final male = analyzeVieneuSampleBytes(
+        encodeWav16MonoFloat(
+          _synthVoicedSpeech(
+            sampleRate: 16000,
+            f0Hz: 110.0,
+            durationSec: 3.5,
+            amplitude: 0.25,
+          ),
+          16000,
+        ),
+        path: '/tmp/speaker_nam.wav',
+      );
+      final female = analyzeVieneuSampleBytes(
+        encodeWav16MonoFloat(
+          _synthVoicedSpeech(
+            sampleRate: 16000,
+            f0Hz: 225.0,
+            durationSec: 3.5,
+            amplitude: 0.25,
+          ),
+          16000,
+        ),
+        path: '/tmp/speaker_nu.wav',
+      );
+
+      final report = detectVieneuSpeakerClusters(<VieneuSampleAnalysis>[male, female]);
+      expect(report.hasMultipleSpeakers, isTrue);
+      expect(report.clusters.length, 2);
+
+      expect(
+        () => prepareVieneuVoiceSamplesFromAnalyses(<VieneuSampleAnalysis>[male, female]),
+        throwsA(
+          isA<VieneuSamplePrepException>().having(
+            (e) => e.problem,
+            'problem',
+            VieneuSamplePrepProblem.multipleSpeakersDetected,
+          ),
+        ),
+      );
+
+      // Khi người dùng chọn cụm 0 (1 người nói), chuẩn hoá chạy thành công và chỉ lấy người đó.
+      final chosen = prepareVieneuVoiceSamplesFromAnalyses(
+        <VieneuSampleAnalysis>[male, female],
+        allowedSamplePaths: report.clusters.first.samplePaths.toSet(),
+      );
+      expect(chosen.selectedFiles.length, 1);
+    });
+
+    test('rejects non-WAV extensions immediately and flags silent WAVs', () {
+      final mp3 = analyzeVieneuSampleBytes(
+        Uint8List.fromList(<int>[1, 2, 3, 4]),
+        path: '/tmp/voice.mp3',
+      );
+      expect(mp3.isValidWav, isFalse);
+      expect(mp3.issues, contains(VieneuSampleIssue.notWavExtension));
+
+      final silentWav = analyzeVieneuSampleBytes(
+        encodeWav16MonoFloat(Float32List(16000 * 3), 16000),
+        path: '/tmp/silent.wav',
+      );
+      expect(silentWav.isValidWav, isTrue);
+      expect(silentWav.usable, isFalse);
+      expect(silentWav.issues, contains(VieneuSampleIssue.silentAudio));
+    });
+  });
+
+  group('TTS-001-VOICE-FOLDER — Error 2: 1 VOICE = 1 FOLDER batch scanner', () {
+    test('scans each subfolder with WAV as 1 distinct voice and root WAVs as root voice', () async {
+      final temp = await Directory.systemTemp.createTemp('vieneu_folder_batch_');
+      try {
+        // Root có 1 WAV + 1 file .txt bị bỏ qua => 1 giọng mang tên rootFolderName.
+        await File(p.join(temp.path, 'root_take1.wav')).writeAsBytes(
+          encodeWav16MonoFloat(
+            _synthVoicedSpeech(sampleRate: 16000, f0Hz: 130.0, durationSec: 4.0),
+            16000,
+          ),
+        );
+        await File(p.join(temp.path, 'notes.txt')).writeAsString('ignore me');
+
+        // Subfolder 1: 2 mẫu cùng người nói (48 kHz + 16 kHz) => 1 giọng "Cô_Mai"
+        final sub1 = Directory(p.join(temp.path, 'Cô:Mai'));
+        await sub1.create();
+        await File(p.join(sub1.path, 's1.wav')).writeAsBytes(
+          encodeWav16MonoFloat(
+            _synthVoicedSpeech(sampleRate: 48000, f0Hz: 210.0, durationSec: 3.2),
+            48000,
+          ),
+        );
+        await File(p.join(sub1.path, 's2.wav')).writeAsBytes(
+          encodeWav16MonoFloat(
+            _synthVoicedSpeech(sampleRate: 16000, f0Hz: 214.0, durationSec: 3.0),
+            16000,
+          ),
+        );
+
+        // Subfolder 2: trộn 2 người nói khác nhau => cảnh báo multipleSpeakers, chưa cho tạo trước khi chọn.
+        final sub2 = Directory(p.join(temp.path, 'MixedRoom'));
+        await sub2.create();
+        await File(p.join(sub2.path, 'a.wav')).writeAsBytes(
+          encodeWav16MonoFloat(
+            _synthVoicedSpeech(sampleRate: 16000, f0Hz: 105.0, durationSec: 3.0),
+            16000,
+          ),
+        );
+        await File(p.join(sub2.path, 'b.wav')).writeAsBytes(
+          encodeWav16MonoFloat(
+            _synthVoicedSpeech(sampleRate: 16000, f0Hz: 235.0, durationSec: 3.0),
+            16000,
+          ),
+        );
+
+        final found = await scanVieneuVoiceSampleFolder(
+          temp,
+          rootFolderName: 'Giọng Gốc',
+        );
+        expect(found.length, 3);
+        expect(
+          found.map((c) => c.voiceId).toList(),
+          <String>['Giọng Gốc', 'Cô_Mai', 'MixedRoom'],
+        );
+
+        final rootVoice = found[0];
+        expect(rootVoice.canCreate, isTrue);
+        expect(rootVoice.warnings, contains(VieneuFolderVoiceWarning.ignoredNonWavFiles));
+
+        final coMai = found[1];
+        expect(coMai.sampleCount, 2);
+        expect(coMai.canCreate, isTrue);
+        expect(coMai.warnings, contains(VieneuFolderVoiceWarning.willResampleTo16k));
+        expect(coMai.warnings, contains(VieneuFolderVoiceWarning.sanitizedName));
+
+        final mixed = found[2];
+        expect(mixed.hasMultipleSpeakers, isTrue);
+        expect(mixed.canCreate, isFalse,
+            reason: 'Có nhiều người nói thì bắt buộc chọn 1 người nói trước khi tạo');
+        final resolvedMixed = mixed.copyWithCluster(0);
+        expect(resolvedMixed.canCreate, isTrue);
+
+        // Ghi chuẩn hoá ra thư mục đích: chỉ còn đúng 1 file WAV 16 kHz chuẩn hoá.
+        final outSamplesDir = Directory(p.join(temp.path, '_out_samples'));
+        final prepared = await prepareAndWriteVieneuVoiceSamples(
+          samplePaths: coMai.wavPaths,
+          targetSamplesDir: outSamplesDir,
+        );
+        expect(prepared.sampleRate, 16000);
+        final writtenFiles = await outSamplesDir.list().toList();
+        expect(writtenFiles.length, 1);
+        expect(
+          p.basename(writtenFiles.single.path),
+          kVieneuNormalizedReferenceFileName,
+        );
+      } finally {
+        await temp.delete(recursive: true);
+      }
+    });
+  });
+
+  group('TTS-001-VOICE-FOLDER — Error 3 & Rule #5: UI contracts + 8 locales', () {
+    test('voice_clone_section wires live sanitize preview, sample player, split pickers, and sequential batch creation', () {
+      final clone = _codeOnly(
+        _read('lib/features/tts/widgets/voice_clone_section.dart'),
+      );
+      // Không khởi tạo TtsService() hay AudioPlayer() trong initState / field.
+      expect(clone.contains('final AudioPlayer '), isFalse);
+      expect(clone.contains('AudioPlayer? _samplePreviewPlayer;'), isTrue);
+      expect(clone.contains('prepareAndWriteVieneuVoiceSamples('), isTrue);
+      expect(clone.contains('scanVieneuVoiceSampleFolder('), isTrue);
+      expect(clone.contains('_showFolderBatchPreviewSheet('), isTrue);
+      expect(clone.contains('_runBatchVoiceCreation('), isTrue);
+      expect(clone.contains('_buildVoiceNameHelper('), isTrue);
+      expect(clone.contains('_buildInlineSampleWarnings('), isTrue);
+      expect(clone.contains('_togglePlaySample('), isTrue);
+      expect(clone.contains('SafModelFolderService.pickAndStage('), isTrue);
+      // Phải bọc bottom sheet bằng SafeArea(top: false, ...) theo Luật Vàng #4.
+      expect(clone.contains('SafeArea(\n              top: false,'), isTrue);
+    });
+
+    test('all new UI strings in vieneuVoiceFolderUiLabels have 8 non-empty locales without Vietnamese leak', () {
+      const locales = <String>[
+        'en',
+        'hi',
+        'zh',
+        'zh_TW',
+        'si',
+        'my',
+        'th',
+        'ja',
+      ];
+      expect(vieneuVoiceFolderUiLabels, isNotEmpty);
+      for (final entry in vieneuVoiceFolderUiLabels.entries) {
+        for (final locale in locales) {
+          final translated = entry.value[locale];
+          expect(
+            translated,
+            isNotNull,
+            reason: 'Thiếu locale [$locale] cho key: ${entry.key}',
+          );
+          expect(
+            translated!.trim(),
+            isNotEmpty,
+            reason: 'Bản dịch rỗng [$locale] cho key: ${entry.key}',
+          );
+          expect(
+            _viOnly.hasMatch(translated),
+            isFalse,
+            reason: 'Rò tiếng Việt ở [$locale]: ${entry.key} -> $translated',
+          );
+        }
+        // Kiểm tra AppUITranslations.translate giải đúng cả ở T3 locale (ví dụ 'bn' -> English).
+        //
+        // ⚠️ SỬA 2026-12-10 (CI run #350): bản cũ thay `{value0}` -> 'Demo' RỒI mới
+        // tra. Nhưng `priorityUiOverrides` được tra theo ĐÚNG key nguồn, mà key nguồn
+        // chứa `{value0}` (11 key như vậy). Sau khi thay, chuỗi không còn là key ⇒
+        // translate() trả lại nguyên chuỗi tiếng Việt ⇒ test đỏ, trong khi bản dịch
+        // 'en' hoàn toàn đúng. Đây là test hỏng, không phải bản dịch hỏng.
+        //
+        // Cách đúng: tra bằng KEY GỐC (đúng đường đi thật của app — app tra key gốc
+        // rồi mới nội suy giá trị), và chỉ thay placeholder trên KẾT QUẢ trả về.
+        final bnText = AppUITranslations.translate(entry.key, 'bn')
+            .replaceAll('{value0}', 'Demo')
+            .replaceAll('{value1}', '3')
+            .replaceAll('{value2}', '5.4');
+        expect(
+          _viOnly.hasMatch(bnText),
+          isFalse,
+          reason: 'Fallback T3 (bn) còn tiếng Việt cho: ${entry.key} -> $bnText',
+        );
+      }
+    });
+  });
+}

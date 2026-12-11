@@ -34,4 +34,5 @@ export 'tts/piper_voice_catalog.dart';
 export 'tts/vieneu_tts_core.dart';
 export 'tts/vieneu_model_files.dart';
 export 'tts/vieneu_tts_paths.dart';
+export 'tts/vieneu_sample_normalizer.dart';
 export 'vad/sherpa_vad_core.dart';

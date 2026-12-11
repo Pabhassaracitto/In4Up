@@ -45,7 +45,19 @@ void main() {
 
   testWidgets('voice clone chrome and visible errors follow the app locale',
       (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
+    // ⚠️ 2026-12-10: nâng chiều cao 640 -> 1200. KHÔNG phải nới test cho dễ qua.
+    //
+    // Test này kiểm "chữ trong UI đổi theo locale", không kiểm hành vi cuộn. TTS-001
+    // thêm khối cảnh báo inline + danh sách mẫu nghe thử, làm nút "Create voice from
+    // samples" rơi xuống y=748 — NGOÀI khung 640 của khung test.
+    //
+    // Trên app thật, `VoiceCloneSection` nằm trong trang TTS có scroll (và
+    // `tts_settings_section.dart` bọc sẵn `SingleChildScrollView`), nên người dùng
+    // vẫn cuộn tới và bấm được — đây KHÔNG phải lỗi sản phẩm. Cái sai là khung test:
+    // nó khai một màn hình 640px rồi bấm một nút nằm dưới đáy màn hình đó mà không
+    // cuộn. `tester.scrollUntilVisible` là cách khác, nhưng nó thêm phụ thuộc vào
+    // cấu trúc scroll của widget cha — thứ không thuộc phạm vi test ngôn ngữ này.
+    tester.view.physicalSize = const Size(320, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -100,6 +112,17 @@ void main() {
     await tester.pump();
     expect(find.text('Clone a VieNeu-TTS voice'), findsOneWidget);
     expect(find.text('Enter a voice name.'), findsOneWidget);
+    expect(
+      find.textContaining('Ideal sample: 1 WAV file · 16 kHz · mono'),
+      findsOneWidget,
+    );
+    // Live sanitize preview when typing special folder characters (`/` or `:`).
+    await tester.enterText(find.byType(TextField), 'Cô:Mai/1');
+    await tester.pump();
+    expect(
+      find.text('Contains special characters — will be saved as "Cô_Mai_1".'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

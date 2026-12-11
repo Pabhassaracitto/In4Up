@@ -69,11 +69,17 @@ void main() {
       }
     });
 
-    test('lưu bền & khôi phục chuẩn xác cả 7 diện mạo qua Hive settings',
+    test('lưu bền & khôi phục chuẩn xác cả 6 diện mạo qua Hive settings',
         () async {
-      expect(MascotSkin.values.length, 7);
-      expect(MascotSkin.in4upSignature.hasTransparentCutout, isTrue);
-      expect(MascotSkin.originLotusBoy.hasTransparentCutout, isFalse);
+      expect(MascotSkin.values.length, 6);
+      // Mẫu mầm nắng đã gỡ bỏ: dữ liệu cũ tự động rơi an toàn về mặc định.
+      expect(
+        MascotSkin.fromId('sunny_bodhi_sprout'),
+        MascotSkin.originLotusBoy,
+      );
+      for (final s in MascotSkin.values) {
+        expect(s.hasTransparentCutout, isTrue, reason: s.name);
+      }
 
       final box = await Hive.openBox<dynamic>('settings');
       try {
@@ -314,10 +320,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.saraBodhiGirl);
 
-      await tester.tap(find.byKey(const Key('mascot-skin-bodhi-sprout')));
-      await tester.pumpAndSettle();
-      expect(MascotSkinPreference.instance.skin, MascotSkin.sunnyBodhiSprout);
-
       await tester.tap(find.byKey(const Key('mascot-skin-kalyana-kid')));
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.kalyanaLotusKid);
@@ -333,27 +335,34 @@ void main() {
     });
 
     testWidgets(
-      'in4upSignature tách nền trong suốt: không ClipOval, không khung nền tối che chữ',
+      'mọi diện mạo đều không còn khung viền tròn hay nền hộp tối che chữ, làm mờ hợp lý khi dimmed',
       (tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: Scaffold(
-              body: Center(
-                child: SaraArticulatoryView(
-                  rig: ArticulatoryRig7.sil,
-                  skinOverride: MascotSkin.in4upSignature,
-                  size: 54,
+        for (final skin in MascotSkin.values) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: Center(
+                  child: SaraArticulatoryView(
+                    rig: ArticulatoryRig7.sil,
+                    skinOverride: skin,
+                    dimmed: true,
+                    size: 54,
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pump();
-        expect(find.byType(ClipOval), findsNothing);
-        expect(find.byType(Container), findsNothing);
-        expect(tester.takeException(), isNull);
+          );
+          await tester.pump();
+          expect(find.byType(ClipOval), findsNothing, reason: skin.name);
+          expect(find.byType(Container), findsNothing, reason: skin.name);
+          final fade = tester.widget<AnimatedOpacity>(
+            find.byType(AnimatedOpacity),
+          );
+          expect(fade.opacity, closeTo(0.52, 0.01), reason: skin.name);
+          expect(tester.takeException(), isNull);
+        }
 
-        // Khi đang xử lý (busy=true) chỉ bật vầng sáng ngọc nhỏ phía sau đầu, vẫn không cắt ClipOval.
+        // Khi đang xử lý (busy=true) chỉ bật vầng sáng ngọc mềm phía sau đầu, vẫn không cắt ClipOval hay tạo Container.
         await tester.pumpWidget(
           const MaterialApp(
             home: Scaffold(
@@ -370,6 +379,7 @@ void main() {
         );
         await tester.pump();
         expect(find.byType(ClipOval), findsNothing);
+        expect(find.byType(Container), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

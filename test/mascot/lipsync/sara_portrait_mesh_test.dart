@@ -93,14 +93,14 @@ void main() {
         expect(skin.jawBottomLockY, lessThanOrEqualTo(1.0), reason: skin.name);
       }
 
-      // Sara & Kalyana có miệng rộng tự nhiên hơn Sunny Bodhi Sprout.
+      // Sara & Kalyana có miệng rộng tự nhiên hơn Sen Nước (waterLotusBoy).
       expect(
         MascotSkin.saraBodhiGirl.realMouthWidthRatio,
-        greaterThan(MascotSkin.sunnyBodhiSprout.realMouthWidthRatio * 1.5),
+        greaterThan(MascotSkin.waterLotusBoy.realMouthWidthRatio * 1.35),
       );
       expect(
         MascotSkin.kalyanaLotusKid.realMouthWidthRatio,
-        greaterThan(MascotSkin.sunnyBodhiSprout.realMouthWidthRatio * 1.6),
+        greaterThan(MascotSkin.waterLotusBoy.realMouthWidthRatio * 1.45),
       );
     });
   });
@@ -205,6 +205,52 @@ void main() {
 
         // 4. Phụ âm đôi môi 'pp' (/p, b, m/) mím khít khe môi.
         expect(pressPp.apertureHeight, closeTo(0.0, 0.05), reason: skin.name);
+
+        // 5. Chu tròn 'ou' & bè khóe 'e/ih' TUYỆT ĐỐI không làm co bóp mái tóc,
+        //    vành má ngoài (c <= 3, c >= 17) hay kéo méo tròng mắt (r <= 6).
+        final spreadIh = SaraPortraitMeshGeometry.build(
+          skin: skin,
+          canvasSize: canvasSize,
+          imageWidth: 512,
+          imageHeight: 512,
+          rig: rigForViseme(VisemeId.ih),
+        );
+        // Kiểm chứng cả điểm góc rãnh môi không kéo méo mắt: toàn bộ rãnh môi
+        // vẫn nằm dưới hốc mắt an toàn.
+        expect(
+          roundOu.upperLipPoints.first.dy,
+          greaterThan(canvasSize.height * (skin.eyeCenterY + skin.eyeHeightRatio * 0.50)),
+          reason: '${skin.name} ou không được xâm phạm tròng mắt',
+        );
+        expect(
+          spreadIh.mouthWidthPx,
+          lessThan(rest.mouthWidthPx * 1.12),
+          reason: '${skin.name} ih căng khóe vừa phải tự nhiên',
+        );
+
+        // 6. Hàng r = 0..6 (tóc mái, trán, lông mày, mắt, sống mũi) giữ CỨNG 100%
+        //    không nhúc nhích dù nhướng mày, chớp mắt hay mở hàm / chu tròn / bè khóe.
+        final expressiveAa = SaraPortraitMeshGeometry.build(
+          skin: skin,
+          canvasSize: canvasSize,
+          imageWidth: 512,
+          imageHeight: 512,
+          rig: rigForViseme(VisemeId.aa),
+          pose: const SaraExpressivePose(
+            blinkAmount: 1.0,
+            browLift: 1.0,
+            smileHint: 1.0,
+          ),
+        );
+        // 7 hàng đầu (r = 0..6), mỗi hàng 21 cột = 147 đỉnh đầu tiên đứng yên tuyệt đối.
+        for (var vIdx = 0; vIdx < 7 * 21; vIdx++) {
+          expect(
+            (expressiveAa.positions[vIdx] - rest.positions[vIdx]).distance,
+            lessThan(1e-6),
+            reason:
+                '${skin.name} đỉnh vùng đầu/mái/mày #$vIdx phải cố định tuyệt đối',
+          );
+        }
       }
     });
   });

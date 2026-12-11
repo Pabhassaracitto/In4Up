@@ -213,6 +213,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(MascotStagePreference.instance.corner, MascotCamCorner.topLeft);
     });
+
+    testWidgets(
+        'ẩn nút mặt cắt dọc trên màn thường (showSagittalToggle: false) và tự mờ thanh icon sau 3.4s nghỉ, chạm vào hiện lại',
+        (tester) async {
+      final coord = TtsLipSyncCoordinator();
+      addTearDown(coord.dispose);
+
+      await MascotStagePreference.instance.setMode(MascotCamMode.streamerM);
+      var chatTapped = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                MascotStreamerDock(
+                  child: MascotBubble(
+                    onTap: () => chatTapped++,
+                    coordinator: coord,
+                    showSagittalToggle: false,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Màn thường không hiện nút X-Ray dọc nhưng vẫn có nút làm mờ icon giọt nước.
+      expect(find.byKey(const Key('mascot-cam-xray-btn')), findsNothing);
+      expect(find.byKey(const Key('mascot-cam-ghost-btn')), findsOneWidget);
+
+      // Sau >3.4s không chạm, thanh icon tự mờ hoàn toàn và bật IgnorePointer.
+      await tester.pump(const Duration(milliseconds: 3600));
+      await tester.pump(const Duration(milliseconds: 350));
+      final fadedIgnore = tester.widget<IgnorePointer>(
+        find.ancestor(
+          of: find.byKey(const Key('mascot-cam-ghost-btn')),
+          matching: find.byType(IgnorePointer),
+        ).first,
+      );
+      expect(fadedIgnore.ignoring, isTrue);
+
+      // Chạm nhẹ đánh thức thanh icon mà chưa nhảy vào chat ngay nhịp đầu.
+      await tester.tap(find.byType(MascotBubble));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(chatTapped, 0);
+      final wokeIgnore = tester.widget<IgnorePointer>(
+        find.ancestor(
+          of: find.byKey(const Key('mascot-cam-ghost-btn')),
+          matching: find.byType(IgnorePointer),
+        ).first,
+      );
+      expect(wokeIgnore.ignoring, isFalse);
+    });
   });
 
   group('showSaraLiveStageSheet & MascotStreamerCamConfigCard', () {

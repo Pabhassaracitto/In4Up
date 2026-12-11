@@ -184,10 +184,16 @@ class MascotBubble extends StatefulWidget {
   final VoidCallback onTap;
   final TtsLipSyncCoordinator? coordinator;
 
+  /// Chỉ hiển thị nút chuyển sang Mặt cắt giải phẫu (X-Ray lưỡi – răng) khi
+  /// đang ở chế độ Luyện phát âm / Luyện nói; ở các màn đọc sách bình thường
+  /// ẩn nút này để thanh icon cực kỳ tinh gọn, không gây rối mắt.
+  final bool showSagittalToggle;
+
   const MascotBubble({
     super.key,
     required this.onTap,
     this.coordinator,
+    this.showSagittalToggle = true,
   });
 
   @override
@@ -197,11 +203,15 @@ class MascotBubble extends StatefulWidget {
 class _MascotBubbleState extends State<MascotBubble> {
   static const Duration _autohideAfter = Duration(seconds: 12);
   static const Duration _collapseAfterSpeech = Duration(milliseconds: 1400);
+  static const Duration _hudFadeAfter = Duration(milliseconds: 3400);
 
   Timer? _autohideTimer;
   Timer? _speechCollapseTimer;
+  Timer? _hudFadeTimer;
   bool _shrunk = false;
   bool _hovered = false;
+  bool _hudAwake = true;
+  bool _justWokeHud = false;
   bool _autoBloomed = false;
   bool _wasSpeaking = false;
   SaraArticulatoryMode _camArticulatoryMode = SaraArticulatoryMode.front;
@@ -223,6 +233,7 @@ class _MascotBubbleState extends State<MascotBubble> {
     _coord.addListener(_onSpeechChanged);
     MascotStagePreference.instance.addListener(_onStagePrefChanged);
     _scheduleAutohide();
+    _scheduleHudFade();
   }
 
   @override
@@ -233,6 +244,10 @@ class _MascotBubbleState extends State<MascotBubble> {
           .removeListener(_onSpeechChanged);
       _coord.addListener(_onSpeechChanged);
     }
+    if (!widget.showSagittalToggle &&
+        _camArticulatoryMode == SaraArticulatoryMode.sagittal) {
+      _camArticulatoryMode = SaraArticulatoryMode.front;
+    }
   }
 
   @override
@@ -241,6 +256,7 @@ class _MascotBubbleState extends State<MascotBubble> {
     MascotStagePreference.instance.removeListener(_onStagePrefChanged);
     _autohideTimer?.cancel();
     _speechCollapseTimer?.cancel();
+    _hudFadeTimer?.cancel();
     super.dispose();
   }
 
@@ -250,6 +266,7 @@ class _MascotBubbleState extends State<MascotBubble> {
       _autoBloomed = false;
       _speechCollapseTimer?.cancel();
     }
+    _wakeHud();
     setState(() {});
   }
 
@@ -292,18 +309,60 @@ class _MascotBubbleState extends State<MascotBubble> {
     });
   }
 
+  void _scheduleHudFade() {
+    _hudFadeTimer?.cancel();
+    _hudFadeTimer = Timer(_hudFadeAfter, () {
+      if (!mounted || _hovered) return;
+      if (MascotStagePreference.instance.mode == MascotCamMode.orb &&
+          !_autoBloomed) {
+        return;
+      }
+      setState(() => _hudAwake = false);
+    });
+  }
+
+  void _wakeHud({bool fromPointerDown = false}) {
+    if (fromPointerDown) {
+      _justWokeHud = !_hudAwake &&
+          (MascotStagePreference.instance.mode != MascotCamMode.orb ||
+              _autoBloomed);
+    }
+    if (!_hudAwake || _shrunk) {
+      setState(() {
+        _hudAwake = true;
+        _shrunk = false;
+      });
+    }
+    _scheduleHudFade();
+    _scheduleAutohide();
+  }
+
   void _onHoverChanged(bool hovered) {
     if (_hovered == hovered) return;
     setState(() {
       _hovered = hovered;
-      if (hovered) _shrunk = false;
+      if (hovered) {
+        _shrunk = false;
+        _hudAwake = true;
+      }
     });
-    if (!hovered) _scheduleAutohide();
+    if (!hovered) {
+      _scheduleAutohide();
+      _scheduleHudFade();
+    }
   }
 
   void _handleTap() {
-    setState(() => _shrunk = false);
+    if (_justWokeHud) {
+      _justWokeHud = false;
+      return;
+    }
+    setState(() {
+      _shrunk = false;
+      _hudAwake = true;
+    });
     _scheduleAutohide();
+    _scheduleHudFade();
     widget.onTap();
   }
 
@@ -316,13 +375,16 @@ class _MascotBubbleState extends State<MascotBubble> {
             : MascotCamMode.streamerM);
     setState(() {
       _shrunk = false;
+      _hudAwake = true;
       _autoBloomed = false;
     });
+    _scheduleHudFade();
     unawaited(MascotStagePreference.instance.setMode(target));
   }
 
   void _collapseToOrb() {
     _speechCollapseTimer?.cancel();
+    _hudFadeTimer?.cancel();
     setState(() {
       _autoBloomed = false;
       _camArticulatoryMode = SaraArticulatoryMode.front;
@@ -333,15 +395,20 @@ class _MascotBubbleState extends State<MascotBubble> {
 
   @override
   Widget build(BuildContext context) {
-    // Lắng nghe facade qua SINGLETON (không phụ thuộc Provider — môi trường
-    // widget test pump MainShell không có Provider AiServiceFacade).
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => _onHoverChanged(true),
-      onExit: (_) => _onHoverChanged(false),
-      child: AnimatedBuilder(
-        animation: AiServiceFacade(),
-        builder: (context, _) => _buildAdaptiveMascot(context),
+    // Lắng nghe facade qua SINGLETON; dùng Listener bao ngoài để hễ người dùng
+    // chạm hoặc kéo nhân vật là hàng icon chức năng tự hiện sáng trở lại ngay.
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _wakeHud(fromPointerDown: true),
+      onPointerMove: (_) => _wakeHud(),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => _onHoverChanged(true),
+        onExit: (_) => _onHoverChanged(false),
+        child: AnimatedBuilder(
+          animation: AiServiceFacade(),
+          builder: (context, _) => _buildAdaptiveMascot(context),
+        ),
       ),
     );
   }
@@ -380,8 +447,8 @@ class _MascotBubbleState extends State<MascotBubble> {
     required double viewportWidth,
   }) {
     final isWideDesktop = viewportWidth >= 960;
-    final awakeSize = isWideDesktop ? 62.0 : 54.0;
-    final size = (_shrunk && !isWideDesktop) ? 40.0 : awakeSize;
+    final awakeSize = isWideDesktop ? 64.0 : 56.0;
+    final size = (_shrunk && !isWideDesktop) ? 42.0 : awakeSize;
     final showExpandBadge = !_shrunk || isWideDesktop || _hovered;
 
     return Semantics(
@@ -397,7 +464,7 @@ class _MascotBubbleState extends State<MascotBubble> {
             ),
             onSecondaryTap: () => _expandFromOrb(),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 280),
+              duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
               width: size,
               height: size,
@@ -406,15 +473,17 @@ class _MascotBubbleState extends State<MascotBubble> {
                 busy: busy,
                 speaking: false,
                 dimmed: _shrunk && !isWideDesktop,
+                showBorder: false,
+                circularClip: false,
                 coordinator: _coord,
               ),
             ),
           ),
-          // Huy hiệu phóng nhanh lên Streamer Cam (luôn hiện trên màn hình rộng Windows/Desktop).
+          // Nút phóng nhanh không viền che mặt nhân vật.
           if (showExpandBadge)
             Positioned(
-              top: -5,
-              right: -5,
+              top: -4,
+              right: -4,
               child: Tooltip(
                 message: context.uiText('Phóng khung Streamer Sara'),
                 child: GestureDetector(
@@ -423,25 +492,19 @@ class _MascotBubbleState extends State<MascotBubble> {
                     preferredMode: MascotCamMode.streamerM,
                   ),
                   child: Container(
-                    width: isWideDesktop ? 24 : 22,
-                    height: isWideDesktop ? 24 : 22,
+                    width: isWideDesktop ? 22 : 20,
+                    height: isWideDesktop ? 22 : 20,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.glassCard,
+                      color: AppColors.glassCard.withValues(alpha: 0.86),
                       border: Border.all(
-                        color: AppColors.jade.withValues(alpha: 0.90),
-                        width: 1.3,
+                        color: AppColors.jade.withValues(alpha: 0.72),
+                        width: 1.0,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.glassDeep.withValues(alpha: 0.55),
-                          blurRadius: 6,
-                        ),
-                      ],
                     ),
                     child: Icon(
                       Icons.open_in_full_rounded,
-                      size: isWideDesktop ? 13 : 12,
+                      size: isWideDesktop ? 12 : 11,
                       color: AppColors.jade,
                     ),
                   ),
@@ -465,177 +528,188 @@ class _MascotBubbleState extends State<MascotBubble> {
     final ghost = stagePref.ghostPeek;
     final activeWord = _coord.currentWord.trim();
     final activeViseme = _coord.currentEvent.viseme.jsonValue.toUpperCase();
+    final showHud = _hudAwake || _hovered;
+    final canToggleSagittal = widget.showSagittalToggle ||
+        _camArticulatoryMode == SaraArticulatoryMode.sagittal;
 
+    // Nhân vật nổi trực tiếp KHÔNG KHUNG HỘP bao quanh; hàng icon điều khiển
+    // thuần biểu tượng bên dưới tự mờ dần đi sau 3.4s không chạm để không chiếm
+    // chỗ, chạm hoặc kéo nhân vật là hiện lại ngay.
     return Semantics(
       button: true,
       label: context.uiText('Hỏi Sara'),
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 220),
-        opacity: ghost ? 0.50 : 1.0,
-        child: AnimatedContainer(
-          key: Key('mascot-streamer-cam-${mode.id}'),
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-          width: frameW,
-          child: AppleGlassSurface(
-            layer: AppGlassLayer.bubble,
-            solidColor: AppColors.glassCard,
-            accentTint: AppColors.jade,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: (_isSpeaking || busy)
-                  ? AppColors.jade
-                  : AppColors.borderJade,
-              width: (_isSpeaking || busy) ? 1.6 : 1.1,
+      child: AnimatedContainer(
+        key: Key('mascot-streamer-cam-${mode.id}'),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        width: frameW,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // ── Nhân vật 2.5D nổi tự do không khung ────────────────────────
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: ghost ? 0.36 : 1.0,
+              child: GestureDetector(
+                onTap: _handleTap,
+                onLongPress: () => showSaraLiveStageSheet(context),
+                onSecondaryTap: () => unawaited(stagePref.cycleMode()),
+                child: _camArticulatoryMode == SaraArticulatoryMode.sagittal
+                    ? SaraArticulatoryView(
+                        rig: _isSpeaking
+                            ? _coord.targetRig
+                            : ArticulatoryRig7.sil,
+                        mode: SaraArticulatoryMode.sagittal,
+                        size: avatarSize,
+                        busy: busy,
+                        showBorder: false,
+                        circularClip: false,
+                        borderRadius: BorderRadius.circular(16),
+                      )
+                    : MascotAvatar(
+                        size: avatarSize,
+                        busy: busy,
+                        speaking: false,
+                        showBorder: false,
+                        circularClip: false,
+                        showCompanionGestures: true,
+                        coordinator: _coord,
+                      ),
+              ),
             ),
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // ── Thanh công cụ Streamer tối giản trên đỉnh ─────────────
-                Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _isSpeaking
-                            ? AppColors.jade
-                            : (busy ? AppColors.gold : Colors.white38),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        _isSpeaking ? 'LIVE' : 'SARA',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _isSpeaking ? AppColors.jade : Colors.white70,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    _StreamerHudIcon(
-                      buttonKey: const Key('mascot-cam-xray-btn'),
-                      tooltip: context.uiText('Mặt cắt lưỡi – răng'),
-                      icon: _camArticulatoryMode == SaraArticulatoryMode.sagittal
-                          ? Icons.face_rounded
-                          : Icons.visibility_outlined,
-                      active:
-                          _camArticulatoryMode == SaraArticulatoryMode.sagittal,
-                      onTap: () {
-                        setState(() {
-                          _camArticulatoryMode = _camArticulatoryMode ==
-                                  SaraArticulatoryMode.front
-                              ? SaraArticulatoryMode.sagittal
-                              : SaraArticulatoryMode.front;
-                        });
-                      },
-                    ),
-                    _StreamerHudIcon(
-                      buttonKey: const Key('mascot-cam-ghost-btn'),
-                      tooltip: context.uiText('Nhìn xuyên nền'),
-                      icon: ghost
-                          ? Icons.opacity_rounded
-                          : Icons.invert_colors_off_outlined,
-                      active: ghost,
-                      onTap: () =>
-                          unawaited(stagePref.setGhostPeek(!ghost)),
-                    ),
-                    _StreamerHudIcon(
-                      buttonKey: const Key('mascot-cam-size-btn'),
-                      tooltip: mode == MascotCamMode.streamerXL
-                          ? context.uiText('Sân khấu Sara cận cảnh')
-                          : context.uiText('Phóng lớn hơn'),
-                      icon: mode == MascotCamMode.streamerXL
-                          ? Icons.fullscreen_rounded
-                          : Icons.zoom_in_map_rounded,
-                      onTap: () {
-                        _autoBloomed = false;
-                        if (mode == MascotCamMode.streamerM) {
-                          unawaited(
-                            stagePref.setMode(MascotCamMode.streamerL),
-                          );
-                        } else if (mode == MascotCamMode.streamerL) {
-                          unawaited(
-                            stagePref.setMode(MascotCamMode.streamerXL),
-                          );
-                        } else {
-                          showSaraLiveStageSheet(context);
-                        }
-                      },
-                    ),
-                    _StreamerHudIcon(
-                      buttonKey: const Key('mascot-cam-collapse-btn'),
-                      tooltip: context.uiText('Thu gọn về bong bóng'),
-                      icon: Icons.close_fullscreen_rounded,
-                      onTap: _collapseToOrb,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
+            const SizedBox(height: 3),
 
-                // ── Khung nhân vật 2.5D + Khẩu hình 3D + Cử chỉ Grok ──────
-                GestureDetector(
-                  onTap: _handleTap,
-                  onLongPress: () => showSaraLiveStageSheet(context),
-                  onSecondaryTap: () => unawaited(stagePref.cycleMode()),
-                  child: _camArticulatoryMode == SaraArticulatoryMode.sagittal
-                      ? SaraArticulatoryView(
-                          rig: _isSpeaking
-                              ? _coord.targetRig
-                              : ArticulatoryRig7.sil,
-                          mode: SaraArticulatoryMode.sagittal,
-                          size: avatarSize,
-                          busy: busy,
-                          circularClip: false,
-                          borderRadius: BorderRadius.circular(16),
-                        )
-                      : MascotAvatar(
-                          size: avatarSize,
-                          busy: busy,
-                          speaking: false,
-                          circularClip: false,
-                          borderRadius: BorderRadius.circular(16),
-                          showCompanionGestures: true,
-                          coordinator: _coord,
+            // ── Hàng nút thuần Icon tự mờ dần khi không chạm ──────────────
+            IgnorePointer(
+              ignoring: !showHud && !_isSpeaking,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 320),
+                opacity: (showHud || _isSpeaking) ? 1.0 : 0.0,
+                child: AppleGlassSurface(
+                  layer: AppGlassLayer.bubble,
+                  solidColor: AppColors.glassCard.withValues(alpha: 0.80),
+                  accentTint: AppColors.jade,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: (_isSpeaking || busy)
+                        ? AppColors.jade.withValues(alpha: 0.65)
+                        : AppColors.borderJade.withValues(alpha: 0.38),
+                    width: 1.0,
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_isSpeaking) ...[
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.jade,
+                          ),
                         ),
-                ),
-
-                // ── Dải phụ đề từ / âm vị trực tiếp khi đang nói ──────────
-                if (_isSpeaking) ...[
-                  const SizedBox(height: 5),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.glassSheet,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      activeWord.isNotEmpty
-                          ? '$activeWord · [$activeViseme]'
-                          : '[$activeViseme]',
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.ivory,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        const SizedBox(width: 4),
+                        const Text(
+                          'LIVE',
+                          style: TextStyle(
+                            color: AppColors.jade,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                      ],
+                      if (canToggleSagittal)
+                        _StreamerHudIcon(
+                          buttonKey: const Key('mascot-cam-xray-btn'),
+                          tooltip: context.uiText('Mặt cắt lưỡi – răng'),
+                          icon: _camArticulatoryMode ==
+                                  SaraArticulatoryMode.sagittal
+                              ? Icons.face_rounded
+                              : Icons.visibility_outlined,
+                          active: _camArticulatoryMode ==
+                              SaraArticulatoryMode.sagittal,
+                          onTap: () {
+                            _wakeHud();
+                            setState(() {
+                              _camArticulatoryMode = _camArticulatoryMode ==
+                                      SaraArticulatoryMode.front
+                                  ? SaraArticulatoryMode.sagittal
+                                  : SaraArticulatoryMode.front;
+                            });
+                          },
+                        ),
+                      _StreamerHudIcon(
+                        buttonKey: const Key('mascot-cam-ghost-btn'),
+                        tooltip: context.uiText('Nhìn xuyên nền'),
+                        icon: ghost
+                            ? Icons.opacity_rounded
+                            : Icons.water_drop_outlined,
+                        active: ghost,
+                        onTap: () {
+                          _wakeHud();
+                          unawaited(stagePref.setGhostPeek(!ghost));
+                        },
                       ),
-                    ),
+                      _StreamerHudIcon(
+                        buttonKey: const Key('mascot-cam-size-btn'),
+                        tooltip: mode == MascotCamMode.streamerXL
+                            ? context.uiText('Sân khấu Sara cận cảnh')
+                            : context.uiText('Phóng lớn hơn'),
+                        icon: mode == MascotCamMode.streamerXL
+                            ? Icons.fullscreen_rounded
+                            : Icons.zoom_in_map_rounded,
+                        onTap: () {
+                          _wakeHud();
+                          _autoBloomed = false;
+                          if (mode == MascotCamMode.streamerM) {
+                        unawaited(stagePref.setMode(MascotCamMode.streamerL));
+                      } else if (mode == MascotCamMode.streamerL) {
+                        unawaited(stagePref.setMode(MascotCamMode.streamerXL));
+                      } else {
+                        showSaraLiveStageSheet(context);
+                      }
+                    },
+                  ),
+                  _StreamerHudIcon(
+                    buttonKey: const Key('mascot-cam-collapse-btn'),
+                    tooltip: context.uiText('Thu gọn về bong bóng'),
+                    icon: Icons.close_fullscreen_rounded,
+                    onTap: _collapseToOrb,
                   ),
                 ],
-              ],
+              ),
+                ),
+              ),
             ),
-          ),
+
+            // ── Nhãn âm vị đang đọc gọn nhẹ bên dưới ───────────────────────
+            if (_isSpeaking) ...[
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.glassSheet.withValues(alpha: 0.86),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  activeWord.isNotEmpty
+                      ? '$activeWord · [$activeViseme]'
+                      : '[$activeViseme]',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.ivory,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -670,7 +744,7 @@ class _StreamerHudIcon extends StatelessWidget {
           child: Icon(
             icon,
             size: 13.5,
-            color: active ? AppColors.jade : Colors.white70,
+            color: active ? AppColors.jade : AppColors.textSecondary,
           ),
         ),
       ),

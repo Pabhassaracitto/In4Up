@@ -1,0 +1,22 @@
+# Đính chính và việc tiên quyết — quãng nhớ tab Đọc
+
+Trạng thái: **dự thảo điều phối, chưa cấp việc, chưa có người nhận**. Đọc cùng `PROMPT-READ-RECALL-2026-12-11.md`; không sửa prompt gốc. Các nhận xét dưới đây đối chiếu cây HUB `f64621059bae42d82722ba091dd2bf420ee98726`, không phải cam kết đã kiểm trên máy thật.
+
+## A. Việc tiên quyết đề nghị: sửa độ chính xác của phép mũ
+
+Trong `lib/screens/memory_mode/models/memory_item.dart`, getter `strength` lấy recency theo `_exp(-0.693 * hoursSinceReview / halfLife)`. `_exp` là tổng Taylor bậc 10 rồi clamp. Với x = -0.693 × 7, phép tính của chính đa thức cho khoảng 0,628, trong khi exp(x) ≈ 0,00782; tại một số khoảng thời gian, recency có thể tăng lại thay vì giảm. Đây là lỗi hiện thực phép tính, không phải chứng cứ toàn bộ điểm strength bằng các số này: điểm còn cộng stage và accuracy. Ví dụ seed có half-life 1 giờ; 7 giờ đã đủ chạm vùng sai này.
+
+Phạm vi đề xuất: sửa phép tính recency thành phép mũ số học ổn định, ví dụ `dart:math.exp`, giữ nguyên hệ số 0,693, trọng số 0,4/0,3/0,3, half-life, cách lấy giờ, clamp và các hành vi biên hiện hành; không thay thiết kế thuật toán hay dữ liệu lưu. Phân tích tác động vì giá trị tính cho dữ liệu hiện có có thể thay đổi và kiểm các nơi dùng `strength`. Nếu thay chính sách nào ngoài sửa độ chính xác, dừng báo HUB xin quyết định/ADR.
+
+Nghiệm thu tối thiểu: test `MemoryItem.strength` với thời gian cố định hoặc có biên sai số phù hợp vì hiện dùng `DateTime.now()` và `.inHours`; các mốc chưa ôn, 0, 1, 5, 7, 9 và trên 10/0,693 chu kỳ bán rã; so sánh giá trị strength đầy đủ với phép tính tay dùng `exp`, test recency và strength không tăng khi thời gian trôi với stage/accuracy giữ nguyên, kiểm clamp, thời điểm tương lai, mọi stage; kiểm hồi quy nơi tiêu thụ. Chạy Flutter analyze và test liên quan trên CI, ghi SHA/run; chưa có Flutter tại môi trường HUB, chưa kiểm máy thật. Không triển khai code trong tài liệu này.
+
+## B. Đính chính trước khi giao `READ-RECALL-001`
+
+1. Không khẳng định `strength` đã đúng. Chặn nghiệm thu và triển khai hiển thị đến khi lỗi ở mục A được xử lý và nghiệm thu hoặc owner quyết định rõ ngoại lệ. Không tự thay công thức trong PR giao diện.
+2. `read_word_stats_sheet.dart` là sheet thống kê/đánh giá hàng loạt; chạm từ ở `colored_text_widget.dart` dùng `WordMiniPop` (`widgets/word_mini_pop.dart`). Khảo sát và mở rộng luồng chạm hiện có; không đưa số của từng từ vào sheet thống kê hàng loạt như thể đó là popup của từ.
+3. `MemoryProvider.controller` cung cấp `allItems`, `isLoaded` và `ChangeNotifier`; constructor tải storage bất đồng bộ rồi thông báo. Index phải xử lý cả lúc chưa tải, hoàn tất tải và thay đổi sau đó; gắn/bỏ listener đúng vòng đời, không coi danh sách rỗng tạm thời là kết luận vĩnh viễn; test khởi động lạnh và quay về tab.
+4. `WordEntry` có `understandData`, `listenData`, `readData`, nhưng `MemoryItem` không có các trường này. Phải xác định và kiểm chứng đường nối tới dữ liệu WordEntry thực tế, xử lý không có dữ liệu và trùng từ/khác ngôn ngữ; không bịa điểm hay tự gộp 3 chiều. Nếu không xác định được khóa đủ tin cậy, báo HUB trước khi triển khai phần đó.
+5. Chuẩn hoá Unicode NFC/NFD cần một triển khai hoặc dependency Dart thực sự có sẵn/phù hợp, không giả định `String.normalize()` tồn tại. Test tiếng Việt NFC/NFD trên cả hai phía tra cứu.
+6. `AnalyzedWord.getColor` nằm trong `word_analysis.dart`, không phải `color_mode.dart`. Kiểm tất cả switch enum, `getBackgroundColor`, các kiểu fill/text/underline, lựa chọn và semantics. Chế độ memory chỉ gạch chân, không tô nền/chữ ngoài thiết kế; từ vắng không vẽ tín hiệu; không phá trạng thái chọn. Test tương phản đường gạch so với nền đọc thực tế ở sáng/sepia/tối và phối hợp thay đổi READ-BG-001 (#356), kiểm lúc render và khi đổi nền.
+7. Prompt nguồn gọi card `NOBEL-READ-001` nhưng khai `READ-RECALL-001`; không tự coi hai mã là cùng một card. Trên HUB `f646210`, cả hai chưa có trong KANBAN. Trước khi cấp chính thức, cổng phải chọn một mã thống nhất, tạo/đồng bộ card và thư qua quy trình hộp thư, kiểm chống trùng và `hop_thu.py --kiem-thu`/`--nhan`. Một thư một việc; việc sửa phép mũ và việc vẽ thuộc hai thư riêng.
+8. Số lượng test/card và số liệu README trong prompt chỉ là ảnh chụp nhánh tài liệu, không là ngưỡng bất biến cho nhánh hiện tại. Chạy cổng trên SHA thực tế và báo exit code/run; không sửa README/KANBAN thủ công. QA cảm giác đọc, cuộn, tiếng Việt có dấu và tương phản thực tế: **chưa kiểm máy thật**, gộp QA beta sau nghiệm thu code.

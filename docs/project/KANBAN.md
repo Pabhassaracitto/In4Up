@@ -6,7 +6,7 @@
 
 <!-- kanban-index:begin (sinh tự động bởi tool/kanban_index.py — ĐỪNG SỬA TAY) -->
 
-**307 card** — 🔨 **117** đang làm · 📋 **30** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
+**308 card** — 🔨 **117** đang làm · 📋 **31** đề xuất (chưa nhận) · 🚫 **5** nghẽn · ✅ **154** đã xong.
 Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không cộng vào tổng).
 
 ### ⏳ Chờ nghiệm thu máy thật (101) — code/CI xong, **chưa ai bấm thử trên máy thật**
@@ -233,8 +233,9 @@ Cờ ⏳ **101** card còn **chờ nghiệm thu máy thật** (nhóm con, không
 - **CABIN-NATIVE-FGS** — Lộ trình native Cabin lưu phương thức để sau muốn triển khai thì chỉ làm: Pha A (hồi sinh 1 chạm) ✅ → P1-lite…
 - **I4U-20-80-001** — Trộn 80/20: Tab Đọc — nền 80% ngôn ngữ quen + chèn 20% từ khóa ngôn ngữ mới (2 chiều: nền gốc/chèn dịch ↔ nền…
 
-### 📋 Đề xuất (chưa nhận) (30)
+### 📋 Đề xuất (chưa nhận) (31)
 
+- **VOCAB-EXP-001** — Nhớ: sửa phép mũ recency tính sai khi nhiều chu kỳ bán rã; giữ công thức strength
 - **READ-BG-001** — Tab Đọc: kế thừa nền Hệ thống/Sáng/Sepia/Tối của Tipiṭaka, chọn qua Aa và xem trực tiếp
 - **READ-COLOR-004** — Đọc — tô màu loại từ/mức khó chưa thẩm mỹ: mỗi từ một AnimatedContainer nền alpha 0.12 + padding riêng + bo…
 - **READ-HORIZ-001** — Đọc — có nên thêm đọc theo chiều ngang? Ba phương án: (a) phân trang ngang, (b) chữ chạy ngang thật, (c) lật…
@@ -288,6 +289,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 
 | ID | Việc | Trạng thái | Bằng chứng gần nhất |
 |---|---|---|---|
+| VOCAB-EXP-001 | Nhớ: sửa phép mũ recency tính sai khi nhiều chu kỳ bán rã; giữ công thức strength | 📋 proposed — chờ nhận THU-11 | [THU-11](../Bangiao/THU-11-VOCAB-EXP-001.md); HUB `023581b` |
 | READ-BG-001 | Tab Đọc: kế thừa nền Hệ thống/Sáng/Sepia/Tối của Tipiṭaka, chọn qua Aa và xem trực tiếp | 📋 proposed — chờ agent nhận THU-10 | [THU-10](../Bangiao/THU-10-READ-BG-001.md), issue #354 |
 | READ-FOCUS-003 | **Đọc** — chế độ một dòng chưa tập trung: `singleLineMode` chỉ **tắt auto-scroll** (`read_auto_scroll_policy.dart:28`), không đổi cỡ chữ/bố cục; dòng hiện tại chỉ được đánh dấu nền alpha 0.08 (`text_line_widget.dart:252-270`). Nút chuyển câu ở trên gây bất lợi trên tablet. Cần: dòng hiện tại ≥1.6× + làm mờ dòng khác + dải nút câu ở 1/3 dưới (≥48 dp) hoặc vuốt dọc | 🔨 **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** (cuộn mượt, ảnh trước/sau, nút câu trên tablet) · trước: 📋 proposed — có prompt `docs/Bangiao/PROMPT-4-VIEC-READ-2026-12-10.md` | `AGENT-SYNC.md`, prompt 4 việc Đọc 
 | READ-RESUME-002 | **Đọc** — hộp thoại «Tiếp tục phát?» chặn **mỗi lần** bấm phát khi có mốc (`smart_playback_bar.dart:135-152`, `AlertDialog` giữa màn hình), làm giảm nhịp nghe. Đổi sang phát tiếp + SnackBar «Từ đầu»; thêm cài đặt «Hỏi lại» (mặc định tắt); mốc quá cũ thì phát từ đầu | 🔨 **đã land 251e `79d6ab64`** — code + test vào 251e; **còn chờ nghiệm thu máy thật** · trước: 📋 proposed — cùng file prompt | `AGENT-SYNC.md`, prompt 4 việc Đọc 

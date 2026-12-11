@@ -253,20 +253,73 @@ class SaraArticulatoryPainter extends CustomPainter {
         ..isAntiAlias = true,
     );
 
-    // 4. Viền bóng niêm mạc mềm ở mép trong môi thật giúp khoang miệng & môi 3D hòa làm một.
+    // 4. Viền bóng niêm mạc mềm, vành chu tròn 3D (/uː/), điểm chạm răng–môi (/f, v/)
+    //    & rãnh mím môi (/p, b, m/) giúp khoang miệng và đôi môi 3D hòa làm một.
     if (mesh.apertureHeight > 0.45) {
       canvas.drawPath(
         mesh.mouthAperturePath,
         Paint()
-          ..color = seamColor.withValues(alpha: 0.44)
+          ..color = seamColor.withValues(
+            alpha: 0.44 + 0.20 * rig.lipRound.clamp(0.0, 1.0),
+          )
           ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(0.9, size.width * 0.0065)
+          ..strokeWidth = math.max(
+            0.9,
+            size.width * (0.0065 + 0.0045 * rig.lipRound.clamp(0.0, 1.0)),
+          )
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round,
       );
 
-      // Ánh ẩm nhẹ tự nhiên trên lòng môi dưới thật khi đang mở lời.
       final midIdx = mesh.lowerLipPoints.length ~/ 2;
+      if (rig.lipRound > 0.35 &&
+          midIdx >= 2 &&
+          midIdx + 2 < mesh.lowerLipPoints.length) {
+        // Vành đệm môi chu tròn ấm áp nhô nhẹ về phía trước ở /uː, o/ (không vẽ vệt trắng gắt).
+        final rAmt = rig.lipRound.clamp(0.0, 1.0);
+        final uL = mesh.upperLipPoints[midIdx - 2];
+        final uM = mesh.upperLipPoints[midIdx];
+        final uR = mesh.upperLipPoints[midIdx + 2];
+        final lL = mesh.lowerLipPoints[midIdx - 2];
+        final lM = mesh.lowerLipPoints[midIdx];
+        final lR = mesh.lowerLipPoints[midIdx + 2];
+        final dyPout = size.height * 0.0075;
+        final upCushion = Path()
+          ..moveTo(uL.dx, uL.dy - dyPout * 0.5)
+          ..quadraticBezierTo(uM.dx, uM.dy - dyPout * 0.95, uR.dx, uR.dy - dyPout * 0.5);
+        final loCushion = Path()
+          ..moveTo(lL.dx, lL.dy + dyPout * 0.6)
+          ..quadraticBezierTo(lM.dx, lM.dy + dyPout * 1.10, lR.dx, lR.dy + dyPout * 0.6);
+        final warmVermilion = Color.lerp(seamColor, rimHighlight, 0.45)!;
+        final poutPaint = Paint()
+          ..color = warmVermilion.withValues(alpha: 0.28 * rAmt)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.2, size.width * 0.008)
+          ..strokeCap = StrokeCap.round;
+        canvas.drawPath(upCushion, poutPaint);
+        canvas.drawPath(loCushion, poutPaint);
+      } else if (rig.lipBite > 0.35 &&
+          midIdx >= 3 &&
+          midIdx + 3 < mesh.lowerLipPoints.length) {
+        // Bóng chạm răng cửa trên đặt nhẹ lên mép trong/giữa môi dưới ở /f, v/.
+        final bAmt = rig.lipBite.clamp(0.0, 1.0);
+        final pL = mesh.lowerLipPoints[midIdx - 3];
+        final pM = mesh.lowerLipPoints[midIdx];
+        final pR = mesh.lowerLipPoints[midIdx + 3];
+        final contactLine = Path()
+          ..moveTo(pL.dx, pL.dy + 0.5)
+          ..quadraticBezierTo(pM.dx, pM.dy + 1.0, pR.dx, pR.dy + 0.5);
+        canvas.drawPath(
+          contactLine,
+          Paint()
+            ..color = seamColor.withValues(alpha: 0.52 * bAmt)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(1.0, size.width * 0.006)
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+
+      // Ánh ẩm nhẹ tự nhiên trên lòng môi dưới thật khi đang mở lời.
       if (midIdx >= 2 && midIdx + 2 < mesh.lowerLipPoints.length) {
         final pL = mesh.lowerLipPoints[midIdx - 2];
         final pM = mesh.lowerLipPoints[midIdx];
@@ -278,14 +331,15 @@ class SaraArticulatoryPainter extends CustomPainter {
         canvas.drawPath(
           glossPath,
           Paint()
-            ..color = rimHighlight.withValues(alpha: 0.26)
+            ..color = rimHighlight.withValues(alpha: 0.28)
             ..style = PaintingStyle.stroke
             ..strokeWidth = math.max(0.9, size.width * 0.006)
             ..strokeCap = StrokeCap.round,
         );
       }
-    } else if (rig.lipPress > 0.18 && mesh.upperLipPoints.length >= 3) {
-      // Mím đôi môi /p, b, m/: nhấn nhẹ rãnh ép trên chính đôi môi 3D thật (không đè mảng màu giả).
+    } else if (rig.lipPress > 0.15 && mesh.upperLipPoints.length >= 3) {
+      // Mím kín đôi môi /p, b, m/: nhấn rõ đường ép đôi môi + ánh căng đệm môi dưới.
+      final pAmt = rig.lipPress.clamp(0.0, 1.0);
       final pressPath = Path()
         ..moveTo(mesh.upperLipPoints.first.dx, mesh.upperLipPoints.first.dy);
       for (var i = 1; i < mesh.upperLipPoints.length; i++) {
@@ -294,11 +348,34 @@ class SaraArticulatoryPainter extends CustomPainter {
       canvas.drawPath(
         pressPath,
         Paint()
-          ..color = seamColor.withValues(alpha: 0.34 * rig.lipPress)
+          ..color = seamColor.withValues(alpha: (0.28 + 0.34 * pAmt).clamp(0.0, 0.72))
           ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.0, size.width * 0.007 * (0.8 + 0.4 * rig.lipPress))
-          ..strokeCap = StrokeCap.round,
+          ..strokeWidth = math.max(1.2, size.width * 0.0085 * (0.85 + 0.35 * pAmt))
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
       );
+      final midIdx = mesh.lowerLipPoints.length ~/ 2;
+      if (midIdx >= 2 && midIdx + 2 < mesh.lowerLipPoints.length) {
+        final lL = mesh.lowerLipPoints[midIdx - 2];
+        final lM = mesh.lowerLipPoints[midIdx];
+        final lR = mesh.lowerLipPoints[midIdx + 2];
+        final rollHighlight = Path()
+          ..moveTo(lL.dx, lL.dy + size.height * 0.007)
+          ..quadraticBezierTo(
+            lM.dx,
+            lM.dy + size.height * 0.010,
+            lR.dx,
+            lR.dy + size.height * 0.007,
+          );
+        canvas.drawPath(
+          rollHighlight,
+          Paint()
+            ..color = rimHighlight.withValues(alpha: 0.26 * pAmt)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(0.9, size.width * 0.0055)
+            ..strokeCap = StrokeCap.round,
+        );
+      }
     }
 
     // 5. Má ửng ấm & hoàn tất khép mí mắt mềm mại khi chớp sâu (> 0.15).
@@ -361,14 +438,15 @@ class SaraArticulatoryPainter extends CustomPainter {
         canvas.drawOval(grooveRect, Paint()..color = cavityShade);
         return;
       case OralManner.interdentalFricative:
-        // TH (/θ, ð/): phiến lưỡi DẸT lộ ngay dưới mép răng cửa trên.
+        // TH (/θ, ð/): đầu lưỡi chạm nhẹ mặt sau / rìa răng cửa trên tạo khe xát
+        // hẹp (hé nhẹ sau mép răng, không thè lưỡi quá lộ).
         final tipRect = Rect.fromCenter(
-          center: Offset(cx, topY + apH * 0.42),
-          width: apW * 0.54,
-          height: math.max(2.4, apH * 0.52),
+          center: Offset(cx, topY + apH * 0.56),
+          width: apW * 0.42,
+          height: math.max(2.0, apH * 0.38),
         );
         canvas.drawRRect(
-          RRect.fromRectAndRadius(tipRect, Radius.circular(apH * 0.22)),
+          RRect.fromRectAndRadius(tipRect, Radius.circular(apH * 0.20)),
           Paint()..shader = tongueShader(tipRect),
         );
         return;
@@ -505,14 +583,23 @@ class SaraArticulatoryPainter extends CustomPainter {
     final mouthRestW = size.width * skin.realMouthWidthRatio;
 
     final rawOpen = (rig.jawOpen * (1.0 - rig.lipPress)).clamp(0.0, 1.0);
-    final biteSlit = rig.lipBite >= 0.30 ? 0.17 * rig.lipBite : 0.0;
+    final biteSlit = rig.lipBite >= 0.25 ? 0.18 * rig.lipBite : 0.0;
     final effectiveOpen = math.max(rawOpen, biteSlit).clamp(0.0, 1.0);
-    final apertureNorm = skin.realMouthWidthRatio * 0.44 * effectiveOpen;
+    final apertureNorm = skin.realMouthWidthRatio * 0.48 * effectiveOpen;
     final jawDropPx = 0.78 * apertureNorm * size.height;
     final roundClamp = rig.lipRound.clamp(0.0, 1.0);
+    final biteClamp = rig.lipBite.clamp(0.0, 1.0);
 
-    // A. Răng cửa hàm dưới (di chuyển xuống đúng theo hàm dưới, ẩn khi chu tròn /u/).
-    if (roundClamp < 0.55 &&
+    // Ở âm tròn môi thu hẹp /uː/ (lipRound cao), vành môi chu nhô về trước che kín
+    // hàm răng để không bị lộ răng trắng ở chính diện.
+    if (roundClamp >= 0.52) {
+      return;
+    }
+
+    // A. Răng cửa hàm dưới (di chuyển xuống đúng theo hàm dưới, ẩn khi chu tròn /u/
+    //    hoặc khi môi dưới nâng chạm rìa răng cửa trên ở /f, v/).
+    if (roundClamp < 0.45 &&
+        biteClamp < 0.35 &&
         (jawDropPx > size.height * 0.011 ||
             rig.lipSpread > 0.35 ||
             prof.sibilantGroove)) {
@@ -642,7 +729,7 @@ class SaraArticulatoryPainter extends CustomPainter {
 
     // Bóng đổ tự nhiên của môi trên lên cổ răng; khi chu tròn môi (/u/, /o/),
     // vành môi nhô ra trước che khuất ánh sáng vào răng nên bóng đổ phủ sâu hơn.
-    final shadowH = crownH * (0.40 + 0.72 * roundClamp);
+    final shadowH = crownH * (0.38 + 0.82 * roundClamp - 0.14 * biteClamp).clamp(0.20, 1.25);
     final shadowRect =
         Rect.fromLTWH(skullCx - archW * 0.52, gumY, archW * 1.04, shadowH);
     canvas.drawRect(
@@ -652,8 +739,10 @@ class SaraArticulatoryPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            cavityTop.withValues(alpha: (0.24 + 0.64 * roundClamp).clamp(0.0, 0.92)),
-            cavityTop.withValues(alpha: (0.50 * roundClamp).clamp(0.0, 0.55)),
+            cavityTop.withValues(
+              alpha: (0.22 + 0.72 * roundClamp - 0.10 * biteClamp).clamp(0.08, 0.95),
+            ),
+            cavityTop.withValues(alpha: (0.86 * roundClamp).clamp(0.0, 0.88)),
           ],
         ).createShader(shadowRect),
     );
@@ -1435,9 +1524,67 @@ class SaraArticulatoryPainter extends CustomPainter {
       );
     }
 
-    // 4. Lưỡi khép kín theo quỹ đạo gốc – thân – phiến – đầu.
-    final tongueLoop = smoothClosed(pts(g.tongueLoop));
-    final tongueBounds = Rect.fromLTWH(w * 0.30, h * 0.30, w * 0.52, h * 0.42);
+    // 4. Cơ lưỡi giải phẫu mềm mại (gốc lưỡi nối mượt xuống vùng hầu & sàn miệng,
+    //    lưng lưỡi uốn dẻo và đầu lưỡi bo tròn tự nhiên, không nhọn hình thoi).
+    final dPts = g.tongueDorsum; // [root, dorsum, blade, tip]
+    final vPts = g.tongueVentral; // [subTip, subMid, baseLow]
+    final rootP = dPts[0];
+    final dorsumP = dPts[1];
+    final bladeP = dPts[2];
+    final tipP = dPts[3];
+    final subTipP = vPts[0];
+    final subMidP = vPts[1];
+    final baseLowP = vPts[2];
+
+    final hyoidBase = SagittalPoint(
+      (baseLowP.x * 0.62 + rootP.x * 0.38 - 0.018).clamp(0.24, 0.44),
+      math.max(baseLowP.y + 0.048, rootP.y + 0.115).clamp(0.58, 0.76),
+    );
+    final pharynxRoot = SagittalPoint(
+      (rootP.x - 0.014).clamp(0.24, 0.40),
+      (rootP.y * 0.58 + hyoidBase.y * 0.42).clamp(0.46, 0.72),
+    );
+    final isVelar = g.contactKind == SagittalContactKind.velar;
+    final isDentalFric = g.profile.manner == OralManner.interdentalFricative;
+    final dorsumDraw = isVelar
+        ? SagittalPoint(dorsumP.x, math.min(dorsumP.y, g.velum[1].y + 0.004))
+        : dorsumP;
+    final tipDraw = isDentalFric
+        ? SagittalPoint(
+            math.min(tipP.x, g.upperIncisor.incisalInner.x + 0.008),
+            math.max(tipP.y, g.upperIncisor.incisalY + 0.012),
+          )
+        : tipP;
+    final postDorsum = isVelar
+        ? SagittalPoint(
+            rootP.x * 0.36 + dorsumDraw.x * 0.64,
+            math.min(rootP.lerpTo(dorsumDraw, 0.55).y, g.velum[1].y + 0.006),
+          )
+        : rootP.lerpTo(dorsumDraw, 0.46);
+    final preBlade = dorsumDraw.lerpTo(bladeP, 0.52);
+    final apexFront = SagittalPoint(
+      isDentalFric
+          ? tipDraw.x + 0.004
+          : math.max(tipDraw.x, subTipP.x) + 0.008,
+      (tipDraw.y * 0.62 + subTipP.y * 0.38),
+    );
+    final organicTonguePts = pts(<SagittalPoint>[
+      pharynxRoot,
+      rootP,
+      postDorsum,
+      dorsumDraw,
+      preBlade,
+      bladeP,
+      tipDraw,
+      apexFront,
+      subTipP,
+      subMidP,
+      baseLowP,
+      hyoidBase,
+    ]);
+
+    final tongueLoop = smoothClosed(organicTonguePts);
+    final tongueBounds = Rect.fromLTWH(w * 0.24, h * 0.28, w * 0.60, h * 0.48);
     canvas.drawPath(
       tongueLoop,
       Paint()
@@ -1447,6 +1594,64 @@ class SaraArticulatoryPainter extends CustomPainter {
           colors: [tongueColor, tongueDeep],
         ).createShader(tongueBounds),
     );
+    // Thớ cơ quạt genioglossus & ánh ẩm lưng lưỡi giúp khối cơ lưỡi sống động.
+    canvas.save();
+    canvas.clipPath(tongueLoop);
+    final fanOrigin = px(SagittalPoint(subMidP.x + 0.03, baseLowP.y + 0.02));
+    for (final target in <SagittalPoint>[dorsumDraw, preBlade, bladeP]) {
+      final tPx = px(target);
+      final fiber = Path()
+        ..moveTo(fanOrigin.dx, fanOrigin.dy)
+        ..quadraticBezierTo(
+          (fanOrigin.dx + tPx.dx) * 0.48,
+          (fanOrigin.dy + tPx.dy) * 0.52,
+          tPx.dx,
+          tPx.dy + h * 0.018,
+        );
+      canvas.drawPath(
+        fiber,
+        Paint()
+          ..color = tongueDeep.withValues(alpha: 0.24)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.7, w * 0.005)
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.drawPath(
+      smoothOpen(pts(<SagittalPoint>[postDorsum, dorsumDraw, bladeP, tipDraw])),
+      Paint()
+        ..color = _kIvory.withValues(alpha: 0.24)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.9, w * 0.007)
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.restore();
+
+    // Khe luồng hơi xát hẹp ở /θ, ð/ và /s, z/.
+    if (isDentalFric || g.profile.sibilantGroove) {
+      final airStart = px(SagittalPoint(bladeP.x - 0.03, bladeP.y - 0.014));
+      final airMid = isDentalFric
+          ? px(SagittalPoint(
+              g.upperIncisor.incisalInner.x + 0.006,
+              g.upperIncisor.incisalY + 0.006,
+            ))
+          : px(SagittalPoint(
+              g.hardPalate.first.x - 0.012,
+              g.hardPalate.first.y + 0.016,
+            ));
+      final airOut = Offset(airMid.dx + w * 0.11, airMid.dy + h * 0.022);
+      final airPath = Path()
+        ..moveTo(airStart.dx, airStart.dy)
+        ..quadraticBezierTo(airMid.dx, airMid.dy, airOut.dx, airOut.dy);
+      canvas.drawPath(
+        airPath,
+        Paint()
+          ..color = _kJade.withValues(alpha: 0.72)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.9, w * 0.009)
+          ..strokeCap = StrokeCap.round,
+      );
+    }
     if (g.profile.lateralChannel || g.profile.bunchedRhotic) {
       final d = pts(g.tongueDorsum);
       canvas.drawPath(

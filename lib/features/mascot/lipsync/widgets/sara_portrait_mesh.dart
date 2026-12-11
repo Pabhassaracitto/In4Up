@@ -121,6 +121,7 @@ class MascotPortraitImageCache extends ChangeNotifier {
 ///   * [apertureHeight]: độ mở dọc thực tế tại tâm môi (px).
 class SaraPortraitMeshGeometry {
   final ui.Vertices vertices;
+  final List<Offset> positions;
   final Path mouthAperturePath;
   final List<Offset> upperLipPoints;
   final List<Offset> lowerLipPoints;
@@ -130,6 +131,7 @@ class SaraPortraitMeshGeometry {
 
   const SaraPortraitMeshGeometry({
     required this.vertices,
+    required this.positions,
     required this.mouthAperturePath,
     required this.upperLipPoints,
     required this.lowerLipPoints,
@@ -253,33 +255,44 @@ class SaraPortraitMeshGeometry {
 
     // 2. Tính độ mở hàm sinh học, chu môi, bè môi & ép môi từ ArticulatoryRig7.
     final rawOpen = (rig.jawOpen * (1.0 - rig.lipPress)).clamp(0.0, 1.0);
-    // Âm răng–môi /f, v/ giữ khe hở mảnh để lộ mép răng cửa trên chạm môi dưới.
-    final biteSlit = rig.lipBite >= 0.30 ? 0.17 * rig.lipBite : 0.0;
+    // Âm răng–môi /f, v/: mở khe hẹp vừa đủ để rìa răng cửa trên chạm nhẹ vào
+    // mép/mặt trong môi dưới, KHÔNG hếch/cong môi trên lộ răng quá nhiều.
+    final biteSlit = rig.lipBite >= 0.25 ? 0.18 * rig.lipBite : 0.0;
     final effectiveOpen = math.max(rawOpen, biteSlit).clamp(0.0, 1.0);
+    final pressAmount = (1.0 - effectiveOpen * 5.0).clamp(0.0, 1.0) *
+        rig.lipPress.clamp(0.0, 1.0);
 
-    // Chiều cao mở miệng tối đa tỷ lệ thuận tự nhiên với bề rộng miệng thật của từng nhân vật.
-    final maxOpenNorm = mWidth * 0.44;
+    // Độ mở hàm tự nhiên ở /ɑː/: rõ khoang miệng & vị trí lưỡi nhưng không cường điệu.
+    final maxOpenNorm = mWidth * 0.48;
     final apertureNorm = maxOpenNorm * effectiveOpen;
-    // Khi bè khóe cười (/iː, e/), cơ nâng môi trên vén nhẹ vành môi để lộ cung răng
-    // cửa trên tự nhiên (trong khi bản thân hàm răng trên gắn cố định vào xương sọ).
-    final smileUpperLift =
-        mWidth * 0.085 * rig.lipSpread * (1.0 - rig.lipRound);
+    // Chỉ vén nhẹ môi trên khi bè khóe (/iː, e/); ở /f, v/ giữ môi trên tự nhiên
+    // (không cong/hếch môi trên).
+    final smileUpperLift = mWidth *
+        (0.092 * rig.lipSpread + 0.015 * rig.lipBite) *
+        (1.0 - rig.lipRound);
     final openBlend =
         ((effectiveOpen + 0.35 * rig.lipSpread) * 3.0).clamp(0.0, 1.0);
 
-    // Hệ số co giãn ngang CHỈ TRÊN ĐÔI MÔI (chu tròn 'O/U' vs căng khóe 'E/I') —
-    // tuyệt đối khóa trong vùng môi để không làm hóp hai má hay co bóp mái tóc.
+    // Hệ số co giãn ngang CHỈ TRÊN ĐÔI MÔI:
+    //   - Chu tròn '/uː, o/' thu gọn tròn đều (-41%) tạo khẩu độ nhỏ tròn đặc trưng;
+    //   - Bè khóe '/iː, e, s, t/' kéo nhẹ hai khóe sang ngang (+20%);
+    //   - Mím môi '/p, b, m/' thu gọn nhẹ (-10%) và há '/ɑː/' giữ tự nhiên (-4%).
     final horizMouthScale = 1.0 -
-        0.22 * rig.lipRound +
-        0.12 * rig.lipSpread +
-        0.03 * rig.lipPress +
+        0.41 * rig.lipRound +
+        0.20 * rig.lipSpread -
+        0.10 * pressAmount -
+        0.04 * rawOpen * (1.0 - rig.lipSpread) +
         0.02 * pose.cheekGlow;
 
-    // Khi chu môi hoặc há rộng, hai khóe cười nhếch cao trên ảnh tĩnh hạ nhẹ tự nhiên
-    // (chỉ áp dụng ở rãnh môi hàng 8..11, không bao giờ kéo mí mắt dưới).
+    // Điều tiết độ nhếch khóe môi (chỉ ở hàng 8..11):
+    //   - Chu tròn '/uː/' hạ mạnh khóe cười (0.82) để xóa dáng môi bẹt ngang;
+    //   - Bè khóe '/iː/' nâng nhẹ khóe (-0.24) tạo nét căng ngang tươi tắn.
     final cornerRelaxNorm = skin.mouthCornerLiftY *
-        (0.28 * rig.lipRound + 0.24 * effectiveOpen - 0.16 * rig.lipSpread)
-            .clamp(0.0, 0.55);
+        (0.82 * rig.lipRound +
+                0.34 * effectiveOpen +
+                0.40 * pressAmount -
+                0.24 * rig.lipSpread)
+            .clamp(-0.22, 0.92);
 
     final eyeCy = skin.eyeCenterY;
     final eyeH = skin.eyeHeightRatio;
@@ -315,8 +328,11 @@ class SaraPortraitMeshGeometry {
       final envLower =
           inMouth ? math.pow(1.0 - tSq, 0.82).toDouble() : 0.0;
 
-      // Dịch nhẹ UV ra khỏi vệt tối khe môi khi mở miệng để vành môi thật mịn màng.
-      final uvInset = inMouth ? (0.0028 * openBlend * (1.0 - tSq)) : 0.0;
+      // Dịch nhẹ UV ra khỏi vệt tối khe môi khi mở miệng hoặc cuộn nhẹ vào phần
+      // thịt môi hồng khi mím chặt /p, b, m/ (tránh trượt lên viền sáng trên môi).
+      final uvInset = inMouth
+          ? ((0.0028 * openBlend + 0.0022 * pressAmount) * (1.0 - tSq))
+          : 0.0;
 
       // Trọng số ngang CÓ GIÁ ĐỠ HỮU HẠN (compact support = 0.0 tuyệt đối ngoài
       // vùng môi / cằm) — triệt tiêu hoàn toàn hiện tượng co bóp tóc, tai nghe
@@ -343,8 +359,8 @@ class SaraPortraitMeshGeometry {
       vRest[6] = eyeBottomY + (vSeam - eyeBottomY) * 0.38; // Gò má trên (tường lửa cố định)
       vRest[7] = eyeBottomY + (vSeam - eyeBottomY) * 0.66; // Nhân trung dưới
       vRest[8] = eyeBottomY + (vSeam - eyeBottomY) * 0.86; // Viền môi trên
-      vRest[_kUpperSeamRowIdx] = vSeam - uvInset; // Mép rãnh môi trên
-      vRest[_kLowerSeamRowIdx] = vSeam + uvInset; // Mép rãnh môi dưới
+      vRest[_kUpperSeamRowIdx] = vSeam; // Mép rãnh môi trên (khít 0 px khi sil/pp)
+      vRest[_kLowerSeamRowIdx] = vSeam; // Mép rãnh môi dưới (khít 0 px khi sil/pp)
       vRest[11] = vSeam + (chinY - vSeam) * 0.22; // Đệm môi dưới
       vRest[12] = vSeam + (chinY - vSeam) * 0.52; // Rãnh dưới môi
       vRest[13] = vSeam + (chinY - vSeam) * 0.82; // Bầu cằm 3D
@@ -360,15 +376,32 @@ class SaraPortraitMeshGeometry {
               ? 0.5 * (1.0 + math.cos(math.pi * ((absT - 1.0) / 0.32)))
               : 0.0);
       final dyCorner = apertureNorm * 0.14 * cornerW;
-      final dyUpperSeam =
-          -(0.22 * apertureNorm + smileUpperLift) * envUpper + dyCorner;
-      final dyLowerSeam = 0.78 * apertureNorm * envLower + dyCorner;
-      final chinDropCenter = 0.78 * apertureNorm;
 
-      // Độ ép cuộn hai vành môi khi phát âm /p, b, m/ (PP) hoặc cắn nhẹ môi dưới /f, v/ (FF).
-      final pressAmount =
-          effectiveOpen < 0.08 ? rig.lipPress.clamp(0.0, 1.0) : 0.0;
-      final biteTuck = rig.lipBite >= 0.30 ? 0.004 * rig.lipBite : 0.0;
+      // Đệm chu tròn 3D (/uː, o/): biên dạng vòm tròn đều thu gọn khẩu độ chữ O.
+      final roundBell =
+          inMouth ? math.pow(1.0 - tSq, 0.78).toDouble() : 0.0;
+      final roundUpperArch =
+          mWidth * 0.036 * rig.lipRound * (1.0 - pressAmount) * roundBell;
+      final roundLowerCushion =
+          mWidth * 0.044 * rig.lipRound * (1.0 - pressAmount) * roundBell;
+
+      // Đưa mép môi dưới nâng nhẹ chạm vào rìa răng cửa hàm trên ở /f, v/ (lipBite)
+      // một cách tự nhiên, không hở răng nhiều hay cong môi gượng.
+      final biteTuck =
+          rig.lipBite >= 0.25 ? mWidth * 0.068 * rig.lipBite : 0.0;
+      final dyPressSeam = mWidth * 0.022 * pressAmount * envLower;
+
+      final dyUpperSeam =
+          -(0.22 * apertureNorm + smileUpperLift + roundUpperArch) * envUpper +
+              dyPressSeam +
+              dyCorner;
+      final dyLowerSeam =
+          (0.78 * apertureNorm + roundLowerCushion) * envLower +
+              dyPressSeam +
+              dyCorner;
+      final chinDropCenter =
+          0.78 * apertureNorm + mWidth * 0.038 * rig.lipRound * (1.0 - pressAmount);
+      final chinPressLift = mWidth * 0.038 * pressAmount;
 
       for (var r = 0; r < _kVertexRows; r++) {
         final v0 = vRest[r];
@@ -389,7 +422,7 @@ class SaraPortraitMeshGeometry {
           if (lipOnlyW > 0.0) {
             // Co/giãn ngang khu trú thuần trên vành môi (má, tóc, mắt giữ nguyên 100%).
             dx += (u - mCx) * (horizMouthScale - 1.0) * lipOnlyW;
-            // Hạ nhẹ khóe môi khi chu tròn 'O/U' hoặc há rộng (chỉ ở hàng 8..11).
+            // Điều tiết độ cao khóe môi khi chu tròn 'O/U', mím môi hoặc bè khóe 'I/E'.
             dy += cornerRelaxNorm * (tSq * lipOnlyW).clamp(0.0, 1.0);
           }
 
@@ -400,37 +433,40 @@ class SaraPortraitMeshGeometry {
             dy += dyUpperSeam * upperPhiltrumFollow;
           } else if (r == 8) {
             dy += dyUpperSeam * upperVermilionFollow +
-                0.0042 * pressAmount * envUpper;
+                mWidth * 0.048 * pressAmount * envUpper;
           } else if (r == _kUpperSeamRowIdx) {
             dy += dyUpperSeam;
           } else if (r == _kLowerSeamRowIdx) {
             dy += dyLowerSeam - biteTuck * envLower;
             if (biteTuck > 0) {
-              dx -= (u - mCx) * 0.06 * rig.lipBite * envLower;
+              dx -= (u - mCx) * 0.10 * rig.lipBite * envLower;
             }
           } else if (r == 11) {
-            // Đệm môi dưới nối mượt giữa lòng môi mở và cằm hạ.
+            // Đệm môi dưới nối mượt giữa lòng môi mở và cằm hạ (hoặc ép lên khi mím môi).
             final lipFollow = inMouth
                 ? (dyLowerSeam * 0.82)
                 : (chinDropCenter * 0.58 * jawWeightX);
             dy += lipFollow -
-                0.0050 * pressAmount * envLower -
-                biteTuck * 0.7 * envLower;
+                mWidth * 0.055 * pressAmount * envLower -
+                biteTuck * 0.78 * envLower;
           } else if (r == 12) {
-            dy += chinDropCenter * 0.55 * jawWeightX;
+            dy += (chinDropCenter * 0.55 - chinPressLift) * jawWeightX;
           } else if (r == 13) {
-            dy += chinDropCenter * 0.46 * jawWeightX;
+            dy += (chinDropCenter * 0.46 - chinPressLift * 0.65) * jawWeightX;
           } else if (r == 14) {
             // Đỉnh đáy cằm 3D hạ thật theo xương hàm dưới!
-            dy += chinDropCenter * 0.38 * jawWeightX;
+            dy += (chinDropCenter * 0.38 - chinPressLift * 0.30) * jawWeightX;
           }
         }
 
         final idx2 = (r * _kStride + c) * 2;
+        final vTex = r == _kUpperSeamRowIdx
+            ? (v0 - uvInset)
+            : (r == _kLowerSeamRowIdx ? (v0 + uvInset) : v0);
         positions[idx2] = ((u + dx).clamp(0.0, 1.0)) * w;
         positions[idx2 + 1] = ((v0 + dy).clamp(0.0, 1.0)) * h;
         texCoords[idx2] = u * imageWidth;
-        texCoords[idx2 + 1] = v0 * imageHeight;
+        texCoords[idx2 + 1] = vTex * imageHeight;
       }
     }
 
@@ -461,8 +497,15 @@ class SaraPortraitMeshGeometry {
       indices: _sharedIndices,
     );
 
+    final pointPositions = List<Offset>.generate(
+      _kVertexRows * _kStride,
+      (i) => Offset(positions[i * 2], positions[i * 2 + 1]),
+      growable: false,
+    );
+
     return SaraPortraitMeshGeometry(
       vertices: vertices,
+      positions: pointPositions,
       mouthAperturePath: aperturePath,
       upperLipPoints: upperPts,
       lowerLipPoints: lowerPts,

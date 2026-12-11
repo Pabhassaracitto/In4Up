@@ -224,8 +224,33 @@ void main() {
         );
         expect(
           spreadIh.mouthWidthPx,
-          lessThan(rest.mouthWidthPx * 1.12),
-          reason: '${skin.name} ih căng khóe vừa phải tự nhiên',
+          greaterThan(rest.mouthWidthPx * 1.12),
+          reason: '${skin.name} ih phải bè khóe sang ngang rõ rệt',
+        );
+        expect(
+          spreadIh.mouthWidthPx,
+          lessThan(rest.mouthWidthPx * 1.24),
+          reason: '${skin.name} ih căng khóe tự nhiên không méo má',
+        );
+
+        // Âm răng–môi 'ff' (/f, v/) mở khe hẹp vừa đủ để rìa răng cửa trên chạm nhẹ
+        // môi dưới mà không hở răng quá nhiều hay hếch môi trên.
+        final biteFf = SaraPortraitMeshGeometry.build(
+          skin: skin,
+          canvasSize: canvasSize,
+          imageWidth: 512,
+          imageHeight: 512,
+          rig: rigForViseme(VisemeId.ff),
+        );
+        expect(
+          biteFf.apertureHeight,
+          greaterThan(rest.mouthWidthPx * 0.04),
+          reason: '${skin.name} ff phải mở khe hẹp cho rìa răng trên chạm môi dưới',
+        );
+        expect(
+          biteFf.apertureHeight,
+          lessThan(rest.mouthWidthPx * 0.14),
+          reason: '${skin.name} ff giữ độ mở tự nhiên không hở răng quá mức',
         );
 
         // 6. Hàng r = 0..6 (tóc mái, trán, lông mày, mắt, sống mũi) giữ CỨNG 100%
@@ -239,7 +264,7 @@ void main() {
           pose: const SaraExpressivePose(
             blinkAmount: 1.0,
             browLift: 1.0,
-            smileHint: 1.0,
+            cheekGlow: 1.0,
           ),
         );
         // 7 hàng đầu (r = 0..6), mỗi hàng 21 cột = 147 đỉnh đầu tiên đứng yên tuyệt đối.

@@ -98,6 +98,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   int _previewIndex = 0;
   bool _idleBlinkActive = false;
   bool _depsReady = false;
+  bool _disableAnimations = false;
   late final SaraIdleBlinkDriver _idleBlink;
 
   TtsLipSyncCoordinator get _coord =>
@@ -124,6 +125,7 @@ class _MascotAvatarState extends State<MascotAvatar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _depsReady = true;
+    _disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _syncIdleBlink();
   }
 
@@ -166,7 +168,7 @@ class _MascotAvatarState extends State<MascotAvatar>
     if (_coord.isActive || widget.speaking || widget.listening) return false;
     if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil)) return false;
     if (!_displayPose.isRest) return false;
-    return !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+    return !_disableAnimations;
   }
 
   void _syncIdleBlink() {

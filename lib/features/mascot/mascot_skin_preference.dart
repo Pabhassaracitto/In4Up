@@ -373,6 +373,13 @@ class MascotSkinPreference extends ChangeNotifier {
     }
   }
 
+  /// Đổi nhanh giữa cậu bé tóc sen gốc và cậu bé tóc sen nước (tương thích ngược).
+  Future<void> toggleSkin() => setSkin(
+        _skin == MascotSkin.originLotusBoy
+            ? MascotSkin.waterLotusBoy
+            : MascotSkin.originLotusBoy,
+      );
+
   /// Phục vụ unit/widget test đặt trạng thái ban đầu sạch mà không đụng Hive.
   @visibleForTesting
   void debugReset({MascotSkin skin = MascotSkin.originLotusBoy}) {

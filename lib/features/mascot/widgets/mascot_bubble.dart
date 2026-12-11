@@ -598,89 +598,94 @@ class _MascotBubbleState extends State<MascotBubble> {
                   ),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_isSpeaking) ...[
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.jade,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_isSpeaking) ...[
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.jade,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'LIVE',
-                          style: TextStyle(
-                            color: AppColors.jade,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                          const SizedBox(width: 4),
+                          const Text(
+                            'LIVE',
+                            style: TextStyle(
+                              color: AppColors.jade,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 2),
-                      ],
-                      if (canToggleSagittal)
+                          const SizedBox(width: 2),
+                        ],
+                        if (canToggleSagittal)
+                          _StreamerHudIcon(
+                            buttonKey: const Key('mascot-cam-xray-btn'),
+                            tooltip: context.uiText('Mặt cắt lưỡi – răng'),
+                            icon: _camArticulatoryMode ==
+                                    SaraArticulatoryMode.sagittal
+                                ? Icons.face_rounded
+                                : Icons.visibility_outlined,
+                            active: _camArticulatoryMode ==
+                                SaraArticulatoryMode.sagittal,
+                            onTap: () {
+                              _wakeHud();
+                              setState(() {
+                                _camArticulatoryMode = _camArticulatoryMode ==
+                                        SaraArticulatoryMode.front
+                                    ? SaraArticulatoryMode.sagittal
+                                    : SaraArticulatoryMode.front;
+                              });
+                            },
+                          ),
                         _StreamerHudIcon(
-                          buttonKey: const Key('mascot-cam-xray-btn'),
-                          tooltip: context.uiText('Mặt cắt lưỡi – răng'),
-                          icon: _camArticulatoryMode ==
-                                  SaraArticulatoryMode.sagittal
-                              ? Icons.face_rounded
-                              : Icons.visibility_outlined,
-                          active: _camArticulatoryMode ==
-                              SaraArticulatoryMode.sagittal,
+                          buttonKey: const Key('mascot-cam-ghost-btn'),
+                          tooltip: context.uiText('Nhìn xuyên nền'),
+                          icon: ghost
+                              ? Icons.opacity_rounded
+                              : Icons.water_drop_outlined,
+                          active: ghost,
                           onTap: () {
                             _wakeHud();
-                            setState(() {
-                              _camArticulatoryMode = _camArticulatoryMode ==
-                                      SaraArticulatoryMode.front
-                                  ? SaraArticulatoryMode.sagittal
-                                  : SaraArticulatoryMode.front;
-                            });
+                            unawaited(stagePref.setGhostPeek(!ghost));
                           },
                         ),
-                      _StreamerHudIcon(
-                        buttonKey: const Key('mascot-cam-ghost-btn'),
-                        tooltip: context.uiText('Nhìn xuyên nền'),
-                        icon: ghost
-                            ? Icons.opacity_rounded
-                            : Icons.water_drop_outlined,
-                        active: ghost,
-                        onTap: () {
-                          _wakeHud();
-                          unawaited(stagePref.setGhostPeek(!ghost));
-                        },
-                      ),
-                      _StreamerHudIcon(
-                        buttonKey: const Key('mascot-cam-size-btn'),
-                        tooltip: mode == MascotCamMode.streamerXL
-                            ? context.uiText('Sân khấu Sara cận cảnh')
-                            : context.uiText('Phóng lớn hơn'),
-                        icon: mode == MascotCamMode.streamerXL
-                            ? Icons.fullscreen_rounded
-                            : Icons.zoom_in_map_rounded,
-                        onTap: () {
-                          _wakeHud();
-                          _autoBloomed = false;
-                          if (mode == MascotCamMode.streamerM) {
-                        unawaited(stagePref.setMode(MascotCamMode.streamerL));
-                      } else if (mode == MascotCamMode.streamerL) {
-                        unawaited(stagePref.setMode(MascotCamMode.streamerXL));
-                      } else {
-                        showSaraLiveStageSheet(context);
-                      }
-                    },
+                        _StreamerHudIcon(
+                          buttonKey: const Key('mascot-cam-size-btn'),
+                          tooltip: mode == MascotCamMode.streamerXL
+                              ? context.uiText('Sân khấu Sara cận cảnh')
+                              : context.uiText('Phóng lớn hơn'),
+                          icon: mode == MascotCamMode.streamerXL
+                              ? Icons.fullscreen_rounded
+                              : Icons.zoom_in_map_rounded,
+                          onTap: () {
+                            _wakeHud();
+                            _autoBloomed = false;
+                            if (mode == MascotCamMode.streamerM) {
+                              unawaited(
+                                  stagePref.setMode(MascotCamMode.streamerL));
+                            } else if (mode == MascotCamMode.streamerL) {
+                              unawaited(
+                                  stagePref.setMode(MascotCamMode.streamerXL));
+                            } else {
+                              showSaraLiveStageSheet(context);
+                            }
+                          },
+                        ),
+                        _StreamerHudIcon(
+                          buttonKey: const Key('mascot-cam-collapse-btn'),
+                          tooltip: context.uiText('Thu gọn về bong bóng'),
+                          icon: Icons.close_fullscreen_rounded,
+                          onTap: _collapseToOrb,
+                        ),
+                      ],
+                    ),
                   ),
-                  _StreamerHudIcon(
-                    buttonKey: const Key('mascot-cam-collapse-btn'),
-                    tooltip: context.uiText('Thu gọn về bong bóng'),
-                    icon: Icons.close_fullscreen_rounded,
-                    onTap: _collapseToOrb,
-                  ),
-                ],
-              ),
                 ),
               ),
             ),
@@ -735,10 +740,10 @@ class _StreamerHudIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: InkWell(
+      child: GestureDetector(
         key: buttonKey,
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
         child: Padding(
           padding: const EdgeInsets.all(3.5),
           child: Icon(

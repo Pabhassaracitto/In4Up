@@ -593,8 +593,9 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 >
 > | | |
 > |---|---|
-> | **LOẠI A — lỗi THẬT** | **10/75**: `ờ ớ ỡ ở ợ ừ ứ ữ ử ự` — `composeNfc` ≠ NFC, thiếu cặp `ơ/ư`+thanh |
-> | **LOẠI B — chính sách** | **16 cặp**: `ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ` — Unicode **không** tương đương, gộp là **quyết định của In4Up** |
+> | **(1) canonical reordering** | **14 ca LỆCH NFC THẬT** (`tool/do_nfc_viet.py`): `ậ ặ ệ ộ` (nặng 220 sau mũ 230) + `ờ ớ ở ỡ ợ ừ ứ ử ữ ự` (thanh 230 trước móc 216) |
+> | **(2) hai dấu cùng ccc** | **16 cặp ↔ 16 ký tự**: `ằ ắ ẳ ẵ ầ ấ ẩ ẫ ề ế ể ễ ồ ố ổ ỗ` — Unicode **không** tương đương, gộp là **quyết định của In4Up**, không phải NFC |
+> | **Bảng đã đủ chưa?** | **ĐÃ ĐỦ** 10 cặp `ơ`/`ư`+thanh ở `:275–284`. Tôi từng khai "thiếu 10 cặp" — **SAI** |
 > | **Gốc** | móc `U+031B` ccc **216** · nặng `U+0323` ccc **220** · **mũ/trăng/huyền/sắc/ngã/hỏi đều ccc 230** ⇒ Unicode **không sắp lại** ⇒ cả hai thứ tự đều là input hợp lệ; bảng chỉ có dạng "biến âm trước" |
 >
 > **Ba lần tôi khai sai, cùng một chỗ:** (1) *"NFC và NFD ra hai khoá khác nhau"* — sai, NFD chuẩn

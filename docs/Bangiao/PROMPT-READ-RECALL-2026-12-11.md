@@ -281,10 +281,16 @@ hợp ccc, hở khi thứ tự dấu nghịch ccc.**
 > `6×5×2 + 3×5×1`.
 >
 > **Kết quả đo lại bằng script độc lập (chạy trên `_nfcPairs` 251 cặp):**
-> **75 đầu vào · hỏng 14** — không phải 30. Và 14 ấy **gồm hai loại khác bản chất**:
-> **LOẠI A — 10 lỗi THẬT** (`ờ ớ ỡ ở ợ ừ ứ ữ ử ự`: `composeNfc` ≠ NFC, thiếu cặp `ơ`/`ư`+thanh)
-> · **LOẠI B — 4 ca còn lại thuộc 16 cặp CHÍNH SÁCH** (`ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ`:
-> Unicode **không** tương đương). **Đừng lẫn hai loại** — HUB đã bắt đúng chỗ này.
+> **ĐÍNH CHÍNH LẦN BẢY:** tôi khai *"thiếu 10 cặp `ơ`/`ư`"* — **SAI**, bảng **đã có đủ** ở
+> `shadowing_text_scorer.dart:275–284`. Đo lại bằng script **trong Git**: `tool/do_nfc_viet.py`.
+> **76 đầu vào** (8 nhóm chữ Việt hợp lệ, KHÔNG có `d×5` vì `đ` không nhận thanh):
+>
+> **(1) 14 ca canonical-reordering — LỆCH NFC THẬT:** `ậ ặ ệ ộ` (nặng 220 sau mũ 230) +
+> `ờ ớ ở ỡ ợ ừ ứ ử ữ ự` (thanh 230 trước móc 216).
+> **(2) 16 cặp hai-dấu-CÙNG-ccc — KHÔNG tương đương chuẩn tắc:** `ằ ắ ẳ ẵ ầ ấ ẩ ẫ ề ế ể ễ ồ ố ổ ỗ`.
+> Gộp là **chính sách** của In4Up, **không** phải NFC.
+>
+> **Đừng lẫn (1) với (2).** `ậ ệ ộ ặ` thuộc **(1)**, không phải chính sách — HUB bắt đúng.
 >
 > `ậ ặ ệ ộ` (nặng sau mũ/trăng) · `ờ ớ ở ỡ ợ` `ừ ứ ử ữ ự` (thanh/nặng trước móc)
 >

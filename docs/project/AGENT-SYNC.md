@@ -37,7 +37,7 @@ lặng` và **owner coi như chưa nhận việc** — không giữ chỗ trong 
 
 | Mã việc | Nhánh | Việc (1 mục tiêu) | Trạng thái | Commit đã push | CI | Chặn bởi |
 |---|---|---|---|---|---|---|
-| `SARA-DEVICE-AUDIT-001` | `arena/e646cd32-in4up` | **Audit Sara toàn thiết bị**: đối chiếu PR #353, PLAN-053, prompt council, code/quyền/lifecycle theo nền tảng; chỉ khảo sát, không code | 🟡 chờ | — | — | — |
+| `SARA-DEVICE-AUDIT-001` | `arena/e646cd32-in4up` | **Audit Sara toàn thiết bị**: đối chiếu PR #353, PLAN-053, prompt council, code/quyền/lifecycle theo nền tảng; chỉ khảo sát, không code | 🟡 chờ | `37b401a` | — | — |
 | `TTS-001-VOICE-FOLDER` | *(chưa cấp)* | **VieNeu**: mẫu thu âm đọc sai + thư mục nhiều mẫu chỉ hiện 1 dòng + tối ưu UI đặt tên/tạo giọng/thêm mẫu | 🟠 **ĐÃ CÓ QUYẾT ĐỊNH — đọc mục "OWNER ĐÃ QUYẾT" trong prompt rồi làm, KHÔNG hỏi lại** — prompt: `docs/Bangiao/PROMPT-4-VIEC-2026-12-09.md` | — | — | mục Lỗi 2 cần owner quyết: 1 thư mục = 1 giọng hay nhiều giọng |
 | `AI-001-CHAT-DEPTH` | *(chưa cấp)* | ⬇️ **đọc thư từ origin:** `python3 tool/hop_thu.py --xem AI-001-CHAT-DEPTH` —  **Chat AI**: 3 chế độ trả lời (ngắn/cân bằng/chuyên sâu) + chuyển MODEL trong cùng API trước khi chuyển API | 🟡 **chờ nhận** — prompt cùng file | — | — | cần owner chọn mặc định chế độ + có cần "Hỏi tôi" khi chuyển |
 | `WEB-001-RECENT-SITES` | *(chưa cấp)* | ⬇️ **đọc thư từ origin:** `python3 tool/hop_thu.py --xem WEB-001-RECENT-SITES` —  **Web**: lịch sử web gần đây + chọn web đang mở để thêm vào thư mục có sẵn hoặc tạo thư mục mới | 🟡 **chờ nhận** — prompt cùng file | — | — | — |

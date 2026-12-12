@@ -169,8 +169,13 @@ def main() -> int:
             print(f"      [{cp}] NFC={n1!r}  ≠  thứ tự đảo NFC={n2!r}")
         print(f"    tập đích: {' '.join(sorted({n2 for _, _, n2 in loai2}))}")
     print()
-    print("(3) NGOÀI tiếng Việt : CHƯA KIỂM — báo cáo này không hứa gì ngoài "
-          f"{len(GROUPS)} nhóm chữ Việt hợp lệ đã nêu.")
+    print("(3) NGOÀI PHẠM VI : CHƯA KIỂM.")
+    print("    Công cụ này CHỈ đo:")
+    print(f"      · {len(GROUPS)} nhóm chữ Việt hợp lệ (6 nhóm có biến âm + i/y), CHỮ THƯỜNG")
+    print("      · 5 thanh; KHÔNG có 'đ' (đ không nhận thanh)")
+    print("    KHÔNG đo: chữ HOA, chữ ngoài tiếng Việt, từ thật trong kho,"
+          " hay hành vi của app.")
+    print("    ⇒ KHÔNG suy ra được gì về 'chuẩn NFC toàn Unicode' hay về QA thiết bị.")
 
     if "--check" in args:
         # Hợp đồng: cây này CHỈ là công cụ ĐO, không phải cổng CI. `--check` trả 1

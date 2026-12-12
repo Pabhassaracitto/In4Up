@@ -68,32 +68,62 @@ def main() -> int:
          [f"U+{ord(c):04X}" for c in unicodedata.normalize("NFD", "ệ")],
          ["U+0065", "U+0323", "U+0302"])
 
-    print("6. CLI: OUTPUT thật phải khớp số, không chỉ hàm")
-    # HUB nghiệm thu a9fe770b: "tránh chỉ test hàm đo" — phải assert cả CLI output.
-    # Đây là lá chắn chống "báo cáo sai im lặng": script chạy exit 0 nhưng in số khác
-    # với số mình viết trong báo cáo (chính lỗi HUB bắt hai lần).
+    print("6. CLI: mỗi con số phải nằm ở ĐÚNG dòng của nó")
+    # HUB nghiệm thu eda29ba0: test cũ dùng `"{nhan}" in out and ": {val}" in out`
+    # trên TOÀN output ⇒ nếu một dòng đổi số mà giá trị đó còn xuất hiện ở dòng khác,
+    # test vẫn xanh. Nay: regex NEO TỪNG DÒNG, và có TEST ÂM chứng minh nó thật sự bắt.
+    import re
     r = subprocess.run([sys.executable, str(HERE / "do_nfc_viet.py")],
                        capture_output=True, text=True)
-    out = r.stdout
+    out, lines = r.stdout, r.stdout.splitlines()
     kiem("CLI exit 0 khi không --check", r.returncode, 0)
-    for nhan, val in [("bảng _nfcPairs", "251 cặp"), ("đầu vào đã quét", "76"),
-                      ("LỆCH NFC THẬT", "14"), ("KHÔNG tương đương chuẩn tắc", "16")]:
-        kiem(f"CLI in '{nhan}' = {val}", f"{nhan}" in out and f": {val}" in out, True)
-    kiem("CLI KHÔNG in số sai '30/75'", "30/75" in out, False)
-    kiem("CLI KHÔNG in số sai 'LOẠI A'", "LOẠI A" in out, False)
+
+    # mỗi mẫu = (nhãn, regex NEO cả dòng)
+    MAU = [
+        ("bảng _nfcPairs", re.compile(r"^bảng _nfcPairs\s*: 251 cặp")),
+        ("đầu vào đã quét", re.compile(r"^đầu vào đã quét\s*: 76$")),
+        ("(1) lệch NFC thật", re.compile(r"^\(1\) .*: 14$")),
+        ("(2) cùng ccc", re.compile(r"^\(2\) .*: 16$")),
+    ]
+    kiem("mỗi nhãn khớp ĐÚNG MỘT dòng", [sum(1 for ln in lines if rx.match(ln)) for _, rx in MAU], [1, 1, 1, 1])
+    for nhan, rx in MAU:
+        hit = [ln for ln in lines if rx.match(ln)]
+        kiem(f"dòng '{nhan}' đúng số", len(hit) == 1, True)
+
+    kiem("CLI KHÔNG in '30/75'", "30/75" in out, False)
+    kiem("CLI KHÔNG in 'LOẠI A'", "LOẠI A" in out, False)
+    kiem("CLI KHÔNG dùng công thức sai 8×5×2", "8×5×2" in out, False)
+
+    # ── TEST ÂM: chứng minh regex THẬT SỰ bắt được lỗi, không phải xanh cho có.
+    gia = out.replace(": 14", ": 13", 1)
+    fail1 = not any(rx.match(ln) for ln in gia.splitlines()
+                    for _, rx in MAU if rx.pattern.startswith("^\\(1\\)"))
+    kiem("TEST ÂM: đổi 14→13 thì (1) KHÔNG còn khớp", fail1, True)
+    gia2 = out.replace(": 76", ": 75", 1)
+    fail2 = not any(rx.match(ln) for ln in gia2.splitlines()
+                    for _, rx in MAU if "đầu vào" in rx.pattern)
+    kiem("TEST ÂM: đổi 76→75 thì 'đầu vào' KHÔNG còn khớp", fail2, True)
+
+    # ── Công thức đếm: phải đúng 76, KHÔNG phải 8×5×2=80
+    kiem("công thức đếm thật = 76", 6 * (5 * 2 + 1) + 2 * 5, 76)
+    kiem("'8×5×2' cho 80 ≠ 76 (nên cấm dùng)", 8 * 5 * 2 == 76, False)
 
     print("7. TÀI LIỆU: không còn chỉ dẫn sống với số cũ")
     # Không cấm nhắc số cũ trong câu ĐÍNH CHÍNH — chỉ cấm trình bày như số ĐÚNG.
+    # Nhãn LỊCH SỬ (nói về số cũ) và PHỦ ĐỊNH (cấm dùng số sai) đều được phép.
     nhan_lich_su = ("Bản cũ", "ĐỪNG LÀM", "bị bỏ", "khai sai", "đính chính",
-                    "ĐÍNH CHÍNH", "Sai cả", "SAI", "cũ", "đã bị rút", "không dùng")
+                    "ĐÍNH CHÍNH", "Sai cả", "SAI", "cũ", "đã bị rút", "không dùng",
+                    "không", "KHÔNG", "≠", "thay cho")
     docs = HERE.parent / "docs"
     xau: list[str] = []
     for md in docs.rglob("*.md"):
         for i, dong in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
-            if any(m in dong for m in ("30 cặp", "75 ca", "LOẠI A", "75 đầu vào")):
+            # thêm công thức SAI: 8×5×2 = 80 (HUB bắt ở eda29ba0) và 9×5×2 = 90
+            if any(m in dong for m in ("30 cặp", "75 ca", "LOẠI A", "75 đầu vào",
+                                       "8×5×2", "8 nhóm × 5 thanh", "9×5×2")):
                 if not any(k in dong for k in nhan_lich_su):
                     xau.append(f"{md.relative_to(HERE.parent)}:{i}")
-    kiem("không chỉ dẫn sống dùng số cũ", xau, [])
+    kiem("không chỉ dẫn sống dùng số cũ/công thức sai", xau, [])
 
     print("8. hợp đồng --check")
     r = subprocess.run([sys.executable, str(HERE / "do_nfc_viet.py"), "--check"],

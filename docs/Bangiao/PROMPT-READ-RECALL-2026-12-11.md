@@ -394,16 +394,21 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > **Gốc thật — combining class (ccc):** móc `U+031B` = **216** · nặng `U+0323` = **220** ·
    > **mũ `U+0302`, trăng `U+0306`, huyền `U+0300`, sắc `U+0301`, ngã `U+0303`, hỏi `U+0309` đều = 230**.
    > Mũ và huyền **cùng ccc** ⇒ chuẩn hoá Unicode **giữ nguyên thứ tự gốc** ⇒ **cả hai thứ tự đều là
-   > input hợp lệ**. Bảng cũ chỉ có dạng "biến âm trước", nên dạng "thanh trước" **hỏng hết** —
-   > trừ nhóm nặng (ccc 220) mà Unicode tự sắp lại.
+   > input hợp lệ**. Bảng cũ chỉ có dạng "biến âm trước". Với dạng "thanh trước":
+   > · **nặng (220)** ⇒ Unicode tự sắp ccc tăng dần ⇒ **không hỏng**
+   > · **cùng ccc 230** (mũ/trăng/móc với thanh) ⇒ Unicode **giữ nguyên** ⇒ `composeNfc`
+   >   **KHỚP** NFC của chính đầu vào đó ⇒ **không phải lỗi**, là **chính sách**
+   > · **móc (216) sau thanh (230)** ⇒ canonical reordering ⇒ **14 ca lệch NFC thật**
+   > ⇒ **không có chỗ nào "hỏng hết"** — câu đó SAI, đã bỏ.
    >
    > **❌ CHỈ DẪN CŨ ĐÃ BỊ THAY THẾ — ĐỪNG LÀM THEO.** Bản cũ viết *"Cách sửa ĐÚNG: bổ sung 30 cặp"*
    > ⇒ hiểu thành **sửa `_nfcPairs` dùng chung**. Nay **A/B/C chưa chốt**, khuyến nghị **B (cục bộ)**
    > — xem §B phía trên và `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
    >
    > **✅ Số đo đúng** (`python3 tool/do_nfc_viet.py`): `_nfcPairs` **251 cặp**; quét **76 đầu vào**
-   > (8 nhóm chữ Việt hợp lệ × 5 thanh × 2 thứ tự; **không** `đ×5` — `đ` không nhận thanh,
-   > **không** `9×5×2`=90 vì `i/y` chỉ có 1 thứ tự) ⇒ **(1) 14 ca lệch NFC thật**
+   > (**6 nhóm biến âm** × (5 thanh × 2 thứ tự **+ 1** biến âm đơn) **+ 2 nhóm `i`/`y`** × 5 thanh
+   > = 66 + 10 = **76**; **không** `đ×5` — `đ` không nhận thanh; **không** `8×5×2`=80,
+   > **không** `9×5×2`=90) ⇒ **(1) 14 ca lệch NFC thật**
    > (`ậ ặ ệ ộ ớ ờ ở ỡ ợ ứ ừ ử ữ ự`) · **(2) 16 cặp** cùng-ccc **không tương đương chuẩn tắc**.
    >
    > | Thứ tự dấu đầu vào | Kết quả |
@@ -426,7 +431,8 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > **❌ Khuyến nghị "4 cặp" và "hai lượt" ở dòng này — CẢ HAI SAI.** Đã bị bác bỏ bằng số ở khối
    > **ĐÍNH CHÍNH LẦN BỐN** phía trên: **(1) 14 ca lệch NFC thật**, và lặp lại **không** tạo ra phép gộp
    > mà bảng không có. **Việc phải làm:** sửa **14 ca canonical-reordering** (đo bằng
-   > `tool/do_nfc_viet.py`), theo đường **A/B/C đã chọn** — khuyến nghị **B (cục bộ)**. **16 cặp**
+   > `tool/do_nfc_viet.py`). **Phương án A/B/C CHƯA được chọn** — khuyến nghị của tôi là
+   > **B (cục bộ)**, chờ **owner** quyết. **16 cặp**
    > cùng-ccc là **chính sách**, chỉ làm nếu owner chốt. Chi tiết: mục 4 `BAN-GIAO-READ-RECALL-2026-12-11.md`.
    > Bảng còn có cặp rác (`b\u{0323}`, `h\u{0323}`…) — vô hại nhưng chứng tỏ **không tin bằng mắt**.
 2. **LOẠI `totalReviews == 0` khỏi index.** `strength` trả `0.0` cho từ chưa ôn — nghĩa là

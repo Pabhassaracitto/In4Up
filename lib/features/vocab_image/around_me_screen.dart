@@ -329,7 +329,7 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
             OutlinedButton.icon(
               key: const ValueKey('around-remove-bg'),
               onPressed: _busy || _removing || _photo == null ? null : _removeBackground,
-              icon: const Icon(Icons.auto_fix, size: 18),
+              icon: const Icon(Icons.format_color_fill, size: 18),
               label: Text(context.uiText('Tách nền')),
             ),
             if (_croppedPhoto != null || _cutoutBytes != null)

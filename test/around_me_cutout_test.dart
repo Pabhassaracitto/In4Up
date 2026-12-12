@@ -92,7 +92,7 @@ void main() {
       final out = normalizeAroundMeCutoutPng(png);
       expect(out, isNotNull);
       final decoded = img.decodeImage(out!)!;
-      expect(decoded.channels, greaterThanOrEqualTo(4));
+      expect(decoded.numChannels, greaterThanOrEqualTo(4));
     });
 
     test('PNG lớn ⇒ thu nhỏ cạnh dài', () {

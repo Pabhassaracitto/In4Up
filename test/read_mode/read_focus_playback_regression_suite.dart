@@ -267,11 +267,20 @@ void registerReadFocusPlaybackRegressionTests() {
     return tester.widget<Opacity>(opacity.first).opacity;
   }
 
-  for (final focusMode in [false, true]) {
+  final scenarios = [
+    for (final background in BackgroundDarkness.values)
+      for (final focusMode in <bool>[false, true])
+        (background: background, focusMode: focusMode),
+  ];
+  for (final scenario in scenarios) {
+    final background = scenario.background;
+    final focusMode = scenario.focusMode;
     final layoutName = focusMode ? 'focus' : 'list';
     testWidgets(
-      'keeps real line content and emphasis through playback states ($layoutName)',
+      'keeps real line content and emphasis through playback states '
+      '(${background.name}, $layoutName)',
       (tester) async {
+        AppSurfaceTone.set(background);
         await tester.binding.setSurfaceSize(const Size(320, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final tts = _ControlledTts();

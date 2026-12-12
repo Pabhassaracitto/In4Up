@@ -585,7 +585,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > xong** cho `0,5×1 + 0,5×0,4 = 0,70` = **"vững"**. Từ vừa ôn thì luôn xanh, bất kể sai bao
 > nhiêu ⇒ gạch chân gần như **một màu**. Vẽ ra cũng bằng không.
 >
-> > ### Chuẩn hoá Unicode: hở **30/75 đầu vào**, và cách sửa đúng
+> > ### Chuẩn hoá Unicode: **14 ca lệch NFC thật · 16 cặp là chính sách** (đo bằng `tool/do_nfc_viet.py`)
 >
 > Prompt v1–v3 ghi `normalize()` — **không tồn tại** trong Dart core. Hàm có sẵn
 > `ShadowingTextScorer.composeNfc` (bảng tay **251 cặp**) đo trên **75 đầu vào**
@@ -603,16 +603,16 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > **30** · (3) *"gọi `composeNfc` hai lượt là đủ"* — **sai**: lặp không tạo ra phép gộp mà bảng
 > không có (`ê`+`U+0323` vẫn rời sau 3 lượt).
 >
-> **Cách sửa: áp 30 cặp theo đường A/B/C đã chọn — khuyến nghị B (hàm cục bộ, KHÔNG đổi hàm dùng chung)** (mã Dart đầy đủ:
-> `docs/Bangiao/BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4). Đo lại: **0/75** · **0/146** ký tự
+> **Cách sửa: 14 ca canonical-reordering, theo đường A/B/C đã chọn — khuyến nghị B (hàm cục bộ, KHÔNG đổi hàm dùng chung)** (chi tiết:
+> `docs/Bangiao/BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4). **Chưa sửa `lib/` — chưa có số 0 nào để báo.** Chỉ đo được tập hỏng trên 8 nhóm chữ Việt: **76 đầu vào · 14 lệch (1) · 16 cặp (2)**. **0/146** ký tự là con số của một script cũ **đã bị rút** — không dùng. Ký tự
 > Việt hoa/thường · **0** từ thật. Test phải quét **75 đầu vào**, không phải 4 từ.
 >
-> **⚠️ Đính chính lần NĂM — sai về CHUẨN, không phải về số.** Tôi gọi 30 cặp là *"sửa NFC"*.
+> **⚠️ Đính chính lần NĂM — sai về CHUẨN, không phải về số.** Tôi gọi các cặp cùng-ccc là *"sửa NFC"*.
 > **Không phải.** `NFC('e\u0301\u0302') = 'é\u0302'`, **không** phải `ế` — sắc và mũ cùng ccc 230
 > nên Unicode **giữ nguyên** thứ tự. Hai thứ tự **không tương đương chuẩn tắc**.
-> ⇒ 30 cặp là **chính sách so khớp tiếng Việt riêng**: phạm vi **hữu hạn**, **đổi cách so khớp**
+> ⇒ **16 cặp cùng-ccc** là **chính sách so khớp tiếng Việt riêng**: phạm vi **hữu hạn**, **đổi cách so khớp**
 > (`é`+mũ so bằng `ế`), ảnh hưởng **hàm dùng chung** của shadowing. Tên đúng:
-> `vietnameseMatchKey()`, **không** `normalizeNfc()`. 30 cặp **chưa vào `lib/`**, **chưa test Dart**.
+> `vietnameseMatchKey()`, **không** `normalizeNfc()`. **Chưa vào `lib/`**, **chưa test Dart**.
 > 75 ca **không** chứng minh đúng cho toàn bộ Unicode.
 >
 > **Đề xuất (chờ owner chốt, không tự quyết):** tô gạch chân theo **`recency`** —

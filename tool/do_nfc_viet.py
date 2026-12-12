@@ -93,60 +93,94 @@ def compose_nfc(s: str, table: dict[str, str]) -> str:
 
 
 def quet(table: dict[str, str]) -> tuple[list, list, int]:
-    """Quét cả hai thứ tự dấu. Trả (lỗi_loại1, lệch_loại2, tổng_đầu_vào)."""
-    loai1, loai2 = [], []
+    """Quét cả hai thứ tự dấu.
+
+    ⚠️ SỬA (HUB bắt ở `835797eb`): bản trước dùng `if got == want: continue` TRƯỚC khi
+    đếm nhóm (2), nên mọi ca cùng-ccc mà `composeNfc` khớp NFC đều bị loại ⇒ in `(2): 0`
+    trong khi báo cáo viết 16. Hai nhóm phải đo ĐỘC LẬP:
+
+      · nhóm (1) đo lỗi của `composeNfc` so với NFC (từng đầu vào)
+      · nhóm (2) đo HAI THỨ TỰ ĐẦU VÀO có tương đương chuẩn tắc không — KHÔNG liên
+        quan `composeNfc` đúng hay sai.
+    """
+    loai1: list[tuple[str, str, str]] = []
+    loai2: list[tuple[str, str, str]] = []
     total = 0
     for base, mod in GROUPS:
         for ten, cp in MARKS.items():
-            if ten in ("mũ", "trăng", "móc") and mod is None:
-                continue  # chữ không biến âm thì không có dấu biến âm
-            if ten not in ("mũ", "trăng", "móc") and mod is None:
-                seqs = [base + chr(cp)]
-            elif ten in ("mũ", "trăng", "móc"):
-                if cp != mod:
+            if ten in ("mũ", "trăng", "móc"):
+                if mod is None or cp != mod:
                     continue
+                seqs = [base + chr(cp)]
+            elif mod is None:
                 seqs = [base + chr(cp)]
             else:
                 seqs = [base + chr(cp) + chr(mod), base + chr(mod) + chr(cp)]
+
+            # ── nhóm (2): đo ĐỘC LẬP với lỗi compose, trên CẶP hai thứ tự
+            if mod is not None and ten not in ("mũ", "trăng", "móc"):
+                s_truoc = base + chr(cp) + chr(mod)   # thanh trước, biến âm sau
+                s_sau = base + chr(mod) + chr(cp)     # biến âm trước, thanh sau
+                n_truoc = unicodedata.normalize("NFC", s_truoc)
+                n_sau = unicodedata.normalize("NFC", s_sau)
+                # hai dấu cùng ccc ⇒ Unicode GIỮ NGUYÊN thứ tự ⇒ có thể KHÔNG tương đương
+                mk = [c for c in s_truoc[1:] if is_mark(c)]
+                if mk and unicodedata.combining(mk[0]) == unicodedata.combining(mk[1]):
+                    if n_truoc != n_sau:
+                        loai2.append((s_truoc, n_truoc, n_sau))
+
             for s in seqs:
                 total += 1
                 want = unicodedata.normalize("NFC", s)
                 got = compose_nfc(s, table)
                 if got == want:
                     continue
-                # phân loại: nếu hai dấu đầu vào CÙNG ccc ⇒ loại (2) chính sách
                 marks = [c for c in s[1:] if is_mark(c)]
-                if len(marks) == 2 and unicodedata.combining(marks[0]) == unicodedata.combining(marks[1]):
-                    loai2.append((s, want, got))
-                else:
-                    loai1.append((s, want, got))
+                # cùng ccc mà lệch: vẫn là (1) — vì composeNfc KHÔNG được phép bịa ra
+                # kết quả khác NFC của chính đầu vào đó
+                loai1.append((s, want, got))
     return loai1, loai2, total
 
 
 def main() -> int:
+    args = sys.argv[1:]
     table = doc_bang()
     loai1, loai2, total = quet(table)
+
     print(f"bảng _nfcPairs      : {len(table)} cặp (đọc đầy đủ)")
     print(f"đầu vào đã quét     : {total}")
     print()
+    # ── in ĐỦ, không cắt: HUB bắt ở 835797eb rằng bản trước cắt còn 8 dòng
+    #    trong khi docstring hứa "báo chính xác tập / đầu vào / expected / actual".
     print(f"(1) CANONICAL REORDERING chưa hỗ trợ — LỆCH NFC THẬT : {len(loai1)}")
     if loai1:
-        print(f"    tập: {' '.join(sorted({w for _, w, _ in loai1}))}")
-        print("    chi tiết (đầu vào → NFC đúng | composeNfc):")
-        for s, want, got in loai1[:8]:
+        print(f"    tập ({len({w for _, w, _ in loai1})} ký tự): "
+              f"{' '.join(sorted({w for _, w, _ in loai1}))}")
+        print("    chi tiết ĐỦ (đầu vào → NFC đúng | composeNfc):")
+        for s, want, got in loai1:
             cp = " ".join(f"U+{ord(c):04X}" for c in s)
             print(f"      [{cp}] → {want!r} | {got!r}")
-        if len(loai1) > 8:
-            print(f"      … và {len(loai1) - 8} ca nữa")
     print()
-    print(f"(2) HAI DẤU CÙNG ccc — KHÔNG tương đương chuẩn tắc : {len(loai2)}")
+    print(f"(2) HAI DẤU CÙNG ccc — HAI THỨ TỰ KHÔNG tương đương chuẩn tắc : {len(loai2)}")
     if loai2:
-        chars = sorted({w for _, w, _ in loai2})
-        print(f"    Unicode cho ra : {' '.join(chars)}")
-        print("    ⇒ gộp các chuỗi này là CHÍNH SÁCH SO KHỚP của In4Up,")
-        print("      KHÔNG phải NFC. Không phải bug.")
+        print("    (đo ĐỘC LẬP với composeNfc — đây là chuyện CHÍNH SÁCH, không phải bug)")
+        for s, n1, n2 in loai2:
+            cp = " ".join(f"U+{ord(c):04X}" for c in s)
+            print(f"      [{cp}] NFC={n1!r}  ≠  thứ tự đảo NFC={n2!r}")
+        print(f"    tập đích: {' '.join(sorted({n2 for _, _, n2 in loai2}))}")
     print()
-    print("(3) NGOÀI tiếng Việt : CHƯA KIỂM — báo cáo này không hứa gì ngoài 8 nhóm trên.")
+    print("(3) NGOÀI tiếng Việt : CHƯA KIỂM — báo cáo này không hứa gì ngoài "
+          f"{len(GROUPS)} nhóm chữ Việt hợp lệ đã nêu.")
+
+    if "--check" in args:
+        # Hợp đồng: cây này CHỈ là công cụ ĐO, không phải cổng CI. `--check` trả 1
+        # khi phát hiện lệch NFC thật cần xử lý — để dùng tay, KHÔNG gắn vào CI
+        # (vì 14 ca hiện tại là nợ đã biết, chưa cấp việc sửa).
+        if loai1:
+            print(f"\n[--check] có {len(loai1)} ca lệch NFC thật ⇒ exit 1")
+            return 1
+        print("\n[--check] không có ca lệch NFC ⇒ exit 0")
+        return 0
     return 0
 
 

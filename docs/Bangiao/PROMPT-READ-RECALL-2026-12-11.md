@@ -311,7 +311,7 @@ thuẫn** với bản bàn giao mục 4: thêm vào `_nfcPairs` là **sửa hàm
 
 | | Đường | Đổi `ShadowingTextScorer` (dùng chung)? |
 |---|---|---|
-| **A** | Thêm **10 cặp LOẠI A** (bắt buộc) + **16 cặp LOẠI B** (tuỳ chọn) vào `_nfcPairs` | ⚠️ **CÓ** ⇒ **bắt buộc test hồi quy shadowing** + khai rõ trong PR |
+| **A** | Sửa **14 ca canonical-reordering** trong `_nfcPairs`/logic gộp (+ 16 cặp **nếu** chọn chính sách) | ⚠️ **CÓ** ⇒ **bắt buộc test Dart + hồi quy shadowing** + khai rõ trong PR |
 | **B** ⭐ | Hàm **cục bộ** `vietnameseMatchKey()` trong tab Đọc | ✅ **KHÔNG** |
 | **C** | Thêm tham số `khopTiengViet` vào `composeNfc` | ⚠️ tuỳ mặc định |
 
@@ -321,7 +321,7 @@ Nếu sau cần dùng chung thì nâng **B → A có kiểm soát**, lúc đó m
 
 **Đây là CHÍNH SÁCH SO KHỚP TIẾNG VIỆT, KHÔNG phải NFC.** Không khẳng định tương đương chuẩn tắc:
 `NFC('e\u0301\u0302') = 'é\u0302'` ≠ `ế` — sắc và mũ cùng ccc 230 nên Unicode **giữ nguyên**
-thứ tự. Chi tiết + **10 cặp lỗi thật / 16 cặp chính sách**: `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
+thứ tự. Số ĐO bằng `tool/do_nfc_viet.py`: **14 ca lệch NFC thật · 16 cặp cùng-ccc là chính sách**. Chi tiết: `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
 
 **Test khi làm:** quét **rộng hơn 75 ca** — 75 chỉ là **chữ thường, tiếng Việt**; phải thêm **chữ
 hoa**, **hai thứ tự**, và nêu rõ **chưa** phủ chuỗi trộn ngôn ngữ / Unicode ngoài tiếng Việt.
@@ -386,9 +386,9 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > |---|---|
    > | "thiếu **4** tổ hợp (ặ·ậ·ệ·ộ)" | **SAI.** Đếm đúng (`6×5×2 + 3×5×1`): **LOẠI A 10 lỗi thật** (`ờ ớ ỡ ở ợ ừ ứ ữ ử ự`) + **LOẠI B 16 cặp chính sách** (`ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ`) |
    > | "gọi `composeNfc` **hai lượt** là đủ" | **SAI.** Lặp chỉ hiệu quả nếu **bảng có** phép gộp. Bảng không có khoá `ê`+`U+0323` thì lượt 2, 3 **không đổi gì**. HUB dựng ca `e`+mũ+`U+0323` → 3 lượt vẫn ra `ê` + dấu rời |
-   > | gọi các cặp dạng "thanh trước, biến âm sau" là **"sửa NFC"** | **SAI — đính chính thứ NĂM.** `NFC('e\u0301\u0302')='é\u0302'`, **không** phải `ế`: sắc và mũ cùng ccc 230 ⇒ **không tương đương chuẩn tắc**. 30 cặp là **chính sách so khớp tiếng Việt riêng**, phạm vi hữu hạn, **đổi cách so khớp**. Đừng đặt tên `normalizeNfc()` |
+   > | gọi các cặp dạng "thanh trước, biến âm sau" là **"sửa NFC"** | **SAI — đính chính thứ NĂM.** `NFC('e\u0301\u0302')='é\u0302'`, **không** phải `ế`: sắc và mũ cùng ccc 230 ⇒ **không tương đương chuẩn tắc**. Gộp chúng là **chính sách so khớp tiếng Việt riêng** (16 cặp — đo bằng `tool/do_nfc_viet.py`), **không** phải NFC. Đừng đặt tên `normalizeNfc()` |
    >
-   > **30 cặp chưa vào `lib/` · chưa có test Dart.** Khi vào phải test **cả hai thứ tự × cả chữ hoa/thường**. 75 ca chỉ phủ **tiếng Việt** — **không** chứng minh đúng cho toàn bộ Unicode.
+   > **Chưa vào `lib/` · chưa có test Dart.** Khi vào phải test **cả hai thứ tự × cả chữ hoa/thường**. **76 ca** chỉ phủ **8 nhóm chữ Việt hợp lệ** — **không** chứng minh đúng cho mọi chữ/mọi ngôn ngữ.
    >
    > **Gốc thật — combining class (ccc):** móc `U+031B` = **216** · nặng `U+0323` = **220** ·
    > **mũ `U+0302`, trăng `U+0306`, huyền `U+0300`, sắc `U+0301`, ngã `U+0303`, hỏi `U+0309` đều = 230**.
@@ -423,8 +423,9 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    >
    > **❌ Khuyến nghị "4 cặp" và "hai lượt" ở dòng này — CẢ HAI SAI.** Đã bị bác bỏ bằng số ở khối
    > **ĐÍNH CHÍNH LẦN BỐN** phía trên: **LOẠI A 10 lỗi thật + LOẠI B 16 cặp chính sách**, và lặp lại **không** tạo ra phép gộp
-   > mà bảng không có. **Việc phải làm: áp 30 cặp THEO ĐƯỜNG A/B/C đã chọn** — khuyến nghị **B
-   > (cục bộ)**, xem §B phía trên. Danh sách 30 cặp ở mục 4 `BAN-GIAO-READ-RECALL-2026-12-11.md`.
+   > mà bảng không có. **Việc phải làm:** sửa **14 ca canonical-reordering** (đo bằng
+   > `tool/do_nfc_viet.py`), theo đường **A/B/C đã chọn** — khuyến nghị **B (cục bộ)**. **16 cặp**
+   > cùng-ccc là **chính sách**, chỉ làm nếu owner chốt. Chi tiết: mục 4 `BAN-GIAO-READ-RECALL-2026-12-11.md`.
    > Bảng còn có cặp rác (`b\u{0323}`, `h\u{0323}`…) — vô hại nhưng chứng tỏ **không tin bằng mắt**.
 2. **LOẠI `totalReviews == 0` khỏi index.** `strength` trả `0.0` cho từ chưa ôn — nghĩa là
    **"chưa biết"** bị gộp với **"đã quên"** ⇒ từ mới thêm hiện **ĐỎ y như từ đã quên**, báo sai
@@ -761,7 +762,7 @@ từ commit `f646210` (*"HUB: tiếp nhận prompt READ-RECALL-001"*). Bản đ�
 | Ngưỡng theo trần / chốt `recency` | Ngưỡng tuyệt đối 0,70 ⇒ 2/6 bậc không bao giờ xanh |
 | Loại `totalReviews == 0` | Từ mới hiện **ĐỎ** y như từ đã quên |
 | Nút "Ôn từ này ngay" (thay "Thêm vào Nhớ") | `addWord` chặn trùng ⇒ nút **không làm gì** |
-| 30 cặp NFC + phát hiện ccc | Gạch chân **không hiện** trên 30 tổ hợp tiếng Việt |
+| Phát hiện **14 ca lệch NFC thật** (canonical reordering) | Gạch chân **không hiện** trên 14 tổ hợp tiếng Việt — đo bằng `tool/do_nfc_viet.py` |
 | Phần F, G (nhật ký 3 vòng nghiệm thu) | Mất toàn bộ truy vết quyết định |
 
 **Đề nghị:** lấy **bản này** (v4) làm bản chính. Nếu HUB muốn giữ v1 làm hồ sơ lịch sử thì đặt nó

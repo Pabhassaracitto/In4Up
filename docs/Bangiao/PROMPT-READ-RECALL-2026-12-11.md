@@ -298,7 +298,8 @@ hợp ccc, hở khi thứ tự dấu nghịch ccc.**
 > |---|---|
 > | Prompt cũ (v1/v2/v3) ghi `normalize()` | **Dart core không có hàm này** ⇒ **không biên dịch**. Đã bỏ. |
 > | `composeNfc` khi **thứ tự dấu hợp ccc** | **0 hỏng** |
-> | `composeNfc` khi **thứ tự dấu nghịch ccc** | **LOẠI A 10 lỗi thật** + **LOẠI B 16 cặp chính sách** |
+> | `composeNfc` khi **thứ tự dấu nghịch ccc** | **14 ca lệch NFC thật** |
+> | `composeNfc` khi **hai dấu CÙNG ccc** | **KHỚP NFC** — hai thứ tự **không tương đương chuẩn tắc**. Gộp là **chính sách**, **không phải lỗi** |
 
 **❌ KHUYẾN NGHỊ CŨ (gọi hai lượt) — ĐÃ BỊ BÁC BỎ BẰNG SỐ.** Lặp lại không tạo ra phép gộp mà
 bảng không có: `ê` + `U+0323` vẫn là hai ký tự sau 3 lượt.
@@ -323,7 +324,7 @@ Nếu sau cần dùng chung thì nâng **B → A có kiểm soát**, lúc đó m
 `NFC('e\u0301\u0302') = 'é\u0302'` ≠ `ế` — sắc và mũ cùng ccc 230 nên Unicode **giữ nguyên**
 thứ tự. Số ĐO bằng `tool/do_nfc_viet.py`: **14 ca lệch NFC thật · 16 cặp cùng-ccc là chính sách**. Chi tiết: `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
 
-**Test khi làm:** quét **rộng hơn 75 ca** — 75 chỉ là **chữ thường, tiếng Việt**; phải thêm **chữ
+**Test khi làm:** quét **rộng hơn 76 ca** — 76 chỉ phủ **8 nhóm chữ Việt hợp lệ, chữ thường**; phải thêm **chữ
 hoa**, **hai thứ tự**, và nêu rõ **chưa** phủ chuỗi trộn ngôn ngữ / Unicode ngoài tiếng Việt.
 
 ## B1. Hiện trạng đã ĐO — xác nhận rồi đi tiếp
@@ -384,7 +385,7 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    >
    > | Tôi từng khai | Thực tế đo được |
    > |---|---|
-   > | "thiếu **4** tổ hợp (ặ·ậ·ệ·ộ)" | **SAI.** Đếm đúng (`6×5×2 + 3×5×1`): **LOẠI A 10 lỗi thật** (`ờ ớ ỡ ở ợ ừ ứ ữ ử ự`) + **LOẠI B 16 cặp chính sách** (`ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ`) |
+   > | "thiếu **4** tổ hợp (ặ·ậ·ệ·ộ)" | **SAI.** Đo bằng `tool/do_nfc_viet.py` (**76** đầu vào): **(1) 14 ca lệch NFC thật** (`ậ ặ ệ ộ ớ ờ ở ỡ ợ ứ ừ ử ữ ự`) · **(2) 16 cặp** cùng-ccc **không tương đương chuẩn tắc** — **KHÔNG** phải lỗi, **KHÔNG** phải 16 ký tự trong đó có `ậ ệ ộ ặ` |
    > | "gọi `composeNfc` **hai lượt** là đủ" | **SAI.** Lặp chỉ hiệu quả nếu **bảng có** phép gộp. Bảng không có khoá `ê`+`U+0323` thì lượt 2, 3 **không đổi gì**. HUB dựng ca `e`+mũ+`U+0323` → 3 lượt vẫn ra `ê` + dấu rời |
    > | gọi các cặp dạng "thanh trước, biến âm sau" là **"sửa NFC"** | **SAI — đính chính thứ NĂM.** `NFC('e\u0301\u0302')='é\u0302'`, **không** phải `ế`: sắc và mũ cùng ccc 230 ⇒ **không tương đương chuẩn tắc**. Gộp chúng là **chính sách so khớp tiếng Việt riêng** (16 cặp — đo bằng `tool/do_nfc_viet.py`), **không** phải NFC. Đừng đặt tên `normalizeNfc()` |
    >
@@ -400,15 +401,16 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > ⇒ hiểu thành **sửa `_nfcPairs` dùng chung**. Nay **A/B/C chưa chốt**, khuyến nghị **B (cục bộ)**
    > — xem §B phía trên và `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
    >
-   > **✅ Số đo đúng:** `_nfcPairs` có **251 cặp**; quét **75 đầu vào** (9 nền × 5 thanh × 2 thứ tự)
-   > ⇒ **LOẠI A 10 lỗi thật** (`ờ ớ ỡ ở ợ ừ ứ ữ ử ự`) · **LOẠI B 16 cặp chính sách** (`ằ ắ ẵ ẳ ầ ấ ẫ
-   > ẩ ề ế ễ ể ồ ố ỗ ổ ậ ệ ộ ặ`).
+   > **✅ Số đo đúng** (`python3 tool/do_nfc_viet.py`): `_nfcPairs` **251 cặp**; quét **76 đầu vào**
+   > (8 nhóm chữ Việt hợp lệ × 5 thanh × 2 thứ tự; **không** `đ×5` — `đ` không nhận thanh,
+   > **không** `9×5×2`=90 vì `i/y` chỉ có 1 thứ tự) ⇒ **(1) 14 ca lệch NFC thật**
+   > (`ậ ặ ệ ộ ớ ờ ở ỡ ợ ứ ừ ử ữ ự`) · **(2) 16 cặp** cùng-ccc **không tương đương chuẩn tắc**.
    >
    > | Thứ tự dấu đầu vào | Kết quả |
    > |---|---|
    > | **Nặng (ccc 220) trước mũ (230)** — `e`+`U+0323`+`U+0302` | **0 hỏng** ✅ (NFD tự sắp ccc tăng dần) |
    > | **Mũ (230) trước nặng (220)** — `e`+`U+0302`+`U+0323` | **hỏng** ❌ |
-   > | **Sắc (230) trước mũ (230)** — `e`+`U+0301`+`U+0302` | **hỏng** ❌ (ccc **bằng nhau** ⇒ Unicode **không** sắp lại) |
+   > | **Sắc (230) trước mũ (230)** — `e`+`U+0301`+`U+0302` | **KHÔNG HỎNG** — `composeNfc` **KHỚP** `NFC` = `é`+mũ rời. Hai thứ tự **không tương đương chuẩn tắc** ⇒ gộp là **chính sách** |
    > | **Mũ (230) trước sắc (230)** — `e`+`U+0302`+`U+0301` | **0 hỏng** ✅ (NFC dựng sẵn `ế`) |
    >
    > ⚠️ **NFD xếp theo ccc TĂNG DẦN, không theo "thanh trước biến âm".** Tôi từng viết sai điều này
@@ -422,7 +424,7 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > và ở chính **test** nếu test viết `'e\u0302\u0323'`.
    >
    > **❌ Khuyến nghị "4 cặp" và "hai lượt" ở dòng này — CẢ HAI SAI.** Đã bị bác bỏ bằng số ở khối
-   > **ĐÍNH CHÍNH LẦN BỐN** phía trên: **LOẠI A 10 lỗi thật + LOẠI B 16 cặp chính sách**, và lặp lại **không** tạo ra phép gộp
+   > **ĐÍNH CHÍNH LẦN BỐN** phía trên: **(1) 14 ca lệch NFC thật**, và lặp lại **không** tạo ra phép gộp
    > mà bảng không có. **Việc phải làm:** sửa **14 ca canonical-reordering** (đo bằng
    > `tool/do_nfc_viet.py`), theo đường **A/B/C đã chọn** — khuyến nghị **B (cục bộ)**. **16 cặp**
    > cùng-ccc là **chính sách**, chỉ làm nếu owner chốt. Chi tiết: mục 4 `BAN-GIAO-READ-RECALL-2026-12-11.md`.

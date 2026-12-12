@@ -70,8 +70,7 @@ class OralMannerProfile {
 
   static final RegExp _marks = RegExp(r'[ˈˌːʰ̃]');
 
-  static String stripIpaMarks(String raw) =>
-      raw.replaceAll(_marks, '').trim();
+  static String stripIpaMarks(String raw) => raw.replaceAll(_marks, '').trim();
 
   static OralMannerProfile resolve(
     VisemeId viseme,
@@ -91,7 +90,8 @@ class OralMannerProfile {
         );
       case 'p':
       case 'b':
-        return OralMannerProfile(manner: OralManner.bilabialClosure, cleanIpa: ipa);
+        return OralMannerProfile(
+            manner: OralManner.bilabialClosure, cleanIpa: ipa);
       case 'f':
       case 'v':
         return OralMannerProfile(
@@ -313,7 +313,8 @@ class SagittalPoint {
   int get hashCode => Object.hash(x, y);
 
   @override
-  String toString() => 'SagittalPoint(${x.toStringAsFixed(3)}, ${y.toStringAsFixed(3)})';
+  String toString() =>
+      'SagittalPoint(${x.toStringAsFixed(3)}, ${y.toStringAsFixed(3)})';
 }
 
 /// Khối răng cửa (4 đỉnh: chân răng trong → chân răng ngoài → mép cắn ngoài →
@@ -385,6 +386,67 @@ class SagittalOralGeometry {
     this.contactPoint,
   });
 
+  /// Blend the anatomy, not just the seven rig channels. All sampled poses use
+  /// identical topology; categorical contact labels are deliberately suppressed
+  /// in transit (a constriction is not a completed stop).
+  SagittalOralGeometry lerpTo(SagittalOralGeometry other, double t) {
+    t = t.clamp(0.0, 1.0);
+    if (t == 0) return this;
+    if (t == 1) return other;
+    List<SagittalPoint> blend(List<SagittalPoint> a, List<SagittalPoint> b) =>
+        List.generate(a.length, (i) => a[i].lerpTo(b[i], t));
+    final palate = blend(hardPalate, other.hardPalate);
+    final dorsum = blend(tongueDorsum, other.tongueDorsum).map((p) {
+      // The roof is not convex: a straight path between two legal contacts
+      // can cross it. Project intermediate landmarks back inside the cavity.
+      return SagittalPoint(
+          p.x, math.max(p.y, _interpReversedX(palate, p.x) + 0.003));
+    }).toList();
+    return SagittalOralGeometry(
+      profile: t < 0.5 ? profile : other.profile,
+      jawAngleRad: jawAngleRad + (other.jawAngleRad - jawAngleRad) * t,
+      pharynxWall: blend(pharynxWall, other.pharynxWall),
+      hardPalate: palate,
+      velum: blend(velum, other.velum),
+      nasalPortOpen: nasalPortOpen + (other.nasalPortOpen - nasalPortOpen) * t,
+      upperFaceProfile: blend(upperFaceProfile, other.upperFaceProfile),
+      upperLip: blend(upperLip, other.upperLip),
+      lowerLip: blend(lowerLip, other.lowerLip),
+      mandible: blend(mandible, other.mandible),
+      upperIncisor: SagittalTooth(
+          blend(upperIncisor.corners, other.upperIncisor.corners)),
+      lowerIncisor: SagittalTooth(
+          blend(lowerIncisor.corners, other.lowerIncisor.corners)),
+      tongueDorsum: dorsum,
+      tongueVentral: blend(tongueVentral, other.tongueVentral),
+      contactKind: SagittalContactKind.none,
+    );
+  }
+
+  /// Anticipatory anatomy on the media timeline. The symmetric window is capped
+  /// to 40% of each neighbour, retaining a contact plateau even in rapid speech.
+  /// At 0.65x the longer events naturally give more time to inspect the gesture.
+  static SagittalOralGeometry atTimeline(VisemeTimeline timeline, int queryMs) {
+    final events = timeline.events;
+    final idx = timeline.eventIndexAt(queryMs);
+    SagittalOralGeometry pose(VisemeEvent e) =>
+        sample(rigForArticulation(e.viseme, e.meta),
+            viseme: e.viseme, meta: e.meta);
+    if (idx < 0 || idx >= events.length) return sample(ArticulatoryRig7.sil);
+    final current = events[idx];
+    for (final right in [idx, idx + 1]) {
+      if (right <= 0 || right >= events.length) continue;
+      final a = events[right - 1];
+      final b = events[right];
+      if (a.endMs != b.startMs) continue;
+      final half = math.min(55.0, math.min(a.durationMs, b.durationMs) * 0.4);
+      if (half <= 0 || (queryMs - b.startMs).abs() > half) continue;
+      final u = ((queryMs - b.startMs + half) / (2 * half)).clamp(0.0, 1.0);
+      return pose(a).lerpTo(pose(b), u * u * (3 - 2 * u));
+    }
+    return pose(current);
+  }
+
   /// Vòng kín thân lưỡi để dựng `Path` (dorsum trước → sau rồi ventral ngược lại).
   List<SagittalPoint> get tongueLoop => <SagittalPoint>[
         ...tongueDorsum,
@@ -417,8 +479,7 @@ class SagittalOralGeometry {
     }
     if (lowerIncisor.incisalY < upperIncisor.incisalY - 0.004) return false;
     for (final p in tongueDorsum) {
-      if (p.x >= hardPalate.last.x + 0.01 &&
-          p.x <= hardPalate.first.x - 0.01) {
+      if (p.x >= hardPalate.last.x + 0.01 && p.x <= hardPalate.first.x - 0.01) {
         final roof = palateYAt(p.x);
         if (p.y < roof - 0.006) return false;
       }
@@ -547,8 +608,10 @@ class SagittalOralGeometry {
         : 0.0;
     final restLowerLip = <SagittalPoint>[
       SagittalPoint(0.790 - 0.012 * biteTuck, 0.490 - 0.020 * biteTuck),
-      SagittalPoint(0.855 + protrude - 0.030 * biteTuck, 0.474 - 0.012 * biteTuck),
-      SagittalPoint(0.858 + protrude - 0.028 * biteTuck, 0.496 - 0.018 * biteTuck),
+      SagittalPoint(
+          0.855 + protrude - 0.030 * biteTuck, 0.474 - 0.012 * biteTuck),
+      SagittalPoint(
+          0.858 + protrude - 0.028 * biteTuck, 0.496 - 0.018 * biteTuck),
       SagittalPoint(0.826 - 0.010 * biteTuck, 0.520 - 0.010 * biteTuck),
     ];
     final lowerLip = biteTuck > 0
@@ -609,8 +672,10 @@ class SagittalOralGeometry {
         final gapMid = (upperTooth.incisalY + lowerTooth.incisalY) * 0.5;
         tip = SagittalPoint(
           0.790 + 0.024 * rig.tongueTip.clamp(0.0, 1.0),
-          gapMid.clamp(upperTooth.incisalY + 0.004,
-              math.max(upperTooth.incisalY + 0.005, lowerTooth.incisalY - 0.004)),
+          gapMid.clamp(
+              upperTooth.incisalY + 0.004,
+              math.max(
+                  upperTooth.incisalY + 0.005, lowerTooth.incisalY - 0.004)),
         );
         blade = belowRoof(const SagittalPoint(0.640, 0.430), 0.060);
         subTip = tip.lerpTo(const SagittalPoint(0.735, 0.535), 0.65);
@@ -657,13 +722,21 @@ class SagittalOralGeometry {
       case OralManner.vowel:
       case OralManner.glide:
         final ipa = prof.cleanIpa;
-        final isHighFront = ipa == 'i' || ipa == 'ɪ' || ipa == 'y' || ipa == 'j';
-        final isHighBack = ipa == 'u' || ipa == 'ʊ' || ipa == 'ɯ' || ipa == 'w' ||
+        final isHighFront =
+            ipa == 'i' || ipa == 'ɪ' || ipa == 'y' || ipa == 'j';
+        final isHighBack = ipa == 'u' ||
+            ipa == 'ʊ' ||
+            ipa == 'ɯ' ||
+            ipa == 'w' ||
             (ipa.isEmpty && resolvedViseme == VisemeId.ou);
-        final isLow = ipa == 'a' || ipa == 'ɐ' || ipa == 'ɑ' || ipa == 'æ' ||
+        final isLow = ipa == 'a' ||
+            ipa == 'ɐ' ||
+            ipa == 'ɑ' ||
+            ipa == 'æ' ||
             ipa == 'ɒ' ||
             (ipa.isEmpty && resolvedViseme == VisemeId.aa);
-        final isFrontMid = ipa == 'e' || ipa == 'ɛ' ||
+        final isFrontMid = ipa == 'e' ||
+            ipa == 'ɛ' ||
             (ipa.isEmpty && resolvedViseme == VisemeId.e);
         final isBackMid = ipa == 'o' || ipa == 'ɔ' || ipa == 'ɤ' || ipa == 'ʌ';
         if (isHighFront) {
@@ -718,7 +791,8 @@ class SagittalOralGeometry {
 
     // Phần mặt dưới lưỡi đi theo hàm dưới nhiều hơn lưng lưỡi.
     final jawDrop = open * 0.115;
-    subTip = SagittalPoint(subTip.x - jawDrop * 0.10, subTip.y + jawDrop * 0.95);
+    subTip =
+        SagittalPoint(subTip.x - jawDrop * 0.10, subTip.y + jawDrop * 0.95);
     subMid = SagittalPoint(subMid.x, subMid.y + jawDrop * 0.85);
     baseLow = SagittalPoint(baseLow.x, baseLow.y + jawDrop * 0.35);
     root = SagittalPoint(root.x, root.y + jawDrop * 0.12);

@@ -63,10 +63,22 @@ bool isSilentArticulatoryRig(ArticulatoryRig7 r) =>
     r.tongueBack < 0.04;
 
 final Float64List _kIdentityMatrix4 = Float64List.fromList(<double>[
-  1, 0, 0, 0,
-  0, 1, 0, 0,
-  0, 0, 1, 0,
-  0, 0, 0, 1,
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
 ]);
 
 /// Painter khẩu hình & nét mặt biểu cảm của Sara theo [ArticulatoryRig7] + [SaraExpressivePose].
@@ -82,6 +94,9 @@ class SaraArticulatoryPainter extends CustomPainter {
   final VisemeId? viseme;
   final ArticulatoryMeta? articulation;
 
+  /// Continuous anatomy supplied by the animation/media driver.
+  final SagittalOralGeometry? geometry;
+
   /// Ảnh `ui.Image` đã giải mã của chân dung 512×512 để biến dạng trực tiếp
   /// môi trên, môi dưới, má lúm và cằm 3D trên GPU kiểu Live2D.
   final ui.Image? portraitImage;
@@ -94,11 +109,14 @@ class SaraArticulatoryPainter extends CustomPainter {
     this.pose = SaraExpressivePose.rest,
     this.viseme,
     this.articulation,
+    this.geometry,
     this.portraitImage,
   });
 
   /// Hình học mặt cắt dọc thuần (cũng cung cấp `OralMannerProfile` cho chính diện).
-  SagittalOralGeometry resolveOralGeometry() => SagittalOralGeometry.sample(
+  SagittalOralGeometry resolveOralGeometry() =>
+      geometry ??
+      SagittalOralGeometry.sample(
         rig,
         viseme: viseme,
         meta: articulation,
@@ -111,8 +129,7 @@ class SaraArticulatoryPainter extends CustomPainter {
       case SaraArticulatoryMode.front:
         if (overlayOnPortrait) {
           final img = portraitImage;
-          if (img != null &&
-              (!isSilentArticulatoryRig(rig) || !pose.isRest)) {
+          if (img != null && (!isSilentArticulatoryRig(rig) || !pose.isRest)) {
             _paintLive2DPortraitMesh(canvas, size, img);
           } else {
             _paintExpressiveEyesAndCheeks(canvas, size);
@@ -128,6 +145,7 @@ class SaraArticulatoryPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SaraArticulatoryPainter oldDelegate) =>
+      oldDelegate.geometry != geometry ||
       oldDelegate.rig != rig ||
       oldDelegate.mode != mode ||
       oldDelegate.skin != skin ||
@@ -143,8 +161,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     final warm = skin.isWarmPalette;
     final tongueColor = warm ? _kTongue : _kPorcelainTongue;
     final tongueDeep = warm ? _kTongueDeep : _kPorcelainTongueDeep;
-    final seamColor =
-        warm ? const Color(0xFF7B3528) : const Color(0xFF2B4656);
+    final seamColor = warm ? const Color(0xFF7B3528) : const Color(0xFF2B4656);
     final rimHighlight =
         warm ? const Color(0xFFFFE2D8) : const Color(0xFFEAF7FF);
 
@@ -182,12 +199,10 @@ class SaraArticulatoryPainter extends CustomPainter {
       canvas.clipPath(expandedHole);
 
       // 2a. Vòm họng 3D ấm áp (subsurface scattering tự nhiên, không đen gắt).
-      final cavityTop = warm
-          ? const Color(0xFF3A1618)
-          : const Color(0xFF142634);
-      final cavityBottom = warm
-          ? const Color(0xFF562224)
-          : const Color(0xFF243C4C);
+      final cavityTop =
+          warm ? const Color(0xFF3A1618) : const Color(0xFF142634);
+      final cavityBottom =
+          warm ? const Color(0xFF562224) : const Color(0xFF243C4C);
       canvas.drawRect(
         holeBounds,
         Paint()
@@ -286,10 +301,12 @@ class SaraArticulatoryPainter extends CustomPainter {
         final dyPout = size.height * 0.0075;
         final upCushion = Path()
           ..moveTo(uL.dx, uL.dy - dyPout * 0.5)
-          ..quadraticBezierTo(uM.dx, uM.dy - dyPout * 0.95, uR.dx, uR.dy - dyPout * 0.5);
+          ..quadraticBezierTo(
+              uM.dx, uM.dy - dyPout * 0.95, uR.dx, uR.dy - dyPout * 0.5);
         final loCushion = Path()
           ..moveTo(lL.dx, lL.dy + dyPout * 0.6)
-          ..quadraticBezierTo(lM.dx, lM.dy + dyPout * 1.10, lR.dx, lR.dy + dyPout * 0.6);
+          ..quadraticBezierTo(
+              lM.dx, lM.dy + dyPout * 1.10, lR.dx, lR.dy + dyPout * 0.6);
         final warmVermilion = Color.lerp(seamColor, rimHighlight, 0.45)!;
         final poutPaint = Paint()
           ..color = warmVermilion.withValues(alpha: 0.28 * rAmt)
@@ -327,7 +344,8 @@ class SaraArticulatoryPainter extends CustomPainter {
         final dyGloss = size.height * 0.010;
         final glossPath = Path()
           ..moveTo(pL.dx, pL.dy + dyGloss * 0.85)
-          ..quadraticBezierTo(pM.dx, pM.dy + dyGloss * 1.15, pR.dx, pR.dy + dyGloss * 0.85);
+          ..quadraticBezierTo(
+              pM.dx, pM.dy + dyGloss * 1.15, pR.dx, pR.dy + dyGloss * 0.85);
         canvas.drawPath(
           glossPath,
           Paint()
@@ -348,9 +366,11 @@ class SaraArticulatoryPainter extends CustomPainter {
       canvas.drawPath(
         pressPath,
         Paint()
-          ..color = seamColor.withValues(alpha: (0.28 + 0.34 * pAmt).clamp(0.0, 0.72))
+          ..color =
+              seamColor.withValues(alpha: (0.28 + 0.34 * pAmt).clamp(0.0, 0.72))
           ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.2, size.width * 0.0085 * (0.85 + 0.35 * pAmt))
+          ..strokeWidth =
+              math.max(1.2, size.width * 0.0085 * (0.85 + 0.35 * pAmt))
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );
@@ -405,14 +425,39 @@ class SaraArticulatoryPainter extends CustomPainter {
     required Color cavityShade,
     required Size size,
   }) {
+    if (geometry != null) {
+      // Project the same tongue landmarks into the frontal cavity. No manner
+      // switch: tip/blade/dorsum retain their trajectories at phoneme borders.
+      final g = geometry!;
+      final tip = g.tongueDorsum.last;
+      final blade = g.tongueDorsum[2];
+      final back = g.tongueDorsum[1];
+      final lift = ((0.60 - math.min(tip.y, blade.y)) / 0.28).clamp(0.0, 1.0);
+      final backLift = ((0.55 - back.y) / 0.24).clamp(0.0, 1.0);
+      final protrusion = ((tip.x - 0.75) / 0.06).clamp(0.0, 1.0);
+      final rect = Rect.fromCenter(
+        center: Offset(
+            cx, bottomY + apertureH * (0.22 - 0.62 * lift - 0.14 * backLift)),
+        width: apertureW * (0.70 - 0.16 * protrusion),
+        height: math.max(1.0, apertureH * (0.72 + 0.16 * protrusion)),
+      );
+      canvas.drawOval(
+          rect,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [tongueColor, tongueDeep, cavityShade],
+              stops: const [0, 0.65, 1],
+            ).createShader(rect));
+      return;
+    }
     final apW = apertureW;
     final apH = apertureH;
     Shader tongueShader(Rect rect, {bool flip = false}) => LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: flip
-              ? [tongueDeep, tongueColor]
-              : [tongueColor, tongueDeep],
+          colors: flip ? [tongueDeep, tongueColor] : [tongueColor, tongueDeep],
         ).createShader(rect);
 
     switch (profile.manner) {
@@ -429,7 +474,8 @@ class SaraArticulatoryPainter extends CustomPainter {
           floorRect,
           Paint()..shader = tongueShader(floorRect, flip: true),
         );
-        final grooveW = apW * (profile.place == TonguePlace.palatal ? 0.52 : 0.34);
+        final grooveW =
+            apW * (profile.place == TonguePlace.palatal ? 0.52 : 0.34);
         final grooveRect = Rect.fromCenter(
           center: Offset(cx, cy),
           width: grooveW,
@@ -484,7 +530,8 @@ class SaraArticulatoryPainter extends CustomPainter {
           width: apW * 0.58,
           height: math.max(3.0, apH * 0.92),
         );
-        canvas.drawOval(bunch, Paint()..shader = tongueShader(bunch, flip: true));
+        canvas.drawOval(
+            bunch, Paint()..shader = tongueShader(bunch, flip: true));
         canvas.drawLine(
           Offset(cx, cy + apH * 0.10),
           Offset(cx, bottomY - apH * 0.10),
@@ -512,11 +559,13 @@ class SaraArticulatoryPainter extends CustomPainter {
             ).createShader(veil),
         );
         final lowDome = Rect.fromCenter(
-          center: Offset(cx, bottomY + apH * 0.10 - rig.tongueBack * apH * 0.12),
+          center:
+              Offset(cx, bottomY + apH * 0.10 - rig.tongueBack * apH * 0.12),
           width: apW * 0.66,
           height: math.max(2.6, apH * 0.66),
         );
-        canvas.drawOval(lowDome, Paint()..shader = tongueShader(lowDome, flip: true));
+        canvas.drawOval(
+            lowDome, Paint()..shader = tongueShader(lowDome, flip: true));
         return;
       case OralManner.alveolarStop:
       case OralManner.alveolarNasal:
@@ -583,26 +632,26 @@ class SaraArticulatoryPainter extends CustomPainter {
     final mouthRestW = size.width * skin.realMouthWidthRatio;
 
     final rawOpen = (rig.jawOpen * (1.0 - rig.lipPress)).clamp(0.0, 1.0);
-    final biteSlit = rig.lipBite >= 0.25 ? 0.18 * rig.lipBite : 0.0;
+    final biteSlit = 0.18 * rig.lipBite;
     final effectiveOpen = math.max(rawOpen, biteSlit).clamp(0.0, 1.0);
     final apertureNorm = skin.realMouthWidthRatio * 0.48 * effectiveOpen;
     final jawDropPx = 0.78 * apertureNorm * size.height;
     final roundClamp = rig.lipRound.clamp(0.0, 1.0);
     final biteClamp = rig.lipBite.clamp(0.0, 1.0);
 
-    // Ở âm tròn môi thu hẹp /uː/ (lipRound cao), vành môi chu nhô về trước che kín
-    // hàm răng để không bị lộ răng trắng ở chính diện.
-    if (roundClamp >= 0.52) {
-      return;
+    double smooth01(double x) {
+      final t = x.clamp(0.0, 1.0);
+      return t * t * (3 - 2 * t);
     }
 
-    // A. Răng cửa hàm dưới (di chuyển xuống đúng theo hàm dưới, ẩn khi chu tròn /u/
-    //    hoặc khi môi dưới nâng chạm rìa răng cửa trên ở /f, v/).
-    if (roundClamp < 0.45 &&
-        biteClamp < 0.35 &&
-        (jawDropPx > size.height * 0.011 ||
-            rig.lipSpread > 0.35 ||
-            prof.sibilantGroove)) {
+    final visibility = 1 - smooth01((roundClamp - 0.25) / 0.40);
+    canvas.saveLayer(Offset.zero & size,
+        Paint()..color = Colors.white.withValues(alpha: visibility));
+    final lowVisibility = (1 - smooth01((biteClamp - 0.15) / 0.35)) *
+        smooth01(math.max(effectiveOpen, rig.lipSpread) / 0.30);
+    canvas.saveLayer(Offset.zero & size,
+        Paint()..color = Colors.white.withValues(alpha: lowVisibility));
+    {
       final lowW = mouthRestW * 0.60;
       final lowIncisalY = math.max(
         restMouthY + size.height * 0.0095,
@@ -661,6 +710,8 @@ class SaraArticulatoryPainter extends CustomPainter {
         );
       }
     }
+
+    canvas.restore();
 
     // B. Cung 6 răng cửa & răng nanh hàm trên — CỐ ĐỊNH TUYỆT ĐỐI VÀO XƯƠNG SỌ!
     final archW = mouthRestW * 0.78;
@@ -721,15 +772,16 @@ class SaraArticulatoryPainter extends CustomPainter {
         Offset(gx, gumY),
         Offset(gx, gyBot),
         Paint()
-          ..color = const Color(0xFFA2867A)
-              .withValues(alpha: dv == 0.0 ? 0.30 : 0.24)
+          ..color =
+              const Color(0xFFA2867A).withValues(alpha: dv == 0.0 ? 0.30 : 0.24)
           ..strokeWidth = math.max(0.65, size.width * 0.0030),
       );
     }
 
     // Bóng đổ tự nhiên của môi trên lên cổ răng; khi chu tròn môi (/u/, /o/),
     // vành môi nhô ra trước che khuất ánh sáng vào răng nên bóng đổ phủ sâu hơn.
-    final shadowH = crownH * (0.38 + 0.82 * roundClamp - 0.14 * biteClamp).clamp(0.20, 1.25);
+    final shadowH = crownH *
+        (0.38 + 0.82 * roundClamp - 0.14 * biteClamp).clamp(0.20, 1.25);
     final shadowRect =
         Rect.fromLTWH(skullCx - archW * 0.52, gumY, archW * 1.04, shadowH);
     canvas.drawRect(
@@ -740,12 +792,14 @@ class SaraArticulatoryPainter extends CustomPainter {
           end: Alignment.bottomCenter,
           colors: [
             cavityTop.withValues(
-              alpha: (0.22 + 0.72 * roundClamp - 0.10 * biteClamp).clamp(0.08, 0.95),
+              alpha: (0.22 + 0.72 * roundClamp - 0.10 * biteClamp)
+                  .clamp(0.08, 0.95),
             ),
             cavityTop.withValues(alpha: (0.86 * roundClamp).clamp(0.0, 0.88)),
           ],
         ).createShader(shadowRect),
     );
+    canvas.restore();
     canvas.restore();
   }
 
@@ -850,8 +904,8 @@ class SaraArticulatoryPainter extends CustomPainter {
             final t = k / kSteps;
             final px = ex + (t - 0.5) * eyeW * 1.18;
             final arch = math.sin(math.pi * t);
-            final py = botRim * (1.0 - arch) +
-                (lowerEdgeMid + curveAmt * 0.65) * arch;
+            final py =
+                botRim * (1.0 - arch) + (lowerEdgeMid + curveAmt * 0.65) * arch;
             lowerPath.lineTo(px, py);
           }
           lowerPath.close();
@@ -937,14 +991,11 @@ class SaraArticulatoryPainter extends CustomPainter {
     final cavityColor = warm ? _kMouthDark : _kPorcelainCavity;
     final tongueColor = warm ? _kTongue : _kPorcelainTongue;
     final tongueDeep = warm ? _kTongueDeep : _kPorcelainTongueDeep;
-    final upperLipColor = warm
-        ? const Color(0xFFD67867)
-        : const Color(0xFF5D7E90);
-    final lowerLipColor = warm
-        ? const Color(0xFFE78E7B)
-        : const Color(0xFF7798AA);
-    final seamColor =
-        warm ? const Color(0xFF8A3424) : const Color(0xFF2D495A);
+    final upperLipColor =
+        warm ? const Color(0xFFD67867) : const Color(0xFF5D7E90);
+    final lowerLipColor =
+        warm ? const Color(0xFFE78E7B) : const Color(0xFF7798AA);
+    final seamColor = warm ? const Color(0xFF8A3424) : const Color(0xFF2D495A);
     final rimHighlight =
         warm ? const Color(0xFFFFDDD2) : const Color(0xFFEAF7FF);
 
@@ -1153,7 +1204,7 @@ class SaraArticulatoryPainter extends CustomPainter {
 
     // Lưỡi & khoang trong theo phương thức cấu âm (dùng chung hồ sơ với GPU mesh).
     final fp = resolveOralGeometry().profile;
-    if (!(fp.sibilantGroove && effectiveOpen < 0.30)) {
+    if (geometry != null || !(fp.sibilantGroove && effectiveOpen < 0.30)) {
       _paintMannerInterior(
         canvas: canvas,
         profile: fp,
@@ -1180,7 +1231,8 @@ class SaraArticulatoryPainter extends CustomPainter {
         topLeft: Radius.circular(ry * 0.18),
         topRight: Radius.circular(ry * 0.18),
       );
-      canvas.drawRRect(lowerSlit, Paint()..color = _kIvory.withValues(alpha: 0.88));
+      canvas.drawRRect(
+          lowerSlit, Paint()..color = _kIvory.withValues(alpha: 0.88));
       canvas.drawLine(
         Offset(cx - rx * 0.30, mouthRect.center.dy),
         Offset(cx + rx * 0.30, mouthRect.center.dy),
@@ -1307,9 +1359,9 @@ class SaraArticulatoryPainter extends CustomPainter {
     final mouthCx = cx;
     final mouthCy = cy + radius * 0.38;
     final baseWidth = radius * 0.95;
-    final width = (baseWidth *
-            (0.55 + 0.65 * rig.lipSpread - 0.35 * rig.lipRound))
-        .clamp(radius * 0.2, radius * 1.25);
+    final width =
+        (baseWidth * (0.55 + 0.65 * rig.lipSpread - 0.35 * rig.lipRound))
+            .clamp(radius * 0.2, radius * 1.25);
     final maxHeight = radius * 0.6;
     final height = maxHeight * rig.jawOpen * (1.0 - rig.lipPress);
     if (height < 1.5) {
@@ -1441,8 +1493,8 @@ class SaraArticulatoryPainter extends CustomPainter {
 
     final warm = skin.isWarmPalette;
     final tissue = Color.lerp(skin.skinBridgeTop, skin.skinBridgeBottom, 0.45)!;
-    final tongueColor = warm ? _kTongue : _kPorcelainTongue;
-    final tongueDeep = warm ? _kTongueDeep : _kPorcelainTongueDeep;
+    const tongueColor = Color(0xFFF0A4A0);
+    const tongueDeep = Color(0xFFB65E68);
 
     // 1. Khối môi trường mặt cắt: thành họng + nền vòm họng tối dịu.
     final bounds = Offset.zero & size;
@@ -1453,8 +1505,8 @@ class SaraArticulatoryPainter extends CustomPainter {
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
           colors: [
-            AppColors.glassDeep.withValues(alpha: 0.55),
-            _kPorcelainCavity.withValues(alpha: 0.42),
+            const Color(0xFF15151E),
+            const Color(0xFF211B24),
           ],
         ).createShader(bounds),
     );
@@ -1477,13 +1529,10 @@ class SaraArticulatoryPainter extends CustomPainter {
     canvas.drawPath(
       smoothOpen(pts(g.mandible.sublist(0, math.min(6, g.mandible.length)))),
       Paint()
-        ..color = _kJade.withValues(alpha: 0.42)
+        ..color = _kIvory.withValues(alpha: 0.32)
         ..style = PaintingStyle.stroke
         ..strokeWidth = math.max(1.0, w * 0.010),
     );
-    canvas.drawCircle(px(SagittalOralGeometry.condyle), w * 0.016,
-        Paint()..color = _kJade.withValues(alpha: 0.70));
-
     // 3. Đường bao mặt hướng phải: trán – mũi – môi trên + ngạc cứng + vòm mềm.
     final faceLine = smoothOpen(pts(g.upperFaceProfile));
     canvas.drawPath(
@@ -1498,7 +1547,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     canvas.drawPath(
       palatePath,
       Paint()
-        ..color = _kGold.withValues(alpha: 0.80)
+        ..color = _kIvory.withValues(alpha: 0.90)
         ..style = PaintingStyle.stroke
         ..strokeWidth = math.max(1.3, w * 0.018)
         ..strokeCap = StrokeCap.round,
@@ -1512,18 +1561,6 @@ class SaraArticulatoryPainter extends CustomPainter {
         ..strokeWidth = math.max(1.6, w * 0.026)
         ..strokeCap = StrokeCap.round,
     );
-    if (g.nasalPortOpen > 0.5) {
-      // Cổng mũi–họng mở khi phát âm mũi m / n / ɲ / ŋ.
-      final port = smoothOpen(<Offset>[px(g.hardPalate.last), px(g.velum[1])]);
-      canvas.drawPath(
-        port,
-        Paint()
-          ..color = _kJade.withValues(alpha: 0.55)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.0, w * 0.012),
-      );
-    }
-
     // 4. Cơ lưỡi giải phẫu mềm mại (gốc lưỡi nối mượt xuống vùng hầu & sàn miệng,
     //    lưng lưỡi uốn dẻo và đầu lưỡi bo tròn tự nhiên, không nhọn hình thoi).
     final dPts = g.tongueDorsum; // [root, dorsum, blade, tip]
@@ -1544,29 +1581,15 @@ class SaraArticulatoryPainter extends CustomPainter {
       (rootP.x - 0.014).clamp(0.24, 0.40),
       (rootP.y * 0.58 + hyoidBase.y * 0.42).clamp(0.46, 0.72),
     );
-    final isVelar = g.contactKind == SagittalContactKind.velar;
-    final isDentalFric = g.profile.manner == OralManner.interdentalFricative;
-    final dorsumDraw = isVelar
-        ? SagittalPoint(dorsumP.x, math.min(dorsumP.y, g.velum[1].y + 0.004))
-        : dorsumP;
-    final tipDraw = isDentalFric
-        ? SagittalPoint(
-            math.min(tipP.x, g.upperIncisor.incisalInner.x + 0.008),
-            math.max(tipP.y, g.upperIncisor.incisalY + 0.012),
-          )
-        : tipP;
-    final postDorsum = isVelar
-        ? SagittalPoint(
-            rootP.x * 0.36 + dorsumDraw.x * 0.64,
-            math.min(rootP.lerpTo(dorsumDraw, 0.55).y, g.velum[1].y + 0.006),
-          )
-        : rootP.lerpTo(dorsumDraw, 0.46);
+    // All contact adjustments belong to the sampled geometry, never here:
+    // branching on a categorical manner at paint time reintroduced snapping.
+    final dorsumDraw = dorsumP;
+    final tipDraw = tipP;
+    final postDorsum = rootP.lerpTo(dorsumDraw, 0.46);
     final preBlade = dorsumDraw.lerpTo(bladeP, 0.52);
     final apexFront = SagittalPoint(
-      isDentalFric
-          ? tipDraw.x + 0.004
-          : math.max(tipDraw.x, subTipP.x) + 0.008,
-      (tipDraw.y * 0.62 + subTipP.y * 0.38),
+      math.max(tipDraw.x, subTipP.x) + 0.006,
+      tipDraw.y * 0.62 + subTipP.y * 0.38,
     );
     final organicTonguePts = pts(<SagittalPoint>[
       pharynxRoot,
@@ -1591,7 +1614,13 @@ class SaraArticulatoryPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [tongueColor, tongueDeep],
+          colors: const [
+            tongueColor,
+            Color(0xFFD98087),
+            tongueDeep,
+            Color(0xFF713C4E)
+          ],
+          stops: const [0.0, 0.35, 0.72, 1.0],
         ).createShader(tongueBounds),
     );
     // Thớ cơ quạt genioglossus & ánh ẩm lưng lưỡi giúp khối cơ lưỡi sống động.
@@ -1627,42 +1656,6 @@ class SaraArticulatoryPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // Khe luồng hơi xát hẹp ở /θ, ð/ và /s, z/.
-    if (isDentalFric || g.profile.sibilantGroove) {
-      final airStart = px(SagittalPoint(bladeP.x - 0.03, bladeP.y - 0.014));
-      final airMid = isDentalFric
-          ? px(SagittalPoint(
-              g.upperIncisor.incisalInner.x + 0.006,
-              g.upperIncisor.incisalY + 0.006,
-            ))
-          : px(SagittalPoint(
-              g.hardPalate.first.x - 0.012,
-              g.hardPalate.first.y + 0.016,
-            ));
-      final airOut = Offset(airMid.dx + w * 0.11, airMid.dy + h * 0.022);
-      final airPath = Path()
-        ..moveTo(airStart.dx, airStart.dy)
-        ..quadraticBezierTo(airMid.dx, airMid.dy, airOut.dx, airOut.dy);
-      canvas.drawPath(
-        airPath,
-        Paint()
-          ..color = _kJade.withValues(alpha: 0.72)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(0.9, w * 0.009)
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-    if (g.profile.lateralChannel || g.profile.bunchedRhotic) {
-      final d = pts(g.tongueDorsum);
-      canvas.drawPath(
-        smoothOpen(d.sublist(1)),
-        Paint()
-          ..color = tongueDeep.withValues(alpha: 0.50)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(0.8, w * 0.008),
-      );
-    }
-
     // 5. Răng cửa trên (cố định hàm trên) & răng cửa dưới (xoay theo hàm dưới).
     final toothOutline = Paint()
       ..color = tissue.withValues(alpha: 0.55)
@@ -1682,13 +1675,6 @@ class SaraArticulatoryPainter extends CustomPainter {
           .withValues(alpha: 0.85);
     canvas.drawPath(smoothClosed(pts(g.upperLip)), lipPaint);
     canvas.drawPath(smoothClosed(pts(g.lowerLip)), lipPaint);
-
-    final cp = g.contactPoint;
-    if (cp != null && g.contactKind != SagittalContactKind.none) {
-      final c = px(cp);
-      canvas.drawCircle(c, w * 0.026, Paint()..color = _kGold.withValues(alpha: 0.28));
-      canvas.drawCircle(c, w * 0.012, Paint()..color = _kGold);
-    }
   }
 }
 
@@ -1862,6 +1848,9 @@ class SaraArticulatoryView extends StatelessWidget {
   final VisemeId? viseme;
   final ArticulatoryMeta? articulation;
 
+  /// Continuous anatomy supplied by the animation/media driver.
+  final SagittalOralGeometry? geometry;
+
   const SaraArticulatoryView({
     super.key,
     required this.rig,
@@ -1877,6 +1866,7 @@ class SaraArticulatoryView extends StatelessWidget {
     this.showCompanionGestures = false,
     this.viseme,
     this.articulation,
+    this.geometry,
   });
 
   @override
@@ -1915,6 +1905,7 @@ class SaraArticulatoryView extends StatelessWidget {
             pose: effectivePose,
             viseme: viseme,
             articulation: articulation,
+            geometry: geometry,
           ),
         ),
       );
@@ -1977,6 +1968,7 @@ class SaraArticulatoryView extends StatelessWidget {
                   pose: effectivePose,
                   viseme: viseme,
                   articulation: articulation,
+                  geometry: geometry,
                   portraitImage: portraitImg,
                 ),
               ),

@@ -106,8 +106,7 @@ class _MascotAvatarState extends State<MascotAvatar>
 
   bool get _ttsSpeaking => _coord.isActive && !_coord.isPaused;
   bool get _ttsPausedHold => _coord.isActive && _coord.isPaused;
-  bool get _liveAnimated =>
-      _ttsSpeaking || widget.speaking || widget.listening;
+  bool get _liveAnimated => _ttsSpeaking || widget.speaking || widget.listening;
 
   @override
   void initState() {
@@ -166,7 +165,8 @@ class _MascotAvatarState extends State<MascotAvatar>
       return false;
     }
     if (_coord.isActive || widget.speaking || widget.listening) return false;
-    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil)) return false;
+    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil))
+      return false;
     if (!_displayPose.isRest) return false;
     return !_disableAnimations;
   }
@@ -284,8 +284,8 @@ class _MascotAvatarState extends State<MascotAvatar>
       final localT = scaled - scaled.floor();
       final smoothT = localT * localT * (3.0 - 2.0 * localT);
       _previewIndex = localT < 0.5 ? index : nextIndex;
-      _displayRig =
-          _kPreviewKeyframes[index].lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
+      _displayRig = _kPreviewKeyframes[index]
+          .lerpTo(_kPreviewKeyframes[nextIndex], smoothT);
     } else if (widget.listening) {
       _settleMs = 0;
       _displayRig = smoothArticulatoryRigDt(
@@ -372,6 +372,7 @@ class _MascotAvatarState extends State<MascotAvatar>
       showCompanionGestures: showGestures,
       viseme: activeViseme,
       articulation: activeMeta,
+      geometry: _coord.isActive ? _coord.targetGeometry : null,
     );
   }
 }
@@ -629,7 +630,8 @@ class _SkinOptionTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(999),

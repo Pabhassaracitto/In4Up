@@ -306,9 +306,10 @@ class _AddAnnotationSheetState extends State<_AddAnnotationSheet> {
         left: 20,
         right: 20,
         top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom +
-            MediaQuery.of(context).padding.bottom +
-            16,
+        // SAFE-EDGE-001: sheet thêm ghi chú ĐÃ được bọc `SafeArea(bottom)` ở
+        // `showAdd` ⇒ cộng thêm `padding.bottom` là cộng ĐÚP. Bàn phím dùng
+        // `max(nav, keyboard)`, không cộng dồn hai nguồn.
+        bottom: keyboardAwareBottomOffset(context, 16),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

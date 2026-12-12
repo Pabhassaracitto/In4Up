@@ -16,6 +16,9 @@
 //      PHẢI dùng helper — nếu ai đó xoá, test đỏ ngay.
 
 import 'dart:io';
+// `DisplayFeature` là kiểu của `dart:ui`, KHÔNG được `package:flutter/material.dart`
+// xuất lại ⇒ phải import tường minh, chỉ lấy đúng 3 tên (tránh đụng `Rect`/`Size`).
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

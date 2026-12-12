@@ -4,12 +4,10 @@
 // trong lúc đang đọc bài thì PHẢI nhường tiếng, và khi tắt sheet thì ĐỌC TIẾP
 // đúng dòng đang đọc.
 //
-// Vì sao không có "pause" thật: `flutter_tts` không có pause — `TextProvider`
-// chỉ có stop (`stopSpeaking()` → `_stopAllTts(clearReadingCursor: true)`,
-// `currentLineIndex` bị xoá). Nên "tạm dừng" ở đây = **ghi lại dòng neo TRƯỚC
-// khi stop, rồi restore bằng `speakAllLines(startIndex: anchor)`**. Đã đối
-// chiếu `lib/providers/text_provider.dart` trên tip `0706d8f` (speak :1498,
-// stopSpeaking :1514, speakAllLines :1458, currentLineIndex :225).
+// Vì sao không resume trực tiếp: `TextProvider` hiện chỉ cung cấp thao tác
+// stop cho luồng này, không phải một phiên pause/resume tiếp tục được. Stop
+// nay giữ `currentLineIndex`, nhưng vẫn cần ghi neo và gọi lại
+// `speakAllLines(startIndex: anchor)` khi đóng sheet để tiếp tục phát.
 //
 // GIỚI HẠN thành thật (ghi rõ trong KANBAN PRON-002):
 //  * Segment playback / AB-loop (`isPlayingSegment`) cũng bị dừng để nhường

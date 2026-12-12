@@ -588,8 +588,8 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > > ### Chuẩn hoá Unicode: **14 ca lệch NFC thật · 16 cặp là chính sách** (đo bằng `tool/do_nfc_viet.py`)
 >
 > Prompt v1–v3 ghi `normalize()` — **không tồn tại** trong Dart core. Hàm có sẵn
-> `ShadowingTextScorer.composeNfc` (bảng tay **251 cặp**) đo trên **75 đầu vào**
-> (`6×5×2 + 3×5×1` — **không** phải `9×5×2`):
+> `ShadowingTextScorer.composeNfc` (bảng tay **251 cặp**) đo trên **76 đầu vào**
+> (`python3 tool/do_nfc_viet.py` — 8 nhóm × 5 thanh × 2 thứ tự; **không** `9×5×2`, **không** `6×5×2+3×5×1`):
 >
 > | | |
 > |---|---|
@@ -605,7 +605,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 >
 > **Cách sửa: 14 ca canonical-reordering, theo đường A/B/C đã chọn — khuyến nghị B (hàm cục bộ, KHÔNG đổi hàm dùng chung)** (chi tiết:
 > `docs/Bangiao/BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4). **Chưa sửa `lib/` — chưa có số 0 nào để báo.** Chỉ đo được tập hỏng trên 8 nhóm chữ Việt: **76 đầu vào · 14 lệch (1) · 16 cặp (2)**. **0/146** ký tự là con số của một script cũ **đã bị rút** — không dùng. Ký tự
-> Việt hoa/thường · **0** từ thật. Test phải quét **75 đầu vào**, không phải 4 từ.
+> Việt hoa/thường · **0** từ thật. Test phải quét **76 đầu vào**, không phải 4 từ.
 >
 > **⚠️ Đính chính lần NĂM — sai về CHUẨN, không phải về số.** Tôi gọi các cặp cùng-ccc là *"sửa NFC"*.
 > **Không phải.** `NFC('e\u0301\u0302') = 'é\u0302'`, **không** phải `ế` — sắc và mũ cùng ccc 230
@@ -613,7 +613,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > ⇒ **16 cặp cùng-ccc** là **chính sách so khớp tiếng Việt riêng**: phạm vi **hữu hạn**, **đổi cách so khớp**
 > (`é`+mũ so bằng `ế`), ảnh hưởng **hàm dùng chung** của shadowing. Tên đúng:
 > `vietnameseMatchKey()`, **không** `normalizeNfc()`. **Chưa vào `lib/`**, **chưa test Dart**.
-> 75 ca **không** chứng minh đúng cho toàn bộ Unicode.
+> **76 ca** (8 nhóm chữ Việt hợp lệ) **không** chứng minh đúng cho toàn bộ Unicode.
 >
 > **Đề xuất (chờ owner chốt, không tự quyết):** tô gạch chân theo **`recency`** —
 > `exp(−0,693 × giờ / halfLife)`. Nó **đã tự chuẩn hoá**: so thời gian trôi với **nhịp riêng

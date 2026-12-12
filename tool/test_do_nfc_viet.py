@@ -68,7 +68,34 @@ def main() -> int:
          [f"U+{ord(c):04X}" for c in unicodedata.normalize("NFD", "ệ")],
          ["U+0065", "U+0323", "U+0302"])
 
-    print("6. hợp đồng --check")
+    print("6. CLI: OUTPUT thật phải khớp số, không chỉ hàm")
+    # HUB nghiệm thu a9fe770b: "tránh chỉ test hàm đo" — phải assert cả CLI output.
+    # Đây là lá chắn chống "báo cáo sai im lặng": script chạy exit 0 nhưng in số khác
+    # với số mình viết trong báo cáo (chính lỗi HUB bắt hai lần).
+    r = subprocess.run([sys.executable, str(HERE / "do_nfc_viet.py")],
+                       capture_output=True, text=True)
+    out = r.stdout
+    kiem("CLI exit 0 khi không --check", r.returncode, 0)
+    for nhan, val in [("bảng _nfcPairs", "251 cặp"), ("đầu vào đã quét", "76"),
+                      ("LỆCH NFC THẬT", "14"), ("KHÔNG tương đương chuẩn tắc", "16")]:
+        kiem(f"CLI in '{nhan}' = {val}", f"{nhan}" in out and f": {val}" in out, True)
+    kiem("CLI KHÔNG in số sai '30/75'", "30/75" in out, False)
+    kiem("CLI KHÔNG in số sai 'LOẠI A'", "LOẠI A" in out, False)
+
+    print("7. TÀI LIỆU: không còn chỉ dẫn sống với số cũ")
+    # Không cấm nhắc số cũ trong câu ĐÍNH CHÍNH — chỉ cấm trình bày như số ĐÚNG.
+    nhan_lich_su = ("Bản cũ", "ĐỪNG LÀM", "bị bỏ", "khai sai", "đính chính",
+                    "ĐÍNH CHÍNH", "Sai cả", "SAI", "cũ", "đã bị rút", "không dùng")
+    docs = HERE.parent / "docs"
+    xau: list[str] = []
+    for md in docs.rglob("*.md"):
+        for i, dong in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
+            if any(m in dong for m in ("30 cặp", "75 ca", "LOẠI A", "75 đầu vào")):
+                if not any(k in dong for k in nhan_lich_su):
+                    xau.append(f"{md.relative_to(HERE.parent)}:{i}")
+    kiem("không chỉ dẫn sống dùng số cũ", xau, [])
+
+    print("8. hợp đồng --check")
     r = subprocess.run([sys.executable, str(HERE / "do_nfc_viet.py"), "--check"],
                        capture_output=True, text=True)
     kiem("--check exit 1 khi còn 14 ca lệch", r.returncode, 1)

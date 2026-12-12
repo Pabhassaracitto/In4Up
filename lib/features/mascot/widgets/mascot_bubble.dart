@@ -562,7 +562,6 @@ class _MascotBubbleState extends State<MascotBubble> {
         accessibleNav;
     final canToggleSagittal = widget.showSagittalToggle ||
         _camArticulatoryMode == SaraArticulatoryMode.sagittal;
-    final alignEnd = !stagePref.corner.isLeft;
 
     // Nhân vật nổi trực tiếp không khung hộp; hàng điều khiển giữ nguyên vùng
     // chạm ≥ 48×48 logical px (tự xuống dòng qua Wrap trên màn siêu hẹp thay vì
@@ -573,8 +572,7 @@ class _MascotBubbleState extends State<MascotBubble> {
       constraints: BoxConstraints(maxWidth: maxPanelW),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment:
-            alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // ── Nhân vật 2.5D nổi tự do không khung ────────────────────────
           AnimatedOpacity(

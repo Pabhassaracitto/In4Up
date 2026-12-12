@@ -1,17 +1,15 @@
 // lib/features/mascot/mascot_skin_preference.dart
 //
-// Quản lý bộ sưu tập 6 diện mạo chính thức không khung của linh vật Sara & I4U:
+// Quản lý bộ sưu tập 5 diện mạo chính thức không khung của linh vật Sara & I4U:
 //   1. `originLotusBoy` (MẶC ĐỊNH — nguyên mẫu 03D · Bindu-Mitta):
 //      cậu bé cầu tròn tóc cánh sen xanh ngọc & trắng ngà.
 //   2. `waterLotusBoy` (05 · Āpo-Bindu):
 //      cậu bé cầu tròn tóc cánh sen nước trong suốt phát sáng nhụy vàng.
 //   3. `saraBodhiGirl` (06 · Sara Cô bé Bồ Đề — Đời & Đạo giao thoa):
 //      cô bạn học Pixar ấm áp đeo tai nghe Hi-Fi kem vàng, cài lá Bồ Đề phát sáng.
-//   4. `kalyanaLotusKid` (08 · Kalyāṇa — Tiểu đồng sen hồng ấm áp):
-//      cậu bé da hồng hào Pixar, tóc cánh sen hồng trắng & gương sen vàng.
-//   5. `mittaBodhiBoy` (09A · Mitta — Bạn nam Bồ Đề đeo tai nghe có mic):
+//   4. `mittaBodhiBoy` (09A · Mitta — Bạn nam Bồ Đề đeo tai nghe có mic):
 //      bạn nam hoodie trắng, tai nghe kem vàng CÓ MIC CẦN, lá Bồ Đề vàng.
-//   6. `in4upSignature` (09B · In4Up Không Nền — Biểu tượng đặc trưng In4Up):
+//   5. `in4upSignature` (09B · In4Up Không Nền — Biểu tượng đặc trưng In4Up):
 //      linh vật sứ ngà ấm tách nền trong suốt 100%, búp mũi tên Bồ Đề ngọc–vàng
 //      & tai nghe kính biển sâu.
 //
@@ -28,7 +26,7 @@ import '../../services/storage_service.dart';
 
 const String kMascotSkinPrefKey = 'mascot_skin_v1';
 
-/// Sáu diện mạo chính thức (đều tách nền không khung 100%) của linh vật I4U / Sara.
+/// Năm diện mạo chính thức (đều tách nền không khung 100%) của linh vật I4U / Sara.
 enum MascotSkin {
   /// Nguyên mẫu mặc định (03D · Bindu-Mitta): cậu bé tóc sen xanh ngọc & trắng ngà.
   originLotusBoy,
@@ -38,9 +36,6 @@ enum MascotSkin {
 
   /// Phiên bản Đời & Đạo giao thoa (06): cô bạn học đeo tai nghe cài lá Bồ Đề vàng.
   saraBodhiGirl,
-
-  /// Phiên bản tiểu đồng ấm áp (08): cậu bé da hồng hào tóc cánh sen hồng.
-  kalyanaLotusKid,
 
   /// Phiên bản bạn nam Bồ Đề (09A · Mitta): hoodie trắng, tai nghe có mic cần.
   mittaBodhiBoy,
@@ -54,22 +49,19 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 'origin_lotus_boy',
         MascotSkin.waterLotusBoy => 'water_lotus_boy',
         MascotSkin.saraBodhiGirl => 'sara_bodhi_girl',
-        MascotSkin.kalyanaLotusKid => 'kalyana_lotus_kid',
         MascotSkin.mittaBodhiBoy => 'mitta_bodhi_boy',
         MascotSkin.in4upSignature => 'in4up_signature',
       };
 
   /// Đường dẫn ảnh Retina 512×512 WebP tách nền trong suốt (`assets/icons/`).
   String get assetPath => switch (this) {
-        MascotSkin.originLotusBoy => 'assets/icons/mascot_lotus_boy_origin.webp',
+        MascotSkin.originLotusBoy =>
+          'assets/icons/mascot_lotus_boy_origin.webp',
         MascotSkin.waterLotusBoy => 'assets/icons/mascot_lotus_boy_water.webp',
         MascotSkin.saraBodhiGirl => 'assets/icons/mascot_sara_bodhi_girl.webp',
-        MascotSkin.kalyanaLotusKid =>
-          'assets/icons/mascot_kalyana_lotus_kid.webp',
         MascotSkin.mittaBodhiBoy =>
           'assets/icons/mascot_bodhi_boy_headset.webp',
-        MascotSkin.in4upSignature =>
-          'assets/icons/mascot_in4up_signature.webp',
+        MascotSkin.in4upSignature => 'assets/icons/mascot_in4up_signature.webp',
       };
 
   /// Tên hiển thị gốc tiếng Việt (dịch tự động qua `context.uiText` / pack 8 locale).
@@ -77,7 +69,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 'Cậu bé tóc sen',
         MascotSkin.waterLotusBoy => 'Cậu bé tóc sen nước',
         MascotSkin.saraBodhiGirl => 'Sara Bồ Đề',
-        MascotSkin.kalyanaLotusKid => 'Tiểu đồng sen hồng',
         MascotSkin.mittaBodhiBoy => 'Mitta Bồ Đề',
         MascotSkin.in4upSignature => 'In4Up Không Nền',
       };
@@ -87,7 +78,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 'Mặc định',
         MascotSkin.waterLotusBoy => 'Cậu bé tóc sen nước',
         MascotSkin.saraBodhiGirl => 'Đời & Đạo',
-        MascotSkin.kalyanaLotusKid => 'Sen hồng ấm',
         MascotSkin.mittaBodhiBoy => 'Trò chuyện',
         MascotSkin.in4upSignature => 'Không nền',
       };
@@ -100,8 +90,6 @@ enum MascotSkin {
           'Cánh sen nước trong suốt phát sáng nhụy vàng',
         MascotSkin.saraBodhiGirl =>
           'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng',
-        MascotSkin.kalyanaLotusKid =>
-          'Tiểu đồng hồng hào · tóc cánh sen hồng & gương sen',
         MascotSkin.mittaBodhiBoy =>
           'Bạn nam hoodie trắng · tai nghe có mic cần & lá Bồ Đề vàng',
         MascotSkin.in4upSignature =>
@@ -116,7 +104,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.428,
         MascotSkin.waterLotusBoy => 0.440,
         MascotSkin.saraBodhiGirl => 0.416,
-        MascotSkin.kalyanaLotusKid => 0.399,
         MascotSkin.mittaBodhiBoy => 0.420,
         MascotSkin.in4upSignature => 0.402,
       };
@@ -126,7 +113,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.574,
         MascotSkin.waterLotusBoy => 0.564,
         MascotSkin.saraBodhiGirl => 0.604,
-        MascotSkin.kalyanaLotusKid => 0.601,
         MascotSkin.mittaBodhiBoy => 0.600,
         MascotSkin.in4upSignature => 0.598,
       };
@@ -142,7 +128,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.6795,
         MascotSkin.waterLotusBoy => 0.6289,
         MascotSkin.saraBodhiGirl => 0.7215,
-        MascotSkin.kalyanaLotusKid => 0.7832,
         MascotSkin.mittaBodhiBoy => 0.7560,
         MascotSkin.in4upSignature => 0.7617,
       };
@@ -152,7 +137,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.0190,
         MascotSkin.waterLotusBoy => 0.0145,
         MascotSkin.saraBodhiGirl => 0.0210,
-        MascotSkin.kalyanaLotusKid => 0.0235,
         MascotSkin.mittaBodhiBoy => 0.0137,
         MascotSkin.in4upSignature => 0.0254,
       };
@@ -162,7 +146,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.585,
         MascotSkin.waterLotusBoy => 0.545,
         MascotSkin.saraBodhiGirl => 0.648,
-        MascotSkin.kalyanaLotusKid => 0.710,
         MascotSkin.mittaBodhiBoy => 0.671,
         MascotSkin.in4upSignature => 0.692,
       };
@@ -172,7 +155,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.846,
         MascotSkin.waterLotusBoy => 0.772,
         MascotSkin.saraBodhiGirl => 0.852,
-        MascotSkin.kalyanaLotusKid => 0.902,
         MascotSkin.mittaBodhiBoy => 0.895,
         MascotSkin.in4upSignature => 0.918,
       };
@@ -182,7 +164,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.885,
         MascotSkin.waterLotusBoy => 0.806,
         MascotSkin.saraBodhiGirl => 0.915,
-        MascotSkin.kalyanaLotusKid => 0.955,
         MascotSkin.mittaBodhiBoy => 0.943,
         MascotSkin.in4upSignature => 0.968,
       };
@@ -192,7 +173,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.145,
         MascotSkin.waterLotusBoy => 0.140,
         MascotSkin.saraBodhiGirl => 0.162,
-        MascotSkin.kalyanaLotusKid => 0.166,
         MascotSkin.mittaBodhiBoy => 0.156,
         MascotSkin.in4upSignature => 0.166,
       };
@@ -202,7 +182,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.172,
         MascotSkin.waterLotusBoy => 0.172,
         MascotSkin.saraBodhiGirl => 0.220,
-        MascotSkin.kalyanaLotusKid => 0.215,
         MascotSkin.mittaBodhiBoy => 0.232,
         MascotSkin.in4upSignature => 0.228,
       };
@@ -212,7 +191,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 1.00,
         MascotSkin.waterLotusBoy => 1.00,
         MascotSkin.saraBodhiGirl => 1.16,
-        MascotSkin.kalyanaLotusKid => 1.14,
         MascotSkin.mittaBodhiBoy => 1.14,
         MascotSkin.in4upSignature => 1.14,
       };
@@ -221,7 +199,6 @@ enum MascotSkin {
   bool get isWarmPalette => switch (this) {
         MascotSkin.originLotusBoy || MascotSkin.waterLotusBoy => false,
         MascotSkin.saraBodhiGirl ||
-        MascotSkin.kalyanaLotusKid ||
         MascotSkin.mittaBodhiBoy ||
         MascotSkin.in4upSignature =>
           true,
@@ -232,7 +209,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => const Color(0xFFB5CAD2),
         MascotSkin.waterLotusBoy => const Color(0xFFB6C5CD),
         MascotSkin.saraBodhiGirl => const Color(0xFFF6BA94),
-        MascotSkin.kalyanaLotusKid => const Color(0xFFF2C5AC),
         MascotSkin.mittaBodhiBoy => const Color(0xFFF4A476),
         MascotSkin.in4upSignature => const Color(0xFFECDBC3),
       };
@@ -242,7 +218,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => const Color(0xFF8AA3B0),
         MascotSkin.waterLotusBoy => const Color(0xFF8E9FA9),
         MascotSkin.saraBodhiGirl => const Color(0xFFDF986E),
-        MascotSkin.kalyanaLotusKid => const Color(0xFFDBA488),
         MascotSkin.mittaBodhiBoy => const Color(0xFFD68052),
         MascotSkin.in4upSignature => const Color(0xFFD4BEA4),
       };
@@ -252,7 +227,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => const Color(0xFFF4C95D),
         MascotSkin.waterLotusBoy => const Color(0xFF7DD3FC),
         MascotSkin.saraBodhiGirl => const Color(0xFFF4C95D),
-        MascotSkin.kalyanaLotusKid => const Color(0xFFFDA4AF),
         MascotSkin.mittaBodhiBoy => const Color(0xFFF4C95D),
         MascotSkin.in4upSignature => const Color(0xFF53D6BD),
       };
@@ -265,7 +239,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.355,
         MascotSkin.waterLotusBoy => 0.368,
         MascotSkin.saraBodhiGirl => 0.360,
-        MascotSkin.kalyanaLotusKid => 0.362,
         MascotSkin.mittaBodhiBoy => 0.364,
         MascotSkin.in4upSignature => 0.322,
       };
@@ -278,7 +251,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.526,
         MascotSkin.waterLotusBoy => 0.496,
         MascotSkin.saraBodhiGirl => 0.538,
-        MascotSkin.kalyanaLotusKid => 0.590,
         MascotSkin.mittaBodhiBoy => 0.558,
         MascotSkin.in4upSignature => 0.584,
       };
@@ -288,7 +260,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.168,
         MascotSkin.waterLotusBoy => 0.148,
         MascotSkin.saraBodhiGirl => 0.172,
-        MascotSkin.kalyanaLotusKid => 0.156,
         MascotSkin.mittaBodhiBoy => 0.166,
         MascotSkin.in4upSignature => 0.176,
       };
@@ -298,7 +269,6 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => 0.136,
         MascotSkin.waterLotusBoy => 0.124,
         MascotSkin.saraBodhiGirl => 0.128,
-        MascotSkin.kalyanaLotusKid => 0.124,
         MascotSkin.mittaBodhiBoy => 0.124,
         MascotSkin.in4upSignature => 0.184,
       };
@@ -308,12 +278,11 @@ enum MascotSkin {
         MascotSkin.originLotusBoy => const Color(0xFFAFC4CC),
         MascotSkin.waterLotusBoy => const Color(0xFFADBDC4),
         MascotSkin.saraBodhiGirl => const Color(0xFFF4B28C),
-        MascotSkin.kalyanaLotusKid => const Color(0xFFECB69B),
         MascotSkin.mittaBodhiBoy => const Color(0xFFF09969),
         MascotSkin.in4upSignature => const Color(0xFFEBD9BF),
       };
 
-  /// Giải mã từ chuỗi lưu trữ; mọi giá trị lạ/đã gỡ (`sunny_bodhi_sprout`)/rỗng
+  /// Giải mã từ chuỗi lưu trữ; mọi giá trị lạ/đã gỡ (`sunny_bodhi_sprout`, `kalyana_lotus_kid`)/rỗng
   /// đều rơi an toàn về mặc định `originLotusBoy`.
   static MascotSkin fromId(String? raw) {
     if (raw == null || raw.isEmpty) return MascotSkin.originLotusBoy;

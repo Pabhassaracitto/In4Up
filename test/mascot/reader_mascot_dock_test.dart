@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:in4up/features/mascot/lipsync/services/mascot_lip_sync_settings.dart';
+import 'package:in4up/features/mascot/mascot_bubble_visibility.dart';
+import 'package:in4up/features/mascot/mascot_stage_preference.dart';
+import 'package:in4up/features/mascot/widgets/reader_mascot_dock.dart';
+
+void main() {
+  setUp(() {
+    MascotBubbleVisibility.instance.debugReset(visible: true);
+    MascotStagePreference.instance.debugReset();
+    MascotLipSyncSettings.instance.debugReset(
+      reading: false,
+      chat: true,
+      practice: true,
+      focusMode: false,
+    );
+  });
+
+  Widget host({bool obscured = false, double keyboard = 0, VoidCallback? tap}) {
+    return MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(
+          size: const Size(320, 640),
+          viewInsets: EdgeInsets.only(bottom: keyboard),
+        ),
+        child: Scaffold(
+            body: Stack(children: [
+          ReaderMascotDock(obscured: obscured, onTap: tap),
+        ])),
+      ),
+    );
+  }
+
+  testWidgets('static reader entry remains available with reading lipsync off',
+      (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(host(tap: () => taps++));
+    await tester.pumpAndSettle();
+    final target = find.byKey(const Key('reader-mascot-target'));
+    expect(target, findsOneWidget);
+    expect(tester.getSize(target), const Size(56, 56));
+    expect(find.byType(Image), findsOneWidget);
+    await tester.tap(target);
+    expect(taps, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('selection and keyboard yield space without changing preference',
+      (tester) async {
+    for (final page in [host(obscured: true), host(keyboard: 240)]) {
+      await tester.pumpWidget(page);
+      expect(find.byKey(const Key('reader-mascot-target')), findsNothing);
+      expect(MascotBubbleVisibility.instance.visible, isTrue);
+    }
+    await tester.pumpWidget(host());
+    expect(find.byKey(const Key('reader-mascot-target')), findsOneWidget);
+  });
+
+  testWidgets('global hide and focus mode are honored reactively',
+      (tester) async {
+    await tester.pumpWidget(host());
+    await MascotBubbleVisibility.instance.setVisible(false);
+    await tester.pump();
+    expect(find.byKey(const Key('reader-mascot-target')), findsNothing);
+    await MascotBubbleVisibility.instance.setVisible(true);
+    await tester.pump();
+    expect(find.byKey(const Key('reader-mascot-target')), findsOneWidget);
+    MascotLipSyncSettings.instance.debugReset(
+      reading: true,
+      chat: true,
+      practice: true,
+      focusMode: true,
+    );
+    await tester.pumpWidget(host());
+    expect(find.byKey(const Key('reader-mascot-target')), findsNothing);
+  });
+}

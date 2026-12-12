@@ -93,14 +93,10 @@ void main() {
         expect(skin.jawBottomLockY, lessThanOrEqualTo(1.0), reason: skin.name);
       }
 
-      // Sara & Kalyana có miệng rộng tự nhiên hơn Sen Nước (waterLotusBoy).
+      // Sara có miệng rộng tự nhiên hơn Sen Nước (waterLotusBoy).
       expect(
         MascotSkin.saraBodhiGirl.realMouthWidthRatio,
         greaterThan(MascotSkin.waterLotusBoy.realMouthWidthRatio * 1.35),
-      );
-      expect(
-        MascotSkin.kalyanaLotusKid.realMouthWidthRatio,
-        greaterThan(MascotSkin.waterLotusBoy.realMouthWidthRatio * 1.45),
       );
     });
   });

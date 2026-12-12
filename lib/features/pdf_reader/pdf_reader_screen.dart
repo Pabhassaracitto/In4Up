@@ -25,6 +25,7 @@ import '../mascot/mascot_bubble_visibility.dart';
 import '../mascot/mascot_context_builder.dart';
 import '../mascot/mascot_live_document.dart';
 import '../mascot/widgets/mascot_chat_sheet.dart';
+import '../mascot/widgets/reader_mascot_dock.dart';
 import '../translation/translation_service.dart';
 import '../ocr/ocr_cancel_token.dart';
 import '../../screens/ai_chat/ai_chat_screen.dart';
@@ -839,6 +840,15 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   writingMode: widget.writingMode,
                 ),
               ),
+            ReaderMascotDock(
+              // Selection and translation get priority over the companion.
+              obscured: _controller.hasSelection ||
+                  _controller.pageTranslatePanelVisible || _searchOpen ||
+                  _showWordlistPanel || widget.writingMode,
+              bottom: _showBottomChrome ? 112 : 12,
+              top: _showTopChrome ? 112 : 12,
+              onTap: _openSara,
+            ),
             // Legend marker "từ đã lưu" — chỉ khi BẬT (READ-630-03)
             if (_controller.showRecallMarkers &&
                 _controller.viewMode == PdfViewMode.pdfView)

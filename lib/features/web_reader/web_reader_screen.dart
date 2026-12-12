@@ -31,7 +31,7 @@ import '../../models/vocab_context.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/text_provider.dart';
 import '../../widgets/selection_save_sheet.dart';
-import '../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
+import '../mascot/widgets/reader_mascot_dock.dart';
 import '../web_core/linux_external_browser_screen.dart';
 import 'js/web_reader_js.dart';
 import 'services/web_auth_handoff.dart';
@@ -2088,6 +2088,10 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
                                 ? WebViewWidget(controller: _mobileCtrl!)
                                 : const SizedBox()),
                       ),
+                      ReaderMascotDock(
+                        obscured: widget.writingMode || _showSelectionBar ||
+                            _controller.state != WebReaderState.ready,
+                      ),
                       if (_controller.state == WebReaderState.loading)
                         Center(
                           child: CircularProgressIndicator(
@@ -2208,7 +2212,6 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
             icon: Icon(Icons.unfold_more, color: _controller.followPolicy.autoScroll ? Colors.amber : Colors.grey),
             onPressed: _controller.toggleFollow,
           ),
-          const SaraInlineDockedSlot(),
           Icon(Icons.headphones, color: AppColors.warning, size: 20),
           const SizedBox(width: 9),
           Expanded(

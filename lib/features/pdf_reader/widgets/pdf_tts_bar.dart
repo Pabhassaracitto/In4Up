@@ -21,7 +21,6 @@ import 'package:in4up/core/theme/surface_tone.dart';
 
 import '../../mascot/mascot_bubble_visibility.dart';
 import '../../mascot/lipsync/services/mascot_lip_sync_settings.dart';
-import '../../mascot/lipsync/widgets/sara_lip_sync_stage.dart';
 import '../../ocr/ocr_service.dart';
 import '../pdf_reader_controller.dart';
 import '../services/reader_speed.dart';
@@ -82,7 +81,6 @@ class PdfTtsBar extends StatelessWidget {
             ),
             const SizedBox(width: 10),
           ],
-          const SaraInlineDockedSlot(),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

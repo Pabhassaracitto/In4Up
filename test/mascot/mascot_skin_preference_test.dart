@@ -69,14 +69,15 @@ void main() {
       }
     });
 
-    test('lưu bền & khôi phục chuẩn xác cả 6 diện mạo qua Hive settings',
+    test('lưu bền & khôi phục chuẩn xác cả 5 diện mạo qua Hive settings',
         () async {
-      expect(MascotSkin.values.length, 6);
+      expect(MascotSkin.values.length, 5);
       // Mẫu mầm nắng đã gỡ bỏ: dữ liệu cũ tự động rơi an toàn về mặc định.
       expect(
         MascotSkin.fromId('sunny_bodhi_sprout'),
         MascotSkin.originLotusBoy,
       );
+      expect(MascotSkin.fromId('kalyana_lotus_kid'), MascotSkin.originLotusBoy);
       for (final s in MascotSkin.values) {
         expect(s.hasTransparentCutout, isTrue, reason: s.name);
       }
@@ -162,7 +163,8 @@ void main() {
       final box = await Hive.openBox<dynamic>('settings');
       try {
         final pref = MascotSkinPreference.instance;
-        await StorageService().saveSetting(kMascotSkinPrefKey, 'unknown_skin_99');
+        await StorageService()
+            .saveSetting(kMascotSkinPrefKey, 'unknown_skin_99');
         pref.load();
         expect(pref.skin, MascotSkin.originLotusBoy);
 
@@ -180,7 +182,8 @@ void main() {
     });
   });
 
-  group('MascotAvatar, MascotSkinSelectorCard & SaraLipSyncStage integration', () {
+  group('MascotAvatar, MascotSkinSelectorCard & SaraLipSyncStage integration',
+      () {
     testWidgets(
       'idle và busy-silent không chặn pumpAndSettle; speaking chạy mượt rồi dừng sạch',
       (tester) async {
@@ -290,7 +293,7 @@ void main() {
       },
     );
 
-    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 7 mẫu linh vật',
+    testWidgets('MascotSkinSelectorCard chuyển qua lại cả 5 mẫu linh vật',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -320,9 +323,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(MascotSkinPreference.instance.skin, MascotSkin.saraBodhiGirl);
 
-      await tester.tap(find.byKey(const Key('mascot-skin-kalyana-kid')));
-      await tester.pumpAndSettle();
-      expect(MascotSkinPreference.instance.skin, MascotSkin.kalyanaLotusKid);
+      expect(find.byKey(const Key('mascot-skin-kalyana-kid')), findsNothing);
 
       await tester.tap(find.byKey(const Key('mascot-skin-mitta-bodhi')));
       await tester.pumpAndSettle();

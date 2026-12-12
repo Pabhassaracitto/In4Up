@@ -74,7 +74,7 @@ class MascotPortraitImageCache extends ChangeNotifier {
     if (_images.containsKey(skin) || _streams.containsKey(skin)) return;
     try {
       final provider = AssetImage(
-        skin.assetPath,
+        skin.portraitAssetPath,
         bundle: DefaultAssetBundle.of(context),
       );
       final stream = provider.resolve(createLocalImageConfiguration(context));

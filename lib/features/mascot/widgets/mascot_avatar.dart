@@ -456,16 +456,6 @@ class MascotSkinSelectorCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _SkinOptionTile(
-                      key: const Key('mascot-skin-water'),
-                      skin: MascotSkin.waterLotusBoy,
-                      selected: current == MascotSkin.waterLotusBoy,
-                      avatarSize: 48,
-                      onTap: () => _select(MascotSkin.waterLotusBoy),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _SkinOptionTile(
                       key: const Key('mascot-skin-in4up'),
                       skin: MascotSkin.in4upSignature,
                       selected: current == MascotSkin.in4upSignature,

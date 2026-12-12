@@ -29,6 +29,7 @@ import '../domain/sagittal_oral_geometry.dart';
 import '../domain/sara_expressive_rig.dart';
 import '../domain/viseme_event.dart';
 import 'sara_portrait_mesh.dart';
+import 'sara_tail_motion.dart';
 
 /// Góc nhìn của renderer R0.
 enum SaraArticulatoryMode {
@@ -1921,6 +1922,12 @@ class SaraArticulatoryView extends StatelessWidget {
           Widget headStack = Stack(
             fit: StackFit.expand,
             children: [
+              if (skin.tailAssetPath != null)
+                SaraTailMotion(
+                  key: ValueKey('tail-${skin.id}'),
+                  assetPath: skin.tailAssetPath!,
+                  enabled: !busy && !speaking && !dimmed && size >= 48,
+                ),
               // Giữ widget Image trong cây để AnimatedSwitcher đổi diện mạo mượt
               // và tương thích kiểm thử widget; khi lưới GPU Live2D đang vẽ thì
               // đặt opacity = 0.0 để không vẽ đè bóng cằm tĩnh phía sau!
@@ -1930,7 +1937,7 @@ class SaraArticulatoryView extends StatelessWidget {
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
                   child: Image.asset(
-                    skin.assetPath,
+                    skin.portraitAssetPath,
                     key: ValueKey<String>(skin.id),
                     width: size,
                     height: size,

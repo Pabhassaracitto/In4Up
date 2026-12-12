@@ -1,15 +1,13 @@
 // lib/features/mascot/mascot_skin_preference.dart
 //
-// Quản lý bộ sưu tập 5 diện mạo chính thức không khung của linh vật Sara & I4U:
-//   1. `originLotusBoy` (MẶC ĐỊNH — nguyên mẫu 03D · Bindu-Mitta):
-//      cậu bé cầu tròn tóc cánh sen xanh ngọc & trắng ngà.
-//   2. `waterLotusBoy` (05 · Āpo-Bindu):
-//      cậu bé cầu tròn tóc cánh sen nước trong suốt phát sáng nhụy vàng.
-//   3. `saraBodhiGirl` (06 · Sara Cô bé Bồ Đề — Đời & Đạo giao thoa):
+// Quản lý bộ sưu tập 4 diện mạo chính thức không khung của linh vật Sara & I4U:
+//   1. `originLotusBoy` (MẶC ĐỊNH — Sen ngọc–nước dung hợp):
+//      cánh sen ngọc–nước, thân đài/lá sen.
+//   2. `saraBodhiGirl` (06 · Sara Cô bé Bồ Đề — Đời & Đạo giao thoa):
 //      cô bạn học Pixar ấm áp đeo tai nghe Hi-Fi kem vàng, cài lá Bồ Đề phát sáng.
-//   4. `mittaBodhiBoy` (09A · Mitta — Bạn nam Bồ Đề đeo tai nghe có mic):
+//   3. `mittaBodhiBoy` (09A · Mitta — Bạn nam Bồ Đề đeo tai nghe có mic):
 //      bạn nam hoodie trắng, tai nghe kem vàng CÓ MIC CẦN, lá Bồ Đề vàng.
-//   5. `in4upSignature` (09B · In4Up Không Nền — Biểu tượng đặc trưng In4Up):
+//   4. `in4upSignature` (09B · In4Up Không Nền — Biểu tượng đặc trưng In4Up):
 //      linh vật sứ ngà ấm tách nền trong suốt 100%, búp mũi tên Bồ Đề ngọc–vàng
 //      & tai nghe kính biển sâu.
 //
@@ -26,13 +24,10 @@ import '../../services/storage_service.dart';
 
 const String kMascotSkinPrefKey = 'mascot_skin_v1';
 
-/// Năm diện mạo chính thức (đều tách nền không khung 100%) của linh vật I4U / Sara.
+/// Bốn diện mạo chính thức (đều tách nền không khung 100%) của linh vật I4U / Sara.
 enum MascotSkin {
-  /// Nguyên mẫu mặc định (03D · Bindu-Mitta): cậu bé tóc sen xanh ngọc & trắng ngà.
+  /// Sen ngọc–nước dung hợp với thân đài/lá sen (Owner chọn).
   originLotusBoy,
-
-  /// Phiên bản sen nước (05 · Āpo-Bindu): cậu bé tóc sen nước trong suốt.
-  waterLotusBoy,
 
   /// Phiên bản Đời & Đạo giao thoa (06): cô bạn học đeo tai nghe cài lá Bồ Đề vàng.
   saraBodhiGirl,
@@ -47,7 +42,6 @@ enum MascotSkin {
   /// Mã lưu bền trong Hive `settings`.
   String get id => switch (this) {
         MascotSkin.originLotusBoy => 'origin_lotus_boy',
-        MascotSkin.waterLotusBoy => 'water_lotus_boy',
         MascotSkin.saraBodhiGirl => 'sara_bodhi_girl',
         MascotSkin.mittaBodhiBoy => 'mitta_bodhi_boy',
         MascotSkin.in4upSignature => 'in4up_signature',
@@ -57,17 +51,15 @@ enum MascotSkin {
   String get assetPath => switch (this) {
         MascotSkin.originLotusBoy =>
           'assets/icons/mascot_lotus_boy_origin.webp',
-        MascotSkin.waterLotusBoy => 'assets/icons/mascot_lotus_boy_water.webp',
         MascotSkin.saraBodhiGirl => 'assets/icons/mascot_sara_bodhi_girl.webp',
         MascotSkin.mittaBodhiBoy =>
           'assets/icons/mascot_bodhi_boy_headset.webp',
-        MascotSkin.in4upSignature => 'assets/icons/mascot_in4up_signature.webp',
+        MascotSkin.in4upSignature => 'assets/icons/mascot_in4up_fish.webp',
       };
 
   /// Tên hiển thị gốc tiếng Việt (dịch tự động qua `context.uiText` / pack 8 locale).
   String get titleVi => switch (this) {
         MascotSkin.originLotusBoy => 'Cậu bé tóc sen',
-        MascotSkin.waterLotusBoy => 'Cậu bé tóc sen nước',
         MascotSkin.saraBodhiGirl => 'Sara Bồ Đề',
         MascotSkin.mittaBodhiBoy => 'Mitta Bồ Đề',
         MascotSkin.in4upSignature => 'In4Up Không Nền',
@@ -76,7 +68,6 @@ enum MascotSkin {
   /// Nhãn huy hiệu ngắn gọn trong thẻ chọn diện mạo.
   String get badgeVi => switch (this) {
         MascotSkin.originLotusBoy => 'Mặc định',
-        MascotSkin.waterLotusBoy => 'Cậu bé tóc sen nước',
         MascotSkin.saraBodhiGirl => 'Đời & Đạo',
         MascotSkin.mittaBodhiBoy => 'Trò chuyện',
         MascotSkin.in4upSignature => 'Không nền',
@@ -86,8 +77,6 @@ enum MascotSkin {
   String get subtitleVi => switch (this) {
         MascotSkin.originLotusBoy =>
           'Nguyên mẫu mặc định · cánh sen xanh ngọc & trắng ngà',
-        MascotSkin.waterLotusBoy =>
-          'Cánh sen nước trong suốt phát sáng nhụy vàng',
         MascotSkin.saraBodhiGirl =>
           'Bạn học tai nghe Hi-Fi ấm áp cài lá Bồ Đề vàng',
         MascotSkin.mittaBodhiBoy =>
@@ -101,20 +90,18 @@ enum MascotSkin {
 
   /// Tọa độ X chuẩn hóa (0..1) khóe trong môi trái.
   double get mouthLeftX => switch (this) {
-        MascotSkin.originLotusBoy => 0.428,
-        MascotSkin.waterLotusBoy => 0.440,
-        MascotSkin.saraBodhiGirl => 0.416,
-        MascotSkin.mittaBodhiBoy => 0.420,
-        MascotSkin.in4upSignature => 0.402,
+        MascotSkin.originLotusBoy => 0.4414,
+        MascotSkin.saraBodhiGirl => 0.426,
+        MascotSkin.mittaBodhiBoy => 0.437,
+        MascotSkin.in4upSignature => 0.44375,
       };
 
   /// Tọa độ X chuẩn hóa (0..1) khóe trong môi phải.
   double get mouthRightX => switch (this) {
-        MascotSkin.originLotusBoy => 0.574,
-        MascotSkin.waterLotusBoy => 0.564,
-        MascotSkin.saraBodhiGirl => 0.604,
-        MascotSkin.mittaBodhiBoy => 0.600,
-        MascotSkin.in4upSignature => 0.598,
+        MascotSkin.originLotusBoy => 0.5586,
+        MascotSkin.saraBodhiGirl => 0.58,
+        MascotSkin.mittaBodhiBoy => 0.594,
+        MascotSkin.in4upSignature => 0.55625,
       };
 
   /// Tọa độ X tâm khe miệng chuẩn hóa.
@@ -125,79 +112,71 @@ enum MascotSkin {
 
   /// Tọa độ Y chuẩn hóa (0..1) của tâm khe miệng trên khung 512×512.
   double get mouthCenterY => switch (this) {
-        MascotSkin.originLotusBoy => 0.6795,
-        MascotSkin.waterLotusBoy => 0.6289,
-        MascotSkin.saraBodhiGirl => 0.7215,
-        MascotSkin.mittaBodhiBoy => 0.7560,
-        MascotSkin.in4upSignature => 0.7617,
+        MascotSkin.originLotusBoy => 0.5957,
+        MascotSkin.saraBodhiGirl => 0.584,
+        MascotSkin.mittaBodhiBoy => 0.584,
+        MascotSkin.in4upSignature => 0.596,
       };
 
   /// Độ cong nhếch lên của hai khóe cười so với tâm môi trên ảnh 512×512.
   double get mouthCornerLiftY => switch (this) {
-        MascotSkin.originLotusBoy => 0.0190,
-        MascotSkin.waterLotusBoy => 0.0145,
-        MascotSkin.saraBodhiGirl => 0.0210,
-        MascotSkin.mittaBodhiBoy => 0.0137,
-        MascotSkin.in4upSignature => 0.0254,
+        MascotSkin.originLotusBoy => 0.0156,
+        MascotSkin.saraBodhiGirl => 0.012,
+        MascotSkin.mittaBodhiBoy => 0.019,
+        MascotSkin.in4upSignature => 0.0176,
       };
 
   /// Tọa độ Y khóa chân mũi / gò má trên (lưới không biến dạng phía trên mốc này).
   double get noseLockY => switch (this) {
-        MascotSkin.originLotusBoy => 0.585,
-        MascotSkin.waterLotusBoy => 0.545,
-        MascotSkin.saraBodhiGirl => 0.648,
-        MascotSkin.mittaBodhiBoy => 0.671,
-        MascotSkin.in4upSignature => 0.692,
+        MascotSkin.originLotusBoy => 0.548,
+        MascotSkin.saraBodhiGirl => 0.527,
+        MascotSkin.mittaBodhiBoy => 0.525,
+        MascotSkin.in4upSignature => 0.548,
       };
 
   /// Tọa độ Y đáy cằm 3D thực tế trên ảnh 512×512 (hạ xuống tự nhiên theo jawOpen).
   double get chinBottomY => switch (this) {
-        MascotSkin.originLotusBoy => 0.846,
-        MascotSkin.waterLotusBoy => 0.772,
-        MascotSkin.saraBodhiGirl => 0.852,
-        MascotSkin.mittaBodhiBoy => 0.895,
-        MascotSkin.in4upSignature => 0.918,
+        MascotSkin.originLotusBoy => 0.72,
+        MascotSkin.saraBodhiGirl => 0.684,
+        MascotSkin.mittaBodhiBoy => 0.686,
+        MascotSkin.in4upSignature => 0.696,
       };
 
   /// Biên dưới khóa lưới dưới cằm.
   double get jawBottomLockY => switch (this) {
-        MascotSkin.originLotusBoy => 0.885,
-        MascotSkin.waterLotusBoy => 0.806,
-        MascotSkin.saraBodhiGirl => 0.915,
-        MascotSkin.mittaBodhiBoy => 0.943,
-        MascotSkin.in4upSignature => 0.968,
+        MascotSkin.originLotusBoy => 0.765,
+        MascotSkin.saraBodhiGirl => 0.728,
+        MascotSkin.mittaBodhiBoy => 0.735,
+        MascotSkin.in4upSignature => 0.75,
       };
 
   /// Bán kính ngang vùng cằm chịu ảnh hưởng khi hạ hàm (tắt về 0 trước tóc/tai nghe).
   double get jawCheekRx => switch (this) {
-        MascotSkin.originLotusBoy => 0.145,
-        MascotSkin.waterLotusBoy => 0.140,
+        MascotSkin.originLotusBoy => 0.175,
         MascotSkin.saraBodhiGirl => 0.162,
         MascotSkin.mittaBodhiBoy => 0.156,
-        MascotSkin.in4upSignature => 0.166,
+        MascotSkin.in4upSignature => 0.15,
       };
 
   /// Bề rộng miếng vá mờ chuẩn hóa (fallback khi ảnh chưa giải mã xong).
   double get patchWidthRatio => switch (this) {
-        MascotSkin.originLotusBoy => 0.172,
-        MascotSkin.waterLotusBoy => 0.172,
-        MascotSkin.saraBodhiGirl => 0.220,
-        MascotSkin.mittaBodhiBoy => 0.232,
-        MascotSkin.in4upSignature => 0.228,
+        MascotSkin.originLotusBoy => 0.18,
+        MascotSkin.saraBodhiGirl => 0.19,
+        MascotSkin.mittaBodhiBoy => 0.195,
+        MascotSkin.in4upSignature => 0.175,
       };
 
   /// Hệ số co giãn bề ngang khoang miệng 7 kênh theo tỷ lệ khuôn mặt từng mẫu.
   double get mouthWidthScale => switch (this) {
-        MascotSkin.originLotusBoy => 1.00,
-        MascotSkin.waterLotusBoy => 1.00,
-        MascotSkin.saraBodhiGirl => 1.16,
-        MascotSkin.mittaBodhiBoy => 1.14,
-        MascotSkin.in4upSignature => 1.14,
+        MascotSkin.originLotusBoy => 1.0,
+        MascotSkin.saraBodhiGirl => 1.12,
+        MascotSkin.mittaBodhiBoy => 1.12,
+        MascotSkin.in4upSignature => 1.0,
       };
 
   /// Phối màu da ấm (Pixar/hồng đào) hay sứ xanh ngọc tĩnh tại.
   bool get isWarmPalette => switch (this) {
-        MascotSkin.originLotusBoy || MascotSkin.waterLotusBoy => false,
+        MascotSkin.originLotusBoy => false,
         MascotSkin.saraBodhiGirl ||
         MascotSkin.mittaBodhiBoy ||
         MascotSkin.in4upSignature =>
@@ -206,8 +185,7 @@ enum MascotSkin {
 
   /// Màu da phía trên miệng / bầu mí trên sáng.
   Color get skinBridgeTop => switch (this) {
-        MascotSkin.originLotusBoy => const Color(0xFFB5CAD2),
-        MascotSkin.waterLotusBoy => const Color(0xFFB6C5CD),
+        MascotSkin.originLotusBoy => const Color(0xFFF6EEEA),
         MascotSkin.saraBodhiGirl => const Color(0xFFF6BA94),
         MascotSkin.mittaBodhiBoy => const Color(0xFFF4A476),
         MascotSkin.in4upSignature => const Color(0xFFECDBC3),
@@ -215,8 +193,7 @@ enum MascotSkin {
 
   /// Màu da phía dưới miệng / viền hốc mắt trầm nhẹ 3D.
   Color get skinBridgeBottom => switch (this) {
-        MascotSkin.originLotusBoy => const Color(0xFF8AA3B0),
-        MascotSkin.waterLotusBoy => const Color(0xFF8E9FA9),
+        MascotSkin.originLotusBoy => const Color(0xFFD6CEC7),
         MascotSkin.saraBodhiGirl => const Color(0xFFDF986E),
         MascotSkin.mittaBodhiBoy => const Color(0xFFD68052),
         MascotSkin.in4upSignature => const Color(0xFFD4BEA4),
@@ -225,7 +202,6 @@ enum MascotSkin {
   /// Sắc điểm nhấn đặc trưng của từng diện mạo.
   Color get idleBorderColor => switch (this) {
         MascotSkin.originLotusBoy => const Color(0xFFF4C95D),
-        MascotSkin.waterLotusBoy => const Color(0xFF7DD3FC),
         MascotSkin.saraBodhiGirl => const Color(0xFFF4C95D),
         MascotSkin.mittaBodhiBoy => const Color(0xFFF4C95D),
         MascotSkin.in4upSignature => const Color(0xFF53D6BD),
@@ -236,11 +212,10 @@ enum MascotSkin {
 
   /// Tọa độ X tâm mắt trái chuẩn hóa (đã hiệu chuẩn trực tiếp theo tròng mắt thật).
   double get eyeLeftCx => switch (this) {
-        MascotSkin.originLotusBoy => 0.355,
-        MascotSkin.waterLotusBoy => 0.368,
-        MascotSkin.saraBodhiGirl => 0.360,
-        MascotSkin.mittaBodhiBoy => 0.364,
-        MascotSkin.in4upSignature => 0.322,
+        MascotSkin.originLotusBoy => 0.394,
+        MascotSkin.saraBodhiGirl => 0.405,
+        MascotSkin.mittaBodhiBoy => 0.414,
+        MascotSkin.in4upSignature => 0.4,
       };
 
   /// Tọa độ X tâm mắt phải chuẩn hóa.
@@ -248,43 +223,51 @@ enum MascotSkin {
 
   /// Tọa độ Y tâm hốc mắt chuẩn hóa (nằm dưới chân mày để khi chớp không chạm mày).
   double get eyeCenterY => switch (this) {
-        MascotSkin.originLotusBoy => 0.526,
-        MascotSkin.waterLotusBoy => 0.496,
-        MascotSkin.saraBodhiGirl => 0.538,
-        MascotSkin.mittaBodhiBoy => 0.558,
-        MascotSkin.in4upSignature => 0.584,
+        MascotSkin.originLotusBoy => 0.479,
+        MascotSkin.saraBodhiGirl => 0.439,
+        MascotSkin.mittaBodhiBoy => 0.439,
+        MascotSkin.in4upSignature => 0.489,
       };
 
   /// Bề rộng chuẩn hóa của mỗi hốc mắt.
   double get eyeWidthRatio => switch (this) {
-        MascotSkin.originLotusBoy => 0.168,
-        MascotSkin.waterLotusBoy => 0.148,
-        MascotSkin.saraBodhiGirl => 0.172,
-        MascotSkin.mittaBodhiBoy => 0.166,
-        MascotSkin.in4upSignature => 0.176,
+        MascotSkin.originLotusBoy => 0.135,
+        MascotSkin.saraBodhiGirl => 0.125,
+        MascotSkin.mittaBodhiBoy => 0.12,
+        MascotSkin.in4upSignature => 0.14,
       };
 
   /// Chiều cao chuẩn hóa của mỗi hốc mắt.
   double get eyeHeightRatio => switch (this) {
-        MascotSkin.originLotusBoy => 0.136,
-        MascotSkin.waterLotusBoy => 0.124,
-        MascotSkin.saraBodhiGirl => 0.128,
-        MascotSkin.mittaBodhiBoy => 0.124,
-        MascotSkin.in4upSignature => 0.184,
+        MascotSkin.originLotusBoy => 0.12,
+        MascotSkin.saraBodhiGirl => 0.1,
+        MascotSkin.mittaBodhiBoy => 0.1,
+        MascotSkin.in4upSignature => 0.14,
       };
 
   /// Màu da mí mắt chuẩn lấy mẫu từ sống mũi / bầu mắt thực tế từng nhân vật.
   Color get eyelidColor => switch (this) {
-        MascotSkin.originLotusBoy => const Color(0xFFAFC4CC),
-        MascotSkin.waterLotusBoy => const Color(0xFFADBDC4),
+        MascotSkin.originLotusBoy => const Color(0xFFE6DED7),
         MascotSkin.saraBodhiGirl => const Color(0xFFF4B28C),
         MascotSkin.mittaBodhiBoy => const Color(0xFFF09969),
         MascotSkin.in4upSignature => const Color(0xFFEBD9BF),
       };
 
+  /// Full static portrait remains useful in thumbnails / reading-visual OFF.
+  /// The animated renderer uses a separate body UV texture for the fish.
+  String get portraitAssetPath => this == MascotSkin.in4upSignature
+      ? 'assets/icons/mascot_in4up_fish_body.webp'
+      : assetPath;
+
+  String? get tailAssetPath => this == MascotSkin.in4upSignature
+      ? 'assets/icons/mascot_in4up_fish_tail.webp'
+      : null;
+
   /// Giải mã từ chuỗi lưu trữ; mọi giá trị lạ/đã gỡ (`sunny_bodhi_sprout`, `kalyana_lotus_kid`)/rỗng
   /// đều rơi an toàn về mặc định `originLotusBoy`.
   static MascotSkin fromId(String? raw) {
+    // Both old blue-lotus IDs intentionally resolve to the fused portrait.
+    if (raw == 'water_lotus_boy') return MascotSkin.originLotusBoy;
     if (raw == null || raw.isEmpty) return MascotSkin.originLotusBoy;
     for (final candidate in MascotSkin.values) {
       if (candidate.id == raw) return candidate;
@@ -342,10 +325,10 @@ class MascotSkinPreference extends ChangeNotifier {
     }
   }
 
-  /// Đổi nhanh giữa cậu bé tóc sen gốc và cậu bé tóc sen nước (tương thích ngược).
+  /// Đổi nhanh giữa Sen dung hợp và Mitta (không khôi phục mẫu Sen Nước cũ).
   Future<void> toggleSkin() => setSkin(
         _skin == MascotSkin.originLotusBoy
-            ? MascotSkin.waterLotusBoy
+            ? MascotSkin.mittaBodhiBoy
             : MascotSkin.originLotusBoy,
       );
 

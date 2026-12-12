@@ -77,7 +77,8 @@ void main() {
   });
 
   group('MascotSkin — chuẩn giải phẫu khuôn mặt 512×512 (ADR-0093)', () {
-    test('cả 5 diện mạo có mốc miệng – mũi – cằm nhất quán và đúng thứ tự sinh học',
+    test(
+        'cả 5 diện mạo có mốc miệng – mũi – cằm nhất quán và đúng thứ tự sinh học',
         () {
       for (final skin in MascotSkin.values) {
         expect(skin.mouthLeftX, greaterThan(0.35), reason: skin.name);
@@ -93,18 +94,18 @@ void main() {
         expect(skin.jawBottomLockY, lessThanOrEqualTo(1.0), reason: skin.name);
       }
 
-      // Sara có miệng rộng tự nhiên hơn Sen Nước (waterLotusBoy).
-      expect(
-        MascotSkin.saraBodhiGirl.realMouthWidthRatio,
-        greaterThan(MascotSkin.waterLotusBoy.realMouthWidthRatio * 1.35),
-      );
+      // New complete-bust portraits share a calibrated seam near y=.59.
+      for (final skin in MascotSkin.values) {
+        expect(skin.mouthCenterY, inInclusiveRange(.57, .61));
+      }
     });
   });
 
   group('SaraPortraitMeshGeometry — lưới tách rãnh miệng 2.5D kiểu Live2D', () {
     const canvasSize = Size(288, 288);
 
-    test('trạng thái nghỉ (sil) khép khít 0.0 px và đúng bề rộng miệng thật cho cả 5 skin',
+    test(
+        'trạng thái nghỉ (sil) khép khít 0.0 px và đúng bề rộng miệng thật cho cả 5 skin',
         () {
       for (final skin in MascotSkin.values) {
         final mesh = SaraPortraitMeshGeometry.build(
@@ -133,7 +134,8 @@ void main() {
       }
     });
 
-    test('nguyên âm mở (aa), chu môi (ou), bè môi (e) và mím môi (pp) biến dạng chuẩn sinh học',
+    test(
+        'nguyên âm mở (aa), chu môi (ou), bè môi (e) và mím môi (pp) biến dạng chuẩn sinh học',
         () {
       for (final skin in MascotSkin.values) {
         final rest = SaraPortraitMeshGeometry.build(
@@ -179,8 +181,10 @@ void main() {
           reason: '${skin.name} aa phải mở tương xứng bề rộng miệng thật',
         );
         final mid = rest.upperLipPoints.length ~/ 2;
-        final upperLift = rest.upperLipPoints[mid].dy - openAa.upperLipPoints[mid].dy;
-        final lowerDrop = openAa.lowerLipPoints[mid].dy - rest.lowerLipPoints[mid].dy;
+        final upperLift =
+            rest.upperLipPoints[mid].dy - openAa.upperLipPoints[mid].dy;
+        final lowerDrop =
+            openAa.lowerLipPoints[mid].dy - rest.lowerLipPoints[mid].dy;
         expect(upperLift, greaterThan(0.0), reason: skin.name);
         expect(lowerDrop, greaterThan(upperLift * 2.5),
             reason: '${skin.name} hàm dưới phải gánh phần lớn độ mở sinh học');
@@ -215,7 +219,8 @@ void main() {
         // vẫn nằm dưới hốc mắt an toàn.
         expect(
           roundOu.upperLipPoints.first.dy,
-          greaterThan(canvasSize.height * (skin.eyeCenterY + skin.eyeHeightRatio * 0.50)),
+          greaterThan(canvasSize.height *
+              (skin.eyeCenterY + skin.eyeHeightRatio * 0.50)),
           reason: '${skin.name} ou không được xâm phạm tròng mắt',
         );
         expect(
@@ -241,7 +246,8 @@ void main() {
         expect(
           biteFf.apertureHeight,
           greaterThan(rest.mouthWidthPx * 0.04),
-          reason: '${skin.name} ff phải mở khe hẹp cho rìa răng trên chạm môi dưới',
+          reason:
+              '${skin.name} ff phải mở khe hẹp cho rìa răng trên chạm môi dưới',
         );
         expect(
           biteFf.apertureHeight,
@@ -277,7 +283,8 @@ void main() {
   });
 
   group('coarticulateTimelineRig & smoothArticulatoryRigDt (ADR-0093)', () {
-    test('nội suy Hermite C^1 liền mạch qua ranh giới âm vị, giữ nguyên đỉnh nguyên âm & phụ âm mím',
+    test(
+        'nội suy Hermite C^1 liền mạch qua ranh giới âm vị, giữ nguyên đỉnh nguyên âm & phụ âm mím',
         () {
       const timeline = VisemeTimeline(
         locale: 'vi',
@@ -315,7 +322,8 @@ void main() {
       expect(midOu.lipRound, greaterThan(0.85));
     });
 
-    test('cổng năng lượng âm học .wav tự khép hàm ở quãng lặng và nhấn mở khi giọng vang',
+    test(
+        'cổng năng lượng âm học .wav tự khép hàm ở quãng lặng và nhấn mở khi giọng vang',
         () {
       const timeline = VisemeTimeline(
         locale: 'en-US',
@@ -341,7 +349,8 @@ void main() {
       expect(stressedWindow.jawOpen, greaterThan(0.85));
     });
 
-    test('smoothArticulatoryRigDt bất biến tốc độ giữa 60 FPS (16 ms) và 120 FPS (2 × 8 ms)',
+    test(
+        'smoothArticulatoryRigDt bất biến tốc độ giữa 60 FPS (16 ms) và 120 FPS (2 × 8 ms)',
         () {
       final target = rigForViseme(VisemeId.aa);
       final oneStep16 =
@@ -354,7 +363,8 @@ void main() {
       expect(twoSteps8.lipSpread, closeTo(oneStep16.lipSpread, 0.005));
     });
 
-    test('TtsLipSyncCoordinator trích xuất phong bì RMS 20 ms từ file .wav thật',
+    test(
+        'TtsLipSyncCoordinator trích xuất phong bì RMS 20 ms từ file .wav thật',
         () async {
       final tmpDir = Directory.systemTemp.createTempSync('sara_wav_env_');
       addTearDown(() {
@@ -391,7 +401,8 @@ void main() {
     });
   });
 
-  group('SaraArticulatoryView — GPU Mesh + ẩn bóng cằm tĩnh + tương thích cây widget',
+  group(
+      'SaraArticulatoryView — GPU Mesh + ẩn bóng cằm tĩnh + tương thích cây widget',
       () {
     testWidgets(
         'vẽ không lỗi qua cả 5 diện mạo và 15 viseme với ui.Image thật; ẩn Image tĩnh khi lưới GPU đang nói',

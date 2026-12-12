@@ -13,8 +13,10 @@ for name in ['sara-complete-bust','unified-jade-water-lotus','in4up-fish-tail','
  source = 'revision-mitta-bust' if name=='mitta-bust-source' else f'revision-{name}'
  if name=='unified-jade-water-lotus':
   # Owner reverted the added leaf body: preserve the original selected RGBA
-  # master verbatim apart from resizing; never re-key its porcelain face.
+  # master without a new color key. Make near-opaque face pixels opaque
+  # before resizing; retain the translucent outline and water petals.
   rgba=Image.open(root/f'brand/chatbot-concepts/{source}.png').convert('RGBA')
+  rgba.putalpha(rgba.getchannel('A').point(lambda a: 255 if a >= 245 else a))
   rgba.resize((512,512),Image.Resampling.LANCZOS).save(root/f'brand/chatbot-concepts/production-{name}.png')
   continue
  im=Image.open(root/f'brand/chatbot-concepts/{source}.png').convert('RGB')

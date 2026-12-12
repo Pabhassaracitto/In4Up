@@ -65,9 +65,11 @@ layering and touch/keyboard interactions. Do not infer those from widget tests.
 
 ## Owner revision: restored lotus, comparison and articulation preview
 
-- The restored lotus is a direct RGBA resize of
+- The restored lotus is an RGBA resize of
   `brand/chatbot-concepts/revision-unified-jade-water-lotus.png`, not a new
-  generation or background key. Its larger head has its own remeasured UVs.
+  generation or background key. Near-opaque alpha (≥245) is normalized to
+  255 before resizing so the face stays opaque, while the outline remains soft.
+  Its larger head has its own remeasured UVs.
   `scripts/mascot/prepare_selected_portraits.py` now preserves that selection.
 - Both preview pages show explicit **BẢN CŨ / BẢN MỚI** In4Up references.
   The old reference is comparison-only, never a restored runtime preference.

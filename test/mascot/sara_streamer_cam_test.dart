@@ -14,6 +14,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/core/language/app_ui_translations.dart';
 import 'package:in4up/features/mascot/lipsync/lipsync.dart';
@@ -213,6 +215,353 @@ void main() {
       await tester.pumpAndSettle();
       expect(MascotStagePreference.instance.corner, MascotCamCorner.topLeft);
     });
+
+    testWidgets(
+        'ẩn nút mặt cắt dọc trên màn thường (showSagittalToggle: false), dịu nền sau 8s nghỉ mà KHÔNG khóa hay làm mất nút',
+        (tester) async {
+      final coord = TtsLipSyncCoordinator();
+      addTearDown(coord.dispose);
+
+      await MascotStagePreference.instance.setMode(MascotCamMode.streamerM);
+      var chatTapped = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                MascotStreamerDock(
+                  child: MascotBubble(
+                    onTap: () => chatTapped++,
+                    coordinator: coord,
+                    showSagittalToggle: false,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Màn thường không hiện nút X-Ray dọc nhưng vẫn có đủ các nút điều khiển ≥ 48×48.
+      expect(find.byKey(const Key('mascot-cam-xray-btn')), findsNothing);
+      expect(find.byKey(const Key('mascot-cam-ghost-btn')), findsOneWidget);
+
+      // Trước mốc 8s (vd 4s): thanh điều khiển vẫn sáng rõ 100% để người dùng thong thả thao tác.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      var hudOpacity = tester.widget<AnimatedOpacity>(
+        find.byKey(const Key('mascot-cam-hud-opacity')),
+      );
+      expect(hudOpacity.opacity, closeTo(1.0, 1e-5));
+
+      // Sau >8s không chạm và không có focus: chỉ dịu xuống kHudCalmOpacity (0.42),
+      // TUYỆT ĐỐI không bật IgnorePointer khóa cảm ứng và không ẩn về 0.0.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 350));
+      hudOpacity = tester.widget<AnimatedOpacity>(
+        find.byKey(const Key('mascot-cam-hud-opacity')),
+      );
+      expect(hudOpacity.opacity, closeTo(MascotBubble.kHudCalmOpacity, 1e-5));
+      expect(
+        find.ancestor(
+          of: find.byKey(const Key('mascot-cam-ghost-btn')),
+          matching: find.byWidgetPredicate(
+            (w) => w is IgnorePointer && w.ignoring,
+          ),
+        ),
+        findsNothing,
+      );
+
+      // Ngay cả khi đang ở trạng thái dịu nền, bấm nút HUD ăn ngay ở nhịp đầu tiên
+      // và đồng thời đánh thức thanh công cụ sáng 1.0 trở lại.
+      await tester.tap(find.byKey(const Key('mascot-cam-ghost-btn')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(MascotStagePreference.instance.ghostPeek, isTrue);
+      hudOpacity = tester.widget<AnimatedOpacity>(
+        find.byKey(const Key('mascot-cam-hud-opacity')),
+      );
+      expect(hudOpacity.opacity, closeTo(1.0, 1e-5));
+
+      // Bấm vào nhân vật mở hội thoại ngay mà không nuốt nhịp chạm đầu.
+      await tester.tap(find.byKey(const Key('mascot-cam-avatar-btn')));
+      await tester.pump();
+      expect(chatTapped, 1);
+    });
+
+    testWidgets(
+      'đảm bảo hit target ≥ 48×48 logical px, Semantics screen reader và điều hướng bàn phím Tab/Enter/Space giữ thanh công cụ không tự mờ',
+      (tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          final coord = TtsLipSyncCoordinator();
+          addTearDown(coord.dispose);
+
+        var chatTapped = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  MascotStreamerDock(
+                    child: MascotBubble(
+                      onTap: () => chatTapped++,
+                      coordinator: coord,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 1. Ở chế độ bong bóng nhỏ (orb): cả avatar và nút phóng đều ≥ 48×48 và không chồng lấn.
+        final orbAvatarSize =
+            tester.getSize(find.byKey(const Key('mascot-orb-avatar-btn')));
+        final orbExpandSize =
+            tester.getSize(find.byKey(const Key('mascot-orb-expand-btn')));
+        expect(orbAvatarSize.width, greaterThanOrEqualTo(48.0));
+        expect(orbAvatarSize.height, greaterThanOrEqualTo(48.0));
+        expect(orbExpandSize.width, greaterThanOrEqualTo(48.0));
+        expect(orbExpandSize.height, greaterThanOrEqualTo(48.0));
+        final orbAvatarRect =
+            tester.getRect(find.byKey(const Key('mascot-orb-avatar-btn')));
+        final orbExpandRect =
+            tester.getRect(find.byKey(const Key('mascot-orb-expand-btn')));
+        expect(
+          orbAvatarRect.deflate(0.5).overlaps(orbExpandRect.deflate(0.5)),
+          isFalse,
+        );
+
+        // Kích hoạt nút phóng bằng hành động Semantics (mô phỏng VoiceOver / TalkBack).
+        final expandSemId = tester
+            .getSemantics(find.byKey(const Key('mascot-orb-expand-btn')))
+            .id;
+        tester.binding.pipelineOwner.semanticsOwner!
+            .performAction(expandSemId, SemanticsAction.tap);
+        await tester.pumpAndSettle();
+        expect(MascotStagePreference.instance.mode, MascotCamMode.streamerM);
+
+        // 2. Ở chế độ Streamer M: đo kích thước vùng chạm ≥ 48×48 cho cả avatar & 4 nút HUD.
+        const hudKeys = <Key>[
+          Key('mascot-cam-xray-btn'),
+          Key('mascot-cam-ghost-btn'),
+          Key('mascot-cam-size-btn'),
+          Key('mascot-cam-collapse-btn'),
+        ];
+        final camAvatarSize =
+            tester.getSize(find.byKey(const Key('mascot-cam-avatar-btn')));
+        expect(camAvatarSize.width, greaterThanOrEqualTo(48.0));
+        expect(camAvatarSize.height, greaterThanOrEqualTo(48.0));
+
+        final hudRects = <Rect>[];
+        for (final key in hudKeys) {
+          final finder = find.byKey(key);
+          final sz = tester.getSize(finder);
+          expect(sz.width, greaterThanOrEqualTo(48.0), reason: '$key width');
+          expect(sz.height, greaterThanOrEqualTo(48.0), reason: '$key height');
+
+          final sem = tester.widget<Semantics>(finder);
+          expect(sem.properties.button, isTrue, reason: '$key isButton');
+          expect(sem.properties.enabled, isTrue, reason: '$key isEnabled');
+          expect(sem.properties.focusable, isTrue, reason: '$key isFocusable');
+          expect(sem.properties.label, isNotNull, reason: '$key label');
+          expect(sem.properties.label!.trim(), isNotEmpty, reason: '$key label');
+          expect(sem.properties.onTap, isNotNull, reason: '$key semantics tap');
+
+          final rect = tester.getRect(finder);
+          for (final prev in hudRects) {
+            expect(
+              rect.deflate(0.5).overlaps(prev.deflate(0.5)),
+              isFalse,
+              reason: '$key không được chồng lấn nút kế bên',
+            );
+          }
+          hudRects.add(rect);
+        }
+
+        // Trạng thái toggled của Semantics phản ánh đúng trạng thái bật/tắt.
+        expect(
+          tester
+              .widget<Semantics>(find.byKey(const Key('mascot-cam-xray-btn')))
+              .properties
+              .toggled,
+          isFalse,
+        );
+        expect(
+          tester
+              .widget<Semantics>(find.byKey(const Key('mascot-cam-ghost-btn')))
+              .properties
+              .toggled,
+          isFalse,
+        );
+
+        // 3. Điều hướng bàn phím thuần túy: Tab qua avatar -> X-Ray -> Ghost Peek,
+        //    bấm Enter / Space kích hoạt công cụ và giữ thanh công cụ sáng 1.0 suốt >12s.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab); // mascot-cam-avatar-btn
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(chatTapped, 1);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab); // mascot-cam-xray-btn
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<Semantics>(find.byKey(const Key('mascot-cam-xray-btn')))
+              .properties
+              .toggled,
+          isTrue,
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab); // mascot-cam-ghost-btn
+        await tester.pump();
+        expect(
+          tester
+              .widget<Semantics>(find.byKey(const Key('mascot-cam-ghost-btn')))
+              .properties
+              .focused,
+          isTrue,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(MascotStagePreference.instance.ghostPeek, isTrue);
+        expect(
+          tester
+              .widget<Semantics>(find.byKey(const Key('mascot-cam-ghost-btn')))
+              .properties
+              .toggled,
+          isTrue,
+        );
+
+        // Đang giữ focus bàn phím trên HUD: dù trôi qua 12 giây (> 8s timeout),
+        // thanh công cụ vẫn sáng 1.0 và bấm Space vẫn điều khiển được ngay.
+        await tester.pump(const Duration(seconds: 12));
+        await tester.pump(const Duration(milliseconds: 350));
+        final focusedOpacity = tester.widget<AnimatedOpacity>(
+          find.byKey(const Key('mascot-cam-hud-opacity')),
+        );
+        expect(focusedOpacity.opacity, closeTo(1.0, 1e-5));
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(MascotStagePreference.instance.ghostPeek, isFalse);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'màn hẹp 320px + chữ phóng 200% + accessibleNavigation & màn siêu hẹp 220px không tràn khung và vẫn giữ vùng chạm ≥ 48×48',
+      (tester) async {
+        final coord = TtsLipSyncCoordinator();
+        final posCtrl = StreamController<Duration>.broadcast();
+        addTearDown(() async {
+          coord.dispose();
+          await posCtrl.close();
+        });
+
+        await MascotStagePreference.instance.setMode(MascotCamMode.streamerM);
+
+        // 1. Màn hẹp 320×568 + cỡ chữ 200% + accessibleNavigation=true khi đang LIVE.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 568),
+                textScaler: TextScaler.linear(2.0),
+                accessibleNavigation: true,
+              ),
+              child: Scaffold(
+                body: Stack(
+                  children: [
+                    MascotStreamerDock(
+                      child: MascotBubble(
+                        onTap: () {},
+                        coordinator: coord,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await coord.startMediaUtterance(
+          text: 'Internationalization pronunciation',
+          language: 'en-US',
+          epoch: 1,
+          isEpochValid: () => true,
+          positionStream: posCtrl.stream,
+        );
+        posCtrl.add(const Duration(milliseconds: 60));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+
+        for (final key in const <Key>[
+          Key('mascot-cam-xray-btn'),
+          Key('mascot-cam-ghost-btn'),
+          Key('mascot-cam-size-btn'),
+          Key('mascot-cam-collapse-btn'),
+        ]) {
+          final sz = tester.getSize(find.byKey(key));
+          expect(sz.width, greaterThanOrEqualTo(48.0), reason: '320px $key w');
+          expect(sz.height, greaterThanOrEqualTo(48.0), reason: '320px $key h');
+        }
+
+        // Khi dừng nói và qua >12s với accessibleNavigation=true, thanh nút vẫn sáng 1.0.
+        coord.onStopped();
+        await tester.pump(const Duration(seconds: 12));
+        await tester.pump(const Duration(milliseconds: 350));
+        final a11yOpacity = tester.widget<AnimatedOpacity>(
+          find.byKey(const Key('mascot-cam-hud-opacity')),
+        );
+        expect(a11yOpacity.opacity, closeTo(1.0, 1e-5));
+        expect(tester.takeException(), isNull);
+
+        // 2. Màn chia đôi siêu hẹp 220×568: Wrap tự xuống dòng 2×2 thay vì thu nhỏ nút.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(220, 568),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: Scaffold(
+                body: Stack(
+                  children: [
+                    MascotStreamerDock(
+                      child: MascotBubble(
+                        onTap: () {},
+                        coordinator: coord,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        for (final key in const <Key>[
+          Key('mascot-cam-xray-btn'),
+          Key('mascot-cam-ghost-btn'),
+          Key('mascot-cam-size-btn'),
+          Key('mascot-cam-collapse-btn'),
+        ]) {
+          final sz = tester.getSize(find.byKey(key));
+          expect(sz.width, greaterThanOrEqualTo(48.0), reason: '220px $key w');
+          expect(sz.height, greaterThanOrEqualTo(48.0), reason: '220px $key h');
+        }
+      },
+    );
   });
 
   group('showSaraLiveStageSheet & MascotStreamerCamConfigCard', () {

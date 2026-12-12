@@ -26,7 +26,7 @@ import '../lipsync/widgets/phoneme_scrubber.dart';
 import '../lipsync/widgets/sara_articulatory_painter.dart';
 import '../mascot_skin_preference.dart';
 import '../mascot_stage_preference.dart';
-import 'mascot_avatar.dart';
+import '../lipsync/widgets/sara_articulatory_motion.dart';
 
 /// Mở bảng Sân khấu Cận cảnh Sara (HD 200 dp + X-Ray lưỡi–răng + Đọc chậm).
 Future<void> showSaraLiveStageSheet(
@@ -65,6 +65,7 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
   bool _showXRay = true;
   bool _previewLooping = false;
   int? _manualScrubIndex;
+  double _previewSpeed = 1.0;
   int _speakGen = 0;
   double? _borrowedPrevSpeed;
 
@@ -126,6 +127,7 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
     setState(() {
       _manualScrubIndex = null;
       _previewLooping = false;
+      _previewSpeed = speed;
     });
     final tts = TtsService();
     _restoreBorrowedSpeed(tts);
@@ -174,7 +176,8 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
         (phonemes.isEmpty ? 0 : _activeIndexFromCoord(phonemes));
     PhonemeViseme? activePhoneme;
     if (_manualScrubIndex != null && phonemes.isNotEmpty) {
-      activePhoneme = phonemes[_manualScrubIndex!.clamp(0, phonemes.length - 1)];
+      activePhoneme =
+          phonemes[_manualScrubIndex!.clamp(0, phonemes.length - 1)];
     } else if (isLiveHold) {
       final exact = _coord.currentPhonemeIndex;
       final coordList = _coord.phonemes;
@@ -187,8 +190,8 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
         : (isLiveHold ? _coord.targetRig : ArticulatoryRig7.sil);
     final activeViseme = activePhoneme?.viseme ??
         (isLiveHold ? _coord.currentEvent.viseme : VisemeId.sil);
-    final activeMeta = activePhoneme?.meta ??
-        (isLiveHold ? _coord.currentEvent.meta : null);
+    final activeMeta =
+        activePhoneme?.meta ?? (isLiveHold ? _coord.currentEvent.meta : null);
 
     return SafeArea(
       top: false,
@@ -269,75 +272,81 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
                 borderRadius: BorderRadius.circular(20),
                 child: Column(
                   children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final wide = constraints.maxWidth >= 316 && _showXRay;
-                        final mainSize = wide ? 176.0 : 204.0;
-                        final portraitWidget = _manualScrubIndex != null
-                            ? SaraArticulatoryView(
-                                rig: activeRig,
-                                mode: SaraArticulatoryMode.front,
-                                size: mainSize,
+                    SaraArticulatoryMotion(
+                      coordinator: _coord,
+                      rig: activeRig,
+                      viseme: activeViseme,
+                      articulation: activeMeta,
+                      live: isLiveHold,
+                      preview: _previewLooping && _manualScrubIndex == null,
+                      previewPhonemes: phonemes,
+                      previewSpeed: _previewSpeed,
+                      builder: (context, displayRig, geometry, pose) =>
+                          LayoutBuilder(
+                        builder: (context, constraints) {
+                          final wide = constraints.maxWidth >= 316 && _showXRay;
+                          final mainSize = wide ? 176.0 : 204.0;
+                          final portraitWidget = SaraArticulatoryView(
+                            key: const Key('sara-live-stage-avatar'),
+                            rig: displayRig,
+                            geometry: geometry,
+                            pose: pose,
+                            mode: SaraArticulatoryMode.front,
+                            size: mainSize,
+                            circularClip: false,
+                            borderRadius: BorderRadius.circular(22),
+                            showCompanionGestures: true,
+                            viseme: activeViseme,
+                            articulation: activeMeta,
+                          );
+
+                          final xrayCard = Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SaraArticulatoryView(
+                                key: const Key('sara-live-stage-xray'),
+                                rig: displayRig,
+                                geometry: geometry,
+                                mode: SaraArticulatoryMode.sagittal,
+                                size: 108,
                                 circularClip: false,
-                                borderRadius: BorderRadius.circular(22),
-                                showCompanionGestures: true,
+                                borderRadius: BorderRadius.circular(18),
                                 viseme: activeViseme,
                                 articulation: activeMeta,
-                              )
-                            : MascotAvatar(
-                                key: const Key('sara-live-stage-avatar'),
-                                size: mainSize,
-                                speaking: _previewLooping,
-                                circularClip: false,
-                                borderRadius: BorderRadius.circular(22),
-                                showCompanionGestures: true,
-                              );
-
-                        final xrayCard = Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SaraArticulatoryView(
-                              key: const Key('sara-live-stage-xray'),
-                              rig: activeRig,
-                              mode: SaraArticulatoryMode.sagittal,
-                              size: 108,
-                              circularClip: false,
-                              borderRadius: BorderRadius.circular(18),
-                              viseme: activeViseme,
-                              articulation: activeMeta,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              context.uiText('Lưỡi – răng'),
-                              style: const TextStyle(
-                                color: AppColors.jade,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
                               ),
-                            ),
-                          ],
-                        );
-
-                        if (wide) {
-                          return Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              portraitWidget,
-                              const SizedBox(width: 12),
-                              Flexible(child: xrayCard),
+                              const SizedBox(height: 6),
+                              Text(
+                                context.uiText('Lưỡi – răng'),
+                                style: const TextStyle(
+                                  color: AppColors.jade,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ],
                           );
-                        }
-                        return Column(
-                          children: [
-                            Center(child: portraitWidget),
-                            if (_showXRay) ...[
-                              const SizedBox(height: 10),
-                              xrayCard,
+
+                          if (wide) {
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                portraitWidget,
+                                const SizedBox(width: 12),
+                                Flexible(child: xrayCard),
+                              ],
+                            );
+                          }
+                          return Column(
+                            children: [
+                              Center(child: portraitWidget),
+                              if (_showXRay) ...[
+                                const SizedBox(height: 10),
+                                xrayCard,
+                              ],
                             ],
-                          ],
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                     const SizedBox(height: 10),
                     // Nhãn từ / âm vị đang phát trực tiếp + nút bật/tắt X-Ray

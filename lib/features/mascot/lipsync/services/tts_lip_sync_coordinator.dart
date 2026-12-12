@@ -26,6 +26,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/language/speech_brand_lexicon.dart';
 import '../domain/articulatory_rig.dart';
 import '../domain/sara_expressive_rig.dart';
+import '../domain/sagittal_oral_geometry.dart';
 import '../domain/viseme_event.dart';
 import 'bilingual_lip_sync_mapper.dart';
 import 'lip_sync_clock.dart';
@@ -93,6 +94,17 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     if (!_isActive) return ArticulatoryRig7.sil;
     return rigForEvent(currentEvent);
   }
+
+  SagittalOralGeometry get targetGeometry {
+    final clock = _clock;
+    final tl = _timeline;
+    if (_isActive && clock != null && tl != null) {
+      return SagittalOralGeometry.atTimeline(
+          tl, clock.effectiveQueryPositionMs);
+    }
+    return SagittalOralGeometry.sample(ArticulatoryRig7.sil);
+  }
+
   String get currentSpokenText => _currentSpokenText;
   String get currentWord => _currentWord;
 
@@ -229,7 +241,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
           mapWord: (w) => _mapPhonemes(w, language),
           audioId: resolvedAudioId,
           targetDurationMs: mediaDurationMs,
-          speed: 1.0, // positionStream của just_audio chạy theo thời gian nội dung
+          speed:
+              1.0, // positionStream của just_audio chạy theo thời gian nội dung
           includeMediaPadding: true,
           bilingual: bilingual,
           speechText: speechCopy,
@@ -340,7 +353,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
         anchors: prosodic.wordAnchors,
         epoch: epoch,
         visualLeadMs: 0,
-        playbackSpeed: 1.0, // duration đã chia theo `speed` ở buildNaturalProsody
+        playbackSpeed:
+            1.0, // duration đã chia theo `speed` ở buildNaturalProsody
         configure: (clock) {
           clock.startTimerClock(
             interval: const Duration(milliseconds: 16),
@@ -378,8 +392,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     }
     if (best == null) return;
     // Chỉ chấp nhận nếu mốc ký tự hợp lý (tránh chuỗi khác nhau).
-    if (bestDist > 24 &&
-        best.word.toLowerCase() != word.trim().toLowerCase()) {
+    if (bestDist > 24 && best.word.toLowerCase() != word.trim().toLowerCase()) {
       return;
     }
     final bestIdx = _wordAnchors.indexOf(best);
@@ -501,8 +514,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     _currentPhonemeIndex = null;
     _currentStress =
         anchors.isNotEmpty ? anchors.first.stress : ProsodicStress.none;
-    _currentTokenLocale =
-        anchors.isNotEmpty ? anchors.first.tokenLocale : '';
+    _currentTokenLocale = anchors.isNotEmpty ? anchors.first.tokenLocale : '';
     _currentEvent =
         timeline.events.isNotEmpty ? timeline.events.first : _kSilEvent;
 
@@ -545,9 +557,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
 
     final queryMs = clock.effectiveQueryPositionMs;
     final tl = _timeline;
-    final next = clock.currentEvent ??
-        (tl?.eventAt(queryMs)) ??
-        _kSilEvent;
+    final next = clock.currentEvent ?? (tl?.eventAt(queryMs)) ?? _kSilEvent;
 
     String nextWord = '';
     int? nextWordIndex;
@@ -587,8 +597,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
 
     final nextPhIdx = next.viseme == VisemeId.sil
         ? null
-        : (next.phonemeIndex ??
-            (tl != null ? tl.eventIndexAt(queryMs) : -1));
+        : (next.phonemeIndex ?? (tl != null ? tl.eventIndexAt(queryMs) : -1));
     final nextStress = next.effectiveStress != ProsodicStress.none
         ? next.effectiveStress
         : fallbackStress;
@@ -601,11 +610,10 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     _currentEvent = next;
     _currentWord = nextWord;
     _currentWordIndex = nextWordIndex;
-    _currentPhonemeIndex = (nextPhIdx != null &&
-            nextPhIdx >= 0 &&
-            nextPhIdx < _phonemes.length)
-        ? nextPhIdx
-        : null;
+    _currentPhonemeIndex =
+        (nextPhIdx != null && nextPhIdx >= 0 && nextPhIdx < _phonemes.length)
+            ? nextPhIdx
+            : null;
     _currentStress = nextStress;
     _currentTokenLocale = nextTokenLocale;
     // Khi clock sub-frame 16–24 ms chạy, thông báo theo nhịp clock để UI không

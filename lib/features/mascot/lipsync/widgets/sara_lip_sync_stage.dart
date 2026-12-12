@@ -92,7 +92,8 @@ class SaraLipSyncStage extends StatefulWidget {
 
 class SaraLipSyncStageState extends State<SaraLipSyncStage>
     with SingleTickerProviderStateMixin {
-  static const Duration _kFrameStep = Duration(milliseconds: 8); // 60–120 FPS VSync
+  static const Duration _kFrameStep =
+      Duration(milliseconds: 8); // 60–120 FPS VSync
   static const int _kMaxSettleMs = 220;
 
   late SaraArticulatoryMode _mode = widget.initialMode;
@@ -221,12 +222,16 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
   }
 
   bool get _canIdleBlink {
-    if (!_depsReady || widget.size < 76.0 || _mode != SaraArticulatoryMode.front) {
+    if (!_depsReady ||
+        widget.size < 76.0 ||
+        _mode != SaraArticulatoryMode.front) {
       return false;
     }
     if (!_settings.shouldShow(widget.surface) || widget.busy) return false;
-    if (_coord.isActive || widget.listening || _scrubIndex != null) return false;
-    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil)) return false;
+    if (_coord.isActive || widget.listening || _scrubIndex != null)
+      return false;
+    if (!isArticulatoryRigClose(_displayRig, ArticulatoryRig7.sil))
+      return false;
     if (!_displayPose.isRest) return false;
     return !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
   }
@@ -428,6 +433,7 @@ class SaraLipSyncStageState extends State<SaraLipSyncStage>
       showCompanionGestures: showGestures,
       viseme: art.$1,
       articulation: art.$2,
+      geometry: _coord.isActive ? _coord.targetGeometry : null,
     );
 
     final hasTouchHandler =

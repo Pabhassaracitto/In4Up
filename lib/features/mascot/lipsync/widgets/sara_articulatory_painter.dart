@@ -1460,6 +1460,29 @@ class SaraArticulatoryPainter extends CustomPainter {
       return path;
     }
 
+    Path smoothClosed(List<Offset> p) {
+      final path = Path();
+      if (p.length < 3) return path;
+      final n = p.length;
+      path.moveTo(p[0].dx, p[0].dy);
+      for (var i = 0; i < n; i++) {
+        final p0 = p[(i - 1 + n) % n];
+        final p1 = p[i];
+        final p2 = p[(i + 1) % n];
+        final p3 = p[(i + 2) % n];
+        path.cubicTo(
+          p1.dx + (p2.dx - p0.dx) / 6.0,
+          p1.dy + (p2.dy - p0.dy) / 6.0,
+          p2.dx - (p3.dx - p1.dx) / 6.0,
+          p2.dy - (p3.dy - p1.dy) / 6.0,
+          p2.dx,
+          p2.dy,
+        );
+      }
+      path.close();
+      return path;
+    }
+
     Path poly(List<SagittalPoint> list) {
       final o = pts(list);
       final path = Path()..moveTo(o.first.dx, o.first.dy);

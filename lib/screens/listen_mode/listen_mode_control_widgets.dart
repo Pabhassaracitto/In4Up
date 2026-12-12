@@ -189,7 +189,10 @@ class RepeatToggleButton extends StatelessWidget {
                     child: Text(
                       badge,
                       style: const TextStyle(
-                        fontSize: 9,
+                        // Sàn typography repo-wide >=11sp (Sprint 4):
+                        // read_listen_understand_owner_requests_test quét lib/.
+                        fontSize: 11,
+                        height: 1,
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                       ),

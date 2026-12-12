@@ -21,13 +21,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_queue_player.dart';
 
-AudioQueueItem track(String name) => AudioQueueItem(
-      source: 'https://example.test/$name.mp3',
-      title: name,
-    );
+/// Đăng ký vào `listen_playback_queue_test.dart` — ma trận CI chỉ chạy các
+/// file liệt kê sẵn và `.github/workflows/*` là nam châm (không thêm được).
+/// Nhóm ngoài cùng để setUp/tearDown chỉ áp cho nhóm test này.
+void main() => registerListenRepeatModeTests();
 
-void main() {
+void registerListenRepeatModeTests() {
+  group('LISTEN-REPEAT-001 — lặp theo trạng thái (engine thật)', () {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // Helper nội bộ — không khai top-level để không đè `track()` của file host.
+  AudioQueueItem track(String name) => AudioQueueItem(
+        source: 'https://example.test/$name.mp3',
+        title: name,
+      );
 
   late FakeQueueAudio audio;
   late FakeQueueStorage storage;
@@ -363,5 +370,6 @@ void main() {
       expect(player.queueIndex, 0);
       expect(player.canGoPreviousTrack, isFalse);
     });
+  });
   });
 }

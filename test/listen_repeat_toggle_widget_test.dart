@@ -14,7 +14,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_queue_player.dart';
 
-void main() {
+/// Đăng ký vào `listen_queue_widget_test.dart` — ma trận CI chỉ chạy file
+/// liệt kê sẵn và workflow là nam châm. Nhóm ngoài cùng để setUp/tearDown
+/// chỉ áp cho nhóm test này, không ảnh hưởng test của file host.
+void main() => registerListenRepeatToggleWidgetTests();
+
+void registerListenRepeatToggleWidgetTests() {
+  group('LISTEN-REPEAT-001 — nút lặp ba trạng thái', () {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeQueueAudio audio;
@@ -193,5 +199,6 @@ void main() {
         greaterThanOrEqualTo(48.0),
       );
     });
+  });
   });
 }

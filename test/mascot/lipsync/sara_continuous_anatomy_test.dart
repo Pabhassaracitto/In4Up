@@ -48,6 +48,32 @@ void main() {
     }
   });
 
+  testWidgets('OS word reanchor keeps anatomy continuous and pause freezes it',
+      (tester) async {
+    final coord = TtsLipSyncCoordinator();
+    coord.startTimerUtterance(
+        text: 'Alpha Bravo Charlie',
+        language: 'en-US',
+        epoch: 9,
+        isEpochValid: () => true);
+    final before = coord.targetGeometry;
+    coord.onRealtimeWordBoundary(
+        epoch: 9, startOffset: 12, endOffset: 19, word: 'Charlie');
+    expect(coord.targetGeometry.tongueDorsum, before.tongueDorsum);
+    coord.onPaused();
+    final frozen = coord.targetGeometry.tongueDorsum;
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(coord.targetGeometry.tongueDorsum, frozen);
+    coord.onResumed();
+    await tester.pump(const Duration(milliseconds: 96));
+    expect(coord.targetGeometry.isValid, isTrue);
+    final expected = SagittalOralGeometry.atTimeline(
+        coord.timeline!, coord.currentPositionMs);
+    expect(coord.targetGeometry.tongueDorsum, expected.tongueDorsum);
+    coord.onStopped();
+    coord.dispose();
+  });
+
   test('all pose pairs retain valid anatomy throughout interpolation', () {
     for (final a in VisemeId.values) {
       final ga = SagittalOralGeometry.sample(rigForViseme(a), viseme: a);

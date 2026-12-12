@@ -61,6 +61,8 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
   ProsodicStress _currentStress = ProsodicStress.none;
   String _currentTokenLocale = '';
   ArticulatoryRig7? _pausedRig;
+  SagittalOralGeometry? _geometryBeforeReanchor;
+  int _geometryReanchorMs = 0;
   bool _isActive = false;
   bool _isPaused = false;
   int _sessionGen = 0;
@@ -99,8 +101,15 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     final clock = _clock;
     final tl = _timeline;
     if (_isActive && clock != null && tl != null) {
-      return SagittalOralGeometry.atTimeline(
-          tl, clock.effectiveQueryPositionMs);
+      final query = clock.effectiveQueryPositionMs;
+      final target = SagittalOralGeometry.atTimeline(tl, query);
+      final from = _geometryBeforeReanchor;
+      if (from == null) return target;
+      // OS word callbacks must correct media time immediately, but anatomy
+      // must not teleport when that correction skips across phoneme targets.
+      // Media-time age also freezes this transition exactly during pause.
+      final t = ((query - _geometryReanchorMs) / 80).clamp(0.0, 1.0);
+      return from.lerpTo(target, t * t * (3 - 2 * t));
     }
     return SagittalOralGeometry.sample(ArticulatoryRig7.sil);
   }
@@ -406,6 +415,10 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
       final measuredRatio = (best.timelineStartMs / wallMs).clamp(0.55, 1.85);
       clock.playbackSpeed = 0.62 * clock.playbackSpeed + 0.38 * measuredRatio;
     }
+    if ((clock.effectiveQueryPositionMs - best.timelineStartMs).abs() > 48) {
+      _geometryBeforeReanchor = targetGeometry;
+      _geometryReanchorMs = best.timelineStartMs + clock.visualLeadMs;
+    }
     clock.jumpToPositionMs(best.timelineStartMs);
   }
 
@@ -451,6 +464,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     _isActive = false;
     _isPaused = false;
     _pausedRig = null;
+    _geometryBeforeReanchor = null;
     _currentWord = '';
     _currentWordIndex = null;
     _currentPhonemeIndex = null;
@@ -502,6 +516,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     required void Function(LipSyncClock clock) configure,
   }) {
     _clock?.dispose();
+    _geometryBeforeReanchor = null;
     _timeline = timeline;
     _phonemes = List.unmodifiable(mapped);
     _wordAnchors = List.unmodifiable(anchors);
@@ -640,6 +655,7 @@ class TtsLipSyncCoordinator extends ChangeNotifier {
     _isActive = true;
     _isPaused = false;
     _pausedRig = null;
+    _geometryBeforeReanchor = null;
     _currentWord = '';
     _currentWordIndex = null;
     _currentPhonemeIndex = null;

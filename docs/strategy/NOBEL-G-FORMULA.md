@@ -585,7 +585,7 @@ Nhưng nó chỉ hiện **trong tab Nhớ**. Trong tab Đọc — nơi mắt đa
 > **30** · (3) *"gọi `composeNfc` hai lượt là đủ"* — **sai**: lặp không tạo ra phép gộp mà bảng
 > không có (`ê`+`U+0323` vẫn rời sau 3 lượt).
 >
-> **Cách sửa đúng: bổ sung 30 cặp** vào `_nfcPairs` (mã Dart đầy đủ:
+> **Cách sửa: áp 30 cặp theo đường A/B/C đã chọn — khuyến nghị B (hàm cục bộ, KHÔNG đổi hàm dùng chung)** (mã Dart đầy đủ:
 > `docs/Bangiao/BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4). Đo lại: **0/75** · **0/146** ký tự
 > Việt hoa/thường · **0** từ thật. Test phải quét **75 đầu vào**, không phải 4 từ.
 >

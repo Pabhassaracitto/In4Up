@@ -26,6 +26,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:in4up/screens/read_mode/services/read_focus_policy.dart';
 import 'package:in4up/screens/read_mode/widgets/read_focus_sentence_nav.dart';
 
+import 'read_focus_playback_regression_suite.dart'
+    as playback_regression;
+
 void main() {
   // Bắt buộc: file này TRỘN `test()` thuần với `testWidgets()`. Thiếu binding thì
   // `setSurfaceSize`/`pumpWidget` ném "Binding has not yet been initialized" — đúng
@@ -287,5 +290,11 @@ void main() {
       expect(view.contains('Opacity'), isFalse,
           reason: 'Opacity nằm ở tầng dòng (text_line_widget), không ở đây');
     });
+  });
+
+  // This file is already executed by the focused Agent F CI lane, so register
+  // the playback/cursor regression here as well.
+  group('READ-FOCUS-FIX-001 playback regression', () {
+    playback_regression.registerReadFocusPlaybackRegressionTests();
   });
 }

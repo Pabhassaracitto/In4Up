@@ -27,6 +27,7 @@ import '../../../core/theme/surface_tone.dart';
 import '../../../providers/text_provider.dart';
 import '../controllers/read_mode_controller.dart';
 import '../services/playback_controller.dart';
+import '../services/read_background_resolver.dart';
 import 'read_focus_sentence_nav.dart';
 import 'text_line_widget.dart';
 
@@ -106,7 +107,7 @@ class _ReadFocusViewState extends State<ReadFocusView> {
         _scheduleCenter(index);
 
         return ColoredBox(
-          color: AppSurfaceTone.base,
+          color: readBackgroundPalette(context)?.surface ?? AppSurfaceTone.base,
           child: Column(
             children: [
               Expanded(

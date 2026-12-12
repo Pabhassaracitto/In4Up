@@ -13,6 +13,7 @@ import '../../../features/grammar/services/grammar_style_mapper.dart';
 import '../../../features/translation/translation_display_mode.dart';
 import '../../../features/translation/translation_toolbar.dart';
 import '../../../models/color_mode.dart';
+import '../../../models/read_background.dart';
 import '../../../models/ipa_color_visibility.dart';
 import '../../../models/ipa_display_mode.dart';
 import '../../../models/word_analysis.dart';
@@ -29,6 +30,7 @@ import '../../../services/line_ipa_service.dart';
 import '../../../services/syntax_highlighter_service.dart';
 import '../controllers/read_mode_controller.dart';
 import '../services/read_focus_policy.dart';
+import '../services/read_background_resolver.dart';
 import '../services/line_word_hit.dart';
 import '../services/word_range_selection.dart';
 import '../sheets/line_actions_sheet.dart';
@@ -70,11 +72,24 @@ class TextLineWidget extends StatelessWidget {
 
   double _fontSizeOf(_LineData data) => _focusSpecOf(data).fontSize;
 
+  Color _lineOverlay(_LineData data) => _isFocusLine
+      ? TabPalette.read.color.withValues(alpha: readFocusEmphasis.backgroundAlpha)
+      : data.isFocusCue
+          ? AppColors.warning.withValues(alpha: 0.12)
+          : data.isSpeaking
+              ? TabPalette.read.color.withValues(alpha: 0.12)
+              : data.isCurrentLine
+                  ? TabPalette.read.color.withValues(alpha: 0.08)
+                  : data.isPlaying
+                      ? AppColors.success.withValues(alpha: 0.08)
+                      : Colors.transparent;
+
   @override
   Widget build(BuildContext context) {
     // ★ THÊM: Lấy controller để dùng ValueNotifier
     // Dùng listen: false vì rebuild được quản lý bởi ValueListenableBuilder
     final playbackController = context.read<PlaybackController>();
+    final systemBrightness = MediaQuery.platformBrightnessOf(context);
 
     return ValueListenableBuilder<int>(
       valueListenable: playbackController.activeLineNotifier,
@@ -117,6 +132,8 @@ class TextLineWidget extends StatelessWidget {
                   isPlaying: _checkIsPlaying(tp, pp, index),
                   isFocusCue: index == tp.focusCueLineIndex,
                   colorMode: tp.colorMode,
+                  readBackground: tp.readBackground,
+                  systemBrightness: systemBrightness,
                   // READ-WORDSTYLE-001: kiểu hiển thị từ (nền / chỉ màu chữ /
                   // gạch chân) — đổi ở Cài đặt là dòng vẽ lại ngay.
                   wordColorStyle: tp.wordColorStyle,
@@ -225,6 +242,10 @@ class TextLineWidget extends StatelessWidget {
     // vào từ phải phát âm NGAY (mất phản xạ "chạm là nghe"). Chạm giữ vẫn mở
     // `LineActionsSheet` như cũ nên không mất đường nào.
     final wordTapPlain = _usesWordTapPlainText(data);
+    final palette = readBackgroundPalette(context);
+    final lineSurface = palette == null
+        ? null
+        : Color.alphaBlend(_lineOverlay(data), palette.surface);
     // READ-FOCUS-003: dòng KHÔNG phải dòng đang đọc trong chế độ tập trung bị
     // mờ 0.35 — vẫn hiện để giữ ngữ cảnh, vẫn chạm được để nhảy tới.
     return _applyDim(
@@ -275,18 +296,7 @@ class TextLineWidget extends StatelessWidget {
             // (kể cả khi chỉ đọc 1 dòng).
             // READ-FOCUS-003: dòng đang đọc của chế độ tập trung đứng TRÊN
             // mọi tín hiệu cũ — nền 0.22 (cũ 0.08) để mắt bắt ngay dòng chính.
-            color: _isFocusLine
-                ? TabPalette.read.color
-                    .withValues(alpha: readFocusEmphasis.backgroundAlpha)
-                : data.isFocusCue
-                    ? AppColors.warning.withValues(alpha: 0.12)
-                    : data.isSpeaking
-                        ? TabPalette.read.color.withValues(alpha: 0.12)
-                        : data.isCurrentLine
-                            ? TabPalette.read.color.withValues(alpha: 0.08)
-                            : data.isPlaying
-                                ? AppColors.success.withValues(alpha: 0.08)
-                                : Colors.transparent,
+            color: _lineOverlay(data),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               // READ-FOCUS-003: viền dòng chính 0.55 dày 2 (cũ 0.25 / 1.0) —
@@ -324,7 +334,7 @@ class TextLineWidget extends StatelessWidget {
                 ? CrossAxisAlignment.center
                 : CrossAxisAlignment.start,
             children: [
-              _LineHeader(index: index, data: data),
+              _LineHeader(index: index, data: data, palette: palette, surface: lineSurface),
               const SizedBox(height: 6),
               TranslationLineDisplay(
                 key: ValueKey(
@@ -338,14 +348,17 @@ class TextLineWidget extends StatelessWidget {
                 // I4U-20-80: chiều nền của Trộn 80/20 + màu từ chèn.
                 mixed8020Inverse:
                     context.watch<TextProvider>().mixed8020Inverse,
-                mixedKeywordColor: TabPalette.read.color,
+                mixedKeywordColor: palette?.readable(TabPalette.read.color, on: lineSurface) ??
+                    TabPalette.read.color,
                 // Ghost VI: khi đang phát ngôn ngữ nguồn, dòng bản dịch mờ đi nhưng vẫn đọc được
                 // Trước đây alpha 0.15 quá mờ khiến user tưởng bản dịch biến mất
                 translationStyle: TextStyle(
                   fontSize: _fontSizeOf(data) - 2,
-                  color: data.ghostTranslation
-                      ? Colors.grey[400]!.withValues(alpha: 0.55)
-                      : Colors.grey[400],
+                  color: palette != null
+                      ? palette.readable(Colors.grey[400]!, on: lineSurface)
+                      : data.ghostTranslation
+                          ? Colors.grey[400]!.withValues(alpha: 0.55)
+                          : Colors.grey[400],
                   fontStyle: FontStyle.italic,
                   height: 1.45,
                 ),
@@ -497,10 +510,14 @@ class TextLineWidget extends StatelessWidget {
   /// Màu nằm trên TextSpan (không Wrap từng chip — chữ Việt không bị bể hàng).
   /// [index] = index dòng trong document (ColoredTextWidget tra trạng thái phát).
   Widget _buildTextContent(BuildContext context, _LineData data, int index) {
+    final palette = readBackgroundPalette(context);
+    final lineSurface = palette == null
+        ? null
+        : Color.alphaBlend(_lineOverlay(data), palette.surface);
     final baseStyle = TextStyle(
       fontSize: _fontSizeOf(data),
       fontFamily: data.fontFamily,
-      color: Colors.white,
+      color: palette == null ? Colors.white : palette.readable(palette.text, on: lineSurface),
       height: data.lineHeight,
       // READ-FOCUS-003: dòng đang đọc của chế độ tập trung đậm hơn (w500) —
       // cùng 1.6× cỡ chữ thì nét dày giúp mắt bám dòng khi đang đọc theo.
@@ -520,6 +537,8 @@ class TextLineWidget extends StatelessWidget {
           fontFamily: data.fontFamily,
           lineHeight: data.lineHeight,
           colorMode: data.colorMode,
+          readingPalette: palette,
+          readingSurface: lineSurface,
           lineIndex: index,
           // IN4: truyền căn lề để Wrap canh TỪNG hàng (hàng rớt khi dòng
           // dài) — trước đó hàng rớt bị canh trái, hàng đầu canh giữa.
@@ -552,7 +571,7 @@ class TextLineWidget extends StatelessWidget {
             (tp) => tp.grammarSettings,
           )
         : null;
-    final palette = grammarSettings?.enabled == true
+    final grammarPalette = grammarSettings?.enabled == true
         ? context.select<TextProvider, GrammarPalette>(
             (tp) => tp.activeGrammarPalette,
           )
@@ -573,11 +592,14 @@ class TextLineWidget extends StatelessWidget {
       fontSize: _fontSizeOf(data),
       fontFamily: data.fontFamily,
       lineHeight: data.lineHeight,
+      textColor: palette == null ? Colors.white : palette.readable(palette.text, on: lineSurface),
       textAlign: data.textAlign,
       wordStyle: (wordIndex, selected) => _wordStyle(
         data,
         grammarSettings,
+        grammarPalette,
         palette,
+        lineSurface,
         wordIndex,
         selected,
       ),
@@ -592,6 +614,8 @@ class TextLineWidget extends StatelessWidget {
     _LineData data,
     GrammarHighlightSettings? grammarSettings,
     GrammarPalette? palette,
+    ReadBackgroundPalette? readingPalette,
+    Color? readingSurface,
     int wordIndex,
     bool selected,
   ) {
@@ -616,14 +640,18 @@ class TextLineWidget extends StatelessWidget {
         (data.wordColorStyle == WordColorStyle.underline
             ? (grammarResolved?.foreground ?? word.getColor(data.colorMode))
             : null);
+    final wordBackground = selected
+        ? _wordSelectionHighlight
+        : fillBackground
+            ? (grammarResolved?.background ?? word.getBackgroundColor(data.colorMode))
+            : null;
+    final effectiveSurface = readingSurface == null
+        ? null
+        : Color.alphaBlend(wordBackground ?? Colors.transparent, readingSurface);
+    final foreground = grammarResolved?.foreground ?? word.getColor(data.colorMode);
     return TextStyle(
-      color: grammarResolved?.foreground ?? word.getColor(data.colorMode),
-      backgroundColor: selected
-          ? _wordSelectionHighlight
-          : fillBackground
-              ? (grammarResolved?.background ??
-                  word.getBackgroundColor(data.colorMode))
-              : null,
+      color: readingPalette?.readable(foreground, on: effectiveSurface) ?? foreground,
+      backgroundColor: wordBackground,
       fontWeight: grammarResolved?.fontWeight ??
           (_isFocusLine ? FontWeight.w500 : null),
       decoration: underlineColor != null ? TextDecoration.underline : null,
@@ -655,8 +683,15 @@ class TextLineWidget extends StatelessWidget {
 class _LineHeader extends StatelessWidget {
   final int index;
   final _LineData data;
+  final ReadBackgroundPalette? palette;
+  final Color? surface;
 
-  const _LineHeader({required this.index, required this.data});
+  const _LineHeader({
+    required this.index,
+    required this.data,
+    this.palette,
+    this.surface,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -677,9 +712,11 @@ class _LineHeader extends StatelessWidget {
             child: Text(
               context.uiText('${index + 1}'),
               style: TextStyle(
-                color: data.isCurrentLine
-                    ? TabPalette.read.color
-                    : Colors.grey[600],
+                color: palette?.readable(
+                      data.isCurrentLine ? TabPalette.read.color : Colors.grey[600]!,
+                      on: surface,
+                    ) ??
+                    (data.isCurrentLine ? TabPalette.read.color : Colors.grey[600]),
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
                 fontFamily: 'monospace',
@@ -699,8 +736,11 @@ class _LineHeader extends StatelessWidget {
             _formatDuration(data.startTime!),
             style: TextStyle(
               fontSize: 11,
-              color:
-                  data.isPlaying ? AppColors.success : Colors.grey[600],
+              color: palette?.readable(
+                    data.isPlaying ? AppColors.success : Colors.grey[600]!,
+                    on: surface,
+                  ) ??
+                  (data.isPlaying ? AppColors.success : Colors.grey[600]),
               fontFamily: 'monospace',
             ),
           ),
@@ -730,6 +770,8 @@ class _LineData {
   final bool isPlaying;
   final bool isFocusCue;
   final ColorMode colorMode;
+  final ReadBackground? readBackground;
+  final Brightness systemBrightness;
 
   /// READ-WORDSTYLE-001 — nền màu / chỉ màu chữ / gạch chân.
   final WordColorStyle wordColorStyle;
@@ -767,6 +809,8 @@ class _LineData {
     required this.isPlaying,
     required this.isFocusCue,
     required this.colorMode,
+    this.readBackground,
+    this.systemBrightness = Brightness.dark,
     this.wordColorStyle = WordColorStyle.textOnly,
     this.wordTapBoxes = false,
     required this.showLineNumbers,
@@ -799,6 +843,8 @@ class _LineData {
         isPlaying = false,
         isFocusCue = false,
         colorMode = ColorMode.none,
+        readBackground = null,
+        systemBrightness = Brightness.dark,
         wordColorStyle = WordColorStyle.textOnly,
         wordTapBoxes = false,
         showLineNumbers = true,
@@ -833,6 +879,8 @@ class _LineData {
         isPlaying == other.isPlaying &&
         isFocusCue == other.isFocusCue &&
         colorMode == other.colorMode &&
+        readBackground == other.readBackground &&
+        systemBrightness == other.systemBrightness &&
         wordColorStyle == other.wordColorStyle &&
         wordTapBoxes == other.wordTapBoxes &&
         showLineNumbers == other.showLineNumbers &&
@@ -871,6 +919,8 @@ class _LineData {
           isPlaying,
           isFocusCue,
           colorMode,
+          readBackground,
+          systemBrightness,
           wordColorStyle,
           showLineNumbers,
           textAlign,

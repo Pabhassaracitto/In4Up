@@ -1,23 +1,18 @@
 # READ-BG-001 — tiến độ (chưa hoàn thành)
 
-## Đã làm
+## Delta đang thử
 
-- Nhận THƯ-10 trên nhánh `arena/1cf3d64e-in4up`; PR nháp #356.
-- Thêm kiểu lựa chọn và lưu trữ riêng của tab Đọc. Giá trị chưa có hoặc không hợp lệ được biểu diễn bằng `null`, để giữ diện mạo cũ thay vì tự bật nền mới; `system` là lựa chọn tường minh, khác `null`. Không thay đổi cài đặt Tipiṭaka.
-- Chuẩn bị bộ giải màu độc lập theo sáng/tối hệ thống, kế thừa nền sepia/tối Tipiṭaka và hàm điều chỉnh tương phản; đã bổ sung test đơn vị nhưng chưa chạy. Bộ màu **chưa được nối vào UI**.
-- Thêm test phân tích giá trị lưu, mở lại Hive và đối chiếu lựa chọn Tipiṭaka trong SharedPreferences; kiểm thử này **chưa chạy** ở máy cục bộ.
+- Bổ sung lựa chọn Hệ thống/Sáng/Sepia/Tối trong Aa và sheet hiển thị cũ; lựa chọn nối với preference độc lập, và thay màu ngay cho danh sách thường/chế độ tập trung.
+- Nối màu chữ ở dòng chưa phân tích, dòng chạm từ, ô chữ và bản dịch; giữ nguyên nhánh legacy nếu chưa có preference. Tính màu chữ trên nền dòng và lớp tô từ/chọn trước khi vẽ.
+- Thêm test widget bộ chọn 320 px/chữ 200% và test giữ element của dòng chạm từ khi đổi nền. Test picker được gọi từ bộ Read IPA vốn có trên CI.
+- Không sửa PDF gốc. Cần khảo sát thêm các luồng nhập/hiển thị PDF để xác nhận phạm vi.
 
-## Khảo sát
+## Còn lại — chưa sẵn sàng nghiệm thu
 
-- Tipiṭaka có bốn chế độ `system`, `light`, `sepia`, `dark`; sepia dùng nền `#F5EDDC`, chữ `#3B332A`; dark dùng nền `#14110D`. Hai reader hiện không dùng chung kho cài đặt.
-- Tab Đọc dùng danh sách thường trong `_buildTextList`, và `ReadFocusView` cho chế độ tập trung. Nội dung dòng có ba đường render: `SelectableText`, `WordTapPlainText` và `ColoredTextWidget`; nhiều đường hiện dùng chữ trắng, màu phân loại, nền lựa chọn, và bản dịch riêng. Cần xử lý tất cả trước khi bật nền sáng; chỉ đổi màu nền sẽ làm mất tương phản.
-- PDF gốc chưa được khảo sát đầy đủ; không thay đổi hành vi PDF trong phần tiến độ này.
+- Chưa đo hoặc xác nhận đủ tương phản IPA, chi tiết từ, chế độ Focus (các dòng phụ đang bị opacity 0.35), bản dịch Trộn 80/20 và các trạng thái chọn/phát. Chưa có bằng chứng 4.5:1 cho toàn bộ đường render. Cần kiểm các đường này trước khi hợp.
+- Khi preference chưa có, giữ giao diện cũ và hiện chưa có chip nào được chọn; cần thiết kế chỉ báo trạng thái cũ và cách quay lại trạng thái đó.
+- Chưa kiểm hồi quy đầy đủ cuộn, chọn từ, TTS và bố cục sheet. Test mới không thay thế test xuyên suốt màn Đọc.
+- Thay đổi nền dòng giao với highlight: `_lineOverlay` giữ nguyên thứ tự ưu tiên Focus → focus cue → đang nói → dòng hiện tại → audio; phần màu chữ mới đọc lớp nền đó. Chưa tái hiện hoặc kết luận nguyên nhân lỗi highlight lúc phát mà owner báo.
+- Không có Flutter/Dart SDK tại chỗ: **chưa chạy** analyze và test Flutter. Cần kiểm CI trên SHA cuối, không suy ra từ SHA trước. QA thiết bị thật **chưa kiểm**.
 
-## Còn lại trước khi nghiệm thu
-
-- Nối các lựa chọn vào panel Aa, hiển thị và cập nhật ngay vùng đọc không phá state; xử lý `system` theo thay đổi giao diện, giữ mặc định cũ khi chưa có preference.
-- Xử lý cả chế độ thường/tập trung, tô từ/cụm, bản dịch, IPA, trạng thái dòng/phát/chọn, bảo đảm tương phản. Kiểm tra PDF và ghi phạm vi.
-- Bản địa hóa đầy đủ; kiểm tra bàn phím, semantics, vùng chạm, màn hình hẹp và chữ 200%.
-- Test widget, lưu/khôi phục, hồi quy cuộn/chọn/TTS và tương phản. Chưa chạy Flutter analyze hoặc test Flutter tại chỗ vì không có Flutter SDK. CI chưa được kết luận; QA máy thật **chưa kiểm**.
-
-Không coi PR nháp này là sẵn sàng nghiệm thu cho tới khi các mục trên hoàn tất.
+PR vẫn là nháp; không sửa KANBAN, hộp thư hay README.

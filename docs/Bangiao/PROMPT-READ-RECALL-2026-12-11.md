@@ -268,17 +268,34 @@ chuẩn, hở đúng 4 tổ hợp khi thứ tự dấu không chuẩn.**
 | | |
 |---|---|
 | Prompt cũ (v1/v2/v3) ghi `normalize()` | **Dart core không có hàm này** ⇒ **không biên dịch**. Đã bỏ. |
-| `composeNfc` với **NFD chuẩn** | **0/30 hỏng** — dùng được |
-| `composeNfc` với **biến âm trước, thanh sau** | **hỏng 4/30**: **ặ · ậ · ệ · ộ** (đ**ặ**c biệt · Ph**ậ**t · b**ệ**nh · c**ộ**ng đồng) |
+| `composeNfc` khi **thứ tự dấu đúng ccc** | **0 hỏng** — dùng được |
+| `composeNfc` khi **thứ tự dấu sai ccc** | **hỏng 30/75**, không phải 4/30 — xem khối dưới |
 
 **❌ KHUYẾN NGHỊ CŨ (gọi hai lượt) — ĐÃ BỊ BÁC BỎ BẰNG SỐ.** Lặp lại không tạo ra phép gộp mà
 bảng không có: `ê` + `U+0323` vẫn là hai ký tự sau 3 lượt.
 
-**✅ KHUYẾN NGHỊ ĐÚNG: bổ sung 30 cặp vào `_nfcPairs`** (danh sách đầy đủ ở
-`BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4). Đo kiểm: **0/75** đầu vào · **0/146** ký tự · **0** từ thật.
-**Kèm test:** quét **75 đầu vào** (9 chữ nền × 5 thanh × 2 thứ tự), không phải 4 từ.
-Lý do phải làm ở **bảng** chứ không ở chỗ gọi: bảng dựng tay là nơi **mọi** dự án dùng chung đi qua —
-sửa ở chỗ gọi thì dự án khác vẫn hỏng.
+**❌ CHỈ DẪN NÀY ĐÃ BỊ THAY THẾ — ĐỪNG LÀM THEO (HUB bắt ở nghiệm thu `1c0cd383`).**
+Bản cũ viết: *"KHUYẾN NGHỊ ĐÚNG: bổ sung 30 cặp vào `_nfcPairs` … phải làm ở bảng"*. Câu đó **mâu
+thuẫn** với bản bàn giao mục 4: thêm vào `_nfcPairs` là **sửa hàm dùng chung** của shadowing.
+
+**✅ CHỈ DẪN ĐÚNG: A/B/C chưa chốt — HUB/owner chọn. Khuyến nghị B (cục bộ).**
+
+| | Đường | Đổi `ShadowingTextScorer` (dùng chung)? |
+|---|---|---|
+| **A** | Thêm 30 cặp vào `_nfcPairs` | ⚠️ **CÓ** ⇒ **bắt buộc test hồi quy shadowing** + khai rõ trong PR |
+| **B** ⭐ | Hàm **cục bộ** `vietnameseMatchKey()` trong tab Đọc | ✅ **KHÔNG** |
+| **C** | Thêm tham số `khopTiengViet` vào `composeNfc` | ⚠️ tuỳ mặc định |
+
+**Lý do khuyến nghị B:** không đổi hành vi shadowing đang chạy ⇒ không cần test hồi quy cho phần
+chưa ai yêu cầu đổi. Nhánh này là **tài liệu** — quyết định đổi hàm dùng chung là việc của HUB.
+Nếu sau cần dùng chung thì nâng **B → A có kiểm soát**, lúc đó mới cần test hồi quy.
+
+**Đây là CHÍNH SÁCH SO KHỚP TIẾNG VIỆT, KHÔNG phải NFC.** Không khẳng định tương đương chuẩn tắc:
+`NFC('e\u0301\u0302') = 'é\u0302'` ≠ `ế` — sắc và mũ cùng ccc 230 nên Unicode **giữ nguyên**
+thứ tự. Chi tiết + 30 cặp: `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
+
+**Test khi làm:** quét **rộng hơn 75 ca** — 75 chỉ là **chữ thường, tiếng Việt**; phải thêm **chữ
+hoa**, **hai thứ tự**, và nêu rõ **chưa** phủ chuỗi trộn ngôn ngữ / Unicode ngoài tiếng Việt.
 
 ## B1. Hiện trạng đã ĐO — xác nhận rồi đi tiếp
 
@@ -323,8 +340,9 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
 
 **Bốn luật, sai một cái là hỏng im lặng:**
 
-1. **Chuẩn hoá khoá:** `trim()` → `toLowerCase()` → **NFC**. Tiếng Việt dựng sẵn vs tổ hợp là
-   **hai chuỗi khác nhau** trong Dart ⇒ không chuẩn hoá thì gạch chân **không hiện** dù dữ liệu
+1. **Chuẩn hoá khoá:** `trim()` → `toLowerCase()` → **khoá so khớp tiếng Việt**
+   (`vietnameseMatchKey` — **KHÔNG** phải NFC, **KHÔNG** đặt tên `normalizeNfc`). Tiếng Việt dựng
+   sẵn vs tổ hợp là **hai chuỗi khác nhau** trong Dart ⇒ không gộp khoá thì gạch chân **không hiện**
    đúng. Đây là kiểu hỏng tệ nhất: **không có lỗi để đọc**.
 
    > **⚠️ ĐÍNH CHÍNH v3b — chính mục này của tôi SAI HAI LẦN:**
@@ -349,17 +367,22 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    > input hợp lệ**. Bảng cũ chỉ có dạng "biến âm trước", nên dạng "thanh trước" **hỏng hết** —
    > trừ nhóm nặng (ccc 220) mà Unicode tự sắp lại.
    >
-   > **Cách sửa ĐÚNG: bổ sung 30 cặp** (mã Dart đầy đủ ở `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4).
-   > Đo kiểm: 251 + 30 cặp ⇒ **0/75** đầu vào hỏng · **0/146** ký tự Việt hoa/thường · **0** từ thật.
+   > **❌ CHỈ DẪN CŨ ĐÃ BỊ THAY THẾ — ĐỪNG LÀM THEO.** Bản cũ viết *"Cách sửa ĐÚNG: bổ sung 30 cặp"*
+   > ⇒ hiểu thành **sửa `_nfcPairs` dùng chung**. Nay **A/B/C chưa chốt**, khuyến nghị **B (cục bộ)**
+   > — xem §B phía trên và `BAN-GIAO-READ-RECALL-2026-12-11.md` mục 4.
    >
-   > **(a) Hàm có sẵn trong repo: đúng với NFD chuẩn, hở khi thanh đứng trước biến âm.**
-   > `ShadowingTextScorer.composeNfc` (`shadowing_text_scorer.dart:311`) dựng bảng tay
-   > **251 cặp**. Đo lại toàn bộ **30 tổ hợp** (6 nhóm biến âm × 5 thanh):
+   > **✅ Số đo đúng:** `_nfcPairs` có **251 cặp**; quét **75 đầu vào** (9 nền × 5 thanh × 2 thứ tự)
+   > ⇒ **30/75 hỏng** — `ằ ắ ẵ ẳ ầ ấ ẫ ẩ ề ế ễ ể ồ ố ỗ ổ ờ ớ ỡ ở ừ ứ ữ ử ợ ự ệ ộ ặ ậ`.
    >
    > | Thứ tự dấu đầu vào | Kết quả |
    > |---|---|
-   > | **NFD chuẩn** (Unicode xếp *thanh* trước *biến âm*: `e` + `U+0323` + `U+0302`) | **0/30 hỏng** ✅ |
-   > | **Biến âm trước, thanh sau** (`e` + `U+0302` + `U+0323`) | **4/30 hỏng**: **ặ · ậ · ệ · ộ** ❌ |
+   > | **Nặng (ccc 220) trước mũ (230)** — `e`+`U+0323`+`U+0302` | **0 hỏng** ✅ (NFD tự sắp ccc tăng dần) |
+   > | **Mũ (230) trước nặng (220)** — `e`+`U+0302`+`U+0323` | **hỏng** ❌ |
+   > | **Sắc (230) trước mũ (230)** — `e`+`U+0301`+`U+0302` | **hỏng** ❌ (ccc **bằng nhau** ⇒ Unicode **không** sắp lại) |
+   > | **Mũ (230) trước sắc (230)** — `e`+`U+0302`+`U+0301` | **0 hỏng** ✅ (NFC dựng sẵn `ế`) |
+   >
+   > ⚠️ **NFD xếp theo ccc TĂNG DẦN, không theo "thanh trước biến âm".** Tôi từng viết sai điều này
+   > (HUB bắt ở `54fa9a5`): `NFD('ệ') = e + U+0323 + U+0302` — **nặng trước mũ**.
    >
    > **⚠️ ĐÍNH CHÍNH LẦN BA — lời khai trước của tôi SAI:** tôi từng viết *"thiếu 4 tổ hợp ⇒
    > `"đặc biệt"` NFC và NFD ra hai khoá khác nhau"*. **Sai.** Với dạng NFD do Unicode sinh ra,
@@ -370,8 +393,8 @@ Map<String, double> valueByWord;   // khoá: word ĐÃ CHUẨN HOÁ; value: giá
    >
    > **❌ Khuyến nghị "4 cặp" và "hai lượt" ở dòng này — CẢ HAI SAI.** Đã bị bác bỏ bằng số ở khối
    > **ĐÍNH CHÍNH LẦN BỐN** phía trên: **30/75 đầu vào hỏng**, và lặp lại **không** tạo ra phép gộp
-   > mà bảng không có. **Việc phải làm: bổ sung 30 cặp** — danh sách đầy đủ ở mục 4 của
-   > `BAN-GIAO-READ-RECALL-2026-12-11.md`.
+   > mà bảng không có. **Việc phải làm: áp 30 cặp THEO ĐƯỜNG A/B/C đã chọn** — khuyến nghị **B
+   > (cục bộ)**, xem §B phía trên. Danh sách 30 cặp ở mục 4 `BAN-GIAO-READ-RECALL-2026-12-11.md`.
    > Bảng còn có cặp rác (`b\u{0323}`, `h\u{0323}`…) — vô hại nhưng chứng tỏ **không tin bằng mắt**.
 2. **LOẠI `totalReviews == 0` khỏi index.** `strength` trả `0.0` cho từ chưa ôn — nghĩa là
    **"chưa biết"** bị gộp với **"đã quên"** ⇒ từ mới thêm hiện **ĐỎ y như từ đã quên**, báo sai

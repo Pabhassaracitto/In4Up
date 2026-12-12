@@ -43,7 +43,7 @@ void main() {
     Future<Uint8List?> Function(bool)? pick,
     AroundMeRecognition? recognition,
   }) async {
-    await tester.binding.setSurfaceSize(const Size(500, 1000));
+    await tester.binding.setSurfaceSize(const Size(500, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -88,8 +88,19 @@ void main() {
     WidgetTester tester, {
     bool awaitingApproval = false,
   }) async {
-    await tester.ensureVisible(find.byKey(const ValueKey('around-save')));
-    await tester.tap(find.byKey(const ValueKey('around-save')));
+    final saveButton = find.byKey(const ValueKey('around-save'));
+    // Preview tools below the photo can push Save below the fold.
+    await tester.scrollUntilVisible(
+      saveButton,
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(saveButton);
     if (awaitingApproval) {
       // The busy indicator deliberately keeps animating behind the dialog.
       // Advance the route transition without waiting for all animation to stop.
@@ -272,4 +283,99 @@ void main() {
       },
     );
   }
+
+  // ── VOCAB-CUTOUT-001 (THƯ-15 · P1) ─────────────────────────────────
+
+  testWidgets('crop overlay opens and can be dismissed without changes', (
+    tester,
+  ) async {
+    final collector = AroundMeCollector(
+      lookup: (_, language) => null,
+      storePhoto: (_) async => 'local.jpg',
+      commit: (_, path, old) => true,
+    );
+    await open(tester, collector);
+    await fill(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('around-crop')));
+    await tester.tap(find.byKey(const ValueKey('around-crop')));
+    await tester.pumpAndSettle();
+    // Overlay hiện; chưa có cutout ⇒ SegmentedButton không hiện.
+    // 'Crop the subject' xuất hiện 2 lần: nút chính + tiêu đề overlay.
+    expect(find.text('Crop the subject'), findsNWidgets(2));
+    expect(find.text('Apply crop'), findsOneWidget);
+    expect(find.text('Background removed'), findsNothing);
+    // Bỏ overlay ⇒ không thay đổi ảnh, không crash.
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    // Overlay đóng; chỉ còn nút chính trên màn hình gốc.
+    expect(find.text('Crop the subject'), findsOneWidget);
+    expect(find.byType(AroundMeScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('background removal failure keeps original and notifies', (
+    tester,
+  ) async {
+    var writes = 0;
+    final collector = AroundMeCollector(
+      lookup: (_, language) => null,
+      storePhoto: (_) async => 'local.jpg',
+      commit: (_, path, old) {
+        writes++;
+        return true;
+      },
+    );
+    await open(tester, collector);
+    await fill(tester);
+    // Trên môi trường test không có ML Kit ⇒ service trả null ⇒ fallback.
+    final removeButton = find.byKey(const ValueKey('around-remove-bg'));
+    await tester.scrollUntilVisible(
+      removeButton,
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(removeButton);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Background removal is not available on this device yet. The original image is kept unchanged.',
+      ),
+      findsOneWidget,
+    );
+    // Không có cutout ⇒ không có SegmentedButton Ảnh gốc/Đã tách nền.
+    expect(find.text('Background removed'), findsNothing);
+    // Ảnh gốc vẫn hiển thị, có thể lưu bình thường.
+    expect(find.byType(Image), findsOneWidget);
+    await save(tester);
+    expect(writes, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('undo button absent until a crop or cutout is applied', (
+    tester,
+  ) async {
+    final collector = AroundMeCollector(
+      lookup: (_, language) => null,
+      storePhoto: (_) async => 'local.jpg',
+      commit: (_, path, old) => true,
+    );
+    await open(tester, collector);
+    await fill(tester);
+    // Không crop/cutout ⇒ nút Hoàn tác không có.
+    expect(find.byKey(const ValueKey('around-undo-cutout')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('around-crop')));
+    await tester.tap(find.byKey(const ValueKey('around-crop')));
+    await tester.pumpAndSettle();
+    // Quay lại; nút Hoàn tác vẫn chưa có vì crop chưa apply.
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('around-undo-cutout')), findsNothing);
+    expect(find.byType(AroundMeScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

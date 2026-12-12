@@ -26,10 +26,18 @@ void main() {
           size: const Size(320, 640),
           viewInsets: EdgeInsets.only(bottom: keyboard),
         ),
-        child: Scaffold(
-            body: Stack(children: [
-          ReaderMascotDock(obscured: obscured, onTap: tap),
-        ])),
+        // Match reader routes: evaluate the keyboard before Scaffold consumes
+        // viewInsets while resizing its body.
+        child: Builder(
+            builder: (context) => Scaffold(
+                  body: Stack(children: [
+                    ReaderMascotDock(
+                      obscured: obscured ||
+                          MediaQuery.viewInsetsOf(context).bottom > 0,
+                      onTap: tap,
+                    ),
+                  ]),
+                )),
       ),
     );
   }
@@ -80,22 +88,25 @@ void main() {
   testWidgets('reader target supports screen reader and keyboard activation',
       (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-    var taps = 0;
-    await tester.pumpWidget(host(tap: () => taps++));
-    await tester.pumpAndSettle();
-    final target = find.byKey(const Key('reader-mascot-target'));
-    final semanticTarget =
-        find.ancestor(of: target, matching: find.byType(Semantics)).first;
-    final node = tester.getSemantics(semanticTarget);
-    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-    tester.binding.pipelineOwner.semanticsOwner!
-        .performAction(node.id, SemanticsAction.tap);
-    expect(taps, 1);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(taps, 2);
+    try {
+      var taps = 0;
+      await tester.pumpWidget(host(tap: () => taps++));
+      await tester.pumpAndSettle();
+      final target = find.byKey(const Key('reader-mascot-target'));
+      final semanticTarget =
+          find.ancestor(of: target, matching: find.byType(Semantics)).first;
+      final node = tester.getSemantics(semanticTarget);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      tester.binding.pipelineOwner.semanticsOwner!
+          .performAction(node.id, SemanticsAction.tap);
+      expect(taps, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(taps, 2);
+    } finally {
+      semantics.dispose();
+    }
   });
 }

@@ -2089,7 +2089,8 @@ class _WebReaderScreenState extends State<_EmbeddedWebReaderScreen>
                                 : const SizedBox()),
                       ),
                       ReaderMascotDock(
-                        obscured: widget.writingMode || _showSelectionBar ||
+                        obscured: MediaQuery.viewInsetsOf(context).bottom > 0 ||
+                            widget.writingMode || _showSelectionBar ||
                             _controller.state != WebReaderState.ready,
                       ),
                       if (_controller.state == WebReaderState.loading)

@@ -842,7 +842,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
               ),
             ReaderMascotDock(
               // Selection and translation get priority over the companion.
-              obscured: _controller.hasSelection ||
+              obscured: MediaQuery.viewInsetsOf(context).bottom > 0 ||
+                  _controller.hasSelection ||
                   _controller.pageTranslatePanelVisible || _searchOpen ||
                   _showWordlistPanel || widget.writingMode,
               bottom: _showBottomChrome ? 112 : 12,

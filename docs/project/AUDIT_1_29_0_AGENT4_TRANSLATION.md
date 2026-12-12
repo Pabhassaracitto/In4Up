@@ -14,7 +14,7 @@
 
 ## Đã đối chiếu / phạm vi
 
-[PSRC-191](https://linear.app/in4up/issue/PSRC-191/sap-xep-giao-dien-translation-engines-gon-va-de-nhin)
+`PSRC-191`
 đã Done ngày 2026-11-12. Phần có sẵn là chia nhóm sheet, gói offline mở sẵn,
 nhóm nâng cao thu gọn, tải gói sống ngoài sheet và kiểm tra URL khi Lưu.
 Giữ nguyên phần đó; bổ sung một nhóm **ưu tiên engine đóng sẵn**, không làm

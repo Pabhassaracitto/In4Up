@@ -24,6 +24,9 @@ on:
       # không khởi động, không có cách nào xác nhận sửa đúng hay sai).
       - 'tool/main_guard.py'
       - 'tool/main_guard_policy.json'
+      # ADR-INDEX — chỉ mục ADR phải khớp thư mục adr/ (số trùng đang là 23).
+      - 'tool/gen_adr_index.py'
+      - 'docs/adr/**'
       - '.github/workflows/docs_stats_guard.yml'
   pull_request:
     paths:
@@ -38,6 +41,9 @@ on:
       # không khởi động, không có cách nào xác nhận sửa đúng hay sai).
       - 'tool/main_guard.py'
       - 'tool/main_guard_policy.json'
+      # ADR-INDEX — chỉ mục ADR phải khớp thư mục adr/ (số trùng đang là 23).
+      - 'tool/gen_adr_index.py'
+      - 'docs/adr/**'
       - '.github/workflows/docs_stats_guard.yml'
   workflow_dispatch:
 
@@ -71,6 +77,12 @@ jobs:
       # ADR-0088 — mục lục trạng thái ở đầu KANBAN.md phải khớp bảng tổng quan.
       - name: Check KANBAN status index
         run: python3 tool/kanban_index.py --check
+
+      # ADR-INDEX-001 — docs/adr/INDEX.md phải khớp thư mục adr/. Đo 2026-12-11:
+      # 126 file nhưng chỉ 101 số ⇒ 23 số bị dùng 2–3 lần. Guard này giữ chỉ mục
+      # luôn đúng, để trích một số ADR không còn mơ hồ.
+      - name: Check ADR index
+        run: python3 tool/gen_adr_index.py --check
 
       # Cổng `main`: không cho `main` đi trước bản ĐÃ ĐÓNG GÓI quá xa. App
       # Analyze chỉ chứng minh biên dịch + test; nó KHÔNG chứng minh bản cài

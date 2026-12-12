@@ -2,7 +2,7 @@
 
 > **Trạng thái:** 📋 proposed (chờ owner duyệt → doing). Chưa code.
 > **Ngày:** 2026-11-15. **Nguồn:** owner qua agent `arena/a04e4405-in4up`.
-> **Nền tảng quyết định:** [`docs/great_library_ideation_v1.md`](../great_library_ideation_v1.md)
+> **Nền tảng quyết định:** [`docs/plans/great_library_ideation_v1.md`](../great_library_ideation_v1.md)
 > — ideation v1.2, **6/6 quyết định D1–D6 đã LOCKED** (tên gọi, seed, không cần
 > đăng nhập để tải, storage pluggable, AI gợi ý BYOK, admin in-app theo uid owner).
 > **Liên quan:** ADR-0036 · cards `GLIB-001..008` · tận dụng WORDLIST-TTS-001,
@@ -118,7 +118,7 @@ góp; màn admin; tooling soạn pack seed (`tool/`).
   (vài giờ) để giảm read Firestore.
 - `firestore.rules` (bổ sung block `gl_*`): read public khi `status==published`;
   create `gl_contributions` cần auth; update status chỉ admin uid (P1 siết).
-- `docs/great_library_firestore_schema.md`: schema từng collection + rule mẫu.
+- `docs/great_library/great_library_firestore_schema.md`: schema từng collection + rule mẫu.
 - Test thuần: parse document → model; filter/search thuần trên list cache.
 
 ### GLIB-004 — UI Thư Viện Chung: browse · preview · tải (P0)

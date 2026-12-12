@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Gương đi đâu khi Home mất</title>
+<style>
+  :root{
+    --bg:#070A11; --card:#111826; --card2:#161F2E; --line:#232D3D; --line2:#2E3A4D;
+    --ink:#F5F1E8; --muted:#98A7BD; --dim:#69788E;
+    --jade:#4FD0B4; --gold:#EFC55C; --rose:#F09A9A;
+    --read:#419DE2; --listen:#A886E1; --under:#C38D17; --remember:#4BA964;
+    --floor:#4FD0B4; --phase:#EFC55C; --door:#A886E1; --path:#4FD0B4; --layer:#7C8FA6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 600px at 22% -8%,#101E29 0%,var(--bg) 58%);
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1040px;margin:0 auto;padding:26px 20px 80px}
+  a{color:var(--jade)}
+  .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .top b{font-size:20px;letter-spacing:-.02em}
+  .top small{color:var(--dim);font-size:12.5px}
+  .back{margin-left:auto;font-size:12px;text-decoration:none;border:1px solid var(--line2);border-radius:20px;padding:5px 12px;color:var(--muted)}
+  .back:hover{border-color:var(--jade);color:var(--jade)}
+  h1{font-size:29px;letter-spacing:-.025em;margin:26px 0 8px;line-height:1.28}
+  h1 em{font-style:normal;color:var(--gold)}
+  .lede{color:var(--muted);font-size:14.5px;max-width:800px;margin:0}
+  .lede b{color:var(--ink)}
+  h2{font-size:19px;letter-spacing:-.01em;margin:36px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h2 .n{color:var(--dim);font-size:13px;font-family:ui-monospace,Menlo,monospace;margin-right:9px}
+  p{font-size:14px;color:var(--muted)}
+  p b,li b{color:var(--ink)}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--gold);background:#0C121B;padding:1px 5px;border-radius:4px}
+
+  .panel{background:linear-gradient(165deg,#121924,#0C121B);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:16px 0}
+  .panel.k{border-left:3px solid var(--jade)}
+  .panel.w{border-left:3px solid var(--gold)}
+  .panel.r{border-left:3px solid var(--rose)}
+  .panel h3{margin:0 0 8px;font-size:15px}
+  .panel p:last-child{margin-bottom:0}
+
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12.5px}
+  th{text-align:left;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);
+    padding:7px 9px;border-bottom:1px solid var(--line2);font-weight:750}
+  td{padding:9px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+  td:first-child{color:var(--ink);font-weight:620;white-space:nowrap}
+  tr:hover td{background:#0D131D}
+
+  .chip{display:inline-block;font-size:9px;font-weight:780;letter-spacing:.05em;border-radius:20px;padding:2px 7px;text-transform:uppercase;white-space:nowrap}
+  .c-floor{background:rgba(79,208,180,.15);color:var(--jade)}
+  .c-door{background:rgba(168,134,225,.16);color:var(--listen)}
+  .c-path{background:rgba(65,157,226,.16);color:var(--read)}
+  .c-layer{background:rgba(124,143,166,.16);color:#A9B8C9}
+
+  /* ── hai lựa chọn ── */
+  .choice{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+  @media(max-width:720px){.choice{grid-template-columns:1fr}}
+  .opt{background:#0E141E;border:1px solid var(--line);border-radius:16px;padding:16px 17px;position:relative}
+  .opt.good{border-color:#2C5A4E;background:linear-gradient(170deg,#0F1D1C,#0C121B)}
+  .opt.bad{border-color:#4A2C2C;background:linear-gradient(170deg,#1A1214,#0C121B)}
+  .opt h3{margin:0 0 4px;font-size:15px}
+  .opt .tag{position:absolute;right:14px;top:14px;font-size:9px;font-weight:780;letter-spacing:.05em;border-radius:20px;padding:2px 8px;text-transform:uppercase}
+  .opt.good .tag{background:rgba(79,208,180,.16);color:var(--jade)}
+  .opt.bad .tag{background:rgba(240,154,154,.14);color:var(--rose)}
+  .opt p{font-size:12.5px;margin:8px 0 0;line-height:1.6}
+
+  /* ── điện thoại ── */
+  .phones{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+  @media(max-width:720px){.phones{grid-template-columns:1fr}}
+  .phone{background:#0A0F18;border:1px solid var(--line2);border-radius:22px;padding:12px;max-width:330px;margin:0 auto;width:100%}
+  .phone .bar{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 9px;font-size:10px;color:var(--dim)}
+  .phone .bar .dots{display:flex;gap:3px}
+  .phone .bar i{width:4px;height:4px;border-radius:50%;background:#3A4A5D}
+  .screen{background:#0C121B;border-radius:14px;padding:11px 12px;min-height:390px}
+  .screen .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+  .screen .hd .ttl{font-size:14px;font-weight:700;letter-spacing:-.01em}
+  .screen .hd .ico{font-size:12px;color:var(--listen);border:1px solid #3B3050;border-radius:14px;padding:2px 8px}
+  .foldspec{border:1px solid #26313F;border-radius:11px;overflow:hidden;background:#0E141E;margin-bottom:9px}
+  .foldspec .head{display:flex;align-items:center;gap:8px;padding:9px 11px;font-size:11.5px;color:#A9B8C9;cursor:pointer;user-select:none}
+  .foldspec .head .car{margin-left:auto;transition:.2s;font-size:10px;color:var(--dim)}
+  .foldspec.open .head .car{transform:rotate(180deg)}
+  .foldspec .body{max-height:0;overflow:hidden;transition:.25s;padding:0 11px}
+  .foldspec.open .body{max-height:240px;padding:0 11px 10px}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:11px;color:var(--muted);border-bottom:1px solid #1A2432}
+  .row:last-child{border-bottom:0}
+  .row .v{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .mini{border:1px solid #26313F;border-radius:11px;padding:10px 11px;background:#0E141E;margin-bottom:9px}
+  .mini .lb{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}
+  .cta{background:#12332C;border:1px solid #2C5A4E;border-radius:10px;padding:9px 11px;font-size:11.5px;color:#8FE0C9;display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+  .list .li{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:11.5px;color:var(--muted);border-bottom:1px solid #161F2B}
+  .list .li:last-child{border-bottom:0}
+  .list .li .g{color:#4FD0B4}
+  .nav4{display:flex;justify-content:space-between;border-top:1px solid #1E2836;margin-top:11px;padding-top:8px;font-size:10px;color:var(--dim)}
+  .nav4 .on{color:var(--remember);font-weight:700}
+  .gauge{margin-top:3px}
+  .gauge .grow{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--muted);margin-bottom:5px}
+  .gauge .grow .k{width:14px;font-family:ui-monospace,Menlo,monospace;color:var(--gold);font-size:10px}
+  .gauge .bar{flex:1;height:4px;border-radius:3px;background:#1A2432;overflow:hidden}
+  .gauge .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#4FD0B4,#EFC55C)}
+  .gauge .grow .n{width:30px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--ink)}
+  .verdictbox{font-size:10.5px;color:#C9B07A;background:#161408;border:1px dashed #4A4020;border-radius:8px;padding:7px 9px;margin-top:8px;line-height:1.55}
+  .cap{font-size:11.5px;color:var(--dim);text-align:center;margin-top:8px}
+
+  /* ── tên tab ── */
+  .names{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+  .names .nm{font-size:12.5px;border:1px solid var(--line2);border-radius:20px;padding:6px 13px;color:var(--muted)}
+  .names .nm.pick{border-color:var(--jade);color:var(--jade);background:rgba(79,208,180,.08);font-weight:650}
+  .names .nm small{color:var(--dim);font-size:10.5px}
+
+  .foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+  <b>In4Up</b><span style="color:var(--dim)">·</span><small>gương đi đâu khi Home mất</small>
+  <span id="build" style="font-size:11px;color:#4FD0B4;border:1px solid #234A44;border-radius:20px;padding:3px 10px;font-variant-numeric:tabular-nums">bản dựng: …</span>
+  <a class="back" href="../index.html">← tất cả tài liệu</a>
+</div>
+
+<h1>Không có Home thì <em>gương treo ở Nhớ</em></h1>
+<p class="lede">Nhưng trước hết một lời tự sửa: ở D19 tôi nói Home chỉ giữ <b>bốn công cụ</b>. Sai. Home có <b>chín khối</b>, và <b>"gương soi g" chưa hề tồn tại trong code</b> — nó mới là đề xuất. Chín khối đó không cùng bản chất, nên chúng không đi về một chỗ.</p>
+
+<!-- 1 -->
+<h2><span class="n">01</span>Chín khối Home → bốn tầng</h2>
+
+<table>
+<thead><tr><th>Khối trong Home</th><th>Đo gì</th><th>Tầng</th><th>Đi đâu</th></tr></thead>
+<tbody>
+<tr><td>Glass header + 4 công cụ</td><td>trạng thái vỏ máy</td><td><span class="chip c-door">cửa</span></td><td><b>Cửa ⚙</b> trên appbar · mọi tab — đã xong (D19)</td></tr>
+<tr><td>ContinueLearningCard</td><td>nội dung đang dở</td><td><span class="chip c-path">đường</span></td><td>Dải <b>"đang dở"</b> đầu Đọc + Nghe — đã xong</td></tr>
+<tr><td>LearningGoalCard</td><td><code>dueCount</code> — việc đến hạn</td><td><span class="chip c-path">đường</span></td><td><b>Đầu Nhớ</b> — cần làm</td></tr>
+<tr><td>I4U AI + Gợi ý nhanh</td><td>trao đổi AI</td><td><span class="chip c-door">cửa</span></td><td><b>Ô AI trong Hiểu</b> (D15) — cùng một chức năng, chỉ một chỗ</td></tr>
+<tr><td>"Sưu tầm quanh tôi"</td><td>nạp từ mới</td><td><span class="chip c-door">cửa</span></td><td><b>Cửa trên appbar của Đọc</b> — mở sheet, không màn riêng</td></tr>
+<tr><td>Strip Viết · Nói · Xem</td><td>—</td><td><span class="chip c-door">cửa</span></td><td>Đã có trong Đọc / Hiểu / Nghe — <b>nếu giữ được 2 chạm</b></td></tr>
+<tr><td>FAB micro ("Nạp tri thức nhanh")</td><td>nạp nhanh</td><td><span class="chip c-door">cửa</span></td><td>Cùng cửa ghi với "Sưu tầm quanh tôi" — một sheet</td></tr>
+<tr><td>FocusStreakCard</td><td><code>streak</code> — nhịp bền</td><td><span class="chip c-layer">lớp nền</span></td><td rowspan="3"><b>Quạt gấp đầu Nhớ</b><br><span style="font-size:11px;color:var(--dim)">§12: "ngay dưới CTA chính, trên danh sách"</span></td></tr>
+<tr><td>MemoryGardenCard</td><td>khu vườn ký ức</td><td><span class="chip c-layer">lớp nền</span></td></tr>
+<tr><td>KnowledgeGraphPreview</td><td>bản đồ hiểu biết</td><td><span class="chip c-layer">lớp nền</span></td></tr>
+<tr><td><i>gương soi g</i> <span style="color:var(--rose);font-size:10.5px">— chưa tồn tại</span></td><td>λ · n · γ · η</td><td><span class="chip c-layer">lớp nền</span></td><td><b>Quạt gấp đầu Nhớ</b> — cùng chỗ với 3 thẻ trên</td></tr>
+</tbody>
+</table>
+
+<div class="panel w">
+  <h3>Vì sao không thể "dời cả Home vào một tab"</h3>
+  <p>Bảy trong chín khối không cùng bản chất. Bốn cái là <b>cửa</b> (một động từ, xong là ra), ba cái là <b>lớp nền</b> (số liệu tổng hợp, không có việc làm ngay). Nhét chúng vào cùng một chỗ là <b>dựng lại Home dưới tên khác</b> — đúng thứ D19 vừa tháo.</p>
+</div>
+
+<!-- 2 -->
+<h2><span class="n">02</span>Ba lựa chọn, và lý do chọn cái thứ ba</h2>
+
+<div class="choice">
+  <div class="opt bad">
+    <span class="tag">đã loại</span>
+    <h3>① Giữ Home làm tab "Hồ sơ"</h3>
+    <p>Gương về đúng chỗ cũ, dưới tên mới. Nhưng: vẫn là <b>một phòng không có việc làm ngay</b> — bấm vào chỉ để xem. Theo phép thử D20, nó là <b>phòng cụt</b>.</p>
+    <p style="color:var(--rose)">Phá vỡ chính lý do bỏ Home.</p>
+  </div>
+  <div class="opt bad">
+    <span class="tag">đã loại</span>
+    <h3>② Lên tab thứ năm "Tiến độ"</h3>
+    <p>Rõ ràng, dễ tìm. Nhưng: <b>5 tab</b> là quay lại đúng con số vừa giảm, và tab này <b>không có việc làm ngay</b> — nó chỉ để xem.</p>
+    <p style="color:var(--rose)">Đổi tên vấn đề, không giải quyết.</p>
+  </div>
+  <div class="opt good">
+    <span class="tag">chọn</span>
+    <h3>③ Gương tan vào Nhớ</h3>
+    <p>Nhớ <b>đã</b> là cửa của vòng (UP) và <b>đã</b> chứa đúng loại số này: header hiện <code>dueCount</code> + <code>totalWords</code>, thanh dưới hiện <code>wordsCount</code> · <code>reciteCount</code> · <code>soundCount</code>, đã có <code>onOpenStats</code> / <code>onOpenMap</code> / <code>onOpenTimeline</code>.</p>
+    <p style="color:var(--jade)">Không thêm phòng, không bỏ khả năng tự thấy.</p>
+  </div>
+</div>
+
+<div class="panel k">
+  <h3>Lập luận theo từ vựng D20</h3>
+  <p><b>Gương không có việc làm ngay</b> (bấm vào chỉ để xem) ⇒ <b>không phải phòng</b>, không xứng một tab.<br>
+  <b>Gương không phải một động từ trên nội dung</b> ⇒ <b>cũng không phải cửa</b>.<br>
+  ⇒ Nó là <b>lớp nền</b>: điều kiện của cả ba khâu, không phải một khâu. §12 đã chỉ đúng chỗ từ trước: <b>quạt gấp, đầu Nhớ</b>.</p>
+  <p style="margin-top:10px;color:var(--gold)">Nhà không có phòng gương soi — <b>gương treo ở chỗ người ta đã đứng</b>.</p>
+</div>
+
+<!-- 3 -->
+<h2><span class="n">03</span>Bấm thử — bên trái là Home cũ, bên phải là Nhớ mới</h2>
+
+<div class="phones">
+  <!-- HOME CŨ -->
+  <div>
+    <div class="phone">
+      <div class="bar"><span>Home cũ</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="screen">
+        <div class="hd"><div class="ttl">Chào bạn</div><div class="ico">⚙ ⌕</div></div>
+        <div class="mini">
+          <div class="lb">Tiếp tục học</div>
+          <div style="font-size:11.5px;color:var(--ink)">The Teacher and the Door</div>
+          <div style="font-size:10.5px;color:var(--dim);margin-top:2px">Đọc 62% · Nghe 12:04/42:07</div>
+        </div>
+        <div class="mini">
+          <div class="lb">Mục tiêu</div>
+          <div style="font-size:11.5px;color:var(--ink)">27 từ đến hạn ôn</div>
+        </div>
+        <div class="mini" style="border-style:dashed;border-color:#4A4020">
+          <div class="lb" style="color:#C9B07A">gương soi g — <b>đề xuất, chưa có trong code</b></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span style="font-size:20px;font-weight:750;color:var(--gold)">7.2</span>
+            <span style="font-size:9.5px;color:var(--dim)">g = η·λ·n·ln γ</span>
+          </div>
+        </div>
+        <div class="mini"><div class="lb">Nhịp bền</div><div style="font-size:11.5px;color:var(--ink)">14 ngày liên tiếp</div></div>
+        <div class="mini"><div class="lb">Khu vườn ký ức</div><div style="font-size:11.5px;color:var(--ink)">1 240 từ · 68% bền</div></div>
+        <div class="mini"><div class="lb">Bản đồ hiểu biết</div><div style="font-size:11.5px;color:var(--muted)">▦ preview</div></div>
+        <div class="nav4"><span>▤ Đọc</span><span>♪ Nghe</span><span>◇ Hiểu</span><span>✿ Nhớ</span></div>
+      </div>
+    </div>
+    <p class="cap">Chín khối xếp dọc. Cuộn mới thấy gương.</p>
+  </div>
+
+  <!-- NHỚ MỚI -->
+  <div>
+    <div class="phone">
+      <div class="bar"><span>Nhớ — gương đã về đây</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="screen">
+        <div class="hd"><div class="ttl">Tôi học được gì</div><div class="ico">⚙ ⌕</div></div>
+
+        <div class="cta">
+          <span>▶ Bắt đầu ôn · <b>27</b> đến hạn</span><span style="font-size:10px">›</span>
+        </div>
+
+        <div class="foldspec" id="fold">
+          <div class="head" id="foldhead">
+            <span>✧</span>
+            <span>Mình đang ở đâu</span>
+            <span style="font-size:10px;color:var(--dim);margin-left:6px">gấp · không badge</span>
+            <span class="car">⌄</span>
+          </div>
+          <div class="body">
+            <div class="gauge">
+              <div class="grow"><span class="k">g</span><span class="bar"><i style="width:72%"></i></span><span class="n">7.2</span></div>
+              <div class="grow"><span class="k">λ</span><span class="bar"><i style="width:70%"></i></span><span class="n">7/10</span></div>
+              <div class="grow"><span class="k">n</span><span class="bar"><i style="width:80%"></i></span><span class="n">8/10</span></div>
+              <div class="grow"><span class="k">γ</span><span class="bar"><i style="width:40%"></i></span><span class="n">4/10</span></div>
+              <div class="grow"><span class="k">η</span><span class="bar"><i style="width:40%"></i></span><span class="n">40%</span></div>
+            </div>
+            <div class="verdictbox">n tốt, λ thấp, η thấp — bạn đang mở app nhiều nhưng học ít. Thử <b>nghe liền</b>, không chọn gì.</div>
+            <div class="row" style="border-top:1px solid #1A2432;margin-top:8px;padding-top:7px"><span>Nhịp bền</span><span class="v">14 ngày</span></div>
+            <div class="row"><span>Khu vườn ký ức</span><span class="v">1 240 từ · 68%</span></div>
+            <div class="row"><span>Bản đồ hiểu biết</span><span class="v">mở ›</span></div>
+          </div>
+        </div>
+
+        <div class="mini">
+          <div class="lb">Ôn theo lịch</div>
+          <div class="list">
+            <div class="li"><span class="g">◇</span> Từ đến hạn <span style="margin-left:auto;font-size:10px;color:var(--dim)">27</span></div>
+            <div class="li"><span class="g">◇</span> Học thuộc lòng <span style="margin-left:auto;font-size:10px;color:var(--dim)">120</span></div>
+            <div class="li"><span class="g">◇</span> Âm &amp; nghĩa <span style="margin-left:auto;font-size:10px;color:var(--dim)">86</span></div>
+          </div>
+        </div>
+
+        <div class="nav4"><span>▤ Đọc</span><span>♪ Nghe</span><span>◇ Hiểu</span><span class="on">✿ Tôi học được gì</span></div>
+      </div>
+    </div>
+    <p class="cap">Bấm khối "Mình đang ở đâu" ở trên để bung/gấp.</p>
+  </div>
+</div>
+
+<div class="panel w">
+  <h3>Ba thứ phải giữ, nếu không gương chết im</h3>
+  <p><b>① Gấp mặc định, không badge, tự nhớ trạng thái</b> — đúng ba ràng buộc §12. Bung sẵn là biến nó thành cửa thứ tư.<br>
+  <b>② Đặt ngay dưới CTA ôn</b>, trên danh sách nội dung — nơi tay đã ở đó khi cần tra, nhưng mắt không bị kéo khi không cần.<br>
+  <b>③ Phải có một câu phán</b> ("n tốt, λ thấp…") chứ không chỉ bốn con số. Số không tự nói; câu mới là gương.</p>
+</div>
+
+<!-- 4 -->
+<h2><span class="n">04</span>Chỗ dễ hỏng nhất — <em>cái tên</em></h2>
+
+<p>Gương suy ra từ chín khối, và nó sẽ nằm sau một tab tên <b>"Nhớ"</b> — nhưng "Nhớ" hứa <b>ôn từ</b>, không hứa <b>con số của tôi</b>. Người dùng sẽ <b>không đi tìm</b> ở đó.</p>
+
+<div class="names">
+  <span class="nm">Nhớ <small>— tên hiện tại, hứa ôn từ</small></span>
+  <span class="nm pick">Tôi học được gì <small>— hứa kết quả, đúng thứ bên trong</small></span>
+  <span class="nm">Tiến độ <small>— rõ nhưng vô hồn, nghe như KPI</small></span>
+  <span class="nm">Thành quả <small>— gần đúng, hơi nặng</small></span>
+</div>
+
+<div class="panel r">
+  <h3>Đây là câu tôi cần bạn chốt</h3>
+  <p>Bản mẫu bên phải đang thử tên <b>"Tôi học được gì"</b>. Nó <b>hứa đúng thứ bên trong</b> (gồm cả gương), và nó đổi được quan hệ của người dùng với tab: từ "đi ôn bài" thành "xem tôi đã thành gì".</p>
+  <p style="margin-top:8px">Nhưng nó dài — <b>bốn chữ</b> trên tab, và dài hơn mọi tên khác trong app. Hai phương án thay thế: giữ <b>"Nhớ"</b> (gọn, nhưng gương khó được tìm thấy) hoặc <b>"Thành quả"</b> (trung tính, hai chữ).</p>
+</div>
+
+<!-- 5 -->
+<h2><span class="n">05</span>Những gì tôi chưa quyết</h2>
+
+<div class="panel">
+  <h3>Để mở</h3>
+  <p><b>① Tên tab:</b> "Tôi học được gì" · "Nhớ" · "Thành quả" — cần owner chọn, vì nó đổi cả nhãn l10n lẫn icon.</p>
+  <p><b>② Gương có tự đổi theo tab không?</b> Nếu đang ở Đọc, gương có nên nói về λ của <i>việc đọc</i> không, hay luôn là một con số chung? <i>Tôi nghiêng: một con số chung</i> — gương phải là một, không phải năm.</p>
+  <p><b>③ η có hiện cho người dùng không?</b> Nó là chỉ số nội bộ, dễ bị đọc thành "điểm của tôi". <i>Tôi nghiêng: hiện, nhưng chỉ dưới dạng câu phán, không phải con số đứng riêng.</i></p>
+</div>
+
+<div class="foot">
+  Khớp ADR-0101 <b>D21</b> (và hiệu chỉnh D19) · strategy <b>§7</b> (gương) + <b>§12</b> (quạt gấp) + <b>§15b</b>.
+  Đọc từ repo thật: <code>home_screen.dart</code> :83–175 (chín khối) · <code>remember_workspace_screen.dart</code> (đã có <code>dueCount</code>/<code>totalWords</code>) · <code>remember_workspace_header.dart</code> · <code>computeUnifiedRememberCounts</code>.
+  <br><b>Không có mã sản phẩm nào bị sửa.</b> Số liệu trong bản mẫu là minh hoạ, không phải số đo từ máy thật.
+</div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var meta = document.querySelector('meta[name="in4up-preview-build"]');
+  var badge = document.getElementById('build');
+  if (badge) {
+    if (meta && meta.content) { badge.textContent = 'bản dựng: ' + meta.content; }
+    else { badge.textContent = 'bản dựng: KHÔNG có (cache cũ)'; badge.style.color='#F09A9A'; badge.style.borderColor='#5A2A2A'; }
+  }
+  var head = document.getElementById('foldhead');
+  var fold = document.getElementById('fold');
+  if (head && fold) {
+    head.onclick = function(){ fold.className = fold.className === 'foldspec open' ? 'foldspec' : 'foldspec open'; };
+  }
+})();
+</script>
+</body>
+</html>

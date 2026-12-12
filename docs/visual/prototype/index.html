@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Bản mẫu điều hướng 3 pha — bấm thử</title>
+<style>
+  :root{
+    --bg:#080B12; --bg2:#0D121C; --card:#141B28; --card2:#1A2331;
+    --line:#232D3D; --line2:#2E3A4D;
+    --ink:#F5F1E8; --muted:#93A2B8; --dim:#66748A;
+    --jade:#4FD0B4; --gold:#EFC55C; --rose:#F09A9A; --rose-dk:#5A2A2A;
+    --amber:#F0B056;
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 20% -10%,#12202B 0%,var(--bg) 55%);
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;
+    line-height:1.55;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1320px;margin:0 auto;padding:22px 20px 60px}
+
+  /* ---------- header ---------- */
+  header.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:baseline;gap:10px}
+  .brand b{font-size:20px;letter-spacing:-.01em}
+  .brand span{color:var(--jade);font-weight:700}
+  .brand small{color:var(--dim);font-size:12.5px}
+  .seg{margin-left:auto;display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:2px}
+  .seg button{
+    background:transparent;border:0;color:var(--muted);font:inherit;font-size:13.5px;font-weight:650;
+    padding:8px 14px;border-radius:9px;cursor:pointer;transition:.16s;white-space:nowrap;
+  }
+  .seg button.on{background:var(--jade);color:#05221C}
+  .seg button.on.old{background:var(--rose);color:#2A0E0E}
+
+  /* ---------- layout ---------- */
+  main{display:grid;grid-template-columns:minmax(340px,400px) 1fr;gap:34px;margin-top:26px;align-items:start}
+  @media(max-width:960px){main{grid-template-columns:1fr;gap:26px}}
+
+  /* ---------- device ---------- */
+  .device-col{display:flex;flex-direction:column;gap:14px;position:sticky;top:18px}
+  @media(max-width:960px){.device-col{position:static}}
+  .device{
+    background:linear-gradient(160deg,#1A2230,#0C111A);
+    border:1px solid #2C3746;border-radius:44px;padding:11px;
+    box-shadow:0 34px 70px -20px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.03) inset;
+  }
+  .screen{
+    background:#0A0F17;border-radius:34px;overflow:hidden;position:relative;
+    min-height:648px;display:flex;flex-direction:column;
+  }
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:11px 26px 5px;font-size:11.5px;color:var(--dim);letter-spacing:.02em}
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:104px;height:21px;background:#000;border-radius:12px;z-index:5}
+
+  .screen-body{flex:1;padding:8px 16px 0;overflow-y:auto;scrollbar-width:thin}
+  .screen-body::-webkit-scrollbar{width:5px}
+  .screen-body::-webkit-scrollbar-thumb{background:#27313F;border-radius:3px}
+
+  /* mirror card */
+  .mirror{background:linear-gradient(150deg,#171F2C,#111724);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px}
+  .mirror-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+  .mirror-top b{font-size:13px;color:var(--gold);letter-spacing:.02em}
+  .mirror-top em{font-style:normal;font-size:19px;font-weight:800;color:var(--ink)}
+  .mrow{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:6px}
+  .mbar{height:4px;border-radius:3px;background:#1E2836;margin-top:3px;overflow:hidden}
+  .mbar i{display:block;height:100%;border-radius:3px}
+  .diag{font-size:11.5px;color:var(--gold);margin-top:9px;line-height:1.4}
+
+  /* phase tabs */
+  .phases{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:13px 0 4px}
+  .ph{
+    background:var(--card);border:1px solid var(--line);border-radius:13px;padding:9px 4px 8px;
+    cursor:pointer;text-align:center;transition:.16s;position:relative;
+  }
+  .ph:hover{border-color:var(--line2);background:var(--card2)}
+  .ph .ico{font-size:17px;line-height:1;display:block;margin-bottom:3px}
+  .ph .lbl{font-size:11.5px;font-weight:750;letter-spacing:.03em}
+  .ph .sub{font-size:9px;color:var(--dim);display:block;margin-top:1px}
+  .ph.on{border-color:var(--jade);background:rgba(79,208,180,.10)}
+  .ph.on .lbl{color:var(--jade)}
+  .ph.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--jade);border-radius:2px}
+
+  /* door block */
+  .door{margin-top:13px}
+  .door-h{display:flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin-bottom:7px}
+  .door-h::after{content:"";flex:1;height:1px;background:var(--line)}
+  .modes{display:grid;gap:7px}
+  .modes.two{grid-template-columns:1fr 1fr}
+  .mode{
+    background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 12px;cursor:pointer;
+    transition:.16s;display:flex;align-items:center;gap:10px;
+  }
+  .mode:hover{background:var(--card2);border-color:var(--line2)}
+  .mode .mi{font-size:16px;line-height:1}
+  .mode .mt{font-size:13.5px;font-weight:700}
+  .mode .ms{font-size:10.5px;color:var(--dim);display:block;margin-top:1px}
+  .mode.on{border-color:var(--jade);background:rgba(79,208,180,.09)}
+  .mode.on .mt{color:var(--jade)}
+
+  /* renderer row */
+  .render{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .render span{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-right:2px}
+  .chip{font-size:11px;color:var(--muted);background:#121926;border:1px solid var(--line);border-radius:20px;padding:4px 10px}
+
+  /* four questions */
+  .q{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 12px;margin-bottom:7px;transition:.16s}
+  .q .qn{width:19px;height:19px;border-radius:50%;border:1.6px solid var(--line2);flex:0 0 auto;display:grid;place-items:center;font-size:10px;color:var(--dim);margin-top:1px}
+  .q.done{border-color:rgba(79,208,180,.45);background:rgba(79,208,180,.06)}
+  .q.done .qn{background:var(--jade);border-color:var(--jade);color:#05221C;font-weight:800}
+  .q b{font-size:12.5px;display:block}
+  .q small{font-size:10.5px;color:var(--dim);display:block;margin-top:1px}
+
+  /* evidence line */
+  .evid{margin-top:11px;border-left:2px solid var(--jade);padding:6px 0 6px 10px;font-size:11px;color:var(--muted)}
+  .evid b{color:var(--jade)}
+
+  /* cta */
+  .cta{
+    margin:13px 16px 0;background:var(--jade);color:#06231D;border:0;border-radius:15px;
+    padding:13px;font:inherit;font-size:14px;font-weight:800;cursor:pointer;width:calc(100% - 32px);
+    display:flex;align-items:center;justify-content:center;gap:8px;transition:.16s;
+  }
+  .cta:hover{filter:brightness(1.07)}
+  .cta.old{background:var(--rose);color:#2A0E0E}
+
+  /* ambient layer */
+  .ambient{margin:10px 16px 0;padding:8px 11px;border-radius:11px;background:#0E141E;border:1px dashed #26313F;display:flex;align-items:center;gap:9px}
+  .ambient .al{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  .ambient .ad{display:flex;gap:11px;margin-left:auto}
+  .ambient .ad i{font-style:normal;font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
+  .ambient .ad i::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--jade);opacity:.75}
+
+  /* ---------- quạt gấp ---------- */
+  .fan{margin-top:12px;border-radius:13px;background:#0C121B;border:1px solid var(--line);overflow:hidden}
+  .fan-h{
+    display:flex;align-items:center;gap:9px;padding:10px 12px;cursor:pointer;user-select:none;
+    transition:.16s;
+  }
+  .fan-h:hover{background:#101824}
+  .fan-h .fi{font-size:14px;opacity:.85}
+  .fan-h .ft{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);font-weight:750}
+  .fan-h .fc{margin-left:auto;font-size:15px;color:var(--dim);transition:transform .22s}
+  .fan.open .fan-h .fc{transform:rotate(180deg)}
+  .fan.open .fan-h{background:#101824}
+  .fan.open .fan-h .ft{color:var(--jade)}
+  .fan-body{max-height:0;overflow:hidden;transition:max-height .26s ease}
+  .fan.open .fan-body{max-height:290px}
+  .fan-inner{padding:2px 12px 12px;display:grid;gap:7px}
+  .frow{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+  .frow .fii{font-size:14px}
+  .frow b{font-size:12px;display:block}
+  .frow small{font-size:10px;color:var(--dim);display:block;margin-top:1px}
+  .frow .ok{margin-left:auto;font-size:9.5px;color:var(--jade);border:1px solid rgba(79,208,180,.35);border-radius:20px;padding:1px 7px;white-space:nowrap}
+  .fan-note{padding:0 12px 11px;font-size:10px;color:var(--dim);line-height:1.5}
+
+  /* legacy bottom nav */
+  .bottomnav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;border-top:1px solid var(--line);background:#080D15;padding:7px 6px 12px;margin-top:auto}
+  .bottomnav div{text-align:center;font-size:9.5px;color:var(--dim);padding:5px 0;border-radius:8px}
+  .bottomnav div.on{color:var(--rose)}
+  .bottomnav div b{display:block;font-size:14px;font-weight:400;margin-bottom:1px}
+
+  /* legacy chip grid */
+  .grid9{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:11px}
+  .g9{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 4px;text-align:center;font-size:10px;font-weight:700;color:var(--muted);cursor:pointer}
+  .g9.hot{border-color:var(--rose);color:var(--rose);background:rgba(240,154,154,.07)}
+
+  .warn{margin-top:11px;background:rgba(240,154,154,.08);border:1px solid var(--rose-dk);border-radius:11px;padding:9px 11px;font-size:11px;color:var(--rose)}
+
+  /* ---------- side panel ---------- */
+  .panel{display:flex;flex-direction:column;gap:16px}
+  .block{background:linear-gradient(165deg,#121924,#0D131D);border:1px solid var(--line);border-radius:18px;padding:19px 21px}
+  .block h2{margin:0 0 4px;font-size:17px;letter-spacing:-.01em}
+  .block .kick{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--jade);font-weight:750;margin-bottom:7px}
+  .block p{margin:8px 0 0;font-size:13.5px;color:var(--muted)}
+  .block p b{color:var(--ink)}
+  .annot-title{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+  .annot-title .dot{width:7px;height:7px;border-radius:50%;background:var(--jade);box-shadow:0 0 0 4px rgba(79,208,180,.13)}
+  .annot-title b{font-size:15px}
+  .annot-body{font-size:13.5px;color:var(--muted);line-height:1.62}
+  .annot-body b{color:var(--ink)}
+  .annot-body em{font-style:normal;color:var(--gold)}
+  .verdict{margin-top:12px;padding:10px 12px;border-radius:11px;font-size:12.5px;line-height:1.5}
+  .verdict.ok{background:rgba(79,208,180,.09);border:1px solid rgba(79,208,180,.3);color:#B9EBDD}
+  .verdict.no{background:rgba(240,154,154,.08);border:1px solid var(--rose-dk);color:#F3C4C4}
+
+  .rules{display:grid;gap:9px;margin-top:11px}
+  .rule{display:flex;gap:11px;align-items:flex-start}
+  .rule .n{flex:0 0 auto;width:21px;height:21px;border-radius:7px;background:rgba(79,208,180,.13);color:var(--jade);display:grid;place-items:center;font-size:11px;font-weight:800}
+  .rule p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .rule p b{color:var(--ink)}
+
+  table.t{width:100%;border-collapse:collapse;margin-top:11px;font-size:12px}
+  table.t th{text-align:left;color:var(--jade);font-size:10px;letter-spacing:.07em;text-transform:uppercase;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);font-weight:750}
+  table.t td{padding:8px 8px 8px 0;border-bottom:1px solid rgba(35,45,61,.55);color:var(--muted);vertical-align:top}
+  table.t td:first-child{color:var(--ink);font-weight:650;white-space:nowrap}
+  table.t tr:last-child td{border-bottom:0}
+  .tn{display:inline-block;font-size:9.5px;padding:1.5px 7px;border-radius:20px;font-weight:750}
+  .tn.tab{background:rgba(79,208,180,.15);color:var(--jade)}
+  .tn.base{background:#1B2431;color:var(--dim);border:1px dashed #2C3746}
+
+  .meter{display:flex;gap:10px;align-items:center;margin-top:13px;padding:11px 14px;background:#0E141E;border:1px solid var(--line);border-radius:12px}
+  .meter .lab{font-size:11px;color:var(--dim);letter-spacing:.04em}
+  .meter .val{font-size:20px;font-weight:800;color:var(--ink);margin-left:auto;font-variant-numeric:tabular-nums}
+  .meter .val.bad{color:var(--rose)}
+  .meter .val.good{color:var(--jade)}
+  .reset{background:transparent;border:1px solid var(--line2);color:var(--muted);border-radius:9px;padding:6px 11px;font:inherit;font-size:11.5px;cursor:pointer}
+  .reset:hover{border-color:var(--jade);color:var(--jade)}
+  .toast{position:fixed;left:50%;transform:translate(-50%,20px);bottom:26px;background:#12202B;border:1px solid var(--jade);color:var(--ink);padding:11px 19px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:50;box-shadow:0 18px 40px -12px #000}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .foot{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.7}
+  .foot b{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <b>In4Up</b><span>·</span><small>bản mẫu điều hướng &nbsp;|&nbsp; g = η · λ · n · ln(γ)</small>
+    </div>
+    <div class="seg" role="group" aria-label="Chọn bố cục">
+      <button id="btnNew" class="on" onclick="setLayout('new')">3 pha</button>
+      <button id="btnOld" onclick="setLayout('legacy')">Cách cũ · 5 tab</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= LEFT : DEVICE ================= -->
+    <div class="device-col">
+      <div class="device">
+        <div class="screen">
+          <div class="notch"></div>
+          <div class="statusbar"><span>9:41</span><span>▮▮▮ ⌁ ▰</span></div>
+          <div class="screen-body" id="body"></div>
+          <div id="footArea"></div>
+        </div>
+      </div>
+
+<div class="warn" style="margin-top:16px;border-color:#7A5A1E;background:rgba(239,197,92,.08);color:#F0D79A">
+  <b>⚠ Trang này vẽ “3 pha” thành một thanh điều hướng thứ hai — đó là chỗ sai.</b><br>
+  Shell thật chỉ có <b>5 tab</b> (<code>home · read · listen · understand · remember</code>);
+  “3 pha” là <b>cách đọc</b> năm tab đó, không phải một hàng nút nữa. Giữ trang này làm ví dụ về cái sai.<br>
+  → <a href="shell/index.html" style="color:#EFC55C">Xem shell thật (5 tab)</a> ·
+  <a href="tabs/index.html" style="color:#EFC55C">bản 3 tab sau tái điều phối</a>
+</div>
+      <div class="meter">
+        <span class="lab">Lựa chọn<br>cùng lúc</span>
+        <span class="val" id="choiceCount">0</span>
+        <span class="lab" style="margin-left:14px">Chạm để<br>bắt đầu</span>
+        <span class="val" id="tapCount">0</span>
+        <button class="reset" onclick="resetTaps()">đo lại</button>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT : EXPLANATION ================= -->
+    <div class="panel">
+
+      <div class="block">
+        <div class="annot-title"><span class="dot"></span><b id="aTitle">Đang xem: pha IN</b></div>
+        <div class="annot-body" id="aBody"></div>
+        <div class="verdict ok" id="aVerdict"></div>
+      </div>
+
+      <div class="block">
+        <div class="kick">Giải nỗi băng khoăng</div>
+        <h2>“Đã đọc mà còn xem” — trỗi ở đâu mà ra?</h2>
+        <p>Trỗi <b>không</b> xảy ra vì có nhiều lựa chọn. Nó xảy ra vì <b>hai thứ khác bản chất bị đặt cùng một tầng</b>.</p>
+        <div class="rules">
+          <div class="rule"><span class="n">1</span><p><b>Một mode = một đầu ra, không phải một đầu vào.</b> Đọc và Xem cùng cửa (mắt), cùng đầu ra (hiểu) ⇒ chúng là anh em ruột, đứng cạnh nhau không trỗi.</p></div>
+          <div class="rule"><span class="n">2</span><p><b>Cùng cấp chỉ khi cùng bản chất.</b> Khác bản chất thì phải khác tầng. Cửa vào · việc xử lý · dấu vết đầu ra là ba tầng, không phải ba nút ngang hàng.</p></div>
+          <div class="rule"><span class="n">3</span><p><b>Cái gì hỗ trợ thì không làm tab.</b> Tấn · Niệm · Định là <b>lớp nền</b>, không phải đích đến. Biến chúng thành tab chính là lúc nav bắt đầu trỗi.</p></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="kick">Nền tảng</div>
+        <h2>8 chánh đạo → 3 khâu + 3 nền</h2>
+        <p>Bạn gom đúng vào <b>tam học</b> (tisikkhā) của kinh điển: tuệ — giới — định. Chỉ thiếu một chi: <b>chánh mạng</b>.</p>
+        <table class="t">
+          <tr><th>Khâu</th><th>Chi</th><th>Trong app</th><th></th></tr>
+          <tr><td>Vào</td><td>Chánh kiến</td><td>Đọc · Xem · Nghe</td><td><span class="tn tab">tab</span></td></tr>
+          <tr><td>Xử lý</td><td>Chánh tư duy</td><td>Hiểu — 4 câu hỏi</td><td><span class="tn tab">tab</span></td></tr>
+          <tr><td>Ra</td><td>Chánh ngữ</td><td>Nói · Viết</td><td><span class="tn tab">tab</span></td></tr>
+          <tr><td>Ra</td><td>Chánh nghiệp</td><td>Nhớ — hành động thật</td><td><span class="tn tab">tab</span></td></tr>
+          <tr><td>Nền</td><td>Chánh mạng</td><td>Môi trường: thư viện, cộng đồng, không nghiện hoá</td><td><span class="tn base">không tab</span></td></tr>
+          <tr><td>Nền</td><td>Chánh tấn</td><td>Nhịp bền — không streak ảo</td><td><span class="tn base">không tab</span></td></tr>
+          <tr><td>Nền</td><td>Chánh niệm</td><td>Attention Score</td><td><span class="tn base">không tab</span></td></tr>
+          <tr><td>Nền</td><td>Chánh định</td><td>Một việc một lúc</td><td><span class="tn base">không tab</span></td></tr>
+        </table>
+        <p style="margin-top:12px">Bốn chi đầu là <b>đường đi</b> — xứng đáng có cửa riêng. Bốn chi sau là <b>nền</b> — nếu dựng cửa cho chúng, người học sẽ đứng ở cửa thay vì bước đi.</p>
+      </div>
+
+
+      <div class="block">
+        <div class="kick">Chánh mạng</div>
+        <h2>Cam kết hiển thị — không phải khẩu hiệu</h2>
+        <p>Bạn chọn “có”. Nhưng để nó thành <b>cam kết</b> chứ không phải slogan, nó phải <b>kiểm được</b>:</p>
+        <div class="rules">
+          <div class="rule"><span class="n">1</span><p><b>Không infinite scroll</b> — mọi danh sách có điểm dừng nhìn thấy được (hết trang, hết hôm nay).</p></div>
+          <div class="rule"><span class="n">2</span><p><b>Không streak phạt</b> — bỏ một ngày không mất gì. Streak chỉ đếm, không đe.</p></div>
+          <div class="rule"><span class="n">3</span><p><b>Không thông báo gây lo</b> — nhắc học phải kèm nội dung, không chỉ kèm “bạn đang mất chuỗi”.</p></div>
+          <div class="rule"><span class="n">4</span><p><b>Đo được</b> — nếu vi phạm, phải có cổng CI bắt. Cam kết không cổng = cam kết rỗng.</p></div>
+        </div>
+        <div class="verdict ok" style="margin-top:12px"><b>Đề xuất:</b> hiển thị ngay ở màn Giới thiệu + Settings, và thêm một cổng CI đọc danh sách widget “cuộn vô hạn”.</div>
+      </div>
+
+      <div class="block">
+        <div class="kick">An toàn dữ liệu</div>
+        <h2>“An toàn” phải chia thành 4 tầng</h2>
+        <p>Bạn nói đúng — nhưng “an toàn dữ liệu” dễ thành lời hứa chung. Tôi đề nghị tách thành bốn tầng kiểm được:</p>
+        <table class="t">
+          <tr><th>Tầng</th><th>Nghĩa</th><th>Kiểm bằng</th></tr>
+          <tr><td>Mất máy</td><td>dữ liệu không mất</td><td>export / import thử trên máy thật</td></tr>
+          <tr><td>Mất app</td><td>xoá app không mất dữ liệu</td><td>reinstall test + đường sync</td></tr>
+          <tr><td>Mất mạng</td><td>offline vẫn đủ chức năng</td><td>chạy máy bay 1 tuần</td></tr>
+          <tr><td>Mất niềm tin</td><td>không gửi gì lên cloud khi chưa cho phép</td><td>BYOK + nhật ký mạng hiển thị được</td></tr>
+        </table>
+        <p style="margin-top:12px">In4Up đã offline-first và BYOK — <b>nền đúng</b>. Nhưng “an toàn” chỉ thành thật khi <b>export/import</b> được chạy thử định kỳ, và người dùng nhìn thấy được <b>cái gì đã rời máy</b>.</p>
+      </div>
+
+      <div class="block">
+        <div class="kick">Đối chiếu</div>
+        <h2>Cùng một người, hai bố cục</h2>
+        <p>Bấm <b>“Cách cũ · 5 tab”</b> ở góc trên rồi thử đi từ mở app đến lúc bắt đầu học. Bộ đếm chạm ở cột trái sẽ nói phần còn lại.</p>
+        <p style="margin-top:10px;font-size:12.5px;color:var(--dim)">Con số đó là của <b style="color:var(--muted)">bản mẫu này</b>, không phải số đo của app hiện tại. Muốn có số thật thì phải chạy <b style="color:var(--muted)">NOBEL-ETA-001</b> — đo bằng ba bộ đếm, không bằng cảm tính.</p>
+      </div>
+
+    </div>
+  </main>
+
+  <div class="foot" style="border-top:1px solid var(--jade);padding-top:13px;margin-bottom:4px">
+    <b style="color:var(--jade)">→ Bản mẫu tiếp theo:</b> <a href="tabs/index.html" style="color:var(--jade)">ba tab sau khi tái điều phối</a>
+    — dựng đúng Đọc · Nghe · Hiểu hiện có, với quãng nhớ vẽ bằng gạch chân trên chữ và nút che chữ nâng lên một chạm.
+  </div>
+
+  <div class="foot">
+    <b>Bản mẫu này làm gì:</b> chỉ chứng minh hình học điều hướng — 3 pha, cửa vào là tầng 1, mode là tầng 2, nguồn (PDF/Web/Ảnh) là tầng 3 không phải nav. Không có mã sản phẩm nào được sửa.<br>
+    <b>Ràng buộc còn nguyên:</b> gộp <i>điều hướng</i> ≠ gộp <i>điểm</i>; ba skill SM-2 Hiểu–Nghe–Đọc vẫn tách riêng; locale ≠ vi thì chrome không hiện tiếng Việt.<br>
+    <b>Trạng thái:</b> ADR-0101 đề xuất · thẻ <i>NOBEL-UI-001</i> — chưa code, chờ owner duyệt.
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   State
+   ============================================================ */
+const S = { layout:'new', phase:'in', mode:'doc', taps:0, fan:false };
+
+const MODES = {
+  doc : { icon:'📖', name:'Đọc',  sub:'chữ · PDF · web',      door:'eye', out:'hiểu' },
+  xem : { icon:'🎬', name:'Xem',  sub:'video · có phụ đề',    door:'eye', out:'hiểu' },
+  nghe: { icon:'🎧', name:'Nghe', sub:'audio · mốc câu',      door:'ear', out:'hiểu' },
+  hieu: { icon:'🧠', name:'Hiểu', sub:'bốn câu hỏi',          door:'mind',out:'hiểu sâu' },
+  noi : { icon:'🗣',  name:'Nói',  sub:'âm vị · shadowing',    door:'mouth',out:'âm đúng' },
+  viet: { icon:'✍️', name:'Viết',  sub:'câu · sửa lỗi',        door:'hand', out:'câu đúng' },
+  nho : { icon:'🌱', name:'Nhớ',  sub:'recall · interval',    door:'mind', out:'nhớ thật' }
+};
+
+/* ============================================================
+   Annotation copy — chính là chỗ giải băng khoăng
+   ============================================================ */
+const ANNOT = {
+  'in/doc': {
+    t:'Pha IN · cửa MẮT · Đọc',
+    b:'Đọc là <b>một vòi</b> của cửa mắt. Đầu ra của nó không phải "đã đọc xong" mà là <b>một KnowledgeUnit mới</b> hoặc một chỗ hiểu bị sửa. Nếu không có dấu vết đó, Đọc chưa xảy ra.',
+    v:'ok', vtxt:'Đứng cạnh Xem được — cùng cửa, cùng đầu ra. Không trỗi.'
+  },
+  'in/xem': {
+    t:'Pha IN · cửa MẮT · Xem',
+    b:'Xem <b>không phải đối thủ</b> của Đọc. Nó là vòi thứ hai của cùng một phễu. Câu hỏi đổi từ <em>"nên đọc hay nên xem?"</em> (phân vân) thành <em>"hôm nay có nguồn nào?"</em> (chọn theo hoàn cảnh).',
+    v:'ok', vtxt:'Hết trỗi vì không còn phải chọn giữa hai thứ cùng bản chất.'
+  },
+  'in/nghe': {
+    t:'Pha IN · cửa TAI · Nghe',
+    b:'Cửa tai chỉ có <b>một</b> mode, nên nó <b>không cần sub-tab</b>. Đây là hệ quả tự nhiên của quy tắc 2: chỗ nào chỉ có một việc thì không dựng thêm cửa.',
+    v:'ok', vtxt:'Một cửa, một vòi ⇒ không sinh ra lựa chọn giả.'
+  },
+  'four/hieu': {
+    t:'Pha 4 · cửa Ý · Hiểu',
+    b:'Đây là nơi bốn câu hỏi diễn ra: <b>là gì · nghĩa gì · dùng sao · nhớ bằng gì</b>. Ba câu đầu có thể trả lời bằng cách xem tiếp; chỉ câu thứ tư buộc phải làm. Vì vậy pha 4 là chỗ <em>dễ tạo nhiệt nhất</em> — và cũng là chỗ η tụt nếu bỏ qua câu 4.',
+    v:'ok', vtxt:'Chỉ có một cửa (ý). Không có sub-tab nào để trỗi.'
+  },
+  'up/noi': {
+    t:'Pha UP · cửa KHẨU · Nói',
+    b:'Đầu ra là <b>điểm âm vị đổi</b>. Nếu chỉ nghe lại mà điểm không đổi, đó là nghe chứ không phải nói — và phải xếp nó về IN, không để nó đứng ở UP.',
+    v:'ok', vtxt:'Bằng chứng cứng: âm vị đổi. Không đổi thì không tính.'
+  },
+  'up/viet': {
+    t:'Pha UP · cửa THÂN · Viết',
+    b:'Đầu ra là <b>một câu đúng hơn câu trước</b>. Viết là mode có η cao thứ hai, sau Nhớ, vì sản phẩm kiểm được — không thể "viết cho có" mà vẫn đúng ngữ pháp.',
+    v:'ok', vtxt:'η ≈ 65% — sản phẩm kiểm được, không tự khen được.'
+  },
+  'up/nho': {
+    t:'Pha UP · cửa Ý · Nhớ',
+    b:'Đầu ra là <b>recall đúng + interval SRS đổi</b>. Đây là mode có η cao nhất (~78%) vì bằng chứng cứng: recall sai là biết ngay, không cãi được.',
+    v:'ok', vtxt:'Bằng chứng mạnh nhất trong bảy mode.'
+  },
+  fan: {
+    t:'Lớp nền · quạt gấp',
+    b:'Bốn chi nền <b>không có cửa riêng</b>. Chúng nằm trong một khối gấp được, mở ra khi cần tham chiếu — và <b>không bao giờ chiếm chỗ</b> của ba cửa chính. Đây là phương trâm dự án áp vào UI: <em>gấp khi không cần, bung khi cần, đặt nơi tiện</em>.',
+    v:'ok', vtxt:'Chánh định = không bày ra thứ không cần chú ý. Gấp lại chính là định.'
+  },
+  legacy: {
+    t:'Cách cũ · 5 tab + lưới chip',
+    b:'Ở bố cục này, <b>cửa vào</b> (Đọc, Nghe), <b>việc xử lý</b> (Hiểu) và <b>dấu vết đầu ra</b> (Nhớ) nằm <b>cùng một tầng</b>. Đó chính là chỗ sinh ra trỗi: bạn phải chọn giữa những thứ không cùng bản chất. Và vì phải chọn, bạn chọn cái dễ nhất — thường là Xem.',
+    v:'no', vtxt:'Khác bản chất mà cùng tầng ⇒ trỗi ⇒ phân vân ⇒ η tụt.'
+  }
+};
+
+/* ============================================================
+   Render — bố cục mới (3 pha)
+   ============================================================ */
+function mirror(){
+  return `
+  <div class="mirror">
+    <div class="mirror-top"><b>gương soi g</b><em>7.2</em></div>
+    <div class="mrow"><span>λ chất lượng</span><span style="color:var(--gold)">7/10</span></div>
+    <div class="mbar"><i style="width:70%;background:var(--gold)"></i></div>
+    <div class="mrow"><span>n tinh tấn</span><span style="color:var(--jade)">8/10</span></div>
+    <div class="mbar"><i style="width:80%;background:var(--jade)"></i></div>
+    <div class="mrow"><span>γ buông bỏ</span><span style="color:var(--rose)">4/10</span></div>
+    <div class="mbar"><i style="width:40%;background:var(--rose)"></i></div>
+    <div class="mrow"><span>η hiệu suất</span><span style="color:var(--amber)">40%</span></div>
+    <div class="mbar"><i style="width:40%;background:var(--amber)"></i></div>
+    <div class="diag">→ n tốt, λ thấp, η thấp: mở app nhiều mà học ít. Thử nghe liền, không chọn gì.</div>
+  </div>`;
+}
+
+function phases(){
+  const P = [['in','👁','IN','vào'],['four','◍','4','xử lý'],['up','↑','UP','ra']];
+  return `<div class="phases">${P.map(([k,i,l,s])=>`
+    <div class="ph ${S.phase===k?'on':''}" onclick="pick('${k}','${k==='in'?'doc':k==='four'?'hieu':'nho'}')">
+      <span class="ico">${i}</span><span class="lbl">${l}</span><span class="sub">${s}</span>
+    </div>`).join('')}</div>`;
+}
+
+function doorBlock(label, keys, two){
+  return `<div class="door">
+    <div class="door-h">${label}</div>
+    <div class="modes ${two?'two':''}">
+      ${keys.map(k=>{
+        const m=MODES[k];
+        return `<div class="mode ${S.mode===k?'on':''}" onclick="pick('${S.phase}','${k}')">
+          <span class="mi">${m.icon}</span>
+          <span><span class="mt">${m.name}</span><span class="ms">${m.sub}</span></span>
+        </div>`;}).join('')}
+    </div>
+  </div>`;
+}
+
+function screenNew(){
+  let mid='';
+  if(S.phase==='in'){
+    mid = doorBlock('cửa MẮT','doc,xem'.split(','),true)
+        + doorBlock('cửa TAI',['nghe'],false)
+        + `<div class="render"><span>nguồn</span>
+             <span class="chip">PDF</span><span class="chip">Web</span>
+             <span class="chip">Ảnh / OCR</span><span class="chip">Tipiṭaka</span><span class="chip">Video</span></div>
+           <div class="evid">Tầng 3 không phải điều hướng — đổi nguồn không đổi cửa, không đổi đầu ra.</div>`;
+  }
+  if(S.phase==='four'){
+    const Q=[['Là gì?','nhận dạng — âm, chữ, hình',1],
+             ['Nghĩa gì?','hiểu đúng trong ngữ cảnh',1],
+             ['Dùng sao?','ví dụ · ứng dụng · sắc thái',0],
+             ['Nhớ bằng gì?','neo: hình, câu chuyện, vị trí',0]];
+    mid = Q.map(([q,s,d],i)=>`
+      <div class="q ${d?'done':''}">
+        <div class="qn">${d?'✓':i+1}</div>
+        <div><b>${q}</b><small>${s}</small></div>
+      </div>`).join('')
+      + `<div class="evid">2/4 — còn <b>câu 4</b>. Trả lời xong câu 4 mới được coi là đã hiểu.</div>`;
+  }
+  if(S.phase==='up'){
+    mid = doorBlock('cửa KHẨU · THÂN',['noi','viet'],true)
+        + doorBlock('cửa Ý · hành động',['nho'],false)
+        + `<div class="evid">Ba dấu vết: <b>âm vị đổi</b> · <b>câu đúng hơn</b> · <b>interval SRS đổi</b>. Không có dấu vết thì chưa lên UP.</div>`;
+  }
+
+  const CTA = {in:'▶ Bắt đầu đọc tiếp · 12 phút', four:'▶ Trả lời câu 4 · 3 phút', up:'▶ Kiểm tra lại · 5 phút'}[S.phase];
+
+  return mirror() + phases() + mid
+    + `<button class="cta" onclick="startStudy()">${CTA}</button>`
+    + fanBlock()
+    + `<div style="height:14px"></div>`;
+}
+
+/* ============================================================
+   Quạt gấp — lớp nền bung khi cần, gấp khi không
+   ============================================================ */
+const FAN = [
+  ['◇','Chánh tấn','nhịp bền · không streak ảo','tấn'],
+  ['◉','Chánh niệm','Attention Score · biết mình đang làm gì','niệm'],
+  ['◈','Chánh định','một việc một lúc · không 7 tab','định'],
+  ['⌂','Chánh mạng','thư viện · cộng đồng · không nghiện hoá','mạng']
+];
+
+function fanBlock(){
+  return `<div class="fan ${S.fan?'open':''}">
+    <div class="fan-h" onclick="toggleFan()">
+      <span class="fi">✧</span>
+      <span class="ft">lớp nền · không phải cửa</span>
+      <span class="fc">⌄</span>
+    </div>
+    <div class="fan-body">
+      <div class="fan-inner">
+        ${FAN.map(([i,n,d,t])=>`
+          <div class="frow">
+            <span class="fii">${i}</span>
+            <span><b>${n}</b><small>${d}</small></span>
+            <span class="ok">${S.phase==='in'&&t==='niệm'?'đang dùng':'nền'}</span>
+          </div>`).join('')}
+      </div>
+      <div class="fan-note">Gấp lại thì im lặng. Bung ra khi cần — nhưng <b style="color:var(--muted)">không bao giờ chiếm chỗ của ba cửa chính</b>. Đây là nơi duy nhất chứa bốn chi: tấn · niệm · định · mạng.</div>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   Render — bố cục cũ (5 tab ngang hàng)
+   ============================================================ */
+function screenLegacy(){
+  const chips=['ĐỌC','VIẾT','NGHE','NÓI','XEM','HIỂU','NHỚ','Từ vựng','Sưu tầm'];
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:11px">
+      <div><div style="font-size:15px;font-weight:750">Xin chào</div>
+      <div style="font-size:11px;color:var(--dim)">Học gì hôm nay?</div></div>
+      <div style="font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:20px;padding:4px 9px">🔥 14 ngày</div>
+    </div>
+    <div class="grid9">
+      ${chips.map((c,i)=>`<div class="g9 ${i===4?'hot':''}" onclick="tap()">${c}</div>`).join('')}
+    </div>
+    <div style="margin-top:11px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px">
+      <div style="font-size:11.5px;font-weight:700">I4U AI Chat</div>
+      <div style="font-size:10px;color:var(--dim)">Hỏi đáp về từ vựng và ngữ pháp</div>
+    </div>
+    <div style="margin-top:9px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px">
+      <div style="font-size:11.5px;font-weight:700">Mục tiêu hôm nay</div>
+      <div style="font-size:10px;color:var(--dim)">Ôn 12 từ đang đến hạn</div>
+    </div>
+    <div class="warn">9 lựa chọn trước khi bắt đầu — phần lớn khác bản chất nhưng cùng tầng.</div>
+    <div style="height:12px"></div>`;
+}
+
+function bottomNav(){
+  const T=['Trang chủ','Đọc','Nghe','Hiểu','Nhớ'];
+  return `<div class="bottomnav">${T.map((t,i)=>`<div class="${i===0?'on':''}" onclick="tap()"><b>${['◉','▤','♪','◇','✿'][i]}</b>${t}</div>`).join('')}</div>`;
+}
+
+/* ============================================================
+   Paint
+   ============================================================ */
+function choiceCount(){
+  if(S.layout==='legacy') return 5+9;           /* 5 tab + 9 chip */
+  const phases=3;
+  const modes = S.phase==='four' ? 0 : (S.phase==='in' ? 3 : 3);
+  /* quạt gấp: gấp = 1 (chỉ header), bung = 4 nền */
+  const fan = S.fan ? 4 : 1;
+  return phases+modes+fan;
+}
+
+function paint(){
+  const body=document.getElementById('body');
+  const foot=document.getElementById('footArea');
+
+  if(S.layout==='new'){
+    body.innerHTML = screenNew();
+    foot.innerHTML = '';
+    document.getElementById('btnNew').classList.add('on');
+    document.getElementById('btnOld').classList.remove('on','old');
+    const a = ANNOT[S.phase+'/'+S.mode] || ANNOT['in/doc'];
+    setAnnot(a);
+  }else{
+    body.innerHTML = screenLegacy();
+    foot.innerHTML = bottomNav();
+    document.getElementById('btnOld').classList.add('on','old');
+    document.getElementById('btnNew').classList.remove('on');
+    setAnnot(ANNOT.legacy);
+  }
+  document.getElementById('tapCount').textContent = S.taps;
+  const tc=document.getElementById('tapCount');
+  tc.className='val '+(S.taps===0?'':(S.layout==='legacy'?'bad':'good'));
+
+  const cc=document.getElementById('choiceCount');
+  cc.textContent = choiceCount();
+  cc.className='val '+(S.layout==='legacy'?'bad':'good');
+}
+
+function setAnnot(a){
+  document.getElementById('aTitle').textContent = 'Đang xem: ' + a.t;
+  document.getElementById('aBody').innerHTML = a.b;
+  const v=document.getElementById('aVerdict');
+  v.className='verdict '+(a.v==='ok'?'ok':'no');
+  v.innerHTML = '<b>'+(a.v==='ok'?'✓ ':'✕ ')+'</b>'+a.vtxt;
+}
+
+/* ============================================================
+   Interactions — mỗi lần chọn là một lần chạm, có đếm
+   ============================================================ */
+function pick(phase, mode){
+  if(S.layout!=='new'){ setLayout('new'); }
+  if(S.phase!==phase || S.mode!==mode) S.taps++;
+  S.phase=phase; S.mode=mode;
+  paint();
+}
+function tap(){ S.taps++; paint(); }
+function setLayout(l){
+  if(S.layout!==l){ S.taps++; }
+  S.layout=l;
+  if(l==='legacy'){ S.phase='in'; S.mode='doc'; }
+  paint();
+}
+function startStudy(){
+  toast('Bắt đầu sau '+S.taps+' lần chạm — bộ đếm của bản mẫu, không phải số đo của app.');
+}
+function toggleFan(){ S.fan=!S.fan; paint(); }
+function resetTaps(){ S.taps=0; paint(); }
+
+let tmr;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(tmr); tmr=setTimeout(()=>el.classList.remove('show'),3400);
+}
+
+paint();
+</script>
+</body>
+</html>

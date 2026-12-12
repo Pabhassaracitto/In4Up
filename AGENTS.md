@@ -39,12 +39,49 @@
 
 ## Tài liệu kiến trúc (không code mù — đọc trước khi đổi kiến trúc)
 
+- **`docs/strategy/NOBEL-G-FORMULA.md` + `docs/adr/0101-nobel-g-formula-eta-va-in4up-pipeline.md`**
+  — **BỘ NÃO PHÁT TRIỂN**: công thức `g = η × λ × n × ln(γ)`. Trước khi thêm tính năng,
+  đổi cách hiển thị, hay đổi điều hướng, phải trả lời được: **"cái này đổi trạng thái
+  hiểu biết, hay chỉ tạo nhiệt?"** Ba khái niệm khoá: *gôn* (học phải đổi trạng thái —
+  bất biến) · *đường đi* (mode/UI/kỹ thuật — khả biến) · *điện trở* (hao phí thành nhiệt).
+  Bản trực quan 15 slide: `docs/visual/nobel-g/`. **Bản mẫu bấm thử** (3 pha vs 5 tab):
+  `docs/visual/prototype/index.html` — D7 (cấp bậc cửa vào → mode → nguồn) và D8 (8 chánh đạo:
+  3 khâu có cửa, 4 nền không cửa). **Bản mẫu 3 tab sau tái điều phối**:
+  `docs/visual/prototype/tabs/index.html` — quãng nhớ vẽ bằng gạch chân trên chữ Đọc; che chữ
+  ở Nghe; Hiểu = 4 câu hỏi + AI là *action* không phải tab con (§15 + §20).
+  **Shell 4 tab + cửa ⚙**: `docs/visual/prototype/shell/index.html` — Home đã bỏ (4 công cụ của nó
+  gom vào một cửa); 3 pha là **nhãn**, không phải thanh thứ hai (D19).
+  Thẻ mở: `NOBEL-ETA-001` · `NOBEL-RES-001` · `NOBEL-UI-001` · `NOBEL-READ-001` · `NOBEL-TABS-001`. **Lưu ý:** gộp *điều hướng* ≠ gộp *điểm* — quy tắc vàng #2 vẫn nguyên.
 - `docs/HANDOFF_MVA_v2.md` — hợp đồng bàn giao MATRIX KNOWLEDGE MVA (schema mục 2,
   isolate boundary mục 4, 8 task, 8 acceptance test).
 - `docs/adr/0028-dictionary-preserve-source-and-detail.md` — Dictionary: nguồn MDX/MDD, SQLite, nội dung theo bộ, giới hạn và bước tiếp theo.
 - `docs/adr/` — mọi quyết định kiến trúc sau bàn giao đi qua ADR tại đây
   (xem 0001: chuẩn hóa SM-2 về một hàm duy nhất + postmortem; 0027: chấm
   điểm flashcard khi chưa lật thẻ — một cổng `RatingGate` cho nút + vuốt).
+
+## Cấu trúc tài liệu — đọc bản đồ trước khi tìm
+
+- **`docs/tai-lieu/BAN-DO.md`** — **BẢN ĐỒ**: ba câu (*xong chưa* · *vì sao* · *làm gì tiếp*),
+  ba loại tài liệu (**sự thật** · **quyết định** · **vết**), và chỗ đặt đúng của từng loại.
+- **Gốc repo chỉ còn 3 file `.md`**: `README.md` · `README.vi.md` · `AGENTS.md`.
+  Mọi thứ khác đã vào `docs/` (2026-12-11).
+- **`docs/prompts/`** — prompt giao việc (`PROMPT_AGENT_*` · `PROMPT_COUNCIL_*` · `PROMPT_DEV_*`).
+  Đây là **bản giao việc**, KHÔNG phải lệnh đang chạy. Lệnh đang chạy nằm ở
+  `docs/Bangiao/PROMPT-<mã>-<ngày>.md` vì guard `tool/ma_viec_guard.py` đòi mỗi khối
+  `# <MÃ> —` phải có `**Mã việc:**`. Hai loại **khác bản chất**, hai thư mục.
+- **`docs/` gốc chỉ chứa tài liệu bị *file nam châm* trói vào đường dẫn.** Đo 2026-12-11:
+  36 file `.md` lạc → **dời 26** (13 `plans/` · 6 `design/` · 4 `great_library/` · 2 `reports/` · 1 `Bangiao/`)
+  · **giữ 10** vì README / GOVERNANCE / `pubspec.yaml` / `lib/` **hoặc ADR đóng băng** trích thẳng đường dẫn
+  (mười file giữ lại: `GOVERNANCE` · `USER_GUIDE(.vi)` · `manual_qa_I4U18_DOCS_001` ·
+  `shell_manual_qa_checklist` · `tipitaka_database` · `HANDOFF_MVA_v2` ·
+  `background_removal_phase2` · `tipitaka-book-integration` · `great_library_ideation_v1`). Cùng ngày dời thêm
+  `docs/soundlist_ci_workflow.yml` → `docs/ci/`.
+- **`docs/adr/INDEX.md`** — bảng **số → file**. Đo 2026-12-11: 126 ADR nhưng chỉ 101 số,
+  **23 số bị dùng 2–3 lần**. Trích một số ADR là **không đủ** — phải dùng **đường dẫn file**.
+- **Luật trích dẫn:** luôn ghi đường dẫn đầy đủ (`docs/prompts/PROMPT_X.md`), không trích trần.
+  Ngày 2026-12-11 phải vá **11 chỗ** khi dời prompt, rồi **~100 chỗ** trong 30 file khi dời
+  27 file khỏi `docs/` — và **cả 3 dạng**: (a) trần trong backtick, (b) link tương đối `../`,
+  (c) câu văn tả vị trí ("ở gốc repo"). Chỉ sửa (a) là link gãy.
 
 ## Quản trị thông tin dự án (BẮT BUỘC đọc `docs/GOVERNANCE.md`)
 

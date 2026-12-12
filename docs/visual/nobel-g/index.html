@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I4U - Nobel | g = λ · n · ln(γ) — Bản mẫu trực quan</title>
+<style>
+  :root{
+    --bg:#090D16; --bg2:#111827; --card:#1A2234; --line:#243044;
+    --gold:#F4C95D; --teal:#53D6BD; --pink:#F8F4EA; --muted:#9AA8BF;
+    --red:#FF7A7A; --green:#7ED957; --amber:#FFB86B;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--pink);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;line-height:1.6}
+  a{color:var(--teal)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
+  header{position:sticky;top:0;z-index:10;background:rgba(9,13,22,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  .nav{max-width:1180px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .logo{font-weight:800;letter-spacing:.02em}
+  .logo span{color:var(--gold)}
+  .nav a{color:var(--muted);text-decoration:none;font-size:14px}
+  .nav a:hover{color:var(--pink)}
+  .hero{padding:56px 0 28px;text-align:center}
+  .kicker{color:var(--gold);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+  h1{font-size:clamp(32px,6vw,64px);line-height:1.05;margin:14px 0 10px}
+  h1 .g{color:var(--gold)}
+  .sub{color:var(--muted);max-width:760px;margin:0 auto;font-size:18px}
+  .formula{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:28px auto;max-width:900px}
+  .pill{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:150px;flex:1}
+  .pill b{font-size:28px}
+  .pill small{display:block;color:var(--muted);margin-top:4px}
+  .op{align-self:center;font-size:28px;color:var(--gold);font-weight:800}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;margin-top:16px}
+  .card{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:22px}
+  .card h3{margin:0 0 8px}
+  .card p{color:var(--muted);margin:6px 0}
+  .c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
+  @media(max-width:900px){.c4,.c6,.c8{grid-column:span 12}}
+  .tag{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+  .tag.red{background:#3a1a1a;color:var(--red);border:1px solid #5a2a2a}
+  .tag.green{background:#17301f;color:var(--green);border:1px solid #2a5a3a}
+  .tag.gold{background:#3a2f14;color:var(--gold);border:1px solid #5a4a1f}
+  .tag.teal{background:#12332e;color:var(--teal);border:1px solid #1f5a4f}
+  .vs{display:grid;grid-template-columns:1fr 60px 1fr;gap:12px;align-items:stretch}
+  @media(max-width:800px){.vs{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}}
+  .arrow{display:flex;align-items:center;justify-content:center;font-size:32px;color:var(--gold)}
+  .phone{width:320px;max-width:100%;margin:0 auto;background:#0B1220;border:1px solid var(--line);border-radius:36px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .phone .notch{width:110px;height:22px;background:#000;border-radius:999px;margin:0 auto 12px}
+  .bar{height:10px;background:#1E2A44;border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:999px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .btn{display:inline-block;background:var(--gold);color:#111;padding:12px 18px;border-radius:999px;font-weight:800;text-decoration:none}
+  .btn2{display:inline-block;background:transparent;color:var(--pink);border:1px solid var(--line);padding:12px 18px;border-radius:999px;text-decoration:none}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--gold);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+  .diagram{background:#0B1220;border:1px solid var(--line);border-radius:16px;padding:16px;overflow:auto}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .legend span{font-size:13px;color:var(--muted)}
+  .timeline{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:900px){.timeline{grid-template-columns:1fr}}
+  .phase{border-top:4px solid var(--gold)}
+  .phase:nth-child(2){border-color:var(--teal)}
+  .phase:nth-child(3){border-color:var(--pink)}
+  footer{color:var(--muted);text-align:center;padding:30px 0}
+  .quote{border-left:4px solid var(--gold);padding:10px 16px;background:rgba(244,201,93,.06);border-radius:0 12px 12px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="logo">In4Up <span>× Nobel</span></div>
+    <a href="#pain">Điều chưa hay</a>
+    <a href="#fruit">Quả ngọt</a>
+    <a href="#map">Sơ đồ chuyển hóa</a>
+    <a href="#vantutu">Văn-Tư-Tu</a>
+    <a href="#dashboard">G-Dashboard</a>
+    <a href="#roadmap">Lộ trình gieo trồng</a>
+    <a href="#pitch">Gôn &amp; kỹ thuật</a>
+    <a href="#resistor">Điện trở · η</a>
+    <a href="#eta">Đo η</a>
+    <a href="#ui">Giao diện 3 pha</a>
+    <a href="#in4up">IN·4·UP</a>
+    <a href="slides/deck.html" style="margin-left:12px">Bộ slide</a>
+    <a href="README.md">Bản chữ</a>
+    <a href="slides/deck.pdf">PDF</a>
+    <span style="margin-left:auto" class="tag gold">Bản mẫu · Chưa code</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="kicker">Cẩm nang Nobel Kinh tế 2025 · Đổi mới sáng tạo</div>
+    <h1><span class="g">g</span> = λ · n · ln(γ)</h1>
+    <p class="sub">Một công thức, vạn ứng dụng. Đây là bản mẫu trực quan: <b style="color:var(--pink)">phô bày điều chưa hay khó thấy hôm nay</b> — để thấy <b style="color:var(--gold)">quả ngọt ở tương lai</b>, hiện tại mới vui vẻ đổ mồ hôi gieo trồng.</p>
+
+    <div class="formula">
+      <div class="pill"><b style="color:var(--gold)">λ</b><small>Chất lượng<br>Tuệ căn · Useful Knowledge</small></div>
+      <div class="op">×</div>
+      <div class="pill"><b style="color:var(--teal)">n</b><small>Lượng<br>Tinh tấn · Deep work</small></div>
+      <div class="op">×</div>
+      <div class="pill"><b style="color:var(--pink)">ln(γ)</b><small>Nhảy vọt<br>Buông xả · Phá hủy sáng tạo</small></div>
+      <div class="op">=</div>
+      <div class="pill" style="border-color:var(--gold)"><b style="color:var(--gold)">g</b><small>Tăng trưởng<br>Giải thoát · Tiến hóa</small></div>
+    </div>
+
+    <p class="muted">Nếu bất kỳ biến số nào = 0 → <b style="color:var(--red)">g = 0</b>, dù hai biến còn lại cao đến đâu.</p>
+    <div style="margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <a class="btn" href="#map">Xem sơ đồ chuyển hóa ↓</a>
+      <a class="btn2" href="#dashboard">Xem G-Dashboard mẫu</a>
+    </div>
+  </section>
+
+  <!-- PAIN vs FRUIT -->
+  <section id="pain" class="card c12">
+    <span class="tag red">PHẦN 1 · ĐIỀU CHƯA HAY KHÓ THẤY</span>
+    <h2 style="margin:12px 0 6px">In4Up hôm nay: n rất lớn, nhưng g có nguy cơ = 0</h2>
+    <p class="muted">476.069 dòng code · 1.131 file Dart · 306 thẻ Kanban · <b style="color:var(--red)">117 thẻ đang làm dở</b> · 7 chế độ Studio. Đây là dấu hiệu của <b>bẫy zombie</b>: bơm n mà không tăng λ, không dám γ.</p>
+
+    <div class="vs" style="margin-top:18px">
+      <div class="card" style="background:#1A1414;border-color:#4a2a2a">
+        <span class="tag red">HÔM NAY · ZOMBIE HÓA</span>
+        <h3>🏢 Công ty / App zombie</h3>
+        <ul class="muted">
+          <li>Họp nhiều, quyết định ít — 117 thẻ in-flight</li>
+          <li>Ai đề xuất ý mới: <i>“Trước giờ mình làm vậy có sao đâu?”</i></li>
+          <li>Lãnh đạo sợ thay đổi vì sợ mất quyền lực</li>
+          <li>Nhân tài ra đi, người trung thành ở lại</li>
+          <li>Tính năng cũ được “cứu” bằng tiền → khóa chặt n, λ</li>
+        </ul>
+        <div class="quote small">“Nền kinh tế bơm tiền vào zombie = chết.”<br><span class="muted">→ App bơm tính năng vào zombie feature = chết.</span></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="card" style="background:#12241A;border-color:#2a5a3a">
+        <span class="tag green">TƯƠNG LAI · QUẢ NGỌT</span>
+        <h3>🌱 Vườn Ươm Sáng Tạo</h3>
+        <ul class="muted">
+          <li>Ít tính năng, sâu — 1 vòng Văn-Tư-Tu hoàn chỉnh</li>
+          <li>Mỗi tính năng qua bài kiểm λ: có tạo hiểu sâu không?</li>
+          <li>Dám xóa, dám phá sản lành mạnh → giải phóng ln(γ)</li>
+          <li>Người học tiến bộ thật, không chỉ streak ảo</li>
+          <li>Tri thức nền + môi trường cởi mở = bùng nổ</li>
+        </ul>
+        <div class="quote small">“Không có tăng trưởng thực sự nào mà không đi qua cửa của sự buông bỏ.”</div>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card c4"><span class="tag red">BẪY 1</span><h3>Cứu doanh nghiệp zombie</h3><p>Bơm tiền giữ công ty cũ sống → không ai dám làm cái mới → g → 0</p><p class="small muted">In4Up: giữ tính năng cũ vì “đã làm rồi”, dù không ai dùng sâu.</p></div>
+      <div class="card c4"><span class="tag red">BẪY 2</span><h3>Độc quyền tập đoàn lớn</h3><p>Tập đoàn mua lại/chặn startup → γ bị triệt tiêu → thị trường đóng băng</p><p class="small muted">In4Up: 1 tính năng lớn nuốt hết tài nguyên, triệt tiêu ý tưởng nhỏ.</p></div>
+      <div class="card c4"><span class="tag red">BẪY 3</span><h3>Bảo hộ quá mức</h3><p>Sợ cạnh tranh → dựng tường → λ không được thử thách</p><p class="small muted">In4Up: sợ mở ra, chỉ làm trong nhà → chất lượng đổi mới suy giảm.</p></div>
+    </div>
+  </section>
+
+  <!-- FRUIT -->
+  <section id="fruit" class="card c12" style="margin-top:16px">
+    <span class="tag green">PHẦN 2 · QUẢ NGỌT Ở TƯƠNG LAI</span>
+    <h2 style="margin:12px 0 6px">Khi λ cao + n lớn + γ dũng cảm → g bùng nổ</h2>
+    <p class="muted">Mokyr: Quốc gia nào giữ được <b>λ cao + n lớn + γ dũng cảm</b> sẽ dẫn đầu kỷ nguyên AI — <b>không phải quốc gia nhiều tiền nhất</b>. Tương tự, app nào giữ được 3 điều này sẽ dẫn đầu.</p>
+    <div class="diagram">
+      <svg viewBox="0 0 900 320" width="100%" height="auto" role="img" aria-label="Sơ đồ quả ngọt">
+        <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#F4C95D"/></marker></defs>
+        <rect x="20" y="90" width="180" height="140" rx="18" fill="#1A2234" stroke="#F4C95D" stroke-width="2"/>
+        <text x="110" y="130" text-anchor="middle" fill="#F4C95D" font-size="28" font-weight="800">λ cao</text>
+        <text x="110" y="160" text-anchor="middle" fill="#9AA8BF" font-size="13">Tri thức nền</text>
+        <text x="110" y="180" text-anchor="middle" fill="#9AA8BF" font-size="13">+ Môi trường mở</text>
+        <rect x="260" y="90" width="180" height="140" rx="18" fill="#1A2234" stroke="#53D6BD" stroke-width="2"/>
+        <text x="350" y="130" text-anchor="middle" fill="#53D6BD" font-size="28" font-weight="800">n lớn</text>
+        <text x="350" y="160" text-anchor="middle" fill="#9AA8BF" font-size="13">Deep work</text>
+        <text x="350" y="180" text-anchor="middle" fill="#9AA8BF" font-size="13">Tinh tấn thật</text>
+        <rect x="500" y="90" width="180" height="140" rx="18" fill="#1A2234" stroke="#F8F4EA" stroke-width="2"/>
+        <text x="590" y="130" text-anchor="middle" fill="#F8F4EA" font-size="28" font-weight="800">γ dũng cảm</text>
+        <text x="590" y="160" text-anchor="middle" fill="#9AA8BF" font-size="13">Dám phá hủy</text>
+        <text x="590" y="180" text-anchor="middle" fill="#9AA8BF" font-size="13">Dám buông xả</text>
+        <path d="M200,160 H260" stroke="#F4C95D" stroke-width="3" marker-end="url(#arr)"/>
+        <path d="M440,160 H500" stroke="#53D6BD" stroke-width="3" marker-end="url(#arr)"/>
+        <path d="M680,160 H760" stroke="#F4C95D" stroke-width="3" marker-end="url(#arr)"/>
+        <rect x="760" y="90" width="120" height="140" rx="18" fill="#F4C95D"/>
+        <text x="820" y="150" text-anchor="middle" fill="#111" font-size="32" font-weight="900">g</text>
+        <text x="820" y="180" text-anchor="middle" fill="#111" font-size="12" font-weight="700">BÙNG NỔ</text>
+        <text x="450" y="280" text-anchor="middle" fill="#9AA8BF" font-size="14">Phép NHÂN — không phải phép CỘNG. Thiếu 1 biến = mất tất cả.</text>
+      </svg>
+      <div class="legend"><span>● λ = Chất lượng sáng tạo</span><span>● n = Lực lượng đổi mới</span><span>● γ = Độ nhảy vọt</span><span>● g = Tăng trưởng bền vững</span></div>
+    </div>
+  </section>
+
+  <!-- MAP -->
+  <section id="map" class="card c12" style="margin-top:16px">
+    <span class="tag gold">PHẦN 3 · SƠ ĐỒ CHUYỂN HÓA</span>
+    <h2 style="margin:12px 0 6px">Từ Nobel → In4Up: 3 biến số, 3 chiến lược</h2>
+    <table>
+      <tr><th>Biến</th><th>Quốc gia khỏe</th><th>In4Up chuyển hóa</th><th>Hành động gieo trồng</th></tr>
+      <tr><td><b style="color:var(--gold)">λ</b><br><span class="muted small">Chất lượng</span></td><td>Giáo dục tự do, học thuật mở</td><td><b>Chất lượng tính năng + tri thức nền</b><br><span class="muted small">KnowledgeUnit · Evidence · Attention Score · Tipiṭaka · IPA/CEFR</span></td><td>Bài kiểm λ cho mọi tính năng<br>Xây Văn-Tư-Tu pipeline<br>Mở Great Library / cộng đồng</td></tr>
+      <tr><td><b style="color:var(--teal)">n</b><br><span class="muted small">Lượng</span></td><td>Nhiều người làm R&D</td><td><b>Deep work thật, không phải n ảo</b><br><span class="muted small">Giờ tinh tấn · KnowledgeUnit được nuôi · Review thật</span></td><td>Cắt 117 → ~20 lõi<br>Đếm deep work, không đếm streak ảo<br>1 giờ sâu > 10 giờ lướt</td></tr>
+      <tr><td><b>ln(γ)</b><br><span class="muted small">Nhảy vọt</span></td><td>Dám thay đổi mô hình lớn</td><td><b>Dám xóa + giúp user buông bỏ</b><br><span class="muted small">Phá sản lành mạnh · Calm Bento · 1 CTA</span></td><td>Zombie Audit định kỳ<br>Cho phép xóa tính năng<br>Thiết kế “buông thói quen cũ”</td></tr>
+    </table>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card c6">
+        <h3>📊 Tự chẩn đoán In4Up (thang 1–10)</h3>
+        <div class="row"><span>Môi trường tiếp xúc ý tưởng mới?</span><b style="color:var(--gold)">λ = ?</b></div>
+        <div class="bar" style="margin:8px 0"><i style="width:40%;background:var(--gold)"></i></div>
+        <div class="row"><span>Dành ≥1h/ngày deep work không gián đoạn?</span><b style="color:var(--teal)">n = ?</b></div>
+        <div class="bar" style="margin:8px 0"><i style="width:70%;background:var(--teal)"></i></div>
+        <div class="row"><span>Lần cuối bỏ tính năng/thói quen cũ?</span><b>γ = ?</b></div>
+        <div class="bar" style="margin:8px 0"><i style="width:25%;background:var(--pink)"></i></div>
+        <p class="small muted">→ γ đang là nút thắt. Tăng γ là đòn bẩy lớn nhất vì ln(γ) nhân lên toàn bộ.</p>
+      </div>
+      <div class="card c6">
+        <h3>🔄 Vòng lặp phá hủy sáng tạo</h3>
+        <div class="diagram" style="padding:10px">
+          <svg viewBox="0 0 500 220" width="100%">
+            <rect x="10" y="80" width="110" height="60" rx="12" fill="#1A2234" stroke="#FF7A7A"/><text x="65" y="105" text-anchor="middle" fill="#FF7A7A" font-size="12" font-weight="700">NHẬN RA</text><text x="65" y="125" text-anchor="middle" fill="#9AA8BF" font-size="11">cũ lỗi thời</text>
+            <text x="130" y="115" fill="#F4C95D" font-size="20">→</text>
+            <rect x="150" y="80" width="110" height="60" rx="12" fill="#1A2234" stroke="#F4C95D"/><text x="205" y="105" text-anchor="middle" fill="#F4C95D" font-size="12" font-weight="700">DŨNG CẢM</text><text x="205" y="125" text-anchor="middle" fill="#9AA8BF" font-size="11">cho phá sản</text>
+            <text x="270" y="115" fill="#F4C95D" font-size="20">→</text>
+            <rect x="290" y="80" width="110" height="60" rx="12" fill="#1A2234" stroke="#53D6BD"/><text x="345" y="105" text-anchor="middle" fill="#53D6BD" font-size="12" font-weight="700">GIẢI PHÓNG</text><text x="345" y="125" text-anchor="middle" fill="#9AA8BF" font-size="11">thời gian, năng lượng</text>
+            <text x="410" y="115" fill="#F4C95D" font-size="20">→</text>
+            <rect x="380" y="160" width="110" height="50" rx="12" fill="#F4C95D"/><text x="435" y="190" text-anchor="middle" fill="#111" font-size="12" font-weight="800">XÂY DỰNG MỚI</text>
+            <path d="M435,160 V150 H65 V140" stroke="#F4C95D" stroke-width="2" fill="none" stroke-dasharray="6 4"/>
+            <text x="250" y="40" text-anchor="middle" fill="#9AA8BF" font-size="12">Vòng lặp tiếp theo — không dừng</text>
+          </svg>
+        </div>
+        <p class="small muted">Ví dụ: Bỏ mạng xã hội 2h → Đọc sách chuyên sâu → Tư duy sâu hơn (γ đạt được)</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- VANTUTU -->
+  <section id="vantutu" class="card c12" style="margin-top:16px">
+    <span class="tag teal">PHẦN 4 · MOKYR & THÂN CẬN Y DUYÊN</span>
+    <h2 style="margin:12px 0 6px">Văn - Tư - Tu = Pipeline học tập của In4Up</h2>
+    <p class="muted">Tri thức nền (Useful Knowledge) của Mokyr = <b>Văn-Tư-Tu</b> trong Phật giáo. Tri thức không có môi trường cởi mở = chết. Pháp không có Kalyāṇa-mitta = khó tăng trưởng.</p>
+    <div class="diagram">
+      <svg viewBox="0 0 900 360" width="100%">
+        <defs><marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#53D6BD"/></marker></defs>
+        <!-- Van -->
+        <rect x="30" y="60" width="240" height="240" rx="20" fill="#1A2234" stroke="#F4C95D" stroke-width="2"/>
+        <text x="150" y="95" text-anchor="middle" fill="#F4C95D" font-size="22" font-weight="800">VĂN</text>
+        <text x="150" y="115" text-anchor="middle" fill="#9AA8BF" font-size="12">Suta-maya-pañña</text>
+        <text x="150" y="145" text-anchor="middle" fill="#F8F4EA" font-size="14" font-weight="700">Thu nhận tri thức nền</text>
+        <text x="150" y="175" text-anchor="middle" fill="#9AA8BF" font-size="12">ĐỌC · NGHE · XEM</text>
+        <text x="150" y="195" text-anchor="middle" fill="#9AA8BF" font-size="12">PDF / Web / Tipiṭaka</text>
+        <text x="150" y="215" text-anchor="middle" fill="#9AA8BF" font-size="12">OCR · Dictionary · IPA</text>
+        <text x="150" y="250" text-anchor="middle" fill="#F4C95D" font-size="12" font-weight="700">→ KnowledgeUnit + Evidence</text>
+        <!-- Tu -->
+        <rect x="330" y="60" width="240" height="240" rx="20" fill="#1A2234" stroke="#53D6BD" stroke-width="2"/>
+        <text x="450" y="95" text-anchor="middle" fill="#53D6BD" font-size="22" font-weight="800">TƯ</text>
+        <text x="450" y="115" text-anchor="middle" fill="#9AA8BF" font-size="12">Cintā-maya-pañña</text>
+        <text x="450" y="145" text-anchor="middle" fill="#F8F4EA" font-size="14" font-weight="700">Tiêu hóa, kết nối</text>
+        <text x="450" y="175" text-anchor="middle" fill="#9AA8BF" font-size="12">HIỂU · VIẾT</text>
+        <text x="450" y="195" text-anchor="middle" fill="#9AA8BF" font-size="12">Write Studio · Tóm tắt</text>
+        <text x="450" y="215" text-anchor="middle" fill="#9AA8BF" font-size="12">Kết nối mới ↔ cũ</text>
+        <text x="450" y="250" text-anchor="middle" fill="#53D6BD" font-size="12" font-weight="700">→ Attention Score</text>
+        <!-- Tu -->
+        <rect x="630" y="60" width="240" height="240" rx="20" fill="#1A2234" stroke="#F8F4EA" stroke-width="2"/>
+        <text x="750" y="95" text-anchor="middle" fill="#F8F4EA" font-size="22" font-weight="800">TU</text>
+        <text x="750" y="115" text-anchor="middle" fill="#9AA8BF" font-size="12">Bhāvanā-maya-pañña</text>
+        <text x="750" y="145" text-anchor="middle" fill="#F8F4EA" font-size="14" font-weight="700">Biến thành tuệ thật</text>
+        <text x="750" y="175" text-anchor="middle" fill="#9AA8BF" font-size="12">NÓI · NHỚ</text>
+        <text x="750" y="195" text-anchor="middle" fill="#9AA8BF" font-size="12">Shadowing · SM-2/FSRS</text>
+        <text x="750" y="215" text-anchor="middle" fill="#9AA8BF" font-size="12">Thuộc lòng · Hành trì</text>
+        <text x="750" y="250" text-anchor="middle" fill="#F8F4EA" font-size="12" font-weight="700">→ g = Giải thoát</text>
+        <path d="M270,180 H330" stroke="#53D6BD" stroke-width="3" marker-end="url(#a2)"/>
+        <path d="M570,180 H630" stroke="#53D6BD" stroke-width="3" marker-end="url(#a2)"/>
+        <path d="M750,300 C750,340 150,340 150,300" stroke="#F4C95D" stroke-width="2" fill="none" stroke-dasharray="6 4"/>
+        <text x="450" y="335" text-anchor="middle" fill="#F4C95D" font-size="12">Vòng lặp: Tu xong lại Văn ở tầng cao hơn — không phải 7 silo</text>
+      </svg>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <div class="card c4"><h3>☸️ λ = Tuệ căn</h3><p>Tần suất Chánh Niệm thực sự — mỗi khoảnh khắc tỉnh thức = 1 lần λ kích hoạt. Không phải ngồi chiếu lệ.</p></div>
+      <div class="card c4"><h3>☀️ n = Tinh tấn</h3><p>Thời gian tinh tấn thực chất — không phải số giờ ngồi, mà là chất lượng hiện diện.</p></div>
+      <div class="card c4"><h3>🌙 γ = Buông xả</h3><p>Buông vặt vãnh: γ nhỏ. Buông “cái tôi tu hành”: γ lớn. Buông cả “quả thiền”: γ = giải thoát.</p></div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard" class="card c12" style="margin-top:16px">
+    <span class="tag gold">PHẦN 5 · CÁCH HIỂN THỊ MỚI</span>
+    <h2 style="margin:12px 0 6px">Home không còn là danh sách — mà là Gương soi g</h2>
+    <p class="muted">Calm Bento & Progressive Disclosure = buông xả trong thiết kế. Mỗi vùng nhìn chỉ 1 CTA chính. Đây là mẫu hiển thị đề xuất:</p>
+
+    <div class="grid" style="margin-top:16px;align-items:start">
+      <div class="c4">
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="row"><b>Chào bạn 🙏</b><span class="tag gold">g hôm nay</span></div>
+          <p class="small muted" style="margin:4px 0 12px">Tiếp tục học — từ dữ liệu thật</p>
+          <div style="background:#1A2234;border:1px solid var(--line);border-radius:16px;padding:14px">
+            <div class="row"><b style="color:var(--gold)">g của bạn</b><b>7.2</b></div>
+            <div style="margin-top:10px">
+              <div class="row small"><span>λ · Chất lượng tỉnh thức</span><b style="color:var(--gold)">7/10</b></div>
+              <div class="bar" style="margin:6px 0 10px"><i style="width:70%;background:var(--gold)"></i></div>
+              <div class="row small"><span>n · Tinh tấn thực chất</span><b style="color:var(--teal)">8/10</b></div>
+              <div class="bar" style="margin:6px 0 10px"><i style="width:80%;background:var(--teal)"></i></div>
+              <div class="row small"><span>γ · Buông bỏ hôm nay</span><b>4/10</b></div>
+              <div class="bar" style="margin:6px 0"><i style="width:40%;background:var(--pink)"></i></div>
+            </div>
+            <p class="small" style="margin:12px 0 0;color:var(--muted)">→ Hôm nay bạn tăng n rất tốt, nhưng λ thấp (học chiếu lệ). Hãy thử 1 ý tưởng hoàn toàn mới.</p>
+          </div>
+          <div style="background:var(--gold);color:#111;border-radius:16px;padding:14px;margin-top:12px;text-align:center;font-weight:800">▶ Tiếp tục: Nghe 0.3× · 12 phút</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+            <div style="background:#1A2234;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center">📖<br><b class="small">Đọc</b></div>
+            <div style="background:#1A2234;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center">🎧<br><b class="small">Nghe</b></div>
+            <div style="background:#1A2234;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center">🎙️<br><b class="small">Nói</b></div>
+            <div style="background:#1A2234;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center">🌱<br><b class="small">Nhớ</b></div>
+          </div>
+          <p class="small muted" style="text-align:center;margin-top:10px">••• Thêm — gom vào Bottom Sheet, không bày 9 chip</p>
+        </div>
+      </div>
+      <div class="c8">
+        <h3>Nguyên tắc hiển thị theo Nobel + Dhamma</h3>
+        <table>
+          <tr><th>Nguyên tắc</th><th>Ý nghĩa</th><th>Ví dụ trong app</th></tr>
+          <tr><td><b>1 CTA chính</b></td><td>Buông xả trong UI</td><td>“Tiếp tục học” nổi bật, còn lại gom vào •••</td></tr>
+          <tr><td><b>Không khoe n ảo</b></td><td>Chống zombie tâm linh</td><td>Không khoe streak lướt; khoe Attention Score</td></tr>
+          <tr><td><b>7 mode = 1 vòng</b></td><td>Văn-Tư-Tu, không silo</td><td>Đọc → Hiểu → Nói/Nhớ là 1 vòng, không 7 tab rời</td></tr>
+          <tr><td><b>Zombie Detector</b></td><td>Cảnh báo cả 2 phía</td><td>App: tính năng 30 ngày không dùng sâu → phá sản<br>User: “ngồi đúng giờ nhưng tâm không tiến” → tăng λ</td></tr>
+        </table>
+        <div class="quote" style="margin-top:14px"><b>Thực hành hằng ngày cho người tu (và người học):</b><br>
+          <span class="small muted">🌅 Sáng — Thiết lập λ: 5 phút quan sát tâm, đặt câu hỏi “Hôm nay cần buông gì?”<br>
+          ☀️ Ngày — Duy trì n: Chánh niệm trong mọi hoạt động, phiền não = dữ liệu, không phải tai họa<br>
+          🌙 Tối — Đánh giá γ: Hôm nay buông được gì? “Công ty tâm linh cũ” nào cần phá sản?</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ZOMBIE DETECTOR -->
+  <section class="card c12" style="margin-top:16px">
+    <span class="tag red">PHẦN 6 · ZOMBIE DETECTOR</span>
+    <h2 style="margin:12px 0 6px">Dấu hiệu zombie hóa — và cách cứu</h2>
+    <div class="grid">
+      <div class="card c6" style="background:#1A1414;border-color:#4a2a2a">
+        <h3>🧟 Zombie tâm linh (người tu / người học)</h3>
+        <ul class="muted">
+          <li>□ Ngồi thiền đúng giờ nhưng tâm không tiến</li>
+          <li>□ Thuộc lòng giáo lý nhưng phiền não không giảm</li>
+          <li>□ Phán xét người khác không đúng pháp “của mình”</li>
+          <li>□ Bám vào Thầy/Pháp môn như bám tập đoàn độc quyền</li>
+          <li>□ Sợ tiếp xúc pháp môn khác vì sợ “bị loạn”</li>
+          <li>□ n cao (tu nhiều giờ) nhưng λ = 0 (không tuệ mới)</li>
+        </ul>
+      </div>
+      <div class="card c6" style="background:#12241A;border-color:#2a5a3a">
+        <h3>✅ Giải pháp Nobel + Dhamma</h3>
+        <div class="quote"><b>Không thêm n. Mà tăng λ và dũng cảm γ.</b></div>
+        <ul class="muted" style="margin-top:12px">
+          <li>Không thêm giờ tu / tính năng</li>
+          <li>Tăng chất lượng tỉnh thức (λ)</li>
+          <li>Buông những gì đang kìm hãm (γ)</li>
+          <li>Tinh tấn không tuệ dẫn đường = khổ công vô ích</li>
+        </ul>
+        <p class="small muted">→ Áp dụng cho app: Không thêm tính năng. Tăng chất lượng deep work. Dũng cảm xóa.</p>
+      </div>
+    </div>
+    <div class="diagram" style="margin-top:14px">
+      <svg viewBox="0 0 900 180" width="100%">
+        <rect x="20" y="40" width="200" height="100" rx="14" fill="#1A2234" stroke="#FF7A7A"/><text x="120" y="75" text-anchor="middle" fill="#FF7A7A" font-weight="800">TÍNH NĂNG MỚI?</text><text x="120" y="100" text-anchor="middle" fill="#9AA8BF" font-size="12">Qua bài kiểm λ?</text>
+        <text x="230" y="95" fill="#F4C95D" font-size="24">→</text>
+        <rect x="260" y="40" width="200" height="100" rx="14" fill="#1A2234" stroke="#53D6BD"/><text x="360" y="75" text-anchor="middle" fill="#53D6BD" font-weight="800">CÓ TẠO HIỂU SÂU?</text><text x="360" y="100" text-anchor="middle" fill="#9AA8BF" font-size="12">Hay chỉ chiếu lệ?</text>
+        <text x="470" y="95" fill="#F4C95D" font-size="24">→</text>
+        <rect x="500" y="40" width="170" height="100" rx="14" fill="#12241A" stroke="#7ED957"/><text x="585" y="75" text-anchor="middle" fill="#7ED957" font-weight="800">GIỮ LẠI</text><text x="585" y="100" text-anchor="middle" fill="#9AA8BF" font-size="12">Nuôi dưỡng sâu</text>
+        <rect x="700" y="40" width="180" height="100" rx="14" fill="#1A1414" stroke="#FF7A7A"/><text x="790" y="75" text-anchor="middle" fill="#FF7A7A" font-weight="800">PHÁ SẢN</text><text x="790" y="100" text-anchor="middle" fill="#9AA8BF" font-size="12">Giải phóng ln(γ)</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ROADMAP -->
+  <section id="roadmap" class="card c12" style="margin-top:16px">
+    <span class="tag gold">PHẦN 7 · LỘ TRÌNH GIEO TRỒNG</span>
+    <h2 style="margin:12px 0 6px">Bản đồ tu tập theo công thức — 3 giai đoạn</h2>
+    <p class="muted">Thấy quả ngọt ở tương lai thì hiện tại mới vui vẻ đổ mồ hôi gieo trồng. Đây là lộ trình:</p>
+    <div class="timeline" style="margin-top:16px">
+      <div class="card phase">
+        <span class="tag gold">GIAI ĐOẠN 1 · XÂY NỀN</span>
+        <h3>Tăng n (nền móng)</h3>
+        <ul class="muted">
+          <li>Giữ giới nghiêm mật = tạo môi trường ổn định (code quality, CI)</li>
+          <li>Học Giáo Pháp có hệ thống = tri thức nền Mokyr (Knowledge schema)</li>
+          <li>Thân cận thiện tri thức = tăng λ từ bên ngoài (cộng đồng, Great Library)</li>
+        </ul>
+        <p class="small muted">🌱 Gieo: Ít nhưng chắc. Nền không vững, nhà không bền.</p>
+      </div>
+      <div class="card phase">
+        <span class="tag teal">GIAI ĐOẠN 2 · KHAI MỞ</span>
+        <h3>Tăng λ (khai mở)</h3>
+        <ul class="muted">
+          <li>Thiền định có hướng dẫn = tăng xác suất đột phá (guided path)</li>
+          <li>Quán chiếu thực hành = kết nối Văn-Tư-Tu (Attention Score)</li>
+          <li>Thử thách tư duy = không đóng khung pháp hành / tính năng</li>
+        </ul>
+        <p class="small muted">🌿 Nảy mầm: Chất lượng tỉnh thức tăng, hiểu sâu bắt đầu.</p>
+      </div>
+      <div class="card phase">
+        <span class="tag">GIAI ĐOẠN 3 · NHẢY VỌT</span>
+        <h3>Tăng γ (nhảy vọt)</h3>
+        <ul class="muted">
+          <li>Buông chấp vào kết quả thiền / điểm số</li>
+          <li>Buông chấp vào danh xưng “người tu” / “người học giỏi”</li>
+          <li>Buông chấp vào “pháp môn / tính năng của tôi đúng nhất”</li>
+          <li>Để tâm phá hủy sáng tạo chính nó</li>
+        </ul>
+        <p class="small muted">🌳 Gặt hái: ln(γ) → lớn, g bùng nổ. Quả ngọt.</p>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card c8">
+        <h3>📋 3 thực hành hằng ngày (cho người học & đội ngũ)</h3>
+        <table>
+          <tr><th></th><th>Tăng λ — Mỗi sáng</th><th>Tăng n — Mỗi ngày</th><th>Tăng γ — Mỗi tuần</th></tr>
+          <tr><td><b>Việc</b></td><td>□ Đọc 1 ý tưởng mới (khác lĩnh vực)<br>□ Đặt 1 câu hỏi chưa có đáp án<br>□ Gặp 1 người tư duy khác</td><td>□ Khóa 1h deep work không gián đoạn<br>□ Ghi chép (tri thức nền)<br>□ Kết nối kiến thức mới ↔ cũ</td><td>□ Xác định 1 thói quen kìm hãm<br>□ Thử 1 điều khác hoàn toàn<br>□ Đánh giá: gì cần “phá sản”?</td></tr>
+        </table>
+      </div>
+      <div class="card c4" style="background:linear-gradient(160deg,#1A2234,#111827)">
+        <h3>☸️ Nghịch lý cao nhất</h3>
+        <p class="muted">Kinh tế học: <i>Muốn tăng trưởng, phải chấp nhận phá hủy.</i><br>Dhamma: <i>Muốn giải thoát, phải buông cả con đường giải thoát.</i></p>
+        <ul class="small muted">
+          <li>Bậc thấp: Phá hủy thói quen xấu (γ nhỏ)</li>
+          <li>Bậc trung: Phá hủy bản sắc cũ (γ trung)</li>
+          <li>Bậc cao: Phá hủy chấp thủ vào ngã (γ lớn)</li>
+          <li>Bậc tối cao: Phá hủy cả người phá hủy (ln γ → ∞)</li>
+        </ul>
+        <p class="small">→ Đây là điểm kinh tế học dừng lại, Dhamma đi xa hơn.</p>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- PITCH -->
+  <section id="pitch" class="card c12" style="margin-top:16px">
+    <span class="tag gold">PHẦN 8 · NGUYÊN LÝ LÀ CHỦ — KỸ THUẬT LÀ PHỤ</span>
+    <h2 style="margin:12px 0 6px">Nguyên lý là cái gôn — kỹ thuật chỉ là đường đi</h2>
+    <p class="muted">Cùng một cái gôn, vô số cách đưa bóng vào: chân, đầu, lừa, chuyền, nhiều người phối hợp. Đường nào không hướng gôn thì chỉ tạo ra nhiệt.</p>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card c8">
+        <div class="diagram" style="padding:8px">
+          <svg viewBox="0 0 900 440" width="100%" role="img" aria-label="Sơ đồ cái gôn và các đường đi">
+            <defs><marker id="ag" markerWidth="9" markerHeight="9" refX="8" refY="3.2" orient="auto"><path d="M0,0 L8,3.2 L0,6.4 Z" fill="#F4C95D"/></marker></defs>
+            <rect x="0" y="0" width="900" height="440" rx="12" fill="#0C1712" stroke="#2A5A3A"/>
+            <line x1="450" y1="0" x2="450" y2="440" stroke="#1C3B29" stroke-width="2"/>
+            <circle cx="450" cy="220" r="56" fill="none" stroke="#1C3B29" stroke-width="2"/>
+            <rect x="748" y="102" width="148" height="236" fill="none" stroke="#1C3B29" stroke-width="2"/>
+            <rect x="872" y="140" width="14" height="160" fill="#F4C95D"/>
+            <text x="879" y="128" text-anchor="middle" fill="#F4C95D" font-size="15" font-weight="800">GÔN</text>
+
+            <circle cx="108" cy="84" r="9" fill="#F4C95D"/>
+            <text x="108" y="52" text-anchor="middle" fill="#F4C95D" font-size="15" font-weight="700">SÚT XA</text>
+            <line x1="120" y1="90" x2="864" y2="156" stroke="#F4C95D" stroke-width="3" marker-end="url(#ag)"/>
+
+            <circle cx="108" cy="360" r="9" fill="#53D6BD"/>
+            <text x="108" y="394" text-anchor="middle" fill="#53D6BD" font-size="15" font-weight="700">ĐÁNH ĐẦU</text>
+            <line x1="120" y1="354" x2="864" y2="284" stroke="#53D6BD" stroke-width="3" marker-end="url(#ag)"/>
+
+            <circle cx="340" cy="248" r="9" fill="#F8F4EA"/>
+            <text x="340" y="218" text-anchor="middle" fill="#F8F4EA" font-size="14" font-weight="700">CHUYỀN RỒI CHẠY CHỖ</text>
+            <polyline points="352,254 570,300 864,222" fill="none" stroke="#F8F4EA" stroke-width="3" marker-end="url(#ag)"/>
+
+            <circle cx="570" cy="380" r="9" fill="#FF7A7A"/>
+            <text x="570" y="414" text-anchor="middle" fill="#FF7A7A" font-size="14" font-weight="700">ĐIỆN TRỞ</text>
+            <text x="660" y="386" fill="#9AA8BF" font-size="13">chạm bóng 8 lần · 0 lần hướng gôn</text>
+            <polyline points="558,374 470,368 396,382" fill="none" stroke="#FF7A7A" stroke-width="3" marker-end="url(#ag)"/>
+            <g stroke="#FF5C5C" stroke-width="2" fill="none">
+              <path d="M300,360 q10,-16 0,-30"/><path d="M318,360 q10,-16 0,-30"/><path d="M336,360 q10,-16 0,-30"/>
+            </g>
+            <text x="318" y="396" text-anchor="middle" fill="#FF5C5C" font-size="13" font-weight="700">nhiệt</text>
+          </svg>
+        </div>
+        <p class="small muted" style="margin-top:10px">Ba đường đi khác nhau — chỉ hai đường hướng gôn. Đường thứ ba tạo nhiệt.</p>
+      </div>
+
+      <div class="card c4">
+        <h3>Ba tầng của một bàn thắng</h3>
+        <p><b style="color:var(--gold)">① GÔN — bất biến · nguyên lý</b><br><span class="muted small">Học phải đổi trạng thái hiểu biết. Không đổi = không bàn thắng.</span></p>
+        <p><b style="color:var(--teal)">② ĐƯỜNG ĐI — khả biến · kỹ thuật</b><br><span class="muted small">Chân, đầu, lừa, chuyền ↔ 7 mode, 31 module, AI, UI. Thay được.</span></p>
+        <p><b style="color:var(--red)">③ ĐIỆN TRỞ — hao phí · nhiệt</b><br><span class="muted small">Chạy nhiều, chuyền đẹp mà không hướng gôn: năng lượng thành nhiệt.</span></p>
+        <div class="quote" style="margin-top:14px"><b>Kỹ thuật đẹp mà không hướng gôn = nhiệt năng.</b></div>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card c6" style="background:#1A2234;border-color:var(--gold)">
+        <h3>Công thức đầy đủ hơn</h3>
+        <p style="font-size:28px;font-weight:800;color:var(--gold);margin:10px 0">g = η × λ × n × ln(γ)</p>
+        <p class="small muted">η = phần năng lượng thật sự chuyển thành bàn thắng = 1 − điện trở</p>
+        <p class="small" style="color:var(--red);margin-top:10px">Điện trở <b>không có</b> trong công thức cũ. Nó ăn vào n trước khi n kịp thành bàn thắng.</p>
+      </div>
+      <div class="card c6">
+        <h3>Ronaldo ≠ Messi, cùng một cái gôn</h3>
+        <table>
+          <tr><th></th><th>Kỹ thuật</th><th>Quy về</th></tr>
+          <tr><td><b style="color:var(--gold)">Ronaldo</b></td><td>sút xa · không chiến · thể lực · dứt điểm 1 chạm</td><td>thể chất &amp; không gian</td></tr>
+          <tr><td><b style="color:var(--teal)">Messi</b></td><td>rê bóng · chuyền khe · góc hẹp · nhịp độ</td><td>thăng bằng &amp; thời điểm</td></tr>
+        </table>
+        <p class="small" style="margin-top:10px">Bắt chước kỹ thuật của một ngôi sao không tạo ra ngôi sao. Hiểu cái gôn mới tạo ra người biết ghi bàn.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESISTOR -->
+  <section id="resistor" class="card c12" style="margin-top:16px">
+    <span class="tag red">PHẦN 9 · ĐIỆN TRỞ — HAO PHÍ KHÔNG THÀNH BÀN THẮNG</span>
+    <h2 style="margin:12px 0 6px">Điện trở không tạo bàn thắng — nó tạo nhiệt</h2>
+    <p class="muted">Và điện trở thường không phải người dở. Nó là người giỏi bị đặt sai chỗ, hoặc kỹ thuật đúng bị dùng sai lúc.</p>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="c8">
+        <h3 style="margin:0 0 10px">Năm điện trở đang mắc trong mạch In4Up</h3>
+        <table>
+          <tr><th></th><th>Điện trở</th><th>Vì sao hao phí</th></tr>
+          <tr><td><b style="color:var(--red)">R1</b></td><td>9 lựa chọn trước khi bắt đầu nghe</td><td>ma sát quyết định: mỗi bước chọn là một lần mất đà</td></tr>
+          <tr><td><b style="color:var(--red)">R2</b></td><td>Streak và huy hiệu khoe hoạt động</td><td>thưởng cho việc mở app, không thưởng cho việc hiểu sâu</td></tr>
+          <tr><td><b style="color:var(--red)">R3</b></td><td>117 thẻ in-flight</td><td>mỗi thẻ là một lần đổi ngữ cảnh; đổi ngữ cảnh là điện trở</td></tr>
+          <tr><td><b style="color:var(--red)">R4</b></td><td>Chờ khởi động AI / nạp model</td><td>ma sát kỹ thuật: người học rời đi trong 3 giây</td></tr>
+          <tr><td><b style="color:var(--red)">R5</b></td><td>Tính năng báo “đã học” nhưng không đổi trạng thái</td><td>nhiệt thuần: số đẹp lên, tuệ không lên</td></tr>
+        </table>
+      </div>
+      <div class="c4">
+        <div class="card" style="background:#0B1220;border-color:var(--gold)">
+          <span class="tag gold">THAY VÌ KHOE THỜI GIAN — ĐO η</span>
+          <p style="margin:12px 0 2px"><b>30 phút mở app</b> → <b style="color:var(--gold)">12 phút thành tuệ</b></p>
+          <p style="font-size:34px;font-weight:900;color:var(--gold);margin:6px 0 14px">η = 40%</p>
+          <div class="row small"><span>Nghe / đọc sâu thật</span><b style="color:var(--green)">12 phút</b></div>
+          <div class="bar" style="margin:6px 0 12px"><i style="width:40%;background:var(--green)"></i></div>
+          <div class="row small"><span>Lướt chọn, phân vân</span><b style="color:var(--red)">12 phút</b></div>
+          <div class="bar" style="margin:6px 0 12px"><i style="width:40%;background:var(--red)"></i></div>
+          <div class="row small"><span>Ma sát kỹ thuật, chờ</span><b>6 phút</b></div>
+          <div class="bar" style="margin:6px 0 14px"><i style="width:20%;background:var(--muted)"></i></div>
+          <p class="small" style="color:var(--teal)"><b>Bớt 1 bước chọn: η 40% → 55%</b><br><span class="muted">= +4,5 phút thành tuệ mỗi phiên, không thêm giờ học.</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="quote" style="margin-top:16px">
+      <b>Đòn bẩy rẻ nhất:</b> tăng n 10% rất khó. Giảm điện trở 30% thì dễ — mà η nhân thẳng vào g.<br>
+      <span class="small muted">Sửa một bước chọn = tăng g cho mọi người dùng, mọi ngày, mãi mãi. Thêm một tính năng = tăng g cho một nhóm nhỏ, có thể.</span>
+    </div>
+  </section>
+
+
+  <!-- ETA BY MODE -->
+  <section id="eta" class="card c12" style="margin-top:16px">
+    <span class="tag gold">PHẦN 10 · ĐO η THEO MODE</span>
+    <h2 style="margin:12px 0 6px">Mode nào tạo bàn thắng — mode nào tạo nhiệt</h2>
+    <p class="muted">Ước lượng ban đầu. Con số thật phải đo bằng ba bộ đếm — không phải cảm tính.</p>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="c8">
+        <table>
+          <tr><th>Mode</th><th>Vào</th><th>Ra — trạng thái đổi</th><th>η</th></tr>
+          <tr><td><b style="color:var(--teal)">Nhớ</b></td><td>item đã học</td><td>recall đúng, interval SRS đổi</td><td><b style="color:var(--teal)">78%</b> · bằng chứng cứng</td></tr>
+          <tr><td><b style="color:var(--green)">Viết</b></td><td>ý trong đầu</td><td>câu đúng ngữ pháp, sửa lỗi</td><td><b style="color:var(--green)">65%</b> · tốt nhất</td></tr>
+          <tr><td><b style="color:var(--green)">Nói</b></td><td>âm mẫu</td><td>âm vị đúng lên, điểm shadowing đổi</td><td><b style="color:var(--green)">60%</b> · tốt</td></tr>
+          <tr><td><b style="color:var(--green)">Đọc</b></td><td>chữ · PDF · web</td><td>hiểu nghĩa + từ mới vào KnowledgeUnit</td><td><b style="color:var(--green)">55%</b> · tốt</td></tr>
+          <tr><td><b style="color:var(--green)">Nghe</b></td><td>audio</td><td>nghe ra âm + nghĩa, mốc câu giữ được</td><td><b style="color:var(--green)">50%</b> · tốt</td></tr>
+          <tr><td><b style="color:var(--gold)">Hiểu</b></td><td>đoạn văn</td><td>giải thích lại được bằng lời mình</td><td><b style="color:var(--gold)">45%</b> · trung bình</td></tr>
+          <tr><td><b style="color:var(--red)">Xem</b></td><td>video</td><td>hiểu ngữ cảnh</td><td><b style="color:var(--red)">32%</b> · dễ thành nhiệt</td></tr>
+        </table>
+        <p class="small muted" style="margin-top:10px">Nhớ cao nhất vì trạng thái đổi có bằng chứng cứng — recall sai là biết ngay. Xem thấp nhất vì xem không để lại dấu vết nào.</p>
+      </div>
+      <div class="c4">
+        <div class="card" style="background:#0B1220;border-color:var(--gold)">
+          <span class="tag gold">BA BỘ ĐẾM</span>
+          <p style="margin:12px 0 4px"><b>① Giờ mở app</b><br><span class="small muted">tổng thời gian phiên</span></p>
+          <p style="margin:10px 0 4px"><b>② Giờ có tương tác</b><br><span class="small muted">có chạm, có trả lời, có sửa</span></p>
+          <p style="margin:10px 0 4px"><b>③ Số lần trạng thái đổi</b><br><span class="small muted">KnowledgeUnit · SRS · âm vị</span></p>
+          <p style="font-size:24px;font-weight:900;color:var(--gold);margin:14px 0 6px">η = ② ÷ ①</p>
+          <p class="small muted">③ là bằng chứng không cãi được.</p>
+          <div class="quote" style="margin-top:12px;border-color:var(--red);background:rgba(255,122,122,.06)"><b style="color:var(--red)">Nếu ③ = 0,</b><br><span class="small muted">mode đó đang tạo nhiệt — dù ① rất đẹp.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="quote" style="margin-top:16px">
+      <b style="font-size:20px">g = Σ ( η<sub>mode</sub> × n<sub>mode</sub> ) × λ × ln(γ)</b><br>
+      <span class="small muted">Trong ngoặc là phép CỘNG, ngoài ngoặc là phép NHÂN — nên không thể lấy trung bình η. Gộp 7 mode thành “tổng thời gian học” là san phẳng η, và san phẳng η là tự lừa mình.</span>
+    </div>
+  </section>
+
+  <!-- UI 3 PHA -->
+  <section id="ui" class="card c12" style="margin-top:16px">
+    <span class="tag teal">PHẦN 11 · GIAO DIỆN HOME</span>
+    <h2 style="margin:12px 0 6px">Bảy lựa chọn không phải vấn đề của icon — mà của số lượng</h2>
+    <p class="muted">Hình nhanh hơn chữ khi nhận ra <b>một</b> biểu tượng quen. Nhưng khi phải <b>chọn</b> giữa bảy biểu tượng trừu tượng, hình va vào nhau. Nên câu hỏi đúng không phải “chữ hay hình”, mà là “bao nhiêu cửa”.</p>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card c4">
+        <span class="tag" style="background:#1A2234;color:var(--muted);border:1px solid var(--line)">A · HIỆN TẠI</span>
+        <h3>Giữ 5 tab chữ</h3>
+        <p class="small"><b style="color:var(--green)">✓</b> rõ nghĩa, không cần học<br><b style="color:var(--green)">✓</b> khám phá dễ</p>
+        <p class="small"><b style="color:var(--red)">✕</b> không dạy được vòng Văn-Tư-Tu<br><b style="color:var(--red)">✕</b> 5 cửa ngang hàng = 5 lần phân vân<br><b style="color:var(--red)">✕</b> không nói được đâu là vào, đâu là ra</p>
+        <p class="small muted" style="margin-top:10px">5 cửa</p>
+      </div>
+      <div class="card c4" style="border-color:var(--gold);background:#16150F">
+        <span class="tag gold">B · ĐỀ XUẤT</span>
+        <h3>3 pha: IN · XỬ LÝ · UP</h3>
+        <p class="small"><b style="color:var(--green)">✓</b> 3 cửa, đúng bằng 3 biến của vòng<br><b style="color:var(--green)">✓</b> chữ + 1 biểu tượng mỗi pha<br><b style="color:var(--green)">✓</b> Đọc/Nghe trong IN, Nhớ trong UP</p>
+        <p class="small"><b style="color:var(--red)">✕</b> cần 1 lần làm quen<br><b style="color:var(--red)">✕</b> phải viết lại nav (nên dùng ADR riêng)</p>
+        <p class="small" style="margin-top:10px;color:var(--gold)">3 cửa</p>
+      </div>
+      <div class="card c4">
+        <span class="tag teal">C · RỦI RO</span>
+        <h3>7 biểu tượng thuần</h3>
+        <p class="small"><b style="color:var(--green)">✓</b> quét rất nhanh khi đã quen<br><b style="color:var(--green)">✓</b> không cần đọc chữ</p>
+        <p class="small"><b style="color:var(--red)">✕</b> 7 hình dễ lẫn nhau hơn 7 chữ<br><b style="color:var(--red)">✕</b> người mới không đoán được nghĩa<br><b style="color:var(--red)">✕</b> vi phạm HIG: icon phải có nhãn</p>
+        <p class="small muted" style="margin-top:10px">7 cửa</p>
+      </div>
+    </div>
+
+    <div class="quote" style="margin-top:16px;border-color:var(--gold)">
+      <b style="font-size:19px">B làm xương sống, C làm thịt:</b> 3 pha bằng chữ, biểu tượng đặt bên trong từng pha.<br>
+      <span class="small muted">Mắt · tai · não · biểu tượng nhớ không bị bỏ — chúng thành icon của từng mode <b>bên trong</b> pha, nơi chỉ có 2–3 lựa chọn nên không va nhau. Khi số cửa giảm từ 7 xuống 3, cả chữ và hình đều thắng. Đó là γ áp vào UI.</span><br>
+      <span class="small" style="color:var(--green);margin-top:8px;display:inline-block">⚠ Gộp <b>điều hướng</b> ≠ gộp <b>điểm</b>. Ba skill SM-2 Hiểu–Nghe–Đọc vẫn tách riêng tuyệt đối theo AGENTS.md.</span>
+    </div>
+  </section>
+
+  <!-- IN 4 UP -->
+  <section id="in4up" class="card c12" style="margin-top:16px">
+    <span class="tag gold">PHẦN 12 · TÊN APP LÀ KIẾN TRÚC</span>
+    <h2 style="margin:12px 0 6px">In4Up đọc như một pipeline: IN → 4 → UP</h2>
+    <p class="muted">Tên app đã là công thức: đầu vào → bốn cửa xử lý → nâng lên.</p>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card c4" style="border-color:var(--gold)">
+        <h3 style="color:var(--gold);font-size:26px">IN <span class="small muted">VĂN · đầu vào</span></h3>
+        <p class="small muted">Mắt và tai mở cửa</p>
+        <p class="small">ĐỌC · NGHE · XEM<br>PDF / Web / Tipiṭaka<br>OCR · Camera · Ảnh</p>
+        <p class="small" style="color:var(--gold)">thu nhận</p>
+      </div>
+      <div class="card c4" style="border-color:var(--teal)">
+        <h3 style="color:var(--teal);font-size:26px">4 <span class="small muted">TƯ · bốn cửa</span></h3>
+        <p class="small muted">Bốn câu hỏi bắt buộc</p>
+        <p class="small">Là gì? → nhận dạng<br>Nghĩa gì? → hiểu<br>Dùng sao? → ứng dụng<br>Nhớ bằng gì? → neo</p>
+        <p class="small" style="color:var(--teal)">xử lý</p>
+      </div>
+      <div class="card c4" style="border-color:var(--pink)">
+        <h3 style="color:var(--pink);font-size:26px">UP <span class="small muted">TU · đầu ra</span></h3>
+        <p class="small muted">Nâng lên, có bằng chứng</p>
+        <p class="small">NÓI · VIẾT lại bằng lời mình<br>NHỚ · recall đúng<br>η · g tăng</p>
+        <p class="small" style="color:var(--pink)">nâng lên</p>
+      </div>
+    </div>
+
+    <div class="quote" style="margin-top:14px"><b>“4” không phải số bước tuỳ ý.</b> Thiếu một trong bốn câu, mắt đã đọc mà chưa có gì đi vào.</div>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card c6">
+        <h3>Văn–Tư–Tu = IPO, nhưng chặt hơn</h3>
+        <table>
+          <tr><th></th><th>IPO thường</th><th>Văn–Tư–Tu</th></tr>
+          <tr><td>Đầu ra</td><td>sản phẩm / dữ liệu</td><td><b>trạng thái hiểu biết</b></td></tr>
+          <tr><td>Vòng lặp</td><td>tuyến tính</td><td><b>xoáy ốc</b></td></tr>
+          <tr><td>Thước đo</td><td>có output</td><td><b>có đổi trạng thái</b></td></tr>
+          <tr><td>Nếu thiếu</td><td>output rỗng</td><td><b>không có bàn thắng</b></td></tr>
+        </table>
+        <p class="small muted" style="margin-top:10px">IPO mô tả dòng chảy. Văn–Tư–Tu mô tả dòng chảy + điều kiện thành công. Đó là lý do g cần γ và η, không chỉ cần đầu ra tồn tại.</p>
+      </div>
+      <div class="card c6">
+        <h3>Ánh xạ điều hướng — không đổi hành vi</h3>
+        <table>
+          <tr><th>Tab hiện tại</th><th>Thuộc pha</th><th>Ghi chú</th></tr>
+          <tr><td>Đọc</td><td style="color:var(--gold)">IN — Văn</td><td>giữ nguyên</td></tr>
+          <tr><td>Nghe</td><td style="color:var(--gold)">IN — Văn</td><td>giữ nguyên</td></tr>
+          <tr><td>Hiểu</td><td style="color:var(--teal)">4 — Tư</td><td>nơi bốn câu hỏi diễn ra</td></tr>
+          <tr><td>Nhớ</td><td>UP — Tu</td><td>bằng chứng cứng</td></tr>
+          <tr><td><b>Home</b></td><td><b>gương soi g</b></td><td><b>không phải một pha — đứng ngoài vòng</b></td></tr>
+        </table>
+        <p class="small muted" style="margin-top:10px">4 tab kia xếp thành 3 pha. Home đứng ngoài, làm gương chứ không làm cửa.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section class="card c12" style="margin-top:16px;text-align:center">
+    <span class="tag gold">TỔNG KẾT · MỘT CÔNG THỨC, VẠN ỨNG DỤNG</span>
+    <h2 style="margin:14px 0">g = λ · n · ln(γ)</h2>
+    <div class="grid" style="text-align:left">
+      <div class="card c4"><b style="color:var(--gold)">Với Quốc gia</b><p class="muted small">g = Thịnh vượng dài hạn<br>λ = Giáo dục & tự do học thuật<br>n = Lực lượng R&D<br>γ = Dám đổi mô hình</p></div>
+      <div class="card c4"><b style="color:var(--teal)">Với Cá nhân</b><p class="muted small">g = Trưởng thành & thành công<br>λ = Tần suất học mới<br>n = Thời gian đầu tư bản thân<br>γ = Dũng cảm rời vùng an toàn</p></div>
+      <div class="card c4"><b>Với Người tu</b><p class="muted small">g = Tiến hóa tâm & giải thoát<br>λ = Chánh Niệm & Tuệ căn<br>n = Tinh tấn thực chất<br>γ = Buông xả & vô ngã</p></div>
+    </div>
+    <div class="quote" style="text-align:left;margin-top:16px">
+      <b>Mokyr:</b> Tri thức nền tảng là điều kiện bứt phá. &nbsp; <b>Aghion-Howitt:</b> Phá hủy dũng cảm là động cơ tiến hóa.<br>
+      <b>Đức Phật:</b> “Hãy tự mình thắp đuốc lên mà đi” — λ cao nhất, n kiên định nhất, γ sâu xa nhất.<br>
+      <b>Bóng đá:</b> một cái gôn, vô số đường đi, vài điện trở — ngôi sao là người mọi đường đi đều quy về gôn.<br>
+      <span class="muted small">Khoa học đo được g của quốc gia và cá nhân. Dhamma chỉ ra g của tâm — không có giới hạn trên. Điểm gặp nhau: Không có tăng trưởng thực sự nào mà không đi qua cửa của sự buông bỏ.</span>
+    </div>
+    <p class="muted" style="margin-top:18px">Bản mẫu trực quan này là điểm khởi đầu. Bước tiếp theo: chọn 1 trong 3 hướng để hiện thực hóa — Tài liệu chiến lược · PLAN/KANBAN · Prototype G-Dashboard.</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
+      <a class="btn" href="#pain">↑ Xem lại điều chưa hay</a>
+      <a class="btn2" href="#roadmap">Xem lộ trình gieo trồng</a>
+    </div>
+  </section>
+
+  <footer>
+    <p>In4Up × Nobel · Bản mẫu trực quan · Chưa code — chỉ phô bày để gieo trồng vui vẻ<br>
+    <span class="small">g = λ · n · ln(γ) — Một công thức, vạn ứng dụng</span></p>
+  </footer>
+</div>
+</body>
+</html>

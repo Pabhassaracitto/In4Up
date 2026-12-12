@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · "Dùng" — tab thứ năm hay không?</title>
+<style>
+  :root{--bg:#070A11;--card:#111826;--card2:#161F2E;--line:#232D3D;--line2:#2E3A4D;
+    --ink:#F5F1E8;--muted:#98A7BD;--dim:#69788E;--jade:#4FD0B4;--gold:#EFC55C;--rose:#F09A9A;
+    --read:#419DE2;--listen:#A886E1;--under:#C38D17;--remember:#4BA964;--use:#F08A5D;}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 620px at 20% -8%,#101E29 0%,var(--bg) 58%);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;line-height:1.62;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1020px;margin:0 auto;padding:26px 20px 80px}
+  a{color:var(--jade)}
+  .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .top b{font-size:20px;letter-spacing:-.02em}.top small{color:var(--dim);font-size:12.5px}
+  .back{margin-left:auto;font-size:12px;text-decoration:none;border:1px solid var(--line2);border-radius:20px;padding:5px 12px;color:var(--muted)}
+  h1{font-size:28px;letter-spacing:-.025em;margin:26px 0 8px;line-height:1.26}
+  h1 em{font-style:normal;color:var(--use)}
+  .lede{color:var(--muted);font-size:14.5px;max-width:800px;margin:0}.lede b{color:var(--ink)}
+  h2{font-size:19px;margin:36px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line);letter-spacing:-.01em}
+  h2 .n{color:var(--dim);font-size:13px;font-family:ui-monospace,Menlo,monospace;margin-right:9px}
+  p{font-size:14px;color:var(--muted)}p b,li b{color:var(--ink)}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--gold);background:#0C121B;padding:1px 5px;border-radius:4px}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12.5px}
+  th{text-align:left;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);padding:7px 9px;border-bottom:1px solid var(--line2);font-weight:750}
+  td{padding:9px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+  td:first-child{color:var(--ink);font-weight:620}
+  tr:hover td{background:#0D131D}
+  .panel{background:linear-gradient(165deg,#121924,#0C121B);border:1px solid var(--line);border-radius:16px;padding:17px 19px;margin:16px 0}
+  .panel.k{border-left:3px solid var(--jade)}.panel.w{border-left:3px solid var(--gold)}.panel.r{border-left:3px solid var(--rose)}
+  .panel h3{margin:0 0 8px;font-size:15px}.panel p:last-child{margin-bottom:0}
+  .chip{display:inline-block;font-size:9px;font-weight:780;letter-spacing:.05em;border-radius:20px;padding:2px 7px;text-transform:uppercase}
+  .c-floor{background:rgba(79,208,180,.15);color:var(--jade)}
+  .c-use{background:rgba(240,138,93,.16);color:var(--use)}
+  .c-no{background:rgba(240,154,154,.14);color:var(--rose)}
+
+  /* bếp */
+  .kitchen{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:16px 0}
+  @media(max-width:760px){.kitchen{grid-template-columns:1fr 1fr}}
+  .st{background:#0E141E;border:1px solid var(--line);border-radius:13px;padding:12px 13px;position:relative}
+  .st.on{border-color:#2C5A4E;background:linear-gradient(170deg,#0F1D1C,#0C121B)}
+  .st .ic{font-size:19px;line-height:1}
+  .st .nm{font-size:12.5px;font-weight:680;margin-top:6px}
+  .st .d{font-size:11px;color:var(--dim);margin-top:4px;line-height:1.5}
+  .st .bg{position:absolute;right:10px;top:10px;font-size:8.5px;font-weight:780;border-radius:20px;padding:1.5px 6px;text-transform:uppercase}
+
+  /* phones */
+  .phones{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+  @media(max-width:760px){.phones{grid-template-columns:1fr}}
+  .phone{background:#0A0F18;border:1px solid var(--line2);border-radius:20px;padding:11px;max-width:320px;margin:0 auto;width:100%}
+  .phone .pb{display:flex;justify-content:space-between;font-size:9.5px;color:var(--dim);padding:2px 6px 8px}
+  .screen{background:#0C121B;border-radius:13px;padding:10px 11px;min-height:392px;display:flex;flex-direction:column}
+  .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+  .hd .t{font-size:13.5px;font-weight:700}
+  .hd .i{font-size:11px;color:var(--listen);border:1px solid #3B3050;border-radius:13px;padding:1.5px 7px}
+  .cta{background:#3A2016;border:1px solid #6B3A24;border-radius:10px;padding:9px 10px;font-size:11px;color:#F5B79A;display:flex;justify-content:space-between;margin-bottom:8px}
+  .cta b{color:#FFD0B8}
+  .box{border:1px solid #26313F;border-radius:10px;background:#0E141E;padding:9px 10px;margin-bottom:8px}
+  .box .lb{font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}
+  .li{display:flex;align-items:center;gap:7px;padding:5px 0;font-size:11px;color:var(--muted);border-bottom:1px solid #161F2B}
+  .li:last-child{border-bottom:0}
+  .li .g{color:var(--use)}
+  .li .r{margin-left:auto;font-size:9.5px;color:var(--dim)}
+  .nav4{display:flex;justify-content:space-between;border-top:1px solid #1E2836;margin-top:auto;padding-top:8px;font-size:9.5px;color:var(--dim);gap:2px}
+  .nav5{display:flex;justify-content:space-between;border-top:1px solid #1E2836;margin-top:auto;padding-top:8px;font-size:8.5px;color:var(--dim);gap:0}
+  .nav4 .on{color:var(--remember);font-weight:700}
+  .nav5 .on{color:var(--remember);font-weight:700}
+  .nav5 .new{color:var(--use);font-weight:700}
+  .cap{font-size:11.5px;color:var(--dim);text-align:center;margin-top:7px;line-height:1.55}
+
+  /* chọn */
+  .pick{width:100%;border-collapse:collapse;margin:14px 0}
+  .pick td{font-size:12.5px}
+  .pick td:first-child{width:26px;text-align:center;color:var(--dim)}
+  .pick .win{background:rgba(79,208,180,.05)}
+  .pick .lose{opacity:.62}
+  .foot{margin-top:32px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+  <b>In4Up</b><span style="color:var(--dim)">·</span><small>"Dùng" — tab thứ năm?</small>
+  <span id="build" style="font-size:11px;color:#4FD0B4;border:1px solid #234A44;border-radius:20px;padding:3px 10px">bản dựng: …</span>
+  <a class="back" href="../index.html">← tất cả tài liệu</a>
+</div>
+
+<h1>Bếp của bạn đúng. <em>Nhưng cái tủ lạnh đang được gọi là nhà bếp.</em></h1>
+<p class="lede">Ẩn dụ năm bước — mua · nấu · trữ · <b>ăn</b> — chính xác hơn bốn tab hiện tại. Câu hỏi thật không phải "có nên thêm tab Dùng", mà là: <b>nếu Nhớ chỉ là tủ lạnh thì cái gì đang diễn ra trong đó?</b></p>
+
+<!-- 1 -->
+<h2><span class="n">01</span>Ẩn dụ của bạn đối chiếu với code</h2>
+
+<div class="kitchen">
+  <div class="st"><span class="bg" style="background:rgba(79,208,180,.15);color:var(--jade)">đã có</span>
+    <div class="ic">🛒</div><div class="nm">Mua</div>
+    <div class="d">Đọc · Nghe · quét sách · nghe YouTube</div></div>
+  <div class="st"><span class="bg" style="background:rgba(79,208,180,.15);color:var(--jade)">đã có</span>
+    <div class="ic">🍳</div><div class="nm">Nấu</div>
+    <div class="d">Hiểu — 4 câu hỏi · ngữ pháp · AI</div></div>
+  <div class="st"><span class="bg" style="background:rgba(79,208,180,.15);color:var(--jade)">đã có</span>
+    <div class="ic">🧊</div><div class="nm">Trữ</div>
+    <div class="d">Nhớ — <b>và còn hơn thế</b></div></div>
+  <div class="st on"><span class="bg" style="background:rgba(240,138,93,.16);color:var(--use)">thiếu</span>
+    <div class="ic">🍽</div><div class="nm">Ăn</div>
+    <div class="d">Nói · Viết · dùng để làm việc thật</div></div>
+  <div class="st"><span class="bg" style="background:#1A2331;color:var(--dim)">ngoài</span>
+    <div class="ic">🫙</div><div class="nm">Ủ men</div>
+    <div class="d">Thời gian · giấc ngủ · quên rồi nhớ lại</div></div>
+</div>
+
+<div class="panel w">
+  <h3>Chỗ ẩn dụ chưa khớp: "Nhớ" không phải tủ lạnh</h3>
+  <p>Tủ lạnh là <b>kho</b> — bỏ vào, lấy ra, không biến đổi gì. Nhưng trong code, Nhớ đang làm <b>ba việc khác nhau</b>, và hai trong số đó <b>không phải trữ</b>:</p>
+</div>
+
+<table>
+<thead><tr><th>Trong Nhớ</th><th>Thực chất là gì</th><th>Theo ẩn dụ</th></tr></thead>
+<tbody>
+<tr><td>Vườn nhớ · SM-2 · lịch ôn</td><td>Tính <b>lúc nào</b> nên gặp lại một mục</td><td>🧊 <b>tủ lạnh</b> — đúng</td></tr>
+<tr><td>Học thuộc lòng · <code>ActiveRecallScreen</code></td><td>Bắt <b>tự nhớ lại</b> không nhìn</td><td>🍽 <b>ăn thử</b> — không phải trữ</td></tr>
+<tr><td><code>VoiceRecitationService</code> — chấm <code>accuracyPercent</code></td><td>Đọc lên, máy <b>chấm đúng/sai</b></td><td>🍽 <b>đầu ra được đo</b> — không phải trữ</td></tr>
+<tr><td>Bản đồ từ · tam giác · Venn</td><td>Nhìn <b>cấu trúc</b></td><td>🗺 <b>bày biện</b> — không phải trữ</td></tr>
+<tr><td>Thư viện chung <span style="color:var(--rose)">(cửa vào đang ở Home)</span></td><td>Kho <b>nguyên liệu dùng chung</b></td><td>🛒 <b>chợ</b> — không phải trữ</td></tr>
+</tbody>
+</table>
+
+<div class="panel r">
+  <h3>Và đây là điều tôi tìm thấy khi kiểm code</h3>
+  <p><b>Shadowing đã chấm điểm đầu ra</b> — <code>ShadowingResult.overallScore</code>, so từng từ, phân tích âm học, lưu lịch sử. Nhưng nó nằm ở <b>Nghe → Nói</b> và <b>không nối vào Nhớ</b>: <code>saveShadowingResult</code> chỉ ghi lịch sử, không tạo mục ôn, không vào SM-2.</p>
+  <p style="margin-top:8px"><b>Viết</b> (3 119 dòng) nằm trong Đọc, <b>Nói</b> (1 332 dòng) nằm trong Nghe. Hai thứ <b>đúng là "Dùng"</b> nếu theo ẩn dụ của bạn — nhưng hiện được xếp là <b>cửa</b>, không phải <b>đích</b>.</p>
+  <p style="margin-top:8px">⇒ Nếu thêm tab "Dùng", nó sẽ là tab <b>duy nhất</b> mà nội dung chính nằm ở hai tab khác. Đó là công thức của một tab rỗng.</p>
+</div>
+
+<!-- 2 -->
+<h2><span class="n">02</span>Ba phương án — và cái giá thật</h2>
+
+<table class="pick">
+<thead><tr><th></th><th>Phương án</th><th>Được</th><th>Mất</th><th>Phán</th></tr></thead>
+<tbody>
+<tr class="lose"><td>①</td><td><b>Thêm tab "Dùng"</b> (5 tab)</td><td>Đúng ẩn dụ · người học thấy rõ đầu ra</td><td>5 tab = vừa giảm từ 5 xuống 4 xong (D19). "Dùng" phải mượn Nói từ Nghe, Viết từ Đọc, chấm điểm từ cả hai ⇒ <b>không có nội dung riêng</b></td><td><span class="chip c-no">không</span></td></tr>
+<tr class="lose"><td>②</td><td><b>Đổi tên Nhớ → "Dùng"</b></td><td>Giữ 4 tab · đúng đầu ra</td><td>Mất chữ "nhớ" — mà Nhớ đang <b>là</b> nơi lịch ôn chạy. Người dùng sẽ tưởng tab này để nói/viết, vào ôn từ thì bối rối</td><td><span class="chip c-no">không</span></td></tr>
+<tr class="win"><td>③</td><td><b>Nhớ thành "bếp trọn": trữ + ăn thử</b><br><span style="font-size:11px;color:var(--dim)">+ nối shadowing vào lịch ôn</span></td><td>Không thêm tab · đúng ẩn dụ ở tầng sâu hơn: <b>Nhớ = nơi kiểm tra mình đã tiêu hoá chưa</b> · trả lời luôn "Nhớ đang là phòng cụt" (D20)</td><td>Tab Nhớ phình to về mặt nội dung ⇒ phải có <b>tầng</b> bên trong (trữ / ăn thử / xem)</td><td><span class="chip c-floor">chọn</span></td></tr>
+</tbody>
+</table>
+
+<div class="panel k">
+  <h3>Vì sao ③ — và nó không phải "nhét thêm cho đủ"</h3>
+  <p>Nhớ hiện <b>là phòng cụt</b>: vào, ôn xong, không có lối đi tiếp. Mà theo D20, phòng cụt phải <b>mở thêm cửa</b> — không phải dựng phòng mới bên cạnh.</p>
+  <p style="margin-top:8px">Cái cửa còn thiếu chính là <b>"ăn thử"</b>: đọc lên, viết ra, dùng nó để nói một câu của mình. Và dữ liệu cho việc đó <b>đã có sẵn</b> — chỉ chưa nối.</p>
+  <p style="margin-top:8px"><b>Không phải thêm tính năng. Là nối dây cho một tính năng đã xong.</b></p>
+</div>
+
+<!-- 3 -->
+<h2><span class="n">03</span>Bản mẫu — bấm thử</h2>
+
+<div class="phones">
+  <div>
+    <div class="phone">
+      <div class="pb"><span>PA ① — 5 tab</span><span>· · ·</span></div>
+      <div class="screen">
+        <div class="hd"><div class="t">Nhớ</div><div class="i">⚙ ⌕</div></div>
+        <div class="box"><div class="lb">Ôn theo lịch</div>
+          <div class="li"><span class="g">◇</span> 27 từ đến hạn<span class="r">ôn</span></div></div>
+        <div class="box" style="border-color:#6B3A24;background:#170F0B">
+          <div class="lb" style="color:var(--use)">"Dùng" sẽ trông thế này</div>
+          <div class="li"><span class="g">🍽</span> Nói lại một đoạn <span class="r">từ Nghe</span></div>
+          <div class="li"><span class="g">🍽</span> Viết một câu mới <span class="r">từ Đọc</span></div>
+          <div class="li"><span class="g">🍽</span> Đọc lên, chấm điểm <span class="r">từ Nhớ</span></div>
+          <div style="font-size:10px;color:var(--rose);margin-top:6px">↑ cả ba đều là cửa sang tab khác — không có nội dung riêng</div>
+        </div>
+        <div class="nav5"><span style="color:#419DE2">▤ Đọc</span><span style="color:#A886E1">♪ Nghe</span><span style="color:#C38D17">◇ Hiểu</span><span class="on">✿ Nhớ</span><span class="new">🍽 Dùng</span></div>
+      </div>
+    </div>
+    <p class="cap">5 tab. "Dùng" là <b>cửa giả làm phòng</b> — bấm vào vẫn phải đi tiếp.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="pb"><span>PA ③ — Nhớ trọn</span><span>· · ·</span></div>
+      <div class="screen">
+        <div class="hd"><div class="t">Nhớ</div><div class="i">⚙ ⌕</div></div>
+        <div class="cta"><span>▶ Ôn <b>27</b> đến hạn</span><span>›</span></div>
+        <div class="box" style="border-color:#2C5A4E">
+          <div class="lb" style="color:var(--jade)">🍽 Ăn thử — dùng được chưa</div>
+          <div class="li"><span class="g">🎙</span> Đọc lên · chấm điểm<span class="r">94%</span></div>
+          <div class="li"><span class="g">✎</span> Viết một câu mới<span class="r">3 câu</span></div>
+          <div class="li"><span class="g">🗣</span> Nói theo · shadowing<span class="r">88%</span></div>
+          <div style="font-size:10px;color:var(--jade);margin-top:6px">↑ nối thẳng: điểm yếu ⇒ tự thêm vào lịch ôn</div>
+        </div>
+        <div class="box"><div class="lb">🧊 Trữ — còn trong tủ</div>
+          <div class="li"><span class="g">◇</span> 214 mục<span class="r">lịch ôn</span></div>
+          <div class="li"><span class="g">◇</span> Thư viện chung<span class="r">mua thêm</span></div></div>
+        <div class="nav4"><span style="color:#419DE2">▤ Đọc</span><span style="color:#A886E1">♪ Nghe</span><span style="color:#C38D17">◇ Hiểu</span><span class="on">✿ Nhớ</span></div>
+      </div>
+    </div>
+    <p class="cap">4 tab. "Ăn thử" là <b>tầng đầu</b> của Nhớ, không phải tab mới. Điểm yếu tự quay về lịch ôn.</p>
+  </div>
+</div>
+
+<!-- 4 -->
+<h2><span class="n">04</span>Điểm chung — trả lời luôn ba câu cũ</h2>
+
+<p>Ba câu đang treo đều có <b>cùng một lời giải</b> nếu chọn ③:</p>
+
+<table>
+<thead><tr><th>Câu treo</th><th>Lời giải</th></tr></thead>
+<tbody>
+<tr><td>Tên tab: "Tôi học được gì" · "Nhớ" · "Thành quả"</td><td>Giữ <b>"Nhớ"</b> làm tên, thêm <b>tầng</b> bên trong. Tên tab không phải chỗ chứa triết lý — <b>tầng</b> mới là chỗ đó. Gương số liệu vào tầng "xem"; ăn thử vào tầng đầu.</td></tr>
+<tr><td>"Tra từ" là sheet hay phòng thứ năm?</td><td><b>Sheet.</b> Nó là động từ trên chữ đang đọc, không có trạng thái riêng. Trả lời xong: <b>không có phòng thứ năm</b>.</td></tr>
+<tr><td>Nhớ có phải phòng cụt?</td><td><b>Có — và ③ vá đúng chỗ đó.</b> Lối ra là "dùng nó", không phải "xem thêm số".</td></tr>
+</tbody>
+</table>
+
+<!-- 5 -->
+<h2><span class="n">05</span>Mindmap — thẳng thắn</h2>
+
+<table>
+<thead><tr><th>Điều</th><th>Sự thật trong code</th><th>Nên làm</th></tr></thead>
+<tbody>
+<tr><td>Mindmap <b>kiểm soát chủ đề rồi bung chi tiết</b></td><td>Đã có <code>knowledge_graph_screen.dart</code> + <code>knowledge_graph_layout.dart</code> + <code>KnowledgeGraphPreview</code>. Nhưng hiện là <b>đồ thị từ vựng</b> (liên kết giữa từ), <b>không phải</b> cây chủ đề → chi tiết</td><td><b>Không xây mới.</b> Thêm một <b>kiểu bố cục</b> vào đồ thị đã có: "chủ đề → nhánh → mục". Dùng đúng <code>graph_layout</code> sẵn có</td></tr>
+<tr><td><b>Ôn ngay trên mindmap</b></td><td>Đồ thị hiện chỉ <b>đọc</b> — <code>onTap</code> để chọn nút và đọc TTS, không có ôn</td><td><b>Đây là ý hay nhất của bạn.</b> Nối nút ↔ mục Nhớ: chạm một nút = ôn đúng mục đó. Biến đồ thị từ "để xem" thành "để dùng" — đúng tinh thần ③</td></tr>
+<tr><td><b>Thêm hình để nhớ</b></td><td>Đã có <code>vocab_image</code>, <code>visual</code> (linh vật 2D/3D), <code>flashcard ảnh</code> từ Thư viện chung</td><td><b>Dùng cái đã có</b>, đừng xây hệ ảnh thứ hai. Chỉ cần cho phép <b>gắn ảnh vào nút mindmap</b></td></tr>
+<tr><td>Mindmap làm <b>nền cho tab Nhớ</b></td><td>—</td><td><b>Đúng — nhưng nền, không phải tab.</b> Nó là <b>cách nhìn</b> cái đã có (tầng thứ ba của Nhớ), không phải phòng mới. Đúng luật D20: đồ thị là <b>đồ nội thất</b></td></tr>
+</tbody>
+</table>
+
+<!-- 6 -->
+<h2><span class="n">06</span>Thư viện chung — cái này có vấn đề ngay bây giờ</h2>
+
+<div class="panel r">
+  <h3>8/8 card đã xong, nhưng cửa vào đang mất</h3>
+  <p><code>GLIB-001</code> → <code>GLIB-008</code> đều <b>✅ done</b>: pack core · download manager · catalog Firestore · UI browse · import vào Vườn nhớ · wizard đóng góp · admin moderation · 22 pack seed.</p>
+  <p style="margin-top:8px">Nhưng <b>cửa vào duy nhất</b> là <code>handleTool('great_library')</code>, và tool đó chỉ xuất hiện trong menu của <b>Home</b> và <b>Nhớ</b>.</p>
+  <p style="margin-top:8px;color:var(--rose)"><b>Home sắp bỏ (D19) ⇒ Thư viện chung sẽ mất một nửa cửa vào, ngay trong đợt dọn dẹp.</b> Đây là loại lỗi dọn nhà: mang đồ ra ngoài rồi quên chỗ để.</p>
+  <p style="margin-top:8px"><b>Phải làm cùng lúc với việc bỏ Home:</b> Thư viện chung về <b>tầng "mua thêm" của Nhớ</b> — nó là <b>chợ</b> (nguyên liệu), không phải tủ lạnh, nhưng cùng một chuyến đi.</p>
+</div>
+
+<!-- 7 -->
+<h2><span class="n">07</span>Phán cuối</h2>
+
+<div class="panel k">
+  <p style="font-size:16px;line-height:1.6;margin:0 0 10px"><b>Không thêm tab "Dùng".</b> Nhưng <b>bạn đúng về bản chất</b> — và đúng ở chỗ quan trọng hơn việc đặt tên.</p>
+  <p style="margin:0">Đầu ra <b>đã tồn tại</b> trong app, chỉ là nó đang nằm rải ở ba chỗ và không nối vào lịch ôn: shadowing chấm điểm ở Nghe, viết ở Đọc, đọc lên chấm điểm ở Nhớ. Việc cần làm không phải <b>dựng một phòng</b> cho nó, mà là <b>nối dây</b> để nó quay về chỗ ôn.</p>
+</div>
+
+<table>
+<thead><tr><th>Việc</th><th>Loại</th><th>Vì sao làm ngay</th></tr></thead>
+<tbody>
+<tr><td>Nối <code>ShadowingResult</code> → lịch ôn (yếu ⇒ thêm mục)</td><td><span class="chip c-floor">nối dây</span></td><td>Biến điểm số đã có thành việc học thật. Không thêm màn hình.</td></tr>
+<tr><td>Nhớ có 3 tầng: <b>ăn thử · trữ · xem</b></td><td><span class="chip c-floor">cấu trúc</span></td><td>Vá đúng "phòng cụt" của D20</td></tr>
+<tr><td>Thư viện chung về Nhớ (tầng mua thêm)</td><td><span class="chip c-use">cứu</span></td><td>Nếu không, bỏ Home là mất cửa</td></tr>
+<tr><td>Mindmap: thêm kiểu bố cục "chủ đề → chi tiết" + chạm để ôn</td><td><span class="chip c-use">mở rộng</span></td><td>Dùng <code>graph_layout</code> đã có, không xây hệ thứ hai</td></tr>
+</tbody>
+</table>
+
+<div class="foot">
+  Khớp ADR-0101 <b>D20</b> (phòng/cửa/đường) · <b>D21</b> (gương) · <b>D22</b> (quy hoạch).
+  Đọc từ code thật: <code>shadowing_result.dart</code> (<code>overallScore</code>) · <code>shadowing_provider.dart:638</code> (<code>saveShadowingResult</code>) · <code>voice_recitation_service.dart</code> (<code>accuracyPercent</code>) · <code>learning_activity.dart</code> (<code>LearningActivityKind</code> có <code>shadowing</code> nhưng <b>không có</b> <code>output</code>/<code>production</code>) · <code>main_shell.dart:1594-1640</code> (menu tool của Home/Nhớ) · <code>main_shell.dart:2160</code> (<code>great_library</code>) · <code>knowledge_graph_screen.dart</code>.
+  <br><b>Không có mã sản phẩm nào bị sửa.</b> Số trong bản mẫu là minh hoạ.
+</div>
+
+</div>
+<script>
+(function(){var m=document.querySelector('meta[name="in4up-preview-build"]'),b=document.getElementById('build');
+if(b){if(m&&m.content){b.textContent='bản dựng: '+m.content}else{b.textContent='bản dựng: KHÔNG có (cache cũ)';b.style.color='#F09A9A';b.style.borderColor='#5A2A2A'}}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Test tự động thay QA</title>
+<style>
+:root{--bg:#070A11;--ink:#F5F1E8;--muted:#98A7BD;--dim:#69788E;--line:#232D3D;--line2:#2E3A4D;--jade:#4FD0B4;--gold:#EFC55C;--rose:#F09A9A}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 600px at 20% -8%,#101E29 0%,var(--bg) 58%);color:var(--ink);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:900px;margin:0 auto;padding:26px 22px 90px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.top b{font-size:19px}.top small{color:var(--dim);font-size:12.5px}
+.top a{margin-left:auto;font-size:12px;text-decoration:none;border:1px solid var(--line2);border-radius:20px;padding:5px 12px;color:var(--muted)}
+.top a:hover{border-color:var(--jade);color:var(--jade)}
+h1{font-size:30px;letter-spacing:-.03em;margin:26px 0 6px;line-height:1.22}
+h2{font-size:20px;letter-spacing:-.015em;margin:38px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;margin:26px 0 8px;color:var(--gold)}
+h4{font-size:14px;margin:18px 0 6px}
+p{font-size:14px;color:var(--muted);margin:10px 0}
+b{color:var(--ink)}
+i{color:#C6D2E0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--gold);background:#0C121B;padding:1px 5px;border-radius:4px}
+pre{background:#0A0F18;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;margin:14px 0}
+pre code{background:none;padding:0;color:#B9C7D6;font-size:11.5px;line-height:1.6}
+blockquote{margin:16px 0;padding:13px 16px;background:linear-gradient(165deg,#121924,#0C121B);border-left:3px solid var(--jade);border-radius:0 12px 12px 0;font-size:14px;color:var(--muted)}
+blockquote b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:12.5px}
+th{text-align:left;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);
+ padding:7px 10px;border-bottom:1px solid var(--line2);font-weight:750;background:#0C121B}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+td b{color:var(--ink)}
+tr:hover td{background:#0D131D}
+ul,ol{font-size:14px;color:var(--muted);padding-left:22px;margin:10px 0}
+li{margin:5px 0}
+li b{color:var(--ink)}
+</style></head><body><div class="wrap">
+<div class="top"><b>In4Up</b><small>2026-12-11</small>
+<a href="../index.html">← tất cả tài liệu</a></div>
+
+<div class="top"><b>In4Up</b><small>quy hoạch phát triển · 2026-12-11</small>
+<a href="../index.html">← tất cả tài liệu</a></div>
+<h1>Test tự động thay QA máy thật — làm được tới đâu</h1>
+<blockquote><b>Ngày:</b> 2026-12-11 · <b>Trạng thái:</b> đề xuất, chưa code<br><b>Câu hỏi của owner:</b> <i>&quot;Có cách nào để test thay tôi bằng giả lập hay máy thật tự động không?&quot;</i></blockquote>
+<hr>
+<h2>0. Trả lời ngắn</h2>
+<p><b>Có — nhưng không thay được 100 %.</b> Chia được thành bốn tầng:</p>
+<table><thead><tr><th>Tầng</th><th>Test được không?</th><th>Bao nhiêu trong 104 card chờ QA</th></tr></thead><tbody>
+<tr><td><b>Logic thuần</b> (parser, công thức, SM-2)</td><td>✅ <b>đã có</b> — <b>470</b> file không dùng <code>testWidgets</code></td><td>đã xong, không nằm trong số chờ</td></tr>
+<tr><td><b>Widget</b> (bố cục, tràn, cỡ chữ)</td><td>✅ <b>đã có</b> — 106 file <code>testWidgets</code></td><td><b>~35 card</b> tự động được ngay</td></tr>
+<tr><td><b>Golden / ảnh chụp màn hình</b></td><td>⚠️ <b>chưa có file golden nào</b> — đây là chỗ thiếu lớn nhất</td><td><b>~30 card</b> nếu thêm</td></tr>
+<tr><td><b>Thiết bị thật</b> (audio, quyền, pin, TTS giọng máy)</td><td>❌ <b>không thể</b> — phải có máy</td><td><b>~39 card</b> — không có cách nào thay</td></tr>
+</tbody></table>
+<blockquote><b>Kết luận thật:</b> ~65/104 card chờ QA <b>có thể</b> được xác nhận tự động. 39 card còn lại — chủ yếu audio/TTS/quyền hệ điều hành — <b>không thể</b>, và cần một buổi mỗi tuần với máy thật.</blockquote>
+<hr>
+<h2>1. Vì sao hiện tại không chạy được — và điều này quan trọng</h2>
+<table><thead><tr><th>Sự thật đo được</th><th>Hệ quả</th></tr></thead><tbody>
+<tr><td>Sandbox <b>không có Flutter SDK</b> (<code>which flutter</code> trống)</td><td>Agent không chạy được <code>flutter test</code> — nên <b>mọi</b> thẻ đều ghi &quot;chờ nghiệm thu máy&quot; thay vì &quot;chờ CI&quot;</td></tr>
+<tr><td><code>.github/workflows/</code> có <b>22 file</b> — <code>app_analyze.yml</code> có chạy</td><td>CI <b>có</b> chạy analyze + test. Nhưng kết quả chỉ là <b>xanh/đỏ</b>, không nói <b>&quot;màn hình trông thế nào&quot;</b></td></tr>
+<tr><td><code>test/</code> có <b>106 file <code>testWidgets</code></b> (trên tổng <b>575</b> file test)</td><td>Năng lực test đã có sẵn — <b>chưa khai thác</b></td></tr>
+<tr><td><code>test/</code> có <b>0 file golden <code>.png</code></b></td><td>Không ai biết bố cục có vỡ không cho tới khi mở máy</td></tr>
+</tbody></table>
+<blockquote><b>Đây là mắt xích thiếu:</b> CI trả lời <i>&quot;code có biên dịch và test có pass không&quot;</i>. Nó <b>không</b> trả lời <i>&quot;màn hình còn đúng không&quot;</i>. Và câu thứ hai chính là 90 % việc bạn đang phải làm bằng mắt.</blockquote>
+<hr>
+<h2>2. Bốn tầng test — làm theo thứ tự này</h2>
+<h3>Tầng 1 — Golden test (ảnh chụp màn hình) ⭐ <b>thiếu nhất, lợi nhất</b></h3>
+<p><b>Là gì:</b> render một màn hình ở kích thước cố định, <b>chụp ảnh</b>, so với ảnh đã duyệt. Nếu pixel đổi ⇒ CI đỏ.</p>
+<pre><code>// test/golden/shell_narrow_test.dart  (đề xuất)
+testWidgets(&#x27;shell ở 320px không tràn&#x27;, (tester) async {
+  tester.view.physicalSize = const Size(320, 640);
+  tester.view.devicePixelRatio = 1.0;
+  await tester.pumpWidget(const MaterialApp(home: MainShell()));
+  await expectLater(
+    find.byType(MainShell),
+    matchesGoldenFile(&#x27;goldens/shell_320.png&#x27;),
+  );
+});</code></pre>
+<p><b>Trả lời được:</b> tràn ngang · tab bị cắt · cỡ chữ · khoảng cách · bố cục 5 tab trên Windows (đúng <code>WIN-SHELL-001</code>, <code>NARROW-OVERFLOW-001</code>).</p>
+<p><b>Trả lời KHÔNG được:</b> âm thanh, độ mượt, cảm giác chạm.</p>
+<p><b>Chi phí:</b> ~1–2 ngày cho 8 màn hình chính (4 tab × 2 cỡ màn). <b>Đây là việc nên làm nhất.</b></p>
+<blockquote>⚠️ Golden test cần <b>một lần duyệt ảnh bằng mắt</b> của owner. Sau đó nó chạy mãi. Đó chính xác là &quot;ôm đồ ăn vào tủ một lần, rồi tủ tự báo khi có gì đổi&quot;.</blockquote>
+<hr>
+<h3>Tầng 2 — Widget test có sẵn: khai thác 106 file đang ngủ</h3>
+<p>Đã có 106 file <code>testWidgets</code>. Nhưng <b>chưa có test nào kiểm tra điều kiện nghiệm thu</b> mà KANBAN ghi. Ví dụ thẻ <code>READ-FOCUS-003</code> (&quot;chế độ một dòng chưa tập trung&quot;) — có thể viết:</p>
+<pre><code>testWidgets(&#x27;một dòng: cỡ chữ + bố cục phải đổi, không chỉ tắt auto-scroll&#x27;, (t) async {
+  // đây CHÍNH LÀ điều kiện nghiệm thu của READ-FOCUS-003
+});</code></pre>
+<blockquote><b>Luật đề xuất:</b> khi một card vào <code>⏳ waiting</code>, <b>phải</b> kèm một test chứng minh điều kiện nghiệm thu — hoặc ghi rõ <b>vì sao không thể</b> (audio/quyền).</blockquote>
+<hr>
+<h3>Tầng 3 — Máy ảo (emulator) tự động trong CI</h3>
+<p><b>Được:</b> chạy app thật trên Android emulator trong GitHub Actions → bấm được nút, chụp ảnh, kiểm logcat.</p>
+<p><b>Không được:</b> âm thanh thật, TTS giọng máy, cảm giác chạm.</p>
+<p><b>Giá:</b> build chậm (10–20 phút/lần), và emulator tốn tài nguyên. <b>Chưa nên làm</b> cho tới khi có golden test.</p>
+<hr>
+<h3>Tầng 4 — Thiết bị thật: <b>chỉ thu hẹp, không thay được</b></h3>
+<p>Ba mươi chín card cần thứ mà không giả lập nào có:</p>
+<table><thead><tr><th>Loại</th><th>Ví dụ card</th><th>Vì sao không tự động được</th></tr></thead><tbody>
+<tr><td><b>Audio</b></td><td>TTS-001 · TTS-EDGE-001 · WORDLIST-TTS-001</td><td>Phải <b>nghe</b> để biết giọng đúng/giật/nhiễu</td></tr>
+<tr><td><b>Quyền &amp; hệ điều hành</b></td><td>CABIN-NATIVE-FGS · MLKIT-*</td><td>Foreground service, quyền micro, camera</td></tr>
+<tr><td><b>Hiệu năng thật</b></td><td>TIPI-PERF-01 · size_guard</td><td>Nhiệt, pin, RAM thật</td></tr>
+<tr><td><b>Cảm giác</b></td><td>READ-HAPTIC-CRASH-001</td><td>Rung, độ trễ chạm</td></tr>
+</tbody></table>
+<blockquote><b>Không có cách nào thay.</b> Nhưng có cách <b>làm nó rẻ hơn 5 lần</b> — xem §4.</blockquote>
+<hr>
+<h2>3. Ba thứ tôi khuyên làm, theo thứ tự</h2>
+<table><thead><tr><th>#</th><th>Việc</th><th>Thời gian</th><th>Trả được gì</th></tr></thead><tbody>
+<tr><td><b>1</b></td><td>8 golden test cho 4 tab × (320px, 1200px)</td><td>1–2 ngày</td><td>đóng được <code>WIN-SHELL-001</code>, <code>NARROW-OVERFLOW-001</code> + chặn mọi lỗi bố cục về sau</td></tr>
+<tr><td><b>2</b></td><td>Luật: card <code>⏳</code> phải có test nghiệm thu (hoặc lý do &quot;không thể&quot;)</td><td>0 (chỉ là luật)</td><td>104 → <b>~65</b> card tự chứng minh</td></tr>
+<tr><td><b>3</b></td><td><b>Buổi QA 45 phút/tuần</b> với máy thật, chỉ cho 39 card không tự động được</td><td>45 phút/tuần</td><td>39 card còn lại, ~8 card/buổi ⇒ <b>5 tuần</b> là sạch</td></tr>
+</tbody></table>
+<blockquote><b>Ước tính thật:</b> 1–2 ngày code + 5 buổi 45 phút ⇒ <b>104 card chờ QA về gần 0</b>. Đó là con số hữu ích nhất trong tài liệu này.</blockquote>
+<hr>
+<h2>4. Làm buổi QA rẻ hơn: chuẩn bị sẵn &quot;bộ thử&quot;</h2>
+<p>Buổi QA hiện tại tốn thời gian vì mỗi card phải <b>nhớ lại</b> cần bấm gì. Có thể cắt bằng:</p>
+<p><b>① Mỗi card <code>⏳</code> phải có một dòng &quot;cách nghiệm thu&quot;:</b></p>
+<pre><code>Cách nghiệm thu: Mở Đọc → chọn văn bản dài → bật chế độ một dòng →
+                 chụp màn hình. ĐẠT nếu cỡ chữ và khoảng dòng đổi.</code></pre>
+<p><b>② Nhóm card theo màn hình, không theo ID.</b> Một buổi = một tab, không phải một danh sách ID.</p>
+<p><b>③ Ghi kết quả bằng một lệnh, không bằng cách sửa markdown:</b></p>
+<pre><code># đề xuất: tool/qa_pass.py QA-2026-12-18 READ-FOCUS-003 READ-RESUME-002</code></pre>
+<p>→ tự đổi <code>⏳ waiting</code> → <code>✅ done</code> + append lịch sử + chạy lại hai cổng.</p>
+<blockquote>Hiện tại đổi trạng thái phải sửa tay markdown rồi chạy 2 tool. Đó là ma sát thật, và ma sát là lý do 104 card nằm im.</blockquote>
+<hr>
+<h2>5. Điều <b>không</b> nên làm</h2>
+<table><thead><tr><th>Đừng</th><th>Vì sao</th></tr></thead><tbody>
+<tr><td>Dựng emulator CI <b>trước</b> golden test</td><td>Đắt gấp 10, trả lời ít hơn</td></tr>
+<tr><td>Cố tự động hoá kiểm tra âm thanh</td><td>Cần tai người. Tự động chỉ được &quot;có phát hay không&quot;, không được &quot;nghe có đúng không&quot;</td></tr>
+<tr><td>Bỏ QA máy thật vì &quot;đã có test tự động&quot;</td><td>39 card sẽ lọt lỗi ra bản phát hành</td></tr>
+<tr><td>Viết test cho <b>mọi</b> card</td><td>60 % card sửa trong 1 dòng không cần test riêng — golden test đã phủ</td></tr>
+</tbody></table>
+<hr>
+<h2>6. Về chuyện <b>&quot;nhiều cái đã done mà chưa cập nhật&quot;</b></h2>
+<p>Bạn nói: <i>&quot;Do tôi chưa có thời gian cập nhật chứ nhiều cái đã done.&quot;</i></p>
+<p><b>Đây là điều quan trọng nhất trong cả câu trả lời này.</b> Vì:</p>
+<ul>
+<li>Nếu nhiều card <code>⏳</code> <b>thật ra đã done</b> ⇒ con số 104 <b>không phải nút thắt</b>, chỉ là <b>sổ sách chậm</b>.</li>
+<li>Cách phân biệt, rẻ nhất: <b>chạy <code>flutter test</code> trong CI một lần</b> (đã có workflow). Card nào có test xanh + code đã merge ⇒ <b>gần như chắc là done</b>.</li>
+<li>Rồi chỉ cần <b>owner xác nhận theo lô</b>, không cần bấm từng cái.</li>
+</ul>
+<blockquote><b>Đề xuất cụ thể:</b> một script đọc KANBAN, lấy mọi card <code>⏳</code>, đối chiếu: card đó có test? test có xanh trên <code>main</code>? có commit/PR merge? → in ra ba nhóm <b>&quot;chắc done&quot; / &quot;cần bấm thử&quot; / &quot;chắc chưa done&quot;</b>. Buổi QA chỉ cần xử nhóm giữa.</blockquote>
+<p>Đây chính là <b>tự động hoá việc cập nhật sổ sách</b> — không phải test thay bạn, mà là <b>báo cáo thay bạn</b>.</p>
+<hr>
+<p><i>Mọi con số: <b>575</b> file test · <b>106</b> file <code>testWidgets</code> · <b>470</b> file không dùng widget test · <b>0</b> file golden · <b>22</b> workflow · 39/104 card không tự động được. Tái lập bằng lệnh trong <code>docs/strategy/INVENTORY.md</code>.</i></p>
+
+</div></body></html>

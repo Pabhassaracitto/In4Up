@@ -36,8 +36,8 @@ một tệp nháp trước khi sửa: **rules không có undo**.
 **Dán ở đâu:** BÊN TRONG khối `match /databases/{database}/documents { … }`, tức
 **trước hai dấu `}` cuối cùng**. Dán ra ngoài sẽ báo `unexpected 'match'`.
 
-Nguồn đầy đủ kèm giải thích: **`docs/FIRESTORE_RULES_OWNER_GUIDE.md`** (4 vùng dữ
-liệu) + **`docs/curated_feed_firestore.md`** (đề xuất từ quản trị). Khối gộp:
+Nguồn đầy đủ kèm giải thích: **`docs/great_library/FIRESTORE_RULES_OWNER_GUIDE.md`** (4 vùng dữ
+liệu) + **`docs/great_library/curated_feed_firestore.md`** (đề xuất từ quản trị). Khối gộp:
 
 ```
     // ══ I4U — rules tổng hợp (dán trong match /databases/{database}/documents) ══
@@ -183,14 +183,14 @@ Owner nhắc "admin web", trong repo **không có** web admin riêng. Việc qu�
 | Việc quản trị | Làm ở đâu | Neo trong code |
 |---|---|---|
 | Đăng/sửa đề xuất (thư mục web, kênh YouTube, playlist) | **Trong app**, tài khoản admin: Tab Web (hoặc YouTube → Kênh của tôi) → 📣/⚙ *Cài đặt đề xuất* → **Quản lý đề xuất (quản trị)** | `lib/features/curated/ui/curated_admin_screen.dart` |
-| Duyệt pack Thư viện chung | Console → `gl_packs` (`status` → `published`) | `docs/great_library_firestore_schema.md` |
+| Duyệt pack Thư viện chung | Console → `gl_packs` (`status` → `published`) | `docs/great_library/great_library_firestore_schema.md` |
 | Thêm/bớt admin | Console → `gl_config/admins.uids` | mục 2 ở trên |
 | Deploy web (GitHub Pages) | `.github/workflows/deploy-web.yml` — tự chạy, không điền tay | — |
 
 Dữ liệu đề xuất đi vào collection **`i4u_curated`** — rules ở mục 1, khối 4.
 Sau khi dán rules, kiểm: mở app bằng tài khoản admin → thêm một thư mục web → Đăng;
 tài khoản thường phải **không** ghi được (kỳ vọng `401/403`, lệnh `curl` ở
-`docs/curated_feed_firestore.md` §3).
+`docs/great_library/curated_feed_firestore.md` §3).
 
 ---
 
@@ -258,9 +258,9 @@ Cách ưu tiên (không cần nhãn): **bảo agent bỏ phần sửa file nam c
 
 | Việc | Tệp |
 |---|---|
-| Rules 4 vùng dữ liệu | `docs/FIRESTORE_RULES_OWNER_GUIDE.md` |
-| Rules + schema đề xuất quản trị | `docs/curated_feed_firestore.md` |
-| Thư viện chung (schema, cổng admin) | `docs/great_library_firestore_schema.md` · `docs/great_library_owner_setup_guide.md` |
+| Rules 4 vùng dữ liệu | `docs/great_library/FIRESTORE_RULES_OWNER_GUIDE.md` |
+| Rules + schema đề xuất quản trị | `docs/great_library/curated_feed_firestore.md` |
+| Thư viện chung (schema, cổng admin) | `docs/great_library/great_library_firestore_schema.md` · `docs/great_library/great_library_owner_setup_guide.md` |
 | API dùng chung, relay, quota, key | `docs/project/AI_BYOK_QUOTA_PLAN.md` · `docs/adr/0034-byok-onboarding-quota-failover-va-kho-api-dung-chung.md` |
 | YouTube local-first | `docs/project/PLAN.md` — PLAN-020 |
 | Cách giao việc cho agent | `docs/Bangiao/GIAO-VIEC-CHO-AGENT.md` |

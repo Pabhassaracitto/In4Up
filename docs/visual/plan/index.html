@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In4Up · Mặt bằng — pha · cửa · đường · nền</title>
+<style>
+  :root{
+    --bg:#070A11; --card:#111826; --card2:#161F2E; --line:#232D3D; --line2:#2E3A4D;
+    --ink:#F5F1E8; --muted:#98A7BD; --dim:#69788E;
+    --jade:#4FD0B4; --gold:#EFC55C; --rose:#F09A9A;
+    --read:#419DE2; --listen:#A886E1; --under:#C38D17; --remember:#4BA964;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 620px at 20% -8%,#101E29 0%,var(--bg) 56%);
+    color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,Arial,sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1060px;margin:0 auto;padding:26px 20px 80px}
+  a{color:var(--jade)}
+  .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .top b{font-size:20px;letter-spacing:-.02em}
+  .top .sep{color:var(--dim)}
+  .top small{color:var(--dim);font-size:12.5px}
+  .back{margin-left:auto;font-size:12px;text-decoration:none;border:1px solid var(--line2);border-radius:20px;padding:5px 12px;color:var(--muted)}
+  .back:hover{border-color:var(--jade);color:var(--jade)}
+  h1{font-size:30px;letter-spacing:-.025em;margin:26px 0 8px;line-height:1.25}
+  h1 em{font-style:normal;color:var(--gold)}
+  .lede{color:var(--muted);font-size:14.5px;max-width:790px;margin:0}
+  .lede b{color:var(--ink)}
+  h2{font-size:19px;letter-spacing:-.01em;margin:38px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h2 .n{color:var(--dim);font-size:13px;font-family:ui-monospace,Menlo,monospace;margin-right:9px}
+  h3{font-size:15px;margin:22px 0 8px}
+  p{font-size:14px;color:var(--muted)}
+  p b,li b{color:var(--ink)}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--gold);background:#0C121B;padding:1px 5px;border-radius:4px}
+
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+  th{text-align:left;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);
+    padding:7px 10px;border-bottom:1px solid var(--line2);font-weight:750}
+  td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+  td:first-child{color:var(--ink);font-weight:640;white-space:nowrap}
+  tr:hover td{background:#0D131D}
+
+  .chip{display:inline-block;font-size:9.5px;font-weight:780;letter-spacing:.05em;border-radius:20px;padding:2px 8px;text-transform:uppercase}
+  .c-floor{background:rgba(65,157,226,.16);color:var(--read)}
+  .c-phase{background:rgba(239,197,92,.14);color:var(--gold)}
+  .c-door{background:rgba(168,134,225,.16);color:var(--listen)}
+  .c-path{background:rgba(79,208,180,.14);color:var(--jade)}
+  .c-soft{background:rgba(195,141,23,.16);color:#E0B05A}
+  .c-dead{background:rgba(240,154,154,.14);color:var(--rose)}
+  .c-none{background:#1A2331;color:var(--dim)}
+
+  .panel{background:linear-gradient(165deg,#121924,#0C121B);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:16px 0}
+  .panel.k{border-left:3px solid var(--jade)}
+  .panel.w{border-left:3px solid var(--gold)}
+  .panel.r{border-left:3px solid var(--rose)}
+  .panel h3{margin-top:0}
+  .panel p:last-child{margin-bottom:0}
+
+  figure{margin:18px 0;background:#0A0F18;border:1px solid var(--line);border-radius:16px;padding:12px}
+  figcaption{font-size:11.5px;color:var(--dim);margin-top:10px;padding:0 6px;line-height:1.6}
+  svg{display:block;width:100%;height:auto}
+
+  .legend{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;padding:0 6px}
+  .legend span{font-size:11px;color:var(--muted);border:1px solid var(--line2);border-radius:20px;padding:3px 10px;display:flex;align-items:center;gap:6px}
+  .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+
+  .triple{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0}
+  .triple .b{background:#0E141E;border:1px solid var(--line);border-radius:14px;padding:13px 15px}
+  .triple .b h4{margin:0 0 4px;font-size:13.5px}
+  .triple .b p{margin:6px 0 0;font-size:12px;line-height:1.55}
+
+  /* máy phân loại */
+  .machine{background:linear-gradient(170deg,#111A26,#0B1119);border:1px solid var(--line2);border-radius:18px;padding:20px 22px;margin:16px 0}
+  .qbar{display:flex;gap:5px;margin-bottom:14px}
+  .qbar i{height:3px;flex:1;border-radius:3px;background:#1E2939}
+  .qbar i.on{background:var(--jade)}
+  .qtext{font-size:16px;font-weight:620;letter-spacing:-.01em;margin:0 0 4px;line-height:1.45}
+  .qsub{font-size:12.5px;color:var(--dim);margin:0 0 16px}
+  .btns{display:flex;gap:10px;flex-wrap:wrap}
+  .btns button{font:inherit;font-size:13.5px;font-weight:650;cursor:pointer;border-radius:11px;padding:11px 22px;border:1px solid var(--line2);
+    background:#161F2E;color:var(--ink);transition:.14s}
+  .btns button:hover{border-color:var(--jade);background:#1A2534}
+  .btns button.no{color:var(--muted)}
+  .btns button:disabled{opacity:.4;cursor:default}
+  .verdict{margin-top:4px}
+  .verdict .big{font-size:21px;font-weight:750;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .verdict .why{font-size:13px;color:var(--muted);margin:10px 0 0}
+  .verdict .nav{font-size:12.5px;margin-top:12px;padding:10px 13px;border-radius:10px;background:#0C121B;border:1px dashed var(--line2)}
+  .verdict .nav b{color:var(--ink)}
+
+  /* thẻ lật */
+  .deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:11px;margin:14px 0}
+  .flip{background:#0E141E;border:1px solid var(--line);border-radius:14px;padding:14px 15px;cursor:pointer;transition:.15s;position:relative;min-height:96px}
+  .flip:hover{border-color:var(--line2);background:#121A26}
+  .flip .item{font-size:13.5px;font-weight:660;color:var(--ink)}
+  .flip .reveal{margin-top:9px;opacity:0;transform:translateY(3px);transition:.18s;pointer-events:none}
+  .flip.open .reveal{opacity:1;transform:none}
+  .flip .reveal p{font-size:11.5px;margin:7px 0 0;line-height:1.55;color:var(--muted)}
+  .flip .hint{position:absolute;right:13px;top:13px;font-size:10px;color:var(--dim)}
+  .flip.open .hint{opacity:0}
+
+  .laws{counter-reset:l;margin:14px 0;padding:0;list-style:none}
+  .laws li{counter-increment:l;position:relative;padding:11px 0 11px 42px;border-bottom:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+  .laws li::before{content:counter(l);position:absolute;left:0;top:11px;width:24px;height:24px;border-radius:8px;
+    background:#132030;border:1px solid var(--line2);color:var(--jade);font-size:11.5px;font-weight:750;
+    display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,monospace}
+  .laws li b{color:var(--ink)}
+  .foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+  <b>In4Up</b><span class="sep">·</span><small>mặt bằng &nbsp;|&nbsp; cách đặt tên cho mọi thứ</small>
+  <span id="build" style="font-size:11px;color:#4FD0B4;border:1px solid #234A44;border-radius:20px;padding:3px 10px;font-variant-numeric:tabular-nums">bản dựng: …</span>
+  <a class="back" href="../index.html">← tất cả tài liệu</a>
+</div>
+
+<h1>Ngôi nhà có <em>bốn phòng</em>, và không có hành lang</h1>
+<p class="lede">Bạn đang dùng năm từ mà lẫn lộn giữa <b>chỗ để đứng</b> và <b>lối để đi</b>. Trang này tách chúng ra: mỗi từ là <b>một chức năng khác nhau</b> trong ngôi nhà — và chỉ có đúng một loại được đặt nút ở thanh dưới.</p>
+
+<!-- ─────────────────────────────────────────── 1 -->
+<h2><span class="n">01</span>Năm từ, năm chức năng</h2>
+
+<table>
+<thead><tr><th>Từ</th><th>Là gì</th><th>Dấu hiệu nhận ra</th><th>Nút ở thanh dưới?</th><th>Ví dụ In4Up</th></tr></thead>
+<tbody>
+<tr>
+  <td><span class="chip c-floor">Nền</span></td>
+  <td>Một <b>căn phòng</b>. Nơi bạn đứng và làm một việc kéo dài. Có trạng thái riêng, còn nguyên khi bạn rời đi.</td>
+  <td>Vào là <b>có việc làm ngay</b>, không phải bấm thêm. Quay lại thì vẫn đúng chỗ đang dở.</td>
+  <td><b style="color:var(--jade)">Có</b> — 1 nút</td>
+  <td>Đọc · Nghe · Hiểu · Nhớ</td>
+</tr>
+<tr>
+  <td><span class="chip c-phase">Pha</span></td>
+  <td>Nhóm các nền theo <b>mục đích</b>. Là <b>nhãn</b>, không phải chỗ.</td>
+  <td>Nó luôn phải trả lời <i>“gồm những phòng nào”</i>. Tự nó không có nội dung.</td>
+  <td><b style="color:var(--rose)">Không</b> — pha mà có nút là bạn vừa vẽ thanh thứ hai</td>
+  <td>IN (Đọc + Nghe) · 4 (Hiểu) · UP (Nhớ)</td>
+</tr>
+<tr>
+  <td><span class="chip c-door">Cửa</span></td>
+  <td><b>Lối vào</b> một phòng — từ ngoài, hoặc từ phòng khác. Một động từ, một lần chạm.</td>
+  <td>Bấm xong là <b>bạn đã ở trong phòng</b>. Cửa <b>không có màn hình riêng</b>.</td>
+  <td><b style="color:var(--rose)">Không</b> — nhưng nằm trên appbar thì được</td>
+  <td>Tìm · Đăng nhập · Model · Cài đặt · <b>⚙</b></td>
+</tr>
+<tr>
+  <td><span class="chip c-path">Đường</span></td>
+  <td><b>Lộ trình</b> nối các phòng. Thứ bạn <i>đi</i>, không phải thứ bạn <i>đứng</i>.</td>
+  <td>Hiện thành <b>gợi ý / tiến trình</b>, không thành nút.</td>
+  <td>Không</td>
+  <td>Đọc → Hiểu → Nhớ</td>
+</tr>
+<tr>
+  <td><span class="chip c-soft">Phụ nền</span></td>
+  <td><b>Đồ nội thất</b> trong một phòng: đổi tham số, không đổi phòng.</td>
+  <td>Là sheet trượt lên; đóng lại là về đúng phòng cũ.</td>
+  <td>Không</td>
+  <td>Che bản dịch 3 nấc · tốc độ đọc · preset nghe</td>
+</tr>
+<tr>
+  <td><span class="chip c-dead">Phòng cụt</span></td>
+  <td>Vẫn là <b>phòng</b>, nhưng chỉ có một cửa và <b>không có lối đi tiếp</b>.</td>
+  <td>Vào được, làm được, rồi <b>không biết đi đâu</b> ngoài Back.</td>
+  <td>Chưa — phải có lối ra trước</td>
+  <td>Tìm kiếm <i>nếu</i> bị làm thành một tab</td>
+</tr>
+<tr>
+  <td><span class="chip c-dead">Ngõ cụt</span></td>
+  <td><b>Đường</b> kết thúc mà không để lại gì — không thành ký ức.</td>
+  <td>Đọc xong, thoát ra, không có gì được ghi lại.</td>
+  <td>Không</td>
+  <td>Đọc một bài rồi bỏ — đúng chức năng, nhưng phải biết là đang xảy ra</td>
+</tr>
+</tbody>
+</table>
+
+<div class="panel w">
+  <h3>Chỗ bạn hỏi đang bị lẫn</h3>
+  <p><b>“Phụ nền” không phải một loại phòng.</b> Nó là <b>đồ đạc bên trong</b> một phòng — ghế trong phòng khách, không phải phòng khách thứ hai. Che bản dịch, tốc độ đọc, preset nghe đều là đồ đạc: chúng <b>không được có màu tab, không được có nút riêng</b>.</p>
+  <p><b>“Phòng cụt” thì vẫn là phòng</b> — nhưng thiếu lối ra. Đó là khiếm khuyết về <b>đường</b>, không phải về bản chất.</p>
+  <p style="margin-top:10px">Còn <b>hành lang</b> — thứ Home đã là — thì <b>không phải phòng</b>: nó là chỗ để <i>đi qua</i>. Nhà có bốn phòng thì không ai xây thêm hành lang bắt người ta đi qua nó để tới phòng.</p>
+</div>
+
+<!-- ─────────────────────────────────────────── 2 -->
+<h2><span class="n">02</span>Mặt bằng — nhìn một lần là nhớ</h2>
+
+<figure>
+<svg viewBox="0 0 980 660" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,system-ui,sans-serif">
+  <defs>
+    <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#4FD0B4"/>
+    </marker>
+  </defs>
+
+  <!-- nền nhà -->
+  <rect x="30" y="24" width="920" height="500" rx="10" fill="#0B1019" stroke="#33404F" stroke-width="3"/>
+  <text x="46" y="46" font-size="10" letter-spacing="1.5" fill="#4D5C70">NGÔI NHÀ</text>
+
+  <!-- ── PHÒNG ĐỌC -->
+  <g>
+    <rect x="50" y="58" width="440" height="212" rx="8" fill="rgba(65,157,226,.08)" stroke="#2C4A67" stroke-width="1.5"/>
+    <text x="70" y="88" font-size="17" font-weight="700" fill="#419DE2">ĐỌC</text>
+    <text x="70" y="107" font-size="11.5" fill="#7C8FA6">chữ gốc + bản dịch, gạch chân quãng nhớ</text>
+    <!-- đồ nội thất = phụ nền -->
+    <rect x="300" y="196" width="168" height="52" rx="7" fill="#0F1721" stroke="#3A4A5D" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="312" y="217" font-size="10.5" fill="#C9B07A">◐ che bản dịch · tốc độ</text>
+    <text x="312" y="233" font-size="9" fill="#6B7C91">đồ nội thất — không phải phòng</text>
+    <!-- ⚙ cửa -->
+    <g><rect x="424" y="72" width="50" height="24" rx="12" fill="rgba(168,134,225,.12)" stroke="#4B3C6B"/>
+       <text x="449" y="89" font-size="12" text-anchor="middle" fill="#A886E1">⚙</text></g>
+    <text x="300" y="88" font-size="9.5" fill="#6B7C91">cửa vào (mở app)</text>
+  </g>
+
+  <!-- ── PHÒNG NGHE -->
+  <g>
+    <rect x="510" y="58" width="420" height="212" rx="8" fill="rgba(168,134,225,.08)" stroke="#463A66" stroke-width="1.5"/>
+    <text x="530" y="88" font-size="17" font-weight="700" fill="#A886E1">NGHE</text>
+    <text x="530" y="107" font-size="11.5" fill="#7C8FA6">âm thanh + chữ khớp thời gian</text>
+    <!-- cửa phụ: Xem -->
+    <rect x="530" y="200" width="128" height="48" rx="7" fill="#0F1721" stroke="#4A3C6B" stroke-width="1"/>
+    <text x="541" y="220" font-size="10.5" fill="#B49BE3">▶ Xem video</text>
+    <text x="541" y="235" font-size="9" fill="#6B7C91">cửa trong Nghe — không phải nền</text>
+    <g><rect x="856" y="72" width="50" height="24" rx="12" fill="rgba(168,134,225,.12)" stroke="#4B3C6B"/>
+       <text x="881" y="89" font-size="12" text-anchor="middle" fill="#A886E1">⚙</text></g>
+  </g>
+
+  <!-- ── PHÒNG HIỂU -->
+  <g>
+    <rect x="50" y="300" width="440" height="204" rx="8" fill="rgba(195,141,23,.07)" stroke="#5A4A22" stroke-width="1.5"/>
+    <text x="70" y="330" font-size="17" font-weight="700" fill="#C38D17">HIỂU</text>
+    <text x="70" y="349" font-size="11.5" fill="#7C8FA6">4 câu hỏi + một ô trao đổi AI</text>
+    <rect x="70" y="430" width="150" height="46" rx="7" fill="#0F1721" stroke="#5A4A22" stroke-width="1"/>
+    <text x="81" y="449" font-size="10.5" fill="#D8AC5A">🎙 Nói (shadowing)</text>
+    <text x="81" y="463" font-size="9" fill="#6B7C91">cửa trong Hiểu</text>
+    <g><rect x="424" y="314" width="50" height="24" rx="12" fill="rgba(168,134,225,.12)" stroke="#4B3C6B"/>
+       <text x="449" y="331" font-size="12" text-anchor="middle" fill="#A886E1">⚙</text></g>
+  </g>
+
+  <!-- ── PHÒNG NHỚ -->
+  <g>
+    <rect x="510" y="300" width="420" height="204" rx="8" fill="rgba(75,169,100,.08)" stroke="#2F5A3D" stroke-width="1.5"/>
+    <text x="530" y="330" font-size="17" font-weight="700" fill="#4BA964">NHỚ</text>
+    <text x="530" y="349" font-size="11.5" fill="#7C8FA6">ôn theo đường cong quên</text>
+    <rect x="530" y="430" width="150" height="46" rx="7" fill="#0F1721" stroke="#2F5A3D" stroke-width="1"/>
+    <text x="541" y="449" font-size="10.5" fill="#6FC58A">✎ Viết</text>
+    <text x="541" y="463" font-size="9" fill="#6B7C91">cửa — sống trong Đọc</text>
+    <g><rect x="856" y="314" width="50" height="24" rx="12" fill="rgba(168,134,225,.12)" stroke="#4B3C6B"/>
+       <text x="881" y="331" font-size="12" text-anchor="middle" fill="#A886E1">⚙</text></g>
+  </g>
+
+  <!-- ── CỬA GIỮA ĐỌC ↔ NGHE (vách x=490) -->
+  <rect x="486" y="140" width="8" height="62" fill="#0B1019"/>
+  <path d="M490,140 A62,62 0 0 1 552,202" fill="none" stroke="#4FD0B4" stroke-width="1.2" stroke-dasharray="3 3" opacity=".75"/>
+  <path d="M490,140 L490,202" stroke="#4FD0B4" stroke-width="2"/>
+  <text x="560" y="176" font-size="9.5" fill="#4FD0B4">đường</text>
+
+  <!-- ── CỬA GIỮA HIỂU ↔ NHỚ -->
+  <rect x="486" y="380" width="8" height="62" fill="#0B1019"/>
+  <path d="M490,380 A62,62 0 0 1 552,442" fill="none" stroke="#4FD0B4" stroke-width="1.2" stroke-dasharray="3 3" opacity=".75"/>
+  <path d="M490,380 L490,442" stroke="#4FD0B4" stroke-width="2"/>
+  <text x="560" y="416" font-size="9.5" fill="#4FD0B4">đường</text>
+
+  <!-- ── CỬA GIỮA ĐỌC ↔ HIỂU (vách y=276) -->
+  <rect x="196" y="272" width="66" height="8" fill="#0B1019"/>
+  <path d="M196,276 A66,66 0 0 1 262,342" fill="none" stroke="#EFC55C" stroke-width="1.2" stroke-dasharray="3 3" opacity=".75"/>
+  <path d="M196,276 L262,276" stroke="#EFC55C" stroke-width="2"/>
+  <text x="276" y="300" font-size="9.5" fill="#EFC55C">đường: Đọc → Hiểu</text>
+
+  <!-- ── CỬA GIỮA NGHE ↔ NHỚ -->
+  <rect x="676" y="272" width="66" height="8" fill="#0B1019"/>
+  <path d="M676,276 A66,66 0 0 1 742,342" fill="none" stroke="#EFC55C" stroke-width="1.2" stroke-dasharray="3 3" opacity=".75"/>
+  <path d="M676,276 L742,276" stroke="#EFC55C" stroke-width="2"/>
+
+  <!-- cửa vào từ ngoài vào Đọc -->
+  <rect x="26" y="150" width="8" height="56" fill="#0B1019"/>
+  <path d="M30,150 A56,56 0 0 1 86,206" fill="none" stroke="#98A7BD" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <path d="M30,150 L30,206" stroke="#98A7BD" stroke-width="2"/>
+  <text x="34" y="132" font-size="9.5" fill="#98A7BD">cửa vào</text>
+
+  <!-- ── THANH ĐIỀU HƯỚNG = BẢNG NÚT, KHÔNG PHẢI PHÒNG -->
+  <rect x="150" y="566" width="680" height="70" rx="14" fill="#111A26" stroke="#33404F" stroke-width="1.5"/>
+  <text x="490" y="590" font-size="9" letter-spacing="1.4" text-anchor="middle" fill="#5C6E84">THANH ĐIỀU HƯỚNG DƯỚI — BẢNG NÚT, KHÔNG PHẢI PHÒNG</text>
+  <g font-size="12" font-weight="640">
+    <text x="248" y="620" text-anchor="middle" fill="#419DE2">▤ Đọc</text>
+    <text x="409" y="620" text-anchor="middle" fill="#A886E1">♪ Nghe</text>
+    <text x="571" y="620" text-anchor="middle" fill="#C38D17">◇ Hiểu</text>
+    <text x="732" y="620" text-anchor="middle" fill="#4BA964">✿ Nhớ</text>
+  </g>
+  <!-- đường ngắn từ bảng nút lên nhà -->
+  <path d="M490,566 L490,528" stroke="#4FD0B4" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#ar)" opacity=".7"/>
+  <text x="500" y="552" font-size="9" fill="#4FD0B4">một chạm từ bất kỳ đâu</text>
+
+  <!-- hành lang đã bỏ, vẽ mờ -->
+  <g opacity=".34">
+    <rect x="560" y="536" width="270" height="22" rx="6" fill="none" stroke="#F09A9A" stroke-width="1" stroke-dasharray="4 4"/>
+    <text x="573" y="551" font-size="9.5" fill="#F09A9A">hành lang cũ (Home) — đã tháo</text>
+  </g>
+</svg>
+<div class="legend">
+  <span><i class="dot" style="background:#419DE2"></i>nền: phòng có việc riêng</span>
+  <span><i class="dot" style="background:#4FD0B4"></i>đường: đi giữa phòng</span>
+  <span><i class="dot" style="background:#EFC55C"></i>đường chính của vòng học</span>
+  <span><i class="dot" style="background:#A886E1"></i>cửa ⚙ nằm trong <b>mọi</b> phòng</span>
+  <span><i class="dot" style="background:#3A4A5D"></i>phụ nền: đồ nội thất</span>
+  <span><i class="dot" style="background:#F09A9A"></i>đã bỏ</span>
+</div>
+<figcaption>
+  Bốn phòng, mỗi phòng <b>mở thẳng ra nhau</b> bằng một cửa. Không có phòng nào để “đi qua”. Thanh dưới <b>không phải một phòng</b> — nó là bảng nút treo ngoài ngôi nhà, một chạm là vào thẳng bất kỳ phòng nào.
+  Đồ nội thất (che bản dịch, tốc độ) nằm <b>trong</b> phòng và không có màu tab. Cửa ⚙ xuất hiện ở cả bốn phòng vì nó là <b>cùng một cửa</b>, không phải bốn cửa.
+</figcaption>
+</figure>
+
+<!-- ─────────────────────────────────────────── 3 -->
+<h2><span class="n">03</span>Ba kiểu chết trong một ngôi nhà</h2>
+<p>Ba lỗi này khác nhau, và cách sửa cũng khác nhau. Lẫn chúng là lý do ta hay sửa sai chỗ.</p>
+
+<div class="triple">
+  <div class="b">
+    <h4 style="color:var(--gold)">1 · Hành lang<span style="font-weight:400;color:var(--dim)"> — Home cũ</span></h4>
+    <svg viewBox="0 0 250 74"><g font-size="10" fill="#98A7BD" text-anchor="middle">
+      <rect x="8" y="22" width="54" height="30" rx="6" fill="#132030" stroke="#33404F"/><text x="35" y="41">phòng A</text>
+      <rect x="96" y="22" width="58" height="30" rx="6" fill="rgba(239,197,92,.12)" stroke="#EFC55C"/><text x="125" y="41" fill="#EFC55C">Home</text>
+      <rect x="188" y="22" width="54" height="30" rx="6" fill="#132030" stroke="#33404F"/><text x="215" y="41">phòng B</text>
+      <path d="M62,37 L94,37" stroke="#EFC55C" stroke-width="1.4" marker-end="url(#ar)"/>
+      <path d="M154,37 L186,37" stroke="#EFC55C" stroke-width="1.4" marker-end="url(#ar)"/>
+      <text x="125" y="68" font-size="9" fill="#7C8FA6">phải đi qua — tốn một bước, mỗi lần</text>
+    </g></svg>
+    <p><b>Sửa:</b> xoá phòng ấy đi. Nếu cần lối tắt tới nội dung dở, đặt nó <b>trong</b> phòng đích.</p>
+  </div>
+
+  <div class="b">
+    <h4 style="color:var(--rose)">2 · Phòng cụt</h4>
+    <svg viewBox="0 0 250 74"><g font-size="10" fill="#98A7BD" text-anchor="middle">
+      <rect x="8" y="22" width="54" height="30" rx="6" fill="#132030" stroke="#33404F"/><text x="35" y="41">phòng A</text>
+      <rect x="96" y="22" width="58" height="30" rx="6" fill="rgba(240,154,154,.12)" stroke="#F09A9A"/><text x="125" y="41" fill="#F09A9A">C</text>
+      <path d="M62,37 L94,37" stroke="#F09A9A" stroke-width="1.4" marker-end="url(#ar)"/>
+      <path d="M154,37 L184,37" stroke="#F09A9A" stroke-width="1.4" stroke-dasharray="3 3"/>
+      <text x="200" y="41" font-size="14" fill="#F09A9A">✕</text>
+      <text x="125" y="68" font-size="9" fill="#7C8FA6">vào được, không có lối đi tiếp</text>
+    </g></svg>
+    <p><b>Sửa:</b> mở một cửa nữa. Vào Hiểu phải có đường sang Nhớ, chứ không chỉ có Back.</p>
+  </div>
+
+  <div class="b">
+    <h4 style="color:var(--rose)">3 · Ngõ cụt</h4>
+    <svg viewBox="0 0 250 74"><g font-size="10" fill="#98A7BD" text-anchor="middle">
+      <rect x="8" y="22" width="54" height="30" rx="6" fill="#132030" stroke="#33404F"/><text x="35" y="41">Đọc</text>
+      <path d="M62,37 L128,37" stroke="#F09A9A" stroke-width="1.4" marker-end="url(#ar)"/>
+      <text x="150" y="41" font-size="14" fill="#F09A9A">✕</text>
+      <text x="125" y="68" font-size="9" fill="#7C8FA6">đọc xong, không để lại gì</text>
+    </g></svg>
+    <p><b>Sửa:</b> không phải lỗi — nhưng phải <b>biết</b>. Là lý do tồn tại của dải “đang dở” và của đường sang Hiểu.</p>
+  </div>
+</div>
+
+<!-- ─────────────────────────────────────────── 4 -->
+<h2><span class="n">04</span>Máy phân loại — dùng cho mọi thứ bạn định thêm</h2>
+<p>Bấm lần lượt. Năm câu hỏi, chỉ một kết luận.</p>
+
+<div class="machine" id="machine">
+  <div class="qbar" id="qbar"><i class="on"></i><i></i><i></i><i></i></div>
+  <p class="qtext" id="qtext">Bắt đầu</p>
+  <p class="qsub" id="qsub">Nghĩ tới <b>một</b> thứ cụ thể — một nút, một màn hình, một mục bạn định thêm.</p>
+  <div class="btns" id="btns">
+    <button data-a="yes" id="byes">Có</button>
+    <button data-a="no" class="no" id="bno">Không</button>
+    <button id="breset" style="display:none">↺ làm lại</button>
+  </div>
+  <div class="verdict" id="verdict"></div>
+</div>
+
+<!-- ─────────────────────────────────────────── 5 -->
+<h2><span class="n">05</span>Phép thử nhanh nhất — một câu</h2>
+
+<div class="panel k">
+  <p style="font-size:17px;line-height:1.55;color:var(--ink);margin:0 0 10px">
+    “Nếu đặt nó lên thanh dưới, người dùng bấm vào rồi <b>làm gì tiếp</b>?”
+  </p>
+  <p style="margin:0"><b>Có việc làm ngay</b> → đó là <b>nền</b>, cho nó một nút.<br>
+  <b>Phải bấm thêm một cái nữa</b> → đó là <b>cửa</b>, đừng cho nó nút.</p>
+  <p style="margin:10px 0 0;font-size:13px;color:var(--dim)">Home chết đúng ở câu này: bấm Home → vẫn phải bấm tiếp. Một phòng mà đồ đạc duy nhất là bốn cánh cửa thì <b>không phải phòng — đó là hành lang</b>.</p>
+</div>
+
+<!-- ─────────────────────────────────────────── 6 -->
+<h2><span class="n">06</span>Nơi nào <em>không</em> cần thanh điều hướng dưới</h2>
+<p>Thanh dưới trả lời đúng hai câu: <b>“tôi đang ở đâu”</b> và <b>“đi phòng khác bằng cách nào”</b>. Chỗ nào không cần hai câu đó thì không nên có nó.</p>
+
+<table>
+<thead><tr><th>Bề mặt</th><th>Thanh dưới?</th><th>Vì sao</th></tr></thead>
+<tbody>
+<tr><td>Bốn phòng nền</td><td><b style="color:var(--jade)">CÓ</b></td><td>Đây chính là bản đồ các phòng — nơi duy nhất nó có nghĩa.</td></tr>
+<tr><td>Màn con<br><span style="font-weight:400;color:var(--dim);font-size:11.5px">chi tiết một từ · một câu · một chương</span></td><td><b style="color:var(--rose)">KHÔNG</b></td><td>Bạn đang <b>trong</b> một phòng. Thanh dưới gợi ý “nhảy ngang được” trong khi bạn đang xem chi tiết. Lối ra là <b>Back</b>, không phải tab.</td></tr>
+<tr><td>Toàn màn hình<br><span style="font-weight:400;color:var(--dim);font-size:11.5px">karaoke · Xem video · shadowing đang ghi</span></td><td><b style="color:var(--rose)">KHÔNG</b></td><td>Một việc, một động từ. Lối ra là ✕. Thanh dưới chia sự chú ý và làm hỏng “một bàn tiệc một món” (điệu IV).</td></tr>
+<tr><td>Sheet / phụ nền</td><td><b style="color:var(--rose)">KHÔNG</b></td><td>Nó phủ lên phòng. Thanh dưới nằm sau lớp phủ = vô dụng.</td></tr>
+<tr><td>Đăng nhập · onboarding</td><td><b style="color:var(--rose)">KHÔNG</b></td><td>Chưa có trạng thái nào để điều hướng.</td></tr>
+<tr><td>Khi bàn phím mở</td><td><b style="color:var(--rose)">KHÔNG</b></td><td>Bị che; để nó “nhảy” là lỗi thị giác.</td></tr>
+<tr><td>Home / hành lang</td><td><b style="color:var(--rose)">KHÔNG</b></td><td>Bản thân nó là chỗ <i>đi qua</i>. Cho nó một nút là bắt mọi người đi qua nó để tới phòng.</td></tr>
+</tbody>
+</table>
+
+<div class="panel w">
+  <h3>Một chi tiết thật trong In4Up</h3>
+  <p>Thanh dưới hiện tại không chỉ có bốn nút — nó là một <code>Column</code> gồm <b>mini player</b> (SHELL-MINI-002) <b>+</b> thanh tab. Mini player <b>không phải phòng thứ năm</b>: nó là <b>cửa quay lại việc đang dở</b> — bấm là về đúng chỗ đang nghe. Nó ở thanh dưới được vì nó là <b>lối tắt</b>, không phải <b>đích</b>.</p>
+  <p style="margin-top:8px">Trên <code>DeviceClass.large</code> thì bốn phòng chuyển thành <b>rail dọc</b> — vẫn là bảng nút, chỉ đổi hướng. Đó không phải “thêm một pha”.</p>
+</div>
+
+<!-- ─────────────────────────────────────────── 7 -->
+<h2><span class="n">07</span>Tự kiểm — mười ba thứ có thật trong In4Up</h2>
+<p>Bấm từng thẻ để xem kết luận. Tự đoán trước, rồi mở.</p>
+
+<div class="deck" id="deck"></div>
+
+<!-- ─────────────────────────────────────────── 8 -->
+<h2><span class="n">08</span>Sáu luật để tự quyết</h2>
+<ol class="laws">
+  <li><b>Thanh dưới là bản đồ các phòng, không phải danh sách việc.</b> Nút nào trả lời câu “làm gì” thì đó là cửa.</li>
+  <li><b>Pha không có nút.</b> Pha có nút = hai thanh điều hướng. Đây đúng là bài học của <code>prototype/index.html</code>.</li>
+  <li><b>Cửa không có phòng.</b> Nếu một cửa cần màn hình riêng để tồn tại, nó đang giả làm nền — đó là Home.</li>
+  <li><b>Phòng phải có lối ra.</b> Phòng chỉ có một cửa là phòng cụt; phải có đường đi tiếp trước khi ship.</li>
+  <li><b>Đồ nội thất không được mang số phòng.</b> Che bản dịch, tốc độ, preset — không màu tab, không nút riêng.</li>
+  <li><b>Bốn là ngưỡng.</b> ≤ 4 phòng thì thanh dưới đủ. Phòng thứ năm phải chứng minh <i>nó có việc riêng</i>, không phải “chỗ chứa cửa”.</li>
+</ol>
+
+<div class="panel r">
+  <h3>Câu hỏi còn mở cho chính bạn</h3>
+  <p>Nếu áp sáu luật này, có <b>hai</b> chỗ trong In4Up hiện tại chưa rõ — và tôi không tự quyết:</p>
+  <p style="margin:8px 0 0"><b>① “Tra từ” khi đang đọc</b> — là <b>phụ nền</b> (sheet trong Đọc) hay là <b>cửa</b> sang một phòng Từ vựng? Nó quyết định có phòng thứ năm hay không.<br>
+  <b>② Nhớ có đang là phòng cụt không?</b> Vào Nhớ, ôn xong — đường đi tiếp là gì? Nếu chỉ có Back thì luật 4 đang bị vi phạm.</p>
+</div>
+
+<div class="foot">
+  Từ vựng này khớp với ADR-0101 <b>D19–D20</b> và mục <b>§15c</b> trong <code>docs/strategy/NOBEL-G-FORMULA.md</code>.
+  Mọi tên trong trang đều đọc từ repo thật: <code>_PrimaryTab</code> · <code>_listenModeIndex</code> · <code>SHELL-MINI-002</code> · <code>DeviceClass.large</code> · <code>write_studio_screen.dart</code> · <code>WordColorStyle.underline</code>.
+  <br><b>Không có mã sản phẩm nào bị sửa</b> từ trang này.
+</div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── huy hiệu bản dựng ───────────────────────────────── */
+  var meta = document.querySelector('meta[name="in4up-preview-build"]');
+  var badge = document.getElementById('build');
+  if (badge) {
+    if (meta && meta.content) {
+      badge.textContent = 'bản dựng: ' + meta.content;
+    } else {
+      badge.textContent = 'bản dựng: KHÔNG có (cache cũ)';
+      badge.style.color = '#F09A9A';
+      badge.style.borderColor = '#5A2A2A';
+    }
+  }
+
+  /* ── máy phân loại ───────────────────────────────────── */
+  var STEPS = [
+    {
+      id: 'group',
+      q: 'Nó chỉ là tên gọi chung của nhiều thứ khác?',
+      sub: 'Ví dụ: “Học”, “Thư viện”, “Không gian”, “Cá nhân”. Nó luôn phải nói “gồm những gì bên trong”.'
+    },
+    {
+      id: 'param',
+      q: 'Nó chỉ đổi một tham số trong một phòng?',
+      sub: 'Ví dụ: che/mờ bản dịch, cỡ chữ, tốc độ, chọn giọng. Đóng nó lại là về đúng phòng cũ.'
+    },
+    {
+      id: 'state',
+      q: 'Rời đi rồi quay lại, trạng thái vẫn còn nguyên?',
+      sub: 'Bạn đang đọc dở, sang tab khác, quay lại vẫn đúng chỗ đang đọc — không mất gì.'
+    },
+    {
+      id: 'work',
+      q: 'Vào đó là có việc làm ngay, không phải bấm thêm một cái nữa?',
+      sub: 'Nếu phải bấm tiếp mới tới được chỗ làm việc thì nó không phải phòng.'
+    },
+    {
+      id: 'verb',
+      q: 'Nó là một động từ trên một nội dung?',
+      sub: 'Tìm · tra · mở · đăng nhập · cấu hình · quét. Một động từ, xong là ra.'
+    }
+  ];
+
+  var RESULT = {
+    phase: {
+      title: 'PHA', color: '#EFC55C',
+      why: 'Nó là nhãn gom nhiều thứ, không phải chỗ để đứng. Nó không có nội dung riêng, chỉ có tên.',
+      nav: false,
+      note: 'Cho pha một nút là bạn vừa vẽ <b>thanh điều hướng thứ hai</b>. Nó chỉ được sống trong chữ, trong nhãn, trong câu giải thích.'
+    },
+    soft: {
+      title: 'PHỤ NỀN', color: '#E0B05A',
+      why: 'Nó là đồ nội thất trong một phòng: đổi tham số, không đổi phòng.',
+      nav: false,
+      note: 'Sống trong một <b>sheet</b>, mở bằng một icon nhỏ trong phòng. Không màu tab, không nút ở thanh dưới, không màn hình riêng.'
+    },
+    floor: {
+      title: 'NỀN — một căn phòng', color: '#4FD0B4',
+      why: 'Có trạng thái riêng tồn tại lâu, và vào là có việc làm ngay. Đây đúng là định nghĩa của một phòng.',
+      nav: true,
+      note: 'Xứng một nút ở thanh dưới — với điều kiện tổng số phòng ≤ 4–5. Phòng thứ năm phải chứng minh nó có việc riêng, không phải chỗ chứa cửa.'
+    },
+    dead: {
+      title: 'PHÒNG CỤT', color: '#F09A9A',
+      why: 'Nó là phòng — có trạng thái, có chỗ đứng — nhưng vào rồi phải bấm tiếp mới có việc. Nó đang là hành lang hoặc thiếu lối ra.',
+      nav: false,
+      note: 'Hai cách sửa: (a) nếu đồ đạc của nó chỉ là các cửa ⇒ <b>xoá nó</b>, đưa các cửa ra chỗ khác; (b) nếu nó có việc thật ⇒ <b>đặt việc đó ngay trên màn hình đầu</b>, đừng để sau một cú bấm.'
+    },
+    door: {
+      title: 'CỬA', color: '#A886E1',
+      why: 'Nó là một động từ dẫn vào một phòng khác. Bản thân nó không có trạng thái, không có màn hình.',
+      nav: false,
+      note: 'Đặt trên <b>appbar</b> hoặc trong phòng mà nó phục vụ. Đừng cho nó nút thanh dưới — mỗi cửa chiếm một nút là mỗi lần người dùng bị dẫn vào một hành lang.'
+    },
+    unsure: {
+      title: 'KHÔNG RÕ', color: '#98A7BD',
+      why: 'Nó không có trạng thái, cũng không rõ là một động từ trên nội dung nào.',
+      nav: false,
+      note: 'Phép thử cuối: <b>bỏ nó đi, người dùng mất gì?</b> Không mất gì ⇒ đừng dựng. Mất một bước ⇒ có thể là cửa. Mất một chỗ để làm việc ⇒ hãy hỏi lại câu 3.'
+    }
+  };
+
+  var asked = [];
+  var idx = 0;
+  var done = false;
+
+  var elQ = document.getElementById('qtext');
+  var elS = document.getElementById('qsub');
+  var elV = document.getElementById('verdict');
+  var elBar = document.getElementById('qbar');
+  var bYes = document.getElementById('byes');
+  var bNo = document.getElementById('bno');
+  var bReset = document.getElementById('breset');
+
+  function paintBar() {
+    var bars = elBar.getElementsByTagName('i');
+    for (var i = 0; i < bars.length; i++) {
+      bars[i].className = i < asked.length ? 'on' : '';
+    }
+  }
+
+  function showQuestion() {
+    done = false;
+    bYes.style.display = '';
+    bNo.style.display = '';
+    bReset.style.display = 'none';
+    elV.innerHTML = '';
+    if (idx >= STEPS.length) { finish('unsure'); return; }
+    var s = STEPS[idx];
+    elQ.textContent = s.q;
+    elS.innerHTML = s.sub;
+    paintBar();
+  }
+
+  function finish(kind) {
+    done = true;
+    var r = RESULT[kind];
+    bYes.style.display = 'none';
+    bNo.style.display = 'none';
+    bReset.style.display = '';
+    paintBar();
+    elQ.textContent = 'Kết luận';
+    elS.innerHTML = 'Đã trả lời ' + asked.length + ' câu.';
+    elV.innerHTML =
+      '<div class="big" style="color:' + r.color + '">' + r.title + '</div>' +
+      '<p class="why">' + r.why + '</p>' +
+      '<div class="nav"><b>Ở thanh dưới?</b> ' +
+      (r.nav ? '<b style="color:#4FD0B4">Có — một nút</b>' : '<b style="color:#F09A9A">Không</b>') +
+      '<br>' + r.note + '</div>';
+  }
+
+  /* Ba nhánh cuối cần câu hỏi kế tiếp, nên viết lại rõ ràng:
+     state=yes → hỏi work;  work=yes → floor, work=no → dead
+     state=no  → hỏi verb;  verb=yes → door, verb=no → unsure */
+  function answer2(v) {
+    if (done) return;
+    var step = STEPS[idx];
+    asked.push(v);
+    idx++;
+
+    if (step.id === 'group') {
+      if (v === 'yes') { finish('phase'); return; }
+      showQuestion(); return;
+    }
+    if (step.id === 'param') {
+      if (v === 'yes') { finish('soft'); return; }
+      showQuestion(); return;
+    }
+    if (step.id === 'state') {
+      if (v === 'yes') {
+        // nhảy tới câu work
+        idx = 3;
+        showQuestion(); return;
+      }
+      // nhảy tới câu verb
+      idx = 4;
+      showQuestion(); return;
+    }
+    if (step.id === 'work') {
+      finish(v === 'yes' ? 'floor' : 'dead'); return;
+    }
+    if (step.id === 'verb') {
+      finish(v === 'yes' ? 'door' : 'unsure'); return;
+    }
+    finish('unsure');
+  }
+
+  bYes.onclick = function () { answer2('yes'); };
+  bNo.onclick = function () { answer2('no'); };
+  bReset.onclick = function () { asked = []; idx = 0; showQuestion(); };
+
+  showQuestion();
+
+  /* ── mười ba thẻ tự kiểm ─────────────────────────────── */
+  var CARDS = [
+    { t: 'Tìm kiếm', k: 'CỬA', c: '#A886E1',
+      d: 'Một động từ trên nội dung. Nó dẫn tới một phòng (kết quả → Đọc). Nếu cho nó một tab, nó thành phòng cụt: tìm xong rồi đi đâu?' },
+    { t: 'Cài đặt tổng', k: 'CỬA', c: '#A886E1',
+      d: 'Cấu hình vỏ máy. Không có trạng thái hiểu biết. Sống sau nút ⚙, không chiếm nút thanh dưới.' },
+    { t: 'Đăng nhập', k: 'CỬA', c: '#A886E1',
+      d: 'Một lần, xong là ra. Không ai “ở trong” màn đăng nhập. Nhưng phải dễ tìm — đây là rủi ro còn lại của D19.' },
+    { t: 'Quản lý Model AI', k: 'CỬA', c: '#A886E1',
+      d: 'Cùng bản chất với Cài đặt. D19 gom nó vào cùng cửa ⚙ vì lý do này.' },
+    { t: 'Home', k: 'HÀNH LANG → BỎ', c: '#EFC55C',
+      d: 'Đồ đạc duy nhất của nó là bốn cửa. Bấm vào rồi vẫn phải bấm tiếp. Xoá.' },
+    { t: '“Tiếp tục học”', k: 'ĐƯỜNG', c: '#4FD0B4',
+      d: 'Nó nối bạn về chỗ đang dở. Không phải phòng, cũng không phải cửa độc lập: nó là dải nằm ở đầu phòng đích (Đọc, Nghe).' },
+    { t: 'Xem video', k: 'CỬA trong Nghe', c: '#A886E1',
+      d: 'Cùng một nội dung, khác kênh. Không có trạng thái riêng đủ để thành phòng: nó là chế độ của Nghe.' },
+    { t: 'Nói (shadowing)', k: 'CỬA trong Hiểu', c: '#A886E1',
+      d: 'Một động từ: nói lại. Sống trong phòng Hiểu. Không xứng một tab — sẽ thành phòng cụt vì nói xong rồi?' },
+    { t: 'Viết', k: 'CỬA trong Đọc', c: '#A886E1',
+      d: 'Đã ở trong Đọc qua write_studio_screen.dart. Đừng nâng thành phòng thứ năm chỉ vì nó có màn hình riêng.' },
+    { t: 'Che bản dịch 3 nấc', k: 'PHỤ NỀN', c: '#E0B05A',
+      d: 'Đổi tham số hiển thị. Không đổi phòng. Sheet, không màu tab.' },
+    { t: 'Quãng nhớ (gạch chân)', k: 'PHỤ NỀN', c: '#E0B05A',
+      d: 'Nó vẽ lên chữ của phòng Đọc. Không phải phòng thứ năm, không phải cửa: là đồ đạc của Đọc.' },
+    { t: 'Mini player ở thanh dưới', k: 'CỬA (lối tắt)', c: '#A886E1',
+      d: 'Không phải phòng thứ năm. Là cửa quay lại việc đang nghe — nằm ở thanh dưới được vì nó là lối tắt, không phải đích.' },
+    { t: 'Màn chi tiết một từ', k: 'MÀN CON', c: '#69788E',
+      d: 'Bạn đang trong Đọc. Thanh dưới ở đây sẽ gợi ý “nhảy ngang được”. Lối ra là Back.' }
+  ];
+
+  var deck = document.getElementById('deck');
+  CARDS.forEach(function (c) {
+    var d = document.createElement('div');
+    d.className = 'flip';
+    d.innerHTML =
+      '<div class="item">' + c.t + '</div>' +
+      '<div class="hint">bấm</div>' +
+      '<div class="reveal">' +
+        '<span class="chip" style="background:' + c.c + '22;color:' + c.c + '">' + c.k + '</span>' +
+        '<p>' + c.d + '</p>' +
+      '</div>';
+    d.onclick = function () { d.className = d.className === 'flip open' ? 'flip' : 'flip open'; };
+    deck.appendChild(d);
+  });
+})();
+</script>
+</body>
+</html>

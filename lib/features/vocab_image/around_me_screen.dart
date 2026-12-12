@@ -25,11 +25,15 @@ class AroundMeScreen extends StatefulWidget {
     this.preparePhoto,
     this.collector,
     this.recognition,
+    this.removeBackground,
   });
   final Future<Uint8List?> Function(bool camera)? pickPhoto;
   final Future<Uint8List?> Function(Uint8List)? preparePhoto;
   final AroundMeCollector? collector;
   final AroundMeRecognition? recognition;
+  /// Tách nền — default là BackgroundRemovalService (ML Kit trên thiết bị).
+  /// Injectable cho test deterministic fallback.
+  final Future<Uint8List?> Function(Uint8List)? removeBackground;
   @override
   State<AroundMeScreen> createState() => _AroundMeScreenState();
 }
@@ -222,8 +226,8 @@ class _AroundMeScreenState extends State<AroundMeScreen> {
       _cutoutMessage = null;
     });
     try {
-      final cutout = await BackgroundRemovalService.instance
-          .removeBackground(source);
+      final cutout = await (widget.removeBackground ??
+              BackgroundRemovalService.instance.removeBackground)(source);
       if (!mounted || epoch != _epoch) return;
       final normalized =
           cutout == null ? null : normalizeAroundMeCutoutPng(cutout);

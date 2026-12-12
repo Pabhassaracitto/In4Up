@@ -42,6 +42,7 @@ void main() {
     AroundMeCollector collector, {
     Future<Uint8List?> Function(bool)? pick,
     AroundMeRecognition? recognition,
+    Future<Uint8List?> Function(Uint8List)? remove,
   }) async {
     await tester.binding.setSurfaceSize(const Size(500, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -60,6 +61,7 @@ void main() {
                     recognition: recognition,
                     pickPhoto: pick ?? (_) async => photo,
                     preparePhoto: (bytes) async => bytes,
+                    removeBackground: remove,
                   ),
                 ),
               ),
@@ -325,7 +327,12 @@ void main() {
         return true;
       },
     );
-    await open(tester, collector);
+    await open(
+      tester,
+      collector,
+      // Không có ML Kit trong test ⇒ service trả null ⇒ fallback.
+      remove: (_) async => null,
+    );
     await fill(tester);
     // Trên môi trường test không có ML Kit ⇒ service trả null ⇒ fallback.
     final removeButton = find.byKey(const ValueKey('around-remove-bg'));

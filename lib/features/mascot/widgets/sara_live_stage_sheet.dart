@@ -26,6 +26,7 @@ import '../lipsync/widgets/phoneme_scrubber.dart';
 import '../lipsync/widgets/sara_articulatory_painter.dart';
 import '../mascot_skin_preference.dart';
 import '../mascot_stage_preference.dart';
+import 'mascot_avatar.dart' show showMascotSkinPickerSheet;
 import '../lipsync/widgets/sara_articulatory_motion.dart';
 
 /// Mở bảng Sân khấu Cận cảnh Sara (HD 200 dp + X-Ray lưỡi–răng + Đọc chậm).
@@ -65,6 +66,7 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
   bool _showXRay = true;
   bool _previewLooping = false;
   int? _manualScrubIndex;
+  int _previewPhonemeIndex = 0;
   double _previewSpeed = 1.0;
   int _speakGen = 0;
   double? _borrowedPrevSpeed;
@@ -173,11 +175,12 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
     final isSpeakingLive = _coord.isActive && !_coord.isPaused;
     final isLiveHold = _coord.isActive && _manualScrubIndex == null;
     final activeIdx = _manualScrubIndex ??
-        (phonemes.isEmpty ? 0 : _activeIndexFromCoord(phonemes));
+        (_previewLooping
+            ? _previewPhonemeIndex
+            : (phonemes.isEmpty ? 0 : _activeIndexFromCoord(phonemes)));
     PhonemeViseme? activePhoneme;
-    if (_manualScrubIndex != null && phonemes.isNotEmpty) {
-      activePhoneme =
-          phonemes[_manualScrubIndex!.clamp(0, phonemes.length - 1)];
+    if ((_manualScrubIndex != null || _previewLooping) && phonemes.isNotEmpty) {
+      activePhoneme = phonemes[activeIdx.clamp(0, phonemes.length - 1)];
     } else if (isLiveHold) {
       final exact = _coord.currentPhonemeIndex;
       final coordList = _coord.phonemes;
@@ -281,6 +284,11 @@ class _SaraLiveStageBodyState extends State<_SaraLiveStageBody> {
                       preview: _previewLooping && _manualScrubIndex == null,
                       previewPhonemes: phonemes,
                       previewSpeed: _previewSpeed,
+                      onPreviewPhonemeChanged: (index) {
+                        if (mounted && _previewPhonemeIndex != index) {
+                          setState(() => _previewPhonemeIndex = index);
+                        }
+                      },
                       builder: (context, displayRig, geometry, pose) =>
                           LayoutBuilder(
                         builder: (context, constraints) {

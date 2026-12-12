@@ -632,7 +632,7 @@ class SaraArticulatoryPainter extends CustomPainter {
     final mouthRestW = size.width * skin.realMouthWidthRatio;
 
     final rawOpen = (rig.jawOpen * (1.0 - rig.lipPress)).clamp(0.0, 1.0);
-    final biteSlit = rig.lipBite >= 0.25 ? 0.18 * rig.lipBite : 0.0;
+    final biteSlit = 0.18 * rig.lipBite;
     final effectiveOpen = math.max(rawOpen, biteSlit).clamp(0.0, 1.0);
     final apertureNorm = skin.realMouthWidthRatio * 0.48 * effectiveOpen;
     final jawDropPx = 0.78 * apertureNorm * size.height;

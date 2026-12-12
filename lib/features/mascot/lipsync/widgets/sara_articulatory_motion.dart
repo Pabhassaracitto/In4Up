@@ -29,6 +29,7 @@ class SaraArticulatoryMotion extends StatefulWidget {
     this.preview = false,
     this.previewPhonemes = const [],
     this.previewSpeed = 1.0,
+    this.onPreviewPhonemeChanged,
     required this.builder,
   });
 
@@ -40,6 +41,7 @@ class SaraArticulatoryMotion extends StatefulWidget {
   final bool preview;
   final List<PhonemeViseme> previewPhonemes;
   final double previewSpeed;
+  final ValueChanged<int>? onPreviewPhonemeChanged;
   final SaraMotionBuilder builder;
 
   @override
@@ -55,6 +57,7 @@ class _SaraArticulatoryMotionState extends State<SaraArticulatoryMotion>
   late SagittalOralGeometry _fromGeometry;
   SaraExpressivePose _pose = SaraExpressivePose.rest;
   VisemeTimeline? _previewTimeline;
+  int? _lastPreviewIndex;
   int _lastMs = 0;
   int _transitionStart = 0;
   bool _reducedMotion = false;
@@ -82,6 +85,7 @@ class _SaraArticulatoryMotionState extends State<SaraArticulatoryMotion>
   }
 
   void _configurePreview() {
+    _lastPreviewIndex = null;
     if (!widget.preview || widget.previewPhonemes.isEmpty) {
       _previewTimeline = null;
       return;
@@ -159,6 +163,11 @@ class _SaraArticulatoryMotionState extends State<SaraArticulatoryMotion>
     } else if (widget.preview && tl != null) {
       final cycle = tl.durationMs ~/ 3;
       final q = cycle + ms % cycle;
+      final index = tl.eventIndexAt(q) % widget.previewPhonemes.length;
+      if (index != _lastPreviewIndex) {
+        _lastPreviewIndex = index;
+        widget.onPreviewPhonemeChanged?.call(index);
+      }
       _rig = coarticulateTimelineRig(timeline: tl, queryMs: q);
       _geometry = SagittalOralGeometry.atTimeline(tl, q);
     } else {

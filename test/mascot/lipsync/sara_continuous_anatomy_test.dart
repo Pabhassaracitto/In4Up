@@ -7,6 +7,8 @@ import 'package:in4up/features/mascot/lipsync/domain/viseme_event.dart';
 import 'package:in4up/features/mascot/lipsync/services/phoneme_viseme.dart';
 import 'package:in4up/features/mascot/lipsync/services/tts_lip_sync_coordinator.dart';
 import 'package:in4up/features/mascot/lipsync/widgets/sara_articulatory_motion.dart';
+import 'package:in4up/features/mascot/lipsync/widgets/sara_portrait_mesh.dart';
+import 'package:in4up/features/mascot/mascot_skin_preference.dart';
 
 VisemeTimeline _timeline(List<VisemeId> ids, {int step = 180}) =>
     VisemeTimeline(
@@ -24,6 +26,28 @@ double _distance(SagittalPoint a, SagittalPoint b) =>
     (a.x - b.x).abs() + (a.y - b.y).abs();
 
 void main() {
+  test('front mesh crosses the former /f/ bite threshold without a jump', () {
+    for (final skin in MascotSkin.values) {
+      SaraPortraitMeshGeometry mesh(double bite) =>
+          SaraPortraitMeshGeometry.build(
+            skin: skin,
+            canvasSize: const Size(288, 288),
+            imageWidth: 512,
+            imageHeight: 512,
+            rig: ArticulatoryRig7.sil.copyWith(lipBite: bite),
+            pose: SaraExpressivePose.rest,
+          );
+      final a = mesh(0.2499);
+      final b = mesh(0.2501);
+      for (var i = 0; i < a.positions.length; i++) {
+        expect((a.positions[i] - b.positions[i]).distance, lessThan(0.01),
+            reason: '${skin.name} vertex $i');
+      }
+      a.vertices.dispose();
+      b.vertices.dispose();
+    }
+  });
+
   test('all pose pairs retain valid anatomy throughout interpolation', () {
     for (final a in VisemeId.values) {
       final ga = SagittalOralGeometry.sample(rigForViseme(a), viseme: a);

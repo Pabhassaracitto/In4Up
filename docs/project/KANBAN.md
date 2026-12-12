@@ -410,7 +410,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | READ-630-02 | Tap sheet: hiện đủ IPA + loại + topic + language, thêm/bớt không mất dữ liệu | ✅ done | VocabEntryEditSheet (chờ nghiệm thu build) |
 | READ-630-03 | Marker "từ đã lưu": tắt mặc định, bật khi cần + legend | ✅ done | toggle toolbar PDF+Web (chờ nghiệm thu build) |
 | READ-630-04 | Lưu hàng loạt thông minh (từ/cụm/câu → topic + language) PDF + Web | ✅ done | extractor dùng chung + language (chờ nghiệm thu) |
-| DICT-CLEAN-001 | Từ điển: nội dung trích xuất dư thừa (HTML/CSS/script/entity, nghĩa lặp giữa nhiều bộ) — cô đọng khi dùng nhúng, đầy đủ/đẹp khi tra riêng | 🔨 doing (code + test + CI 🟢 run 40123407509; chờ nghiệm thu máy) | `dict_text_cleaner.dart` (plain/parse/merge) + `DictDefinitionView` (compact/full) + `DictEntryDetailSheet` + `DictResultSheet` viết lại; `DictEntry.plainDefinition`/`compactDefinition`; ADR-0014 |
+| DICT-CLEAN-001 | Từ điển: nội dung trích xuất dư thừa (HTML/CSS/script/entity, nghĩa lặp giữa nhiều bộ) — cô đọng khi dùng nhúng, đầy đủ/đẹp khi tra riêng | 🔨 doing (code + test + CI 🟢 run 40123407509; chờ nghiệm thu máy) | `dict_text_cleaner.dart` (plain/parse/merge) + `DictDefinitionView` (compact/full) + `DictEntryDetailSheet` + `DictResultSheet` viết lại; `DictEntry.plainDefinition`/`compactDefinition`; ADR-0101 |
 | WORD-INSIGHT-001 | PDF Reader: chạm từ phải thấy NGAY nghĩa + IPA (ưu tiên mạng → từ điển MDX → offline) thay vì bắt người dùng tự điền | 🔨 doing (code + test + CI 🟢 run 40123407509; chờ nghiệm thu máy) | `word_insight_service.dart` (waterfall + cache + seam) + `online_dictionary_source.dart` (dictionaryapi.dev) + `PdfWordTapSheet` stateful (skeleton, chip nguồn, mở trang từ điển) + truyền nghĩa/IPA vào lưu (`phoneticSource='online'`) |
 | WEB-LOAD-001 | Web Reader: spinner/load "kẹt" — trang đã load xong mà vẫn xoay + load (kể cả khi bấm icon "eye" đánh dấu từ đã lưu) | 🔄 doing (code xong, chờ CI + nghiệm thu máy) | WEB-LOAD-001 watchdog: `onPageFinished` vắng mặt >10s ⇒ tự `state→ready` (ẩn spinner); sửa `web_reader_controller.dart` — owner báo 2026-10-06 (build cũ) |
 | WEB-TTS-PAUSE-001 | Web Reader: bấm nút Pause bài đọc vẫn tiếp tục đọc (icon đã đổi sang ▶ tam giác) | ✅ done + CI xanh (trong tip) — chờ owner build lại + nghiệm thu máy | fix PAUSE F3 đã ở tip `72b1e85` (2026-10-01): `pause()` dừng CẢ AudioPlayer + giọng máy + `speakLines` ĐỨNG YÊN khi pause (không auto-skip câu kế); build cũ `1d58b78` (09-15) KHÔNG có fix này → "bấm Pause xong vẫn nghe" |
@@ -493,6 +493,7 @@ WIN-SHELL-001 · REL-1.37.0 · REL-1.36.1 · SIGN-KEY-001 · MAIN-GUARD-001 · M
 | READ-LINEEDIT-001 | (IN4-36) Tab Đọc: chạm giữ sửa dòng ít hữu ích + nút Xóa sát nút X (đóng) dễ XÓA NHẦM dòng | 🔄 doing (code + test pin + CI 🟢 `38970096071`, chờ máy) | chạm giữ → `LineActionsSheet` (hữu ích, như chạm 2 lần); "Sửa dòng…" vào TỪ TRONG sheet (chủ động); bảng sửa: Xóa xuống **góc trái** hàng nút dưới (thoát header), dialog xác nhận "không thể hoàn tác" + nút "Giữ lại" mặc định; 5 chuỗi i18n rule #5; test source-scan `test/read_mode/line_edit_gesture_test.dart` vào read-act-tests |
 | READ-HAPTIC-CRASH-001 | Windows `.exe`: giữ chữ trong tab Đọc làm crash | 🔨 doing (haptics desktop-safe + tests; chưa tái hiện/log Windows) | 63 direct haptics calls đã đi qua `SafeHaptics`; Windows/Linux/macOS/web skip, mobile plugin failure is non-fatal; `test/safe_haptics_test.dart` được nối read-action batch |
 | VOCAB-MEDIA-003 | Worklist: 1 hoặc 2 ảnh mỗi từ + duyệt/xem trước thư viện animation | 🔨 doing (code + test thuần + CI 🟢 `37667414865`; chờ nghiệm thu máy) | audit mục 2 (phần còn lại) — ADR-0013: `imageUrl2` additive (không migration) + `mediaPaths`/`setMediaSlot` promote + `swapMediaSlots`; sheet thêm nguồn thứ 4 "Hoạt ảnh" (endpoint cấu hình được + fallback Wikimedia Commons, chỉ ô đang hiện mới chạy); ô 2 khung trong sửa từ/chi tiết. Prompt: `PROMPT_AGENT_VOCAB_TWO_IMAGES.md` |
+| ICONIZE-001 | Iconize Visual Context: học từ vựng qua câu ví dụ/bản dịch chèn icon (Direct Visual Anchoring Loop) — engine render ephemeral + toggle "Icon hóa" panel dịch + câu ví dụ thị giác + Smart Cloze scaffolding, 9 lane a–h + d2 (rollout: Tab Đọc v1 → toolbar chung + Tab Hiểu v1.1) | 🔨 doing (ADR-0101 Accepted 2026-10-08; lane 001a đang chạy) | agent arena/3ad55219-in4up 2026-10-07 — `docs/iconize_visual_context_blueprint.md` + `docs/adr/0101-iconize-visual-context.md` (Proposed) + prompt gốc `PROMPT_HOIDONG_ICONIZE_VISUAL_CONTEXT.md` |
 | HYMT-001 | Hy-MT "native không load được" dù đã có model — handshake dối + file cắt + lỗi chung chung | ✅ done + CI xanh | 1677da3; _LoadResult sau create thật + minPlausible 481MB + modelIssue cụ thể + _headIsGguf bằng openRead (CI xanh 33697490397, chờ nghiệm thu máy) |
 | AI-CHAT-02 | Chat "cứ xoay vòng" — engine queue đúng (đợi request cũ ≤90s) thay vì "not ready" ngay + state không kẹt processing | ✅ done + CI xanh | 5134f06; _inFlight counter + bỏ busy-wait facade (CI xanh 33697490397, chờ nghiệm thu máy) |
 | YT-LR-001 | YouTube học ngôn ngữ kiểu Language Reactor (nối nốt, local-first; không server yt-dlp) | ✅ done | thâu hoạch 01a01580 19f6c3a → a8d6170 + fix a3c8a1a (thiếu _fetchTimedtextTranslated — bug nhánh nguồn); CI xanh 33355331358 (chờ nghiệm thu thiết bị) |
@@ -8635,7 +8636,7 @@ VOCAB-MEDIA-003 tests" success. Lỗi bắt được nhờ CI (đã sửa): alia
   MDX/CMU; (c) không có MDX → offline; (d) mở "Xem từ điển đầy đủ" → trang từ
   điển có loại từ/nghĩa đánh số/ví dụ/nguồn, không còn CSS/script.
 - **Lịch sử:**
-  - 2026-10-24 | proposed→doing | agent arena/65ccbb37-in4up | kế hoạch + ADR-0014
+  - 2026-10-24 | proposed→doing | agent arena/65ccbb37-in4up | kế hoạch + ADR-0101
     + code + test.
   - 2026-10-24 | doing | CI 🟢 run 40123407509 (`ad4b29d`..`1000bc8`) —
     `app_analyze` xanh (analyzer 0 error) + step mới
@@ -12255,3 +12256,219 @@ rename class công khai vì private identifier là library-scoped:
 - **Bài học:** khi một mã có **nhiều dòng** trong bảng trạng thái, `hop_thu`/`kanban_index` đọc **dòng đầu tiên gặp** ⇒ trạng thái hiển thị có thể là **bản cũ** trong khi bản mới nằm dưới. Vì vậy **trước khi tóm tắt trạng thái cho owner, phải đếm trùng**. Không có cổng nào bắt lỗi này — `kanban_index` chỉ so tổng số, vẫn xanh dù có dòng trùng.
   - **Đề xuất cải cổng (chưa làm):** thêm kiểm "mã không được xuất hiện >1 lần trong bảng Tổng quan" vào `kanban_index.py` để lần sau máy bắt, không phải người.
 - **Lịch sử:** 2026-12-10 | created→done | agent `arena/01a0251e-in4up` | tra 9 mã → thấy XLAT-SCR-003 trùng → quét cả bảng → 7 dòng trùng/6 mã → xoá dòng cũ → cập nhật README → 3 cổng xanh
+
+### ICONIZE-001 — Iconize Visual Context: học từ vựng qua ngữ cảnh thị giác (ADR-0101 Accepted)
+- **Trạng thái:** 🔨 doing — ADR-0101 được owner duyệt 2026-10-08 ("Được hãy
+  bắt đầu"); lane 001a (build tool + asset) đang chạy trên arena/3ad55219-in4up.
+- **Nguồn:** owner 2026-10-07 — ý tưởng "Visual Context / câu ví dụ Iconized"
+  (trao đổi với Gemini) + yêu cầu nút "Icon hóa" trong panel dịch; prompt hội
+  đồng `PROMPT_HOIDONG_ICONIZE_VISUAL_CONTEXT.md`; kết quả chốt qua agent
+  arena/3ad55219-in4up.
+- **Tài liệu:** `docs/iconize_visual_context_blueprint.md` (bản đầy đủ A–F,
+  gồm mục 0 "Hiệu đính repo-audit": ADR số 0012 chứ không phải 027; SM-2 nhận
+  `quality` int 0..5 chứ không có enum ReviewGrade; `visibility_detector` chưa
+  có trong pubspec — chốt ở lane d; "CEFR tự khai" là setting mới additive).
+- **Tóm tắt thiết kế:** IconizeEngine pure function tầng render (ephemeral,
+  không ghi `TranslationCache`); tra `(lemma,POS)`, không chắc → giữ chữ;
+  fallback 4 tầng (vocab_image user > core bundle 2.000 Twemoji > CDN Material
+  Symbols > giữ chữ); density 18/32/48%; scaffolding rút theo kết quả ôn thật
+  đổ về SM-2/FSRS sẵn có; per-document override box Hive riêng prefix
+  `icon_override_<documentHash>`; core bundle ~2.1MB, pack Model Centre
+  ~8.5–9.5MB; giấy phép Twemoji/Material/Brysbaert/Tatoeba (loại OpenMoji).
+- **9 lane (mỗi PR ≤ 500 dòng, thứ tự phụ thuộc trong blueprint mục 12):**
+  001a asset build tool → 001b engine core → 001c guard/fallback/bridge →
+  001d UI toggle+density **Tab Đọc (v1: panel dịch PDF + Web reader)** →
+  001e câu ví dụ thị giác → 001f Smart Cloze + scaffolding →
+  001g override/blacklist → 001h test hiệu năng toàn diện;
+  001d2 **toolbar chung + Tab Hiểu (v1.1)** — chỉ mở sau nghiệm thu v1.
+- **Lịch sử:**
+  - 2026-10-07: tạo card từ blueprint hội đồng v2.1-FINAL + audit repo
+    (agent arena/3ad55219-in4up). Chưa có lane nào được code.
+  - 2026-10-07 (b): owner chốt rollout "Tab Đọc trước, Tab Hiểu sau" — tách
+    lane 001d thành 001d (Tab Đọc, v1) + 001d2 (toolbar chung + Tab Hiểu,
+    v1.1, chờ nghiệm thu v1); blueprint mục 4.0 + ADR-0101 quyết định #11.
+    Rebase lên 251e tip `9700212`; đổi số ADR 0012→0013 vì 0012 đã bị chiếm
+    2 lần trên 251e (dictionary-SAF, ocr-crash).
+  - 2026-10-08: owner duyệt ADR-0101 → Accepted; **lane 001a XONG** (agent
+    arena/3ad55219-in4up): `tool/iconize/build_icon_assets.py` (Python —
+    sandbox không có Dart; output tất định, tự verify) + core asset
+    `assets/iconize/` đã commit. **Số thật vs ước tính blueprint:** index
+    1.303 khóa lemma|POS / 769 icon (trần = CLDR chú giải 1.961 emoji đơn,
+    không phải 2.000 như ước — gói Model Centre bù sau); tổng core ~1,59 MB
+    (< 2,1 MB ước); riêng concreteness.bin 179 KB (> 85 KB ước — giữ 11.619
+    từ Conc.M ≥ 3.5). Phát hiện tiện: file Brysbaert có sẵn cột SUBTLEX +
+    Dom_Pos → câu hỏi mở #5 khỏi cần COCA. Còn CHỜ: loader Dart lane 001b
+    đọc format theo hợp đồng `tool/iconize/README.md`.
+  - 2026-10-08 (b): **lane 001b code xong** (agent arena/3ad55219-in4up) —
+    `lib/features/iconize/` (models + reader nhị phân + lemmatizer + engine
+    thuần Dart; `iconize_assets.dart` là file duy nhất chạm Flutter, lỗi
+    asset → null + badge theo blueprint 3.8, không crash). Test
+    `test/iconize/` 3 file: reader trên asset thật, lemmatizer (bất quy tắc
+    + luật đuôi), **bộ vàng 53 câu** + 7 test hành vi (guard URL/`__G{n}__`/
+    backtick/danh từ riêng, density đơn điệu + sàn 1 icon, idempotency,
+    lang≠en rỗng). Kỳ vọng golden đã đối chiếu bằng mô phỏng Python trên
+    asset thật: 53/53 khớp (2 vòng sửa: second-chance số nhiều "drums",
+    hạn chế Dom_Pos với "taste"). CI: nối step ICONIZE-001b vào
+    `app_analyze.yml`; pubspec đăng ký `assets/iconize/`. Hạn chế v1 ghi
+    trong code: POS theo Dom_Pos Brysbaert, adapter sentence_structure +
+    Bridge-to-English + fallback user-image/CDN = lane 001c. CI XANH:
+    run 37690864896 (2m43s, job success — step ICONIZE-001b nằm trong
+    chuỗi exit-on-fail nên xanh = 60+ test pass; artifact log không tải
+    được từ sandbox do egress chặn blob — bẫy đã ghi trong skill
+    ci-red-debugging). CÒN: nghiệm thu thiết bị khi có UI (lane 001d).
+  - 2026-10-08 (c): **lane 001c code xong** — (1) Bridge-to-English vi
+    (`iconize_bridge.dart`: bảng đảo VI→EN từ OfflineDictionary.entries
+    ~500 cặp + bóc loại từ con/cái/cuốn/ngôi…, cố ý KHÔNG bóc "mặt";
+    luật đồng thuận: các ứng viên EN resolve được phải ra đúng 1 icon —
+    vd "mắt" giữ chữ vì eye 👁 vs eyes 👀 bất đồng, đúng thiết kế);
+    (2) tầng nguồn icon user (`iconize_icon_source.dart` — interface,
+    ưu tiên trước bundle, không cần qua index; adapter vocab_image wire ở
+    001d); (3) posHint từ cú pháp (sửa case Dom_Pos sai: "taste" VERB
+    hint → giữ chữ; "kiss" Dom_Pos VERB + hint NOUN + icon user → mở).
+    OfflineDictionary thêm getter `entries` (additive). Test mới
+    `iconize_bridge_test.dart` (bridge + vi golden + user source + hint),
+    đã xác minh mô phỏng Python trên asset + từ điển thật (bắt 1 tiền đề
+    sai: drink Dom_Pos=Noun → đổi sang kiss). **ĐỔI PHẠM VI có ghi vết:**
+    tầng CDN dời sang gói mở rộng Model Centre (Material Symbols đặt tên
+    theo khái niệm, không theo từ EN — map từ→symbol cần bảng riêng, làm
+    cùng extended pack; blueprint 3.6 tầng 3 chưa kích hoạt, fallback
+    hiện tại: user → bundle → giữ chữ). CI XANH: run 37777594144 (2m46s,
+    xanh ngay lần push đầu). CÒN: nghiệm thu thiết bị khi có UI — lane
+    kế: 001d (toggle Tab Đọc).
+  - 2026-10-08 (d): **lane 001d code xong** — UI Iconize vào panel dịch
+    PDF (Tab Đọc v1): nút toggle "Icon hóa" trong header (tap bật/tắt,
+    nhấn giữ mở sheet mật độ 3 nấc 18/32/48% + sub-toggle "Icon hóa cả
+    bản dịch" mặc định TẮT — blueprint Khối B); câu gốc + bản dịch render
+    qua `IconizeSentenceText` → `IconizedRichText` (WidgetSpan SVG từ
+    icons_bundle qua flutter_svg MỚI THÊM pubspec; ảnh user qua
+    Image.file; Semantics label = từ gốc; tap icon = tooltip từ gốc;
+    mọi lỗi icon → giữ chữ). Hạ tầng: `IconizeSettings` (SharedPreferences,
+    mirror ReaderDisplaySettings, mặc định tắt), `IconizeService`
+    (singleton nạp lười; asset hỏng → disabled cả session + badge lỗi
+    trên nút), adapter `VocabImageIconSource` wire WordEntry.imageUrl
+    (chỉ ảnh local, resolve ngoài vòng render), heuristic
+    `guessIconizeLang` bảo thủ (sourceLang AUTO: dấu VN→vi; ASCII +
+    stopword EN→en; còn lại→other=giữ chữ — "Le chat dort." không bao
+    giờ bị icon mèo). i18n rule #5: 9 chuỗi mới đủ en/hi/zh/zh_TW/si
+    trong priority_ui_overrides + phân loại trong
+    legacy_ui_english_overrides.json. **PHÁT HIỆN TỒN ĐỌNG (không thuộc
+    lane):** `tool/generate_legacy_ui_fallbacks.py` fail trên cây SẠCH
+    (66 override mồ côi) → không regenerate được catalog legacy; runtime
+    vẫn đúng vì priority overrides được tra TRƯỚC. **ĐỔI PHẠM VI có ghi
+    vết:** bề mặt Web reader dời 001d2 — Web reader là WebView DOM,
+    KHÔNG có panel dịch Flutter để gắn (khác giả định blueprint); lazy
+    viewport (visibility_detector) chưa cần — panel chỉ render câu của
+    ~1 trang. Test mới: lang_guess (thuần) + widget test IconizedRichText
+    (icon builder giả — cấu trúc span/semantics/keep-text) + idForName
+    khứ hồi trong binary test; cả hai file nối vào step CI ICONIZE.
+    CI XANH: run 37783819431 (2m46s, xanh ngay lần push đầu — analyze
+    full app + 6 file test ICONIZE + rule 5 locale đều pass). CÒN:
+    nghiệm thu máy thật (toggle, mật độ, ảnh user, badge lỗi, a11y
+    TalkBack) — đây là lane ĐẦU TIÊN có UI nên cần build APK thử.
+  - 2026-10-25: **rebase lên 251e tip `3f8197a`** (105 commit mới) + gộp
+    12 commit lane thành 5 commit chính + commit owner (file_selector)
+    — lịch sử tuyến tính, tiện rebase & merge về sau. **ĐỔI SỐ ADR
+    0013→0014** (`docs/adr/0101-iconize-visual-context.md`): số 0013 đã
+    bị VOCAB-MEDIA-003 chiếm trên 251e (lần đụng số thứ 2 sau vụ 0012)
+    — đổi đồng bộ blueprint/KANBAN/code comment. Xung đột đã xử: KANBAN
+    (2 card cùng append), priority_ui_overrides + legacy json (cùng
+    append — giữ cả hai phía), app_analyze.yml, pubspec (mlkit
+    segmentation giữ ^0.1.0 theo 251e). CI XANH sau rebase: run
+    40123472813 (3m42s — analyze full app trên nền 251e mới + 6 file
+    test ICONIZE + rule 5 locale đều pass).
+  - 2026-10-28: **rebase #2 lên 251e tip `81ac646`** (81 commit mới:
+    i18n wave 8–9 + release 1.18.0 + loạt fix YT/dictionary). Giữ
+    nguyên 7 commit tuyến tính; xung đột lặp mẫu cũ (KANBAN 2 card
+    cùng append; priority_ui_overrides + legacy json cùng append —
+    ghép bằng stage :2/:3, brace-check depth 0, json 3866 key parse
+    OK); pubspec/lock auto-merge (version 1.18.0+18 theo 251e, lock đã
+    có flutter_svg 2.3.0 do owner chạy pub get). Diff đối chứng tập
+    file ICONIZE vs tip cũ: RỖNG — zero trôi nội dung. CI XANH sau
+    rebase: run 40585380308 (5m4s — lâu hơn thường lệ vì wave 9 thêm
+    ~34k dòng catalog generated vào analyze). Workflow mới của 251e
+    "Deploy Flutter web to GitHub Pages" bị cancelled trên nhánh arena
+    do concurrency github-pages — noise đã biết, không phải lỗi.
+  - 2026-10-07: **rebase #3 lên 251e tip `a16685d`** (134 commit mới:
+    theme token AppColors/AppSurfaceTone, GLIB/AROUND-ME/mascot, release
+    1.40.0+45, ADR upstream chạy tới 0100). Giữ nguyên 7 commit tuyến
+    tính. **ĐỔI SỐ ADR 0014→0101** (lần đụng số thứ 3): 0014 đã bị
+    word-insight chiếm trên 251e — đổi đồng bộ blueprint/KANBAN/code
+    comment. Xung đột đã xử: KANBAN (2 card cùng append, resolver
+    structural); app_analyze.yml (keep-both: PLAN-039/AVTOOL của 251e +
+    step ICONIZE); priority_ui_overrides splice 9 khóa (brace depth 0);
+    legacy json chỉ thêm đúng 9 khóa ICONIZE — KHÔNG hồi sinh 9 khóa
+    upstream đã xóa (Lexa/học thuộc); pubspec: cupertino_icons theo
+    upstream (đã bỏ), giữ flutter_svg; lock vá thủ công flutter_shaders
+    0.1.5 + entry flutter_svg 2.3.0. pdf_page_translate_panel auto-merge
+    ôm cả theme token mới + Iconize. Diff đối chứng tập file ICONIZE vs
+    tip cũ `a4e8537`: RỖNG — zero trôi nội dung (trừ 1 sửa chủ đích:
+    density sheet fontSize 10.5→11 ×2 — 251e mới thêm sàn typography
+    ≥11sp repo-wide trong read_listen_understand_owner_requests_test;
+    bắt bởi oracle run 48781799706 đỏ đúng luật). README không tự sửa
+    (file nam châm — cổng tự ghi đo trên cây hợp): giữ commit bot
+    `docs(readme): cổng cập nhật số liệu` trên ngọn. Design guard cổng 4
+    ĐỎ SẴN trên 251e nguyên bản (kiểm chứng worktree a16685d: badge
+    version còn 1.39.0+44, thiếu `1.40.0+45`) + readme_stats_fix.py chưa
+    phủ 2 mẫu câu (badge version, "cards in flight") — nợ upstream, không
+    phải lỗi nhánh này. CI XANH sau rebase: run 48784568428 (oracle 10m50s; Listen queue + Read translation + cổng tự ghi cùng xanh).
+  - 2026-10-07: **nghiệm thu HUB #355: CHƯA ĐẠT → vòng sửa 1.** Rebase #4
+    lên tip `0da2b44` (BỎ commit bot README khỏi nhánh — không tự sửa
+    README/KANBAN phần cổng ở nhánh thợ; KANBAN chỉ còn card/row ICONIZE
+    của mình, replay sạch không conflict). Sửa theo 5 mục: (2) RACE ảnh
+    từ vựng — thêm `IconizeService.sourcesRevision`, bump khi engine
+    ready/refreshVocabIcons (kể cả đổi/xóa ảnh); IconizeSentenceText đưa
+    revision vào cache key → notify kèm revision mới buộc tính lại, hết
+    cảnh `_resultKey == key` nuốt ảnh về muộn; refreshVocabIcons resolve
+    docsDir LƯỜI (test thuần không cần plugin) + existsSync như hợp đồng;
+    3 widget test mới (ảnh về sau ready / trước ready / đổi+gỡ ảnh).
+    (3) GHI CÔNG trong app: `iconize_attribution.dart` (Twemoji CC-BY 4.0
+    + Brysbaert 2014 + CLDR Unicode License v3 + ghi chú ảnh cá nhân,
+    link mở được, pattern OpenTipitakaCredit PSRC-256), điểm vào = hàng
+    "Nguồn icon & giấy phép" trong sheet mật độ — app CHƯA có màn About;
+    khi có thì nhúng lại `IconizeAttributionBody` là xong; sửa luôn
+    header ATTRIBUTION.md còn ghi ADR-0013 sót từ 2 lần đổi số.
+    (5) SVG hỏng bất đồng bộ: errorBuilder trên SvgPicture.memory trả
+    CHỮ (try/catch quanh constructor không bắt được lỗi decode) + test
+    bundle ICNB0001 thật chứa bytes rác; Semantics(button) cho nút
+    toggle. 2 file test mới nối vào step CI ICONIZE (siết cổng).
+    CÒN THEO REVIEW: (1) hết conflict sau rebase #4; (4) nam châm
+    (pubspec/workflow/KANBAN-card) chờ owner phân loại ở PR — không tự
+    duyệt; (5) phần kích thước chạm 30×30 + bàn phím + TalkBack là
+    nghiệm thu máy thật (30×30 đồng bộ _HeaderBtn của panel — đổi kích
+    thước là quyết định design chung, không tự ý trong lane này).
+  - 2026-12-11: **nghiệm thu HUB #355 vòng 2: CHƯA ĐẠT → vòng sửa 2.**
+    (1) Nền trôi 4 commit (lane khác) + bot cổng tự ghi push README lên
+    nhánh thợ → CONFLICTING thật; rebase #5 lên `84f3d4d` (bỏ commit bot
+    — cổng sẽ tự ghi lại trên tip mới), replay sạch 0 conflict. (2) Đổi/
+    xóa ảnh KHI ĐANG BẬT: IconizeToggleButton nghe VocabularyProvider
+    (didChangeDependencies, gộp microtask, chỉ khi enabled) → không còn
+    phụ thuộc mỗi _activate(); test luồng THẬT qua updateImageUrl (đổi +
+    xóa + đang-tắt-không-nạp). (3) A11y: GestureDetector → InkWell
+    (focus ring + Space/Enter), Shift+Enter & phím menu mở sheet mật độ
+    (Shortcuts/Actions + OpenIconizeDensityIntent), custom semantics
+    action cho TalkBack, toggled state, vùng chạm 40×40 (sàn guard);
+    4 test a11y (semantics/bàn phím/sheet/màn hẹp). (4) GIẤY PHÉP xác
+    minh tại nguồn, hết "miễn phí cho nghiên cứu" chung chung: Brysbaert
+    2014 = CC BY-NC-ND 3.0 (trang crr.ugent.be/1330, mirror GitHub không
+    LICENSE) ⇒ concreteness.bin là bản DẪN XUẤT đang bundle — rủi ro ND,
+    3 phương án trình owner (xin phép email như wordfreq từng được với
+    SUBTLEX / thay Lancaster Sensorimotor Norms CC BY 4.0 + rebuild /
+    user-supplied); SUBTLEX-US chỉ dùng THỨ TỰ lúc build, không bundle
+    giá trị; sửa luôn dòng "(CC0)" ghi nhầm trong tool/iconize/README.
+    Ghi đủ vào ATTRIBUTION.md + test mở/đọc sheet ghi công từ UI thật.
+    3 file test mới nối vào step CI ICONIZE.
+  - 2026-12-11: **owner quyết vòng 3: duyệt nam châm (nhãn gắn theo ủy
+    quyền) + chọn phương án (b) giấy phép → THAY NGUỒN concreteness.**
+    Lancaster Sensorimotor Norms 2020 (CC BY 4.0, osf.io/7emr6) thay
+    Brysbaert 2014; từ loại = WordNet 3.0 tagsense trội; xếp hạng =
+    wordfreq 3.1.1 (chỉ thứ tự, build-only). Proxy điểm = max 5 giác
+    quan NGOẠI CẢM (loại Interoceptive — chặn happy/love/sleep), map
+    affine raw 3.6 → stored 4.0 nên engine GIỮ NGUYÊN ngưỡng 4.0/4.5
+    (không đổi code Dart). Bảng hiệu chỉnh biên tập mới
+    tool/iconize/data/concreteness_overrides.json (heart, từ thời gian,
+    số đếm, màu sắc, kiss/walk/train/fire/ring — mỗi nhóm kèm lý do).
+    Index v2-nguồn CHỈ danh từ (1227 khóa / 751 icon; 17 khóa ADJ cũ
+    bỏ — thang ngoại cảm không tách được màu sắc). Rebuild 3 bin; bộ
+    vàng 53 câu + hợp đồng kiss/taste/freedom mô phỏng đạt 0 fail trên
+    bin thật TRƯỚC khi đẩy. Attribution trong app + i18n ×5 locale +
+    ATTRIBUTION.md + tool README cập nhật theo nguồn mới.

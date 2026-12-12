@@ -8,6 +8,7 @@ import 'package:in4up/audio/audio_backend_support.dart';
 import 'package:in4up/audio/audio_player_service.dart';
 import 'package:in4up/models/audio_queue_item.dart';
 import 'package:in4up/models/playback_state.dart';
+import 'package:in4up/models/repeat_mode.dart';
 import 'package:in4up/models/segment.dart';
 import 'package:in4up/screens/listen_mode/models/recent_audio.dart';
 import 'package:in4up_core/vocab_level_difficulty.dart';
@@ -213,8 +214,18 @@ class PlayerProvider extends ChangeNotifier
   int get queueCursor => _queue.cursor;
   bool get isQueueLoading => _queue.isLoading;
   Set<int> get queueFailedIndices => _queue.failedIndices;
-  bool get canGoPreviousTrack => _queue.canGoPrevious;
-  bool get canGoNextTrack => _queue.canGoNext;
+  /// Hàng đợi là vòng tròn khi [RepeatMode.all]: nút trước/sau đầu-cuối
+  /// quay vòng thay vì tắt. Còn lại giữ đúng ranh giới hàng đợi cũ.
+  bool get canGoPreviousTrack =>
+      _queue.canGoPrevious ||
+      (repeatMode == RepeatMode.all &&
+          _queue.items.isNotEmpty &&
+          _queue.cursor == 0);
+  bool get canGoNextTrack =>
+      _queue.canGoNext ||
+      (repeatMode == RepeatMode.all &&
+          _queue.items.isNotEmpty &&
+          _queue.cursor >= _queue.length - 1);
   @visibleForTesting
   Future<void> get queueIdle => _queue.whenIdle;
 
@@ -386,9 +397,13 @@ class PlayerProvider extends ChangeNotifier
       _completionArmed = false;
       hasHandledCompletion = true;
       if (repeatTrack) {
+        // Lặp một bài (RepeatMode.one) — kể cả ở bài cuối của hàng đợi.
         unawaited(_repeatOrAdvance(currentSongPath));
       } else if (_queue.canGoNext) {
         unawaited(_advanceAfterCompletion());
+      } else if (repeatMode == RepeatMode.all) {
+        // Lặp toàn danh sách: hết bài cuối ⇒ quay về đầu hàng đợi.
+        unawaited(_advanceAfterCompletion(wrap: true));
       } else {
         _wantsPlayback = false;
       }
@@ -417,9 +432,9 @@ class PlayerProvider extends ChangeNotifier
     }
   }
 
-  Future<void> _advanceAfterCompletion() async {
+  Future<void> _advanceAfterCompletion({bool wrap = false}) async {
     final intent = _intentGeneration;
-    final advanced = await _queue.advanceAfterCompletion();
+    final advanced = await _queue.advanceAfterCompletion(wrap: wrap);
     if (!_disposed && !advanced && intent == _intentGeneration &&
         !_queue.isLoading) {
       _wantsPlayback = false;
@@ -447,8 +462,13 @@ class PlayerProvider extends ChangeNotifier
       return;
     }
     if (result == TrackRepeatResult.completed) {
+      // Phiên lặp hữu hạn vừa xong: [handleRepeatTrack] đã về
+      // RepeatMode.off — đi tiếp hàng đợi (hoặc dừng ở bài cuối) đúng cũ;
+      // nhánh `all` chỉ là dự phòng nếu người dùng vừa chuyển trạng thái.
       if (_queue.canGoNext) {
         await _advanceAfterCompletion();
+      } else if (repeatMode == RepeatMode.all) {
+        await _advanceAfterCompletion(wrap: true);
       } else {
         _wantsPlayback = false;
         notifyListeners();
@@ -562,13 +582,33 @@ class PlayerProvider extends ChangeNotifier
   }
 
   Future<bool> nextTrack() {
-    if (_queue.canGoNext) _intentGeneration++;
-    return _queue.next();
+    if (_queue.canGoNext) {
+      _intentGeneration++;
+      return _queue.next();
+    }
+    // Lặp toàn danh sách: ở bài cuối, "bài sau" quay về đầu — chọn trực
+    // tiếp (báo lỗi rõ nếu file đầu không nạp được, như chọn tay).
+    if (repeatMode == RepeatMode.all &&
+        _queue.items.isNotEmpty &&
+        _queue.cursor >= _queue.length - 1) {
+      _intentGeneration++;
+      return _queue.select(0, resumePosition: false);
+    }
+    return Future<bool>.value(false);
   }
 
   Future<bool> previousTrack() {
-    if (_queue.canGoPrevious) _intentGeneration++;
-    return _queue.previous();
+    if (_queue.canGoPrevious) {
+      _intentGeneration++;
+      return _queue.previous();
+    }
+    if (repeatMode == RepeatMode.all &&
+        _queue.items.isNotEmpty &&
+        _queue.cursor == 0) {
+      _intentGeneration++;
+      return _queue.select(_queue.length - 1, resumePosition: false);
+    }
+    return Future<bool>.value(false);
   }
 
   Future<bool> _loadQueueTrack(

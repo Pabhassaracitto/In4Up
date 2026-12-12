@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../audio/audio_player_service.dart';
 import '../../models/playback_state.dart';
+import '../../models/repeat_mode.dart';
 import '../../services/storage_service.dart';
 import '../player_provider.dart'; // For ModeSettings
 
@@ -32,7 +33,13 @@ mixin PlayerLoopMixin on ChangeNotifier {
   bool _isLooping = false;
   int _loopCount = 0;
   int _maxLoopCount = 0;
-  bool _repeatTrack = false;
+
+  /// LISTEN-REPEAT-001 — trạng thái lặp ba chiều, MỘT nguồn sự thật cho cả
+  /// nút trên thanh điều khiển và engine. Sống riêng với A–B nên nó sống sót
+  /// qua đổi bài / đổi hàng đợi / xoá vòng A–B; chỉ đổi khi người dùng
+  /// chuyển trạng thái (hoặc phiên lặp hữu hạn kết thúc). KHÔNG lưu qua lần
+  /// mở lại app — giống cài đặt số lần lặp cũ (setLoopCount không lưu).
+  RepeatMode _repeatMode = RepeatMode.off;
   bool _hasHandledCompletion = false;
   int _repeatGeneration = 0;
 
@@ -49,7 +56,14 @@ mixin PlayerLoopMixin on ChangeNotifier {
   bool get isLooping => _isLooping;
   int get loopCount => _loopCount;
   int get maxLoopCount => _maxLoopCount;
-  bool get repeatTrack => _repeatTrack;
+
+  /// Trạng thái lặp ba chiều (LISTEN-REPEAT-001) — đầu đọc duy nhất cho UI.
+  RepeatMode get repeatMode => _repeatMode;
+
+  /// Bộ đếm cũ `repeatTrack` giờ là alias của [RepeatMode.one]: "lặp bài
+  /// hiện tại khi hết bài". Giữ tên để caller cũ (điều phối hoàn thành) không
+  /// phải đổi hợp đồng.
+  bool get repeatTrack => _repeatMode == RepeatMode.one;
   double get gapDuration => _gapDuration;
   bool get isWaitingGap => _isWaitingGap;
   bool get hasLoop => _loopStart != null && _loopEnd != null;
@@ -120,19 +134,65 @@ mixin PlayerLoopMixin on ChangeNotifier {
 
   void clearLoopPoints() {
     _pendingLoopA = null;
-    _repeatTrack = false;
+    // `_repeatTrack` cũ bị xoá ở đây; nay chế độ lặp [RepeatMode] sống riêng
+    // với A–B nên xoá mốc A–B không tắt lặp bài (một nguồn sự thật).
     clearLoop();
   }
 
-  void setLoopCount(int count) {
-    _maxLoopCount = count;
+  /// Chuyển trạng thái lặp ba chiều bằng một chạm (LISTEN-REPEAT-001).
+  ///
+  /// Hợp đồng:
+  /// * [RepeatMode.off] — huỷ callback lặp đang chờ (nếu có), hết bài đi
+  ///   tiếp hàng đợi / dừng ở bài cuối như mặc định.
+  /// * [RepeatMode.one] — bắt đầu phiên lặp VÔ HẠN: mọi số lần hữu hạn cũ
+  ///   được dọn (trừ khi A–B đang sở hữu bộ đếm — xem [setLoopCount]).
+  /// * [RepeatMode.all] — hết bài cuối quay về đầu hàng đợi.
+  ///
+  /// Trạng thái KHÔNG lưu qua mở lại app (giữ nguyên thực trạng: số lần lặp
+  /// cũ cũng không lưu).
+  void setRepeatMode(RepeatMode mode) {
+    if (mode == _repeatMode) return;
+    _applyRepeatMode(mode);
+    notifyListeners();
+  }
 
-    if (_loopStart == null) {
-      _repeatTrack = (count != 0);
-      if (!_repeatTrack) cancelRepeatWait();
+  /// Vòng một chạm: tắt → một bài → toàn danh sách → tắt.
+  void cycleRepeatMode() => setRepeatMode(_repeatMode.next);
+
+  void _applyRepeatMode(RepeatMode mode) {
+    final previous = _repeatMode;
+    _repeatMode = mode;
+    if (mode == RepeatMode.off && previous != RepeatMode.off) {
+      // Đang có delay/khoảng lặng của lặp bài thì hủy — không callback cũ
+      // tự phát lại sau khi người dùng đã tắt lặp.
+      cancelRepeatWait();
     }
-    debugPrint('🔁 setLoopCount: max=$_maxLoopCount '
-        'repeatTrack=$_repeatTrack loopStart=$_loopStart');
+    if (_loopStart == null) {
+      // Không có A–B đang chạy ⇒ `_maxLoopCount` thuộc về lặp bài:
+      // vào/ra "một bài" là bắt đầu/kết thúc một phiên (dọn bộ đếm cũ).
+      // Khi A–B đang chạy thì `_maxLoopCount` là số lần lặp A–B — không đụng.
+      if ((mode == RepeatMode.one) != (previous == RepeatMode.one)) {
+        _maxLoopCount = 0;
+        _loopCount = 0;
+      }
+    }
+  }
+
+  /// Chọn số lần lặp bài — setter cũ của menu "Thêm" (chips Tắt/1×/3×/5×/∞).
+  ///
+  /// Một nguồn sự thật: mọi giá trị != 0 đều nghĩa là lặp bài hiện tại
+  /// ([RepeatMode.one]); 0 là tắt ([RepeatMode.off]). Số hữu hạn là lớp phủ
+  /// đếm trong [handleRepeatTrack] — đạt giới hạn thì phiên kết thúc, về
+  /// [RepeatMode.off] và chuyển bài (đúng hành vi cũ, test tích hợp giữ nguyên).
+  /// Số âm (-1, "∞" cũ) và 0 là vô hạn/thoát theo quy ước `_maxLoopCount > 0`.
+  void setLoopCount(int count) {
+    // Áp chế độ TRƯỚC, ghi số lần SAU — _applyRepeatMode(one) dọn bộ đếm.
+    final next = count == 0 ? RepeatMode.off : RepeatMode.one;
+    _applyRepeatMode(next);
+    _maxLoopCount = count;
+    if (count == 0) cancelRepeatWait(); // lặp tắt ⇒ hủy callback đang chờ
+    debugPrint('🔁 setLoopCount: max=$_maxLoopCount repeatMode=$_repeatMode '
+        'loopStart=$_loopStart');
     notifyListeners();
   }
 
@@ -169,10 +229,12 @@ mixin PlayerLoopMixin on ChangeNotifier {
   Future<TrackRepeatResult> handleRepeatTrack() async {
     final source = currentSongPath;
     final generation = _repeatGeneration;
+    // `_repeatTrack` cũ đã lược khỏi đây: mọi đường tắt trạng thái lặp
+    // (tắt lặp, đổi bài, dừng) đều đi qua cancelRepeatWait — tức là bump
+    // `_repeatGeneration` — nên chỉ cần kiểm nguồn + generation + ý định phát.
     bool stillCurrent() => source != null &&
         source == currentSongPath &&
         generation == _repeatGeneration &&
-        _repeatTrack &&
         wantsPlayback;
 
     if (!stillCurrent()) return TrackRepeatResult.cancelled;
@@ -183,7 +245,9 @@ mixin PlayerLoopMixin on ChangeNotifier {
     if (_maxLoopCount > 0) {
       _loopCount++;
       if (_loopCount >= _maxLoopCount) {
-        _repeatTrack = false;
+        // Phiên lặp hữu hạn kết thúc: về lặp tắt rồi chuyển bài — đúng
+        // hợp đồng cũ của chips 1×/3×/5× (không phải "lặp một bài" vô hạn).
+        _repeatMode = RepeatMode.off;
         _loopCount = 0;
         _maxLoopCount = 0;
         notifyListeners();
@@ -338,7 +402,9 @@ mixin PlayerLoopMixin on ChangeNotifier {
     _loopCount = 0;
     _maxLoopCount = 0;
     _isWaitingGap = false;
-    _repeatTrack = false;
+    // Chế độ lặp [RepeatMode] KHÔNG bị xoá ở đây: đổi bài / đổi hàng đợi /
+    // kết thúc A–B đều đi qua clearLoop, mà lặp một bài/toàn danh sách là
+    // trạng thái phiên của người dùng — sống sót qua các sự kiện đó.
     _hasHandledCompletion = false;
     notifyListeners();
   }

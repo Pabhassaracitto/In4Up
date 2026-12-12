@@ -170,7 +170,7 @@ Cần khi làm: **test Dart thật** + **test hồi quy shadowing** nếu đổi
 | 3 | "chia theo trần từng bậc là đủ" | **Không.** `0,4×bậc + 0,3×độ-đúng` là hằng số ⇒ bloom 3650 ngày vẫn 0,700 |
 | 4 | "test A4: bloom sau 10 half-life = **0,60**" | **0,700293**. `0,60` là trần của seed |
 | 5 | "`normalize()` để chuẩn hoá NFC" | **Hàm không tồn tại** trong Dart |
-| 6 | "`composeNfc` thiếu 4 tổ hợp ⇒ NFC và NFD ra hai khoá" | **Sai cả hai vế.** (a) Không phải 4 — đo được **30/75**. (b) Câu tôi viết sau đó — *"NFD luôn xếp biến âm trước thanh"* — **cũng sai** (HUB bắt ở nghiệm thu `54fa9a5`): NFD sắp theo **ccc tăng dần**, không theo "biến âm trước". `NFD('ệ') = e + U+0323 + U+0302` — **nặng (220) TRƯỚC mũ (230)**. Với `ế` thì `sắc (230)` và `mũ (230)` **bằng nhau** ⇒ NFD **giữ nguyên** thứ tự gốc. Xem mục 4 |
+| 6 | "`composeNfc` thiếu 4 tổ hợp ⇒ NFC và NFD ra hai khoá" | **Sai cả hai vế.** (a) Không phải 4 — đo bằng `tool/do_nfc_viet.py`: **14 ca lệch NFC thật** + **16 cặp chính sách** (con số "30/75" tôi khai sau đó **cũng sai**, đã rút). (b) Câu tôi viết sau đó — *"NFD luôn xếp biến âm trước thanh"* — **cũng sai** (HUB bắt ở nghiệm thu `54fa9a5`): NFD sắp theo **ccc tăng dần**, không theo "biến âm trước". `NFD('ệ') = e + U+0323 + U+0302` — **nặng (220) TRƯỚC mũ (230)**. Với `ế` thì `sắc (230)` và `mũ (230)` **bằng nhau** ⇒ NFD **giữ nguyên** thứ tự gốc. Xem mục 4 |
 | 7 | "test `.inHours` bị giòn" | **Sai.** Cắt cụt làm test **ổn định**; cái mất là **độ phân giải** |
 | 8 | "mã phải là `READ-RECALL-EXP-001`" | HUB đã chốt **`VOCAB-EXP-001`**. Mã cũ là mã chết |
 | 9 | "nút **Thêm vào Nhớ** cho từ chưa ôn" | Vô dụng — `addWord` chặn trùng ⇒ `false` im lặng |

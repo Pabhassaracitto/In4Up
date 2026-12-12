@@ -43,7 +43,7 @@ void main() {
     Future<Uint8List?> Function(bool)? pick,
     AroundMeRecognition? recognition,
   }) async {
-    await tester.binding.setSurfaceSize(const Size(500, 1000));
+    await tester.binding.setSurfaceSize(const Size(500, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -307,7 +307,8 @@ void main() {
     // Bỏ overlay ⇒ không thay đổi ảnh, không crash.
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
-    expect(find.text('Crop the subject'), findsNothing);
+    // Overlay đóng; chỉ còn nút chính trên màn hình gốc.
+    expect(find.text('Crop the subject'), findsOneWidget);
     expect(find.byType(AroundMeScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
